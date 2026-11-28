@@ -41,8 +41,9 @@ const EXPECTED: Record<string, Expect> = {
   "core.accounts": { app: [], appCols: { UPDATE: ["email", "full_name", "locale", "notify_email", "notify_offers", "notify_sms", "updated_at"] }, ro: "no-hash", rls: true },
   "core.companies": OWNED,
   "core.company_members": OWNED,
-  "core.addresses": OWNED,
-  "core.recipients": OWNED,
+  // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move.
+  "core.addresses": { app: ["INSERT", "SELECT"], appCols: { UPDATE: ["archived_at", "label", "landmark", "line"] }, ro: "no-hash", rls: true },
+  "core.recipients": { app: ["INSERT", "SELECT"], appCols: { UPDATE: ["address_id", "archived_at", "locale", "name", "phone_e164"] }, ro: "no-hash", rls: true },
   // RV-21: no table-level UPDATE on orders and no INSERT or UPDATE on parcels, only these columns.
   "core.orders": {
     app: ["SELECT"],
