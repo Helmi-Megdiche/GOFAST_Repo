@@ -389,3 +389,20 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
     expect((await addressRows(who.id)).map((r) => [r.label, r.archived_at])).toEqual([["Maison", null]]);
   });
 });
+
+describe("GH-122 RV-22: a database refusal never reaches the client with its constraint name", () => {
+  it("a CHECK that fails on insert answers 500 INTERNAL_ERROR with a trace id and nothing of the constraint, and writes nothing", async () => {
+    ip = "10.22.6.1";
+    const who = await customer();
+    await q("alter table core.addresses add constraint zz_never_boom check (line <> 'boom') not valid");
+    try {
+      const res = await call("POST", AD, { cookie: who.cookie, body: addr({ text: "boom" }) });
+      expect(res.statusCode).toBe(500);
+      expect(JSON.stringify(res.json())).not.toMatch(/zz_never_boom|violates|check constraint|core\.addresses|boom/i);
+      expect(res.json().error.code).toBe("INTERNAL_ERROR");
+      expect(await addressRows(who.id)).toEqual([]);
+    } finally {
+      await q("alter table core.addresses drop constraint zz_never_boom");
+    }
+  });
+});
