@@ -1,0 +1,112 @@
+import type { components } from "@fastgo/contract";
+import { ApiError, type FieldError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+
+export type SavedAddress = components["schemas"]["SavedAddress"];
+export type SavedAddressIn = components["schemas"]["SavedAddressInput"];
+export type SavedRecipient = components["schemas"]["SavedRecipient"];
+export type SavedRecipientIn = components["schemas"]["SavedRecipientInput"];
+type Locale = SavedRecipient["locale"];
+
+/** The same pattern as the database CHECK of core.recipients (0001) and the contract's PhoneE164. */
+const PHONE = /^\+216[0-9]{8}$/;
+
+/** What the service asks of the database. Every call runs under the actor (RLS decides who sees what); `null` and `false` mean "not found". */
+export interface MePort {
+  readAccount(actor: Actor): Promise<{ status: string } | null>;
+  listAddresses(actor: Actor): Promise<SavedAddress[]>;
+  createAddress(actor: Actor, v: { label: string; text: string; landmark: string }, at: Date): Promise<SavedAddress>;
+  updateAddress(actor: Actor, id: string, v: { label: string; text: string; landmark: string }): Promise<SavedAddress | null>;
+  /** Archives the address; true when the caller owns it (also when it is already archived), false when it is not theirs or unknown. */
+  archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean>;
+  listRecipients(actor: Actor): Promise<SavedRecipient[]>;
+  createRecipient(actor: Actor, v: { name: string; phone: string; address: string; landmark: string; locale: Locale }, at: Date): Promise<SavedRecipient>;
+  /** `locale: null` keeps the stored one. */
+  updateRecipient(actor: Actor, id: string, v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null }): Promise<SavedRecipient | null>;
+  archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
+}
+
+const blank = (name: string, value: string): FieldError[] => (value.trim() === "" ? [{ name, reason: "minLength" }] : []);
+const check = (fields: FieldError[]): void => {
+  if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
+};
+
+/**
+ * GH-122: the address book and the saved recipients of one account (individual) or one company (merchant). The guard has already
+ * checked the role and the shape of the body against the contract; this class refuses what the contract cannot say (a blank text,
+ * RV-22), a closed account (RV-19, RV-20), and leaves the rest to the rows' owner (RLS) and the grants of 0014.
+ */
+export class MeService {
+  private readonly now: () => Date;
+  constructor(private readonly d: { port: MePort; now?: () => Date }) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  /** A closed or suspended account writes nothing: the stored status, not the session, decides (RV-19). */
+  private async writable(actor: Actor): Promise<void> {
+    const account = await this.d.port.readAccount(actor);
+    if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+  }
+
+  listAddresses(actor: Actor): Promise<SavedAddress[]> {
+    return this.d.port.listAddresses(actor);
+  }
+
+  private addressOf(body: SavedAddressIn) {
+    check([...blank("label", body.label), ...blank("text", body.text)]);
+    return { label: body.label.trim(), text: body.text.trim(), landmark: (body.landmark ?? "").trim() };
+  }
+
+  async createAddress(actor: Actor, body: SavedAddressIn): Promise<SavedAddress> {
+    const v = this.addressOf(body);
+    await this.writable(actor);
+    return this.d.port.createAddress(actor, v, this.now());
+  }
+
+  async updateAddress(actor: Actor, id: string, body: SavedAddressIn): Promise<SavedAddress> {
+    const v = this.addressOf(body);
+    await this.writable(actor);
+    const row = await this.d.port.updateAddress(actor, id, v);
+    if (!row) throw new ApiError("NOT_FOUND");
+    return row;
+  }
+
+  async deleteAddress(actor: Actor, id: string): Promise<void> {
+    await this.writable(actor);
+    if (!(await this.d.port.archiveAddress(actor, id, this.now()))) throw new ApiError("NOT_FOUND");
+  }
+
+  listRecipients(actor: Actor): Promise<SavedRecipient[]> {
+    return this.d.port.listRecipients(actor);
+  }
+
+  private recipientOf(body: SavedRecipientIn) {
+    check([
+      ...blank("name", body.name),
+      ...(PHONE.test(body.phone) ? [] : [{ name: "phone", reason: "pattern" }]),
+      ...blank("address", body.address),
+    ]);
+    return { name: body.name.trim(), phone: body.phone, address: body.address.trim(), landmark: (body.landmark ?? "").trim() };
+  }
+
+  async createRecipient(actor: Actor, body: SavedRecipientIn): Promise<SavedRecipient> {
+    const v = this.recipientOf(body);
+    await this.writable(actor);
+    // R903: no locale means French. The saved recipient always has its own address row (the address is never null, Q8).
+    return this.d.port.createRecipient(actor, { ...v, locale: body.locale ?? "fr" }, this.now());
+  }
+
+  async updateRecipient(actor: Actor, id: string, body: SavedRecipientIn): Promise<SavedRecipient> {
+    const v = this.recipientOf(body);
+    await this.writable(actor);
+    // PATCH replaces name, phone, address and landmark; an omitted locale keeps the stored one (Q5, PROVISIONAL).
+    const row = await this.d.port.updateRecipient(actor, id, { ...v, locale: body.locale ?? null });
+    if (!row) throw new ApiError("NOT_FOUND");
+    return row;
+  }
+
+  async deleteRecipient(actor: Actor, id: string): Promise<void> {
+    await this.writable(actor);
+    if (!(await this.d.port.archiveRecipient(actor, id, this.now()))) throw new ApiError("NOT_FOUND");
+  }
+}
