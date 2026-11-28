@@ -388,6 +388,28 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
   });
 });
 
+describe("GH-122 RV-22: a NUL character is a 400 on every text field, and nothing is written", () => {
+  it("POST and PATCH of an address, POST and PATCH of a recipient (Schemathesis found it: 22021 was a 500)", async () => {
+    ip = "10.22.7.1";
+    const who = await customer();
+    const NUL = "a b";
+    const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
+    const r = (await call("POST", RC, { cookie: who.cookie, body: rec() })).json();
+    const cases: Array<[string, Promise<Res>, string]> = [
+      ["POST address landmark", call("POST", AD, { cookie: who.cookie, body: addr({ landmark: NUL }) }), "landmark"],
+      ["PATCH address label", call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: NUL }) }), "label"],
+      ["POST recipient name", call("POST", RC, { cookie: who.cookie, body: rec({ name: NUL }) }), "name"],
+      ["PATCH recipient address", call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec({ address: NUL }) }), "address"],
+    ];
+    for (const [name, pending, field] of cases) {
+      const res = await pending;
+      expect([name, res.statusCode, res.json().error.fields]).toEqual([name, 400, [{ name: field, reason: "invalid" }]]);
+    }
+    expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
+    expect((await call("GET", RC, { cookie: who.cookie })).json()).toEqual([r]);
+  });
+});
+
 describe("GH-122 RV-22: a database refusal never reaches the client with its constraint name", () => {
   it("a CHECK that fails on insert answers 500 INTERNAL_ERROR with a trace id and nothing of the constraint, and writes nothing", async () => {
     ip = "10.22.6.1";
