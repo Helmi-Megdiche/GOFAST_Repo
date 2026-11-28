@@ -23,7 +23,7 @@ const port = (over: Partial<Record<keyof MePort, unknown>> = {}) => {
     archiveRecipient: vi.fn(async () => true),
     ...over,
   };
-  return { p: p as unknown as MePort & typeof p, service: new MeService({ port: p as unknown as MePort, now: () => AT }) };
+  return { p: p as unknown as Record<keyof MePort, ReturnType<typeof vi.fn>>, service: new MeService({ port: p as unknown as MePort, now: () => AT }) };
 };
 const fieldsOf = async (promise: Promise<unknown>) => {
   const e = (await promise.catch((x) => x)) as ApiError;

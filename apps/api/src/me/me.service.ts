@@ -3,10 +3,11 @@ import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
 export type SavedAddress = components["schemas"]["SavedAddress"];
-export type SavedAddressIn = components["schemas"]["SavedAddressInput"];
+// The generated types make the defaulted fields required; a body that omits them reaches the service as is (the guard does not apply defaults).
+export type SavedAddressIn = Omit<components["schemas"]["SavedAddressInput"], "landmark"> & { landmark?: string };
 export type SavedRecipient = components["schemas"]["SavedRecipient"];
-export type SavedRecipientIn = components["schemas"]["SavedRecipientInput"];
 type Locale = SavedRecipient["locale"];
+export type SavedRecipientIn = Omit<components["schemas"]["SavedRecipientInput"], "landmark" | "locale"> & { landmark?: string; locale?: Locale };
 
 /** The same pattern as the database CHECK of core.recipients (0001) and the contract's PhoneE164. */
 const PHONE = /^\+216[0-9]{8}$/;

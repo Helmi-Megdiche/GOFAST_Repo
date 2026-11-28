@@ -17,10 +17,25 @@ const PRICING = new Set(["listServices", "createZoneCheck", "createQuote", "getQ
  */
 const ORDERS = new Set(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"]);
 
+/**
+ * The address book and the saved recipients of GH-122. The check is the RLS (an owner sees only their own rows; the repo answers "not
+ * found" for any other, Q1), like the orders.
+ */
+const ADDRESS_BOOK = new Set([
+  "listAddresses",
+  "createAddress",
+  "updateAddress",
+  "deleteAddress",
+  "listRecipients",
+  "createRecipient",
+  "updateRecipient",
+  "deleteRecipient",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
-    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id);
+    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id) || ADDRESS_BOOK.has(id);
   }
 }
