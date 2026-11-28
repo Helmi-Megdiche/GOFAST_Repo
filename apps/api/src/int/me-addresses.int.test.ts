@@ -392,7 +392,7 @@ describe("GH-122 RV-22: a NUL character is a 400 on every text field, and nothin
   it("POST and PATCH of an address, POST and PATCH of a recipient (Schemathesis found it: 22021 was a 500)", async () => {
     ip = "10.22.7.1";
     const who = await customer();
-    const NUL = "a b";
+    const NUL = "a\u0000b";
     const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
     const r = (await call("POST", RC, { cookie: who.cookie, body: rec() })).json();
     const cases: Array<[string, Promise<Res>, string]> = [
