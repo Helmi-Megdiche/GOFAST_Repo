@@ -62,8 +62,11 @@ beforeAll(async () => {
 }, 240_000);
 /** The API with every clock it has (sessions, proofs, prices, orders) given by `now`; the real one when omitted. */
 async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
-  const deps = { db: appDb, redis, authSecret: "s".repeat(40), now };
-  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN], staffSignIn: false }, deps);
+  // `totpKey` and `staffSignIn` belong to the staff sign-in of 25a (#25): variables, not literals, so this file compiles with the
+  // switch (main) and without it (after 25a), and neither side needs an edit when the two meet.
+  const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
+  const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
+  const auth = authOptions(config, deps);
   const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions({ ...deps, webUrl: WEB }), meOptions(deps));
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
