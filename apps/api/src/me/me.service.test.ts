@@ -69,7 +69,8 @@ describe("GH-122 RV-22: recipients are checked before the database", () => {
 
   it("an omitted locale is fr on create, and the stored one is kept on update (null goes to the repo)", async () => {
     const { p, service } = port();
-    const { locale: _locale, ...noLocale } = input;
+    const noLocale: Omit<typeof input, "locale"> & { locale?: "fr" | "ar" | "en" } = { ...input };
+    delete noLocale.locale;
     await service.createRecipient(actor, noLocale);
     expect(p.createRecipient).toHaveBeenCalledWith(actor, expect.objectContaining({ locale: "fr" }), AT);
     await service.updateRecipient(actor, ID, noLocale);

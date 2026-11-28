@@ -138,12 +138,11 @@ const newQuote = async (over: Record<string, unknown> = {}) => {
   expect(res.statusCode).toBe(201);
   return res.json();
 };
-/** How far ahead the clock of the app in use is (the RV-08 block moves it): a pickup window is always relative to it (R503). */
-let clockShiftMs = 0;
-const hoursAhead = (h: number, now = Date.now() + clockShiftMs) => new Date(now + h * 3_600_000).toISOString();
+/** A pickup window is always relative to the clock (R503, RV-08): no date is written as a literal. */
+const hoursAhead = (h: number, now = Date.now()) => new Date(now + h * 3_600_000).toISOString();
 /** Both ends come from ONE read of the clock: window(26, 26) is empty, never a millisecond long. */
 const window = (fromH: number, toH: number) => {
-  const now = Date.now() + clockShiftMs;
+  const now = Date.now();
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
@@ -172,7 +171,6 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
 });
 const place = (who: { cookie: string }, body: unknown, key: string = randomUUID()) =>
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
-const orders = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
 
 
 const rowsOf = async (orderId: string) =>
