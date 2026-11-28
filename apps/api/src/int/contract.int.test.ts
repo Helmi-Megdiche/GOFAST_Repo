@@ -9,6 +9,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
+import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -58,7 +59,7 @@ beforeAll(async () => {
   await q(`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`, [order, account]);
   const deps = { db, redis, authSecret: "s".repeat(40) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN], staffSignIn: false }, deps);
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions(deps));
+  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions(deps), meOptions(deps));
   app = await createApp({ trustProxy: false }, { ...auth, controllers: merged.controllers, providers: merged.providers });
   const validFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [account])).rows[0].v as string;
   sessionCookie = await new SessionStore(redis).create(account, false, validFrom);
@@ -135,6 +136,20 @@ describe("Schemathesis against the contract", () => {
       `Origin: ${ORIGIN}`,
     ]);
   });
+
+  // GH-122: the address book and the saved recipients, signed in as the customer. A PATCH or DELETE with an id made by Schemathesis
+  // answers 404 (documented), and a schema-valid body that is blank after trimming answers 400, so `positive_data_acceptance` is off
+  // like for the order routes; `negative_data_rejection` too, for the same reason (the Cookie header is fixed). The success paths and
+  // the rights between owners are in me-addresses.int.test.ts.
+  // One run per resource: the eight operations in one run did not fit the 120 s of a test.
+  for (const [name, ids] of [
+    ["the address book", ["listAddresses", "createAddress", "updateAddress", "deleteAddress"]],
+    ["the saved recipients", ["listRecipients", "createRecipient", "updateRecipient", "deleteRecipient"]],
+  ] as const) {
+    it(`finds no difference on ${name}, signed in`, async () => {
+      await schemathesis([...ids], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`]);
+    });
+  }
 
   // confirmOrder is for staff: signed in as an agent, it answers 200 or 409 for the seeded order and 404 for the others.
   it("finds no difference on confirmOrder, signed in as an agent", async () => {
