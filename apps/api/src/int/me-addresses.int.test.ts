@@ -386,7 +386,7 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
       await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) }),
       await call("POST", AD, { cookie: who.cookie, body: addr() }),
       await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie }),
-    ]) expect([401, 403]).toContain(res.statusCode);
+    ]) expect(res.statusCode).toBe(401);
     expect((await addressRows(who.id)).map((r) => [r.label, r.archived_at])).toEqual([["Maison", null]]);
   });
 });
