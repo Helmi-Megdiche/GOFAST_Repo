@@ -132,7 +132,7 @@ List renames as both paths (`git diff --no-renames`), treat a quoted or unreadab
 Source: #114 round 1, moving `apps/api/a.ts` to `docs/` listed only `docs/a.ts`, and a PR touching only `docs/spec/*`, `infra/data/*` or `AR-REVIEW.md` skipped tests that read those files.
 
 **RV-27. A new required setting reaches every place that starts the process.**
-Search for an existing required variable (for example `AUTH_SECRET`) in compose files, env examples, deploy scripts and the server README, and add the new one next to it in each place. Boot the process from each env file; a green CI does not prove this.
+Search for an existing required variable (for example `AUTH_SECRET`) in compose files, env examples, deploy scripts and the server README, and add the new one next to it in each place. Boot the process from each env file; a green CI does not prove this. An example value of a secret is the one fake value the code refuses in production, in every example file.
 Source: #25 round 1, `TOTP_KEY` was required at boot but missing from the compose `api` service, and the new database role was missing from the staging setup steps.
 
 **RV-28. A real adapter must not show a mock default as a fact.**
@@ -178,7 +178,7 @@ Source: PR 0, the `StatusEvent.fromStatus` comment still described mission creat
 **RV-12. A check must be able to fail.**
 Before trusting a command as evidence, run it on a case known to be bad, or read its output line by line.
 When a rule applies to each item of a list, the test loops over the list; one sample item is not a test.
-Source: PR 0 review, a line-ending check with `grep "\r$"` matched lines ending in the letter `r`, so its result meant nothing. It was thrown away and not reported. PR #73 round 1: the driver mock tests checked a wrong type only on `licence` and a missing document only on `cin`, so a loop that stopped early would pass. CI e2e speed-up: the W16 test expected no cancel button with `toHaveCount(0)`, which passed only because it ran before the order loaded at 350 ms. A "nothing is shown" check must wait for the loaded state first. Main red after #77: profile.spec.ts compared two screens before the countdown had rendered. A helper that triggers async work waits for its result, not just for the next element.
+Source: PR 0 review, a line-ending check with `grep "\r$"` matched lines ending in the letter `r`, so its result meant nothing. It was thrown away and not reported. PR #73 round 1: the driver mock tests checked a wrong type only on `licence` and a missing document only on `cin`, so a loop that stopped early would pass. CI e2e speed-up: the W16 test expected no cancel button with `toHaveCount(0)`, which passed only because it ran before the order loaded at 350 ms. A "nothing is shown" check must wait for the loaded state first. Main red after #77: profile.spec.ts compared two screens before the countdown had rendered. A helper that triggers async work waits for its result, not just for the next element. #20 PR 20-d round 1: a twin that hangs is not a failing twin; a fake that can loop has a call cap. A "no mock data" check looked for seed keys that two of the screens never write.
 
 **RV-13. Text is never assembled from pieces in code.**
 Search the diff for literal words, punctuation or spacing between JSX expressions (`:`, `/`, `-`, ` de `). The whole line is one catalog key with parameters. Render the page in ar and en and read the line.
@@ -195,3 +195,7 @@ Source: #20 PR 4a round 1, auth-api.spec.ts would have run in the mock shards.
 **RV-18. A "did it work?" check after a lost answer asks the server and matches the subject.**
 Never fall back to a local copy, and compare the id or phone the request was about. Same for every write: a double submit guard where a second call with a used proof turns success into failure.
 Source: #20 PR 4a round 1, Change A returned the stale copy; the reset form sent two requests.
+
+**RV-29. In e2e, a control that changes back by itself is clicked with `click()`, never `check()` or `uncheck()`.**
+A failed save or an optimistic undo puts the box back before Playwright reads it, and `check()` throws "did not change its state" when it did not change. Click, then assert the error and `not.toBeChecked()`. Plain form boxes (CGV, terms) keep `check()`.
+Source: #127, `profile-api.spec.ts` "20-d: a failed notification save puts the toggle back" failed 2 of 30 runs with 4 workers.
