@@ -4,8 +4,8 @@
 --          move a row to another owner or edit zone_id, location and is_pickup_point. Table-level UPDATE goes; columns are granted.
 --   RV-20  an archived row (a "deleted" address or recipient, or a row that belongs to an order) cannot be edited or brought back:
 --          the update policies read only rows that are not archived. Archiving itself is an UPDATE of an unarchived row.
--- Insert and select are unchanged: the service sets the owner columns, and the recipient policy of 0001 already ties address_id to the
--- same owner. Nothing in the app deletes a row (no DELETE right): "delete" is archived_at.
+-- Insert is unchanged (the service sets the owner columns, and the recipient policy of 0001 already ties address_id to the same owner); the
+-- select and update policies are rewritten below (inline owner tests). Nothing in the app deletes a row (no DELETE right): "delete" is archived_at.
 
 revoke update on core.addresses from fastgo_app;
 grant update (label, line, landmark, archived_at) on core.addresses to fastgo_app;
