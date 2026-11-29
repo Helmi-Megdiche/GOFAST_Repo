@@ -4,7 +4,7 @@ import type { RawAnswer } from "./sign-in";
 import type { Me } from "./sign-in";
 
 /** Typed client on the contract. Same origin: the browser calls /v1/... on this host and Next forwards it to the API (no CORS). */
-export function createApiClient(options: { fetch?: (input: Request) => Promise<Response>; timeoutMs?: number } = {}) {
+export function createApiClient(options: { fetch?: (input: Request) => Promise<Response>; timeoutMs?: number; baseUrl?: string } = {}) {
   const { timeoutMs = 10_000 } = options;
   const send = options.fetch ?? ((request: Request) => fetch(request));
   const guarded = async (input: Request): Promise<Response> => {
@@ -16,7 +16,7 @@ export function createApiClient(options: { fetch?: (input: Request) => Promise<R
       clearTimeout(timer);
     }
   };
-  return createClient<paths>({ baseUrl: "", fetch: guarded });
+  return createClient<paths>({ baseUrl: options.baseUrl ?? "", fetch: guarded });
 }
 export type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -44,11 +44,16 @@ export async function fetchMe(client: ApiClient): Promise<MeAnswer> {
   }
 }
 
-/** DELETE /v1/sessions. Best effort: the cookie is gone on the server's answer, and a failure changes nothing for the screen. */
-export async function signOutStaff(client: ApiClient): Promise<void> {
+/**
+ * DELETE /v1/sessions. True only when the server session is gone: a 2xx, or a 401 (there was no session, so the person is signed out
+ * already). A 403, a 5xx, a timeout or a cut mean the cookie may still work: false, and the screen must say so and keep the person signed in
+ * (else the next GET /v1/me would sign them back in while the screen said they had left).
+ */
+export async function signOutStaff(client: ApiClient): Promise<boolean> {
   try {
-    await client.DELETE("/v1/sessions");
+    const { response } = await client.DELETE("/v1/sessions");
+    return response.ok || response.status === 401;
   } catch {
-    /* the screen goes to the sign-in page anyway */
+    return false;
   }
 }

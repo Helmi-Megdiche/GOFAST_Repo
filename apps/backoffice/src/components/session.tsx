@@ -2,17 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApiClient, fetchMe, signOutStaff, type ApiClient } from "@/lib/api";
+import { afterSignOut, type SessionState } from "@/lib/session-state";
 import type { Me } from "@/lib/sign-in";
 
-/**
- * The session of the browser, read from GET /v1/me once (the cookie is the authority, the API checks again on every call). `loading`
- * until the first answer; `error` when the network or the service did not answer; `ready` with the person, or null for a 401.
- */
-type State =
-  | { phase: "loading" }
-  | { phase: "error" }
-  // `leaving`: the person just signed out on purpose, so the guard must not send them to the sign-in page with a ?next= of its own.
-  | { phase: "ready"; me: Me | null; leaving?: boolean };
+type State = SessionState;
 
 type Value = {
   state: State;
@@ -21,8 +14,10 @@ type Value = {
   reload: () => void;
   /** After a sign-in: the answer is the person. */
   setMe: (me: Me | null) => void;
-  /** DELETE /v1/sessions, then forget the person (the caller then goes to the page it wants). */
-  signOut: () => Promise<void>;
+  /** DELETE /v1/sessions, then forget the person; false (and the person is kept) when the server session may still be alive. */
+  signOut: () => Promise<boolean>;
+  /** The last sign-out did not happen: the screen says the service does not answer. */
+  signOutFailed: boolean;
 };
 
 const SessionContext = createContext<Value | null>(null);
@@ -30,6 +25,7 @@ const SessionContext = createContext<Value | null>(null);
 export function SessionProvider({ children, client: given }: { children: ReactNode; client?: ApiClient }) {
   const client = useMemo(() => given ?? createApiClient(), [given]);
   const [state, setState] = useState<State>({ phase: "loading" });
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const live = useRef(true);
 
   // The state starts as `loading`, so the first read sets nothing before it answers.
@@ -60,12 +56,15 @@ export function SessionProvider({ children, client: given }: { children: ReactNo
       client,
       reload,
       setMe: (me) => setState({ phase: "ready", me }),
+      signOutFailed,
       signOut: async () => {
-        await signOutStaff(client);
-        setState({ phase: "ready", me: null, leaving: true });
+        const next = afterSignOut(state, await signOutStaff(client));
+        setSignOutFailed(next.failed);
+        if (!next.failed) setState(next.state);
+        return !next.failed;
       },
     }),
-    [state, client, reload],
+    [state, client, reload, signOutFailed],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

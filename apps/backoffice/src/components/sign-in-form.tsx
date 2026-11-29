@@ -66,8 +66,8 @@ export function SignInForm() {
         const decision = guardDecision(outcome.me, { kind: "landing" });
         if (decision.action === "refuse") {
           // Never keep a session that is not a back-office one: close it, and say so neutrally.
-          await signOut();
-          setNotice({ kind: "refused" });
+          // A sign-out that did not happen is not "refused": the session may still be alive, so say the service did not answer.
+          setNotice({ kind: (await signOut()) ? "refused" : "unavailable" });
           return;
         }
         setMe(outcome.me);

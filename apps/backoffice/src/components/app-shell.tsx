@@ -7,6 +7,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { groupsFor, pathOf } from "@/lib/nav";
 import type { BackofficeRole } from "@fastgo/domain";
 import { LocaleSwitcher } from "./locale-switcher";
+import { SignOutFailed } from "./guard-pages";
 import { useSession } from "./session";
 
 /**
@@ -17,7 +18,7 @@ export function AppShell({ role, name, children }: { role: BackofficeRole; name:
   const t = useTranslations("backoffice");
   const pathname = usePathname();
   const router = useRouter();
-  const { signOut } = useSession();
+  const { signOut, signOutFailed } = useSession();
 
   return (
     <div className="min-h-screen bg-page md:flex">
@@ -33,7 +34,9 @@ export function AppShell({ role, name, children }: { role: BackofficeRole; name:
               size="sm"
               variant="secondary"
               onClick={() => {
-                void signOut().then(() => router.replace("/connexion"));
+                void signOut().then((done) => {
+                  if (done) router.replace("/connexion");
+                });
               }}
             >
               {t("shell.signOut")}
@@ -52,6 +55,7 @@ export function AppShell({ role, name, children }: { role: BackofficeRole; name:
         ))}
       </Sidebar>
       <main id="main" className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+        {signOutFailed ? <SignOutFailed /> : null}
         {children}
       </main>
     </div>

@@ -32,6 +32,16 @@ export function Unavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** A sign-out that did not happen (the service did not answer, or refused): the person is still signed in. */
+export function SignOutFailed() {
+  const t = useTranslations("backoffice.signIn.errors");
+  return (
+    <p role="alert" className="text-center">
+      {t("unavailable")}
+    </p>
+  );
+}
+
 /** A screen the role may not open (the API's 403 for the same DR rows): shown in place, the URL does not change. */
 export function NoAccess({ landing }: { landing: string }) {
   const t = useTranslations("backoffice.noAccess");

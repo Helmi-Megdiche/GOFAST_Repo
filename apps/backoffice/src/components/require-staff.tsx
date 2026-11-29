@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { isBackofficeRole } from "@fastgo/domain";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { guardDecision } from "@/lib/guard";
@@ -16,9 +16,15 @@ import { useSession } from "./session";
  * /sans-role, a screen the role may not see is "no access" in place, "/" goes to the landing page of the role.
  */
 export function RequireStaff({ children }: { children: ReactNode }) {
-  const { state, reload, signOut } = useSession();
+  const { state, reload, signOut, signOutFailed } = useSession();
   const pathname = usePathname();
   const router = useRouter();
+  const leaveRefused = useCallback(
+    () => signOut().then((done) => {
+      if (done) router.replace({ pathname: "/connexion", query: { refused: "1" } });
+    }),
+    [router, signOut],
+  );
   const target = pathname === "/" ? ({ kind: "landing" } as const) : ({ kind: "slug", slug: pathname.replace(/^\//, "").split("/")[0] ?? "" } as const);
   const decision = state.phase === "ready" ? guardDecision(state.me, target) : null;
   const action = decision?.action;
@@ -30,10 +36,10 @@ export function RequireStaff({ children }: { children: ReactNode }) {
     // After a sign-out on purpose the caller decides where to go: no ?next= of ours.
     if (action === "signIn") {
       if (!leaving) router.replace(pathname === "/" ? "/connexion" : { pathname: "/connexion", query: { next: pathname } });
-    } else if (action === "refuse") void signOut().then(() => router.replace({ pathname: "/connexion", query: { refused: "1" } }));
+    } else if (action === "refuse") void leaveRefused();
     else if (action === "noRole") router.replace("/sans-role");
     else if (landing) router.replace(pathOf(landing));
-  }, [action, landing, leaving, pathname, router, signOut]);
+  }, [action, landing, leaveRefused, leaving, pathname, router]);
 
   // Outside the shell the placeholder still sits in a landmark.
   const bare = (node: ReactNode) => (
@@ -42,6 +48,7 @@ export function RequireStaff({ children }: { children: ReactNode }) {
     </main>
   );
   if (state.phase === "error") return bare(<Unavailable onRetry={reload} />);
+  if (action === "refuse" && signOutFailed) return bare(<Unavailable onRetry={() => void leaveRefused()} />);
   if (state.phase !== "ready" || !decision) return bare(<Busy />);
   if (decision.action !== "allow" && decision.action !== "noAccess" && decision.action !== "notFound") return bare(<Busy />);
   const me = state.me;
