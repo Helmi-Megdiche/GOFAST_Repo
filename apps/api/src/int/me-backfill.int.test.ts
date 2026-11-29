@@ -101,9 +101,9 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
     expect((await repo.listAddresses(merchant)).map((a) => a.text)).toContain("Rue du Départ");
   });
 
-  it("applies 0014 (and only 0014) to it", async () => {
+  it("applies what comes after 0012 (0013, the staff second factor, then 0014) to it", async () => {
     applied = await migrate(db.url("fastgo_migrator"));
-    expect(applied).toEqual(["0014_address_book.sql"]);
+    expect(applied).toEqual(["0013_staff_totp.sql", "0014_address_book.sql"]);
   });
 
   it("the orders read exactly the same", async () => {
