@@ -12,6 +12,7 @@ import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 let db: TestDb;
 let app: Db;
 let merchant: Actor;
+let individual: Actor;
 const OTHER_ROWS = 4000;
 const plan = async (actor: Actor, statement: ReturnType<typeof sql>): Promise<string> =>
   app.withActor(actor, async (tx) => {
@@ -40,6 +41,25 @@ beforeAll(async () => {
   for (let i = 0; i < 3; i++) {
     const own = (await q("insert into core.addresses (owner_company_id, line) values ($1, $2) returning id", [ids.companyA, `Rue du destinataire ${i}`])).rows[0].id;
     await q("insert into core.recipients (owner_company_id, name, phone_e164, address_id) values ($1, $2, '+21620000098', $3)", [ids.companyA, `Mon destinataire ${i}`, own]);
+  }
+  // An individual customer, with other customers' rows (owned by accounts) in the same tables
+  const person = (await q("insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Plan', '+21620000090') returning id")).rows[0].id as string;
+  individual = { userId: person, accountId: person, role: "individual" };
+  await q("insert into core.accounts (kind, role, full_name, phone_e164) select 'customer', 'individual', 'Autre ' || g, '+2162000' || lpad((100 + g)::text, 4, '0') from generate_series(1, 10) g");
+  await q(
+    `insert into core.addresses (owner_account_id, line)
+     select (select id from core.accounts where full_name = 'Autre ' || (1 + g % 10)), 'Rue client ' || g from generate_series(1, $1::int) g`,
+    [OTHER_ROWS],
+  );
+  await q(
+    `insert into core.recipients (owner_account_id, name, phone_e164, address_id)
+     select a.owner_account_id, 'Dest ' || a.line, '+21620000097', a.id from core.addresses a where a.line like 'Rue client %' limit $1`,
+    [OTHER_ROWS / 2],
+  );
+  for (let i = 0; i < 4; i++) await q("insert into core.addresses (owner_account_id, line) values ($1, $2)", [person, `Ma rue perso ${i}`]);
+  for (let i = 0; i < 2; i++) {
+    const own = (await q("insert into core.addresses (owner_account_id, line) values ($1, $2) returning id", [person, `Rue perso destinataire ${i}`])).rows[0].id;
+    await q("insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, $2, '+21620000096', $3)", [person, `Mon destinataire perso ${i}`, own]);
   }
   await q("analyze core.addresses");
   await q("analyze core.recipients");
@@ -71,5 +91,19 @@ describe("GH-122 S1: the lists read the rows of the caller, not the tables", () 
     if (process.env.FG_PLAN_OUT_R) writeFileSync(process.env.FG_PLAN_OUT_R, text);
     expect(text).not.toMatch(/Seq Scan on recipients/);
     expect(text).not.toMatch(/Seq Scan on addresses/);
+  });
+
+  it("an individual customer: GET /me/addresses uses addresses_owner_account, no sequential scan", async () => {
+    const text = await plan(individual, listAddressesQuery(individual));
+    expect(text).not.toMatch(/Seq Scan on addresses/);
+    expect(text).not.toMatch(/Seq Scan on recipients/);
+    expect(text).toMatch(/addresses_owner_account/);
+    expect(rowsRead(text, "addresses")).toBeLessThan(100);
+  });
+  it("an individual customer: GET /me/recipients uses recipients_owner_account, no sequential scan", async () => {
+    const text = await plan(individual, listRecipientsQuery(individual));
+    expect(text).not.toMatch(/Seq Scan on recipients/);
+    expect(text).not.toMatch(/Seq Scan on addresses/);
+    expect(text).toMatch(/recipients_owner_account/);
   });
 });
