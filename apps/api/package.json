@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch --experimental-strip-types src/main.ts",
+    "dev": "tsup --watch --onSuccess \"node dist/main.js\"",
     "build": "tsup",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
