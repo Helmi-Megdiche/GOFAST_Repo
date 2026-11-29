@@ -60,7 +60,7 @@ create policy recipients_update on core.recipients for update to fastgo_app
 --      recipient with no address row gets no copy (a saved recipient always has its own address) but is still archived;
 --   2. every unarchived address that is an order's pickup address is archived.
 -- It is a FUNCTION, not a one-off block, because deploy.sh rolls back the code only, never the database: after a rollback past 0014 the old code
--- writes old-shape rows again, and a later migration (or the migrator by hand) calls this again after the roll forward. Idempotent: after a run no
+-- writes old-shape rows again, and the migrator calls this again after the roll forward (infra/servers/README.md, "Rollback is code only"). Idempotent: after a run no
 -- unarchived recipient is used by an order and no pickup address is unarchived, so a second call finds nothing and returns 0 (the copies made).
 -- Only the migrator runs it (SECURITY DEFINER, owned by the migrator; no EXECUTE for the app login). The timestamp is now() of the call.
 -- R__access.sql FORCEs row-level security on these tables, so the owner would see no row: it is lifted for the statements and put back at the
