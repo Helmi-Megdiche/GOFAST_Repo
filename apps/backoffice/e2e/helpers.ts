@@ -37,12 +37,14 @@ const unauthorized = { error: { code: "AUTH_REQUIRED", message: "SERVER TEXT, ne
 
 /**
  * A fake /v1: GET /v1/me answers the person of `state.me` (401 when null), POST /v1/staff/sessions answers `state.signIn` (and the person
- * becomes `state.me` on a 201), DELETE /v1/sessions ends it. Every call is recorded; anything else is a failure of the test.
+ * becomes `state.me` on a 201), DELETE /v1/sessions ends it (`state.signOut`: 204 by default; a 2xx or a 401 ends the session, anything else keeps it). Every call is recorded; anything else is a failure of the test.
  */
-export async function fakeApi(page: Page, initial: { me?: ReturnType<typeof me> | null; signIn?: Reply } = {}) {
+export async function fakeApi(page: Page, initial: { me?: ReturnType<typeof me> | null; signIn?: Reply; signOut?: Reply } = {}) {
   const state = {
     me: initial.me ?? null,
     signIn: initial.signIn ?? ({ status: 401, body: unauthorized } as Reply),
+    // DELETE /v1/sessions: 204 unless the test says otherwise. A 2xx or a 401 ends the session; anything else leaves it alive.
+    signOut: initial.signOut ?? ({ status: 204 } as Reply),
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -65,8 +67,9 @@ export async function fakeApi(page: Page, initial: { me?: ReturnType<typeof me> 
       return json(state.signIn);
     }
     if (request.method() === "DELETE" && path === "/v1/sessions") {
-      state.me = null;
-      return route.fulfill({ status: 204 });
+      if (state.signOut === "abort") return route.abort("connectionfailed");
+      if ((state.signOut.status >= 200 && state.signOut.status < 300) || state.signOut.status === 401) state.me = null;
+      return state.signOut.status === 204 ? route.fulfill({ status: 204 }) : json(state.signOut);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

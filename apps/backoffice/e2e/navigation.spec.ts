@@ -106,6 +106,42 @@ test("sign-out ends the session and goes to the sign-in page", async ({ page }) 
   await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommandes$/);
 });
 
+// GH-25 25b S1: a sign-out the server did not do is not a sign-out. The person stays where they are, signed in, and is told.
+for (const [name, signOut] of [
+  ["500", { status: 500, body: { error: { code: "INTERNAL_ERROR", message: "x", fields: [], trace_id: "tr-e2e" } } }],
+  ["403", { status: 403, body: { error: { code: "ACCESS_DENIED", message: "x", fields: [], trace_id: "tr-e2e" } } }],
+  ["a cut connection", "abort"],
+] as const) {
+  test(`sign-out answered by ${name}: the person stays signed in on the same page, with the unavailable message`, async ({ page }) => {
+    const api = await fakeApi(page, { me: me("agent"), signOut });
+    await page.goto("/fr/commandes");
+    await page.getByRole("button", { name: /Nadia B\./ }).click();
+    // Every navigation from here on, the history API ones too: the page must never visit the sign-in page (it would bounce back, so the
+    // URL at the end alone proves nothing).
+    const visited: string[] = [];
+    page.on("framenavigated", (frame) => visited.push(frame.url()));
+    await page.getByRole("button", { name: "Se déconnecter" }).click();
+    await expect(alertOf(page)).toHaveText("Le service ne répond pas. Vérifiez votre connexion.");
+    await page.waitForTimeout(500); // an absence can only be checked after a wait: a wrong redirect would come right after the answer
+    await expect(page).toHaveURL(/\/fr\/commandes$/);
+    expect(visited.filter((url) => url.includes("/connexion"))).toEqual([]);
+    await expect(page.getByRole("navigation", { name: "Back-office" })).toBeVisible();
+    await expect(page.locator("main h1")).toHaveText("Commandes");
+    expect(api.calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /v1/sessions");
+    expect(api.me).not.toBeNull(); // the fake server session is still alive
+  });
+}
+
+test("sign-out answered by 401 (no session any more) counts as signed out and goes to the sign-in page", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), signOut: { status: 401, body: { error: { code: "AUTH_REQUIRED", message: "x", fields: [], trace_id: "tr-e2e" } } } });
+  await page.goto("/fr/commandes");
+  await page.getByRole("button", { name: /Nadia B\./ }).click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/connexion$/);
+  expect(api.calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /v1/sessions");
+  expect(api.me).toBeNull();
+});
+
 test("the user menu changes the language on the same page", async ({ page }) => {
   await fakeApi(page, { me: me("agent") });
   await page.goto("/fr/commandes");
