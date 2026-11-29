@@ -13,8 +13,25 @@ type Locale = SavedRecipient["locale"];
 const ownerOf = (actor: Actor) =>
   actor.role === "merchant" ? { account: null, company: actor.accountId } : { account: actor.userId, company: null };
 
-/** A row of the address book is not the address of a recipient: that one belongs to its recipient and is edited with it (Q8). */
-const notARecipientsAddress = sql`not exists (select 1 from core.recipients rr where rr.address_id = a.id)`;
+/**
+ * The caller's own rows, written in the query as well as in the RLS policy. The policy ends in `or core.staff_reads_customers()`, an arm no
+ * index can serve, so on its own it makes every list scan the whole table for all tenants; an explicit equality on the owner column lets the
+ * planner use the owner index and keeps the policy as the second line.
+ */
+const ownedBy = (alias: string, actor: Actor) => {
+  const o = ownerOf(actor);
+  return o.company
+    ? sql`${sql.raw(alias)}.owner_company_id = ${o.company}::uuid`
+    : sql`${sql.raw(alias)}.owner_account_id = ${o.account}::uuid`;
+};
+
+/**
+ * A row of the address book is not the address of a recipient (it belongs to its recipient and is edited with it, Q8), not a pickup point
+ * of a company (PRO-03) and not the billing address of a company: the book must never archive or rewrite those.
+ */
+const notARecipientsAddress = sql`not exists (select 1 from core.recipients rr where rr.address_id = a.id)
+  and not a.is_pickup_point
+  and not exists (select 1 from core.companies c where c.billing_address_id = a.id)`;
 
 const addressOut = (r: Raw): SavedAddress => ({
   id: r.id as string,
@@ -33,11 +50,23 @@ const recipientOut = (r: Raw): SavedRecipient => ({
 
 const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale`;
 
+/** The two list statements, exported so that the plan test explains exactly what the routes run. */
+export const listAddressesQuery = (actor: Actor) => sql`select a.id, a.label, a.line, a.landmark from core.addresses a
+  where ${ownedBy("a", actor)} and a.archived_at is null and ${notARecipientsAddress}
+  order by a.created_at, a.id`;
+export const listRecipientsQuery = (actor: Actor) => sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id
+  where ${ownedBy("r", actor)} and r.archived_at is null order by r.created_at, r.id`;
+
+/** Thrown inside a transaction to roll it back, and caught outside it. */
+class NothingToKeep extends Error {}
+
 /**
  * The reads and writes of GH-122. Every call runs under the actor, so the RLS decides whose rows are visible and the grants of 0014
  * what may change. The `archived_at is null` filters keep an order's rows (all archived, orders.repo.ts) and deleted rows out.
  * RV-23: `line`, `name` and `phone_e164` are NOT NULL today. When the erasure of R105 (PLAN-PR-9-4a2) makes them nullable, the lists
  * and the updates here must skip an erased row in the same change.
+ * For 9-4a2 (R105): fastgo_app cannot update an archived row (0014: the update policies read only unarchived rows), so the erasure of a saved
+ * row needs its own login or its own policy; it cannot go through these queries.
  */
 export class MeRepo implements MePort {
   constructor(private readonly db: Db) {}
@@ -56,15 +85,7 @@ export class MeRepo implements MePort {
   // ---- addresses --------------------------------------------------------------------------------------------------------------
 
   listAddresses(actor: Actor): Promise<SavedAddress[]> {
-    return this.run(actor, async (tx) =>
-      (
-        await tx.execute(
-          sql`select a.id, a.label, a.line, a.landmark from core.addresses a
-              where a.archived_at is null and ${notARecipientsAddress}
-              order by a.created_at, a.id`,
-        )
-      ).rows.map((r) => addressOut(r as Raw)),
-    );
+    return this.run(actor, async (tx) => (await tx.execute(listAddressesQuery(actor))).rows.map((r) => addressOut(r as Raw)));
   }
 
   createAddress(actor: Actor, v: { label: string; text: string; landmark: string }, at: Date): Promise<SavedAddress> {
@@ -112,14 +133,7 @@ export class MeRepo implements MePort {
   // ---- recipients -------------------------------------------------------------------------------------------------------------
 
   listRecipients(actor: Actor): Promise<SavedRecipient[]> {
-    return this.run(actor, async (tx) =>
-      (
-        await tx.execute(
-          sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id
-              where r.archived_at is null order by r.created_at, r.id`,
-        )
-      ).rows.map((r) => recipientOut(r as Raw)),
-    );
+    return this.run(actor, async (tx) => (await tx.execute(listRecipientsQuery(actor))).rows.map((r) => recipientOut(r as Raw)));
   }
 
   createRecipient(
@@ -162,6 +176,8 @@ export class MeRepo implements MePort {
     id: string,
     v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null },
   ): Promise<SavedRecipient | null> {
+    // A saved recipient always has its own address row. One that has none (a row of the old shape) is not editable: throwing inside the
+    // transaction rolls back the name and phone written just before, so the 404 leaves nothing behind.
     return this.run(actor, async (tx) => {
       const r = (
         await tx.execute(
@@ -171,11 +187,15 @@ export class MeRepo implements MePort {
         )
       ).rows[0] as Raw | undefined;
       if (!r) return null;
+      if (r.address_id == null) throw new NothingToKeep();
       await tx.execute(
         sql`update core.addresses set line = ${v.address}, landmark = ${v.landmark}
             where id = ${r.address_id as string}::uuid and archived_at is null`,
       );
       return this.read(tx, id);
+    }).catch((error: unknown) => {
+      if (error instanceof NothingToKeep) return null;
+      throw error;
     });
   }
 

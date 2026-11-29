@@ -320,7 +320,7 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
   });
 });
 
-describe("GH-122 R104 RV-24: nobody reads or changes the rows of another owner, and an order is never changed by the book", () => {
+describe("GH-122 rights (own data, else 404) RV-24: nobody reads or changes the rows of another owner, and an order is never changed by the book", () => {
   it("A cannot read, change or delete B's address or recipient: lists exclude, PATCH and DELETE are 404, rows unchanged (person, person)", async () => {
     ip = "10.22.4.1";
     const [a, b] = [await customer(), await customer()];
@@ -373,6 +373,69 @@ describe("GH-122 R104 RV-24: nobody reads or changes the rows of another owner, 
     expect((await call("DELETE", `${RC}/${saved[0].id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect(await read()).toEqual(before);
     expect(before[0].recipient).toMatchObject({ name: "Destinataire Test", phone: "+21620999001", address: "34 Avenue Confidentielle" });
+  });
+});
+
+describe("GH-122 RV-17 (decided, Q3): every member of a company edits the company's rows; another company gets 404", () => {
+  it("member A creates, member B lists, edits and deletes it (addresses and recipients); a third company sees nothing", async () => {
+    ip = "10.22.6.1";
+    const [a, b, other] = [await merchant(), await merchant(), await merchant()];
+    // B joins A's company, then signs in again: the session carries the company at sign-in
+    const company = (await q("select company_id from core.company_members where account_id = $1", [a.id])).rows[0].company_id as string;
+    await q("update core.company_members set company_id = $1 where account_id = $2", [company, b.id]);
+    const login = await call("POST", "/v1/sessions", { body: { identifier: b.phone, password: PASSWORD } });
+    expect(login.statusCode).toBe(201);
+    const member = { cookie: sessionOf(login) };
+
+    const address = (await call("POST", AD, { cookie: a.cookie, body: addr({ label: "Dépôt" }) })).json();
+    const recipient = (await call("POST", RC, { cookie: a.cookie, body: rec({ name: "Dest Société" }) })).json();
+    expect((await call("GET", AD, { cookie: member.cookie })).json()).toEqual([address]);
+    expect((await call("GET", RC, { cookie: member.cookie })).json()).toEqual([recipient]);
+    const edited = await call("PATCH", `${AD}/${address.id}`, { cookie: member.cookie, body: addr({ label: "Changé par B" }) });
+    expect(edited.statusCode).toBe(200);
+    expect((await call("GET", AD, { cookie: a.cookie })).json()).toEqual([edited.json()]);
+    expect((await call("PATCH", `${RC}/${recipient.id}`, { cookie: member.cookie, body: rec({ name: "Changé par B" }) })).json().name).toBe("Changé par B");
+
+    // a company that is not theirs: 404 everywhere, and nothing changes
+    for (const [route, id] of [[AD, address.id], [RC, recipient.id]] as const) {
+      expect((await call("PATCH", `${route}/${id}`, { cookie: other.cookie, body: route === AD ? addr({ label: "pris" }) : rec({ name: "pris" }) })).statusCode).toBe(404);
+      expect((await call("DELETE", `${route}/${id}`, { cookie: other.cookie })).statusCode).toBe(404);
+      expect((await call("GET", route, { cookie: other.cookie })).json()).toEqual([]);
+    }
+    expect((await call("DELETE", `${AD}/${address.id}`, { cookie: member.cookie })).statusCode).toBe(204);
+    expect((await call("DELETE", `${RC}/${recipient.id}`, { cookie: member.cookie })).statusCode).toBe(204);
+    expect((await call("GET", AD, { cookie: a.cookie })).json()).toEqual([]);
+    expect((await call("GET", RC, { cookie: a.cookie })).json()).toEqual([]);
+  });
+});
+
+describe("GH-122 S4: pickup points and billing addresses of a company are not in the book", () => {
+  it.each([
+    ["a pickup point", (id: string) => q("update core.addresses set is_pickup_point = true where id = $1", [id])],
+    ["the billing address", async (id: string) => q("update core.companies set billing_address_id = $1 where id = (select owner_company_id from core.addresses where id = $1)", [id])],
+  ] as const)("%s is not listed and the book cannot edit or delete it (404), the row stays as it was", async (_name, mark) => {
+    ip = "10.22.6.2";
+    const who = await merchant();
+    const a = (await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Réservée" }) })).json();
+    const plain = (await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Ordinaire" }) })).json();
+    await mark(a.id);
+    expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([plain]);
+    expect((await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) })).statusCode).toBe(404);
+    expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(404);
+    expect((await q("select label, archived_at from core.addresses where id = $1", [a.id])).rows[0]).toEqual({ label: "Réservée", archived_at: null });
+  });
+});
+
+describe("GH-122 review: a recipient with no address row is not editable and nothing is committed", () => {
+  it("PATCH answers 404 and the name and phone it was given are NOT written (the whole transaction rolls back)", async () => {
+    ip = "10.22.6.3";
+    const who = await customer();
+    const id = (
+      await q("insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Sans adresse', '+21620000077', null) returning id", [who.id])
+    ).rows[0].id as string;
+    const res = await call("PATCH", `${RC}/${id}`, { cookie: who.cookie, body: rec({ name: "Nom écrit à tort" }) });
+    expect(res.statusCode).toBe(404);
+    expect((await q("select name, phone_e164 from core.recipients where id = $1", [id])).rows[0]).toEqual({ name: "Sans adresse", phone_e164: "+21620000077" });
   });
 });
 

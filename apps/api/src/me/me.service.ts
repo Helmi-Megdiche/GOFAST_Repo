@@ -106,7 +106,7 @@ export class MeService {
   async updateRecipient(actor: Actor, id: string, body: SavedRecipientIn): Promise<SavedRecipient> {
     const v = this.recipientOf(body);
     await this.writable(actor);
-    // PATCH replaces name, phone, address and landmark; an omitted locale keeps the stored one (Q5, PROVISIONAL).
+    // PATCH replaces name, phone, address and landmark; an omitted locale keeps the stored one (Q5, decided).
     const row = await this.d.port.updateRecipient(actor, id, { ...v, locale: body.locale ?? null });
     if (!row) throw new ApiError("NOT_FOUND");
     return row;

@@ -71,6 +71,7 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
     for (const [column, set] of [
       ["owner_account_id", sql`owner_account_id = ${person}::uuid`],
       ["owner_company_id", sql`owner_company_id = null`],
+      ["address_id", sql`address_id = null`], // a recipient keeps its own address row: nothing in the app re-points it (RV-21)
       ["created_at", sql`created_at = now() - interval '1 day'`],
       ["id", sql`id = gen_random_uuid()`],
     ] as const) {
@@ -79,14 +80,13 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
     }
   });
 
-  it("still lets the owner change the columns of the book: label, line, landmark and archived_at; name, phone, address, locale and archived_at", async () => {
+  it("still lets the owner change the columns of the book: label, line, landmark and archived_at; name, phone, locale and archived_at", async () => {
     const address = await newAddress("account");
-    const other = await newAddress("account", "Rue Autre");
     const recipient = await newRecipient("account", address);
     await update(individual, sql`update core.addresses set label = 'Bureau', line = 'Rue Neuve', landmark = 'à droite' where id = ${address}::uuid`);
     expect(await addressRow(address)).toMatchObject({ label: "Bureau", line: "Rue Neuve", landmark: "à droite" });
-    await update(individual, sql`update core.recipients set name = 'Nouveau Nom', phone_e164 = '+21620000051', address_id = ${other}::uuid, locale = 'en' where id = ${recipient}::uuid`);
-    expect(await recipientRow(recipient)).toMatchObject({ name: "Nouveau Nom", phone_e164: "+21620000051", address_id: other, locale: "en" });
+    await update(individual, sql`update core.recipients set name = 'Nouveau Nom', phone_e164 = '+21620000051', locale = 'en' where id = ${recipient}::uuid`);
+    expect(await recipientRow(recipient)).toMatchObject({ name: "Nouveau Nom", phone_e164: "+21620000051", address_id: address, locale: "en" });
     await update(individual, sql`update core.recipients set archived_at = now() where id = ${recipient}::uuid`);
     await update(individual, sql`update core.addresses set archived_at = now() where id = ${address}::uuid`);
     expect((await recipientRow(recipient)).archived_at).not.toBeNull();
@@ -114,13 +114,13 @@ describe("GH-122 RV-20: an archived row cannot be edited, or brought back, throu
   });
 });
 
-describe("GH-122 R104: a recipient cannot point at the address of another owner", () => {
-  it("insert and update are refused by the policy, and the row is unchanged", async () => {
+describe("GH-122 rights (own data, else 404): a recipient cannot point at the address of another owner", () => {
+  it("an insert is refused by the policy; an update of address_id is refused by the grant (no column right), and the row is unchanged", async () => {
     const mine = await newAddress("account");
     const theirs = await newAddress("company");
     const recipient = await newRecipient("account", mine);
     const before = await recipientRow(recipient);
-    await expectDbError(update(individual, sql`update core.recipients set address_id = ${theirs}::uuid where id = ${recipient}::uuid`), /row-level security/);
+    await expectDbError(update(individual, sql`update core.recipients set address_id = ${theirs}::uuid where id = ${recipient}::uuid`), /permission denied/);
     expect(await recipientRow(recipient)).toEqual(before);
     await expectDbError(
       update(individual, sql`insert into core.recipients (owner_account_id, name, phone_e164, address_id) values (${person}::uuid, 'X', '+21620000052', ${theirs}::uuid)`),
