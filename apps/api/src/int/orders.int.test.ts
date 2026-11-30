@@ -241,6 +241,7 @@ describe("definer functions", () => {
       "lock_order",
       "login_account",
       "mark_phone_verified",
+      "pickup_arrivals",
       "recipient_link",
       "record_order_created",
       "rehash_password",
@@ -266,7 +267,7 @@ describe("definer functions", () => {
         continue;
       }
       const second = f.proname.startsWith("staff_totp_");
-      const orderWriter = ["record_order_created", "sms_tracking_payload", "assert_order_actor", "auto_confirm_order", "cancel_order", "confirm_order", "lock_order"].includes(f.proname);
+      const orderWriter = ["record_order_created", "sms_tracking_payload", "assert_order_actor", "auto_confirm_order", "cancel_order", "confirm_order", "lock_order", "pickup_arrivals"].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second ? "fastgo_staff_auth" : orderWriter ? "fastgo_order_writer" : "fastgo_public_reader",
         app: !["account_for_login", "sms_tracking_payload", "assert_order_actor", "staff_totp_enrol", "staff_totp_reset"].includes(f.proname),
