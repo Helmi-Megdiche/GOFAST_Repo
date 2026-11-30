@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { isStorableTimestamp } from "@fastgo/domain";
+import { cancelFeeOf, cancelOption, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -54,7 +54,7 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
 
 const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
-  o.created_at, o.canceled_at, o.cancel_fee, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
+  o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.address_unconfirmed,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
@@ -239,18 +239,65 @@ export class OrdersRepo implements OrdersPort {
 
   /** Orders and their parcels, the parcels of the whole page in one query (no N+1). */
   private async read(tx: Tx, where: SQL, tail: SQL = sql`order by o.created_at desc, o.id desc`): Promise<(OrderOut & { cursor: string })[]> {
-    const rows = (await tx.execute(sql`select ${ORDER_COLUMNS} ${ORDER_JOINS} where ${where} ${tail}`)).rows as Raw[];
-    if (rows.length === 0) return [];
+    return (await this.readPage(tx, where, tail)).items;
+  }
+
+  /**
+   * One page of orders, each with what the screen needs besides the row, read ONCE for the whole page (GH-120a):
+   * - the arrival of the driver, from `core.pickup_arrivals`, one call for the page, only for the orders that are `assigned` (the only
+   *   state in which the option depends on it) and only for the orders that are shown (`keep`): the definer caps its array at the list maximum;
+   * - the amount of the cancel fee before a cancel, from `pricing_settings`, read once and only when some order is `withFee`;
+   * - the time of the latest proof of each parcel, named columns only (the app can read the whole `proofs` row: never `file_id`, `location`,
+   *   `validated_by`).
+   * The option itself comes from `cancelOption` and `cancelFeeOf` of packages/domain: the one rule (supervisor S2).
+   * `keep` is the page size: the list reads one row more to know whether a next page exists, and that row gets none of the above.
+   */
+  private async readPage(
+    tx: Tx,
+    where: SQL,
+    tail: SQL = sql`order by o.created_at desc, o.id desc`,
+    keep?: number,
+  ): Promise<{ items: (OrderOut & { cursor: string })[]; more: boolean }> {
+    const fetched = (await tx.execute(sql`select ${ORDER_COLUMNS} ${ORDER_JOINS} where ${where} ${tail}`)).rows as Raw[];
+    const rows = keep === undefined ? fetched : fetched.slice(0, keep);
+    const more = fetched.length > rows.length;
+    if (rows.length === 0) return { items: [], more };
     const ids = sql.join(rows.map((r) => sql`${r.id as string}::uuid`), sql`, `);
     const parcels = (
       await tx.execute(
-        sql`select id, order_id, position, barcode, size, weight_declared_g, status, attempts from core.parcels
+        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts from core.parcels
              where order_id in (${ids}) order by order_id, position nulls last, created_at, id`,
       )
     ).rows as Raw[];
     const by = new Map<string, Raw[]>();
     for (const p of parcels) by.set(p.order_id as string, [...(by.get(p.order_id as string) ?? []), p]);
-    return rows.map((r) => ({ ...toOrder(r, by.get(r.id as string) ?? []), cursor: `${r.created_cursor as string}|${r.id as string}` }));
+
+    const proofAt = new Map<string, string>();
+    if (parcels.length > 0) {
+      const parcelIds = sql.join(parcels.map((p) => sql`${p.id as string}::uuid`), sql`, `);
+      const proofs = (await tx.execute(sql`select parcel_id, max(captured_at) as captured_at from core.proofs where parcel_id in (${parcelIds}) group by parcel_id`)).rows as Raw[];
+      for (const p of proofs) proofAt.set(p.parcel_id as string, iso(p.captured_at));
+    }
+
+    const assigned = rows.filter((r) => r.status === "assigned").map((r) => r.id as string);
+    const arrivals = new Map<string, unknown>();
+    if (assigned.length > 0) {
+      const list = sql`array[${sql.join(assigned.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
+      for (const a of (await tx.execute(sql`select order_id, arrived_at from core.pickup_arrivals(${list})`)).rows as Raw[]) arrivals.set(a.order_id as string, a.arrived_at);
+    }
+    let fee: number | undefined;
+    const feeSetting = async (): Promise<number> => {
+      fee ??= int(((await tx.execute(sql`select cancel_fee_millimes from core.pricing_settings`)).rows as Raw[])[0]!.cancel_fee_millimes);
+      return fee;
+    };
+
+    const items: (OrderOut & { cursor: string })[] = [];
+    for (const r of rows) {
+      const option = cancelOption({ status: r.status as OrderOut["status"] }, arrivals.get(r.id as string) ? { arrivedAt: arrivals.get(r.id as string) } : null);
+      const cancel_option = { option, fee_millimes: cancelFeeOf(option) === "applies" ? await feeSetting() : null };
+      items.push({ ...toOrder(r, by.get(r.id as string) ?? [], proofAt, cancel_option), cursor: `${r.created_cursor as string}|${r.id as string}` });
+    }
+    return { items, more };
   }
 
   async get(actor: Actor, id: string): Promise<OrderOut | null> {
@@ -272,12 +319,11 @@ export class OrdersRepo implements OrdersPort {
       conds.push(sql`(o.created_at, o.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }
     return this.run(actor, async (tx) => {
-      const rows = await this.read(tx, sql.join(conds, sql` and `), sql`order by o.created_at desc, o.id desc limit ${q.limit + 1}`);
-      const items = rows.slice(0, q.limit);
+      const { items, more } = await this.readPage(tx, sql.join(conds, sql` and `), sql`order by o.created_at desc, o.id desc limit ${q.limit + 1}`, q.limit);
       const last = items[items.length - 1];
       return {
         items: items.map(stripCursor),
-        next_cursor: rows.length > q.limit && last ? Buffer.from(last.cursor, "utf8").toString("base64url") : null,
+        next_cursor: more && last ? Buffer.from(last.cursor, "utf8").toString("base64url") : null,
       };
     });
   }
@@ -346,7 +392,7 @@ export class OrdersRepo implements OrdersPort {
 const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string }): OrderOut => order;
 
 /** The contract's Order from a row and its parcels. The money is integer millimes. */
-function toOrder(r: Raw, parcels: Raw[]): OrderOut {
+function toOrder(r: Raw, parcels: Raw[], proofAt: Map<string, string>, cancel_option: OrderOut["cancel_option"]): OrderOut {
   const zone = (id: unknown, name: unknown) => ({ zone_id: id as string, zone_name: (name as string | null) ?? "" });
   return {
     id: r.id as string,
@@ -380,10 +426,22 @@ function toOrder(r: Raw, parcels: Raw[]): OrderOut {
       barcode: (p.barcode as string | null) ?? "",
       type: p.size as OrderOut["parcels"][number]["type"],
       weight_declared_g: int(p.weight_declared_g),
+      weight_measured_g: p.weight_measured_g == null ? null : int(p.weight_measured_g),
+      proof_level: p.proof_level as OrderOut["parcels"][number]["proof_level"],
+      proof_at: proofAt.get(p.id as string) ?? null,
       status: p.status as OrderOut["parcels"][number]["status"],
       attempts: int(p.attempts),
     })),
     loss_reported: parcels.some((p) => p.status === "lost"),
-    cancel: r.canceled_at ? { at: iso(r.canceled_at), fee: r.cancel_fee as NonNullable<OrderOut["cancel"]>["fee"] } : null,
+    cancel: r.canceled_at
+      ? {
+          at: iso(r.canceled_at),
+          fee: r.cancel_fee as NonNullable<OrderOut["cancel"]>["fee"],
+          // the amount stored when it was canceled (set exactly when the fee applied, 0012), never the setting of now
+          fee_millimes: r.cancel_fee === "applies" && r.cancel_fee_millimes != null ? int(r.cancel_fee_millimes) : null,
+        }
+      : null,
+    cancel_option,
+    fragile: Boolean(r.fragile),
   };
 }
