@@ -101,9 +101,12 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
     expect((await repo.listAddresses(merchant)).map((a) => a.text)).toContain("Rue du Départ");
   });
 
-  it("applies what comes after 0012 (0013, the staff second factor, then 0014) to it", async () => {
+  it("applies every migration after 0012 (0013, the staff second factor, 0014, and whatever comes later) to it, in order", async () => {
     applied = await migrate(db.url("fastgo_migrator"));
-    expect(applied).toEqual(["0013_staff_totp.sql", "0014_address_book.sql"]);
+    // The list is read from the folder, so a later migration (0015, ...) does not make this test lie.
+    const after = readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{4}_.+\.sql$/.test(f) && f.slice(0, 4) > "0012").sort();
+    expect(after).toContain("0014_address_book.sql");
+    expect(applied).toEqual(after);
   });
 
   it("the orders read exactly the same", async () => {
