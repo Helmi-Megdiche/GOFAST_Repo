@@ -8,8 +8,9 @@ type Client = ReturnType<typeof createApiClient>;
 
 /**
  * GH-20 (20-e): the address book on the real API, 8 routes under /v1/me. R902: the rows are personal
- * data, so every call is `no-store` (no HTTP cache, no bfcache copy of an answer) and nothing is kept
- * here: the adapter has no state. RV-28: no mock row ever comes from this file.
+ * data, so the reads are `no-store` (pinned by address-book.test.ts; no HTTP cache copy of an answer)
+ * and the writes carry the same option, which no test pins. Nothing is kept here: the adapter has
+ * no state. RV-28: no mock row ever comes from this file.
  *
  * The contract's PATCH replaces the text fields, so the caller always sends all of them; `locale` of
  * a recipient is sent only when the caller gives one (the stored language stays otherwise).

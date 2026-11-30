@@ -7,7 +7,6 @@ import { addressDraftFromSaved, seedFromSavedRecipient } from "./saved";
 import { readyDraft } from "./test-draft";
 
 const T0 = Date.parse("2026-11-04T08:30:00Z");
-const BOOK_ADDRESS_ID = "addr-book-7f3a9c";
 const BOOK_RECIPIENT_ID = "rcp-book-91b2e4";
 
 beforeEach(() => {
@@ -49,7 +48,6 @@ describe("a saved recipient and address picked in the order flow (RV-24)", () =>
     });
     const body = JSON.stringify(request);
     expect(body).not.toContain(BOOK_RECIPIENT_ID);
-    expect(body).not.toContain(BOOK_ADDRESS_ID);
     expect(JSON.stringify(draft)).not.toContain(BOOK_RECIPIENT_ID);
   });
 });

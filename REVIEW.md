@@ -199,3 +199,7 @@ Source: #20 PR 4a round 1, Change A returned the stale copy; the reset form sent
 **RV-29. In e2e, a control that changes back by itself is clicked with `click()`, never `check()` or `uncheck()`.**
 A failed save or an optimistic undo puts the box back before Playwright reads it, and `check()` throws "did not change its state" when it did not change. Click, then assert the error and `not.toBeChecked()`. Plain form boxes (CGV, terms) keep `check()`.
 Source: #127, `profile-api.spec.ts` "20-d: a failed notification save puts the toggle back" failed 2 of 30 runs with 4 workers.
+
+**RV-30. A test that says "no mock data shows" seeds the mock store in the exact shape the reader reads, and its twin is the adapter forced to mock: the test must fail then.**
+An array seed read as an empty table (`readTable` returns `{}` for an array), so the guard could never fail whichever adapter ran. Seed keyed objects, then force the adapter to mock once and see the test fail on the mock row.
+Source: #20 20-e round 1 B1, `address-book-api.spec.ts` seeded `fg.mock.addresses` as an array and "an empty book shows the empty states" passed with the adapter forced to mock.

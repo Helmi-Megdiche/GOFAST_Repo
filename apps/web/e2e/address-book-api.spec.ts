@@ -1,6 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { axe, noOverflow } from "./helpers";
-import { FIRST_CODE } from "./helpers";
+import { axe, FIRST_CODE, noOverflow } from "./helpers";
 import { fillParcel, chooseStandard, payAndAccept, start, textbox, fillSender } from "./flow";
 
 /**
@@ -11,7 +10,7 @@ import { fillParcel, chooseStandard, payAndAccept, start, textbox, fillSender } 
  */
 
 type Row = Record<string, unknown>;
-type Call = { method: string; path: string; body: Row | null; cache: string };
+type Call = { method: string; path: string; body: Row | null };
 type Reply = { status: number; body?: unknown } | "abort";
 
 const err = (code: string, fields: { name: string; reason: string }[] = []) => ({
@@ -62,17 +61,17 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
           maskedPhone: "+216 55 ••• 456",
         }),
       );
-      // Mock rows the api screens must never render (RV-28).
+      // Mock rows the api screens must never render (RV-28). Keyed objects: readTable returns {} for an array (RV-30).
       localStorage.setItem(
         "fg.mock.addresses",
-        JSON.stringify([
-          { id: "mock-a", accountId: "acc-customer", label, text: "Rue Mock 1", landmark: "" },
-        ]),
+        JSON.stringify({
+          "mock-a": { id: "mock-a", accountId: "acc-customer", label, text: "Rue Mock 1", landmark: "" },
+        }),
       );
       localStorage.setItem(
         "fg.mock.recipients",
-        JSON.stringify([
-          {
+        JSON.stringify({
+          "mock-r": {
             id: "mock-r",
             accountId: "acc-customer",
             name,
@@ -81,7 +80,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
             landmark: "",
             locale: "fr",
           },
-        ]),
+        }),
       );
     },
     { label: MOCK_ADDRESS_LABEL, name: MOCK_RECIPIENT_NAME },
@@ -92,7 +91,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
     const path = new URL(request.url()).pathname;
     const raw = request.postData();
     const body = raw ? (JSON.parse(raw) as Row) : null;
-    state.calls.push({ method: request.method(), path, body, cache: request.headers()["cache-control"] ?? "" });
+    state.calls.push({ method: request.method(), path, body, });
     const key = `${request.method()} ${path}`;
     const planned = state.next.get(key);
     if (planned) {
@@ -208,6 +207,8 @@ test("C08: both lists come from the API, never from the mock tables (RV-28)", as
   await expect(main(page).getByText("Karim Sassi")).toBeVisible();
   await expect(main(page).getByText(MOCK_ADDRESS_LABEL)).toHaveCount(0);
   await expect(main(page).getByText(MOCK_RECIPIENT_NAME)).toHaveCount(0);
+  // S3: with the flag on, the space nav shows the entry (it is on the page being read).
+  await expect(page.getByRole("link", { name: "Adresses", exact: true }).first()).toBeVisible();
   expect(api.calls("GET", "/v1/me/addresses").length).toBeGreaterThan(0);
   expect(api.calls("GET", "/v1/me/recipients").length).toBeGreaterThan(0);
 });
@@ -215,9 +216,9 @@ test("C08: both lists come from the API, never from the mock tables (RV-28)", as
 test("C08: an empty book shows the empty states, not the mock rows (RV-28)", async ({ page }) => {
   await fakeApi(page);
   await openBook(page);
-  await expect(main(page).getByText("Aucune adresse enregistrée.")).toBeVisible();
   await expect(main(page).getByText(MOCK_ADDRESS_LABEL)).toHaveCount(0);
   await expect(main(page).getByText(MOCK_RECIPIENT_NAME)).toHaveCount(0);
+  await expect(main(page).getByText("Aucune adresse enregistrée.")).toBeVisible();
 });
 
 test("C08: add, edit and delete an address go through POST, PATCH and DELETE", async ({ page }) => {
@@ -351,6 +352,49 @@ test("C08: a 401 goes to sign-in with the page to come back to", async ({ page }
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
 });
 
+test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile; a 403 says access denied (S2)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  // Record whether a failure text is ever on screen (window.name survives the navigation), and hold the
+  // sign-in document back so the old page stays up long enough for the text to show if it were going to.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      // Only after the test arms it (just before the 401 attempt): the 403 text of the first attempt is expected.
+      if (!location.pathname.includes("/compte/") || sessionStorage.getItem("armed") !== "1") return;
+      const text = document.body?.innerText ?? "";
+      if (text.includes("L'enregistrement a échoué") || text.includes("Vous n'avez pas le droit")) {
+        window.name = "failure-shown";
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/connexion**", async (route) => {
+    if (route.request().resourceType() === "document") await held;
+    await route.continue();
+  });
+  await openBook(page);
+  await main(page).getByRole("button", { name: "Ajouter" }).click();
+  await main(page).getByLabel("Nom de l'adresse").fill("Entrepôt");
+  await textField(page).fill("5 Rue des Entrepreneurs");
+  api.plan("POST /v1/me/addresses", { status: 403, body: err("ACCESS_DENIED") });
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByText("Vous n'avez pas le droit d'effectuer cette action.")).toBeVisible();
+  await page.evaluate(() => {
+    window.name = "";
+    sessionStorage.setItem("armed", "1");
+  });
+  api.plan("POST /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => api.calls("POST", "/v1/me/addresses").length).toBe(2);
+  // The 401 is answered by the redirect alone: the old page stays up for this wait and shows nothing new.
+  await page.waitForTimeout(500);
+  release();
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=/, { timeout: 10000 });
+  expect(await page.evaluate(() => window.name)).not.toContain("failure-shown");
+});
+
 test("C08: axe and 360 px", async ({ page }) => {
   await fakeApi(page, { addresses: [OFFICE], recipients: [KARIM] });
   await page.setViewportSize({ width: 360, height: 800 });
@@ -363,7 +407,7 @@ test("C08: axe and 360 px", async ({ page }) => {
   expect(await axe(page)).toEqual([]);
 });
 
-test("N2: after sign-out, Back shows no book row, and the book is read again with no-store", async ({
+test("N2: after sign-out, Back shows no book row, and the book is asked again", async ({
   page,
 }) => {
   const api = await fakeApi(page, { addresses: [OFFICE], recipients: [KARIM] });
@@ -374,8 +418,12 @@ test("N2: after sign-out, Back shows no book row, and the book is read again wit
   await expect(page).toHaveURL(/\/fr\/connexion/);
   // The session is gone: the API now refuses the book.
   api.plan("GET /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
+  const before = api.calls("GET", "/v1/me/addresses").length;
   await page.goBack();
   await expect(page.locator("body")).not.toContainText("Bureau Lac");
+  // S1: the book is asked again after Back (not served from the bfcache). The fetch cache mode itself is
+  // not visible to page.route; `NO_STORE` is pinned by address-book.test.ts (reads both lists, after sign-out).
+  await expect.poll(() => api.calls("GET", "/v1/me/addresses").length).toBeGreaterThan(before);
   await expect(page.locator("body")).not.toContainText("Karim Sassi");
   const stores = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stores).not.toContain("Bureau Lac");
@@ -387,6 +435,9 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
 }) => {
   const api = await fakeApi(page, { addresses: [OFFICE], recipients: [KARIM] });
   await start(page);
+  // B2: the picker lists the API rows only, never the mock table's row (RV-28).
+  await expect(page.getByLabel("Adresse enregistrée").locator("option", { hasText: MOCK_ADDRESS_LABEL })).toHaveCount(0);
+  await expect(page.getByLabel("Adresse enregistrée").locator("option", { hasText: "Bureau Lac" })).toHaveCount(1);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau Lac" });
   await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   await textbox(page, "Votre nom").fill("Yasmine K.");
@@ -394,6 +445,8 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
+  await expect(page.getByLabel("Destinataire enregistré").locator("option", { hasText: "Karim Sassi" })).toHaveCount(1);
+  await expect(page.getByLabel("Destinataire enregistré").locator("option", { hasText: MOCK_RECIPIENT_NAME })).toHaveCount(0);
   await page.getByLabel("Destinataire enregistré").selectOption({ label: "Karim Sassi" });
   await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim Sassi");
   await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");

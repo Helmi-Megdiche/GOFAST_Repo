@@ -54,10 +54,20 @@ export function AddressBookView() {
 type Removing = { kind: "address" | "recipient"; id: string } | null;
 
 /** What a save tells the form: keep it open with errors, or close it. */
-type SaveOutcome = { status: "ok" } | { status: "gone" } | { status: "invalid"; fields: string[] } | { status: "failed" };
+type SaveOutcome =
+  | { status: "ok" }
+  | { status: "gone" }
+  | { status: "auth" }
+  | { status: "forbidden" }
+  | { status: "invalid"; fields: string[] }
+  | { status: "failed" };
+
+/** A 401 was answered by the redirect to sign-in: nothing else is shown while the page changes. */
+type Redirecting = { status: "auth" };
 
 function Book({ session, book, reload }: { session: Session; book: BookData; reload: () => void }) {
   const t = useTranslations("addressBook");
+  const tErrors = useTranslations("apiErrors");
   const locale = useLocale();
   const router = useRouter();
   const { addresses, recipients } = book;
@@ -68,13 +78,16 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
   const [problem, setProblem] = useState<string | null>(null);
   const focusAdd = () => document.getElementById("address-add")?.focus();
 
-  /** 401 sends the person to sign-in; a 5xx or a cut is "failed" (the form stays filled). */
-  async function run<T>(call: () => Promise<BookResult<T>>): Promise<BookResult<T> | null> {
+  /** 401 sends the person to sign-in (and says so: no message); a 5xx or a cut is null (the form stays filled). */
+  async function run<T>(
+    call: () => Promise<BookResult<T>>,
+  ): Promise<BookResult<T> | Redirecting | null> {
     try {
       return await call();
     } catch (error) {
       if (error instanceof AuthRequiredError) {
         window.location.assign(signInUrl(locale, window.location.pathname));
+        return { status: "auth" };
       }
       return null;
     }
@@ -96,6 +109,8 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
       focusAdd();
       return { status: "ok" };
     }
+    if (result?.status === "auth") return { status: "auth" };
+    if (result?.status === "forbidden") return { status: "forbidden" };
     if (result?.status === "invalid") return { status: "invalid", fields: result.fields };
     if (result?.status === "notFound") {
       // Removed in another tab: say so, close the form and show the real list.
@@ -118,6 +133,7 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
         ? port.deleteAddress(session, target.id)
         : port.deleteRecipient(session, target.id),
     );
+    if (result?.status === "auth") return;
     // N1: a 404 means it is already gone, which is what the person wanted: not a red error.
     if (result?.status === "ok" || result?.status === "notFound") {
       setProblem(null);
@@ -127,7 +143,7 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
       document.getElementById("address-book-title")?.focus();
     } else {
       setNotice(null);
-      setProblem(t("removeFailed"));
+      setProblem(result?.status === "forbidden" ? tErrors("ACCESS_DENIED") : t("removeFailed"));
     }
   };
 
@@ -302,6 +318,7 @@ function AddressForm({
   onCancel: () => void;
 }) {
   const t = useTranslations("addressBook.form");
+  const tErrors = useTranslations("apiErrors");
   const message = useErrorMessage();
   const headingId = useId();
   const labelRef = useRef<HTMLInputElement>(null);
@@ -313,6 +330,7 @@ function AddressForm({
   });
   const [errors, setErrors] = useState<{ label?: string; text?: string }>({});
   const [failed, setFailed] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent) {
@@ -324,6 +342,7 @@ function AddressForm({
     };
     setErrors(next);
     setFailed(false);
+    setForbidden(false);
     // The first field in error takes the focus.
     if (next.label) return labelRef.current?.focus();
     if (next.text) return textRef.current?.focus();
@@ -331,7 +350,13 @@ function AddressForm({
     const outcome = await onSave(values);
     // "ok" and "gone" close the form (it unmounts); the other answers keep it, filled (R202 spirit).
     if (outcome.status === "ok" || outcome.status === "gone") return;
+    // "auth": the page is leaving for sign-in; the form stays as it is and shows nothing new.
+    if (outcome.status === "auth") return;
     setBusy(false);
+    if (outcome.status === "forbidden") {
+      setForbidden(true);
+      return;
+    }
     if (outcome.status === "invalid") {
       // The server names the inputs: each error goes on its own field (server text is never shown).
       const server = {
@@ -376,6 +401,7 @@ function AddressForm({
           />
         </Field>
         {failed ? <Alert tone="error">{t("network")}</Alert> : null}
+        {forbidden ? <Alert tone="error">{tErrors("ACCESS_DENIED")}</Alert> : null}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>
             {t("save")}
