@@ -80,6 +80,7 @@ prepare_sshd() { # once: packages, a test key, host key, config
     # CI passes APT_MIRROR so one outside mirror being down cannot turn every PR red (GH-134). Unset: Ubuntu's own sources.
     if [ -n "${APT_MIRROR:-}" ]; then
       sed -i -E "s#^(URIs:[[:space:]]*).*#\1${APT_MIRROR}#" /etc/apt/sources.list.d/ubuntu.sources || return 1
+      echo "apt sources now: $(grep -h '^URIs:' /etc/apt/sources.list.d/ubuntu.sources | sort -u | tr '\n' ' ')"
     fi
     apt-get update -qq -o Acquire::Retries=3 >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 openssh-server openssh-client >/dev/null || return 1
   fi
