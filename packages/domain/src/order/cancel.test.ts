@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OrderStatus } from "../states";
-import { canAutoConfirm, cancelFeeOf, cancelOption } from "./cancel";
+import { CANCEL_OPTIONS, canAutoConfirm, cancelFeeOf, cancelOption } from "./cancel";
 
 // GH-22 (PR 4b-2b): R212 and R209 as pure rules, moved from the web mock (R212) or written here (R209).
 
@@ -71,5 +71,13 @@ describe("R209 canAutoConfirm: the four checks, and which null lines are allowed
   });
   it("a null vat or stamp line does not block it (GOFAST has not confirmed them), a negative discount line neither", () => {
     expect(canAutoConfirm({ ...ok, lines: [{ kind: "base", millimes: 6000 }, { kind: "discount", millimes: -500 }, { kind: "vat", millimes: null }] })).toBe(true);
+  });
+});
+
+describe("GH-120a CANCEL_OPTIONS: the list the contract copies", () => {
+  const statuses: OrderStatus[] = ["received", "confirmed", "assigned", "pickup_failed", "picked_up", "in_transit", "delivered", "partially_delivered", "returned", "lost", "canceled"];
+  it("lists every value cancelOption can answer, and each of them is reachable", () => {
+    const answered = new Set(statuses.flatMap((status) => [cancelOption({ status }, null), cancelOption({ status }, { arrivedAt: 1 })]));
+    expect([...answered].sort()).toEqual([...CANCEL_OPTIONS].sort());
   });
 });

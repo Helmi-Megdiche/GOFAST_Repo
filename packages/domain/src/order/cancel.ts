@@ -2,7 +2,8 @@ import type { OrderStatus } from "../states";
 import type { CancelFee } from "./order-model";
 
 /** CMD-08, R212: what the client may do with an order. */
-export type CancelOption = "free" | "withFee" | "mayHaveFee" | "claimOnly" | "none";
+export const CANCEL_OPTIONS = ["free", "withFee", "mayHaveFee", "claimOnly", "none"] as const;
+export type CancelOption = (typeof CANCEL_OPTIONS)[number];
 
 /**
  * What the client may do with an order, from its state and its pickup mission (the latest one that is not refused,
