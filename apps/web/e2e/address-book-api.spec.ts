@@ -65,7 +65,13 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
       localStorage.setItem(
         "fg.mock.addresses",
         JSON.stringify({
-          "mock-a": { id: "mock-a", accountId: "acc-customer", label, text: "Rue Mock 1", landmark: "" },
+          "mock-a": {
+            id: "mock-a",
+            accountId: "acc-customer",
+            label,
+            text: "Rue Mock 1",
+            landmark: "",
+          },
         }),
       );
       localStorage.setItem(
@@ -91,7 +97,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
     const path = new URL(request.url()).pathname;
     const raw = request.postData();
     const body = raw ? (JSON.parse(raw) as Row) : null;
-    state.calls.push({ method: request.method(), path, body, });
+    state.calls.push({ method: request.method(), path, body });
     const key = `${request.method()} ${path}`;
     const planned = state.next.get(key);
     if (planned) {
@@ -151,7 +157,9 @@ function answer(
   }
   if (method === "POST" && path === "/v1/orders") {
     state.orders.push(body as Row);
-    const recipient = (body as { recipient?: Row & { address?: { text?: string; landmark?: string } } }).recipient;
+    const recipient = (
+      body as { recipient?: Row & { address?: { text?: string; landmark?: string } } }
+    ).recipient;
     // N4: a recipient sent with save: true is saved by the server, as the real API does.
     if (recipient?.save === true) {
       state.recipients.push({
@@ -171,7 +179,12 @@ function answer(
 const main = (page: Page) => page.locator("main");
 // The form has three textboxes (name, address, landmark); the accessible name of the address one carries the required mark.
 const textField = (page: Page) => main(page).getByRole("textbox").nth(1);
-const OFFICE = { id: "a-1", label: "Bureau Lac", text: "Avenue Habib Bourguiba", landmark: "Face à la poste" };
+const OFFICE = {
+  id: "a-1",
+  label: "Bureau Lac",
+  text: "Avenue Habib Bourguiba",
+  landmark: "Face à la poste",
+};
 const KARIM = {
   id: "r-1",
   name: "Karim Sassi",
@@ -276,15 +289,14 @@ test("C08: a 400 on the label shows an inline error on that field and keeps the 
   });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(main(page).getByLabel("Nom de l'adresse")).toHaveAttribute("aria-invalid", "true");
-  await expect(textField(page)).not.toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
+  await expect(textField(page)).not.toHaveAttribute("aria-invalid", "true");
   await expect(textField(page)).toHaveValue("5 Rue des Entrepreneurs");
   await expect(page.locator("body")).not.toContainText("SERVER TEXT");
 });
 
-test("C08: a 5xx or a cut connection on save keeps the form filled and says so", async ({ page }) => {
+test("C08: a 5xx or a cut connection on save keeps the form filled and says so", async ({
+  page,
+}) => {
   const api = await fakeApi(page);
   await openBook(page);
   await main(page).getByRole("button", { name: "Ajouter" }).click();
@@ -295,9 +307,7 @@ test("C08: a 5xx or a cut connection on save keeps the form filled and says so",
     await main(page).getByRole("button", { name: "Enregistrer" }).click();
     await expect(main(page).getByText("L'enregistrement a échoué. Réessayez.")).toBeVisible();
     await expect(main(page).getByLabel("Nom de l'adresse")).toHaveValue("Entrepôt");
-    await expect(textField(page)).toHaveValue(
-      "5 Rue des Entrepreneurs",
-    );
+    await expect(textField(page)).toHaveValue("5 Rue des Entrepreneurs");
   }
   await expect(page.locator("body")).not.toContainText("SERVER TEXT");
 });
@@ -361,7 +371,8 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   await page.addInitScript(() => {
     new MutationObserver(() => {
       // Only after the test arms it (just before the 401 attempt): the 403 text of the first attempt is expected.
-      if (!location.pathname.includes("/compte/") || sessionStorage.getItem("armed") !== "1") return;
+      if (!location.pathname.includes("/compte/") || sessionStorage.getItem("armed") !== "1")
+        return;
       const text = document.body?.innerText ?? "";
       if (text.includes("L'enregistrement a échoué") || text.includes("Vous n'avez pas le droit")) {
         window.name = "failure-shown";
@@ -380,7 +391,9 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   await textField(page).fill("5 Rue des Entrepreneurs");
   api.plan("POST /v1/me/addresses", { status: 403, body: err("ACCESS_DENIED") });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
-  await expect(main(page).getByText("Vous n'avez pas le droit d'effectuer cette action.")).toBeVisible();
+  await expect(
+    main(page).getByText("Vous n'avez pas le droit d'effectuer cette action."),
+  ).toBeVisible();
   await page.evaluate(() => {
     window.name = "";
     sessionStorage.setItem("armed", "1");
@@ -414,7 +427,10 @@ test("N2: after sign-out, Back shows no book row, and the book is asked again", 
   api.plan("DELETE /v1/sessions", { status: 204 });
   await openBook(page);
   await expect(main(page).getByText("Bureau Lac")).toBeVisible();
-  await page.getByRole("button", { name: /Se déconnecter|Déconnexion/ }).first().click();
+  await page
+    .getByRole("button", { name: /Se déconnecter|Déconnexion/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/fr\/connexion/);
   // The session is gone: the API now refuses the book.
   api.plan("GET /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
@@ -436,8 +452,12 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   const api = await fakeApi(page, { addresses: [OFFICE], recipients: [KARIM] });
   await start(page);
   // B2: the picker lists the API rows only, never the mock table's row (RV-28).
-  await expect(page.getByLabel("Adresse enregistrée").locator("option", { hasText: MOCK_ADDRESS_LABEL })).toHaveCount(0);
-  await expect(page.getByLabel("Adresse enregistrée").locator("option", { hasText: "Bureau Lac" })).toHaveCount(1);
+  await expect(
+    page.getByLabel("Adresse enregistrée").locator("option", { hasText: MOCK_ADDRESS_LABEL }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByLabel("Adresse enregistrée").locator("option", { hasText: "Bureau Lac" }),
+  ).toHaveCount(1);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau Lac" });
   await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   await textbox(page, "Votre nom").fill("Yasmine K.");
@@ -445,8 +465,12 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
-  await expect(page.getByLabel("Destinataire enregistré").locator("option", { hasText: "Karim Sassi" })).toHaveCount(1);
-  await expect(page.getByLabel("Destinataire enregistré").locator("option", { hasText: MOCK_RECIPIENT_NAME })).toHaveCount(0);
+  await expect(
+    page.getByLabel("Destinataire enregistré").locator("option", { hasText: "Karim Sassi" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByLabel("Destinataire enregistré").locator("option", { hasText: MOCK_RECIPIENT_NAME }),
+  ).toHaveCount(0);
   await page.getByLabel("Destinataire enregistré").selectOption({ label: "Karim Sassi" });
   await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim Sassi");
   await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");

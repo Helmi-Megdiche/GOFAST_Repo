@@ -29,10 +29,7 @@ describe("a saved recipient and address picked in the order flow (RV-24)", () =>
       locale: "ar",
     });
     const draft = loadDraft(T0)!;
-    const request = buildOrderRequest(
-      { ...draft, sender: { ...draft.sender, address } },
-      true,
-    );
+    const request = buildOrderRequest({ ...draft, sender: { ...draft.sender, address } }, true);
     expect(request).not.toBeNull();
     expect(request!.recipient).toMatchObject({
       name: "Karim S.",

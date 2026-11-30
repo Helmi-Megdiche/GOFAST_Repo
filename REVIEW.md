@@ -45,11 +45,11 @@ The count starts at the first review after this file was added. Questions from t
 
 ## Findings
 
-| Level | Meaning | Effect |
-|---|---|---|
-| Blocking | Wrong behaviour, a broken rule from `regles.md`, a security or personal data problem, a red check, or a self-check row marked pass that fails | Fixed before merge. Opens the next round |
-| Should fix | Works today, but will cause a bug or mislead the next PR | Fixed now if under about 30 minutes, else a `follow-up` issue. Never opens a round on its own |
-| Minor | Small cleanup | Fixed with other fixes, or listed in the PR. Never opens a round |
+| Level      | Meaning                                                                                                                                       | Effect                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Blocking   | Wrong behaviour, a broken rule from `regles.md`, a security or personal data problem, a red check, or a self-check row marked pass that fails | Fixed before merge. Opens the next round                                                      |
+| Should fix | Works today, but will cause a bug or mislead the next PR                                                                                      | Fixed now if under about 30 minutes, else a `follow-up` issue. Never opens a round on its own |
+| Minor      | Small cleanup                                                                                                                                 | Fixed with other fixes, or listed in the PR. Never opens a round                              |
 
 Each finding gives the file and line, how to reproduce it, and the expected result. The reviewer reproduces a finding before reporting it, and does not rely on the author's summary.
 
@@ -181,7 +181,7 @@ When a rule applies to each item of a list, the test loops over the list; one sa
 Source: PR 0 review, a line-ending check with `grep "\r$"` matched lines ending in the letter `r`, so its result meant nothing. It was thrown away and not reported. PR #73 round 1: the driver mock tests checked a wrong type only on `licence` and a missing document only on `cin`, so a loop that stopped early would pass. CI e2e speed-up: the W16 test expected no cancel button with `toHaveCount(0)`, which passed only because it ran before the order loaded at 350 ms. A "nothing is shown" check must wait for the loaded state first. Main red after #77: profile.spec.ts compared two screens before the countdown had rendered. A helper that triggers async work waits for its result, not just for the next element. #20 PR 20-d round 1: a twin that hangs is not a failing twin; a fake that can loop has a call cap. A "no mock data" check looked for seed keys that two of the screens never write.
 
 **RV-13. Text is never assembled from pieces in code.**
-Search the diff for literal words, punctuation or spacing between JSX expressions (`:`, `/`, `-`, ` de `). The whole line is one catalog key with parameters. Render the page in ar and en and read the line.
+Search the diff for literal words, punctuation or spacing between JSX expressions (`:`, `/`, `-`, `de`). The whole line is one catalog key with parameters. Render the page in ar and en and read the line.
 Source: PR 0 round 1, the public tracking parcel line wrote `{t("parcel")} 1 :` with a French space and colon, shown as is in ar and en.
 
 **RV-16. A required mark must also be heard.**

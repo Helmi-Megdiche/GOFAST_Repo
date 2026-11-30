@@ -54,7 +54,8 @@ export function createApiAddressBook(client: Client): AddressBookPort {
         client.GET("/v1/me/addresses", NO_STORE),
         client.GET("/v1/me/recipients", NO_STORE),
       ]);
-      if (!addresses.response.ok || !addresses.data) fail(addresses.response.status, addresses.error);
+      if (!addresses.response.ok || !addresses.data)
+        fail(addresses.response.status, addresses.error);
       if (!recipients.response.ok || !recipients.data)
         fail(recipients.response.status, recipients.error);
       return {

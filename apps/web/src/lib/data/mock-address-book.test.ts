@@ -33,7 +33,11 @@ describe("mock address book port", () => {
   it("adds, lists, edits and removes an address (BookResult)", async () => {
     const book = createMockAddressBook();
     const added = ok(
-      await book.createAddress(sami, { label: "Bureau", text: "Avenue Habib Bourguiba", landmark: "" }),
+      await book.createAddress(sami, {
+        label: "Bureau",
+        text: "Avenue Habib Bourguiba",
+        landmark: "",
+      }),
     );
     expect((await book.list(sami)).addresses).toEqual([added]);
     const edited = ok(

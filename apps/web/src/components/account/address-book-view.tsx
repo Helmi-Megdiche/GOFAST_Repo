@@ -25,7 +25,10 @@ type BookData = { addresses: SavedAddress[]; recipients: SavedRecipient[] };
 export function AddressBookView() {
   const t = useTranslations("addressBook");
   const { state, reload } = useLoader(
-    (session) => addressBookPort().list(session).then((book) => ({ session, book })),
+    (session) =>
+      addressBookPort()
+        .list(session)
+        .then((book) => ({ session, book })),
     "book",
   );
 

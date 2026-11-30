@@ -138,7 +138,11 @@ export interface AddressBookPort {
   /** Both lists or a throw: one failed call never shows as an empty list (RV-28). */
   list(session: Session): Promise<{ addresses: SavedAddress[]; recipients: SavedRecipient[] }>;
   createAddress(session: Session, input: AddressInput): Promise<BookResult<SavedAddress>>;
-  updateAddress(session: Session, id: string, input: AddressInput): Promise<BookResult<SavedAddress>>;
+  updateAddress(
+    session: Session,
+    id: string,
+    input: AddressInput,
+  ): Promise<BookResult<SavedAddress>>;
   deleteAddress(session: Session, id: string): Promise<BookResult<null>>;
   createRecipient(session: Session, input: RecipientInput): Promise<BookResult<SavedRecipient>>;
   updateRecipient(

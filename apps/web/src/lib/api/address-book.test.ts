@@ -113,8 +113,13 @@ describe("addresses", () => {
   });
 
   it("create: 400 gives the field names", async () => {
-    const { book } = setup(() => json(400, err("VALIDATION_FAILED", [{ name: "text", reason: "required" }])));
-    expect(await book.createAddress(SESSION, input)).toEqual({ status: "invalid", fields: ["text"] });
+    const { book } = setup(() =>
+      json(400, err("VALIDATION_FAILED", [{ name: "text", reason: "required" }])),
+    );
+    expect(await book.createAddress(SESSION, input)).toEqual({
+      status: "invalid",
+      fields: ["text"],
+    });
   });
 
   it("create: 403 is forbidden, 401 throws, 500 throws", async () => {
@@ -216,7 +221,9 @@ describe("recipients", () => {
   it("update: 400, 403, 404 map; 401 throws", async () => {
     const run = (response: Response) =>
       setup(() => response).book.updateRecipient(SESSION, RECIPIENT_ID, input);
-    expect(await run(json(400, err("VALIDATION_FAILED", [{ name: "phone", reason: "format" }])))).toEqual({
+    expect(
+      await run(json(400, err("VALIDATION_FAILED", [{ name: "phone", reason: "format" }]))),
+    ).toEqual({
       status: "invalid",
       fields: ["phone"],
     });
@@ -236,7 +243,10 @@ describe("recipients", () => {
       await setup(() => json(404, err("NOT_FOUND"))).book.deleteRecipient(SESSION, RECIPIENT_ID),
     ).toEqual({ status: "notFound" });
     const cut = createApiAddressBook(
-      createApiClient({ fetch: () => Promise.reject(new TypeError("cut")), baseUrl: "http://web.test" }),
+      createApiClient({
+        fetch: () => Promise.reject(new TypeError("cut")),
+        baseUrl: "http://web.test",
+      }),
     );
     await expect(cut.deleteRecipient(SESSION, RECIPIENT_ID)).rejects.toBeInstanceOf(NetworkError);
   });
