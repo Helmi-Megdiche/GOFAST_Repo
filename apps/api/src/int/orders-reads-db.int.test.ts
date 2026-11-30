@@ -146,6 +146,42 @@ describe("GH-120a pickup_arrivals: who may read (RV-19, RV-20)", () => {
   });
 });
 
+/** The quoted values of the CHECK of `table` that mentions `column`, read from the catalog (never typed here). */
+async function checkValues(table: string, column: string): Promise<string[]> {
+  const rows = (
+    await q(
+      `select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = $1::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ $2`,
+      [table, String.raw`\m${column}\M.*(IN|ANY)`],
+    )
+  ).rows as { def: string }[];
+  expect(rows, `the CHECK on ${table}.${column}`).toHaveLength(1);
+  return [...rows[0]!.def.matchAll(/'([A-Za-z_]+)'/g)].map((m) => m[1]!);
+}
+
+describe("GH-120a pickup_arrivals: the stored role list is the one of core.staff_reads_orders (the two lists cannot drift)", () => {
+  it("for every role the database accepts: staff_reads_orders() under that role equals 'the definer shows another customer's order to an active account with that stored role'", async () => {
+    const roles = await checkValues("core.accounts", "role");
+    expect(roles.length, "the roles read from the CHECK").toBeGreaterThan(8);
+    const order = await newOrder(); // company A's order
+    await mission(order, { arrivedAgo: "5 minutes" });
+    const seen: Record<string, boolean> = {};
+    for (const role of roles) {
+      const id = randomUUID();
+      const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
+      await q("insert into core.accounts (id, kind, role, full_name) values ($1, $2, $3, $4)", [id, kind, role, `Drift ${role}`]);
+      // an actor of ANOTHER owner (a stranger's company id), so only a staff role can see this order
+      const actor: Actor = { userId: id, accountId: randomUUID(), role: role as Actor["role"] };
+      const staffReads = (await appDb.withActor(actor, (tx) => tx.execute(sql`select core.staff_reads_orders() as s`))).rows[0] as { s: boolean };
+      const definerShows = (await arrivals(actor, [order])).length > 0;
+      seen[role] = staffReads.s;
+      expect(definerShows, `role ${role}: pickup_arrivals shows the order = ${staffReads.s}`).toBe(staffReads.s);
+    }
+    // the control: the comparison is not between two empty answers
+    expect(Object.values(seen).filter(Boolean).length, "roles that read orders").toBeGreaterThanOrEqual(5);
+    expect(Object.values(seen).filter((v) => !v).length, "roles that do not").toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe("GH-120a pickup_arrivals: the cap, the rights, the shape", () => {
   it("accepts a page maximum of ids (the contract's) and refuses one more, with an error", async () => {
     const ids100 = Array.from({ length: PAGE_MAX }, () => randomUUID());
