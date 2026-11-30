@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { PROOF_LEVELS } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { parse } from "yaml";
@@ -179,6 +180,12 @@ describe("GH-120a pickup_arrivals: the stored role list is the one of core.staff
     // the control: the comparison is not between two empty answers
     expect(Object.values(seen).filter(Boolean).length, "roles that read orders").toBeGreaterThanOrEqual(5);
     expect(Object.values(seen).filter((v) => !v).length, "roles that do not").toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("GH-120a: the proof levels of the database, of the domain and of the contract are one list", () => {
+  it("the CHECK of parcels.proof_level (0004, read from pg_constraint) equals PROOF_LEVELS of the domain", async () => {
+    expect([...(await checkValues("core.parcels", "proof_level"))].sort()).toEqual([...PROOF_LEVELS].sort());
   });
 });
 
