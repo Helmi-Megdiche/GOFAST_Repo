@@ -515,6 +515,11 @@ export interface components {
          * @enum {string}
          */
         CancelFee: "none" | "applies" | "backOfficeDecides";
+        /**
+         * @description What the client may do with an order now (R212, the domain's `CancelOption`, copied value for value; a test compares the two lists). `free`: cancel at no cost. `withFee`: cancel, the fee applies. `mayHaveFee`: the back-office decides after a failed pickup. `claimOnly`: no cancel, a claim instead. `none`: the order is over.
+         * @enum {string}
+         */
+        CancelOptionCode: "free" | "withFee" | "mayHaveFee" | "claimOnly" | "none";
         CancelRequest: {
             /** @description The fee the customer saw before cancelling (RV-05). The server compares it with the fee that applies now; a different one gives RULE_REFUSED `feeRequired` with nothing written. For staff (agent, operations, logistics, admin) it is the fee they choose to record: `none` (the default, free) or the fee that applies now; any other value gives `feeRequired`. The choice is recorded with the staff member's id. */
             accepted_fee: components["schemas"]["CancelFee"];
@@ -653,10 +658,13 @@ export interface components {
             /** @description The délégation of the delivery address, copied from the quote. */
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
+            cancel_option: components["schemas"]["OrderCancelOption"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
             departure: components["schemas"]["QuoteZone"];
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The sender declared the parcels fragile. */
+            fragile: boolean;
             freight_payer: components["schemas"]["FreightPayer"];
             id: components["schemas"]["ResourceId"];
             lines: components["schemas"]["PriceLine"][];
@@ -671,9 +679,17 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
+        /** @description What cancelling would do right now, so the screen shows what the server will do. The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
+        OrderCancelOption: {
+            /** @description The fee of a `withFee` cancel. Null for every other option. */
+            fee_millimes: components["schemas"]["Money"] | null;
+            option: components["schemas"]["CancelOptionCode"];
+        };
         OrderCancelRecord: {
             at: components["schemas"]["UtcTimestamp"];
             fee: components["schemas"]["CancelFee"];
+            /** @description The amount charged, as stored when the order was canceled. Set exactly when `fee` is `applies`, otherwise null. */
+            fee_millimes: components["schemas"]["Money"] | null;
         };
         /** @description What "Valider la commande" sends. The server recomputes everything from the quote and the settings (RV-05): `accepted_total_millimes` must equal the total the customer saw, or the answer is QUOTE_EXPIRED (410) or RULE_REFUSED `quoteChanged`. */
         OrderCreate: {
@@ -721,9 +737,15 @@ export interface components {
             barcode: string;
             id: components["schemas"]["ResourceId"];
             index: number;
+            /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator). */
+            proof_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The proof the delivery of this parcel needs. */
+            proof_level: components["schemas"]["ProofLevel"];
             status: components["schemas"]["ParcelStatus"];
             type: components["schemas"]["ParcelTypeCode"];
             weight_declared_g: number;
+            /** @description The weight staff measured, in grams. Null until it is measured. */
+            weight_measured_g: number | null;
         };
         OrderParty: {
             /** @description Null once the account is closed (R105). */
@@ -816,6 +838,11 @@ export interface components {
         };
         /** @description Only a `discount` line may be negative. */
         PriceLine: components["schemas"]["AmountLine"] | components["schemas"]["DiscountLine"];
+        /**
+         * @description The proof the delivery of a parcel needs (the domain's `ProofLevel`, copied value for value; a test compares the two lists).
+         * @enum {string}
+         */
+        ProofLevel: "codeOrPhotoWithPosition" | "codeOrSignatureAndPhoto" | "codeOrAgentPhoneWithSignatureAndPhoto";
         /** @description The body of a PROVIDER_UNAVAILABLE answer. The code is fixed by the status. */
         ProviderUnavailableBody: {
             error: components["schemas"]["ErrorInfo"] & {
