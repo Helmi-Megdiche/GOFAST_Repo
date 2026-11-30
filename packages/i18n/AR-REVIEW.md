@@ -71,6 +71,7 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.form.save` | حفظ | Enregistrer | [ ] |
 | `addressBook.form.saved` | تم حفظ العنوان. | Adresse enregistrée. | [ ] |
 | `addressBook.form.text` | العنوان | Adresse | [ ] |
+| `addressBook.gone` | تم حذف هذا الإدخال من قبل. تم تحديث القائمة. | Cette entrée a déjà été supprimée. La liste a été mise à jour. | [ ] |
 | `addressBook.loading` | جارٍ تحميل عناوينك… | Chargement de vos adresses… | [ ] |
 | `addressBook.recipients.empty` | لا يوجد مستلم محفوظ. فعّل «حفظ هذا المستلم» عند الطلب. | Aucun destinataire enregistré. Cochez « Enregistrer ce destinataire » en commandant. | [ ] |
 | `addressBook.recipients.remove` | حذف | Supprimer | [ ] |
@@ -83,6 +84,7 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.removeDialog.keep` | لا، أبقِه | Non, garder | [ ] |
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
 | `addressBook.removeDialog.text` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
+| `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `apiErrors.AUTH_REQUIRED` | تسجيل الدخول مطلوب أو بيانات الدخول غير صحيحة. | Connexion requise ou identifiants incorrects. | [ ] |

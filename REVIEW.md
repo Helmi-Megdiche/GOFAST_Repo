@@ -45,11 +45,11 @@ The count starts at the first review after this file was added. Questions from t
 
 ## Findings
 
-| Level | Meaning | Effect |
-|---|---|---|
-| Blocking | Wrong behaviour, a broken rule from `regles.md`, a security or personal data problem, a red check, or a self-check row marked pass that fails | Fixed before merge. Opens the next round |
-| Should fix | Works today, but will cause a bug or mislead the next PR | Fixed now if under about 30 minutes, else a `follow-up` issue. Never opens a round on its own |
-| Minor | Small cleanup | Fixed with other fixes, or listed in the PR. Never opens a round |
+| Level      | Meaning                                                                                                                                       | Effect                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Blocking   | Wrong behaviour, a broken rule from `regles.md`, a security or personal data problem, a red check, or a self-check row marked pass that fails | Fixed before merge. Opens the next round                                                      |
+| Should fix | Works today, but will cause a bug or mislead the next PR                                                                                      | Fixed now if under about 30 minutes, else a `follow-up` issue. Never opens a round on its own |
+| Minor      | Small cleanup                                                                                                                                 | Fixed with other fixes, or listed in the PR. Never opens a round                              |
 
 Each finding gives the file and line, how to reproduce it, and the expected result. The reviewer reproduces a finding before reporting it, and does not rely on the author's summary.
 
@@ -181,7 +181,7 @@ When a rule applies to each item of a list, the test loops over the list; one sa
 Source: PR 0 review, a line-ending check with `grep "\r$"` matched lines ending in the letter `r`, so its result meant nothing. It was thrown away and not reported. PR #73 round 1: the driver mock tests checked a wrong type only on `licence` and a missing document only on `cin`, so a loop that stopped early would pass. CI e2e speed-up: the W16 test expected no cancel button with `toHaveCount(0)`, which passed only because it ran before the order loaded at 350 ms. A "nothing is shown" check must wait for the loaded state first. Main red after #77: profile.spec.ts compared two screens before the countdown had rendered. A helper that triggers async work waits for its result, not just for the next element. #20 PR 20-d round 1: a twin that hangs is not a failing twin; a fake that can loop has a call cap. A "no mock data" check looked for seed keys that two of the screens never write.
 
 **RV-13. Text is never assembled from pieces in code.**
-Search the diff for literal words, punctuation or spacing between JSX expressions (`:`, `/`, `-`, ` de `). The whole line is one catalog key with parameters. Render the page in ar and en and read the line.
+Search the diff for literal words, punctuation or spacing between JSX expressions (`:`, `/`, `-`, `de`). The whole line is one catalog key with parameters. Render the page in ar and en and read the line.
 Source: PR 0 round 1, the public tracking parcel line wrote `{t("parcel")} 1 :` with a French space and colon, shown as is in ar and en.
 
 **RV-16. A required mark must also be heard.**
@@ -199,3 +199,7 @@ Source: #20 PR 4a round 1, Change A returned the stale copy; the reset form sent
 **RV-29. In e2e, a control that changes back by itself is clicked with `click()`, never `check()` or `uncheck()`.**
 A failed save or an optimistic undo puts the box back before Playwright reads it, and `check()` throws "did not change its state" when it did not change. Click, then assert the error and `not.toBeChecked()`. Plain form boxes (CGV, terms) keep `check()`.
 Source: #127, `profile-api.spec.ts` "20-d: a failed notification save puts the toggle back" failed 2 of 30 runs with 4 workers.
+
+**RV-30. A test that says "no mock data shows" seeds the mock store in the exact shape the reader reads, and its twin is the adapter forced to mock: the test must fail then.**
+An array seed read as an empty table (`readTable` returns `{}` for an array), so the guard could never fail whichever adapter ran. Seed keyed objects, then force the adapter to mock once and see the test fail on the mock row.
+Source: #20 20-e round 1 B1, `address-book-api.spec.ts` seeded `fg.mock.addresses` as an array and "an empty book shows the empty states" passed with the adapter forced to mock.

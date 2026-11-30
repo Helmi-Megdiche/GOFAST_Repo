@@ -28,7 +28,7 @@ Snapshot of 20 Nov 2026 (week S2). Source: GitHub (merged PRs, open issues and P
 | Issue | What | Who | Left to do |
 |---|---|---|---|
 | #22 | Orders, states, public tracking, cancel | Ala | 4b-2a (#110) and 4b-2b (#116) merged. Read gaps in #120. Issue still open |
-| #20 | Web on the real API | Helmi | 20-d (profile on the API, `account` switch plan) pushed on `web/GH-20-account-profile`, Report 1 on the issue. Then addresses and recipients (#122) |
+| #20 | Web on the real API | Helmi | 20-d (profile on the API, `account` switch plan) pushed on `web/GH-20-account-profile`, Report 1 on the issue. 20-e (address book and saved recipients on the API) pushed on `web/GH-20-address-book`, Report 1 on the issue |
 | #75 | `packages/domain` | Helmi | PR 3 |
 | #62 | Driver application, documents | Helmi | Review of the document storage part |
 | #94 | Handover of `apps/api` to Ala | Ala | #10 and #9 done. Take #22 (open), #25, #122 |

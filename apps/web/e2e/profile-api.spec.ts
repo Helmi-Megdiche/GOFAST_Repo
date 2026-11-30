@@ -1,5 +1,4 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { fillSender, start } from "./flow";
 
 /**
  * The client profile on the API adapter (#20, PR 20-d): GET and PATCH /v1/me behind the `account` flag.
@@ -223,14 +222,12 @@ test("20-d: a failed notification save puts the toggle back", async ({ page }) =
 });
 
 // RV-28: screens with no API route are hidden. Each fails if mock data renders with the flag on.
-// The fixture values a mock screen would print: a known e-mail, a saved address, an invoice number.
+// The fixture values a mock screen would print: a known e-mail, an invoice number.
 const FIXTURE_EMAIL = "sami.t@example.tn";
-const FIXTURE_ADDRESS_LABEL = "Maison fixture";
 const FIXTURE_INVOICE = "FAC-2026-0000001";
 const HIDDEN = [
   ["C01 home", "/fr/compte", FIXTURE_EMAIL],
   ["ESP-01 e-mail", "/fr/compte/email", FIXTURE_EMAIL],
-  ["C08 addresses", "/fr/compte/adresses", FIXTURE_ADDRESS_LABEL],
   ["C04 invoices", "/fr/compte/factures", FIXTURE_INVOICE],
   ["C05 invoice detail", "/fr/compte/factures/F-2026-0001", FIXTURE_INVOICE],
   ["C06 claims", "/fr/compte/reclamations", FIXTURE_INVOICE],
@@ -238,52 +235,15 @@ const HIDDEN = [
   ["C07 claim detail", "/fr/compte/reclamations/R-0001", FIXTURE_INVOICE],
 ] as const;
 
-/** A saved address and recipient of the signed-in account, as the mock tables hold them. */
-async function seedBook(page: Page) {
-  await page.addInitScript(
-    ([label, address]) => {
-      localStorage.setItem(
-        "fg.mock.addresses",
-        JSON.stringify({
-          "adr-e2e": {
-            id: "adr-e2e",
-            accountId: "acc-customer",
-            label,
-            text: address,
-            landmark: "",
-          },
-        }),
-      );
-      localStorage.setItem(
-        "fg.mock.recipients",
-        JSON.stringify({
-          "rec-e2e": {
-            id: "rec-e2e",
-            accountId: "acc-customer",
-            name: "Destinataire fixture",
-            phone: "+21655000111",
-            address,
-            landmark: "",
-            locale: "fr",
-          },
-        }),
-      );
-    },
-    [FIXTURE_ADDRESS_LABEL, "12 rue de test, Tunis"],
-  );
-}
-
 for (const [name, path, absent] of HIDDEN) {
   test(`hidden (${name}): says "not available yet", seeds no mock table, shows no fixture value`, async ({
     page,
   }) => {
     const api = await fakeApi(page);
-    await seedBook(page);
     await page.goto(path);
     await expect(main(page).getByText(NOT_YET)).toBeVisible();
     // "No seed key" alone cannot fail for screens that read the book or the account table.
     await expect(page.locator("body")).not.toContainText(absent);
-    await expect(page.locator("body")).not.toContainText(FIXTURE_ADDRESS_LABEL);
     const seeded = await page.evaluate(() =>
       Object.keys(localStorage).filter((k) => k.startsWith("fg.mock.seed")),
     );
@@ -292,31 +252,12 @@ for (const [name, path, absent] of HIDDEN) {
   });
 }
 
-// S5: the saved pickers of the order flow read the mock book. They stay out with the flag on.
-for (const [step, path, label] of [
-  ["sender", /\/commander\/expediteur$/, "Adresse enregistrée"],
-  ["recipient", /\/commander\/destinataire$/, "Destinataire enregistré"],
-] as const) {
-  test(`hidden (${step} step): no saved-item picker, even when the account has saved items`, async ({
-    page,
-  }) => {
-    await fakeApi(page);
-    await seedBook(page);
-    await start(page);
-    // The recipient step is only reachable once the sender step is done.
-    if (step === "recipient") await fillSender(page);
-    await expect(page).toHaveURL(path);
-    await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(main(page).getByLabel(label)).toHaveCount(0);
-    await expect(page.locator("body")).not.toContainText(FIXTURE_ADDRESS_LABEL);
-    await expect(page.locator("body")).not.toContainText("Destinataire fixture");
-  });
-}
+// 20-e: C08 and the saved pickers are on the API now: see address-book-api.spec.ts.
 
-test("hidden: the space nav offers no invoices, claims or addresses entry", async ({ page }) => {
+test("hidden: the space nav offers no invoices or claims entry", async ({ page }) => {
   await fakeApi(page);
   await openProfile(page);
-  for (const href of ["/fr/compte/factures", "/fr/compte/reclamations", "/fr/compte/adresses"]) {
+  for (const href of ["/fr/compte/factures", "/fr/compte/reclamations"]) {
     await expect(page.locator(`nav a[href="${href}"]`)).toHaveCount(0);
   }
   await expect(page.locator('nav a[href="/fr/compte/commandes"]').first()).toBeVisible();
