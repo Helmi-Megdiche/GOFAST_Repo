@@ -115,6 +115,66 @@ export function saveRecipient(
   return { status: "saved", recipient: strip(row) };
 }
 
+export type RecipientWrite =
+  | { status: "ok"; recipient: SavedRecipient }
+  | { status: "invalid"; fields: string[] }
+  | { status: "notFound" };
+
+type RecipientFields = Omit<SavedRecipient, "id" | "locale"> & { locale?: Locale };
+
+/** The inputs the book screen refuses, as the api names them (name, phone, address). */
+function recipientProblems(input: RecipientFields): string[] {
+  const fields: string[] = [];
+  if (!input.name.trim()) fields.push("name");
+  if (!normalizePhone(input.phone)) fields.push("phone");
+  if (!input.address.trim()) fields.push("address");
+  return fields;
+}
+
+/**
+ * The book screen's create: like the api, NO dedup (two entries with one phone are two rows). The
+ * order-flow save (`saveRecipient`, used by orders.ts) keeps its one-per-phone rule.
+ */
+export function addRecipient(session: Session, input: RecipientFields): RecipientWrite {
+  if (isClosedSession(session)) return { status: "notFound" };
+  const invalid = recipientProblems(input);
+  if (invalid.length > 0) return { status: "invalid", fields: invalid };
+  const row: RecipientRow = {
+    id: `rcp-${crypto.randomUUID()}`,
+    accountId: session.accountId,
+    name: input.name.trim(),
+    phone: normalizePhone(input.phone) as string,
+    address: input.address.trim(),
+    landmark: input.landmark.trim(),
+    locale: input.locale ?? "fr",
+  };
+  writeRow(RECIPIENTS, row.id, row);
+  return { status: "ok", recipient: strip(row) };
+}
+
+/** Replaces the text fields; an omitted `locale` keeps the stored language (as the api does). */
+export function editRecipient(
+  session: Session,
+  id: string,
+  input: RecipientFields,
+): RecipientWrite {
+  if (isClosedSession(session)) return { status: "notFound" };
+  const row = readTable<RecipientRow>(RECIPIENTS)[id];
+  if (!row || row.accountId !== session.accountId) return { status: "notFound" };
+  const invalid = recipientProblems(input);
+  if (invalid.length > 0) return { status: "invalid", fields: invalid };
+  const next: RecipientRow = {
+    ...row,
+    name: input.name.trim(),
+    phone: normalizePhone(input.phone) as string,
+    address: input.address.trim(),
+    landmark: input.landmark.trim(),
+    locale: input.locale ?? row.locale,
+  };
+  writeRow(RECIPIENTS, id, next);
+  return { status: "ok", recipient: strip(next) };
+}
+
 export function removeRecipient(session: Session, id: string): BookResult {
   // R105: a closed account writes nothing. Every writer of this file starts with this check.
   if (isClosedSession(session)) return { status: "notFound" };

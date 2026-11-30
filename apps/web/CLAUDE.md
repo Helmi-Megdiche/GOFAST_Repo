@@ -151,11 +151,11 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 
 ## API layer (#20)
 
-- `lib/api/`: typed client (`openapi-fetch` on `@fastgo/contract`), error mapping, request mapping. `lib/data/ports.ts`: one interface per domain (orders, pricing, auth, profile), `mock-adapters.ts` and `lib/api/*` are the two adapters; `lib/data/index.ts` picks one. Components and `lib/order` use `ordersPort()`, `pricingPort()`, `profilePort()` and `authPort()`, never an adapter.
+- `lib/api/`: typed client (`openapi-fetch` on `@fastgo/contract`), error mapping, request mapping. `lib/data/ports.ts`: one interface per domain (orders, pricing, auth, profile), `mock-adapters.ts` and `lib/api/*` are the two adapters; `lib/data/index.ts` picks one. Components and `lib/order` use `ordersPort()`, `pricingPort()`, `profilePort()`, `addressBookPort()` and `authPort()`, never an adapter.
 - `NEXT_PUBLIC_API_DOMAINS` (comma list: auth, orders, pricing, account). Empty = all mock (CI, e2e). An unknown name throws, and so does `account` without `auth`.
 - Same origin: the browser calls `/v1/...`; `next.config.ts` rewrites it to the server-side `API_ORIGIN`. `proxy.ts` skips `/v1`. No CORS, no `NEXT_PUBLIC_API_URL`.
 - R202 on the api adapter: the draft stores the exact request body next to the key (`pendingSubmit.body`); a retry re-sends those bytes. Over 24 h (key purged) nothing is sent and the "lost" message stays.
-- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens).
+- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens), `address-book-api` (C08, saved pickers, sign-out cache).
 - Orders on the api adapter (`lib/api/orders-read.ts`): the API addresses an order by id, the screens by tracking number, so the id comes from `GET /v1/orders?tracking=CODE&limit=1`; the detail timeline comes from `GET /v1/tracking/CODE`. Cancel sends `{accepted_fee}` and no Idempotency-Key (`x-replay: state`). Confirm is staff-only: the web client has no confirm method. Fields the API order lacks (measured weight, failure reason, proof, fragile) stay at their empty value.
 - Server text is never shown, only `trace_id` is kept. A 401 goes to `/connexion?next=` with a same-site path only (`signInUrl`).
 
@@ -168,7 +168,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C09 name, language, notifications, phone (`ProfilePort`) | on the API (`GET`/`PATCH /v1/me`) | none |
 | C09 e-mail row, ESP-01 | hidden | an e-mail route (follow-up issue) |
 | C09 Google card, C09 close account | hidden | Google on the API (#9); a later web PR for `DELETE /v1/me` |
-| C08 address book, saved pickers in the order flow | hidden | #122 |
+| C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
 | C04, C05 invoices, C06, C07 claims | hidden | finance and ticket routes (Ala) |
 | C01 home | hidden (reads mock tables only) | an aggregate route or an orders-port build |
 | `accounts.ts` reads in the order flow (`isVerifiedPhoneForSession`, `returnBalanceMillimes`) | untouched | **must move before `auth` is turned on for real** (#125) |

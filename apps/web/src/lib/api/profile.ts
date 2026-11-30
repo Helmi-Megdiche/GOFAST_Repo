@@ -44,7 +44,7 @@ export function createApiProfile(client: Client): ProfilePort {
     emailAvailable: false,
     googleAvailable: false,
     closeAvailable: false,
-    addressBookAvailable: false,
+    addressBookAvailable: true,
     invoicesAvailable: false,
     claimsAvailable: false,
     homeAvailable: false,

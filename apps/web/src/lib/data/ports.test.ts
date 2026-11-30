@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ordersPort, pricingPort, profilePort } from "./index";
+import { addressBookPort, ordersPort, pricingPort, profilePort } from "./index";
 import { createMockOrders, createMockPricing } from "./mock-adapters";
 import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
@@ -46,15 +46,24 @@ describe("profilePort and the account flag (20-d)", () => {
       api.emailAvailable,
       api.googleAvailable,
       api.closeAvailable,
-      api.addressBookAvailable,
       api.invoicesAvailable,
       api.claimsAvailable,
       api.homeAvailable,
     ]) {
       expect(flag).toBe(false);
     }
+    // 20-e: the address book is on the API (8 routes under /v1/me).
+    expect(api.addressBookAvailable).toBe(true);
     const mock = profilePort("");
     expect(mock.addressBookAvailable && mock.invoicesAvailable && mock.claimsAvailable).toBe(true);
+  });
+});
+
+describe("addressBookPort and the account flag (20-e)", () => {
+  it("is the mock unless account is on the flag", () => {
+    expect(addressBookPort("").kind).toBe("mock");
+    expect(addressBookPort("auth,orders").kind).toBe("mock");
+    expect(addressBookPort("auth,account").kind).toBe("api");
   });
 });
 
