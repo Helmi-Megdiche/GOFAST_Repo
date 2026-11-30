@@ -231,6 +231,7 @@ describe("definer functions", () => {
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
       "account_for_login",
+      "address_book_backfill",
       "assert_order_actor",
       "auto_confirm_order",
       "can_reset_password",
@@ -257,6 +258,13 @@ describe("definer functions", () => {
       // GH-10 round 2: account_for_login was replaced by login_account (0006); the app may no longer call it.
       // GH-22: the order definers belong to fastgo_order_writer; the worker (not the app) reads the SMS payload.
       // GH-25: the second-factor definers belong to fastgo_staff_auth; the app calls two of them, the operator (migrator) the other two.
+      // GH-122: address_book_backfill belongs to the migrator (it lifts FORCE RLS on tables it owns) and NOBODY else may call it: not the app,
+      // not the worker, not the readonly login.
+      if (f.proname === "address_book_backfill") {
+        expect(f, f.proname).toMatchObject({ owner: "fastgo_migrator", app: false, ro: false, worker: false });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       const second = f.proname.startsWith("staff_totp_");
       const orderWriter = ["record_order_created", "sms_tracking_payload", "assert_order_actor", "auto_confirm_order", "cancel_order", "confirm_order", "lock_order"].includes(f.proname);
       expect(f, f.proname).toMatchObject({

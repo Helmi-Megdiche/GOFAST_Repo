@@ -27,23 +27,38 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
   });
 
-  it("allows exactly these twelve of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["listAddresses", "createAddress", "updateAddress", "deleteAddress", "listRecipients", "createRecipient", "updateRecipient", "deleteRecipient"])(
+    "GH-122: %s is on the allow-list (the RLS and the repo answer 404 for another owner's row)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these twenty of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys()) if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "cancelOrder",
       "confirmOrder",
+      "createAddress",
       "createOrder",
       "createQuote",
+      "createRecipient",
       "createZoneCheck",
+      "deleteAddress",
+      "deleteRecipient",
       "deleteSession",
       "getMe",
       "getOrder",
       "getQuote",
+      "listAddresses",
       "listOrders",
+      "listRecipients",
       "listServices",
+      "updateAddress",
       "updateMe",
+      "updateRecipient",
     ]);
   });
 });

@@ -3,6 +3,7 @@ import { Logger } from "@nestjs/common";
 import { createApp } from "./app.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
+import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
 import { loadConfig, requireBackends } from "./config.ts";
@@ -18,7 +19,8 @@ const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
 const pricing = pricingOptions({ db, redis, authSecret });
 const orders = ordersOptions({ db, redis, authSecret });
-const merged = mergeOptions(auth, pricing, orders);
+const me = meOptions({ db });
+const merged = mergeOptions(auth, pricing, orders, me);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency });

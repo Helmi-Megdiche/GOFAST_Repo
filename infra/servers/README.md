@@ -136,7 +136,7 @@ Checklist for each host. Open choices are marked `[À FIXER]`.
 
 **An older commit never replaces a newer one.** CI runs finish in any order, so the deploy for commit A can arrive after the one for its successor B. `deploy.sh` refuses it (`older than current, use rollback`) unless the running commit is an ancestor of the requested one; the same commit again is fine. That run is **red on purpose**: nothing was changed, and a red run for an old commit after a newer one is deployed is expected. To go back deliberately, use `rollback`.
 
-**Rollback is code only.** Migrations go forward only. A release that changes the schema must be backward compatible: expand (add the column or table, keep the old code working) in one release, contract (drop the old one) in a later release. Never ship a migration that the previous version cannot run against.
+**Rollback is code only.** Migrations go forward only. A release that changes the schema must be backward compatible: expand (add the column or table, keep the old code working) in one release, contract (drop the old one) in a later release. Never ship a migration that the previous version cannot run against. After a rollback past a release that has migration 0014 (the address book), followed by a roll forward, the migrator runs `select core.address_book_backfill();` once: the older code wrote the old shape of the saved addresses and recipients again, and the function puts it right (idempotent, returns the number of copies it made).
 
 **Set up the host once** (after `setup.sh` and the database setup above):
 
