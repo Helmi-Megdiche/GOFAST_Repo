@@ -444,7 +444,7 @@ jobs:
       - name: setup.sh deploy-user tests (with twins)
         run: >-
           docker run --rm -v "$PWD/infra/servers:/s:ro"
-          -e APT_MIRROR=http://no-such-mirror.invalid/ubuntu
+          -e APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
           ubuntu@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
           bash /s/test/setup-deploy.test.sh
 
