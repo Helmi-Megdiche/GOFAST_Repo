@@ -57,6 +57,9 @@ beforeAll(async () => {
   )).rows[0].id as string;
   await q(`insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`, [order, `${EXAMPLE_TRACKING}-1`]);
   await q(`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`, [order, account]);
+  // GH-120a: the non-null side of the new parcel fields, so the response schema check meets a measured weight and a proof time too.
+  await q("update core.parcels set weight_measured_g = 790 where order_id = $1", [order]);
+  await q("insert into core.proofs (parcel_id, kind, captured_at) select id, 'photo', now() from core.parcels where order_id = $1", [order]);
   // GH-25: the second-factor key too, and the back-office origin, for the staff sign-in route.
   const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] }, deps);
