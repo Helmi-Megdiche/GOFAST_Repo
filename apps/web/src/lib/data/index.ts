@@ -5,13 +5,15 @@ import { createApiAuth } from "../api/auth";
 import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
+import { createApiAddressBook } from "../api/address-book";
 import {
+  createMockAddressBook,
   createMockAuth,
   createMockOrders,
   createMockPricing,
   createMockProfile,
 } from "./mock-adapters";
-import type { AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
+import type { AddressBookPort, AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
 
 /** The page language: <html lang> in the browser, undefined on the server (the client then sends no Accept-Language of its own). */
 function pageLocale(): Locale | undefined {
@@ -51,6 +53,23 @@ export function profilePort(
   if (!port) {
     port = createApiProfile(createApiClient({ locale }));
     apiProfiles.set(key, port);
+  }
+  return port;
+}
+
+const apiBooks = new Map<string, AddressBookPort>();
+
+/** The address book (C08, saved pickers). Under `account`; the api adapter holds no rows (R902). */
+export function addressBookPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): AddressBookPort {
+  if (!usesApi("account", flag)) return createMockAddressBook();
+  const key = locale ?? "";
+  let port = apiBooks.get(key);
+  if (!port) {
+    port = createApiAddressBook(createApiClient({ locale }));
+    apiBooks.set(key, port);
   }
   return port;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NetworkError, mapOrderFailure, traceIdOf } from "./errors";
+import { NetworkError, fieldNamesOf, mapOrderFailure, traceIdOf } from "./errors";
 
 const body = (code: string, fields: { name: string; reason: string }[] = []) => ({
   error: { code, message: "Texte du serveur", fields, trace_id: "tr-1" },
@@ -62,5 +62,22 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
 
   it("NetworkError keeps its name", () => {
     expect(new NetworkError().name).toBe("NetworkError");
+  });
+});
+
+describe("fieldNamesOf: the form inputs a 400 points at (GH-20 20-e)", () => {
+  it("returns the field names in order, without duplicates", () => {
+    const fields = [
+      { name: "text", reason: "required" },
+      { name: "label", reason: "required" },
+      { name: "text", reason: "maxLength" },
+    ];
+    expect(fieldNamesOf(body("VALIDATION_FAILED", fields))).toEqual(["text", "label"]);
+  });
+
+  it("is empty for a body without fields or a value that is not an error body", () => {
+    expect(fieldNamesOf(body("VALIDATION_FAILED"))).toEqual([]);
+    expect(fieldNamesOf(undefined)).toEqual([]);
+    expect(fieldNamesOf("oops")).toEqual([]);
   });
 });

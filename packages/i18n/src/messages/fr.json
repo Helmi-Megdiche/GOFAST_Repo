@@ -1614,6 +1614,8 @@
   "addressBook": {
     "title": "Adresses et destinataires",
     "loading": "Chargement de vos adresses…",
+    "gone": "Cette entrée a déjà été supprimée. La liste a été mise à jour.",
+    "removeFailed": "La suppression a échoué. Réessayez.",
     "error": {
       "title": "Impossible de charger vos adresses.",
       "retry": "Réessayer"

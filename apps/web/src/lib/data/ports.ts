@@ -11,6 +11,7 @@ import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } f
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
+import type { SavedAddress, SavedRecipient } from "./address-book";
 
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
@@ -110,6 +111,42 @@ export interface AuthPort {
   signOut(): Promise<void>;
   /** Api: GET /v1/me, keeps the copy in step. Mock: the stored session. */
   refreshSession(): Promise<Session | null>;
+}
+
+/**
+ * GH-20 (20-e): the address book (C08, saved pickers). 400 gives the field names, 404 is a row that
+ * is gone (another tab), 403 a staff role. 401, 5xx and a cut throw AuthRequiredError, ServerError
+ * and NetworkError. Nothing is cached here: a row never outlives the call that read it.
+ */
+export type BookResult<T> =
+  | { status: "ok"; value: T }
+  | { status: "invalid"; fields: string[] }
+  | { status: "notFound" }
+  | { status: "forbidden" };
+export type AddressInput = { label: string; text: string; landmark: string };
+/** `locale` is sent only when given: the stored language stays otherwise. */
+export type RecipientInput = {
+  name: string;
+  phone: string;
+  address: string;
+  landmark: string;
+  locale?: Locale;
+};
+
+export interface AddressBookPort {
+  readonly kind: "mock" | "api";
+  /** Both lists or a throw: one failed call never shows as an empty list (RV-28). */
+  list(session: Session): Promise<{ addresses: SavedAddress[]; recipients: SavedRecipient[] }>;
+  createAddress(session: Session, input: AddressInput): Promise<BookResult<SavedAddress>>;
+  updateAddress(session: Session, id: string, input: AddressInput): Promise<BookResult<SavedAddress>>;
+  deleteAddress(session: Session, id: string): Promise<BookResult<null>>;
+  createRecipient(session: Session, input: RecipientInput): Promise<BookResult<SavedRecipient>>;
+  updateRecipient(
+    session: Session,
+    id: string,
+    input: RecipientInput,
+  ): Promise<BookResult<SavedRecipient>>;
+  deleteRecipient(session: Session, id: string): Promise<BookResult<null>>;
 }
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */

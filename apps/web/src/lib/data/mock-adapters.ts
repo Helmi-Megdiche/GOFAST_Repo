@@ -7,7 +7,17 @@ import { cancelOrder } from "./cancel";
 import { createOrder, findOrderByKey } from "./orders";
 import { lookupTracking } from "./tracking";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
-import type { AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
+import {
+  addRecipient,
+  editRecipient,
+  listAddresses,
+  removeAddress,
+  removeRecipient,
+  saveAddress,
+  updateAddress,
+} from "./address-book";
+import { loadAddressBook } from "./address-book-reader";
+import type { AddressBookPort, AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
 import {
   getProfile,
   saveLocaleIfSignedIn,
@@ -75,6 +85,51 @@ export function createMockAuth(): AuthPort {
     },
     async refreshSession() {
       return getSession();
+    },
+  };
+}
+
+/**
+ * The mock address book behind AddressBookPort (GH-20 20-e): same results as the api adapter. The book
+ * screen never dedups recipients (the api does not); the order-flow save in orders.ts does.
+ */
+export function createMockAddressBook(): AddressBookPort {
+  const gone = { status: "notFound" } as const;
+  const missing = (input: { label?: string; text?: string }) => {
+    const fields: string[] = [];
+    if (!input.label?.trim()) fields.push("label");
+    if (!input.text?.trim()) fields.push("text");
+    return fields;
+  };
+  return {
+    kind: "mock",
+    list: loadAddressBook,
+    async createAddress(session, input) {
+      const fields = missing(input);
+      if (fields.length > 0) return { status: "invalid", fields };
+      const result = saveAddress(session, input);
+      return result.status === "saved" ? { status: "ok", value: result.address } : gone;
+    },
+    async updateAddress(session, id, input) {
+      const fields = missing(input);
+      if (fields.length > 0) return { status: "invalid", fields };
+      if (updateAddress(session, id, input).status !== "ok") return gone;
+      const row = listAddresses(session).find((entry) => entry.id === id);
+      return row ? { status: "ok", value: row } : gone;
+    },
+    async deleteAddress(session, id) {
+      return removeAddress(session, id).status === "ok" ? { status: "ok", value: null } : gone;
+    },
+    async createRecipient(session, input) {
+      const result = addRecipient(session, input);
+      return result.status === "ok" ? { status: "ok", value: result.recipient } : result;
+    },
+    async updateRecipient(session, id, input) {
+      const result = editRecipient(session, id, input);
+      return result.status === "ok" ? { status: "ok", value: result.recipient } : result;
+    },
+    async deleteRecipient(session, id) {
+      return removeRecipient(session, id).status === "ok" ? { status: "ok", value: null } : gone;
     },
   };
 }

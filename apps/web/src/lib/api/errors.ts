@@ -56,6 +56,12 @@ export function traceIdOf(value: unknown): string | null {
   return asErrorBody(value)?.error.trace_id ?? null;
 }
 
+/** The form inputs a 400 points at (names only, never the server text), in order, no duplicates. */
+export function fieldNamesOf(value: unknown): string[] {
+  const fields = asErrorBody(value)?.error.fields ?? [];
+  return [...new Set(fields.map((field) => field.name))];
+}
+
 const RULE_REASONS: Record<string, Extract<OrderFailure, { kind: "refused" }>["error"]> = {
   outOfZone: "outOfZone",
   phoneRequired: "phoneNotVerified",
