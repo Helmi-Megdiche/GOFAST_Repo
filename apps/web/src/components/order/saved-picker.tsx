@@ -1,21 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Field, Select } from "@fastgo/ui";
-import {
-  listAddresses,
-  savedRecipients,
-  type SavedAddress,
-  type SavedRecipient,
-} from "@/lib/data/address-book";
-import { profilePort } from "@/lib/data";
+import type { SavedAddress, SavedRecipient } from "@/lib/data/address-book";
+import { addressBookPort, profilePort } from "@/lib/data";
 import { getSession } from "@/lib/data/session";
 
 /**
  * "Adresse enregistrée" / "Destinataire enregistré" on W11 and W12 (CMD-02): fills the step from the
- * signed-in account's address book. It renders nothing when nobody is signed in or the book has no
- * such item. Only mounted once the draft is read in the browser, so the book can be read here.
+ * signed-in account's address book. It renders nothing when nobody is signed in, the book has no
+ * such item, or the book cannot be read (the pickers are a shortcut: the form still works by hand).
+ * Only mounted once the draft is read in the browser. The rows live in this component's state only
+ * (R902): the draft gets a text copy, never the book id (RV-24).
  */
 function SavedSelect<T extends { id: string }>({
   label,
@@ -50,17 +47,40 @@ function SavedSelect<T extends { id: string }>({
   );
 }
 
+/** Reads the book once on mount. A screen without the route, no session or a failed call gives no rows. */
+function useBook() {
+  const [book, setBook] = useState<{ addresses: SavedAddress[]; recipients: SavedRecipient[] }>({
+    addresses: [],
+    recipients: [],
+  });
+  useEffect(() => {
+    // No route for the book on this adapter: nothing to pick, never mock rows (RV-28).
+    if (!profilePort().addressBookAvailable) return;
+    const session = getSession();
+    if (!session) return;
+    let cancelled = false;
+    addressBookPort()
+      .list(session)
+      .then((next) => {
+        if (!cancelled) setBook(next);
+      })
+      .catch(() => {
+        // Silent: the person can still type the address.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return book;
+}
+
 export function SavedAddressPicker({ onPick }: { onPick: (address: SavedAddress) => void }) {
   const t = useTranslations("order.saved");
-  const [items] = useState(() => {
-    // No API route for the address book yet (#122): nothing to pick, never mock rows (RV-28).
-    const session = profilePort().addressBookAvailable ? getSession() : null;
-    return session ? listAddresses(session) : [];
-  });
+  const { addresses } = useBook();
   return (
     <SavedSelect
       label={t("addressLabel")}
-      items={items}
+      items={addresses}
       describe={(address) => address.label}
       onPick={onPick}
     />
@@ -69,14 +89,11 @@ export function SavedAddressPicker({ onPick }: { onPick: (address: SavedAddress)
 
 export function SavedRecipientPicker({ onPick }: { onPick: (recipient: SavedRecipient) => void }) {
   const t = useTranslations("order.saved");
-  const [items] = useState(() => {
-    const session = profilePort().addressBookAvailable ? getSession() : null;
-    return session ? savedRecipients(session) : [];
-  });
+  const { recipients } = useBook();
   return (
     <SavedSelect
       label={t("recipientLabel")}
-      items={items}
+      items={recipients}
       describe={(recipient) => recipient.name}
       onPick={onPick}
     />

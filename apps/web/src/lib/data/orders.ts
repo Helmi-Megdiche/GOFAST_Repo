@@ -245,6 +245,8 @@ function writeAccountOrder(code: string, request: OrderRequest, at: number): voi
   }
 
   // CMD-02: "Enregistrer ce destinataire" is kept only now that the order exists, one per phone.
+  // Mock only: the api does NOT dedup (its `recipient.save` adds a row each time), so this dedup
+  // must not be relied on by anything that also runs on the api (the book screen has none).
   if (session && request.recipient.save) {
     saveRecipient(session, {
       name: request.recipient.name,

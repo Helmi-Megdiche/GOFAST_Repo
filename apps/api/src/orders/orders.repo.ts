@@ -113,30 +113,44 @@ export class OrdersRepo implements OrdersPort {
     const { actor, body, quote, at } = plan;
     const owner = actor.role === "merchant" ? { account: null, company: actor.accountId } : { account: actor.userId, company: null };
     return this.run(actor, async (tx) => {
-      const address = async (a: { text: string; landmark?: string; pin?: { x: number; y: number } | null }, zoneId: string, archived: boolean) => {
+      const address = async (a: { text: string; landmark?: string; pin?: { x: number; y: number } | null }, zoneId: string) => {
         const point = a.pin
           ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
           : sql`null`;
         const r = await tx.execute(
           sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${a.text}, ${a.landmark ?? ""}, ${point}, ${zoneId}::uuid,
-                      ${archived ? sql`now()` : sql`null`})
+                      ${at.toISOString()}::timestamptz)
               returning id`,
         );
         return (r.rows as Raw[])[0]!.id as string;
       };
-      // An unsaved recipient (and its address) is kept for the order but archived at once, so it never shows in the
-      // address book (supervisor Q4); the erasure of R105 covers it.
+      // GH-122 Q2 Q7: every row an order inserts is the ORDER's: archived at once, the pickup address too, so `archived_at is null`
+      // means "saved" in the address book and an edit there never changes an order. A recipient the customer asked to save
+      // (`save`) is a SEPARATE copy: its own address row and its own recipient row, not archived. The erasure of R105 covers both.
       const keep = body.recipient.save === true;
-      const pickupId = await address(body.sender.address, quote.departureZoneId, false);
-      const deliveryId = await address(body.recipient.address, quote.arrivalZoneId, !keep);
+      const pickupId = await address(body.sender.address, quote.departureZoneId);
+      const deliveryId = await address(body.recipient.address, quote.arrivalZoneId);
       const recipient = await tx.execute(
         sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
             values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone}, ${deliveryId}::uuid,
-                    ${body.recipient.sms_locale ?? "fr"}, ${keep ? sql`null` : sql`now()`})
+                    ${body.recipient.sms_locale ?? "fr"}, ${at.toISOString()}::timestamptz)
             returning id`,
       );
       const recipientId = (recipient.rows as Raw[])[0]!.id as string;
+      if (keep) {
+        // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
+        const copy = await tx.execute(
+          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""})
+              returning id`,
+        );
+        await tx.execute(
+          sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone},
+                      ${(copy.rows as Raw[])[0]!.id as string}::uuid, ${body.recipient.sms_locale ?? "fr"})`,
+        );
+      }
 
       const delivery = body.service.slot ?? null;
       const { id: orderId, tracking } = await this.insertOrder(tx, plan, owner, pickupId, recipientId, delivery);

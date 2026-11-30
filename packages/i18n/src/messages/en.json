@@ -1620,6 +1620,8 @@
   "addressBook": {
     "title": "Addresses and recipients",
     "loading": "Loading your addresses…",
+    "gone": "This entry was already removed. The list has been updated.",
+    "removeFailed": "Removing failed. Try again.",
     "error": {
       "title": "We could not load your addresses.",
       "retry": "Try again"
