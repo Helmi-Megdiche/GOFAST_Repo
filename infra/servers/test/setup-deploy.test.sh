@@ -77,7 +77,12 @@ SSH=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev
      -o IdentitiesOnly=yes -o ConnectTimeout=5 -i "$TMP/id" -p "$SSHD_PORT")
 prepare_sshd() { # once: packages, a test key, host key, config
   if ! command -v sshd >/dev/null 2>&1; then
-    apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server openssh-client >/dev/null || return 1
+    # CI passes APT_MIRROR so one outside mirror being down cannot turn every PR red (GH-134). Unset: Ubuntu's own sources.
+    if [ -n "${APT_MIRROR:-}" ]; then
+      sed -i -E "s#^(URIs:[[:space:]]*).*#\1${APT_MIRROR}#" /etc/apt/sources.list.d/ubuntu.sources || return 1
+      echo "apt sources now: $(grep -h '^URIs:' /etc/apt/sources.list.d/ubuntu.sources | sort -u | tr '\n' ' ')"
+    fi
+    apt-get update -qq -o Acquire::Retries=3 >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 openssh-server openssh-client >/dev/null || return 1
   fi
   mkdir -p /run/sshd
   ssh-keygen -q -t ed25519 -N '' -C ci-fake -f "$TMP/id" && ssh-keygen -q -t ed25519 -N '' -f "$TMP/hostkey" || return 1
