@@ -25,6 +25,13 @@ export interface MePort {
   /** `locale: null` keeps the stored one. */
   updateRecipient(actor: Actor, id: string, v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null }): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
+  /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
+  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder">;
+}
+
+/** What ends the sessions of an account once it is closed (after the commit: a Redis step cannot be rolled back, RV-22). */
+export interface SessionsPort {
+  destroyAll(accountId: string): Promise<number>;
 }
 
 /**
@@ -44,7 +51,7 @@ const check = (fields: FieldError[]): void => {
  */
 export class MeService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: MePort; now?: () => Date }) {
+  constructor(private readonly d: { port: MePort; sessions?: SessionsPort; now?: () => Date; warn?: (message: string) => void }) {
     this.now = d.now ?? (() => new Date());
   }
 
@@ -115,5 +122,21 @@ export class MeService {
   async deleteRecipient(actor: Actor, id: string): Promise<void> {
     await this.writable(actor);
     if (!(await this.d.port.archiveRecipient(actor, id, this.now()))) throw new ApiError("NOT_FOUND");
+  }
+
+  /**
+   * DELETE /v1/me (R105). The definer decides and writes in one transaction. The sessions end AFTER the commit; if Redis fails then the
+   * answer is still 204: the stored account is closed and `sessions_valid_from` moved, so every session is refused at its next request
+   * (RedisSessions.resolve). A second call never gets here (401: its session is already refused); `alreadyClosed` is answered the same way.
+   */
+  async closeMe(actor: Actor): Promise<void> {
+    const outcome = await this.d.port.closeAccount(actor);
+    if (outcome === "activeOrder") throw new ApiError("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]);
+    if (outcome === "alreadyClosed") throw new ApiError("AUTH_REQUIRED");
+    try {
+      await this.d.sessions?.destroyAll(actor.userId);
+    } catch {
+      this.d.warn?.("close: the sessions of the closed account could not be destroyed; the stored status refuses them");
+    }
   }
 }

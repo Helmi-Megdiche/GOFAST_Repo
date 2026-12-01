@@ -2,7 +2,7 @@ import { type Actor, OwnerCheck } from "../http/session.ts";
 import type { Operation } from "../http/tokens.ts";
 
 /** The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe"]);
+const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe"]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard

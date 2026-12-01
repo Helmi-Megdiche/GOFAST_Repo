@@ -22,6 +22,7 @@ let testDb: TestDb;
 let db: Db;
 let redis: Redis;
 let stopRedis: () => Promise<void>;
+let closerCookie: string;
 let sessionCookie = "";
 let staffCookie = "";
 const ORIGIN = "https://gofast.example";
@@ -68,6 +69,10 @@ beforeAll(async () => {
   const agent = (await q(`insert into core.accounts (kind, role, full_name) values ('staff', 'agent', 'Agent Contrat') returning id`)).rows[0].id as string;
   const agentFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [agent])).rows[0].v as string;
   staffCookie = await new SessionStore(redis).create(agent, true, agentFrom);
+  // GH-23: a customer with no order, whose account the closeMe run closes (204, then 401 for every later call: all documented).
+  const closer = (await q(`insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Fermeture', '+21620777003', now()) returning id`)).rows[0].id as string;
+  const closerFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [closer])).rows[0].v as string;
+  closerCookie = await new SessionStore(redis).create(closer, false, closerFrom);
   await app.listen(0, "0.0.0.0");
   port = (app.getHttpServer().address() as AddressInfo).port;
 });
@@ -157,6 +162,15 @@ describe("Schemathesis against the contract", () => {
       await schemathesis([...ids], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`]);
     });
   }
+
+  // GH-23 B3: closeMe. The customer of the seed has an active order: every answer is the documented 409. The second run closes an
+  // account that has none: 204, then 401 (the session is gone), both in the contract.
+  it("finds no difference on closeMe, signed in with an active order (409)", async () => {
+    await schemathesis(["closeMe"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`]);
+  });
+  it("finds no difference on closeMe, signed in with no order (204, then 401)", async () => {
+    await schemathesis(["closeMe"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`]);
+  });
 
   // confirmOrder is for staff: signed in as an agent, it answers 200 or 409 for the seeded order and 404 for the others.
   it("finds no difference on confirmOrder, signed in as an agent", async () => {
