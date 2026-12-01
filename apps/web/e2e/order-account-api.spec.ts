@@ -245,6 +245,28 @@ test("the SMS note shows for a phone to verify, not for the account's own", asyn
   await expect(page.locator("main p").filter({ hasText: NOTE })).toHaveCount(0);
 });
 
+test("a guest sees no SMS note: the next click sends no SMS", async ({ page }) => {
+  await fakeApi(page, { account: null });
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/v1/me");
+  await review(page);
+  await (await answered).finished();
+  // Time for the answer to reach the screen: an absent note has nothing to wait for.
+  await page.waitForTimeout(300);
+  await expect(page.locator("main p").filter({ hasText: NOTE })).toHaveCount(0);
+});
+
+test("GET /v1/me fails on the code step: the review says why", async ({ page }) => {
+  const api = await fakeApi(page, { me: { phone: "+21655123456" } });
+  await review(page);
+  api.state.meStatus = 500;
+  await page.goto("/fr/commander/code");
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await expect(
+    page.locator("main").getByRole("alert").filter({ hasText: UNAVAILABLE }),
+  ).toBeVisible();
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(0);
+});
+
 test("a double click while GET /v1/me loads sends one order", async ({ page }) => {
   const api = await fakeApi(page);
   await review(page);

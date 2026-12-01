@@ -203,3 +203,7 @@ Source: #127, `profile-api.spec.ts` "20-d: a failed notification save puts the t
 **RV-30. A test that says "no mock data shows" seeds the mock store in the exact shape the reader reads, and its twin is the adapter forced to mock: the test must fail then.**
 An array seed read as an empty table (`readTable` returns `{}` for an array), so the guard could never fail whichever adapter ran. Seed keyed objects, then force the adapter to mock once and see the test fail on the mock row.
 Source: #20 20-e round 1 B1, `address-book-api.spec.ts` seeded `fg.mock.addresses` as an array and "an empty book shows the empty states" passed with the adapter forced to mock.
+
+**RV-31. The client drops a server-side proof or token only when the server says it is spent or invalid.**
+A refusal checked before the server spends it (expired quote, changed price, slot) keeps it.
+Source: 125-w S1, a 410 made the customer pay one more SMS.

@@ -147,14 +147,27 @@ describe("the proof in the order request", () => {
     expect(phoneProofFor(TEST_PHONE)).toBeNull();
   });
 
-  it("refused: the id is in no key and the proof is gone", async () => {
+  // RV-31: refused before the server spends the proof, so the same proof goes out again.
+  it("refused for another reason: the id is in no key, the proof is kept", async () => {
     const draft = proven();
     answer = () => failure(410, "QUOTE_EXPIRED");
     await submitOrder(draft);
     expect(loadDraft()).not.toBeNull();
     expect(keysHolding(ID)).toEqual([]);
-    expect(phoneProofFor(TEST_PHONE)).toBeNull();
+    expect(phoneProofFor(TEST_PHONE)).toBe(ID);
+    expect(draftPhoneProven(loadDraft()!)).toBe(true);
   });
+
+  it.each(["phoneRequired", "invalid"])(
+    "refused for the proof (%s): the id is in no key and the proof is gone",
+    async (reason) => {
+      const draft = proven();
+      answer = () => failure(422, "RULE_REFUSED", [{ name: "phone_check_id", reason }]);
+      expect(await submitOrder(draft)).toEqual({ status: "refused", error: "phoneNotVerified" });
+      expect(keysHolding(ID)).toEqual([]);
+      expect(phoneProofFor(TEST_PHONE)).toBeNull();
+    },
+  );
 
   it("an id refused as invalid asks for a new code", async () => {
     const draft = proven();

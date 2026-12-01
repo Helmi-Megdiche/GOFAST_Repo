@@ -96,8 +96,9 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
 
   // Refused: no order exists for this key, so the customer may change the draft again.
   // phoneNotVerified: the server no longer counts the code (CODE_VERIFIED_WINDOW_MS), so the draft
-  // forgets it too and the code step (W20) is offered again instead of the same refusal.
-  forgetPhoneProof();
+  // forgets it too and the code step (W20) is offered again instead of the same refusal. Any other
+  // refusal comes before the server spends the proof: it is kept, no second SMS (RV-31).
+  if (result.error === "phoneNotVerified") forgetPhoneProof();
   const latest = loadDraft() ?? draft;
   saveDraft({
     ...latest,
@@ -128,15 +129,17 @@ export async function resolveLostSubmit(
   };
 }
 
-// A refusal from the order code step (W20), shown by W15 after the client-side navigation. Kept in
-// memory only: a reload shows W15 without it, as after any other answer.
-let handedOff: OrderError | null = null;
+// A refusal from the order code step (W20), shown by W15 after the client-side navigation.
+// "unavailable": the account could not be read there. Kept in memory only: a reload shows W15
+// without it, as after any other answer.
+type HandOff = OrderError | "unavailable";
+let handedOff: HandOff | null = null;
 
-export function handOffRefusal(error: OrderError): void {
+export function handOffRefusal(error: HandOff): void {
   handedOff = error;
 }
 
-export function peekRefusal(): OrderError | null {
+export function peekRefusal(): HandOff | null {
   return handedOff;
 }
 

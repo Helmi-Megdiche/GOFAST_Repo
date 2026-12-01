@@ -83,6 +83,7 @@ function Review({
   const [problem, setProblem] = useState<Problem>(() => {
     if (draft.pendingSubmit) return { kind: "lost" };
     const refusal = peekRefusal();
+    if (refusal === "unavailable") return { kind: "unavailable" };
     return refusal ? { kind: "error", code: refusal } : null;
   });
   useEffect(() => clearRefusal(), []);
@@ -577,7 +578,7 @@ function Review({
         <p className="sr-only" role="status">
           {announcement}
         </p>
-        {!proven && phoneState !== null && phoneState !== "verified" ? (
+        {!proven && phoneState === "needsCode" ? (
           <p className="text-2xs text-muted">{t("phoneCheckNote")}</p>
         ) : null}
       </Card>

@@ -47,7 +47,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     !draftPhoneProven(draft);
   const account = usePhoneState(ready ? draft.sender.phone : null);
   const needsCode = ready && (account === "needsCode" || (demanded && account === "verified"));
-  // "unavailable" goes back too: W15 asks again at the click and says so.
+  // "unavailable" goes back too: W15 says so and asks again at the click.
   const back =
     draft != null && (!ready || account === "unavailable" || (account === "verified" && !demanded));
 
@@ -55,7 +55,10 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     if (started.current) return;
     if (account === "signedOut") {
       window.location.assign(signInUrl(locale, window.location.pathname));
-    } else if (back) goTo("review");
+    } else if (back) {
+      if (account === "unavailable") handOffRefusal("unavailable");
+      goTo("review");
+    }
   }, [account, back, goTo, locale]);
 
   async function placeOrder(verified: NonNullable<typeof draft>): Promise<void> {

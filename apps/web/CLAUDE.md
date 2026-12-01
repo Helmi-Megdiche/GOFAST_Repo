@@ -161,8 +161,8 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 
 ### The order flow under `auth` (GH-125)
 
-- `orderAccountPort()` answers from `GET /v1/me`, asked again when the review or code step opens and at the click. No code only when `phone_verified` is true and `me.phone` equals the sender phone in full. A failed call sends nothing.
-- Otherwise the code step uses `/v1/phone-checks` (purpose `order`) and `createOrder` carries `phone_check_id`. The id is held in memory (`lib/order/phone-proof.ts`): a reload before sending asks a new code. Its only stored copy is inside the pending request body of the draft, and leaves with it, also on sign-out and account change.
+- `orderAccountPort()` answers from `GET /v1/me`, asked again when the review or code step opens and at the click. No code only when `phone_verified` is true and `me.phone` equals the sender phone in full. A failed call sends nothing, and the review says so, also when the code step could not read the account. The SMS note shows only when the account answers that a code is needed.
+- Otherwise the code step uses `/v1/phone-checks` (purpose `order`) and `createOrder` carries `phone_check_id`. The id is held in memory (`lib/order/phone-proof.ts`): a reload before sending asks a new code. A refusal keeps it unless the API refuses the proof itself (RV-31). Its only stored copy is inside the pending request body of the draft, and leaves with it, also on sign-out and account change.
 - Gap against CMD-03: the API creates no light account, so a guest signs in before the code step (no SMS, draft kept, `next` back to the order).
 - Gap against R605: no API route gives the unpaid return balance, so the web shows no line and blocks nothing.
 
