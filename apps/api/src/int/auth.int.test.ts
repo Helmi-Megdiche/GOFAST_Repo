@@ -271,7 +271,7 @@ describe("password reset (R102)", () => {
     const phone = "+21620222009";
     const { id } = await newCustomer(phone);
     const check = await verifiedCheck(phone, "reset");
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [id]);
+    await q("update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1", [id]);
     const res = await call("POST", "/v1/password-resets", {
       body: { phone, phone_check_id: check, new_password: "a brand new secret" },
     });
@@ -509,7 +509,7 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
   it("a closed account is refused on the next request (RV-19)", async () => {
     currentIp = "10.4.0.3";
     const { id, cookie } = await newCustomer("+21620336003");
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [id]);
+    await q("update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1", [id]);
     expect((await call("GET", "/v1/me", { cookie })).statusCode).toBe(401);
   });
 

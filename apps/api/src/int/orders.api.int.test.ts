@@ -705,7 +705,7 @@ describe("GH-22 R903 R105: the tracking SMS goes out from the outbox", () => {
 
     const closed = await customer();
     const order2 = (await place(closed, orderBody(await newQuote(), closed))).json();
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [closed.id]);
+    await q("update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1", [closed.id]);
     const sender2 = new CaptureSms();
     await drainTrackingSms(sender2);
     expect(sender2.sent.filter((s) => s.text.includes(order2.tracking_number))).toEqual([]);
