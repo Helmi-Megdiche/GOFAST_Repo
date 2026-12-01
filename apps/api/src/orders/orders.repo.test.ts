@@ -10,12 +10,14 @@ import type { OrderPlan } from "./orders.service.ts";
 
 const pgError = (code: string, constraint: string) => Object.assign(new Error("db"), { cause: { code, constraint } });
 
-function planWith(fail: unknown): { repo: OrdersRepo; statements: string[] } {
+function planWith(fail: unknown, account = "active"): { repo: OrdersRepo; statements: string[] } {
   const statements: string[] = [];
   const tx = {
     execute: vi.fn(async (query: { queryChunks?: unknown[] }) => {
       const text = JSON.stringify(query.queryChunks ?? []);
       statements.push(text);
+      // GH-23 B1: the first statement of the transaction reads the status of the account FOR SHARE.
+      if (text.includes("from core.accounts")) return { rows: [{ status: account }] };
       if (text.includes("insert into core.orders")) throw fail;
       if (text.includes("insert into core.addresses") || text.includes("insert into core.recipients")) return { rows: [{ id: "00000000-0000-4000-8000-000000000001" }] };
       return { rows: [] };
@@ -76,5 +78,18 @@ describe("GH-22 RV-01: what the definers raise becomes the API's own answer", ()
     expect(definerErrorOf(raised("42501"))?.status).toBe(403);
     expect(definerErrorOf(raised("23505"))).toBeUndefined();
     expect(definerErrorOf(new Error("plain"))).toBeUndefined();
+  });
+});
+
+describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transaction, before anything is written", () => {
+  it("a closed account is ACCESS_DENIED and not one insert is attempted; an active one reads the status first", async () => {
+    const closed = planWith(pgError("23514", "x"), "closed");
+    await expect(closed.repo.insert(plan())).rejects.toMatchObject({ code: "ACCESS_DENIED" });
+    expect(closed.statements.filter((t) => t.includes("insert into"))).toEqual([]);
+    expect(closed.statements[0]).toContain("for share");
+    // CONTROL: the same plan on an active account reaches the order insert.
+    const active = planWith(pgError("23514", "x"));
+    await expect(active.repo.insert(plan())).rejects.toBeDefined();
+    expect(active.statements.some((t) => t.includes("insert into core.orders"))).toBe(true);
   });
 });
