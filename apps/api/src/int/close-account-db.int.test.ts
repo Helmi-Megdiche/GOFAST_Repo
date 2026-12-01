@@ -157,14 +157,16 @@ describe("GH-23 B2: the eraser's policies reach only rows of core.app_user_id() 
       await c.end();
     }
   }
-  it("an UPDATE or DELETE with no WHERE touches only A's rows, in every table the eraser writes", async () => {
-    const a = await person();
-    const b = await person();
+  let a: string;
+  let b: string;
+  const mine = async (table: string, col: string) => (await one(`select count(*)::int as n from core.${table} where ${col} = $1`, [a])).n as number;
+  beforeAll(async () => {
+    a = await person();
+    b = await person();
     for (const who of [a, b]) {
       const ad = await address({ account: who });
       await recipient({ account: who }, ad);
       await order({ account: who });
-      phoneSeq += 1;
     }
     const phoneA = (await one("select phone_e164 from core.accounts where id = $1", [a])).phone_e164 as string;
     const phoneB = (await one("select phone_e164 from core.accounts where id = $1", [b])).phone_e164 as string;
@@ -172,15 +174,30 @@ describe("GH-23 B2: the eraser's policies reach only rows of core.app_user_id() 
     await q(`insert into core.idempotency_keys (scope, account_id, fingerprint, token, locked_until, expires_at, status) values
                ($1, $2, 'f', gen_random_uuid(), now(), now() + interval '1 day', 'running'),
                ($3, $4, 'f', gen_random_uuid(), now(), now() + interval '1 day', 'running')`, [`${a}|POST /x|k`, a, `${b}|POST /x|k`, b]);
-    const mine = async (table: string, col: string) => (await one(`select count(*)::int as n from core.${table} where ${col} = $1`, [a])).n as number;
+  });
+  // Each statement has no WHERE of its own: the policy alone limits it to A. CONTROL: under B it reaches B's rows (not an empty table).
+  it("accounts: an UPDATE with no WHERE touches one row, the caller's", async () => {
     expect(await asEraser(a, "update core.accounts set updated_at = now()")).toBe(1);
+    expect(await asEraser(b, "update core.accounts set updated_at = now()")).toBe(1);
+  });
+  it("addresses: an UPDATE with no WHERE touches only the caller's rows", async () => {
     expect(await asEraser(a, "update core.addresses set landmark = ''")).toBe(await mine("addresses", "owner_account_id"));
+    expect(await mine("addresses", "owner_account_id")).toBeGreaterThan(0);
+  });
+  it("recipients: an UPDATE with no WHERE touches only the caller's rows", async () => {
     expect(await asEraser(a, "update core.recipients set archived_at = archived_at")).toBe(await mine("recipients", "owner_account_id"));
+    expect(await mine("recipients", "owner_account_id")).toBeGreaterThan(0);
+  });
+  it("orders: an UPDATE with no WHERE touches only the caller's own orders", async () => {
     expect(await asEraser(a, "update core.orders set delivery_instructions = ''")).toBe(await mine("orders", "owner_account_id"));
+    expect(await mine("orders", "owner_account_id")).toBeGreaterThan(0);
+  });
+  it("outbox: a DELETE with no WHERE removes only the pending sms.code row of the caller's phone", async () => {
     expect(await asEraser(a, "delete from core.outbox")).toBe(1);
-    expect(await asEraser(a, "delete from core.idempotency_keys")).toBe(1);
-    // CONTROL: the same statements under B reach B's rows, so the counts above are not an empty table.
     expect(await asEraser(b, "delete from core.outbox")).toBe(1);
+  });
+  it("idempotency_keys: a DELETE with no WHERE removes only the caller's keys", async () => {
+    expect(await asEraser(a, "delete from core.idempotency_keys")).toBe(1);
     expect(await asEraser(b, "delete from core.idempotency_keys")).toBe(1);
   });
 });
