@@ -13,7 +13,7 @@ import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import pg from "pg";
 import { Logger } from "@nestjs/common";
-import { Keys } from "../auth/crypto.ts";
+import { Keys, sessionKeyOf } from "../auth/crypto.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-23 (R105): DELETE /v1/me over HTTP, against a real database and Redis: the refusal, the erasure, the sign-in after the close (T37),
@@ -229,6 +229,9 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
     expect((await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } })).statusCode).toBe(201); // CONTROL: the e-mail signs in before
     const closed = await call("DELETE", "/v1/me", { cookie: who.cookie });
     expect(closed.statusCode).toBe(204);
+    // The sessions are destroyed in Redis right after the commit, before any request meets them (the stored status would refuse them anyway).
+    expect(await redis.exists(sessionKeyOf(who.cookie), sessionKeyOf(other))).toBe(0);
+    expect(await redis.scard(`sess-by:${who.id}`)).toBe(0);
     // Every session of the account ends, the one that asked and the one of another device.
     expect((await call("GET", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401);
     expect((await call("GET", "/v1/me", { cookie: other })).statusCode).toBe(401);
