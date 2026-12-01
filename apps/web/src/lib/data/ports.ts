@@ -95,6 +95,22 @@ export type ResetResult =
   | AuthWait
   | AuthUnavailable;
 
+/**
+ * GH-125: the account reads of the order flow (sender phone, R605 balance), selected by `auth`.
+ * "signedOut" and "unavailable" are api answers: the mock says "needsCode" to a guest.
+ */
+export type PhoneState = "verified" | "needsCode" | "signedOut" | "unavailable";
+
+export interface OrderAccountPort {
+  readonly kind: "mock" | "api";
+  /** Whether the draft's sender phone is already the signed-in account's verified phone. */
+  phoneState(draftPhone: string): Promise<PhoneState>;
+  /** R605, in millimes. null: unknown (no API route), so nothing is shown. */
+  returnBalanceMillimes(accountId: string | null): number | null;
+  /** CMD-03, after the right order code (R101). */
+  claimPhone(input: { name: string; phone: string }): "ok" | "accountExists";
+}
+
 export interface AuthPort {
   readonly kind: "mock" | "api";
   /** Google sign-in stays mock-only (4a-2): false on the api so no mock session mixes with a cookie. */

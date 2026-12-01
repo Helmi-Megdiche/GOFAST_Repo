@@ -1,0 +1,135 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "../api/client";
+import { createApiOrderAccount } from "../api/order-account";
+import { useMemoryStorage } from "../storage";
+import { findById, sessionFor } from "./accounts";
+import { orderAccountPort } from "./index";
+import { createMockOrderAccount } from "./mock-adapters";
+import { setSession } from "./session";
+
+// GH-125: the three account reads of the order flow, behind a port selected by `auth`.
+
+const PHONE = "+21620123456";
+
+const me = (over: Record<string, unknown> = {}) => ({
+  account_id: "acc-1",
+  user_id: "acc-1",
+  kind: "customer",
+  role: null,
+  contract: null,
+  phone_verified: true,
+  name: "Amel Test",
+  phone: PHONE,
+  email: null,
+  google: false,
+  locale: "fr",
+  notifications: {},
+  ...over,
+});
+
+const json = (status: number, data: unknown) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+
+function setup(respond: () => Promise<Response> | Response) {
+  const fetchImpl = vi.fn(async (_request: Request) => respond());
+  const client = createApiClient({
+    fetch: fetchImpl,
+    baseUrl: "http://web.test",
+    clearSessionOn401: true,
+  });
+  return { fetchImpl, port: createApiOrderAccount(client) };
+}
+
+/** The mock "server" seeded the way its readers read it: the session copy plus the fixture account. */
+function seedMockSession(id: string) {
+  setSession(sessionFor(findById(id)!));
+}
+
+let store: Map<string, string>;
+beforeEach(() => {
+  store = useMemoryStorage();
+});
+
+describe("the selector (GH-125)", () => {
+  it("is the api adapter when auth is on the flag, the mock otherwise", () => {
+    expect(orderAccountPort("").kind).toBe("mock");
+    expect(orderAccountPort("pricing").kind).toBe("mock");
+    expect(orderAccountPort("auth,orders").kind).toBe("api");
+  });
+});
+
+describe("api order account: phoneState", () => {
+  it("asks GET /v1/me every time, never a stored answer", async () => {
+    let verified = true;
+    const { fetchImpl, port } = setup(() => json(200, me({ phone_verified: verified })));
+    await expect(port.phoneState("20 123 456")).resolves.toBe("verified");
+    verified = false;
+    await expect(port.phoneState("20 123 456")).resolves.toBe("needsCode");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const request = fetchImpl.mock.calls[0]![0];
+    expect([request.method, new URL(request.url).pathname]).toEqual(["GET", "/v1/me"]);
+  });
+
+  // RV-12: phone_verified alone never skips the code. The full number must match.
+  it.each([
+    ["a masked phone", "+216 ** *** 456", "20 123 456"],
+    ["a partly masked phone", "+21620***456", "20 123 456"],
+    ["another phone with the same end", "+21621999456", "20 123 456"],
+    ["no phone on the account", null, "20 123 456"],
+    ["no phone on either side", null, "abc"],
+  ])("phone_verified true with %s needs a code", async (_label, accountPhone, draftPhone) => {
+    const { port } = setup(() => json(200, me({ phone: accountPhone })));
+    await expect(port.phoneState(draftPhone)).resolves.toBe("needsCode");
+  });
+
+  it("401 is signed out", async () => {
+    const { port } = setup(() => json(401, { error: { code: "AUTH_REQUIRED" } }));
+    await expect(port.phoneState(PHONE)).resolves.toBe("signedOut");
+  });
+
+  it.each([403, 429, 500, 503])("%i is unavailable, not an answer", async (status) => {
+    const { port } = setup(() => json(status, { error: { code: "X" } }));
+    await expect(port.phoneState(PHONE)).resolves.toBe("unavailable");
+  });
+
+  it("a network cut is unavailable", async () => {
+    const { port } = setup(() => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(port.phoneState(PHONE)).resolves.toBe("unavailable");
+  });
+});
+
+describe("api order account: nothing from the mock tables (RV-28, RV-30)", () => {
+  it("a verified mock account does not skip the code", async () => {
+    seedMockSession("acc-customer");
+    const { port } = setup(() => json(200, me({ phone_verified: false, phone: "+21698000001" })));
+    await expect(port.phoneState("+21698000001")).resolves.toBe("needsCode");
+  });
+
+  it("the mock return balance is never read", () => {
+    seedMockSession("acc-customer-return-due");
+    const { port } = setup(() => json(200, me()));
+    expect(port.returnBalanceMillimes("acc-customer-return-due")).toBeNull();
+  });
+
+  it("claimPhone answers ok for a phone the mock gives to somebody else, and writes nothing", () => {
+    const { port, fetchImpl } = setup(() => json(200, me()));
+    const before = [...store.entries()];
+    expect(port.claimPhone({ name: "Amel Test", phone: "+21698000001" })).toBe("ok");
+    expect([...store.entries()]).toEqual(before);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("mock order account: behaviour unchanged", () => {
+  it("reads the accounts store: verified, balance, and a guest needs a code", async () => {
+    const port = createMockOrderAccount();
+    await expect(port.phoneState("+21698000001")).resolves.toBe("needsCode");
+    seedMockSession("acc-customer-return-due");
+    await expect(port.phoneState("98 000 005")).resolves.toBe("verified");
+    await expect(port.phoneState("98 000 001")).resolves.toBe("needsCode");
+    expect(port.returnBalanceMillimes("acc-customer-return-due")).toBe(7000);
+    expect(port.claimPhone({ name: "Amel Test", phone: "+21698000001" })).toBe("accountExists");
+  });
+});
