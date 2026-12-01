@@ -90,9 +90,11 @@ The script asks for 5 passwords (migrator, app, readonly, worker, `pgbouncer_aut
 ```
 create role fastgo_staff_auth nologin;
 grant fastgo_staff_auth to fastgo_migrator with inherit false, set true;
+create role fastgo_account_eraser nologin;
+grant fastgo_account_eraser to fastgo_migrator with inherit false, set true;
 ```
 
-The grant is SET-only: `fastgo_migrator` can `SET ROLE fastgo_staff_auth` but does not inherit its rights. Migration 0013 (GH-25) hands the `staff_totp_*` definers to that role and stops if the grant is missing. Staging does not run db-setup (the `setup` profile is off, see `infra/compose/README.md`), so on an existing staging database these two statements are run once by hand, as the superuser, before the deploy that carries 0013. Then run the migrations as `fastgo_migrator`, direct to PostgreSQL, never through PgBouncer.
+The grant is SET-only: `fastgo_migrator` can `SET ROLE fastgo_staff_auth` but does not inherit its rights. Migration 0013 (GH-25) hands the `staff_totp_*` definers to that role and stops if the grant is missing. Migration 0016 (GH-23) does the same with `close_account` and `fastgo_account_eraser` (the role that erases a person's identity when an account is closed, R105); on an existing database run its two statements once by hand, as the superuser, before the deploy. Staging does not run db-setup (the `setup` profile is off, see `infra/compose/README.md`), so on an existing staging database these two statements are run once by hand, as the superuser, before the deploy that carries 0013. Then run the migrations as `fastgo_migrator`, direct to PostgreSQL, never through PgBouncer.
 
 `pgbouncer_auth` is the login PgBouncer uses to look up the app logins (`auth_query` on `pgbouncer.get_auth`, created by the script). It sees the hash of `fastgo_app`, `fastgo_readonly` and `fastgo_worker` only. No password or hash is written in a PgBouncer file.
 
