@@ -1764,7 +1764,8 @@
     "feeRequired": "The cancellation fee has changed: check it before you confirm.",
     "claimOnly": "The parcel has already been picked up: open a claim.",
     "notCancellable": "This order can no longer be canceled.",
-    "notWaitingForConfirmation": "This order is not waiting for confirmation."
+    "notWaitingForConfirmation": "This order is not waiting for confirmation.",
+    "activeOrder": "An order is still in progress. You can close your account once it is over."
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
