@@ -10,7 +10,10 @@ export type SubmitResult =
   | { status: "created"; code: string }
   | { status: "refused"; error: OrderError }
   | { status: "lost" }
-  /** 401: the session is gone. The draft is kept; the caller goes to sign-in and back. */
+  /**
+   * 401: no session; the caller goes to sign-in and back. A guest keeps the draft; a session that
+   * ended took the draft with it (clearSessionCopy).
+   */
   | { status: "signIn" }
   | { status: "incomplete" }
   /** Another tab changed the order since this tab showed it: nothing was sent, show what is saved. */

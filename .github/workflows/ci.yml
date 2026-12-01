@@ -262,7 +262,7 @@ jobs:
           path: e2e-tree
           retention-days: 7
 
-  # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth, every /v1 call faked
+  # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth,orders,account, every /v1 call faked
   # in the spec. Own config, port and build folder; runs once (not sharded). The "E2E" check below
   # includes its result.
   e2e-api:

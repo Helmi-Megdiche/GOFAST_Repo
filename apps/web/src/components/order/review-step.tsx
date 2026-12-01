@@ -181,7 +181,7 @@ function Review({
     await send();
   }
 
-  // 401: the draft stays saved; after sign-in the customer comes back here (same-site path only).
+  // After sign-in the customer comes back here (same-site path only).
   function goToSignIn() {
     window.location.assign(signInUrl(locale, window.location.pathname));
   }

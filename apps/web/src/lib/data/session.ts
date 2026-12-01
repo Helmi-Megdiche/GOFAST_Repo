@@ -52,6 +52,11 @@ export function getSession(): Session | null {
   };
 }
 
+/** True while somebody is signed in on this device, as far as the stored copy says. */
+export function hasSessionCopy(): boolean {
+  return getSession() !== null;
+}
+
 export function setSession(session: Session): void {
   writeJson(SESSION_KEY, session);
 }

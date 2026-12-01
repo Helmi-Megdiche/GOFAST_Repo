@@ -21,6 +21,11 @@ export function apiDomains(raw: string | undefined): ApiDomain[] {
   if (list.includes("account") && !list.includes("auth")) {
     throw new Error("NEXT_PUBLIC_API_DOMAINS: account needs auth");
   }
+  // GH-125: auth without orders lets the mock order code write mock accounts beside a real session;
+  // orders without auth answers 401 for ever to a mock session.
+  if (list.includes("auth") !== list.includes("orders")) {
+    throw new Error("NEXT_PUBLIC_API_DOMAINS: auth and orders go together");
+  }
   return list;
 }
 

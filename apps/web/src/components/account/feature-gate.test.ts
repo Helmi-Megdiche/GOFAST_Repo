@@ -11,12 +11,12 @@ describe("feature gate", () => {
   it.each(HIDDEN)(
     "%s is off on the api adapter (the screen says so, children never mount)",
     (f) => {
-      expect(featureAvailable(profilePort("auth,account", "fr"), f)).toBe(false);
+      expect(featureAvailable(profilePort("auth,orders,account", "fr"), f)).toBe(false);
     },
   );
 
   it("addressBook is on the api adapter (20-e: it has its routes)", () => {
-    expect(featureAvailable(profilePort("auth,account", "fr"), "addressBook")).toBe(true);
+    expect(featureAvailable(profilePort("auth,orders,account", "fr"), "addressBook")).toBe(true);
   });
 
   it.each(FEATURES)("%s is on on the mock adapter (flag off: nothing changes)", (f) => {
