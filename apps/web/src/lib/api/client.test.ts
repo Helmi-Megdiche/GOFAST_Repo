@@ -91,6 +91,19 @@ describe("api client (fake fetch, no network)", () => {
       expect(readJson(GOOGLE_PENDING_KEY)).toBeNull();
     });
 
+    // GH-125 (CMD-03): a guest has no session to end. The draft is theirs and sign-in leads back to it.
+    it("a 401 with nobody signed in keeps the guest's order draft", async () => {
+      freshStorage();
+      writeJson(DRAFT_KEY, { step: "colis" });
+      const client = createApiClient({
+        fetch: vi.fn(async () => json(401, { error: { code: "AUTH_REQUIRED" } })),
+        baseUrl: "http://web.test",
+        clearSessionOn401: true,
+      });
+      await client.GET("/v1/me");
+      expect(readJson(DRAFT_KEY)).toEqual({ step: "colis" });
+    });
+
     it("a 401 from POST /v1/sessions (wrong password) keeps everything", async () => {
       freshStorage();
       setSession(session);

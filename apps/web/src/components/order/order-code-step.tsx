@@ -1,24 +1,28 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Card } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import { AccountExists, CodeVerification } from "@/components/auth/code-verification";
-import { claimOrderPhone, isVerifiedPhoneForSession } from "@/lib/data/accounts";
+import { signInUrl } from "@/lib/api/unauthorized";
+import { orderAccountPort, sharedAuthPort } from "@/lib/data";
 import { editDraft } from "@/lib/order/draft";
+import { rememberPhoneProof } from "@/lib/order/phone-proof";
 import { draftPhoneProven, STEP_PATHS } from "@/lib/order/steps";
-import { handOffRefusal, submitOrder } from "@/lib/order/submit";
+import { clearRefusal, handOffRefusal, peekRefusal, submitOrder } from "@/lib/order/submit";
 import { maskPhone, normalizePhone } from "@fastgo/domain";
 import { StepBusy } from "./busy";
 import { markStepChange } from "./step-heading";
+import { usePhoneState } from "./use-phone-state";
 import { useOrderStep } from "./use-order-step";
 
 /**
- * W20 inside the order flow (CMD-03): the right code creates the light account (for a guest),
- * then the order, exactly once (same idempotency key). A phone that already has an account is
- * asked to sign in. The order is sent only from the verified callback, never on opening the page.
+ * W20 inside the order flow (CMD-03): the right code, then the order, exactly once (same
+ * idempotency key). Mock: the code creates the light account for a guest, and a phone that already
+ * has an account is asked to sign in. Api: a guest signs in first (no SMS is sent) and the code
+ * gives the phone_check_id of the order. The order is sent only from the verified callback.
  */
 export function OrderCodeStep({ heading }: { heading: ReactNode }) {
   const { draft, goTo } = useOrderStep("review");
@@ -27,21 +31,35 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
   const started = useRef(false);
 
   const phone = draft ? normalizePhone(draft.sender.phone) : null;
-  // Nothing to check here (no payment or CGV, answer pending, phone already verified and still
-  // accepted by the server): W15. A verification past its window needs a new code.
-  const needsCode =
+  // The server refused the order for want of a proof: ask for the code whatever the account says,
+  // or this step and W15 would send the customer to each other.
+  const [demanded] = useState(() => peekRefusal() === "phoneNotVerified");
+  useEffect(() => clearRefusal(), []);
+
+  // Nothing to check here (no payment or CGV, answer pending, phone already proven): W15.
+  const ready =
     draft != null &&
     phone != null &&
     draft.payment != null &&
     draft.termsAccepted &&
     (draft.payment !== "cashDelivery" || draft.freightPayerAccepted === true) &&
     draft.pendingSubmit == null &&
-    !draftPhoneProven(draft) &&
-    !isVerifiedPhoneForSession(draft.sender.phone);
+    !draftPhoneProven(draft);
+  const account = usePhoneState(ready ? draft.sender.phone : null);
+  const needsCode = ready && (account === "needsCode" || (demanded && account === "verified"));
+  // "unavailable" goes back too: W15 says so and asks again at the click.
+  const back =
+    draft != null && (!ready || account === "unavailable" || (account === "verified" && !demanded));
 
   useEffect(() => {
-    if (draft && !needsCode && !started.current) goTo("review");
-  }, [draft, needsCode, goTo]);
+    if (started.current) return;
+    if (account === "signedOut") {
+      window.location.assign(signInUrl(locale, window.location.pathname));
+    } else if (back) {
+      if (account === "unavailable") handOffRefusal("unavailable");
+      goTo("review");
+    }
+  }, [account, back, goTo, locale]);
 
   async function placeOrder(verified: NonNullable<typeof draft>): Promise<void> {
     const result = await submitOrder(verified);
@@ -65,10 +83,13 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
             target={{ channel: "sms", value: phone }}
             maskedTarget={maskPhone(phone)}
             purpose="order"
-            onVerified={async () => {
+            auth={{ port: sharedAuthPort(), purpose: "order" }}
+            onVerified={async (checkId) => {
               started.current = true;
+              if (checkId) rememberPhoneProof(phone, checkId);
               // R101: this phone belongs to another account. Said only after the right code.
-              if (claimOrderPhone({ name: draft.sender.name, phone }) === "accountExists") {
+              const claim = orderAccountPort().claimPhone({ name: draft.sender.name, phone });
+              if (claim === "accountExists") {
                 return (
                   <AccountExists
                     signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}

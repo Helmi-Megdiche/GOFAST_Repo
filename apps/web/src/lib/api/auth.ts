@@ -10,7 +10,7 @@ import type {
   SignInResult,
   SignUpResult,
 } from "../data/ports";
-import { clearSessionCopy, getSession, setSession, signOut, type Session } from "../data/session";
+import { adoptSession, clearSessionCopy, getSession, signOut, type Session } from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 
@@ -72,7 +72,7 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
           clearSessionCopy();
           return null;
         }
-        setSession(session);
+        adoptSession(session);
         return session;
       }
       if (response.status === 401) return null; // the client already dropped the copy
@@ -90,7 +90,7 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
       if (response.status !== 200 || !data || data.phone !== phone) return null;
       const session = toSession(data);
       if (!session) return null;
-      setSession(session);
+      adoptSession(session);
       return { status: "created", session };
     } catch (error) {
       if (error instanceof NetworkError) return null;
@@ -116,7 +116,7 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
             clearSessionCopy();
             return { status: "invalidCredentials" } as const;
           }
-          setSession(session);
+          adoptSession(session);
           return { status: "ok", session, locale: data.locale as Locale } as const;
         }
         if (response.status === 401) return { status: "invalidCredentials" } as const;
@@ -184,7 +184,7 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
         if (response.status === 201 && data) {
           const session = toSession(data);
           if (!session) return unavailable;
-          setSession(session);
+          adoptSession(session);
           return { status: "created", session };
         }
         if (response.status === 429) return wait(response);

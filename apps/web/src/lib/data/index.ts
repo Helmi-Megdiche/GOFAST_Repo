@@ -6,14 +6,23 @@ import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
+import { createApiOrderAccount } from "../api/order-account";
 import {
   createMockAddressBook,
   createMockAuth,
+  createMockOrderAccount,
   createMockOrders,
   createMockPricing,
   createMockProfile,
 } from "./mock-adapters";
-import type { AddressBookPort, AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
+import type {
+  AddressBookPort,
+  AuthPort,
+  OrderAccountPort,
+  OrdersPort,
+  PricingPort,
+  ProfilePort,
+} from "./ports";
 
 /** The page language: <html lang> in the browser, undefined on the server (the client then sends no Accept-Language of its own). */
 function pageLocale(): Locale | undefined {
@@ -93,4 +102,14 @@ let shared: AuthPort | undefined;
 export function sharedAuthPort(): AuthPort {
   shared ??= authPort();
   return shared;
+}
+
+/** The account reads of the order flow (GH-125). Under `auth`; the api adapter holds no state. */
+export function orderAccountPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): OrderAccountPort {
+  return usesApi("auth", flag)
+    ? createApiOrderAccount(createApiClient({ locale }))
+    : createMockOrderAccount();
 }

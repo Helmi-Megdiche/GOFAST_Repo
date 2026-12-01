@@ -1,5 +1,12 @@
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
-import { createAccount, findById, sessionFor } from "./accounts";
+import {
+  claimOrderPhone,
+  createAccount,
+  findById,
+  isVerifiedPhoneForSession,
+  returnBalanceMillimes,
+  sessionFor,
+} from "./accounts";
 import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getOrderDetail, listOrders } from "./account-orders";
@@ -17,7 +24,14 @@ import {
   updateAddress,
 } from "./address-book";
 import { loadAddressBook } from "./address-book-reader";
-import type { AddressBookPort, AuthPort, OrdersPort, PricingPort, ProfilePort } from "./ports";
+import type {
+  AddressBookPort,
+  AuthPort,
+  OrderAccountPort,
+  OrdersPort,
+  PricingPort,
+  ProfilePort,
+} from "./ports";
 import {
   getProfile,
   saveLocaleIfSignedIn,
@@ -153,5 +167,15 @@ export function createMockProfile(): ProfilePort {
     setNotifications: (session, prefs) => setNotifications(session, prefs),
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
+  };
+}
+
+export function createMockOrderAccount(): OrderAccountPort {
+  return {
+    kind: "mock",
+    phoneState: async (draftPhone) =>
+      isVerifiedPhoneForSession(draftPhone) ? "verified" : "needsCode",
+    returnBalanceMillimes,
+    claimPhone: claimOrderPhone,
   };
 }

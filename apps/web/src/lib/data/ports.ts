@@ -48,8 +48,8 @@ export interface PricingPort {
   packagingPriced(service: ServiceCode, parcelType: ParcelTypeCode): boolean;
 }
 
-/** The code purposes the sign-up and reset screens use. */
-export type AuthPurpose = "signUp" | "reset";
+/** The code purposes of the auth port: sign-up, password reset and the order code. */
+export type AuthPurpose = "signUp" | "reset" | "order";
 
 /** One wait for every 429 (countdown message): retryAt is an ISO time. */
 export type AuthWait = { status: "wait"; retryAt: string };
@@ -94,6 +94,22 @@ export type ResetResult =
   | { status: "maybeChanged" }
   | AuthWait
   | AuthUnavailable;
+
+/**
+ * GH-125: the account reads of the order flow (sender phone, R605 balance), selected by `auth`.
+ * "signedOut" and "unavailable" are api answers: the mock says "needsCode" to a guest.
+ */
+export type PhoneState = "verified" | "needsCode" | "signedOut" | "unavailable";
+
+export interface OrderAccountPort {
+  readonly kind: "mock" | "api";
+  /** Whether the draft's sender phone is already the signed-in account's verified phone. */
+  phoneState(draftPhone: string): Promise<PhoneState>;
+  /** R605, in millimes. null: unknown (no API route), so nothing is shown. */
+  returnBalanceMillimes(accountId: string | null): number | null;
+  /** CMD-03, after the right order code (R101). */
+  claimPhone(input: { name: string; phone: string }): "ok" | "accountExists";
+}
 
 export interface AuthPort {
   readonly kind: "mock" | "api";

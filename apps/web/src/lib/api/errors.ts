@@ -79,6 +79,10 @@ export function mapOrderFailure(status: number, value: unknown): OrderFailure {
   if (code === "QUOTE_EXPIRED") return { kind: "refused", error: "quoteExpired" };
   if (code === "RULE_REFUSED") {
     for (const field of body?.error.fields ?? []) {
+      // The server no longer takes this proof (used, expired or for another phone): a new code.
+      if (field.name === "phone_check_id" && field.reason === "invalid") {
+        return { kind: "refused", error: "phoneNotVerified" };
+      }
       const mapped = RULE_REASONS[field.reason];
       if (mapped) return { kind: "refused", error: mapped };
     }

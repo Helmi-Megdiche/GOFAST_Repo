@@ -1,3 +1,4 @@
+import { usesApi } from "../api/domains";
 import { isTargetVerified } from "../data/otp";
 import {
   isSlotInFuture,
@@ -11,6 +12,7 @@ import {
   type ZoneResult,
 } from "@fastgo/domain";
 import type { AddressDraft, OrderDraft } from "./draft";
+import { phoneProofFor } from "./phone-proof";
 import { pricingPort } from "../data";
 import { parcelWeightsG, personSchema, requiredText } from "./schemas";
 
@@ -182,12 +184,13 @@ export function draftPhoneVerified(draft: OrderDraft): boolean {
  * The draft's verified phone is still accepted by the server: same phone, and its order code was
  * verified less than CODE_VERIFIED_WINDOW_MS ago and not used yet (final review I1). The draft flag
  * alone is not proof: past the window the code step must be offered again.
+ * On the api the proof is the phone_check_id held in memory: a reload before sending asks a new code.
  */
 export function draftPhoneProven(draft: OrderDraft): boolean {
-  return (
-    draftPhoneVerified(draft) &&
-    isTargetVerified({ channel: "sms", value: draft.sender.phone }, "order")
-  );
+  if (!draftPhoneVerified(draft)) return false;
+  return usesApi("auth")
+    ? phoneProofFor(draft.sender.phone) !== null
+    : isTargetVerified({ channel: "sms", value: draft.sender.phone }, "order");
 }
 
 export { isQuoteValid };

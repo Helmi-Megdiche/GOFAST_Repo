@@ -31,14 +31,14 @@ describe("adapter selection for auth (#20, PR 4a)", () => {
   });
 
   it("the auth flag selects the api adapter, with no Google and no remember box", () => {
-    const port = authPort("auth");
+    const port = authPort("auth,orders");
     expect(port.kind).toBe("api");
     expect(port.googleAvailable).toBe(false);
     expect(port.rememberMe).toBe(false);
   });
 
   it("another domain alone leaves auth on the mock, and an unknown name fails", () => {
-    expect(authPort("orders,pricing").kind).toBe("mock");
+    expect(authPort("pricing").kind).toBe("mock");
     expect(() => authPort("autth")).toThrow(/autth/);
   });
 

@@ -52,8 +52,34 @@ export function getSession(): Session | null {
   };
 }
 
+/** True while somebody is signed in on this device, as far as the stored copy says. */
+export function hasSessionCopy(): boolean {
+  return getSession() !== null;
+}
+
 export function setSession(session: Session): void {
   writeJson(SESSION_KEY, session);
+}
+
+let epoch = 0;
+
+/** Moves each time a session ends here or another person takes it: an order code does not cross it. */
+export function sessionEpoch(): number {
+  return epoch;
+}
+
+/**
+ * Api mode: the session the server just answered. Another person than the stored copy means the
+ * order draft is not theirs (personal data and a phone_check_id, GH-125): it goes. A guest who
+ * signs in keeps it.
+ */
+export function adoptSession(session: Session): void {
+  const previous = getSession();
+  if (previous && previous.userId !== session.userId) {
+    epoch += 1;
+    removeKey(DRAFT_KEY);
+  }
+  setSession(session);
 }
 
 /**
@@ -62,6 +88,7 @@ export function setSession(session: Session): void {
  * not get a "storage" event from its own write, so one is sent for use-session.
  */
 export function clearSessionCopy(): void {
+  epoch += 1;
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
   removeKey(DRAFT_KEY);
@@ -73,6 +100,7 @@ export function clearSessionCopy(): void {
  * data). The fg.mock.* tables are the "server": they are never touched.
  */
 export function signOut(): void {
+  epoch += 1;
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
   removeKey(DRAFT_KEY);

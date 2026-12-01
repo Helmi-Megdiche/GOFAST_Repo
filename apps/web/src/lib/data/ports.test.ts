@@ -13,13 +13,13 @@ describe("adapter selection and the shared interface (#20)", () => {
     expect(pricingPort("").kind).toBe("mock");
   });
 
-  it("auth alone leaves orders and pricing on the mock", () => {
-    expect(ordersPort("auth").kind).toBe("mock");
-    expect(pricingPort("auth").kind).toBe("mock");
+  it("pricing alone leaves orders on the mock, and auth with orders leaves pricing on the mock", () => {
+    expect(ordersPort("pricing").kind).toBe("mock");
+    expect(pricingPort("auth,orders").kind).toBe("mock");
   });
 
   it("orders on the flag selects the api adapter; an unknown name fails", () => {
-    expect(ordersPort("orders").kind).toBe("api");
+    expect(ordersPort("auth,orders").kind).toBe("api");
     expect(pricingPort("pricing").kind).toBe("api");
     expect(() => ordersPort("order")).toThrow(/order/);
   });
@@ -37,11 +37,11 @@ describe("profilePort and the account flag (20-d)", () => {
   it("is the mock unless account is on the flag", () => {
     expect(profilePort("").kind).toBe("mock");
     expect(profilePort("auth,orders").kind).toBe("mock");
-    expect(profilePort("auth,account").kind).toBe("api");
+    expect(profilePort("auth,orders,account").kind).toBe("api");
   });
 
   it("the api adapter offers nothing it has no route for; the mock offers everything", () => {
-    const api = profilePort("auth,account");
+    const api = profilePort("auth,orders,account");
     for (const flag of [
       api.emailAvailable,
       api.googleAvailable,
@@ -63,7 +63,7 @@ describe("addressBookPort and the account flag (20-e)", () => {
   it("is the mock unless account is on the flag", () => {
     expect(addressBookPort("").kind).toBe("mock");
     expect(addressBookPort("auth,orders").kind).toBe("mock");
-    expect(addressBookPort("auth,account").kind).toBe("api");
+    expect(addressBookPort("auth,orders,account").kind).toBe("api");
   });
 });
 
