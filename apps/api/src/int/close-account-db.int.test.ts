@@ -185,7 +185,7 @@ describe("GH-23 B2: the eraser's policies reach only rows of core.app_user_id() 
     expect(await mine("addresses", "owner_account_id")).toBeGreaterThan(0);
   });
   it("recipients: an UPDATE with no WHERE touches only the caller's rows", async () => {
-    expect(await asEraser(a, "update core.recipients set archived_at = archived_at")).toBe(await mine("recipients", "owner_account_id"));
+    expect(await asEraser(a, "update core.recipients set archived_at = now()")).toBe(await mine("recipients", "owner_account_id"));
     expect(await mine("recipients", "owner_account_id")).toBeGreaterThan(0);
   });
   it("orders: an UPDATE with no WHERE touches only the caller's own orders", async () => {
