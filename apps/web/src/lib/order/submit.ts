@@ -4,6 +4,7 @@ import { ordersPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { forgetPhoneProof } from "./phone-proof";
 import { buildOrderRequest, fingerprint } from "./request";
 
 export type SubmitResult =
@@ -82,6 +83,7 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
 
   if (result.status === "created") {
     consumeVerification({ channel: "sms", value: request.sender.phone });
+    forgetPhoneProof();
     clearDraft();
     return { status: "created", code: result.code };
   }
@@ -95,6 +97,7 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // Refused: no order exists for this key, so the customer may change the draft again.
   // phoneNotVerified: the server no longer counts the code (CODE_VERIFIED_WINDOW_MS), so the draft
   // forgets it too and the code step (W20) is offered again instead of the same refusal.
+  forgetPhoneProof();
   const latest = loadDraft() ?? draft;
   saveDraft({
     ...latest,
