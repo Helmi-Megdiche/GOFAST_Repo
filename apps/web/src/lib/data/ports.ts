@@ -48,8 +48,8 @@ export interface PricingPort {
   packagingPriced(service: ServiceCode, parcelType: ParcelTypeCode): boolean;
 }
 
-/** The code purposes the sign-up and reset screens use. */
-export type AuthPurpose = "signUp" | "reset";
+/** The code purposes of the auth port: sign-up, password reset and the order code. */
+export type AuthPurpose = "signUp" | "reset" | "order";
 
 /** One wait for every 429 (countdown message): retryAt is an ISO time. */
 export type AuthWait = { status: "wait"; retryAt: string };

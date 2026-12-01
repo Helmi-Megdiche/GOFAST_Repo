@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { axe, FIRST_CODE, noOverflow } from "./helpers";
+import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
 import { fillParcel, chooseStandard, payAndAccept, start, textbox, fillSender } from "./flow";
 
 /**
@@ -131,6 +131,14 @@ function answer(
   body: Row | null,
 ): { status: number; body?: unknown } {
   if (method === "GET" && path === "/v1/me") return { status: 200, body: me };
+  // The order code (GH-125): the sender phone of these orders is not the account one.
+  if (method === "POST" && path === "/v1/phone-checks") {
+    const at = (ms: number) => new Date(MORNING.getTime() + ms).toISOString();
+    return { status: 202, body: { expires_at: at(300_000), resend_at: at(60_000) } };
+  }
+  if (method === "POST" && path === "/v1/phone-checks/verify") {
+    return { status: 200, body: { phone_check_id: "5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11" } };
+  }
   if (path === "/v1/me/addresses") {
     if (method === "GET") return { status: 200, body: state.addresses };
     const row = { id: nextId(), ...(body as Row) };

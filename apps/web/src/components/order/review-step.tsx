@@ -6,7 +6,7 @@ import { Alert, Button, Card, Checkbox, KeyValue, RadioCard } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
 import { signInUrl } from "@/lib/api/unauthorized";
-import { isVerifiedPhoneForSession, returnBalanceMillimes } from "@/lib/data/accounts";
+import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
 import { canPayOnAccount, getSession } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
@@ -28,13 +28,20 @@ import {
   withNewQuote,
   type StepId,
 } from "@/lib/order/steps";
-import { clearRefusal, peekRefusal, resolveLostSubmit, submitOrder } from "@/lib/order/submit";
+import {
+  clearRefusal,
+  handOffRefusal,
+  peekRefusal,
+  resolveLostSubmit,
+  submitOrder,
+} from "@/lib/order/submit";
 import { StepBusy } from "./busy";
 import { PriceLines } from "./price-aside";
 import { useSlotLabel } from "./slot-label";
 import { markStepChange } from "./step-heading";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
+import { usePhoneState } from "./use-phone-state";
 
 /** W15: check everything, choose how to pay, accept the CGV, validate (CMD-04, CMD-05). */
 export function ReviewStep({ heading }: { heading: ReactNode }) {
@@ -51,7 +58,7 @@ export function ReviewStep({ heading }: { heading: ReactNode }) {
   );
 }
 
-type Problem = { kind: "error"; code: string } | { kind: "lost" } | null;
+type Problem = { kind: "error"; code: string } | { kind: "lost" } | { kind: "unavailable" } | null;
 
 function Review({
   draft,
@@ -66,6 +73,7 @@ function Review({
   const addressT = useTranslations("order.address");
   const p = useTranslations("placeholders");
   const formErrors = useTranslations("forms.errors");
+  const authNotices = useTranslations("auth.notices");
   const router = useRouter();
   const slotLabel = useSlotLabel();
   const current = useNow();
@@ -94,7 +102,11 @@ function Review({
   const session = getSession();
   const allowAccount = canPayOnAccount(session);
   // R605: what the account owes for returned parcels, shown before it blocks the order.
-  const returnBalance = returnBalanceMillimes(session?.accountId ?? null);
+  // The api gives no amount yet, so there is no line there (GH-125).
+  const returnBalance = orderAccountPort().returnBalanceMillimes(session?.accountId ?? null) ?? 0;
+  // For the SMS note only: the click asks again.
+  const proven = draftPhoneProven(draft);
+  const phoneState = usePhoneState(proven ? null : draft.sender.phone);
   // "Compte client" chosen before a sign-out (or by another account) is not offered any more.
   const accountRefused = draft.payment === "account" && !allowAccount;
   useEffect(() => {
@@ -173,12 +185,25 @@ function Review({
       setProblem({ kind: "error", code: "slotPast" });
       return;
     }
-    // CMD-03: without a verified phone, the code step comes first (it creates the light account).
-    if (!draftPhoneProven(draft) && !isVerifiedPhoneForSession(draft.sender.phone)) {
-      goTo("code");
-      return;
+    // CMD-03: without a verified phone, the code step comes first.
+    if (!draftPhoneProven(draft)) {
+      busyRef.current = true; // before the await: a second click sends nothing
+      setBusy(true);
+      setProblem(null);
+      const state = await orderAccountPort().phoneState(draft.sender.phone);
+      busyRef.current = false;
+      setBusy(false);
+      if (state === "signedOut") return goToSignIn();
+      if (state === "unavailable") return setProblem({ kind: "unavailable" });
+      if (state === "needsCode") return goTo("code");
     }
     await send();
+  }
+
+  // The server wants a (new) proof: the code step is told, so it asks even for a verified phone.
+  function askForCode() {
+    handOffRefusal("phoneNotVerified");
+    goTo("code");
   }
 
   // After sign-in the customer comes back here (same-site path only).
@@ -201,9 +226,9 @@ function Review({
     } else if (result.status === "signIn") {
       goToSignIn();
     } else if (result.status === "refused") {
-      // The verified code ran out (CODE_VERIFIED_WINDOW_MS): submitOrder forgot it, ask for a new one.
+      // The proof ran out or is missing: submitOrder forgot it, ask for a new one.
       if (result.error === "phoneNotVerified") {
-        goTo("code");
+        askForCode();
         return;
       }
       if (result.error === "quoteExpired") await recalculate();
@@ -247,7 +272,7 @@ function Review({
     }
     // The verified code ran out while the answer was missing: a new code, then the new key is sent.
     if (result.status === "refused" && result.error === "phoneNotVerified") {
-      goTo("code");
+      askForCode();
       return;
     }
     reload(); // the draft now has a new key and no pending answer
@@ -515,6 +540,10 @@ function Review({
           <Alert tone="error">{t(`errors.${problem.code}` as "errors.network")}</Alert>
         ) : null}
 
+        {problem?.kind === "unavailable" ? (
+          <Alert tone="error">{authNotices("unavailable")}</Alert>
+        ) : null}
+
         {problem?.kind === "lost" ? (
           <Alert tone="warning">
             <div className="flex flex-col gap-2">
@@ -548,7 +577,7 @@ function Review({
         <p className="sr-only" role="status">
           {announcement}
         </p>
-        {!draftPhoneProven(draft) && !isVerifiedPhoneForSession(draft.sender.phone) ? (
+        {!proven && phoneState !== null && phoneState !== "verified" ? (
           <p className="text-2xs text-muted">{t("phoneCheckNote")}</p>
         ) : null}
       </Card>
