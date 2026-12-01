@@ -179,8 +179,6 @@ const place = (who: { cookie: string }, body: unknown, key: string = randomUUID(
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
 
 const AUTH_SECRET = "s".repeat(40);
-let cookieOf: (res: Res) => string;
-cookieOf = sessionOf;
 const rows = async (text: string, values: unknown[] = []) => (await q(text, values)).rows as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 const SAVED = { label: "Domicile", text: "7 Impasse Carnet Secrète", landmark: "Porte verte" };
 const SAVED_RECIPIENT = { name: "Carnet Destinataire", phone: "+21620555099", address: "9 Ruelle du Carnet", landmark: "Près du puits", locale: "fr" };
