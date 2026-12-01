@@ -236,6 +236,7 @@ describe("definer functions", () => {
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
+      "close_account",
       "confirm_order",
       "create_account",
       "lock_order",
@@ -262,6 +263,12 @@ describe("definer functions", () => {
       // not the worker, not the readonly login.
       if (f.proname === "address_book_backfill") {
         expect(f, f.proname).toMatchObject({ owner: "fastgo_migrator", app: false, ro: false, worker: false });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-23: close_account belongs to fastgo_account_eraser; the app calls it, nobody else.
+      if (f.proname === "close_account") {
+        expect(f, f.proname).toMatchObject({ owner: "fastgo_account_eraser", app: true, ro: false, worker: false });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
