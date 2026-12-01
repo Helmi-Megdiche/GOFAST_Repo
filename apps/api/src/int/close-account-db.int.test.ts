@@ -255,13 +255,22 @@ describe("GH-23 Q2: a merchant member closes only themself", () => {
 });
 
 describe("GH-23 Q1 Q3 S1 S2: what is erased and what stays", () => {
-  it("erases the identity, the unused saved rows (archived or not) and the delivery instructions; keeps what an order uses", async () => {
-    const who = await person();
-    const savedAddress = await address({ account: who });
-    const savedRecipient = await recipient({ account: who }, await address({ account: who }));
-    const deletedAddress = await address({ account: who }, { archived: true });
-    const delivered = await order({ account: who }, "delivered");
+  // One closed person for the three tests below: the identity and the sessions, the saved rows, the delivery instructions.
+  let who: string;
+  let savedAddress: string;
+  let savedRecipient: string;
+  let deletedAddress: string;
+  let delivered: Awaited<ReturnType<typeof order>>;
+  beforeAll(async () => {
+    who = await person();
+    savedAddress = await address({ account: who });
+    savedRecipient = await recipient({ account: who }, await address({ account: who }));
+    deletedAddress = await address({ account: who }, { archived: true });
+    delivered = await order({ account: who }, "delivered");
     expect(await closeAs(individual(who))).toBe("closed");
+  });
+
+  it("erases the identity of the account and invalidates its sessions", async () => {
     expect(await one("select full_name, phone_e164, email, google_sub, password_hash, phone_verified_at, status, closed_at is not null as closed_at, sessions_valid_from > now() - interval '1 minute' as invalidated from core.accounts where id = $1", [who])).toEqual({
       full_name: null,
       phone_e164: null,
@@ -273,6 +282,9 @@ describe("GH-23 Q1 Q3 S1 S2: what is erased and what stays", () => {
       closed_at: true,
       invalidated: true,
     });
+  });
+
+  it("erases the saved rows that no order uses (archived or not) and keeps the rows an order uses (Q1)", async () => {
     for (const id of [savedAddress, deletedAddress]) {
       expect(await one("select label, line, landmark, location, erased_at is not null as erased, archived_at is not null as archived from core.addresses where id = $1", [id])).toEqual({
         label: null, line: null, landmark: "", location: null, erased: true, archived: true,
@@ -281,12 +293,17 @@ describe("GH-23 Q1 Q3 S1 S2: what is erased and what stays", () => {
     expect(await one("select name, phone_e164, erased_at is not null as erased, archived_at is not null as archived from core.recipients where id = $1", [savedRecipient])).toEqual({
       name: null, phone_e164: null, erased: true, archived: true,
     });
-    // The delivered order keeps its recipient, its two addresses (Q1); only the instructions are blanked (Q3).
-    expect((await one("select delivery_instructions as d from core.orders where id = $1", [delivered.id])).d).toBe("");
+    // The delivered order keeps its recipient and its two addresses.
     expect(await one("select name, phone_e164, erased_at from core.recipients where id = $1", [delivered.recipient])).toEqual({ name: "Destinataire Test", phone_e164: "+21620000077", erased_at: null });
     expect((await one("select line, erased_at from core.addresses where id = $1", [delivered.address])).line).toBe("Rue du Test 1");
     const used = await one("select a.line, a.erased_at from core.orders o join core.recipients r on r.id = o.recipient_id join core.addresses a on a.id = r.address_id where o.id = $1", [delivered.id]);
     expect(used).toEqual({ line: "Rue du Test 1", erased_at: null });
+  });
+
+  it("blanks the delivery instructions of the person's orders and nothing else on them (Q3)", async () => {
+    expect(await one("select delivery_instructions as d, tracking_number, total_millimes::int as total, status from core.orders where id = $1", [delivered.id])).toEqual({
+      d: "", tracking_number: expect.stringMatching(/^FG-X/), total: 5000, status: "delivered",
+    });
   });
 
   it("a saved copy of a recipient and its address are erased even when an order keeps its own copy; B's rows are untouched (RV-24)", async () => {
