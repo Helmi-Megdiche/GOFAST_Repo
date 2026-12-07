@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { isValidTrackingCode } from "@fastgo/domain";
 import { Alert, Button, Card, Icon, Ltr, Timeline, TimelineItem } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { useLoader } from "@/components/account/use-loader";
@@ -11,6 +12,7 @@ import { Link } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { ordersPort } from "@/lib/data";
+import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import type { OrderConfirmation } from "@/lib/data/ports";
 import { useSession } from "@/lib/data/use-session";
 import { StepBusy } from "./busy";
@@ -38,7 +40,8 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     const port = ordersPort();
     const signIn = () =>
       window.location.assign(signInUrl(locale, window.location.pathname + window.location.search));
-    if (port.kind === "api" && !session) {
+    // A missing or malformed number is "not found" for anyone: no sign-in first.
+    if (port.kind === "api" && !session && isValidTrackingCode(code)) {
       signIn();
       return;
     }
@@ -114,9 +117,12 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
       </div>
       <Timeline className="text-start">
         <TimelineItem state="current">{t("steps.checking")}</TimelineItem>
-        <TimelineItem state="todo">
-          {t("steps.recipientSms", { name: order.recipientName })}
-        </TimelineItem>
+        {/* A closed account gets no SMS (R105), and its name is a marker, not a name. */}
+        {order.recipientName === CLOSED_ACCOUNT_NAME ? null : (
+          <TimelineItem state="todo">
+            {t("steps.recipientSms", { name: order.recipientName })}
+          </TimelineItem>
+        )}
         {pickup ? (
           <TimelineItem state="todo">
             {t.rich("steps.pickup", {

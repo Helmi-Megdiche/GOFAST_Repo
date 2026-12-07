@@ -92,8 +92,10 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     orders: [] as Reply[],
     /** When set, every read of the placed order answers it. A 401 also ends the session. */
     readStatus: null as number | null,
-    /** The list answer of GET /v1/orders?tracking=. */
+    /** The list answer of GET /v1/orders?tracking=, given for the placed number only. */
     found: [apiOrder] as Row[],
+    /** The answer of GET /v1/orders/{id}. */
+    order: apiOrder,
     cancelStatus: 200,
     calls: [] as Call[],
     unexpected: [] as string[],
@@ -117,7 +119,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
   let checks = 0;
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     const raw = request.postData();
     const key = `${request.method()} ${path}`;
     state.calls.push({
@@ -156,9 +159,15 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       reply = state.readStatus
         ? { status: state.readStatus, body: { error: { code: "INTERNAL", trace_id: "tr-e2e" } } }
         : key === "GET /v1/orders"
-          ? { status: 200, body: { items: state.found, next_cursor: null } }
+          ? {
+              status: 200,
+              body: {
+                items: url.searchParams.get("tracking") === NUMBER ? state.found : [],
+                next_cursor: null,
+              },
+            }
           : key === `GET /v1/orders/${ORDER_ID}`
-            ? { status: 200, body: apiOrder }
+            ? { status: 200, body: state.order }
             : {
                 status: 200,
                 body: {
@@ -477,5 +486,28 @@ test("GH-137: W16 opened signed out goes to sign-in, no endless wait", async ({ 
   const api = await fakeApi(page, { account: null });
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await expect(page).toHaveURL(SIGN_IN_BACK);
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+test("GH-137 S1: a closed account's recipient: no raw key and no SMS line on W16", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = {
+    ...apiOrder,
+    recipient: { name: null, phone: null, address: null, city: null },
+  };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(card(page).getByText("Nous vérifions votre commande")).toBeVisible();
+  await expect(card(page).getByText(/i18n:/)).toHaveCount(0);
+  await expect(card(page).getByText(/a reçu son lien de suivi/)).toHaveCount(0);
+});
+
+test("GH-137 M2: signed out without ?n= is not found, not a sign-in", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  await page.goto("/fr/commander/confirmation");
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/commander\/confirmation$/);
   expect(api.calls("GET /v1/orders")).toHaveLength(0);
 });

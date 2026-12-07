@@ -63,7 +63,8 @@ async function idOf(client: Client, code: string): Promise<string | null> {
     params: { query: { tracking, limit: 1 } },
   });
   if (!response.ok || !data) fail(response.status, error);
-  return data.items[0]?.id ?? null;
+  // The row must carry the number asked for (RV-32): a lost filter would answer another order.
+  return data.items.find((o) => o.tracking_number === tracking)?.id ?? null;
 }
 
 async function readOrder(client: Client, id: string): Promise<ApiOrder | null> {

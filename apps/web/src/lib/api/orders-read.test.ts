@@ -695,6 +695,12 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
     expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
   });
 
+  it("GH-137 S2: a list row with another number is not the order asked for", async () => {
+    const { calls, orders } = setup(happy(apiOrder({ tracking_number: "FG-AAAA-BBBB" })));
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders"]);
+  });
+
   it("GH-137: an order gone between the lookup and the read answers null", async () => {
     const { orders } = setup((call) =>
       call.path === "/v1/orders"
