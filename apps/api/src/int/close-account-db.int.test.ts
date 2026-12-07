@@ -243,7 +243,18 @@ describe("GH-23 Q2: a merchant member closes only themself", () => {
     expect(await closeAs(member(second, ids.companyA))).toBe("activeOrder");
     await q("update core.orders set status = 'delivered' where id = $1", [mineActive.id]);
     // CONTROL of the column: the company's other active order (created by userA) does not block `second`.
+    // B1 (Helmi's ruling): a member's close leaves the company's records alone. Snapshot the company's saved rows and orders first.
+    const companyRows = async () => ({
+      addresses: (await q("select * from core.addresses where owner_company_id = $1 order by id", [ids.companyA])).rows,
+      recipients: (await q("select * from core.recipients where owner_company_id = $1 order by id", [ids.companyA])).rows,
+      orders: (await q("select id, delivery_instructions, status, created_by from core.orders where owner_company_id = $1 order by id", [ids.companyA])).rows,
+    });
+    const savedAddress = await address({ company: ids.companyA }); // a company saved address (not archived, no order uses it)
+    const before = await companyRows();
     expect(await closeAs(member(second, ids.companyA))).toBe("closed");
+    expect(await companyRows()).toEqual(before); // the order `second` created keeps its delivery instructions, the saved address is unchanged
+    expect((await one("select delivery_instructions as d from core.orders where id = $1", [mineActive.id])).d).toBe("Sonner deux fois, code 4521");
+    expect((await one("select erased_at, line from core.addresses where id = $1", [savedAddress]))).toMatchObject({ erased_at: null, line: expect.any(String) });
     expect(await closeAs(member(ids.userA, ids.companyA))).toBe("activeOrder");
     // The company, the other member's account, and every row of the company stay.
     expect((await one("select status from core.accounts where id = $1", [ids.userA])).status).toBe("active");
