@@ -66,7 +66,7 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
 const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
-  o.sender_name, o.sender_phone, o.address_unconfirmed,
+  o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
   pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
@@ -538,8 +538,14 @@ export class OrdersRepo implements OrdersPort {
 const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string }): OrderOut =>
   order;
 
+function pickupSlot(r: Raw): OrderOut["pickup_slot"] {
+  if (r.pickup_slot_start == null || r.pickup_slot_end == null)
+    throw new Error(`order ${String(r.id)} has no pickup window (made before 0011)`);
+  return { start_at: iso(r.pickup_slot_start), end_at: iso(r.pickup_slot_end) };
+}
+
 /** The contract's Order from a row and its parcels. The money is integer millimes. */
-function toOrder(
+export function toOrder(
   r: Raw,
   parcels: Raw[],
   proofAt: Map<string, string>,
@@ -563,6 +569,8 @@ function toOrder(
     address_unconfirmed: Boolean(r.address_unconfirmed),
     departure: zone(r.departure_zone_id, r.departure_zone_name),
     arrival: zone(r.arrival_zone_id, r.arrival_zone_name),
+    // Every order the API creates has its window (0011 orders_pickup_slot); a row from before 0011 has none: an error, not a made-up window.
+    pickup_slot: pickupSlot(r),
     sender: {
       name: (r.sender_name as string | null) ?? null,
       phone: (r.sender_phone as string | null) ?? null,
