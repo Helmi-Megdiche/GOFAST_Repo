@@ -211,3 +211,7 @@ Source: 125-w S1, a 410 made the customer pay one more SMS.
 **RV-32. A sentinel value from the data layer is tested on the screen, not only in the adapter.**
 When an adapter returns a marker in place of data (`CLOSED_ACCOUNT_NAME`, an empty value), every component that renders that field maps it, and one e2e or component test checks the visible text. A lookup by a natural key (`?tracking=`) checks that the returned row carries that key.
 Source: #137 round 1. W16 rendered `i18n:account.closedName` raw, and `idOf` took `items[0]` without comparing the tracking number.
+
+**RV-33. When data becomes hidden or locked, every screen already showing it reacts too, not only the next read.**
+Test the screen where the event happens (the step that got the 401, the open tab), and check the data is no longer visible there.
+Source: #143 round 1, a 401 locked the order draft in storage while W15 kept showing names and phones.

@@ -17,6 +17,9 @@ export const QUOTE_VALIDITY_MS = 15 * MINUTE;
 /** Unsourced (proposal): a draft is kept 24 h after its last edit, then deleted on read. */
 export const DRAFT_RETENTION_MS = 24 * HOUR;
 
+/** Helmi, 7 Dec, #143 (not in the cahier): how long an expired session's draft waits for its owner. */
+export const DRAFT_LOCK_MS = 30 * MINUTE;
+
 /**
  * Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md).
  * R406: the recipient link stops working 24 h after the order is final.

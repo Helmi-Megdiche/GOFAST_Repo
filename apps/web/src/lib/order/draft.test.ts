@@ -7,10 +7,14 @@ import {
   DRAFT_KEY,
   editDraft,
   emptyDraft,
+  isDraftLocked,
   type OrderDraft,
   loadDraft,
+  lockDraft,
   saveDraft,
   seedFromHome,
+  startDraft,
+  unlockDraft,
   updateDraft,
   withSenderPhone,
 } from "./draft";
@@ -310,4 +314,126 @@ describe("a step's edit (two tabs, R202)", () => {
     ).toBeNull();
     expect(loadDraft(later)).toEqual(pending);
   });
+});
+
+// GH-143 (CMD-07): an expired session locks the draft to its account for 30 minutes.
+describe("GH-143: a locked draft", () => {
+  const MIN = 60_000;
+  const BODY = '{"recipient":{"name":"Amel B."},"phone_check_id":"pc-1"}';
+  const lostDraft = (): OrderDraft => ({
+    ...readyDraft(T0),
+    submitAttemptedAt: T0,
+    pendingSubmit: { fingerprint: "f1", body: BODY },
+  });
+  const locked = (draft: OrderDraft = lostDraft()): OrderDraft => {
+    const saved = saveDraft(draft, T0);
+    lockDraft("acc-1", T0);
+    return saved;
+  };
+
+  it("is hidden from every reader, and stays in the same key", () => {
+    const saved = locked();
+    expect(loadDraft(T0)).toBeNull();
+    expect(editDraft(saved.idempotencyKey, (d) => d, T0)).toBeNull();
+    expect(isDraftLocked(undefined, T0)).toBe(true);
+    expect(isDraftLocked(saved.idempotencyKey, T0)).toBe(true);
+    expect(isDraftLocked("another-key", T0)).toBe(false);
+    expect([...store.keys()]).toEqual([DRAFT_KEY]);
+  });
+
+  it("comes back to the same account after 29 minutes: same key, same bytes (R202)", () => {
+    const saved = locked();
+    unlockDraft("acc-1", T0 + 29 * MIN);
+    const back = loadDraft(T0 + 29 * MIN);
+    expect(back).toEqual(saved);
+    expect(back?.idempotencyKey).toBe(saved.idempotencyKey);
+    expect(back?.pendingSubmit?.body).toBe(BODY);
+  });
+
+  it.each([
+    ["30 min", 30 * MIN],
+    ["30 min + 1 s", 30 * MIN + 1000],
+  ])("is deleted by a read after %s", (_label, later) => {
+    locked();
+    expect(loadDraft(T0 + later)).toBeNull();
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it("is deleted when its own account comes back too late", () => {
+    locked();
+    unlockDraft("acc-1", T0 + 30 * MIN + 1000);
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it("is deleted when another account signs in", () => {
+    locked();
+    unlockDraft("acc-2", T0 + MIN);
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it("is not extended by a second lock", () => {
+    locked();
+    lockDraft("acc-2", T0 + 20 * MIN);
+    expect(loadDraft(T0 + 30 * MIN)).toBeNull();
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it("still ends at the 24 h expiry", () => {
+    const old = saveDraft(emptyDraft(T0), T0);
+    const almost = old.expiresAt - MIN;
+    lockDraft("acc-1", almost);
+    unlockDraft("acc-1", old.expiresAt);
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it("is never written back by a tab that holds it", () => {
+    const saved = locked();
+    const before = store.get(DRAFT_KEY);
+    saveDraft({ ...saved, termsAccepted: false }, T0 + MIN);
+    expect(store.get(DRAFT_KEY)).toBe(before);
+  });
+
+  it("is replaced, never merged, by a new order", () => {
+    locked();
+    const next = updateDraft((d) => ({ ...d, sender: { ...d.sender, name: "Sami T." } }), T0 + MIN);
+    expect(loadDraft(T0 + MIN)).toEqual(next);
+    expect(store.get(DRAFT_KEY)).not.toContain("Amel B.");
+    unlockDraft("acc-1", T0 + 2 * MIN);
+    expect(loadDraft(T0 + 2 * MIN)).toEqual(next);
+  });
+
+  it("is kept when a new order changes nothing (opening a step, an empty home form)", () => {
+    locked();
+    const before = store.get(DRAFT_KEY);
+    const empty = emptyDraft(T0);
+    // The same values in new objects, as a form hands them back.
+    expect(startDraft(empty, (d) => ({ ...d, sender: { ...d.sender } }), T0 + MIN)).toBe(empty);
+    seedFromHome("  ", "", T0 + MIN);
+    expect(store.get(DRAFT_KEY)).toBe(before);
+  });
+
+  it("is not removed by Annuler on the empty form, nor by its own stale tab (S1)", () => {
+    const saved = locked();
+    const before = store.get(DRAFT_KEY);
+    clearDraft(emptyDraft(T0).idempotencyKey, T0 + MIN);
+    clearDraft(saved.idempotencyKey, T0 + MIN);
+    expect(store.get(DRAFT_KEY)).toBe(before);
+  });
+
+  it("clearDraft with a key removes only that attempt's draft (S1, M2)", () => {
+    const saved = saveDraft(readyDraft(T0), T0);
+    clearDraft("another-key", T0);
+    expect(loadDraft(T0)).toEqual(saved);
+    clearDraft(saved.idempotencyKey, T0);
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it.each([[{}], [{ userId: "acc-1" }], [{ until: T0 + MIN }], ["acc-1"], [null]])(
+    "with a broken lock %j is deleted",
+    (lock) => {
+      store.set(DRAFT_KEY, JSON.stringify({ ...lostDraft(), lock }));
+      expect(loadDraft(T0)).toBeNull();
+      expect(store.has(DRAFT_KEY)).toBe(false);
+    },
+  );
 });

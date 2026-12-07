@@ -4,6 +4,7 @@ import {
   type ServiceCode,
   type ZoneResult,
   normalizePhone,
+  DRAFT_LOCK_MS,
   DRAFT_RETENTION_MS,
   PRICE_LINES,
   MAX_PARCELS,
@@ -17,6 +18,12 @@ import { now } from "./clock";
 /**
  * The order draft (CMD-07, decision 3): the only module that touches it, one localStorage key.
  * Addresses and names never go in the URL. Nothing here is a password or a code.
+ *
+ * GH-143: when a session expires the draft is not removed but locked to its account for
+ * DRAFT_LOCK_MS: the same key holds `{ ...draft, lock: { userId, until } }`. While locked it is
+ * hidden: loadDraft answers null and the locked idempotency key is never written. The same account
+ * gets it back unchanged; another account, a sign-out, the end of the lock (seen on the next read)
+ * or a new order deletes it.
  */
 export const DRAFT_KEY = "fg.order.draft.v1";
 // v2 (GH-10): a quote may lack a price line that PRICE_LINES gained later (e.g. "packaging").
@@ -277,11 +284,16 @@ function isDraft(value: unknown): value is OrderDraft {
   return draftShape.safeParse(value).success;
 }
 
+const lockShape = z.object({ userId: z.string().min(1), until: z.number() });
+type Lock = z.infer<typeof lockShape>;
+
 /**
- * The saved draft, or null. A corrupted, unknown-version or expired draft is deleted and read as
- * null, so the flow starts again instead of breaking.
+ * What the key holds, migrated and split from its lock. A corrupted, unknown-version or expired
+ * draft, a broken lock and a lock that ran out are deleted and read as null.
  */
-export function loadDraft(at: number = now()): OrderDraft | null {
+function readStored(
+  at: number,
+): { draft: OrderDraft; lock: Lock | null; asStored: boolean } | null {
   const stored = readJson(DRAFT_KEY);
   if (stored == null) return null;
   const migrated = migrate(stored);
@@ -289,20 +301,83 @@ export function loadDraft(at: number = now()): OrderDraft | null {
     removeKey(DRAFT_KEY);
     return null;
   }
-  const value = dropIncompleteQuote(migrated);
-  if (value !== stored) writeJson(DRAFT_KEY, value);
+  const { lock: raw, ...draft } = migrated as OrderDraft & { lock?: unknown };
+  if (raw === undefined) return { draft: migrated, lock: null, asStored: migrated === stored };
+  const lock = lockShape.safeParse(raw);
+  if (!lock.success || at >= lock.data.until) {
+    removeKey(DRAFT_KEY);
+    return null;
+  }
+  return { draft, lock: lock.data, asStored: false };
+}
+
+/**
+ * The saved draft, or null. A corrupted, unknown-version or expired draft is deleted and read as
+ * null, so the flow starts again instead of breaking. A locked draft is read as null and kept.
+ */
+export function loadDraft(at: number = now()): OrderDraft | null {
+  const found = readStored(at);
+  if (!found || found.lock) return null;
+  const value = dropIncompleteQuote(found.draft);
+  if (value !== found.draft || !found.asStored) writeJson(DRAFT_KEY, value);
   return value;
 }
 
-/** Saves a change. The 24 h window restarts on each edit, until a submit was attempted. */
+/** True while a locked draft waits for its account; with `key`, only if it is that attempt's. */
+export function isDraftLocked(key?: string, at: number = now()): boolean {
+  const found = readStored(at);
+  return found?.lock != null && (key === undefined || found.draft.idempotencyKey === key);
+}
+
+/** The session expired: hides the draft until `userId` is back. A lock is never extended. */
+export function lockDraft(userId: string, at: number = now()): void {
+  const draft = loadDraft(at);
+  if (draft) writeJson(DRAFT_KEY, { ...draft, lock: { userId, until: at + DRAFT_LOCK_MS } });
+}
+
+/** Somebody signed in: the owner gets a locked draft back as it was, anybody else deletes it. */
+export function unlockDraft(userId: string, at: number = now()): void {
+  const found = readStored(at);
+  if (!found?.lock) return;
+  if (found.lock.userId === userId) writeJson(DRAFT_KEY, found.draft);
+  else removeKey(DRAFT_KEY);
+}
+
+/**
+ * Saves a change. The 24 h window restarts on each edit, until a submit was attempted. A tab that
+ * still holds a locked draft writes nothing; any other draft replaces the locked one.
+ */
 export function saveDraft(draft: OrderDraft, at: number = now()): OrderDraft {
   const next: OrderDraft = {
     ...draft,
     updatedAt: at,
     expiresAt: draft.submitAttemptedAt == null ? at + DRAFT_RETENTION_MS : draft.expiresAt,
   };
-  writeJson(DRAFT_KEY, next);
+  if (!isDraftLocked(draft.idempotencyKey, at)) writeJson(DRAFT_KEY, next);
   return next;
+}
+
+/** The same content, whatever the order of the keys. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return Object.keys({ ...x, ...y }).every((key) => same(x[key], y[key]));
+}
+
+/**
+ * First save of a new order. While another draft is locked, only a real change writes (and replaces
+ * it): opening a step or sending an empty form is not a new order. Returns `base` when not written.
+ */
+export function startDraft(
+  base: OrderDraft,
+  change: (draft: OrderDraft) => OrderDraft,
+  at: number = now(),
+): OrderDraft {
+  const next = change(base);
+  if (isDraftLocked(undefined, at) && same(next, base)) return base;
+  return saveDraft(next, at);
 }
 
 /** Applies an update to the saved draft (or a new one) and saves it. */
@@ -310,7 +385,8 @@ export function updateDraft(
   change: (draft: OrderDraft) => OrderDraft,
   at: number = now(),
 ): OrderDraft {
-  return saveDraft(change(loadDraft(at) ?? emptyDraft(at)), at);
+  const stored = loadDraft(at);
+  return stored ? saveDraft(change(stored), at) : startDraft(emptyDraft(at), change, at);
 }
 
 /**
@@ -328,8 +404,15 @@ export function editDraft(
   return saveDraft(change(stored), at);
 }
 
-/** After the order is validated, or on "Annuler". */
-export function clearDraft(): void {
+/**
+ * After the order is validated, or on "Annuler". With `key`, only that attempt's draft, and not while
+ * it is locked: a tab that shows the empty form, or a stale one, never removes a hidden draft.
+ */
+export function clearDraft(key?: string, at: number = now()): void {
+  if (key !== undefined) {
+    const found = readStored(at);
+    if (!found || found.lock || found.draft.idempotencyKey !== key) return;
+  }
   removeKey(DRAFT_KEY);
 }
 

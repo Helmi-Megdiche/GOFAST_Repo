@@ -7,7 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { clearDraft } from "@/lib/order/draft";
 
 /** W11 "Annuler": asks first, then deletes the draft and goes home ("Enregistrer et quitter" keeps it). */
-export function CancelOrder() {
+export function CancelOrder({ draftKey }: { draftKey: string }) {
   const t = useTranslations("cmd");
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -34,7 +34,7 @@ export function CancelOrder() {
               type="submit"
               variant="danger"
               onClick={() => {
-                clearDraft();
+                clearDraft(draftKey);
                 router.push("/");
               }}
             >

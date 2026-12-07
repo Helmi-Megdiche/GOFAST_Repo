@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "@fastgo/contract";
-import { clearSessionCopy, hasSessionCopy } from "../data/session";
+import { expireSession, hasSessionCopy } from "../data/session";
 import { usesApi } from "./domains";
 import { NetworkError } from "./errors";
 
@@ -13,7 +13,7 @@ export type ApiClientOptions = {
   /** Browser: empty (same origin, /v1 is rewritten by Next). Server: API_ORIGIN. */
   baseUrl?: string;
   timeoutMs?: number;
-  /** Any 401 drops the local session copy (the cookie is gone). Default: on when auth is on the API. */
+  /** Any 401 ends the local session (the cookie is gone). Default: on when auth is on the API. */
   clearSessionOn401?: boolean;
 };
 
@@ -35,9 +35,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await send(new Request(input, { signal: controller.signal }));
-      // A guest (no copy) has no session to end: their order draft stays (GH-125, CMD-03).
+      // A guest (no copy) has no session to end: their order draft stays (GH-125, CMD-03). A signed-in
+      // person's draft is locked to them (GH-143).
       if (response.status === 401 && clearOn401 && !isSignInAttempt(input) && hasSessionCopy())
-        clearSessionCopy();
+        expireSession();
       return response;
     } catch {
       throw new NetworkError();
