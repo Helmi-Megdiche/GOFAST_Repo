@@ -2,10 +2,16 @@ import { CODE_VERIFIED_WINDOW_MS } from "@fastgo/domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiAuth } from "../api/auth";
 import { createApiClient } from "../api/client";
-import { setSession, signOut, clearSessionCopy, type Session } from "../data/session";
+import {
+  setSession,
+  signOut,
+  clearSessionCopy,
+  expireSession,
+  type Session,
+} from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
-import { loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { DRAFT_KEY, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof, phoneProofFor, rememberPhoneProof } from "./phone-proof";
 import { draftPhoneProven } from "./steps";
 import { submitOrder } from "./submit";
@@ -188,11 +194,21 @@ describe("D2: sign-out and account change", () => {
 
   it.each([
     ["sign-out", signOut],
-    ["a session that ended", clearSessionCopy],
+    ["a staff session (clearSessionCopy)", clearSessionCopy],
   ])("%s: the id is in no key and the proof is gone", async (_label, end) => {
     await lost();
     end();
     expect(keysHolding(ID)).toEqual([]);
+    setSession(session("acc-1"));
+    expect(phoneProofFor(TEST_PHONE)).toBeNull();
+  });
+
+  // GH-143: an ended session keeps the pending body for its owner; nothing else holds the id.
+  it("a session that expired: the id stays only in the locked draft, the proof is gone", async () => {
+    await lost();
+    expireSession();
+    expect(keysHolding(ID)).toEqual([DRAFT_KEY]);
+    expect(loadDraft()).toBeNull();
     setSession(session("acc-1"));
     expect(phoneProofFor(TEST_PHONE)).toBeNull();
   });

@@ -89,6 +89,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     meStatus: null as number | null,
     /** When set, GET /v1/me waits for it. */
     meGate: null as Promise<void> | null,
+    /** The account that POST /v1/sessions signs in. */
+    signsIn: me(),
     orders: [] as Reply[],
     /** When set, every read of the placed order answers it. A 401 also ends the session. */
     readStatus: null as number | null,
@@ -102,6 +104,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
   };
   if (account !== null) {
     await page.addInitScript((id) => {
+      // Once only: a later page load must not bring back a copy that a 401 removed (GH-143).
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
       localStorage.setItem(
         "fg.mock.session",
         JSON.stringify({
@@ -136,6 +141,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
         : state.me
           ? { status: 200, body: state.me }
           : { status: 401, body: { error: { code: "AUTH_REQUIRED" } } };
+    } else if (key === "POST /v1/sessions") {
+      state.me = state.signsIn;
+      reply = { status: 201, body: state.me };
     } else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients") {
       reply = state.me ? { status: 200, body: [] } : { status: 401 };
     } else if (key === "POST /v1/phone-checks") {
@@ -150,6 +158,7 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       reply = { status: 200, body: { phone_check_id: CHECK_IDS[checks++] } };
     } else if (key === "POST /v1/orders") {
       reply = state.orders.shift() ?? { status: 201, body: { tracking_number: NUMBER } };
+      if (reply.status === 401) state.me = null;
     } else if (
       key === "GET /v1/orders" ||
       key === `GET /v1/orders/${ORDER_ID}` ||
@@ -451,7 +460,7 @@ test("GH-137: 401 on the cancel of W16 goes to sign-in and keeps ?n=", async ({ 
   await expect(page).toHaveURL(SIGN_IN_BACK);
 });
 
-test("GH-137: a server error on W16 offers retry, not \"not found\"", async ({ page }) => {
+test('GH-137: a server error on W16 offers retry, not "not found"', async ({ page }) => {
   const api = await fakeApi(page);
   api.state.readStatus = 500;
   await place(page);
@@ -464,7 +473,7 @@ test("GH-137: a server error on W16 offers retry, not \"not found\"", async ({ p
   await expect(card(page).getByText(NUMBER)).toBeVisible();
 });
 
-test("GH-137: an order the account does not have: not found, without \"this device\"", async ({
+test('GH-137: an order the account does not have: not found, without "this device"', async ({
   page,
 }) => {
   const api = await fakeApi(page);
@@ -510,4 +519,117 @@ test("GH-137 M2: signed out without ?n= is not found, not a sign-in", async ({ p
   await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/commander\/confirmation$/);
   expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+// An expired session locks the draft to its account (GH-143, CMD-07).
+
+const storedDraft = (page: Page) => page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
+const draftKey = async (page: Page) =>
+  (JSON.parse((await storedDraft(page))!) as { idempotencyKey: string }).idempotencyKey;
+const RETRY = "Réessayer";
+const BACK_TO_REVIEW = /\/fr\/connexion\?next=%2Fcommander%2Fverification$/;
+
+/** W15 filled and signed in, then the cookie is gone: the reload's GET /v1/me answers 401. */
+async function expireOnReview(page: Page, api: Api) {
+  await review(page);
+  api.state.me = null;
+  await page.reload();
+  await expect.poll(async () => (await storedDraft(page)) ?? "").toContain('"lock"');
+}
+
+/** The sign-in form, once React is attached (RV-10). */
+async function signIn(page: Page) {
+  await page.waitForFunction(() => {
+    const form = document.querySelector("main form");
+    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
+  });
+  await page.locator('main input[name="identifier"]').fill(PHONE);
+  await page.locator('main input[name="password"]').fill("fake-password-1");
+  await page.locator('main button[type="submit"]').last().click();
+}
+
+test("GH-143 CMD-07: the same account signs in again and W15 has the draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const key = await draftKey(page);
+  await validate(page).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+  await expect(card(page).getByText("Amel B.")).toBeVisible();
+  expect(await draftKey(page)).toBe(key);
+  expect(await storedDraft(page)).not.toContain('"lock"');
+  await validate(page).click();
+  await created(page, api);
+});
+
+test("GH-143: another account signs in: the order form is empty", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  await validate(page).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  api.state.signsIn = me({ account_id: "acc-other", user_id: "acc-other" });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+});
+
+test("GH-143: opening the order form while locked shows nothing and destroys nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const locked = await storedDraft(page);
+  await page.goto("/fr/commander");
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).toBe(locked);
+  // The same account comes back: the draft is as it was.
+  await page.goto("/fr/connexion?next=%2Fcommander%2Fverification");
+  await signIn(page);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+});
+
+test("GH-143: a guest who starts a new order replaces the locked draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  await page.goto("/fr/commander/expediteur");
+  await textbox(page, "Votre nom").fill("Sami T.");
+  await expect.poll(async () => (await storedDraft(page)) ?? "").toContain("Sami T.");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+  expect(await storedDraft(page)).not.toContain('"lock"');
+});
+
+test("GH-143: a change in a tab that still shows the locked draft goes to sign-in", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const locked = await storedDraft(page);
+  await page.getByRole("checkbox", { name: /CGV/ }).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toBe(locked);
+});
+
+test("GH-143 R202: a 401 on the order after the code: sign in, same bytes sent again", async ({
+  page,
+}) => {
+  const phone = { phone: "+21655123456" };
+  const api = await fakeApi(page, { me: phone });
+  api.state.signsIn = me(phone);
+  api.state.orders.push({ status: 401, body: { error: { code: "AUTH_REQUIRED" } } });
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const sent = api.calls("POST /v1/orders").map((c) => c.body);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[0]?.phone_check_id).toBe(CHECK_IDS[0]);
 });

@@ -1,4 +1,4 @@
-import { DRAFT_KEY } from "../order/draft";
+import { DRAFT_KEY, lockDraft, unlockDraft } from "../order/draft";
 import { readJson, removeKey, writeJson } from "../storage";
 
 /**
@@ -71,7 +71,8 @@ export function sessionEpoch(): number {
 /**
  * Api mode: the session the server just answered. Another person than the stored copy means the
  * order draft is not theirs (personal data and a phone_check_id, GH-125): it goes. A guest who
- * signs in keeps it.
+ * signs in keeps it. A draft locked by an ended session (GH-143) comes back to its owner and is
+ * deleted for anyone else.
  */
 export function adoptSession(session: Session): void {
   const previous = getSession();
@@ -79,20 +80,35 @@ export function adoptSession(session: Session): void {
     epoch += 1;
     removeKey(DRAFT_KEY);
   }
+  unlockDraft(session.userId);
   setSession(session);
 }
 
-/**
- * Api mode: the cookie is the authority, so a 401 or a sign-out drops the display copy, and, like
- * signOut, a Google sign-in left half-way and the order draft (personal data). The same tab does
- * not get a "storage" event from its own write, so one is sent for use-session.
- */
-export function clearSessionCopy(): void {
+/** The same tab gets no "storage" event from its own write, so one is sent for use-session. */
+function dropSessionCopy(): void {
   epoch += 1;
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
-  removeKey(DRAFT_KEY);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("storage"));
+}
+
+/**
+ * Api mode, a 401: the cookie is the authority, so the display copy goes, and a Google sign-in left
+ * half-way. The order draft is kept, hidden and locked to this person (GH-143, CMD-07).
+ */
+export function expireSession(): void {
+  const userId = getSession()?.userId;
+  if (userId) lockDraft(userId);
+  dropSessionCopy();
+}
+
+/**
+ * Api mode: the session is ended on purpose (sign-out) or is not a web one (staff). Like signOut,
+ * the order draft (personal data) goes too.
+ */
+export function clearSessionCopy(): void {
+  removeKey(DRAFT_KEY);
+  dropSessionCopy();
 }
 
 /**
