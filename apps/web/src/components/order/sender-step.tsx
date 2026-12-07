@@ -162,7 +162,7 @@ function SenderForm({
         </Field>
       </Card>
       <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <CancelOrder />
+        <CancelOrder draftKey={draft.idempotencyKey} />
         <Button type="submit" size="lg">
           {c("continue")}
           <Icon name="ar" />

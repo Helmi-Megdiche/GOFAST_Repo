@@ -404,8 +404,15 @@ export function editDraft(
   return saveDraft(change(stored), at);
 }
 
-/** After the order is validated, or on "Annuler". */
-export function clearDraft(): void {
+/**
+ * After the order is validated, or on "Annuler". With `key`, only that attempt's draft, and not while
+ * it is locked: a tab that shows the empty form, or a stale one, never removes a hidden draft.
+ */
+export function clearDraft(key?: string, at: number = now()): void {
+  if (key !== undefined) {
+    const found = readStored(at);
+    if (!found || found.lock || found.draft.idempotencyKey !== key) return;
+  }
   removeKey(DRAFT_KEY);
 }
 

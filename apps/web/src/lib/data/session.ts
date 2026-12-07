@@ -94,11 +94,13 @@ function dropSessionCopy(): void {
 
 /**
  * Api mode, a 401: the cookie is the authority, so the display copy goes, and a Google sign-in left
- * half-way. The order draft is kept, hidden and locked to this person (GH-143, CMD-07).
+ * half-way. The order draft is kept, hidden and locked to this person (GH-143, CMD-07); a copy with no
+ * user to lock it to deletes it. Called only while a copy exists: a guest keeps their draft.
  */
 export function expireSession(): void {
   const userId = getSession()?.userId;
   if (userId) lockDraft(userId);
+  else removeKey(DRAFT_KEY);
   dropSessionCopy();
 }
 

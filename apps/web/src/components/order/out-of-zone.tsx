@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -10,6 +10,7 @@ import { addressOutOfZone, redirectFor, STEP_PATHS } from "@/lib/order/steps";
 import { StepBusy } from "./busy";
 import { OrderStepper } from "./step-frame";
 import { markStepChange, StepHeading } from "./step-heading";
+import { useLeaveWhenLocked } from "./use-order-step";
 
 /** W17: an out-of-zone departure or arrival, before any price (R201). No address in any URL. */
 export function OutOfZone() {
@@ -36,6 +37,9 @@ export function OutOfZone() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft is read after mount
     setFailed({ side, draft });
   }, [router]);
+
+  const hide = useCallback(() => setFailed(null), []);
+  useLeaveWhenLocked(failed?.draft.idempotencyKey, STEP_PATHS.outOfZone, hide);
 
   if (!failed) {
     return (

@@ -412,6 +412,22 @@ describe("GH-143: a locked draft", () => {
     expect(store.get(DRAFT_KEY)).toBe(before);
   });
 
+  it("is not removed by Annuler on the empty form, nor by its own stale tab (S1)", () => {
+    const saved = locked();
+    const before = store.get(DRAFT_KEY);
+    clearDraft(emptyDraft(T0).idempotencyKey, T0 + MIN);
+    clearDraft(saved.idempotencyKey, T0 + MIN);
+    expect(store.get(DRAFT_KEY)).toBe(before);
+  });
+
+  it("clearDraft with a key removes only that attempt's draft (S1, M2)", () => {
+    const saved = saveDraft(readyDraft(T0), T0);
+    clearDraft("another-key", T0);
+    expect(loadDraft(T0)).toEqual(saved);
+    clearDraft(saved.idempotencyKey, T0);
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
   it.each([[{}], [{ userId: "acc-1" }], [{ until: T0 + MIN }], ["acc-1"], [null]])(
     "with a broken lock %j is deleted",
     (lock) => {

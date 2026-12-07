@@ -24,7 +24,7 @@ export type SubmitResult =
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
   const code = await ordersPort().findOrderByKey(idempotencyKey);
   if (!code) return null;
-  clearDraft();
+  clearDraft(idempotencyKey);
   return { status: "created", code };
 }
 
@@ -118,7 +118,7 @@ export async function resolveLostSubmit(
 ): Promise<{ code: string } | { draft: OrderDraft }> {
   const code = await ordersPort().findOrderByKey(draft.idempotencyKey);
   if (code) {
-    clearDraft();
+    clearDraft(draft.idempotencyKey);
     return { code };
   }
   // The session ended meanwhile (GH-143): the attempt stays as it is for its owner (R202).

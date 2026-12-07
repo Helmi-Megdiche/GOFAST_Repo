@@ -19,6 +19,24 @@ import { redirectFor, STEP_PATHS, type StepId } from "@/lib/order/steps";
 import { markStepChange } from "./step-heading";
 
 /**
+ * GH-143 (RV-33): a screen showing the draft `key` reacts when it is locked, by this page's own 401 or
+ * another tab's (the "storage" event): `hide` takes it off the screen, then sign-in leads to `path`.
+ */
+export function useLeaveWhenLocked(key: string | undefined, path: string, hide: () => void): void {
+  const locale = useLocale();
+  useEffect(() => {
+    if (!key) return;
+    const check = () => {
+      if (!isDraftLocked(key)) return;
+      hide();
+      window.location.assign(signInUrl(locale, `/${locale}${path}`));
+    };
+    window.addEventListener("storage", check);
+    return () => window.removeEventListener("storage", check);
+  }, [key, path, hide, locale]);
+}
+
+/**
  * Loads the draft for a step and applies the step guard: someone who opens a later step directly
  * goes to the first incomplete one (and an out-of-zone address goes to W17). While the draft loads
  * the page shows its h1 and a busy placeholder.
@@ -51,6 +69,9 @@ export function useOrderStep(step: StepId) {
     // The draft lives in localStorage, read after mount.
     reload();
   }, [reload]);
+
+  const hide = useCallback(() => setDraft(null), []);
+  useLeaveWhenLocked(draft?.idempotencyKey, STEP_PATHS[step], hide);
 
   const show = useCallback((next: OrderDraft) => {
     shown.current = next;

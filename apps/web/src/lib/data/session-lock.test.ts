@@ -146,6 +146,13 @@ describe("GH-143: a 401", () => {
     expect(store.has(DRAFT_KEY)).toBe(false);
   });
 
+  it("with no usable userId deletes the draft: nobody could be given it back (M1)", async () => {
+    setSession({ ...session(""), userId: "" });
+    saveDraft(readyDraft(T0), T0);
+    await auth(unauthorized).refreshSession();
+    expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+
   it("then a staff sign-in: the draft is gone", async () => {
     await expire();
     await auth((request) =>
