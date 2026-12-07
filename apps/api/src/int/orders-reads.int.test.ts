@@ -62,10 +62,8 @@ beforeAll(async () => {
   app = await buildApp();
   target = app;
 }, 240_000);
-/** The API with every clock it has (sessions, proofs, prices, orders) given by `now`; the real one when omitted. */
+/** The API as main.ts builds it, with the real clocks (a clock is given with `now` only by a test that needs one). */
 async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
-  // `totpKey` and `staffSignIn` belong to the staff sign-in of 25a (#25): variables, not literals, so this file compiles with the
-  // switch (main) and without it (after 25a), and neither side needs an edit when the two meet.
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
   const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
   const auth = authOptions(config, deps);
@@ -83,7 +81,7 @@ afterAll(async () => {
   await testDb?.stop();
 });
 
-/** The app the helpers call: the real-clock one, or the one of the RV-08 block. */
+/** The app the helpers call. */
 let target: NestFastifyApplication;
 let ip = "10.20.0.1";
 type Res = { statusCode: number; headers: Record<string, unknown>; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any

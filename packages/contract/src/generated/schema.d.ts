@@ -679,7 +679,7 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
-        /** @description What cancelling would do right now, so the screen shows what the server will do. The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
+        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
