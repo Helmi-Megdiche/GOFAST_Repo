@@ -45,6 +45,42 @@ const refusal = (reason: string): Reply => ({
   },
 });
 
+const NUMBER = "FG-5A1C-0007";
+const ORDER_ID = "0b6f7f0e-1111-4222-8333-444455556666";
+/** Not the name the flow types ("Amel B."): only the API can put it on the screen (GH-137). */
+const API_RECIPIENT = "Salma Test";
+
+const apiOrder: Row = {
+  id: ORDER_ID,
+  tracking_number: NUMBER,
+  address_unconfirmed: false,
+  departure: { zone_id: "z1", zone_name: "Tunis" },
+  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  status: "confirmed",
+  service: "express",
+  payment_mode: "cashPickup",
+  freight_payer: "sender",
+  total_millimes: 12500,
+  lines: [{ kind: "base", unit_millimes: 12500, count: 1, millimes: 12500 }],
+  created_at: MORNING.toISOString(),
+  eta_at: null,
+  sender: { name: "Nour Test", phone: "+21620000000", address: "1 rue A", city: "Tunis" },
+  recipient: { name: API_RECIPIENT, phone: "+21650000000", address: "2 rue B", city: "Sfax" },
+  parcels: [
+    {
+      id: "p1",
+      index: 1,
+      barcode: "BC-1",
+      type: "medium",
+      weight_declared_g: 2000,
+      status: "to_collect",
+      attempts: 0,
+    },
+  ],
+  loss_reported: false,
+  cancel: null,
+};
+
 /** A fake /v1. `account: null` is a guest (GET /v1/me answers 401, no session copy). */
 async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } = {}) {
   const account = opts.account === undefined ? "acc-customer" : opts.account;
@@ -54,6 +90,11 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     /** When set, GET /v1/me waits for it. */
     meGate: null as Promise<void> | null,
     orders: [] as Reply[],
+    /** When set, every read of the placed order answers it. A 401 also ends the session. */
+    readStatus: null as number | null,
+    /** The list answer of GET /v1/orders?tracking=. */
+    found: [apiOrder] as Row[],
+    cancelStatus: 200,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -105,7 +146,34 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     } else if (key === "POST /v1/phone-checks/verify") {
       reply = { status: 200, body: { phone_check_id: CHECK_IDS[checks++] } };
     } else if (key === "POST /v1/orders") {
-      reply = state.orders.shift() ?? { status: 201, body: { tracking_number: "FG-5A1C-0007" } };
+      reply = state.orders.shift() ?? { status: 201, body: { tracking_number: NUMBER } };
+    } else if (
+      key === "GET /v1/orders" ||
+      key === `GET /v1/orders/${ORDER_ID}` ||
+      key === `GET /v1/tracking/${NUMBER}`
+    ) {
+      if (state.readStatus === 401) state.me = null;
+      reply = state.readStatus
+        ? { status: state.readStatus, body: { error: { code: "INTERNAL", trace_id: "tr-e2e" } } }
+        : key === "GET /v1/orders"
+          ? { status: 200, body: { items: state.found, next_cursor: null } }
+          : key === `GET /v1/orders/${ORDER_ID}`
+            ? { status: 200, body: apiOrder }
+            : {
+                status: 200,
+                body: {
+                  status: "confirmed",
+                  eta_at: null,
+                  history: [{ status: "received", at: MORNING.toISOString() }],
+                  from_city: "Tunis",
+                  to_city: "Sfax",
+                  parcel_count: 1,
+                  parcel_outcomes: ["to_collect"],
+                },
+              };
+    } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
+      if (state.cancelStatus === 401) state.me = null;
+      reply = { status: state.cancelStatus, body: { error: { code: "AUTH_REQUIRED" } } };
     } else {
       state.unexpected.push(key);
       reply = { status: 501 };
@@ -331,4 +399,83 @@ test("no return balance line: the mock balance is not read (R605, RV-28)", async
   await expect(page.locator("main").getByText(/7,000/)).toHaveCount(0);
   await validate(page).click();
   await created(page, api);
+});
+
+// W16 on the API (GH-137, CMD-06).
+
+const card = (page: Page) => page.locator("main");
+const SIGN_IN_BACK = /\/fr\/connexion\?next=%2Fcommander%2Fconfirmation%3Fn%3DFG-5A1C-0007$/;
+const NOT_FOUND = "Aucune commande à afficher.";
+const LOAD_ERROR = "Impossible de charger cette commande.";
+
+async function place(page: Page) {
+  await review(page);
+  await validate(page).click();
+}
+
+test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", async ({ page }) => {
+  const api = await fakeApi(page);
+  await place(page);
+  await created(page, api);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
+  // No route for the slip, no pickup window in the answer (#140): neither is shown (RV-28).
+  await expect(card(page).getByRole("link", { name: /Bon de commande/ })).toHaveCount(0);
+  await expect(card(page).getByText(/Un livreur vient/)).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("GH-137: 401 on W16 goes to sign-in and keeps ?n=", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.readStatus = 401;
+  await place(page);
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+});
+
+test("GH-137: 401 on the cancel of W16 goes to sign-in and keeps ?n=", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.cancelStatus = 401;
+  await place(page);
+  await card(page).getByRole("button", { name: "Annuler la commande" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Oui, annuler" }).click();
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+});
+
+test("GH-137: a server error on W16 offers retry, not \"not found\"", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.readStatus = 500;
+  await place(page);
+  const alert = card(page).getByRole("alert").filter({ hasText: LOAD_ERROR });
+  await expect(alert).toBeVisible();
+  await expect(card(page).getByText(NOT_FOUND)).toHaveCount(0);
+
+  api.state.readStatus = null;
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+});
+
+test("GH-137: an order the account does not have: not found, without \"this device\"", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.found = [];
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  await expect(card(page).getByText("Aucune commande de votre compte ne correspond")).toBeVisible();
+  await expect(card(page).getByText(/sur cet appareil/)).toHaveCount(0);
+});
+
+test("GH-137: W16 without ?n= asks no order", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.goto("/fr/commander/confirmation");
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+test("GH-137: W16 opened signed out goes to sign-in, no endless wait", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
 });

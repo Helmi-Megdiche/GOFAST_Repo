@@ -1052,7 +1052,8 @@
       "newOrder": "New order",
       "notFound": {
         "title": "No order to show.",
-        "text": "This link does not match an order placed on this device."
+        "text": "This link does not match an order placed on this device.",
+        "textAccount": "No order on your account matches this link."
       }
     },
     "outOfZone": {

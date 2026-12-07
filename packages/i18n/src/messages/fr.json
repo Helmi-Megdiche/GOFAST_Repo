@@ -1052,7 +1052,8 @@
       "newOrder": "Nouvelle commande",
       "notFound": {
         "title": "Aucune commande à afficher.",
-        "text": "Ce lien ne correspond à aucune commande passée sur cet appareil."
+        "text": "Ce lien ne correspond à aucune commande passée sur cet appareil.",
+        "textAccount": "Aucune commande de votre compte ne correspond à ce lien."
       }
     },
     "outOfZone": {
