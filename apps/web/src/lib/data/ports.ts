@@ -13,6 +13,14 @@ import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
 
+/** W16. `pickup` is null when the source does not give the window (api, #140). */
+export type OrderConfirmation = {
+  code: string;
+  recipientName: string;
+  pickup: { startUtc: string; endUtc: string } | null;
+  slipHref: string | null;
+};
+
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
   readonly kind: "mock" | "api";
@@ -31,6 +39,11 @@ export interface OrdersPort {
     query: OrdersQuery,
     options?: { fresh?: boolean },
   ): Promise<OrdersPage>;
+  /**
+   * CMD-06, W16. Null when there is no such order. Api: needs a session and throws like
+   * getOrderDetail. Mock: reads this device's orders, so a guest has one too.
+   */
+  getConfirmation(session: Session | null, code: string): Promise<OrderConfirmation | null>;
   /** C03, by tracking number. Another account's order answers like an unknown one. */
   getOrderDetail(session: Session, code: string): Promise<OrderDetailResult>;
   /** CMD-08. Replay by state: no Idempotency-Key. `acceptedFee` is the fee the dialog showed. */

@@ -668,3 +668,60 @@ describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () =
     expect(await orders.lookupTracking(CODE)).toEqual({ status: "unavailable" });
   });
 });
+
+describe("api orders adapter, W16 confirmation (GH-137)", () => {
+  it("GH-137 W16: name from the API, no window, no slip", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, CODE)).toEqual({
+      code: CODE,
+      recipientName: "Sami Test",
+      pickup: null,
+      slipHref: null,
+    });
+    // The card shows no history, so it does not read the public tracking.
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
+  });
+
+  it("GH-137: a closed account's recipient has the catalog key, not an empty name", async () => {
+    const order = apiOrder({ recipient: { name: null, phone: null, address: null, city: null } });
+    const { orders } = setup(happy(order));
+    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({
+      recipientName: CLOSED_ACCOUNT_NAME,
+    });
+  });
+
+  it("GH-137: unknown number answers null", async () => {
+    const { orders } = setup(() => json(200, { items: [], next_cursor: null }));
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+  });
+
+  it("GH-137: an order gone between the lookup and the read answers null", async () => {
+    const { orders } = setup((call) =>
+      call.path === "/v1/orders"
+        ? json(200, { items: [apiOrder()], next_cursor: null })
+        : json(404, err("NOT_FOUND")),
+    );
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+  });
+
+  it("GH-137: an empty code answers null and sends no request", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, "")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("GH-137: a malformed number answers null and sends no request", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, "nope")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("GH-137: 401 throws AuthRequiredError, 500 throws ServerError", async () => {
+    const gone = setup(() => json(401, err("UNAUTHENTICATED")));
+    await expect(gone.orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
+    const broken = setup(() => json(500, err("INTERNAL_ERROR")));
+    await expect(broken.orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
+  });
+});

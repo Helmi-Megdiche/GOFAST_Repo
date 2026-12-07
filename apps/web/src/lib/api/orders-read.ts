@@ -140,7 +140,7 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
 
 type OrdersRead = Pick<
   OrdersPort,
-  "listOrders" | "getOrderDetail" | "cancelOrder" | "lookupTracking"
+  "listOrders" | "getConfirmation" | "getOrderDetail" | "cancelOrder" | "lookupTracking"
 >;
 
 export function createApiOrdersRead(client: Client): OrdersRead {
@@ -158,6 +158,20 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       }
       const orders = await cached.list;
       return buildOrdersPage(orders.map(rowOf), query);
+    },
+
+    async getConfirmation(_session, code) {
+      const id = await idOf(client, code);
+      if (!id) return null;
+      const order = await readOrder(client, id);
+      if (!order) return null;
+      return {
+        code: order.tracking_number,
+        recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
+        // The API order carries no pickup window (#140) and no slip (RV-28).
+        pickup: null,
+        slipHref: null,
+      };
     },
 
     async getOrderDetail(_session, code): Promise<OrderDetailResult> {

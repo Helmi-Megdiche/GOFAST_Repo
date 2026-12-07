@@ -11,7 +11,7 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
-import { createOrder, findOrderByKey } from "./orders";
+import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupTracking } from "./tracking";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
@@ -49,6 +49,12 @@ export function createMockOrders(): OrdersPort {
     createOrder: (request, key) => createOrder(request, key),
     findOrderByKey,
     listOrders,
+    async getConfirmation(_session, code) {
+      const confirmation = await getOrderConfirmation(code);
+      if (!confirmation) return null;
+      const slip = await getOrderSlip(code);
+      return { ...confirmation, slipHref: slip?.href ?? null };
+    },
     getOrderDetail,
     cancelOrder,
     lookupTracking,
