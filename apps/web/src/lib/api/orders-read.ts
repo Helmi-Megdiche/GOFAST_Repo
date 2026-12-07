@@ -110,7 +110,10 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
     etaUtc: order.eta_at,
     lossReported: order.loss_reported,
     sender: { name: order.sender.name ?? CLOSED_ACCOUNT_NAME, address: order.sender.address },
-    recipient: { name: order.recipient.name ?? CLOSED_ACCOUNT_NAME, address: order.recipient.address },
+    recipient: {
+      name: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
+      address: order.recipient.address,
+    },
     totalMillimes: order.total_millimes,
     priceLines: order.lines.map((line) => ({
       kind: line.kind,

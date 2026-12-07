@@ -16,29 +16,36 @@ export type Command =
 
 export function parseArgs(argv: string[]): Command {
   const [cmd, id, ...rest] = argv;
-  if ((cmd !== "enrol" && cmd !== "reset") || !id || !UUID.test(id)) throw new Error(`${USAGE}\n(the account id is a uuid)`);
+  if ((cmd !== "enrol" && cmd !== "reset") || !id || !UUID.test(id))
+    throw new Error(`${USAGE}\n(the account id is a uuid)`);
   const flags = new Map<string, string>();
   for (let i = 0; i < rest.length; i += 2) {
     const name = rest[i];
     const value = rest[i + 1];
-    if (!name?.startsWith("--") || value === undefined) throw new Error(`${USAGE}\n(${name ?? "a flag"} needs a value)`);
+    if (!name?.startsWith("--") || value === undefined)
+      throw new Error(`${USAGE}\n(${name ?? "a flag"} needs a value)`);
     flags.set(name, value);
   }
   const allowed = cmd === "enrol" ? ["--label", "--by"] : ["--by", "--reason"];
-  for (const name of flags.keys()) if (!allowed.includes(name)) throw new Error(`${USAGE}\n(${name} is not an option of ${cmd})`);
+  for (const name of flags.keys())
+    if (!allowed.includes(name)) throw new Error(`${USAGE}\n(${name} is not an option of ${cmd})`);
   if (cmd === "enrol") {
     // S6: the admin who enrols is written as the actor of the audit. The database decides when it may be missing (first setup only).
     const enrolBy = flags.get("--by");
-    if (enrolBy !== undefined && !UUID.test(enrolBy)) throw new Error(`${USAGE}
+    if (enrolBy !== undefined && !UUID.test(enrolBy))
+      throw new Error(`${USAGE}
 (--by is the uuid of an enrolled admin)`);
-    if (enrolBy && enrolBy.toLowerCase() === id.toLowerCase()) throw new Error("a second admin must do it: --by cannot be the account itself");
+    if (enrolBy && enrolBy.toLowerCase() === id.toLowerCase())
+      throw new Error("a second admin must do it: --by cannot be the account itself");
     return { cmd, id, label: flags.get("--label"), by: enrolBy };
   }
   const by = flags.get("--by");
   const reason = flags.get("--reason")?.trim();
   if (!by || !UUID.test(by)) throw new Error(`${USAGE}\n(--by is the uuid of another admin)`);
-  if (by.toLowerCase() === id.toLowerCase()) throw new Error("a second admin must do it: --by cannot be the account itself");
-  if (!reason) throw new Error(`${USAGE}\n(--reason is required: the emergency access is recorded, T60)`);
+  if (by.toLowerCase() === id.toLowerCase())
+    throw new Error("a second admin must do it: --by cannot be the account itself");
+  if (!reason)
+    throw new Error(`${USAGE}\n(--reason is required: the emergency access is recorded, T60)`);
   return { cmd, id, by, reason };
 }
 
@@ -46,21 +53,44 @@ export function parseArgs(argv: string[]): Command {
 type Queryable = { query(text: string, values?: unknown[]): Promise<unknown> };
 
 /** Makes the secret, stores it encrypted (bound to the account), and returns the URI for the authenticator app. */
-export async function enrol(client: Queryable, key: Buffer, accountId: string, label?: string, by?: string): Promise<string> {
+export async function enrol(
+  client: Queryable,
+  key: Buffer,
+  accountId: string,
+  label?: string,
+  by?: string,
+): Promise<string> {
   const secret = newSecret();
-  await client.query("select core.staff_totp_enrol($1::uuid, $2::bytea, $3::uuid)", [accountId, encryptSecret(secret, key, accountId), by ?? null]);
+  await client.query("select core.staff_totp_enrol($1::uuid, $2::bytea, $3::uuid)", [
+    accountId,
+    encryptSecret(secret, key, accountId),
+    by ?? null,
+  ]);
   return otpauthUri({ secret, account: label ?? accountId, issuer: "GOFAST" });
 }
 
 /** T60, p.67: the emergency reset by a second admin. The definer refuses the target itself, a non-admin and a blank reason. */
-export async function reset(client: Queryable, accountId: string, by: string, reason: string): Promise<void> {
-  await client.query("select core.staff_totp_reset($1::uuid, $2::uuid, $3)", [accountId, by, reason]);
+export async function reset(
+  client: Queryable,
+  accountId: string,
+  by: string,
+  reason: string,
+): Promise<void> {
+  await client.query("select core.staff_totp_reset($1::uuid, $2::uuid, $3)", [
+    accountId,
+    by,
+    reason,
+  ]);
 }
 
 export type Out = { log: (line: string) => void; err: (line: string) => void };
 
 /** Returns the exit code. Nothing is printed that could hold a secret except the one URI of `enrol`. */
-export async function main(argv: string[], env: Record<string, string | undefined>, out: Out): Promise<number> {
+export async function main(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  out: Out,
+): Promise<number> {
   let command: Command;
   try {
     command = parseArgs(argv);
@@ -87,7 +117,9 @@ export async function main(argv: string[], env: Record<string, string | undefine
     client = await connectOperator(url);
     if (command.cmd === "enrol" && key) {
       const uri = await enrol(client, key, command.id, command.label, command.by);
-      out.log("Enrolled. Scan or type this address in the authenticator app. It is shown once and is not stored:");
+      out.log(
+        "Enrolled. Scan or type this address in the authenticator app. It is shown once and is not stored:",
+      );
       out.log(uri);
     } else if (command.cmd === "reset") {
       await reset(client, command.id, command.by, command.reason);

@@ -51,7 +51,9 @@ export async function migrate(url: string, dir = MIGRATIONS_DIR): Promise<string
           continue;
         }
         if (row && !isRepeatable) {
-          throw new Error(`Migration ${name} was changed after it ran (checksum differs). Add a new file.`);
+          throw new Error(
+            `Migration ${name} was changed after it ran (checksum differs). Add a new file.`,
+          );
         }
         await client.query(text);
         await client.query(

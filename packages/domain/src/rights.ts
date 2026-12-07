@@ -81,7 +81,9 @@ export function isBackofficeRole(role: string | null | undefined): role is Backo
 }
 
 const COLUMN_OF_ROLE = Object.fromEntries(
-  (Object.entries(ROLE_OF_COLUMN) as [Exclude<RightColumn, "RH">, BackofficeRole][]).map(([column, role]) => [role, RIGHT_COLUMNS.indexOf(column)]),
+  (Object.entries(ROLE_OF_COLUMN) as [Exclude<RightColumn, "RH">, BackofficeRole][]).map(
+    ([column, role]) => [role, RIGHT_COLUMNS.indexOf(column)],
+  ),
 ) as Record<BackofficeRole, number>;
 
 /** The cell of a role on a row: "–" means no access. */

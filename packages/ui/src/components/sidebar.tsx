@@ -24,7 +24,15 @@ export type SidebarProps = {
  * It sits on the start side (the right in Arabic) because it uses logical classes only. The drawer closes with Escape (the focus goes
  * back to the button), with its close button and when a link is followed.
  */
-export function Sidebar({ label, logo, menuLabel, closeLabel, children, footer, className }: SidebarProps) {
+export function Sidebar({
+  label,
+  logo,
+  menuLabel,
+  closeLabel,
+  children,
+  footer,
+  className,
+}: SidebarProps) {
   const [open, setOpen] = useState(false);
   const navId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -70,7 +78,13 @@ export function Sidebar({ label, logo, menuLabel, closeLabel, children, footer, 
           {menuLabel}
         </button>
       </header>
-      {open ? <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-black/40 md:hidden" /> : null}
+      {open ? (
+        <div
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+        />
+      ) : null}
       <nav
         ref={nav}
         id={navId}
@@ -78,7 +92,9 @@ export function Sidebar({ label, logo, menuLabel, closeLabel, children, footer, 
         data-open={open ? "true" : "false"}
         className={cn(
           "flex-col gap-2 overflow-y-auto bg-navy-deep p-3 text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:flex-none",
-          open ? "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] md:static md:z-auto md:max-w-none" : "hidden",
+          open
+            ? "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] md:static md:z-auto md:max-w-none"
+            : "hidden",
           className,
         )}
       >

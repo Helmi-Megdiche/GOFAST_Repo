@@ -24,7 +24,12 @@ export function ordersOptions(deps: {
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
   const limiter = new RateLimiter(deps.redis);
-  const pricing = new PricingService({ store: new PricingRepo(deps.db) as never, keys, limiter, now: deps.now });
+  const pricing = new PricingService({
+    store: new PricingRepo(deps.db) as never,
+    keys,
+    limiter,
+    now: deps.now,
+  });
   const service = new OrdersService({
     port: new OrdersRepo(deps.db),
     priceAt: (spec, at) => pricing.priceAt(spec, at),
@@ -35,7 +40,9 @@ export function ordersOptions(deps: {
     newTrackingNumber: deps.newTrackingNumber,
   });
   // T11: the guard refuses a malformed tracking number (400) before the route; this counts it first.
-  const hooks: InvalidInputHooks = { getTracking: (req) => service.malformedTracking({ ip: req.ip }) };
+  const hooks: InvalidInputHooks = {
+    getTracking: (req) => service.malformedTracking({ ip: req.ip }),
+  };
   return {
     controllers: [OrdersController],
     providers: [

@@ -10,8 +10,20 @@ import {
   PRICING_LIMITS,
 } from "./pricing.service.ts";
 
-const ALPHA: ZoneRow = { id: "11111111-1111-4111-8111-111111111111", name: "Alpha", nameAr: "ألفا", nameEn: "Alpha", governorate: "Tunis" };
-const BRAVO: ZoneRow = { id: "22222222-2222-4222-8222-222222222222", name: "Bravo", nameAr: "برافو", nameEn: "Bravo", governorate: "Ariana" };
+const ALPHA: ZoneRow = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Alpha",
+  nameAr: "ألفا",
+  nameEn: "Alpha",
+  governorate: "Tunis",
+};
+const BRAVO: ZoneRow = {
+  id: "22222222-2222-4222-8222-222222222222",
+  name: "Bravo",
+  nameAr: "برافو",
+  nameEn: "Bravo",
+  governorate: "Ariana",
+};
 const PAUSED_ID = "33333333-3333-4333-8333-333333333333";
 
 const SETTINGS: Settings = {
@@ -34,7 +46,13 @@ const SETTINGS: Settings = {
 };
 const T0 = Date.parse("2026-11-20T10:00:00.000Z");
 const d = (s: string) => new Date(s);
-const row = (service: string, withPackaging: boolean, millimes: number | null, zoneId: string | null = null, validFrom = "2026-11-06T00:00:00Z"): PriceRow => ({
+const row = (
+  service: string,
+  withPackaging: boolean,
+  millimes: number | null,
+  zoneId: string | null = null,
+  validFrom = "2026-11-06T00:00:00Z",
+): PriceRow => ({
   serviceCode: service as PriceRow["serviceCode"],
   withPackaging,
   millimes,
@@ -79,7 +97,9 @@ class FakeStore implements PricingStore {
   async priceList(_tx: never, at: Date, zoneId: string | null) {
     this.priceListCalls.push({ at, zoneId: zoneId ?? "" });
     // the rule of the SQL: rows in force at `at`; a zone row beats the default; the latest start wins.
-    const inForce = this.grid.filter((r) => r.validFrom <= at && (r.zoneId === null || r.zoneId === zoneId));
+    const inForce = this.grid.filter(
+      (r) => r.validFrom <= at && (r.zoneId === null || r.zoneId === zoneId),
+    );
     const best = new Map<string, PriceRow>();
     for (const r of inForce) {
       const key = `${r.serviceCode}/${r.withPackaging}`;
@@ -101,7 +121,11 @@ class FakeStore implements PricingStore {
     // as the SQL does: the name is joined on read, it is not stored
     const named = (zid: string) => this.zonesList.find((z) => z.id === zid)?.name ?? "";
     const r = q as { arrivalZoneId: string; departureZoneId: string };
-    return { ...q, departureZoneName: named(r.departureZoneId), arrivalZoneName: named(r.arrivalZoneId) } as never;
+    return {
+      ...q,
+      departureZoneName: named(r.departureZoneId),
+      arrivalZoneName: named(r.arrivalZoneId),
+    } as never;
   }
 }
 
@@ -157,11 +181,24 @@ describe("R204_T01 the quote lines", () => {
   it("R204_T01_one_parcel: 9 lines in order, packaging its own line, VAT and stamp null", async () => {
     const q = await service().createQuote(request({ packaging: true }), ctx);
     expect(q.lines.map((l) => l.kind)).toEqual([
-      "base", "distance", "weight", "options", "packaging", "surcharge", "discount", "vat", "stamp",
+      "base",
+      "distance",
+      "weight",
+      "options",
+      "packaging",
+      "surcharge",
+      "discount",
+      "vat",
+      "stamp",
     ]);
     const by = Object.fromEntries(q.lines.map((l) => [l.kind, l]));
     expect(by.base).toEqual({ kind: "base", unit_millimes: 10000, count: 1, millimes: 10000 });
-    expect(by.packaging).toEqual({ kind: "packaging", unit_millimes: 2000, count: 1, millimes: 2000 });
+    expect(by.packaging).toEqual({
+      kind: "packaging",
+      unit_millimes: 2000,
+      count: 1,
+      millimes: 2000,
+    });
     expect(by.options).toEqual({ kind: "options", unit_millimes: 0, count: 1, millimes: 0 });
     expect(by.vat).toEqual({ kind: "vat", unit_millimes: null, count: 1, millimes: null });
     expect(by.stamp).toEqual({ kind: "stamp", unit_millimes: null, count: 1, millimes: null });
@@ -169,12 +206,20 @@ describe("R204_T01 the quote lines", () => {
   });
   it("R204_T01_three_parcels: per-parcel lines are multiplied by the count", async () => {
     const q = await service().createQuote(
-      request({ parcels: [{ weight_g: 500 }, { weight_g: 1500 }, { weight_g: 5000 }], packaging: true }),
+      request({
+        parcels: [{ weight_g: 500 }, { weight_g: 1500 }, { weight_g: 5000 }],
+        packaging: true,
+      }),
       ctx,
     );
     const by = Object.fromEntries(q.lines.map((l) => [l.kind, l]));
     expect(by.base).toEqual({ kind: "base", unit_millimes: 10000, count: 3, millimes: 30000 });
-    expect(by.packaging).toEqual({ kind: "packaging", unit_millimes: 2000, count: 3, millimes: 6000 });
+    expect(by.packaging).toEqual({
+      kind: "packaging",
+      unit_millimes: 2000,
+      count: 3,
+      millimes: 6000,
+    });
     // no weight supplement (Helmi): 0 for every parcel
     expect(by.weight).toEqual({ kind: "weight", unit_millimes: 0, count: 3, millimes: 0 });
     expect(q.total_millimes).toBe(36000);
@@ -191,8 +236,14 @@ describe("R204_T01 the quote lines", () => {
     expect(await svc.getQuote(q.id)).toMatchObject(both);
     // only the ids are kept in the row
     expect(JSON.stringify(store.saved[0])).not.toContain("Bravo");
-    const back = await svc.createQuote(request({ departure: pinned(10.15, 36.05), arrival: pinned(10.05, 36.05) }), ctx);
-    expect(back).toMatchObject({ departure: { zone_id: BRAVO.id }, arrival: { zone_id: ALPHA.id, zone_name: "Alpha" } });
+    const back = await svc.createQuote(
+      request({ departure: pinned(10.15, 36.05), arrival: pinned(10.05, 36.05) }),
+      ctx,
+    );
+    expect(back).toMatchObject({
+      departure: { zone_id: BRAVO.id },
+      arrival: { zone_id: ALPHA.id, zone_name: "Alpha" },
+    });
   });
   it("R201_T04: when a pin and a zone_id disagree, the RESPONSE shows the pin's zone, for the quote and for the read-back", async () => {
     const svc = service();
@@ -203,7 +254,10 @@ describe("R204_T01 the quote lines", () => {
       }),
       ctx,
     );
-    const pinZones = { departure: { zone_id: ALPHA.id, zone_name: "Alpha" }, arrival: { zone_id: BRAVO.id, zone_name: "Bravo" } };
+    const pinZones = {
+      departure: { zone_id: ALPHA.id, zone_name: "Alpha" },
+      arrival: { zone_id: BRAVO.id, zone_name: "Bravo" },
+    };
     expect(q).toMatchObject(pinZones);
     expect(await svc.getQuote(q.id)).toMatchObject(pinZones);
     expect(q).toMatchObject({ departure_pinned: true, arrival_pinned: true });
@@ -218,7 +272,10 @@ describe("R204_T01 the quote lines", () => {
     await svc.createQuote(request({ packaging: false }), ctx);
     expect(store.saved.at(-1)!.priceListValidFrom).toEqual(new Date("2026-11-06T00:00:00Z"));
     // a newer base row wins as well
-    store.grid = [...GRID.filter((r) => !(r.serviceCode === "standard" && !r.withPackaging)), row("standard", false, 10500, null, "2026-11-12T00:00:00Z")];
+    store.grid = [
+      ...GRID.filter((r) => !(r.serviceCode === "standard" && !r.withPackaging)),
+      row("standard", false, 10500, null, "2026-11-12T00:00:00Z"),
+    ];
     await svc.createQuote(request({ packaging: true }), ctx);
     expect(store.saved.at(-1)!.priceListValidFrom).toEqual(new Date("2026-11-12T00:00:00Z"));
   });
@@ -251,7 +308,10 @@ describe("R204_T01 the quote lines", () => {
 describe("R201_T04 the zone comes first", () => {
   it("outside the zone: 422 outOfZone for each address, before any price, with nothing saved", async () => {
     const e = await refusal(
-      service().createQuote(request({ departure: pinned(11, 37), arrival: pinned(12, 38), service: "scheduled" }), ctx),
+      service().createQuote(
+        request({ departure: pinned(11, 37), arrival: pinned(12, 38), service: "scheduled" }),
+        ctx,
+      ),
     );
     expect(e.code).toBe("RULE_REFUSED");
     expect(e.fields).toEqual([
@@ -262,7 +322,9 @@ describe("R201_T04 the zone comes first", () => {
     expect(store.priceListCalls).toEqual([]);
   });
   it("no pin and no picked zone: addressUnconfirmed", async () => {
-    const e = await refusal(service().createQuote(request({ departure: { text: "Quelque part" } }), ctx));
+    const e = await refusal(
+      service().createQuote(request({ departure: { text: "Quelque part" } }), ctx),
+    );
     expect(e.fields).toEqual([{ name: "departure", reason: "addressUnconfirmed" }]);
     expect(store.saved).toEqual([]);
   });
@@ -282,14 +344,20 @@ describe("R201_T04 the zone comes first", () => {
   });
   it("a pin outside the zone is refused even when a zone_id is sent", async () => {
     const e = await refusal(
-      service().createQuote(request({ departure: { text: "Rue", pin: { x: 11, y: 37 }, zone_id: ALPHA.id } }), ctx),
+      service().createQuote(
+        request({ departure: { text: "Rue", pin: { x: 11, y: 37 }, zone_id: ALPHA.id } }),
+        ctx,
+      ),
     );
     expect(e.fields).toEqual([{ name: "departure", reason: "outOfZone" }]);
   });
   it("the zone is refused before the parcel limits", async () => {
     const e = await refusal(
       service().createQuote(
-        request({ departure: pinned(11, 37), parcels: Array.from({ length: 11 }, () => ({ weight_g: 1 })) }),
+        request({
+          departure: pinned(11, 37),
+          parcels: Array.from({ length: 11 }, () => ({ weight_g: 1 })),
+        }),
         ctx,
       ),
     );
@@ -301,15 +369,22 @@ describe("parcel limits and unavailable prices", () => {
   it("tooManyParcels above the setting", async () => {
     store.settings = { ...SETTINGS, maxParcels: 2 };
     const e = await refusal(
-      service().createQuote(request({ parcels: [{ weight_g: 1 }, { weight_g: 1 }, { weight_g: 1 }] }), ctx),
+      service().createQuote(
+        request({ parcels: [{ weight_g: 1 }, { weight_g: 1 }, { weight_g: 1 }] }),
+        ctx,
+      ),
     );
     expect(e.fields).toEqual([{ name: "parcels", reason: "tooManyParcels" }]);
   });
   it("tooHeavy over the maximum weight when it is set, and over 999.9 kg when it is not", async () => {
     store.settings = { ...SETTINGS, maxParcelWeightG: 30_000 };
-    let e = await refusal(service().createQuote(request({ parcels: [{ weight_g: 1000 }, { weight_g: 30_001 }] }), ctx));
+    let e = await refusal(
+      service().createQuote(request({ parcels: [{ weight_g: 1000 }, { weight_g: 30_001 }] }), ctx),
+    );
     expect(e.fields).toEqual([{ name: "parcels.1.weight_g", reason: "tooHeavy" }]);
-    expect((await service().createQuote(request({ parcels: [{ weight_g: 30_000 }] }), ctx)).id).toBeTruthy();
+    expect(
+      (await service().createQuote(request({ parcels: [{ weight_g: 30_000 }] }), ctx)).id,
+    ).toBeTruthy();
     store.settings = { ...SETTINGS };
     e = await refusal(service().createQuote(request({ parcels: [{ weight_g: 999_901 }] }), ctx));
     expect(e.fields).toEqual([{ name: "parcels.0.weight_g", reason: "tooHeavy" }]);
@@ -328,7 +403,10 @@ describe("parcel limits and unavailable prices", () => {
   });
   it("R204_T01_declared_value: a declared value is not a price element: it is kept, and the total does not change (R802)", async () => {
     const without = await service().createQuote(request({ declared_value_millimes: 0 }), ctx);
-    const withValue = await service().createQuote(request({ declared_value_millimes: 50_000 }), ctx);
+    const withValue = await service().createQuote(
+      request({ declared_value_millimes: 50_000 }),
+      ctx,
+    );
     expect(withValue.total_millimes).toBe(without.total_millimes);
     expect(withValue.lines.map((l) => l.millimes)).toEqual(without.lines.map((l) => l.millimes));
     expect(store.saved[1]!.declaredValueMillimes).toBe(50_000);
@@ -337,13 +415,21 @@ describe("parcel limits and unavailable prices", () => {
   it("a fragile fee that is set is a line of the price", async () => {
     store.settings = { ...SETTINGS, fragileFeeMillimes: 1500 };
     const q = await service().createQuote(request({ fragile: true }), ctx);
-    expect(q.lines.find((l) => l.kind === "options")).toEqual({ kind: "options", unit_millimes: 1500, count: 1, millimes: 1500 });
+    expect(q.lines.find((l) => l.kind === "options")).toEqual({
+      kind: "options",
+      unit_millimes: 1500,
+      count: 1,
+      millimes: 1500,
+    });
     expect(q.total_millimes).toBe(11500);
   });
   it("the checks keep their order: zone, then parcels, then price", async () => {
     store.settings = { ...SETTINGS, maxParcels: 1 };
     const e = await refusal(
-      service().createQuote(request({ service: "scheduled", parcels: [{ weight_g: 1 }, { weight_g: 1 }] }), ctx),
+      service().createQuote(
+        request({ service: "scheduled", parcels: [{ weight_g: 1 }, { weight_g: 1 }] }),
+        ctx,
+      ),
     );
     expect(e.fields.map((f) => f.reason)).toEqual(["tooManyParcels"]);
   });
@@ -382,7 +468,9 @@ describe("R205_T05 the quote lives 15 minutes", () => {
   });
   it("uses the validity of the settings", async () => {
     store.settings = { ...SETTINGS, quoteValidityMs: 60_000 };
-    expect((await service().createQuote(request(), ctx)).expires_at).toBe("2026-11-20T10:01:00.000Z");
+    expect((await service().createQuote(request(), ctx)).expires_at).toBe(
+      "2026-11-20T10:01:00.000Z",
+    );
   });
   it("an unknown quote is 404", async () => {
     const e = await refusal(service().getQuote("99999999-9999-4999-8999-999999999999"));
@@ -399,13 +487,26 @@ describe("the catalog and the zone check", () => {
   it("R204: the catalog never advertises a declared-value fee, even when the settings hold a value (it is not a price element)", async () => {
     store.settings = { ...SETTINGS, declaredValueFeeMillimes: 1500 };
     const c = await service().listServices();
-    expect(c.extras.find((e) => e.code === "declaredValue")).toEqual({ code: "declaredValue", fee_millimes: null });
+    expect(c.extras.find((e) => e.code === "declaredValue")).toEqual({
+      code: "declaredValue",
+      fee_millimes: null,
+    });
   });
   it("offers a service only when it is active and has a base price in force", async () => {
     const c = await service().listServices();
     expect(c.offers).toEqual([
-      { code: "express", from_price_millimes: 15000, packaging_price_millimes: 2000, cutoff_time: null },
-      { code: "standard", from_price_millimes: 10000, packaging_price_millimes: 2000, cutoff_time: null },
+      {
+        code: "express",
+        from_price_millimes: 15000,
+        packaging_price_millimes: 2000,
+        cutoff_time: null,
+      },
+      {
+        code: "standard",
+        from_price_millimes: 10000,
+        packaging_price_millimes: 2000,
+        cutoff_time: null,
+      },
     ]);
     expect(c.zones).toEqual([
       { id: ALPHA.id, name: "Alpha", name_ar: "ألفا", name_en: "Alpha", governorate: "Tunis" },
@@ -420,16 +521,26 @@ describe("the catalog and the zone check", () => {
     expect(c.parcel_types.map((p) => p.code)).toEqual(["document", "small", "medium", "large"]);
   });
   it("a price that starts later is not offered yet", async () => {
-    store.grid = GRID.map((r) => (r.serviceCode === "express" ? { ...r, validFrom: d("2027-01-01T00:00:00Z") } : r));
+    store.grid = GRID.map((r) =>
+      r.serviceCode === "express" ? { ...r, validFrom: d("2027-01-01T00:00:00Z") } : r,
+    );
     expect((await service().listServices()).offers.map((o) => o.code)).toEqual(["standard"]);
   });
   it("R201_T04_zone_check: a pin in zone, a pin out of zone, a picked zone, a paused zone", async () => {
     const svc = service();
     expect(await svc.createZoneCheck({ pin: { x: 10.05, y: 36.05 } }, ctx)).toEqual({
-      status: "in_zone", zone_id: ALPHA.id, zone_name: "Alpha", services: ["express", "standard"], reason: null,
+      status: "in_zone",
+      zone_id: ALPHA.id,
+      zone_name: "Alpha",
+      services: ["express", "standard"],
+      reason: null,
     });
     expect(await svc.createZoneCheck({ pin: { x: 11, y: 37 } }, ctx)).toEqual({
-      status: "out_of_zone", zone_id: null, zone_name: null, services: [], reason: "outOfZone",
+      status: "out_of_zone",
+      zone_id: null,
+      zone_name: null,
+      services: [],
+      reason: "outOfZone",
     });
     expect((await svc.createZoneCheck({ zone_id: BRAVO.id }, ctx)).zone_name).toBe("Bravo");
     expect((await svc.createZoneCheck({ zone_id: PAUSED_ID }, ctx)).status).toBe("out_of_zone");

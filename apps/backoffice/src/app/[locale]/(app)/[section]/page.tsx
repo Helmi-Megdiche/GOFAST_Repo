@@ -10,7 +10,9 @@ type Props = { params: Promise<{ locale: string; section: string }> };
 // One placeholder per item of the sidebar, French slugs in every language. Anything else is a 404.
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return routing.locales.flatMap((locale) => NAV_ITEMS.map((item) => ({ locale, section: item.slug })));
+  return routing.locales.flatMap((locale) =>
+    NAV_ITEMS.map((item) => ({ locale, section: item.slug })),
+  );
 }
 
 /** A screen of the back-office, as a placeholder: the title, and an empty state. The screens are #26 and later; the dashboard too. */

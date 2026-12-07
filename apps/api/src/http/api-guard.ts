@@ -1,10 +1,21 @@
-import { type CanActivate, type ExecutionContext, Inject, Injectable, Optional } from "@nestjs/common";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  Optional,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
 import { OwnerCheck, SessionResolver, type Actor } from "./session.ts";
-import { type InvalidInputHooks, ON_INVALID_INPUT, type Operation as Op, OPERATIONS } from "./tokens.ts";
+import {
+  type InvalidInputHooks,
+  ON_INVALID_INPUT,
+  type Operation as Op,
+  OPERATIONS,
+} from "./tokens.ts";
 
 declare module "fastify" {
   interface FastifyRequest {

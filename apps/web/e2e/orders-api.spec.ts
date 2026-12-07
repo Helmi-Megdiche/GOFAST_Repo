@@ -10,7 +10,13 @@ const CODE = "FG-5A1C-0002";
 const ID = "0b6f7f0e-1111-4222-8333-444455556666";
 
 type Reply = { status: number; body?: unknown } | "abort";
-type Call = { method: string; path: string; search: URLSearchParams; headers: Record<string, string>; body: unknown };
+type Call = {
+  method: string;
+  path: string;
+  search: URLSearchParams;
+  headers: Record<string, string>;
+  body: unknown;
+};
 type Handler = (call: Call) => Reply;
 
 const me = {
@@ -153,7 +159,9 @@ test("C02: the list reads GET /v1/orders and shows the order from the API", asyn
 });
 
 test("C02: an empty account shows the empty state", async ({ page }) => {
-  await fakeApi(page, { "GET /v1/orders": () => ({ status: 200, body: { items: [], next_cursor: null } }) });
+  await fakeApi(page, {
+    "GET /v1/orders": () => ({ status: 200, body: { items: [], next_cursor: null } }),
+  });
   await page.goto("/fr/compte/commandes");
   await expect(page.getByRole("link", { name: "Commander" }).first()).toBeVisible();
 });
@@ -205,7 +213,10 @@ test("CMD-08: a 409 notCancellable reads the order again and shows its real stat
   const api = await fakeApi(page, {
     [`POST /v1/orders/${ID}/cancel`]: () => {
       api.state.order = order({ status: "picked_up" });
-      return { status: 409, body: err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]) };
+      return {
+        status: 409,
+        body: err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]),
+      };
     },
   });
   await page.goto(`/fr/compte/commandes/${CODE}`);
@@ -222,7 +233,10 @@ test("CMD-08: a 422 feeRequired re-opens the dialog with the fee line", async ({
   const api = await fakeApi(page, {
     [`POST /v1/orders/${ID}/cancel`]: () => {
       api.state.order = order({ status: "assigned" });
-      return { status: 422, body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]) };
+      return {
+        status: 422,
+        body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
+      };
     },
   });
   await page.goto(`/fr/compte/commandes/${CODE}`);
@@ -242,7 +256,10 @@ test("CMD-08 (B1): an assigned order is not announced as free; a 422 shows the f
       posts.push(call.body);
       const accepted = (call.body as { accepted_fee: string }).accepted_fee;
       if (accepted === "none") {
-        return { status: 422, body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]) };
+        return {
+          status: 422,
+          body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
+        };
       }
       api.state.order = order({ status: "canceled" });
       return { status: 200, body: { status: "canceled", fee: "applies" } };
@@ -287,7 +304,12 @@ test("SUI-01: a 404 is the not-found message, a 500 says tracking is unavailable
     "GET /v1/tracking/FG-7K4M-2QXP": () => ({ status: 500, body: err("INTERNAL_ERROR") }),
   });
   await page.goto(`/fr/suivi?n=${CODE}`);
-  await expect(page.getByText("Numéro introuvable").or(page.getByText(/introuvable/i)).first()).toBeVisible();
+  await expect(
+    page
+      .getByText("Numéro introuvable")
+      .or(page.getByText(/introuvable/i))
+      .first(),
+  ).toBeVisible();
   await page.goto("/fr/suivi?n=FG-7K4M-2QXP");
   await expect(page.getByText("Suivi momentanément indisponible")).toBeVisible();
 });

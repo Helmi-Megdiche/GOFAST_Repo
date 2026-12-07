@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
 import { GOOGLE_PENDING_KEY, SESSION_KEY, getSession, setSession } from "../data/session";
-import { DRAFT_KEY } from "../order/draft";
+import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
+import { readyDraft } from "../order/test-draft";
 import { readJson, useMemoryStorage as freshStorage, writeJson } from "../storage";
 import { NetworkError } from "./errors";
 
@@ -75,10 +76,10 @@ describe("api client (fake fetch, no network)", () => {
       expect(getSession()).toBeNull();
     });
 
-    it("a 401 also drops the order draft and a pending Google sign-in, like sign-out", async () => {
+    it("a 401 locks the order draft (GH-143) and drops a pending Google sign-in", async () => {
       freshStorage();
       setSession(session);
-      writeJson(DRAFT_KEY, { step: "colis" });
+      saveDraft(readyDraft(Date.now()));
       writeJson(GOOGLE_PENDING_KEY, { id: "g-1" });
       const client = createApiClient({
         fetch: vi.fn(async () => json(401, { error: { code: "AUTH_REQUIRED" } })),
@@ -87,7 +88,8 @@ describe("api client (fake fetch, no network)", () => {
       });
       await client.GET("/v1/me");
       expect(getSession()).toBeNull();
-      expect(readJson(DRAFT_KEY)).toBeNull();
+      expect(loadDraft()).toBeNull();
+      expect(isDraftLocked()).toBe(true);
       expect(readJson(GOOGLE_PENDING_KEY)).toBeNull();
     });
 

@@ -60,7 +60,12 @@ export function UserMenu({
         <span className="min-w-0 flex-1 truncate">{name}</span>
       </button>
       {open ? (
-        <div id={id} role="group" aria-label={label} className="flex flex-col gap-3 rounded-lg bg-white/10 p-3 text-sm text-white">
+        <div
+          id={id}
+          role="group"
+          aria-label={label}
+          className="flex flex-col gap-3 rounded-lg bg-white/10 p-3 text-sm text-white"
+        >
           <p className="text-white/80">{roleLabel}</p>
           {children}
         </div>

@@ -11,19 +11,27 @@ const fill = async (page: Page, code = "417823") => {
 const submit = (page: Page) => page.getByRole("button", { name: "Se connecter" }).click();
 const NEUTRAL = "Identifiants ou code incorrects.";
 
-test("happy path: the three fields are sent, the person lands on the dashboard of their role, and the session shows", async ({ page }) => {
+test("happy path: the three fields are sent, the person lands on the dashboard of their role, and the session shows", async ({
+  page,
+}) => {
   const api = await fakeApi(page, { signIn: { status: 201, body: me("agent") } });
   await page.goto("/fr/connexion");
   await fill(page);
   await submit(page);
   await expect(page).toHaveURL(/\/fr\/tableau-de-bord$/);
   await expect(page.locator("main h1")).toHaveText("Tableau de bord");
-  expect(api.calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ identifier: "nadia@fastgo.example", password: "a long password", code: "417823" }]);
-  await expect(page.getByRole("navigation", { name: "Back-office" }).getByRole("link", { name: "Commandes" })).toBeVisible();
+  expect(api.calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+    { identifier: "nadia@fastgo.example", password: "a long password", code: "417823" },
+  ]);
+  await expect(
+    page.getByRole("navigation", { name: "Back-office" }).getByRole("link", { name: "Commandes" }),
+  ).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 
-test("a wrong code is one neutral message that never says which part was wrong, and the next try needs a new code", async ({ page }) => {
+test("a wrong code is one neutral message that never says which part was wrong, and the next try needs a new code", async ({
+  page,
+}) => {
   await fakeApi(page);
   await page.goto("/fr/connexion");
   await fill(page, "000000");
@@ -38,7 +46,16 @@ test("a wrong code is one neutral message that never says which part was wrong, 
 test("every kind of 401 shows the same message", async ({ page }) => {
   const api = await fakeApi(page);
   const shown: string[] = [];
-  for (const body of [undefined, { error: { code: "AUTH_REQUIRED", fields: [{ name: "identifier", reason: "invalidCredentials" }] } }, { error: { code: "AUTH_REQUIRED", fields: [] } }]) {
+  for (const body of [
+    undefined,
+    {
+      error: {
+        code: "AUTH_REQUIRED",
+        fields: [{ name: "identifier", reason: "invalidCredentials" }],
+      },
+    },
+    { error: { code: "AUTH_REQUIRED", fields: [] } },
+  ]) {
     api.signIn = { status: 401, body };
     await page.goto("/fr/connexion");
     await fill(page);
@@ -49,7 +66,13 @@ test("every kind of 401 shows the same message", async ({ page }) => {
 });
 
 test("429 shows the wait from Retry-After", async ({ page }) => {
-  await fakeApi(page, { signIn: { status: 429, headers: { "Retry-After": "42" }, body: { error: { code: "TOO_MANY_ATTEMPTS", fields: [] } } } });
+  await fakeApi(page, {
+    signIn: {
+      status: 429,
+      headers: { "Retry-After": "42" },
+      body: { error: { code: "TOO_MANY_ATTEMPTS", fields: [] } },
+    },
+  });
   await page.goto("/fr/connexion");
   await fill(page);
   await submit(page);
@@ -57,14 +80,21 @@ test("429 shows the wait from Retry-After", async ({ page }) => {
 });
 
 test("400 shows the error of the field the server named", async ({ page }) => {
-  await fakeApi(page, { signIn: { status: 400, body: { error: { code: "VALIDATION_FAILED", fields: [{ name: "code", reason: "pattern" }] } } } });
+  await fakeApi(page, {
+    signIn: {
+      status: 400,
+      body: { error: { code: "VALIDATION_FAILED", fields: [{ name: "code", reason: "pattern" }] } },
+    },
+  });
   await page.goto("/fr/connexion");
   await fill(page);
   await submit(page);
   await expect(page.getByText("Saisissez les 6 chiffres du code.")).toBeVisible();
 });
 
-test("a code that is not 6 digits, and an empty form, are refused in the browser before anything is sent", async ({ page }) => {
+test("a code that is not 6 digits, and an empty form, are refused in the browser before anything is sent", async ({
+  page,
+}) => {
   const api = await fakeApi(page);
   await page.goto("/fr/connexion");
   await submit(page);
@@ -77,7 +107,9 @@ test("a code that is not 6 digits, and an empty form, are refused in the browser
   expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
 });
 
-test("a network error says the service does not answer; the retry asks for a NEW code (the first works only once) and sends nothing by itself", async ({ page }) => {
+test("a network error says the service does not answer; the retry asks for a NEW code (the first works only once) and sends nothing by itself", async ({
+  page,
+}) => {
   const api = await fakeApi(page, { signIn: "abort" });
   await page.goto("/fr/connexion");
   await fill(page);
@@ -95,11 +127,21 @@ test("a network error says the service does not answer; the retry asks for a NEW
   await expect(page).toHaveURL(/\/fr\/tableau-de-bord$/);
   const posts = api.calls.filter((c) => c.method === "POST");
   expect(posts).toHaveLength(2);
-  expect(posts[0]?.body).toEqual({ identifier: "nadia@fastgo.example", password: "a long password", code: "417823" });
-  expect(posts[1]?.body).toEqual({ identifier: "nadia@fastgo.example", password: "a long password", code: "902144" });
+  expect(posts[0]?.body).toEqual({
+    identifier: "nadia@fastgo.example",
+    password: "a long password",
+    code: "417823",
+  });
+  expect(posts[1]?.body).toEqual({
+    identifier: "nadia@fastgo.example",
+    password: "a long password",
+    code: "902144",
+  });
 });
 
-test("a customer who somehow gets a session is signed out at once and sees the neutral refusal", async ({ page }) => {
+test("a customer who somehow gets a session is signed out at once and sees the neutral refusal", async ({
+  page,
+}) => {
   const api = await fakeApi(page, { signIn: { status: 201, body: customer() } });
   await page.goto("/fr/connexion");
   await fill(page);
@@ -140,7 +182,9 @@ test("?next= is honoured for a screen of the role, and refused otherwise", async
   await expect(evil).toHaveURL(/\/fr\/tableau-de-bord$/);
 });
 
-test("A00 with a staff session that has no back-office role (null, hr) goes to the no-role page, not to the form and not to a landing page", async ({ page }) => {
+test("A00 with a staff session that has no back-office role (null, hr) goes to the no-role page, not to the form and not to a landing page", async ({
+  page,
+}) => {
   const api = await fakeApi(page, { me: me(null) });
   for (const role of [null, "hr", "root"]) {
     api.me = me(role);
@@ -150,14 +194,18 @@ test("A00 with a staff session that has no back-office role (null, hr) goes to t
   }
 });
 
-test("A00 with a customer session open still shows the form (the person may be signing in as staff)", async ({ page }) => {
+test("A00 with a customer session open still shows the form (the person may be signing in as staff)", async ({
+  page,
+}) => {
   await fakeApi(page, { me: customer() });
   await page.goto("/fr/connexion");
   await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/connexion$/);
 });
 
-test("A00 with a staff session already open goes straight to the landing page", async ({ page }) => {
+test("A00 with a staff session already open goes straight to the landing page", async ({
+  page,
+}) => {
   await fakeApi(page, { me: me("cashier") });
   await page.goto("/fr/connexion");
   await expect(page).toHaveURL(/\/fr\/caisses$/);

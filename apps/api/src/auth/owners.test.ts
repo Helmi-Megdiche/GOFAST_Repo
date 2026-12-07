@@ -8,7 +8,8 @@ const op = (operationId: string) => ({ operationId }) as never;
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession"]) expect(await owners.allows(actor, op(id))).toBe(true);
+    for (const id of ["getMe", "updateMe", "deleteSession"])
+      expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
   it("refuses every other operation until its PR binds a check", async () => {
@@ -23,11 +24,23 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it.each(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"])("GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)", async (id) => {
-    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
-  });
+  it.each(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"])(
+    "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
 
-  it.each(["listAddresses", "createAddress", "updateAddress", "deleteAddress", "listRecipients", "createRecipient", "updateRecipient", "deleteRecipient"])(
+  it.each([
+    "listAddresses",
+    "createAddress",
+    "updateAddress",
+    "deleteAddress",
+    "listRecipients",
+    "createRecipient",
+    "updateRecipient",
+    "deleteRecipient",
+  ])(
     "GH-122: %s is on the allow-list (the RLS and the repo answer 404 for another owner's row)",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
@@ -37,7 +50,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows exactly these twenty of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
-    for (const id of loadOperations().keys()) if (await owners.allows(actor, op(id))) allowed.push(id);
+    for (const id of loadOperations().keys())
+      if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "cancelOrder",
       "confirmOrder",

@@ -1,6 +1,13 @@
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
-import type { PriceRow, PricingStore, ReadQuote, Settings, StoredQuote, ZoneRow } from "./pricing.service.ts";
+import type {
+  PriceRow,
+  PricingStore,
+  ReadQuote,
+  Settings,
+  StoredQuote,
+  ZoneRow,
+} from "./pricing.service.ts";
 
 type Raw = Record<string, unknown>;
 /** bigint and numeric come back from the driver as strings: millimes stay integers. */

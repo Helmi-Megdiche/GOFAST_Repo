@@ -28,7 +28,10 @@ class CaptureSms extends SmsSender {
     this.sent.push({ phone, text });
   }
   codeFor(phone: string): string {
-    const m = [...this.sent].reverse().find((s) => s.phone === phone)?.text.match(/\d{6}/);
+    const m = [...this.sent]
+      .reverse()
+      .find((s) => s.phone === phone)
+      ?.text.match(/\d{6}/);
     if (!m) throw new Error("no code sent");
     return m[0];
   }
@@ -67,10 +70,18 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
   const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
   const auth = authOptions(config, deps);
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions({ ...deps, webUrl: WEB }), meOptions(deps));
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions({ ...deps, webUrl: WEB }),
+    meOptions(deps),
+  );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
-  return createApp({ trustProxy: false }, { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency });
+  return createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency },
+  );
 }
 afterAll(async () => {
   await app?.close();
@@ -103,27 +114,46 @@ const call = (
   }) as unknown as Promise<Res>;
 
 const sessionOf = (res: Res): string => {
-  const m = [res.headers["set-cookie"]].flat().join(";").match(/session=([^;]+)/);
+  const m = [res.headers["set-cookie"]]
+    .flat()
+    .join(";")
+    .match(/session=([^;]+)/);
   if (!m?.[1]) throw new Error("no session cookie");
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
-  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(202);
+  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
+    202,
+  );
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
-  const ok = await call("POST", "/v1/phone-checks/verify", { body: { phone, purpose, code: sms.codeFor(phone) } });
+  const ok = await call("POST", "/v1/phone-checks/verify", {
+    body: { phone, purpose, code: sms.codeFor(phone) },
+  });
   expect(ok.statusCode).toBe(200);
   return ok.json().phone_check_id as string;
 }
 let phoneSeq = 0;
 /** A signed-in customer. `verified: false` clears phone_verified_at so the order asks for a proof. */
-async function customer(verified = true, kind: "customer" | "merchant" = "customer"): Promise<{ cookie: string; phone: string; id: string }> {
+async function customer(
+  verified = true,
+  kind: "customer" | "merchant" = "customer",
+): Promise<{ cookie: string; phone: string; id: string }> {
   phoneSeq += 1;
   const phone = `+2162055${String(1000 + phoneSeq)}`;
   const res = await call("POST", "/v1/accounts", {
-    body: { kind, name: "Client Test", phone, phone_check_id: await proof(phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
+    body: {
+      kind,
+      name: "Client Test",
+      phone,
+      phone_check_id: await proof(phone, "signUp"),
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    },
   });
   expect(res.statusCode).toBe(201);
-  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0].id as string;
+  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0]
+    .id as string;
   if (!verified) await q("update core.accounts set phone_verified_at = null where id = $1", [id]);
   return { cookie: sessionOf(res), phone, id };
 }
@@ -149,7 +179,8 @@ const window = (fromH: number, toH: number) => {
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
-const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
+  // eslint-disable-line @typescript-eslint/no-explicit-any
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
@@ -166,7 +197,13 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
     sms_locale: "ar",
     save: false,
   },
-  parcel: { type: "small", parcels: [{ weight_g: 1000 }, { weight_g: 3500 }], content: "Documents", fragile: false, packaging: false },
+  parcel: {
+    type: "small",
+    parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+    content: "Documents",
+    fragile: false,
+    packaging: false,
+  },
   service: { code: "standard" },
   payment_mode: "cashPickup",
   terms_accepted: true,
@@ -175,12 +212,21 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
 const place = (who: { cookie: string }, body: unknown, key: string = randomUUID()) =>
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
 
-
 // ---- helpers of this file -----------------------------------------------------------------------------------------------------
 
 async function staffSession(role: string): Promise<{ cookie: string }> {
-  const id = (await q(`insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Staff Test') returning id`, [role])).rows[0].id as string;
-  const validFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [id])).rows[0].v as string;
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Staff Test') returning id`,
+      [role],
+    )
+  ).rows[0].id as string;
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
   return { cookie: await new SessionStore(redis).create(id, true, validFrom) };
 }
 let ipCount = 0;
@@ -190,7 +236,11 @@ const freshIp = () => {
   return `10.${60 + Math.floor(ipCount / 250)}.${ipCount % 250}.1`;
 };
 let placedCount = 0;
-const placed = async (who: { cookie: string; phone: string }, over: Record<string, unknown> = {}, quote: Record<string, unknown> = {}) => {
+const placed = async (
+  who: { cookie: string; phone: string },
+  over: Record<string, unknown> = {},
+  quote: Record<string, unknown> = {},
+) => {
   // each order from its own address: the quotes are rate limited per IP
   placedCount += 1;
   ip = `10.${40 + Math.floor(placedCount / 250)}.${placedCount % 250}.1`;
@@ -199,15 +249,28 @@ const placed = async (who: { cookie: string; phone: string }, over: Record<strin
   return res.json();
 };
 const merchant = () => customer(true, "merchant");
-const setStatus = (id: string, status: string) => q("update core.orders set status = $2 where id = $1", [id, status]);
+const setStatus = (id: string, status: string) =>
+  q("update core.orders set status = $2 where id = $1", [id, status]);
 const cancelRow = (id: string, fee: string, millimes: number | null) =>
-  q("update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = $2, cancel_fee_millimes = $3 where id = $1", [id, fee, millimes]);
+  q(
+    "update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = $2, cancel_fee_millimes = $3 where id = $1",
+    [id, fee, millimes],
+  );
 const arrive = (id: string, o: { driver?: string } = {}) =>
-  q(`insert into core.missions (order_id, kind, status, arrived_at, driver_id) values ($1, 'pickup', 'accepted', now() - interval '5 minutes', $2)`, [id, o.driver ?? null]);
-const getOrder = (who: { cookie: string }, id: string) => call("GET", `/v1/orders/${id}`, { cookie: who.cookie });
-const setting = async () => Number((await q("select cancel_fee_millimes from core.pricing_settings")).rows[0].cancel_fee_millimes);
-const setSetting = (millimes: number) => q("update core.pricing_settings set cancel_fee_millimes = $1", [millimes]);
-const optionOf = async (who: { cookie: string }, id: string) => (await getOrder(who, id)).json().cancel_option;
+  q(
+    `insert into core.missions (order_id, kind, status, arrived_at, driver_id) values ($1, 'pickup', 'accepted', now() - interval '5 minutes', $2)`,
+    [id, o.driver ?? null],
+  );
+const getOrder = (who: { cookie: string }, id: string) =>
+  call("GET", `/v1/orders/${id}`, { cookie: who.cookie });
+const setting = async () =>
+  Number(
+    (await q("select cancel_fee_millimes from core.pricing_settings")).rows[0].cancel_fee_millimes,
+  );
+const setSetting = (millimes: number) =>
+  q("update core.pricing_settings set cancel_fee_millimes = $1", [millimes]);
+const optionOf = async (who: { cookie: string }, id: string) =>
+  (await getOrder(who, id)).json().cancel_option;
 
 describe("GH-120a R212: cancel_option, from the state, the arrival and the setting", () => {
   it("received and confirmed are free; assigned is free until the driver arrives, then withFee with the amount of the setting", async () => {
@@ -226,7 +289,10 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
     // The fee follows the setting: it is read, never written in the code.
     await setSetting(fee + 2000);
     try {
-      expect(await optionOf(who, order.id)).toEqual({ option: "withFee", fee_millimes: fee + 2000 });
+      expect(await optionOf(who, order.id)).toEqual({
+        option: "withFee",
+        fee_millimes: fee + 2000,
+      });
     } finally {
       await setSetting(fee);
     }
@@ -260,11 +326,14 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
     const before = await setting();
     await setSetting(9000);
     try {
-      const [a, f, l] = await Promise.all([applied, free, later].map(async (o) => (await getOrder(who, o.id)).json()));
+      const [a, f, l] = await Promise.all(
+        [applied, free, later].map(async (o) => (await getOrder(who, o.id)).json()),
+      );
       expect(a.cancel).toMatchObject({ fee: "applies", fee_millimes: 5000 }); // the stored amount, not the setting of now
       expect(f.cancel).toMatchObject({ fee: "none", fee_millimes: null });
       expect(l.cancel).toMatchObject({ fee: "backOfficeDecides", fee_millimes: null });
-      for (const o of [a, f, l]) expect(o.cancel_option).toEqual({ option: "none", fee_millimes: null });
+      for (const o of [a, f, l])
+        expect(o.cancel_option).toEqual({ option: "none", fee_millimes: null });
     } finally {
       await setSetting(before);
     }
@@ -281,7 +350,11 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
     // The statements the API sends for this one request, seen at the driver (every pg client, mine included: nothing else runs meanwhile).
     const sent: string[] = [];
     const original = pg.Client.prototype.query;
-    (pg.Client.prototype as { query: unknown }).query = function (this: unknown, config: unknown, ...rest: unknown[]) {
+    (pg.Client.prototype as { query: unknown }).query = function (
+      this: unknown,
+      config: unknown,
+      ...rest: unknown[]
+    ) {
       sent.push(typeof config === "string" ? config : String((config as { text?: string }).text));
       return (original as (...a: unknown[]) => unknown).call(this, config, ...rest);
     };
@@ -292,11 +365,21 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
       (pg.Client.prototype as { query: unknown }).query = original;
     }
     expect(res.statusCode).toBe(200);
-    const withFee = res.json().items.filter((o: { cancel_option: { option: string } }) => o.cancel_option.option === "withFee");
+    const withFee = res
+      .json()
+      .items.filter(
+        (o: { cancel_option: { option: string } }) => o.cancel_option.option === "withFee",
+      );
     expect(withFee).toHaveLength(3);
     for (const o of withFee) expect(o.cancel_option.fee_millimes).toBe(await setting());
-    expect(sent.filter((t) => t.includes("pickup_arrivals")), "calls of pickup_arrivals for one page of three orders").toHaveLength(1);
-    expect(sent.filter((t) => t.includes("pricing_settings")), "reads of pricing_settings for one page of three orders").toHaveLength(1);
+    expect(
+      sent.filter((t) => t.includes("pickup_arrivals")),
+      "calls of pickup_arrivals for one page of three orders",
+    ).toHaveLength(1);
+    expect(
+      sent.filter((t) => t.includes("pricing_settings")),
+      "reads of pricing_settings for one page of three orders",
+    ).toHaveLength(1);
   });
 });
 
@@ -304,21 +387,42 @@ describe("GH-120a: the definer caps its array at the list maximum, and the list 
   it("a full page of assigned orders plus the one that tells there is a next page: 200, a full page, a cursor (the extra row is not sent to the definer)", async () => {
     ip = freshIp();
     const who = await merchant();
-    const company = (await q("select company_id from core.company_members where account_id = $1", [who.id])).rows[0].company_id as string;
-    const address = (await q("insert into core.addresses (owner_company_id, line) values ($1, 'Rue du lot') returning id", [company])).rows[0].id as string;
-    const recipient = (await q("insert into core.recipients (owner_company_id, name, phone_e164) values ($1, 'D', '+21620000077') returning id", [company])).rows[0].id as string;
+    const company = (
+      await q("select company_id from core.company_members where account_id = $1", [who.id])
+    ).rows[0].company_id as string;
+    const address = (
+      await q(
+        "insert into core.addresses (owner_company_id, line) values ($1, 'Rue du lot') returning id",
+        [company],
+      )
+    ).rows[0].id as string;
+    const recipient = (
+      await q(
+        "insert into core.recipients (owner_company_id, name, phone_e164) values ($1, 'D', '+21620000077') returning id",
+        [company],
+      )
+    ).rows[0].id as string;
     const max = 100; // the `limit` maximum of the contract (listOrders)
     await q(
       `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
        select 'FG-L' || lpad(g::text, 3, '0') || '-0000', $1, $2, 'standard', 'cashPickup', 'sender', 5000, $3, $4, 'assigned' from generate_series(1, $5::int) g`,
       [company, who.id, address, recipient, max + 1],
     );
-    await q("insert into core.missions (order_id, kind, status, arrived_at) select id, 'pickup', 'accepted', now() from core.orders where owner_company_id = $1", [company]);
+    await q(
+      "insert into core.missions (order_id, kind, status, arrived_at) select id, 'pickup', 'accepted', now() from core.orders where owner_company_id = $1",
+      [company],
+    );
     const res = await call("GET", `/v1/orders?limit=${max}`, { cookie: who.cookie });
     expect(res.statusCode).toBe(200);
     expect(res.json().items).toHaveLength(max);
     expect(res.json().next_cursor).not.toBeNull();
-    expect(res.json().items.every((o: { cancel_option: { option: string } }) => o.cancel_option.option === "withFee")).toBe(true);
+    expect(
+      res
+        .json()
+        .items.every(
+          (o: { cancel_option: { option: string } }) => o.cancel_option.option === "withFee",
+        ),
+    ).toBe(true);
   });
 });
 
@@ -332,27 +436,44 @@ describe("GH-120a: fragile, measured weight, proof level and time", () => {
     await q("update core.orders set fragile = true where id = $1", [fragile.id]);
     expect(plain.fragile).toBe(false);
     expect((await getOrder(who, fragile.id)).json().fragile).toBe(true);
-    for (const p of plain.parcels) expect(p).toMatchObject({ weight_measured_g: null, proof_at: null, proof_level: expect.stringMatching(/^codeOr/) });
+    for (const p of plain.parcels)
+      expect(p).toMatchObject({
+        weight_measured_g: null,
+        proof_at: null,
+        proof_level: expect.stringMatching(/^codeOr/),
+      });
     const [first] = plain.parcels;
     await q("update core.parcels set weight_measured_g = 1234 where id = $1", [first.id]);
-    await q("insert into core.proofs (parcel_id, kind, captured_at) values ($1, 'code', now() - interval '2 hours'), ($1, 'photo', now() - interval '1 hour')", [first.id]);
-    const latest = (await q("select max(captured_at) as at from core.proofs where parcel_id = $1", [first.id])).rows[0].at as Date;
+    await q(
+      "insert into core.proofs (parcel_id, kind, captured_at) values ($1, 'code', now() - interval '2 hours'), ($1, 'photo', now() - interval '1 hour')",
+      [first.id],
+    );
+    const latest = (
+      await q("select max(captured_at) as at from core.proofs where parcel_id = $1", [first.id])
+    ).rows[0].at as Date;
     const read = (await getOrder(who, plain.id)).json();
-    expect(read.parcels[0]).toMatchObject({ id: first.id, weight_measured_g: 1234, proof_at: latest.toISOString() });
+    expect(read.parcels[0]).toMatchObject({
+      id: first.id,
+      weight_measured_g: 1234,
+      proof_at: latest.toISOString(),
+    });
     expect(read.parcels[1]).toMatchObject({ weight_measured_g: null, proof_at: null });
   });
 });
 
 /** Every key and string value of a JSON answer, at any depth. */
-function walk(node: unknown, keys: string[] = [], values: string[] = []): { keys: string[]; values: string[] } {
+function walk(
+  node: unknown,
+  keys: string[] = [],
+  values: string[] = [],
+): { keys: string[]; values: string[] } {
   if (Array.isArray(node)) for (const n of node) walk(n, keys, values);
   else if (node && typeof node === "object") {
     for (const [k, v] of Object.entries(node)) {
       keys.push(k);
       walk(v, keys, values);
     }
-  }
-  else if (typeof node === "string") values.push(node);
+  } else if (typeof node === "string") values.push(node);
   return { keys, values };
 }
 
@@ -361,7 +482,11 @@ describe("GH-120a RV-18: the answer carries no driver, position, file or validat
     ip = "10.30.3.1";
     const who = await customer();
     const order = await placed(who);
-    const driver = (await q("insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Chauffeur Secret', '+21620999888') returning id")).rows[0].id as string;
+    const driver = (
+      await q(
+        "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Chauffeur Secret', '+21620999888') returning id",
+      )
+    ).rows[0].id as string;
     await setStatus(order.id, "assigned");
     await arrive(order.id, { driver });
     const parcel = order.parcels[0].id as string;
@@ -375,12 +500,34 @@ describe("GH-120a RV-18: the answer carries no driver, position, file or validat
        values ($1, 'order', $1, 'confirmed', 'assigned', $2, public.ST_SetSRID(public.ST_MakePoint(10.222222, 36.333333), 4326)::public.geography)`,
       [order.id, driver],
     );
-    const answers = [(await getOrder(who, order.id)).json(), (await call("GET", "/v1/orders", { cookie: who.cookie })).json()];
+    const answers = [
+      (await getOrder(who, order.id)).json(),
+      (await call("GET", "/v1/orders", { cookie: who.cookie })).json(),
+    ];
     for (const answer of answers) {
       const { keys, values } = walk(answer);
-      for (const forbidden of ["location", "file_id", "validated_by", "actor_id", "driver", "driver_id", "driver_name"]) expect(keys, `key ${forbidden}`).not.toContain(forbidden);
+      for (const forbidden of [
+        "location",
+        "file_id",
+        "validated_by",
+        "actor_id",
+        "driver",
+        "driver_id",
+        "driver_name",
+      ])
+        expect(keys, `key ${forbidden}`).not.toContain(forbidden);
       const text = JSON.stringify(answer);
-      for (const secret of [driver, "Chauffeur Secret", "+21620999888", "file-SECRET-123", "10.123456", "36.654321", "10.222222", "36.333333"]) expect(text, secret).not.toContain(secret);
+      for (const secret of [
+        driver,
+        "Chauffeur Secret",
+        "+21620999888",
+        "file-SECRET-123",
+        "10.123456",
+        "36.654321",
+        "10.222222",
+        "36.333333",
+      ])
+        expect(text, secret).not.toContain(secret);
       expect(values.some((v) => v === driver)).toBe(false);
     }
     // the proof time is there, since the proof exists
@@ -407,7 +554,9 @@ describe("GH-120a rights: own data, else 404; staff that read orders see the sam
     for (const role of ["agent", "operations", "logistics", "customer_service", "admin"]) {
       const staff = await staffSession(role);
       expect((await optionOf(staff, order.id)).option, role).toBe("withFee");
-      const list = await call("GET", `/v1/orders?tracking=${order.tracking_number}`, { cookie: staff.cookie });
+      const list = await call("GET", `/v1/orders?tracking=${order.tracking_number}`, {
+        cookie: staff.cookie,
+      });
       expect(list.json().items[0].cancel_option.option, `${role} list`).toBe("withFee");
     }
     expect((await getOrder(await staffSession("accountant"), order.id)).statusCode).toBe(403);

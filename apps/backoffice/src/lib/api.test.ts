@@ -9,7 +9,10 @@ const answering = (status: number) => {
     baseUrl: "http://localhost",
     fetch: async (request) => {
       seen.push({ method: request.method, url: new URL(request.url, "http://localhost").pathname });
-      return new Response(status === 204 ? null : JSON.stringify({ error: { code: "X" } }), { status, headers: { "content-type": "application/json" } });
+      return new Response(status === 204 ? null : JSON.stringify({ error: { code: "X" } }), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
     },
   });
   return { client, seen };
@@ -40,7 +43,14 @@ describe("signOutStaff: true only when the server session is gone", () => {
   });
 
   it("a timeout is not a sign-out", async () => {
-    const client = createApiClient({ baseUrl: "http://localhost", timeoutMs: 20, fetch: (request) => new Promise((_resolve, reject) => request.signal.addEventListener("abort", () => reject(new Error("aborted")))) });
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      timeoutMs: 20,
+      fetch: (request) =>
+        new Promise((_resolve, reject) =>
+          request.signal.addEventListener("abort", () => reject(new Error("aborted"))),
+        ),
+    });
     expect(await signOutStaff(client)).toBe(false);
   });
 });

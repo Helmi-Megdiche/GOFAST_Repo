@@ -108,7 +108,19 @@ OrderParty:
     city: { type: [string, "null"] }
 OrderParcel:
   type: object
-  required: [id, index, barcode, type, weight_declared_g, weight_measured_g, proof_level, proof_at, status, attempts]
+  required:
+    [
+      id,
+      index,
+      barcode,
+      type,
+      weight_declared_g,
+      weight_measured_g,
+      proof_level,
+      proof_at,
+      status,
+      attempts,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }

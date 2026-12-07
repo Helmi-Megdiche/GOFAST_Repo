@@ -44,49 +44,108 @@ beforeAll(async () => {
   );
   // GH-22: a customer with a session and an order (the example tracking number), so the order routes answer 200 too.
   const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
-  const account = (await q(
-    `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Contrat', '+21620777001', now()) returning id`,
-  )).rows[0].id as string;
+  const account = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Contrat', '+21620777001', now()) returning id`,
+    )
+  ).rows[0].id as string;
   const zone = (await q("select id from core.zones where name = 'Alpha'")).rows[0].id as string;
-  const address = (await q(`insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Contrat', $2) returning id`, [account, zone])).rows[0].id as string;
-  const recipient = (await q(`insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Destinataire Contrat', '+21620777002', $2) returning id`, [account, address])).rows[0].id as string;
-  const order = (await q(
-    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id)
+  const address = (
+    await q(
+      `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Contrat', $2) returning id`,
+      [account, zone],
+    )
+  ).rows[0].id as string;
+  const recipient = (
+    await q(
+      `insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Destinataire Contrat', '+21620777002', $2) returning id`,
+      [account, address],
+    )
+  ).rows[0].id as string;
+  const order = (
+    await q(
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id)
      values ($1, $2, $2, 'standard', 'cashPickup', 'sender', 10000, $3, $4) returning id`,
-    [EXAMPLE_TRACKING, account, address, recipient],
-  )).rows[0].id as string;
-  await q(`insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`, [order, `${EXAMPLE_TRACKING}-1`]);
-  await q(`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`, [order, account]);
+      [EXAMPLE_TRACKING, account, address, recipient],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`,
+    [order, `${EXAMPLE_TRACKING}-1`],
+  );
+  await q(
+    `insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`,
+    [order, account],
+  );
   // GH-120a: the non-null side of the new parcel fields, so the response schema check meets a measured weight and a proof time too.
   await q("update core.parcels set weight_measured_g = 790 where order_id = $1", [order]);
-  await q("insert into core.proofs (parcel_id, kind, captured_at) select id, 'photo', now() from core.parcels where order_id = $1", [order]);
+  await q(
+    "insert into core.proofs (parcel_id, kind, captured_at) select id, 'photo', now() from core.parcels where order_id = $1",
+    [order],
+  );
   // GH-120a F3: the two other sides of `cancel_option`, so the response schema check meets a `withFee` with a number (an assigned order whose
   // driver has arrived: the amount is the setting) and a canceled order that keeps the fee it was canceled with (`applies`, 5000).
-  const assigned = (await q(
-    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
+  const assigned = (
+    await q(
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
      values ('FG-ASGN-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'assigned') returning id`,
-    [account, address, recipient],
-  )).rows[0].id as string;
-  await q(`insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())`, [assigned]);
-  const canceled = (await q(
-    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, canceled_at, cancel_fee, cancel_fee_millimes, canceled_by)
+      [account, address, recipient],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())`,
+    [assigned],
+  );
+  const canceled = (
+    await q(
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, canceled_at, cancel_fee, cancel_fee_millimes, canceled_by)
      values ('FG-CNCL-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'canceled', now(), 'applies', 5000, $1) returning id`,
-    [account, address, recipient],
-  )).rows[0].id as string;
-  for (const [o, code] of [[assigned, "FG-ASGN-0001"], [canceled, "FG-CNCL-0001"]] as const) {
-    await q(`insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`, [o, `${code}-1`]);
-    await q(`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`, [o, account]);
+      [account, address, recipient],
+    )
+  ).rows[0].id as string;
+  for (const [o, code] of [
+    [assigned, "FG-ASGN-0001"],
+    [canceled, "FG-CNCL-0001"],
+  ] as const) {
+    await q(
+      `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`,
+      [o, `${code}-1`],
+    );
+    await q(
+      `insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`,
+      [o, account],
+    );
   }
   // GH-25: the second-factor key too, and the back-office origin, for the staff sign-in route.
   const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
-  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] }, deps);
+  const auth = authOptions(
+    { nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] },
+    deps,
+  );
   const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions(deps), meOptions(deps));
-  app = await createApp({ trustProxy: false }, { ...auth, controllers: merged.controllers, providers: merged.providers });
-  const validFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [account])).rows[0].v as string;
+  app = await createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers },
+  );
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [account],
+    )
+  ).rows[0].v as string;
   sessionCookie = await new SessionStore(redis).create(account, false, validFrom);
   // GH-22 4b-2b: an agent, for confirmOrder (the customer's session is refused it with a documented 403).
-  const agent = (await q(`insert into core.accounts (kind, role, full_name) values ('staff', 'agent', 'Agent Contrat') returning id`)).rows[0].id as string;
-  const agentFrom = (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [agent])).rows[0].v as string;
+  const agent = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('staff', 'agent', 'Agent Contrat') returning id`,
+    )
+  ).rows[0].id as string;
+  const agentFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [agent],
+    )
+  ).rows[0].v as string;
   staffCookie = await new SessionStore(redis).create(agent, true, agentFrom);
   await app.listen(0, "0.0.0.0");
   port = (app.getHttpServer().address() as AddressInfo).port;
@@ -104,7 +163,11 @@ afterAll(async () => {
 const IMPLEMENTED = ["getHealth", "listServices", "createZoneCheck", "getQuote", "getTracking"];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
-async function schemathesis(ids: string[], excludeChecks: string[], headers: string[] = []): Promise<void> {
+async function schemathesis(
+  ids: string[],
+  excludeChecks: string[],
+  headers: string[] = [],
+): Promise<void> {
   const args = [
     "run",
     "--rm",
@@ -125,8 +188,11 @@ async function schemathesis(ids: string[], excludeChecks: string[], headers: str
     ...ids.flatMap((id) => ["--include-operation-id", id]),
   ];
   const result = await run("docker", args, { timeout: 150_000 }).catch((e) => e);
-  expect(result.code, `${result.stdout ?? ""}
-${result.stderr ?? ""}`).toBeUndefined();
+  expect(
+    result.code,
+    `${result.stdout ?? ""}
+${result.stderr ?? ""}`,
+  ).toBeUndefined();
 }
 
 describe("Schemathesis against the contract", () => {
@@ -158,10 +224,11 @@ describe("Schemathesis against the contract", () => {
   // body made by Schemathesis cannot match a stored quote, so its success path is tested there, with a real quote; here it
   // reaches the 404 and 422 answers. Every other check runs, and listOrders and getOrder answer 200 for the seeded order.
   it("finds no difference on the order routes, signed in", async () => {
-    await schemathesis(["createOrder", "listOrders", "getOrder", "cancelOrder"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [
-      `Cookie: session=${sessionCookie}`,
-      `Origin: ${ORIGIN}`,
-    ]);
+    await schemathesis(
+      ["createOrder", "listOrders", "getOrder", "cancelOrder"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
   });
 
   // GH-122: the address book and the saved recipients, signed in as the customer. A PATCH or DELETE with an id made by Schemathesis
@@ -171,18 +238,26 @@ describe("Schemathesis against the contract", () => {
   // One run per resource: the eight operations in one run did not fit the 120 s of a test.
   for (const [name, ids] of [
     ["the address book", ["listAddresses", "createAddress", "updateAddress", "deleteAddress"]],
-    ["the saved recipients", ["listRecipients", "createRecipient", "updateRecipient", "deleteRecipient"]],
+    [
+      "the saved recipients",
+      ["listRecipients", "createRecipient", "updateRecipient", "deleteRecipient"],
+    ],
   ] as const) {
     it(`finds no difference on ${name}, signed in`, async () => {
-      await schemathesis([...ids], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`]);
+      await schemathesis(
+        [...ids],
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+      );
     });
   }
 
   // confirmOrder is for staff: signed in as an agent, it answers 200 or 409 for the seeded order and 404 for the others.
   it("finds no difference on confirmOrder, signed in as an agent", async () => {
-    await schemathesis(["confirmOrder"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [
-      `Cookie: session=${staffCookie}`,
-      `Origin: ${ORIGIN}`,
-    ]);
+    await schemathesis(
+      ["confirmOrder"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${staffCookie}`, `Origin: ${ORIGIN}`],
+    );
   });
 });

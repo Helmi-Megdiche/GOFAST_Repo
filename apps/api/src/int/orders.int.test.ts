@@ -16,7 +16,11 @@ const open = (url: string) => {
   opened.push(d);
   return d;
 };
-const merchant = (user: string, company: string): Actor => ({ userId: user, accountId: company, role: "merchant" });
+const merchant = (user: string, company: string): Actor => ({
+  userId: user,
+  accountId: company,
+  role: "merchant",
+});
 
 const staffId = randomUUID();
 const staff = (role: Actor["role"]): Actor => ({ userId: staffId, accountId: staffId, role });
@@ -31,13 +35,22 @@ const q = (text: string, values: unknown[] = []) => db.superClient.query(text, v
 beforeAll(async () => {
   db = await startTestDb();
   ids = await seedMerchants(db);
-  await q("insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', 'agent', 'Agent Test')", [staffId]);
+  await q(
+    "insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', 'agent', 'Agent Test')",
+    [staffId],
+  );
   await q(
     `insert into core.recipients (id, owner_company_id, name, phone_e164, address_id) values
        ($1, $2, 'Destinataire Test A', '+21620000011', null), ($3, $4, 'Destinataire Test B', '+21620000012', null)`,
     [recipientA, ids.companyA, recipientB, ids.companyB],
   );
-  const order = (id: string, company: string, address: string, recipient: string, tracking: string) =>
+  const order = (
+    id: string,
+    company: string,
+    address: string,
+    recipient: string,
+    tracking: string,
+  ) =>
     q(
       `insert into core.orders (id, tracking_number, owner_company_id, service, payment_mode, freight_payer,
                                 total_millimes, pickup_address_id, recipient_id)
@@ -60,7 +73,10 @@ afterAll(async () => {
 
 describe("CHECK enums match packages/contract/schemas/common.yaml", () => {
   const common = parse(
-    readFileSync(new URL("../../../../packages/contract/schemas/common.yaml", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../../../../packages/contract/schemas/common.yaml", import.meta.url),
+      "utf8",
+    ),
   ) as Record<string, { enum: string[] }>;
   const cases: Array<[string, string, string]> = [
     ["core.orders", "status", "OrderStatus"],
@@ -87,7 +103,9 @@ describe("orders: a merchant sees their own and cannot point at another tenant's
   it("reads only their own order, parcel and history", async () => {
     const app = open(db.url("fastgo_app"));
     const seen = await app.withActor(merchant(ids.userA, ids.companyA), (tx) =>
-      tx.execute(sql`select tracking_number, (select count(*) from core.parcels) as parcels from core.orders`),
+      tx.execute(
+        sql`select tracking_number, (select count(*) from core.parcels) as parcels from core.orders`,
+      ),
     );
     expect(seen.rows).toEqual([{ tracking_number: "FG-AAAA-0001", parcels: "1" }]);
   });
@@ -107,14 +125,20 @@ describe("orders: a merchant sees their own and cannot point at another tenant's
 
   it("refuses a negative amount and a malformed tracking number", async () => {
     await expect(
-      q(`insert into core.orders (tracking_number, owner_company_id, service, payment_mode, freight_payer,
+      q(
+        `insert into core.orders (tracking_number, owner_company_id, service, payment_mode, freight_payer,
                 total_millimes, pickup_address_id, recipient_id)
-         values ('FG-AAAA-0004', $1, 'standard', 'cashPickup', 'sender', -1, $2, $3)`, [ids.companyA, ids.addressA, recipientA]),
+         values ('FG-AAAA-0004', $1, 'standard', 'cashPickup', 'sender', -1, $2, $3)`,
+        [ids.companyA, ids.addressA, recipientA],
+      ),
     ).rejects.toThrow(/total_millimes/);
     await expect(
-      q(`insert into core.orders (tracking_number, owner_company_id, service, payment_mode, freight_payer,
+      q(
+        `insert into core.orders (tracking_number, owner_company_id, service, payment_mode, freight_payer,
                 total_millimes, pickup_address_id, recipient_id)
-         values ('fg-1', $1, 'standard', 'cashPickup', 'sender', 0, $2, $3)`, [ids.companyA, ids.addressA, recipientA]),
+         values ('fg-1', $1, 'standard', 'cashPickup', 'sender', 0, $2, $3)`,
+        [ids.companyA, ids.addressA, recipientA],
+      ),
     ).rejects.toThrow(/tracking_number/);
   });
 });
@@ -136,13 +160,19 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
       tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body, is_internal)
                      values (${ticket}, ${staffId}, 'Chauffeur contacté', true)`),
     );
-    const mine = await app.withActor(me, (tx) => tx.execute(sql`select body from core.ticket_messages`));
+    const mine = await app.withActor(me, (tx) =>
+      tx.execute(sql`select body from core.ticket_messages`),
+    );
     expect(mine.rows).toEqual([{ body: "Mon colis est en retard" }]);
-    const theirs = await app.withActor(staff("agent"), (tx) => tx.execute(sql`select body from core.ticket_messages`));
+    const theirs = await app.withActor(staff("agent"), (tx) =>
+      tx.execute(sql`select body from core.ticket_messages`),
+    );
     expect(theirs.rows).toHaveLength(2);
     // The other merchant sees neither the ticket nor its messages.
     const other = await app.withActor(merchant(ids.userB, ids.companyB), (tx) =>
-      tx.execute(sql`select (select count(*) from core.tickets) as t, (select count(*) from core.ticket_messages) as m`),
+      tx.execute(
+        sql`select (select count(*) from core.tickets) as t, (select count(*) from core.ticket_messages) as m`,
+      ),
     );
     expect(other.rows).toEqual([{ t: "0", m: "0" }]);
     // The customer cannot write an internal note either.
@@ -167,7 +197,9 @@ describe("status_events: append-only, the worker may only empty the position (D9
                              'SRID=4326;POINT(10.18 36.8)')`),
     );
     await expectDbError(
-      app.withActor(staff("admin"), (tx) => tx.execute(sql`update core.status_events set to_status = 'x'`)),
+      app.withActor(staff("admin"), (tx) =>
+        tx.execute(sql`update core.status_events set to_status = 'x'`),
+      ),
       /permission denied/,
     );
     await expectDbError(
@@ -177,17 +209,24 @@ describe("status_events: append-only, the worker may only empty the position (D9
   });
   it("the same event_id is stored once", async () => {
     await expect(
-      q(`insert into core.status_events (event_id, order_id, subject_type, subject_id, to_status)
-         values ($1, $2, 'order', $2, 'confirmed')`, [eventId, orderA]),
+      q(
+        `insert into core.status_events (event_id, order_id, subject_type, subject_id, to_status)
+         values ($1, $2, 'order', $2, 'confirmed')`,
+        [eventId, orderA],
+      ),
     ).rejects.toThrow(/event_id/);
   });
   it("the worker empties the location and nothing else; a superuser cannot change a row", async () => {
     const w = new pg.Client({ connectionString: db.url("fastgo_worker") });
     await w.connect();
     try {
-      await expect(w.query("update core.status_events set to_status = 'x'")).rejects.toThrow(/permission denied/);
+      await expect(w.query("update core.status_events set to_status = 'x'")).rejects.toThrow(
+        /permission denied/,
+      );
       await w.query("update core.status_events set location = null");
-      const row = (await q("select to_status, location from core.status_events where event_id = $1", [eventId])).rows[0];
+      const row = (
+        await q("select to_status, location from core.status_events where event_id = $1", [eventId])
+      ).rows[0];
       expect(row).toEqual({ to_status: "confirmed", location: null });
     } finally {
       await w.end();
@@ -210,9 +249,17 @@ describe("hashes of codes and links are not readable by the app", () => {
     );
     const app = open(db.url("fastgo_app"));
     const me = staff("agent");
-    await expectDbError(app.withActor(me, (tx) => tx.execute(sql`select code_hash from core.delivery_codes`)), /permission denied/);
-    await expectDbError(app.withActor(me, (tx) => tx.execute(sql`select token_hash from core.recipient_links`)), /permission denied/);
-    const ok = await app.withActor(me, (tx) => tx.execute(sql`select failed_attempts from core.delivery_codes`));
+    await expectDbError(
+      app.withActor(me, (tx) => tx.execute(sql`select code_hash from core.delivery_codes`)),
+      /permission denied/,
+    );
+    await expectDbError(
+      app.withActor(me, (tx) => tx.execute(sql`select token_hash from core.recipient_links`)),
+      /permission denied/,
+    );
+    const ok = await app.withActor(me, (tx) =>
+      tx.execute(sql`select failed_attempts from core.delivery_codes`),
+    );
     expect(ok.rows).toEqual([{ failed_attempts: 0 }]);
   });
 });
@@ -262,15 +309,39 @@ describe("definer functions", () => {
       // GH-122: address_book_backfill belongs to the migrator (it lifts FORCE RLS on tables it owns) and NOBODY else may call it: not the app,
       // not the worker, not the readonly login.
       if (f.proname === "address_book_backfill") {
-        expect(f, f.proname).toMatchObject({ owner: "fastgo_migrator", app: false, ro: false, worker: false });
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_migrator",
+          app: false,
+          ro: false,
+          worker: false,
+        });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
       const second = f.proname.startsWith("staff_totp_");
-      const orderWriter = ["record_order_created", "sms_tracking_payload", "assert_order_actor", "auto_confirm_order", "cancel_order", "confirm_order", "lock_order", "pickup_arrivals"].includes(f.proname);
+      const orderWriter = [
+        "record_order_created",
+        "sms_tracking_payload",
+        "assert_order_actor",
+        "auto_confirm_order",
+        "cancel_order",
+        "confirm_order",
+        "lock_order",
+        "pickup_arrivals",
+      ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
-        owner: second ? "fastgo_staff_auth" : orderWriter ? "fastgo_order_writer" : "fastgo_public_reader",
-        app: !["account_for_login", "sms_tracking_payload", "assert_order_actor", "staff_totp_enrol", "staff_totp_reset"].includes(f.proname),
+        owner: second
+          ? "fastgo_staff_auth"
+          : orderWriter
+            ? "fastgo_order_writer"
+            : "fastgo_public_reader",
+        app: ![
+          "account_for_login",
+          "sms_tracking_payload",
+          "assert_order_actor",
+          "staff_totp_enrol",
+          "staff_totp_reset",
+        ].includes(f.proname),
         ro: false,
         worker: f.proname === "sms_tracking_payload",
       });
@@ -287,22 +358,46 @@ describe("definer functions", () => {
 
   it("R405: tracking returns state, dates and zone names, and nothing personal", async () => {
     const zone = randomUUID();
-    await q("insert into core.zones (id, name, name_ar, name_en) values ($1, 'Tunis', 'تونس', 'Tunis')", [zone]);
+    await q(
+      "insert into core.zones (id, name, name_ar, name_en) values ($1, 'Tunis', 'تونس', 'Tunis')",
+      [zone],
+    );
     await q("update core.addresses set zone_id = $1 where id = $2", [zone, ids.addressA]);
-    const res = await app().withActor(nobody, (tx) => tx.execute(sql`select core.tracking('FG-AAAA-0001', 'fr') as t`));
+    const res = await app().withActor(nobody, (tx) =>
+      tx.execute(sql`select core.tracking('FG-AAAA-0001', 'fr') as t`),
+    );
     const t = (res.rows[0] as { t: Record<string, unknown> }).t;
     // GH-22: the keys of the contract's PublicTracking (the zones come from the addresses of an order with no quote).
-    expect(Object.keys(t).sort()).toEqual(["eta_at", "from_city", "history", "parcel_count", "parcel_outcomes", "status", "to_city"]);
-    expect(t).toMatchObject({ status: "received", from_city: "Tunis", to_city: null, eta_at: null });
+    expect(Object.keys(t).sort()).toEqual([
+      "eta_at",
+      "from_city",
+      "history",
+      "parcel_count",
+      "parcel_outcomes",
+      "status",
+      "to_city",
+    ]);
+    expect(t).toMatchObject({
+      status: "received",
+      from_city: "Tunis",
+      to_city: null,
+      eta_at: null,
+    });
     const text = JSON.stringify(t);
-    for (const secret of ["Rue Test A", "Destinataire", "+216", "48500", "POINT"]) expect(text).not.toContain(secret);
-    const none = await app().withActor(nobody, (tx) => tx.execute(sql`select core.tracking('FG-ZZZZ-9999', 'fr') as t`));
+    for (const secret of ["Rue Test A", "Destinataire", "+216", "48500", "POINT"])
+      expect(text).not.toContain(secret);
+    const none = await app().withActor(nobody, (tx) =>
+      tx.execute(sql`select core.tracking('FG-ZZZZ-9999', 'fr') as t`),
+    );
     expect((none.rows[0] as { t: unknown }).t).toBeNull();
   });
 
   it("R406: recipient_link finds a live link and returns nothing once it has expired", async () => {
-    await q(`insert into core.recipient_links (order_id, token_hash, locale, expires_at) values
-               ($1, 'live-hash', 'ar', now() + interval '1 hour'), ($1, 'dead-hash', 'fr', now() - interval '1 second')`, [orderB]);
+    await q(
+      `insert into core.recipient_links (order_id, token_hash, locale, expires_at) values
+               ($1, 'live-hash', 'ar', now() + interval '1 hour'), ($1, 'dead-hash', 'fr', now() - interval '1 second')`,
+      [orderB],
+    );
     const at = new Date();
     const live = await app().withActor(nobody, (tx) =>
       tx.execute(sql`select * from core.recipient_link('live-hash', ${at}::timestamptz)`),
@@ -326,21 +421,24 @@ describe("definer functions", () => {
     );
     await q("update core.orders set status = 'delivered' where id = $1", [order]);
     await q("update core.orders set ended_at = $2 where id = $1", [order, endedAt]);
-    await q(`insert into core.recipient_links (order_id, token_hash, expires_at) values ($1, $2, $3)`, [
-      order,
-      hash,
-      new Date("2027-01-01T00:00:00Z"),
-    ]);
+    await q(
+      `insert into core.recipient_links (order_id, token_hash, expires_at) values ($1, $2, $3)`,
+      [order, hash, new Date("2027-01-01T00:00:00Z")],
+    );
     return order;
   }
   const findLink = (hash: string, when: Date) =>
-    app().withActor(nobody, (tx) => tx.execute(sql`select * from core.recipient_link(${hash}, ${when}::timestamptz)`));
+    app().withActor(nobody, (tx) =>
+      tx.execute(sql`select * from core.recipient_link(${hash}, ${when}::timestamptz)`),
+    );
 
   it("R406: a delivered order with a live link returns no row once 24 h have passed", async () => {
     const delivered = new Date("2026-11-10T10:00:00Z");
     await deliveredOrder("FG-DLVR-0001", "delivered-hash", delivered);
     const at = (h: number) => new Date(delivered.getTime() + h * 3_600_000);
-    expect((await findLink("delivered-hash", at(23))).rows).toMatchObject([{ tracking_number: "FG-DLVR-0001" }]);
+    expect((await findLink("delivered-hash", at(23))).rows).toMatchObject([
+      { tracking_number: "FG-DLVR-0001" },
+    ]);
     expect((await findLink("delivered-hash", at(25))).rows).toEqual([]);
   });
 
@@ -353,20 +451,28 @@ describe("definer functions", () => {
     await app().withActor(staff("agent"), (tx) =>
       tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
     );
-    const row = (await q("select ended_at, updated_at from core.orders where id = $1", [order])).rows[0];
+    const row = (await q("select ended_at, updated_at from core.orders where id = $1", [order]))
+      .rows[0];
     expect(row.ended_at).toEqual(delivered);
     expect(row.updated_at.getTime()).toBeGreaterThan(delivered.getTime());
     expect((await findLink("edited-hash", later)).rows).toEqual([]);
     // Right after the edit's own clock the link is still closed: the 24 h count from ended_at, not updated_at.
-    expect((await findLink("edited-hash", new Date(row.updated_at.getTime() + 1000))).rows).toEqual([]);
+    expect((await findLink("edited-hash", new Date(row.updated_at.getTime() + 1000))).rows).toEqual(
+      [],
+    );
   });
 
   it("account_for_login (no longer callable by the app) takes exactly one identifier and returns phone_verified_at", async () => {
     const a = app();
-    await expectDbError(q("select * from core.account_for_login('+21620000051', 'c@example.test')"), /exactly one/);
+    await expectDbError(
+      q("select * from core.account_for_login('+21620000051', 'c@example.test')"),
+      /exactly one/,
+    );
     await expectDbError(q("select * from core.account_for_login(null, null)"), /exactly one/);
     await a.withActor(nobody, (tx) =>
-      tx.execute(sql`select * from core.create_account('individual', 'Client Test D', '+21620000051', null, 'h')`),
+      tx.execute(
+        sql`select * from core.create_account('individual', 'Client Test D', '+21620000051', null, 'h')`,
+      ),
     );
     const r = await q("select * from core.account_for_login('+21620000051', null)");
     expect(r.rows).toHaveLength(1);
@@ -376,11 +482,15 @@ describe("definer functions", () => {
   it("create_account needs a role and a phone number", async () => {
     const a = app();
     await expectDbError(
-      a.withActor(nobody, (tx) => tx.execute(sql`select * from core.create_account(null, 'Z', '+21620000041', null, 'h')`)),
+      a.withActor(nobody, (tx) =>
+        tx.execute(sql`select * from core.create_account(null, 'Z', '+21620000041', null, 'h')`),
+      ),
       /cannot sign up/,
     );
     await expectDbError(
-      a.withActor(nobody, (tx) => tx.execute(sql`select * from core.create_account('individual', 'Z', null, null, 'h')`)),
+      a.withActor(nobody, (tx) =>
+        tx.execute(sql`select * from core.create_account('individual', 'Z', null, null, 'h')`),
+      ),
       /phone number is required/,
     );
   });
@@ -396,17 +506,33 @@ describe("definer functions", () => {
     const login = await a.withActor(nobody, (tx) =>
       tx.execute(sql`select * from core.login_account(null, 'c@example.test')`),
     );
-    expect(login.rows).toMatchObject([{ id: row.new_account_id, role: "merchant", company_id: row.new_company_id, password_hash: "argon2-test" }]);
+    expect(login.rows).toMatchObject([
+      {
+        id: row.new_account_id,
+        role: "merchant",
+        company_id: row.new_company_id,
+        password_hash: "argon2-test",
+      },
+    ]);
     await expectDbError(
-      a.withActor(nobody, (tx) => tx.execute(sql`select * from core.create_account('admin', 'X', '+21620000032', null, 'h')`)),
+      a.withActor(nobody, (tx) =>
+        tx.execute(sql`select * from core.create_account('admin', 'X', '+21620000032', null, 'h')`),
+      ),
       /cannot sign up/,
     );
     await expectDbError(
-      a.withActor(nobody, (tx) => tx.execute(sql`select * from core.create_account('individual', 'Y', '+21620000031', null, 'h')`)),
+      a.withActor(nobody, (tx) =>
+        tx.execute(
+          sql`select * from core.create_account('individual', 'Y', '+21620000031', null, 'h')`,
+        ),
+      ),
       /unique|duplicate/,
     );
     // Nothing was left behind by the refused calls.
-    expect((await q("select count(*)::int as n from core.accounts where phone_e164 in ('+21620000032')")).rows[0].n).toBe(0);
+    expect(
+      (await q("select count(*)::int as n from core.accounts where phone_e164 in ('+21620000032')"))
+        .rows[0].n,
+    ).toBe(0);
   });
 });
 
@@ -414,7 +540,12 @@ describe("definer functions", () => {
 describe("RV-21: protected columns", () => {
   let n = 0;
   /** A fresh order and parcel, written as the superuser, so a test can change them without touching the others. */
-  const fresh = async (status = "received", company = ids.companyA, address = ids.addressA, recipient = recipientA) => {
+  const fresh = async (
+    status = "received",
+    company = ids.companyA,
+    address = ids.addressA,
+    recipient = recipientA,
+  ) => {
     n += 1;
     const order = randomUUID();
     const parcel = randomUUID();
@@ -432,8 +563,10 @@ describe("RV-21: protected columns", () => {
     );
     return { order, parcel, tracking };
   };
-  const orderRow = async (id: string) => (await q("select * from core.orders where id = $1", [id])).rows[0];
-  const parcelRow = async (id: string) => (await q("select * from core.parcels where id = $1", [id])).rows[0];
+  const orderRow = async (id: string) =>
+    (await q("select * from core.orders where id = $1", [id])).rows[0];
+  const parcelRow = async (id: string) =>
+    (await q("select * from core.parcels where id = $1", [id])).rows[0];
   const rowCount = (r: unknown) => (r as { rowCount: number | null }).rowCount;
   const app = () => open(db.url("fastgo_app"));
   const A = () => merchant(ids.userA, ids.companyA);
@@ -492,20 +625,23 @@ describe("RV-21: protected columns", () => {
       );
       expect(r.rows.map((c) => c.column_name).sort()).toEqual(columns.map(([c]) => c).sort());
     });
-    it.each(columns)("a merchant cannot update %s on their own order (%s, granted: %s)", async (column, value, granted) => {
-      const { order } = await fresh();
-      const before = await orderRow(order);
-      const update = app().withActor(A(), (tx) =>
-        tx.execute(sql.raw(`update core.orders set ${column} = ${value} where id = '${order}'`)),
-      );
-      if (granted) {
-        // The column is granted to the login but the policy is staff only: no error, no row.
-        expect(rowCount(await update)).toBe(0);
-      } else {
-        await expectDbError(update, /permission denied/);
-      }
-      expect(await orderRow(order)).toEqual(before);
-    });
+    it.each(columns)(
+      "a merchant cannot update %s on their own order (%s, granted: %s)",
+      async (column, value, granted) => {
+        const { order } = await fresh();
+        const before = await orderRow(order);
+        const update = app().withActor(A(), (tx) =>
+          tx.execute(sql.raw(`update core.orders set ${column} = ${value} where id = '${order}'`)),
+        );
+        if (granted) {
+          // The column is granted to the login but the policy is staff only: no error, no row.
+          expect(rowCount(await update)).toBe(0);
+        } else {
+          await expectDbError(update, /permission denied/);
+        }
+        expect(await orderRow(order)).toEqual(before);
+      },
+    );
     it("an agent cannot re-point an order to another company's recipient or address", async () => {
       const { order } = await fresh();
       const before = await orderRow(order);
@@ -517,7 +653,9 @@ describe("RV-21: protected columns", () => {
       );
       await expectDbError(
         app().withActor(staff("agent"), (tx) =>
-          tx.execute(sql`update core.orders set pickup_address_id = ${ids.addressB} where id = ${order}`),
+          tx.execute(
+            sql`update core.orders set pickup_address_id = ${ids.addressB} where id = ${order}`,
+          ),
         ),
         /foreign key/,
       );
@@ -526,12 +664,16 @@ describe("RV-21: protected columns", () => {
     it("GH-22 RV-21: not even an agent updates the status through the app login any more (the definers move it)", async () => {
       const { order } = await fresh();
       await expectDbError(
-        app().withActor(staff("agent"), (tx) => tx.execute(sql`update core.orders set status = 'confirmed' where id = ${order}`)),
+        app().withActor(staff("agent"), (tx) =>
+          tx.execute(sql`update core.orders set status = 'confirmed' where id = ${order}`),
+        ),
         /permission denied/,
       );
       expect((await orderRow(order)).status).toBe("received");
       // CONTROL: the two keys an agent may correct are still granted
-      const r = await app().withActor(staff("agent"), (tx) => tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`));
+      const r = await app().withActor(staff("agent"), (tx) =>
+        tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
+      );
       expect(rowCount(r)).toBe(1);
     });
     it("tracking number, owner and creator never change, whoever writes", async () => {
@@ -541,7 +683,10 @@ describe("RV-21: protected columns", () => {
         `owner_company_id = '${ids.companyB}'`,
         `created_by = '${staffId}'`,
       ]) {
-        await expect(q(`update core.orders set ${set} where id = $1`, [order]), set).rejects.toThrow(/never change/);
+        await expect(
+          q(`update core.orders set ${set} where id = $1`, [order]),
+          set,
+        ).rejects.toThrow(/never change/);
       }
     });
     it("a merchant inserts an order with themselves as creator, and nobody else", async () => {
@@ -554,7 +699,13 @@ describe("RV-21: protected columns", () => {
         );
       await expectDbError(insert("FG-INSR-0002", ids.userB), /row-level security/);
       expect(rowCount(await insert("FG-INSR-0003", ids.userA))).toBe(1);
-      expect((await q("select count(*)::int as n from core.orders where tracking_number = 'FG-INSR-0002'")).rows[0].n).toBe(0);
+      expect(
+        (
+          await q(
+            "select count(*)::int as n from core.orders where tracking_number = 'FG-INSR-0002'",
+          )
+        ).rows[0].n,
+      ).toBe(0);
     });
     // RV-21 round 2: INSERT is granted by column too, so a merchant cannot backdate an order or pick its status.
     it.each([
@@ -564,7 +715,9 @@ describe("RV-21: protected columns", () => {
       ["updated_at", "now() - interval '30 days'"],
       ["ended_at", "now()"],
     ])("a merchant cannot set %s when creating an order (%s)", async (column, value) => {
-      const tracking = `FG-INS${column.length}-${String(n++).padStart(4, "0")}`.toUpperCase().slice(0, 12);
+      const tracking = `FG-INS${column.length}-${String(n++).padStart(4, "0")}`
+        .toUpperCase()
+        .slice(0, 12);
       await expectDbError(
         app().withActor(A(), (tx) =>
           tx.execute(
@@ -576,7 +729,13 @@ describe("RV-21: protected columns", () => {
         ),
         /permission denied/,
       );
-      expect((await q("select count(*)::int as n from core.orders where tracking_number = $1", [tracking])).rows[0].n).toBe(0);
+      expect(
+        (
+          await q("select count(*)::int as n from core.orders where tracking_number = $1", [
+            tracking,
+          ])
+        ).rows[0].n,
+      ).toBe(0);
     });
     it("CONTROL: the granted columns insert, the others take their default (a fresh status and clock)", async () => {
       const r = await app().withActor(A(), (tx) =>
@@ -618,7 +777,9 @@ describe("RV-21: protected columns", () => {
       await q("analyze core.orders");
       const plan = await app().withActor(merchant(ids.userB, ids.companyB), async (tx) => {
         await tx.execute(sql`set local enable_seqscan = off`);
-        const r = await tx.execute(sql`explain select id from core.orders where owner_company_id = ${ids.companyB} order by created_at desc limit 10`);
+        const r = await tx.execute(
+          sql`explain select id from core.orders where owner_company_id = ${ids.companyB} order by created_at desc limit 10`,
+        );
         return (r.rows as Array<Record<string, string>>).map((x) => x["QUERY PLAN"]).join("\n");
       });
       expect(plan).toMatch(/orders_owner_company/);
@@ -643,31 +804,43 @@ describe("RV-21: protected columns", () => {
       ["position", "9", false], // GH-22: set once, at creation
     ];
     it("lists every column of the table", async () => {
-      const r = await q("select column_name from information_schema.columns where table_schema = 'core' and table_name = 'parcels'");
+      const r = await q(
+        "select column_name from information_schema.columns where table_schema = 'core' and table_name = 'parcels'",
+      );
       expect(r.rows.map((c) => c.column_name).sort()).toEqual(columns.map(([c]) => c).sort());
     });
-    it.each(columns)("a merchant cannot update %s on a parcel of their order (granted to the login: %s)", async (column, value, granted) => {
-      const { parcel } = await fresh();
-      const before = await parcelRow(parcel);
-      const update = app().withActor(A(), (tx) =>
-        tx.execute(sql.raw(`update core.parcels set ${column} = ${value} where id = '${parcel}'`)),
-      );
-      if (granted) expect(rowCount(await update)).toBe(0);
-      else await expectDbError(update, /permission denied/);
-      expect(await parcelRow(parcel)).toEqual(before);
-    });
+    it.each(columns)(
+      "a merchant cannot update %s on a parcel of their order (granted to the login: %s)",
+      async (column, value, granted) => {
+        const { parcel } = await fresh();
+        const before = await parcelRow(parcel);
+        const update = app().withActor(A(), (tx) =>
+          tx.execute(
+            sql.raw(`update core.parcels set ${column} = ${value} where id = '${parcel}'`),
+          ),
+        );
+        if (granted) expect(rowCount(await update)).toBe(0);
+        else await expectDbError(update, /permission denied/);
+        expect(await parcelRow(parcel)).toEqual(before);
+      },
+    );
     it("a merchant adds a parcel while the order is received, never after, and never sets the status", async () => {
       const open1 = await fresh("received");
       const done = await fresh("delivered");
       const insert = (order: string, extra = "") =>
         app().withActor(A(), (tx) =>
-          tx.execute(sql.raw(`insert into core.parcels (order_id, size, weight_declared_g, proof_level${extra ? ", status" : ""})
-                              values ('${order}', 'small', 500, 'codeOrPhotoWithPosition'${extra ? `, ${extra}` : ""})`)),
+          tx.execute(
+            sql.raw(`insert into core.parcels (order_id, size, weight_declared_g, proof_level${extra ? ", status" : ""})
+                              values ('${order}', 'small', 500, 'codeOrPhotoWithPosition'${extra ? `, ${extra}` : ""})`),
+          ),
         );
       expect(rowCount(await insert(open1.order))).toBe(1);
       await expectDbError(insert(done.order), /row-level security/);
       await expectDbError(insert(open1.order, "'delivered'"), /permission denied/);
-      expect((await q("select count(*)::int as n from core.parcels where order_id = $1", [done.order])).rows[0].n).toBe(1);
+      expect(
+        (await q("select count(*)::int as n from core.parcels where order_id = $1", [done.order]))
+          .rows[0].n,
+      ).toBe(1);
     });
     it("GH-96 RV-21: only the owner or staff who move orders add a parcel to a received order", async () => {
       const insert = (actor: Actor, order: string) =>
@@ -676,14 +849,18 @@ describe("RV-21: protected columns", () => {
                          values (${order}, 'small', 500, 'codeOrPhotoWithPosition')`),
         );
       const count = async (order: string) =>
-        (await q("select count(*)::int as n from core.parcels where order_id = $1", [order])).rows[0].n;
+        (await q("select count(*)::int as n from core.parcels where order_id = $1", [order]))
+          .rows[0].n;
       // Customer service reads every order but does not move them: refused.
       const cs = await fresh("received");
       await expectDbError(insert(staff("customer_service"), cs.order), /row-level security/);
       expect(await count(cs.order)).toBe(1);
       // Another merchant: refused (the order is not even visible to them).
       const other = await fresh("received");
-      await expectDbError(insert(merchant(ids.userB, ids.companyB), other.order), /row-level security/);
+      await expectDbError(
+        insert(merchant(ids.userB, ids.companyB), other.order),
+        /row-level security/,
+      );
       expect(await count(other.order)).toBe(1);
       // CONTROL: the owner and operations are allowed.
       const own = await fresh("received");
@@ -696,14 +873,16 @@ describe("RV-21: protected columns", () => {
       const before = await parcelRow(parcel);
       for (const set of ["cod_millimes = 5", "declared_value_millimes = 5"]) {
         await expectDbError(
-          app().withActor(staff("agent"), (tx) => tx.execute(sql.raw(`update core.parcels set ${set} where id = '${parcel}'`))),
+          app().withActor(staff("agent"), (tx) =>
+            tx.execute(sql.raw(`update core.parcels set ${set} where id = '${parcel}'`)),
+          ),
           /frozen/,
         );
       }
       const other = await fresh("received");
-      await expect(q("update core.parcels set order_id = $1 where id = $2", [other.order, parcel])).rejects.toThrow(
-        /stays on its order/,
-      );
+      await expect(
+        q("update core.parcels set order_id = $1 where id = $2", [other.order, parcel]),
+      ).rejects.toThrow(/stays on its order/);
       expect(await parcelRow(parcel)).toEqual(before);
       // CONTROL: before confirmation the same change is allowed.
       const open1 = await fresh("received");
@@ -727,7 +906,9 @@ describe("RV-21: protected columns", () => {
         for (const actor of [A(), staff("admin")]) {
           await expectDbError(
             app().withActor(actor, (tx) =>
-              tx.execute(sql.raw(`select ${column} from core.status_events where order_id = '${order}'`)),
+              tx.execute(
+                sql.raw(`select ${column} from core.status_events where order_id = '${order}'`),
+              ),
             ),
             /permission denied/,
           );
@@ -735,7 +916,9 @@ describe("RV-21: protected columns", () => {
       }
       // CONTROL: status and time stay readable by the owner.
       const ok = await app().withActor(A(), (tx) =>
-        tx.execute(sql`select to_status, occurred_at from core.status_events where order_id = ${order}`),
+        tx.execute(
+          sql`select to_status, occurred_at from core.status_events where order_id = ${order}`,
+        ),
       );
       expect((ok.rows as { to_status: string }[]).map((r) => r.to_status)).toContain("confirmed");
     });
@@ -748,7 +931,10 @@ describe("RV-21: protected columns", () => {
         ),
         /row-level security/,
       );
-      expect((await q("select count(*)::int as n from core.status_events where order_id = $1", [order])).rows[0].n).toBe(0);
+      expect(
+        (await q("select count(*)::int as n from core.status_events where order_id = $1", [order]))
+          .rows[0].n,
+      ).toBe(0);
       const t = await app().withActor({ userId: "", accountId: "", role: "individual" }, (tx) =>
         tx.execute(sql`select core.tracking(${tracking}, 'fr') as t`),
       );
@@ -758,14 +944,21 @@ describe("RV-21: protected columns", () => {
 
   describe("companies", () => {
     it("a merchant cannot change the status or the tax number of their company", async () => {
-      const before = (await q("select status, tax_number from core.companies where id = $1", [ids.companyA])).rows[0];
+      const before = (
+        await q("select status, tax_number from core.companies where id = $1", [ids.companyA])
+      ).rows[0];
       for (const set of ["status = 'suspended'", "tax_number = '1234567/A/M/000'"]) {
         await expectDbError(
-          app().withActor(A(), (tx) => tx.execute(sql.raw(`update core.companies set ${set} where id = '${ids.companyA}'`))),
+          app().withActor(A(), (tx) =>
+            tx.execute(sql.raw(`update core.companies set ${set} where id = '${ids.companyA}'`)),
+          ),
           /staff only/,
         );
       }
-      expect((await q("select status, tax_number from core.companies where id = $1", [ids.companyA])).rows[0]).toEqual(before);
+      expect(
+        (await q("select status, tax_number from core.companies where id = $1", [ids.companyA]))
+          .rows[0],
+      ).toEqual(before);
     });
   });
 
@@ -789,10 +982,19 @@ describe("RV-21: protected columns", () => {
         ),
         /row-level security/,
       );
-      expect((await q("select count(*)::int as n from core.delivery_codes where parcel_id = $1", [cs.parcel])).rows[0].n).toBe(0);
+      expect(
+        (
+          await q("select count(*)::int as n from core.delivery_codes where parcel_id = $1", [
+            cs.parcel,
+          ])
+        ).rows[0].n,
+      ).toBe(0);
       // The Drizzle column set leaves the hash out; a plain select of the table does not work as the app.
       const ok = await app().withActor(staff("agent"), (tx) =>
-        tx.select(tables.deliveryCodeColumns).from(tables.deliveryCodes).where(sql`parcel_id = ${open1.parcel}`),
+        tx
+          .select(tables.deliveryCodeColumns)
+          .from(tables.deliveryCodes)
+          .where(sql`parcel_id = ${open1.parcel}`),
       );
       expect(ok).toHaveLength(1);
       expect(ok[0]).not.toHaveProperty("codeHash");
@@ -806,12 +1008,19 @@ describe("RV-21: protected columns", () => {
   describe("hash-free column sets", () => {
     it("accountColumns and recipientLinkColumns select as the app, the full table does not", async () => {
       const admin = staff("admin");
-      const accounts = await app().withActor(admin, (tx) => tx.select(tables.accountColumns).from(tables.accounts));
+      const accounts = await app().withActor(admin, (tx) =>
+        tx.select(tables.accountColumns).from(tables.accounts),
+      );
       expect(accounts.length).toBeGreaterThan(0);
       for (const a of accounts) expect(a).not.toHaveProperty("passwordHash");
-      const links = await app().withActor(admin, (tx) => tx.select(tables.recipientLinkColumns).from(tables.recipientLinks));
+      const links = await app().withActor(admin, (tx) =>
+        tx.select(tables.recipientLinkColumns).from(tables.recipientLinks),
+      );
       for (const l of links) expect(l).not.toHaveProperty("tokenHash");
-      await expectDbError(app().withActor(admin, (tx) => tx.select().from(tables.accounts)), /permission denied/);
+      await expectDbError(
+        app().withActor(admin, (tx) => tx.select().from(tables.accounts)),
+        /permission denied/,
+      );
     });
   });
 });

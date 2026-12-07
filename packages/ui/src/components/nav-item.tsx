@@ -14,7 +14,8 @@ type NavItemOwnProps = {
   children: ReactNode;
 };
 
-export type NavItemProps = NavItemOwnProps & Omit<ComponentPropsWithoutRef<"a">, keyof NavItemOwnProps>;
+export type NavItemProps = NavItemOwnProps &
+  Omit<ComponentPropsWithoutRef<"a">, keyof NavItemOwnProps>;
 
 /** One entry of the back-office sidebar: a list item holding a link (fg.css .ad-s a). The current page is read from ARIA. */
 export function NavItem({ as, icon, count, current, className, children, ...rest }: NavItemProps) {

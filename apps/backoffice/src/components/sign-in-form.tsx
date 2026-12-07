@@ -14,7 +14,12 @@ import { outcomeOf } from "@/lib/sign-in";
 import { isBackofficeRole } from "@fastgo/domain";
 import { useSession } from "./session";
 
-type Notice = { kind: "invalid" } | { kind: "unavailable" } | { kind: "refused" } | { kind: "wait"; until: number } | null;
+type Notice =
+  | { kind: "invalid" }
+  | { kind: "unavailable" }
+  | { kind: "refused" }
+  | { kind: "wait"; until: number }
+  | null;
 
 /**
  * A00. E-mail or phone, password, and the 6 digits of the authenticator app. One neutral message for every refusal (the API gives the same
@@ -27,23 +32,28 @@ export function SignInForm() {
   const params = useSearchParams();
   const next = params.get("next");
   const { client, state, setMe, signOut } = useSession();
-  const [notice, setNotice] = useState<Notice>(params.get("refused") === "1" ? { kind: "refused" } : null);
+  const [notice, setNotice] = useState<Notice>(
+    params.get("refused") === "1" ? { kind: "refused" } : null,
+  );
   const [now, setNow] = useState(() => Date.now());
   const alertRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const codeInput = useRef<HTMLInputElement>(null);
-  const { register, handleSubmit, control, setValue, setError, formState } = useForm<StaffSignInValues>({
-    resolver: zodResolver(staffSignInSchema),
-    defaultValues: { identifier: "", password: "", code: "" },
-  });
+  const { register, handleSubmit, control, setValue, setError, formState } =
+    useForm<StaffSignInValues>({
+      resolver: zodResolver(staffSignInSchema),
+      defaultValues: { identifier: "", password: "", code: "" },
+    });
   const { errors, isSubmitting } = formState;
-  const message = (code: string | undefined) => (code ? t(`errors.${code as FormErrorCode}`) : undefined);
+  const message = (code: string | undefined) =>
+    code ? t(`errors.${code as FormErrorCode}`) : undefined;
 
   // Already signed in as staff: with a back-office role, no form, the landing page; with none (null, hr, unknown), the no-role page.
   useEffect(() => {
     if (state.phase !== "ready" || !state.me) return;
     const decision = guardDecision(state.me, { kind: "landing" });
-    if (decision.action === "landing" && isBackofficeRole(state.me.role)) router.replace(afterSignInPath(state.me.role, next));
+    if (decision.action === "landing" && isBackofficeRole(state.me.role))
+      router.replace(afterSignInPath(state.me.role, next));
     else if (decision.action === "noRole") router.replace("/sans-role");
   }, [state, router, next]);
 
@@ -71,14 +81,19 @@ export function SignInForm() {
           return;
         }
         setMe(outcome.me);
-        if (decision.action === "landing" && isBackofficeRole(outcome.me.role)) router.replace(afterSignInPath(outcome.me.role, next));
+        if (decision.action === "landing" && isBackofficeRole(outcome.me.role))
+          router.replace(afterSignInPath(outcome.me.role, next));
         else router.replace("/sans-role");
         return;
       }
       // A code is single use: whatever the refusal, the next try needs a new one.
       setValue("code", "");
       if (outcome.kind === "fields") {
-        const codes = { identifier: "identifierRequired", password: "passwordRequired", code: "codeInvalid" } as const;
+        const codes = {
+          identifier: "identifierRequired",
+          password: "passwordRequired",
+          code: "codeInvalid",
+        } as const;
         for (const field of outcome.fields) setError(field, { message: codes[field] });
       } else if (outcome.kind === "wait") {
         setNow(Date.now());
@@ -89,7 +104,8 @@ export function SignInForm() {
     }
   }
 
-  const remaining = notice?.kind === "wait" ? Math.max(0, Math.ceil((notice.until - now) / 1000)) : 0;
+  const remaining =
+    notice?.kind === "wait" ? Math.max(0, Math.ceil((notice.until - now) / 1000)) : 0;
   const showWait = notice?.kind === "wait" && remaining > 0;
 
   return (
@@ -126,7 +142,13 @@ export function SignInForm() {
         ) : null}
       </div>
       <Field label={t("identifier")} error={message(errors.identifier?.message)}>
-        <Input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} {...register("identifier")} />
+        <Input
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          {...register("identifier")}
+        />
       </Field>
       <Field label={t("password")} error={message(errors.password?.message)}>
         <Input type="password" autoComplete="current-password" {...register("password")} />
@@ -136,7 +158,15 @@ export function SignInForm() {
         name="code"
         render={({ field }) => (
           <Field label={t("code")} hint={t("codeHint")} error={message(errors.code?.message)}>
-            <CodeInput ref={codeInput} length={6} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} name={field.name} invalid={Boolean(errors.code)} />
+            <CodeInput
+              ref={codeInput}
+              length={6}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              name={field.name}
+              invalid={Boolean(errors.code)}
+            />
           </Field>
         )}
       />

@@ -6,7 +6,13 @@ import { Db, tables } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { idempotencyContract } from "../idempotency.contract.ts";
-import { expectDbError, seedMerchants, startPgBouncer, startTestDb, type TestDb } from "./harness.ts";
+import {
+  expectDbError,
+  seedMerchants,
+  startPgBouncer,
+  startTestDb,
+  type TestDb,
+} from "./harness.ts";
 
 let db: TestDb;
 let ids: Awaited<ReturnType<typeof seedMerchants>>;
@@ -18,7 +24,11 @@ const open = (url: string, max = 4) => {
   opened.push(d);
   return d;
 };
-const merchant = (user: string, company: string): Actor => ({ userId: user, accountId: company, role: "merchant" });
+const merchant = (user: string, company: string): Actor => ({
+  userId: user,
+  accountId: company,
+  role: "merchant",
+});
 
 beforeAll(async () => {
   db = await startTestDb();
@@ -54,17 +64,33 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
     await make("rv_in_staff_auth", "", "grant fastgo_staff_auth to rv_in_staff_auth");
     await make("rv_in_order_writer", "", "grant fastgo_order_writer to rv_in_order_writer");
     try {
-      const url = (user: string) => db.url("fastgo_app").replace(/\/\/[^:]+:[^@]+@/, `//${user}:pw@`);
+      const url = (user: string) =>
+        db.url("fastgo_app").replace(/\/\/[^:]+:[^@]+@/, `//${user}:pw@`);
       await expect(open(url("rv_createrole")).assertSafeRole()).rejects.toThrow(/CREATEROLE/);
-      await expect(open(url("rv_in_migrator")).assertSafeRole()).rejects.toThrow(/member of fastgo_migrator/);
-      await expect(open(url("rv_in_reader")).assertSafeRole()).rejects.toThrow(/member of fastgo_migrator, fastgo_public_reader/);
-      await expect(open(url("rv_in_staff_auth")).assertSafeRole()).rejects.toThrow(/fastgo_staff_auth/);
-      await expect(open(url("rv_in_order_writer")).assertSafeRole()).rejects.toThrow(/fastgo_order_writer/);
+      await expect(open(url("rv_in_migrator")).assertSafeRole()).rejects.toThrow(
+        /member of fastgo_migrator/,
+      );
+      await expect(open(url("rv_in_reader")).assertSafeRole()).rejects.toThrow(
+        /member of fastgo_migrator, fastgo_public_reader/,
+      );
+      await expect(open(url("rv_in_staff_auth")).assertSafeRole()).rejects.toThrow(
+        /fastgo_staff_auth/,
+      );
+      await expect(open(url("rv_in_order_writer")).assertSafeRole()).rejects.toThrow(
+        /fastgo_order_writer/,
+      );
       // CONTROL: the same helper builds a url the check accepts for a clean login.
       await db.superClient.query("create role rv_clean login password 'pw'");
       await expect(open(url("rv_clean")).assertSafeRole()).resolves.toBeUndefined();
     } finally {
-      for (const r of ["rv_createrole", "rv_in_migrator", "rv_in_reader", "rv_in_staff_auth", "rv_in_order_writer", "rv_clean"]) {
+      for (const r of [
+        "rv_createrole",
+        "rv_in_migrator",
+        "rv_in_reader",
+        "rv_in_staff_auth",
+        "rv_in_order_writer",
+        "rv_clean",
+      ]) {
         await db.superClient.query(`drop role if exists ${r}`);
       }
     }
@@ -79,7 +105,9 @@ describe("fail closed: no actor, no rows", () => {
       expect((await c.query("select * from core.addresses")).rowCount).toBe(0);
       expect((await c.query("select id from core.accounts")).rowCount).toBe(0);
       await expect(
-        c.query("insert into core.addresses (owner_company_id, line) values ($1, 'x')", [ids.companyA]),
+        c.query("insert into core.addresses (owner_company_id, line) values ($1, 'x')", [
+          ids.companyA,
+        ]),
       ).rejects.toThrow(/row-level security/);
     } finally {
       await c.end();
@@ -90,9 +118,10 @@ describe("fail closed: no actor, no rows", () => {
     await c.connect();
     try {
       await c.query("begin");
-      await c.query("select set_config('app.company_id', $1, true), set_config('app.role', 'merchant', true)", [
-        ids.companyA,
-      ]);
+      await c.query(
+        "select set_config('app.company_id', $1, true), set_config('app.role', 'merchant', true)",
+        [ids.companyA],
+      );
       expect((await c.query("select * from core.addresses")).rowCount).toBe(1);
       await c.query("commit");
       expect((await c.query("select * from core.addresses")).rowCount).toBe(0);
@@ -111,7 +140,9 @@ describe("owner rows (R104 style isolation)", () => {
     expect(mine.rows).toEqual([{ line: "Rue Test A" }]);
     await expectDbError(
       app.withActor(merchant(ids.userA, ids.companyA), (tx) =>
-        tx.execute(sql`insert into core.addresses (owner_company_id, line) values (${ids.companyB}, 'intrus')`),
+        tx.execute(
+          sql`insert into core.addresses (owner_company_id, line) values (${ids.companyB}, 'intrus')`,
+        ),
       ),
       /row-level security/,
     );
@@ -121,7 +152,9 @@ describe("owner rows (R104 style isolation)", () => {
     await ro.connect();
     try {
       expect((await ro.query("select id, full_name from core.accounts")).rowCount).toBe(2);
-      await expect(ro.query("select password_hash from core.accounts")).rejects.toThrow(/permission denied/);
+      await expect(ro.query("select password_hash from core.accounts")).rejects.toThrow(
+        /permission denied/,
+      );
     } finally {
       await ro.end();
     }
@@ -156,7 +189,11 @@ describe("T55: identity does not leak between merchants behind PgBouncer (transa
     try {
       const pidOne = (await one.query("select pg_backend_pid() as pid")).rows[0].pid;
       await one.query("select set_config('app.company_id', $1, false)", [ids.companyA]);
-      const seen = (await two.query("select pg_backend_pid() as pid, current_setting('app.company_id', true) as c")).rows[0];
+      const seen = (
+        await two.query(
+          "select pg_backend_pid() as pid, current_setting('app.company_id', true) as c",
+        )
+      ).rows[0];
       expect(seen.pid).toBe(pidOne);
       expect(seen.c).toBe(ids.companyA); // the leak: the other client inherits the identity
       // What the leak would cost: a person who set nothing reads the company's rows.
@@ -195,7 +232,11 @@ describe("R202: an expired key frees the idempotency scope of its order", () => 
       open(db.url("fastgo_worker")),
     );
     const scope = `${ids.companyA}|POST /v1/orders|purge-key`;
-    const address = (await db.superClient.query("select id from core.addresses where owner_company_id = $1", [ids.companyA])).rows[0].id;
+    const address = (
+      await db.superClient.query("select id from core.addresses where owner_company_id = $1", [
+        ids.companyA,
+      ])
+    ).rows[0].id;
     const recipient = (
       await db.superClient.query(
         "insert into core.recipients (owner_company_id, name, phone_e164) values ($1, 'Destinataire Purge', '+21620000061') returning id",
@@ -217,7 +258,9 @@ describe("R202: an expired key frees the idempotency scope of its order", () => 
     clock.now += 25 * 3_600_000;
     expect(await store.purgeExpired()).toBe(1);
     await order("FG-PRG1-0002");
-    const r = await db.superClient.query("select tracking_number, idempotency_scope from core.orders where tracking_number like 'FG-PRG1-%' order by 1");
+    const r = await db.superClient.query(
+      "select tracking_number, idempotency_scope from core.orders where tracking_number like 'FG-PRG1-%' order by 1",
+    );
     expect(r.rows).toEqual([
       { tracking_number: "FG-PRG1-0001", idempotency_scope: null },
       { tracking_number: "FG-PRG1-0002", idempotency_scope: scope },
@@ -228,7 +271,12 @@ describe("R202: an expired key frees the idempotency scope of its order", () => 
 idempotencyContract(
   "database store",
   (clock, lockMs) =>
-    new DbIdempotencyStore(open(db.url("fastgo_app")), () => clock.now, lockMs, open(db.url("fastgo_worker"))),
+    new DbIdempotencyStore(
+      open(db.url("fastgo_app")),
+      () => clock.now,
+      lockMs,
+      open(db.url("fastgo_worker")),
+    ),
   async () => {
     await db.superClient.query("truncate core.idempotency_keys");
   },

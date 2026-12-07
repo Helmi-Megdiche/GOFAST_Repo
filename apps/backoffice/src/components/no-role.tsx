@@ -15,9 +15,10 @@ export function NoRole() {
   const router = useRouter();
   const { state, reload, signOut, signOutFailed } = useSession();
   const leaveRefused = useCallback(
-    () => signOut().then((done) => {
-      if (done) router.replace({ pathname: "/connexion", query: { refused: "1" } });
-    }),
+    () =>
+      signOut().then((done) => {
+        if (done) router.replace({ pathname: "/connexion", query: { refused: "1" } });
+      }),
     [router, signOut],
   );
   const decision = state.phase === "ready" ? guardDecision(state.me, { kind: "landing" }) : null;
@@ -31,7 +32,8 @@ export function NoRole() {
   }, [action, landing, leaveRefused, router]);
 
   if (state.phase === "error") return <Unavailable onRetry={reload} />;
-  if (action === "refuse" && signOutFailed) return <Unavailable onRetry={() => void leaveRefused()} />;
+  if (action === "refuse" && signOutFailed)
+    return <Unavailable onRetry={() => void leaveRefused()} />;
   if (action !== "noRole") return <Busy />;
   return (
     <Card className="mx-auto flex w-full max-w-[480px] flex-col gap-4 p-6 sm:p-8">

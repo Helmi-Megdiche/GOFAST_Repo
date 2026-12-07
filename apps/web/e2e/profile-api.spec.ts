@@ -200,7 +200,7 @@ test("20-d: two quick notification toggles end with both saved, one PATCH at a t
   await expect(main(page).getByLabel("Offres GOFAST")).toBeChecked();
 });
 
-test("RV-18: the answer is lost, the server did save: the box stays checked", async ({ page }) => {
+test("RV-35: the answer is lost, the server did save: the box stays checked", async ({ page }) => {
   const api = await fakeApi(page, { "PATCH /v1/me": () => "abort" });
   await openProfile(page);
   // The write reached the server, only the answer was cut: GET /v1/me now says it is saved.

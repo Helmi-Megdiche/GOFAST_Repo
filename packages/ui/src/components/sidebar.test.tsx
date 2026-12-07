@@ -22,8 +22,10 @@ afterEach(() => {
   host = null;
   root = null;
 });
-const click = (el: Element | null) => act(() => el?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-const press = (key: string) => act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+const click = (el: Element | null) =>
+  act(() => el?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const press = (key: string) =>
+  act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
 
 describe("NavItem", () => {
   it("is a link in a list item, current only when told, with an optional count", () => {
@@ -43,7 +45,9 @@ describe("NavItem", () => {
     expect(links[0]?.getAttribute("href")).toBe("/a");
   });
   it("renders the component it is given (a router link), keeping the props", () => {
-    const Custom = ({ children, ...p }: { children?: ReactNode; "data-x"?: string }) => <a {...p}>{children}</a>;
+    const Custom = ({ children, ...p }: { children?: ReactNode; "data-x"?: string }) => (
+      <a {...p}>{children}</a>
+    );
     const el = mount(
       <ul>
         <NavItem as={Custom} data-x="1">
@@ -71,7 +75,13 @@ describe("NavGroup", () => {
 
 describe("Sidebar: a drawer below the desktop width", () => {
   const tree = (
-    <Sidebar label="Back-office" logo={<span>logo</span>} menuLabel="Menu" closeLabel="Close the menu" footer={<p>footer</p>}>
+    <Sidebar
+      label="Back-office"
+      logo={<span>logo</span>}
+      menuLabel="Menu"
+      closeLabel="Close the menu"
+      footer={<p>footer</p>}
+    >
       <NavGroup label="Ops">
         <NavItem href="/a" current>
           Orders
@@ -118,7 +128,13 @@ describe("Sidebar: a drawer below the desktop width", () => {
 
 describe("PageHeader", () => {
   it("has one h1 with the title, the subtitle and the actions", () => {
-    const el = mount(<PageHeader title="Orders" subtitle="Updated now" actions={<button type="button">Export</button>} />);
+    const el = mount(
+      <PageHeader
+        title="Orders"
+        subtitle="Updated now"
+        actions={<button type="button">Export</button>}
+      />,
+    );
     expect(el.querySelectorAll("h1")).toHaveLength(1);
     expect(el.querySelector("h1")?.textContent).toBe("Orders");
     expect(el.textContent).toContain("Updated now");

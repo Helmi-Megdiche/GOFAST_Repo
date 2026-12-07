@@ -226,7 +226,7 @@ function NotificationsCard({ port, session, profile, onChange, onSaved, onFailed
           return (await port.setNotifications(session, wanted)).status === "ok";
         } catch (e) {
           toSignIn(e);
-          // A lost answer is not a refusal: the server may have saved it (RV-18).
+          // A lost answer is not a refusal: the server may have saved it (RV-35).
           if (e instanceof NetworkError) return "unknown";
           throw e;
         }

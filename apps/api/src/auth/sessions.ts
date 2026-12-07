@@ -14,7 +14,13 @@ const STAFF_MS = PROVISIONAL.staffSessionHours * HOUR;
 /** A customer session dies this long after sign-in even if it is used every hour. */
 const CAP_MS = PROVISIONAL.customerSessionMaxDays * 24 * HOUR;
 
-type Stored = { accountId: string; createdAt: number; lastRefresh: number; fixed: boolean; validFrom: string };
+type Stored = {
+  accountId: string;
+  createdAt: number;
+  lastRefresh: number;
+  fixed: boolean;
+  validFrom: string;
+};
 export type Session = { accountId: string; fixed: boolean; validFrom: string };
 
 /**
@@ -35,7 +41,13 @@ export class SessionStore {
     const id = newSessionId();
     const ttl = staff ? STAFF_MS : CUSTOMER_MS;
     const key = sessionKeyOf(id);
-    const value: Stored = { accountId, createdAt: this.now(), lastRefresh: this.now(), fixed: staff, validFrom };
+    const value: Stored = {
+      accountId,
+      createdAt: this.now(),
+      lastRefresh: this.now(),
+      fixed: staff,
+      validFrom,
+    };
     await this.redis
       .multi()
       .set(key, JSON.stringify(value), "PX", ttl)
@@ -148,8 +160,7 @@ export class RedisSessions extends SessionResolver {
         ),
       )
     ).rows[0] as
-      | { role: Role; status: string; company_id: string | null; valid_from: string }
-      | undefined;
+      { role: Role; status: string; company_id: string | null; valid_from: string } | undefined;
     if (
       !row ||
       row.status !== "active" ||

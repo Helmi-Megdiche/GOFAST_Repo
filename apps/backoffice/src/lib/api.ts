@@ -4,7 +4,13 @@ import type { RawAnswer } from "./sign-in";
 import type { Me } from "./sign-in";
 
 /** Typed client on the contract. Same origin: the browser calls /v1/... on this host and Next forwards it to the API (no CORS). */
-export function createApiClient(options: { fetch?: (input: Request) => Promise<Response>; timeoutMs?: number; baseUrl?: string } = {}) {
+export function createApiClient(
+  options: {
+    fetch?: (input: Request) => Promise<Response>;
+    timeoutMs?: number;
+    baseUrl?: string;
+  } = {},
+) {
   const { timeoutMs = 10_000 } = options;
   const send = options.fetch ?? ((request: Request) => fetch(request));
   const guarded = async (input: Request): Promise<Response> => {
@@ -21,7 +27,10 @@ export function createApiClient(options: { fetch?: (input: Request) => Promise<R
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** POST /v1/staff/sessions. A cut or a timeout is `null` (the screen says the service does not answer). */
-export async function signInStaff(client: ApiClient, body: { identifier: string; password: string; code: string }): Promise<RawAnswer> {
+export async function signInStaff(
+  client: ApiClient,
+  body: { identifier: string; password: string; code: string },
+): Promise<RawAnswer> {
   try {
     const { data, error, response } = await client.POST("/v1/staff/sessions", { body });
     return { status: response.status, headers: response.headers, body: data ?? error };

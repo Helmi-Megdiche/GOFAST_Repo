@@ -20,12 +20,16 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const leaveRefused = useCallback(
-    () => signOut().then((done) => {
-      if (done) router.replace({ pathname: "/connexion", query: { refused: "1" } });
-    }),
+    () =>
+      signOut().then((done) => {
+        if (done) router.replace({ pathname: "/connexion", query: { refused: "1" } });
+      }),
     [router, signOut],
   );
-  const target = pathname === "/" ? ({ kind: "landing" } as const) : ({ kind: "slug", slug: pathname.replace(/^\//, "").split("/")[0] ?? "" } as const);
+  const target =
+    pathname === "/"
+      ? ({ kind: "landing" } as const)
+      : ({ kind: "slug", slug: pathname.replace(/^\//, "").split("/")[0] ?? "" } as const);
   const decision = state.phase === "ready" ? guardDecision(state.me, target) : null;
   const action = decision?.action;
   const landing = decision?.action === "landing" ? decision.slug : null;
@@ -35,7 +39,10 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   useEffect(() => {
     // After a sign-out on purpose the caller decides where to go: no ?next= of ours.
     if (action === "signIn") {
-      if (!leaving) router.replace(pathname === "/" ? "/connexion" : { pathname: "/connexion", query: { next: pathname } });
+      if (!leaving)
+        router.replace(
+          pathname === "/" ? "/connexion" : { pathname: "/connexion", query: { next: pathname } },
+        );
     } else if (action === "refuse") void leaveRefused();
     else if (action === "noRole") router.replace("/sans-role");
     else if (landing) router.replace(pathOf(landing));
@@ -48,14 +55,24 @@ export function RequireStaff({ children }: { children: ReactNode }) {
     </main>
   );
   if (state.phase === "error") return bare(<Unavailable onRetry={reload} />);
-  if (action === "refuse" && signOutFailed) return bare(<Unavailable onRetry={() => void leaveRefused()} />);
+  if (action === "refuse" && signOutFailed)
+    return bare(<Unavailable onRetry={() => void leaveRefused()} />);
   if (state.phase !== "ready" || !decision) return bare(<Busy />);
-  if (decision.action !== "allow" && decision.action !== "noAccess" && decision.action !== "notFound") return bare(<Busy />);
+  if (
+    decision.action !== "allow" &&
+    decision.action !== "noAccess" &&
+    decision.action !== "notFound"
+  )
+    return bare(<Busy />);
   const me = state.me;
   if (!me || !isBackofficeRole(me.role)) return bare(<Busy />);
   return (
     <AppShell role={me.role} name={me.name ?? ""}>
-      {decision.action === "noAccess" ? <NoAccess landing={pathOf(landingSlug(me.role))} /> : children}
+      {decision.action === "noAccess" ? (
+        <NoAccess landing={pathOf(landingSlug(me.role))} />
+      ) : (
+        children
+      )}
     </AppShell>
   );
 }

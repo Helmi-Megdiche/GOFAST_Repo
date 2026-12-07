@@ -78,7 +78,8 @@ export function slotDay(slot: Pick<Slot, "startUtc">, at: number): "today" | "to
   return offset === 0 ? "today" : offset === 1 ? "tomorrow" : "other";
 }
 
-const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * True when the string is a real instant the database can store: PostgreSQL has no year 0000 and refuses a day that does not exist
@@ -88,9 +89,26 @@ const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:
 export function isStorableTimestamp(value: string): boolean {
   const m = TIMESTAMP.exec(value);
   if (!m) return false;
-  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number];
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   const daysInMonth = new Date(Date.UTC(2000 + (year % 400), month, 0)).getUTCDate(); // same leap-year rule as the real year
-  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth || hour > 23 || minute > 59 || second > 59) return false;
+  if (
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  )
+    return false;
   return Number.isFinite(Date.parse(value));
 }
 
@@ -108,9 +126,16 @@ export function checkOrderSlots(
 ): SlotFieldError[] {
   const wrong: SlotFieldError[] = [];
   // false for a date that does not parse, or that the database cannot store
-  const endsAfterStart = (w: WindowIn) => isStorableTimestamp(w.start_at) && isStorableTimestamp(w.end_at) && Date.parse(w.end_at) > Date.parse(w.start_at);
+  const endsAfterStart = (w: WindowIn) =>
+    isStorableTimestamp(w.start_at) &&
+    isStorableTimestamp(w.end_at) &&
+    Date.parse(w.end_at) > Date.parse(w.start_at);
   const service = order.serviceSlot ?? null;
-  if (order.serviceCode === "scheduled" ? service === null || !endsAfterStart(service) : service !== null)
+  if (
+    order.serviceCode === "scheduled"
+      ? service === null || !endsAfterStart(service)
+      : service !== null
+  )
     wrong.push({ name: "service.slot", reason: "slotInvalid" });
   if (!endsAfterStart(order.pickupSlot) || !(Date.parse(order.pickupSlot.end_at) > at))
     wrong.push({ name: "sender.slot", reason: "slotInvalid" });

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { MORNING } from "./helpers";
-import { payAndAccept, start, textbox, toReview } from "./flow";
+import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 /**
  * GH-125: what the order flow asks about the account, on the api adapter (playwright.api.config.ts).
@@ -89,6 +89,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     meStatus: null as number | null,
     /** When set, GET /v1/me waits for it. */
     meGate: null as Promise<void> | null,
+    /** The account that POST /v1/sessions signs in. */
+    signsIn: me(),
     orders: [] as Reply[],
     /** When set, every read of the placed order answers it. A 401 also ends the session. */
     readStatus: null as number | null,
@@ -102,6 +104,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
   };
   if (account !== null) {
     await page.addInitScript((id) => {
+      // Once only: a later page load must not bring back a copy that a 401 removed (GH-143).
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
       localStorage.setItem(
         "fg.mock.session",
         JSON.stringify({
@@ -136,6 +141,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
         : state.me
           ? { status: 200, body: state.me }
           : { status: 401, body: { error: { code: "AUTH_REQUIRED" } } };
+    } else if (key === "POST /v1/sessions") {
+      state.me = state.signsIn;
+      reply = { status: 201, body: state.me };
     } else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients") {
       reply = state.me ? { status: 200, body: [] } : { status: 401 };
     } else if (key === "POST /v1/phone-checks") {
@@ -150,6 +158,7 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       reply = { status: 200, body: { phone_check_id: CHECK_IDS[checks++] } };
     } else if (key === "POST /v1/orders") {
       reply = state.orders.shift() ?? { status: 201, body: { tracking_number: NUMBER } };
+      if (reply.status === 401) state.me = null;
     } else if (
       key === "GET /v1/orders" ||
       key === `GET /v1/orders/${ORDER_ID}` ||
@@ -451,7 +460,7 @@ test("GH-137: 401 on the cancel of W16 goes to sign-in and keeps ?n=", async ({ 
   await expect(page).toHaveURL(SIGN_IN_BACK);
 });
 
-test("GH-137: a server error on W16 offers retry, not \"not found\"", async ({ page }) => {
+test('GH-137: a server error on W16 offers retry, not "not found"', async ({ page }) => {
   const api = await fakeApi(page);
   api.state.readStatus = 500;
   await place(page);
@@ -464,7 +473,7 @@ test("GH-137: a server error on W16 offers retry, not \"not found\"", async ({ p
   await expect(card(page).getByText(NUMBER)).toBeVisible();
 });
 
-test("GH-137: an order the account does not have: not found, without \"this device\"", async ({
+test('GH-137: an order the account does not have: not found, without "this device"', async ({
   page,
 }) => {
   const api = await fakeApi(page);
@@ -510,4 +519,197 @@ test("GH-137 M2: signed out without ?n= is not found, not a sign-in", async ({ p
   await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/commander\/confirmation$/);
   expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+// An expired session locks the draft to its account (GH-143, CMD-07).
+
+const storedDraft = (page: Page) => page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
+const draftKey = async (page: Page) =>
+  (JSON.parse((await storedDraft(page))!) as { idempotencyKey: string }).idempotencyKey;
+const RETRY = "Réessayer";
+const BACK_TO_REVIEW = /\/fr\/connexion\?next=%2Fcommander%2Fverification$/;
+
+/**
+ * W15 filled and signed in, then the cookie is gone: the reload's GET /v1/me answers 401 and the page
+ * leaves for sign-in.
+ */
+async function expireOnReview(page: Page, api: Api) {
+  await review(page);
+  api.state.me = null;
+  await page.reload();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toContain('"lock"');
+}
+
+/** The lock written without its "storage" event: what the page's own next write must still catch. */
+const lockSilently = (page: Page) =>
+  page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem("fg.order.draft.v1")!) as object;
+    const lock = { userId: "acc-customer", until: Date.now() + 30 * 60_000 };
+    localStorage.setItem("fg.order.draft.v1", JSON.stringify({ ...draft, lock }));
+  });
+
+/** A second tab on the same device, signed out on the server: its first /v1 read answers 401. */
+async function expireInOtherTab(page: Page) {
+  const other = await page.context().newPage();
+  await fakeApi(other, { account: null });
+  await other.clock.install({ time: MORNING });
+  await other.goto("/fr/compte");
+}
+
+/** The sign-in form, once React is attached (RV-10). */
+async function signIn(page: Page) {
+  await page.waitForFunction(() => {
+    const form = document.querySelector("main form");
+    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
+  });
+  await page.locator('main input[name="identifier"]').fill(PHONE);
+  await page.locator('main input[name="password"]').fill("fake-password-1");
+  await page.locator('main button[type="submit"]').last().click();
+}
+
+test("GH-143 CMD-07: the same account signs in again and W15 has the draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const key = await draftKey(page);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+  await expect(card(page).getByText("Amel B.")).toBeVisible();
+  expect(await draftKey(page)).toBe(key);
+  expect(await storedDraft(page)).not.toContain('"lock"');
+  await validate(page).click();
+  await created(page, api);
+});
+
+test("GH-143: another account signs in: the order form is empty", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  api.state.signsIn = me({ account_id: "acc-other", user_id: "acc-other" });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+});
+
+test("GH-143: opening the order form while locked shows nothing and destroys nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const locked = await storedDraft(page);
+  await page.goto("/fr/commander");
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).toBe(locked);
+  // "Annuler" on the empty form cancels nothing: the hidden draft stays.
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("button", { name: "Oui, tout effacer" }).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(await storedDraft(page)).toBe(locked);
+  // The same account comes back: the draft is as it was.
+  await page.goto("/fr/connexion?next=%2Fcommander%2Fverification");
+  await signIn(page);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+});
+
+test("GH-143: a guest who starts a new order replaces the locked draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  await page.goto("/fr/commander/expediteur");
+  await textbox(page, "Votre nom").fill("Sami T.");
+  await expect.poll(async () => (await storedDraft(page)) ?? "").toContain("Sami T.");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+  expect(await storedDraft(page)).not.toContain('"lock"');
+});
+
+test("GH-143: a change in a tab that still shows the locked draft goes to sign-in", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await review(page);
+  await lockSilently(page);
+  const locked = await storedDraft(page);
+  await page.getByRole("checkbox", { name: /CGV/ }).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toBe(locked);
+});
+
+test("GH-143: the automatic re-pricing of a locked W15 writes nothing and goes to sign-in", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await review(page);
+  await lockSilently(page);
+  const locked = await storedDraft(page);
+  await page.clock.fastForward("15:05");
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toBe(locked);
+});
+
+test("GH-143 RV-33: the W15 that gets the 401 stops showing the draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await review(page);
+  // Sign-in never loads (204), so the old page stays. Playwright cannot query a page that is
+  // navigating: the page reports its own text, once React has had time to render after the lock.
+  await page.route("**/fr/connexion**", (route) => route.fulfill({ status: 204 }));
+  await page.addInitScript(() => {
+    window.addEventListener("storage", () =>
+      setTimeout(
+        () => console.log(`after-lock:${document.querySelector("main")?.textContent}`),
+        500,
+      ),
+    );
+  });
+  let shown = "";
+  page.on("console", (message) => {
+    if (message.text().startsWith("after-lock:")) shown = message.text();
+  });
+  api.state.me = null;
+  await page.reload();
+  await expect.poll(() => shown).toContain("Vérifiez et validez");
+  expect(shown).not.toContain("Amel B.");
+  expect(shown).not.toContain("Yasmine K.");
+});
+
+test("GH-143 RV-33: a W15 open in another tab leaves too", async ({ page }) => {
+  await fakeApi(page);
+  await review(page);
+  await expireInOtherTab(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await expect(page.getByText("Amel B.")).toHaveCount(0);
+});
+
+test("GH-143 RV-33: a W17 showing the address leaves when the draft is locked", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await start(page);
+  await fillSender(page, PHONE, "Route de Sousse, km 40");
+  await expect(page).toHaveURL(/\/commander\/hors-zone$/);
+  await expect(card(page).getByText("Route de Sousse, km 40")).toBeVisible();
+  await expireInOtherTab(page);
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommander%2Fhors-zone$/);
+  await expect(page.getByText("Route de Sousse, km 40")).toHaveCount(0);
+});
+
+test("GH-143 R202: a 401 on the order after the code: sign in, same bytes sent again", async ({
+  page,
+}) => {
+  const phone = { phone: "+21655123456" };
+  const api = await fakeApi(page, { me: phone });
+  api.state.signsIn = me(phone);
+  api.state.orders.push({ status: 401, body: { error: { code: "AUTH_REQUIRED" } } });
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const sent = api.calls("POST /v1/orders").map((c) => c.body);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[0]?.phone_check_id).toBe(CHECK_IDS[0]);
 });

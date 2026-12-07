@@ -27,14 +27,29 @@ const q = (text: string, values: unknown[] = []) => db.superClient.query(text, v
 const owner = (): Actor => ({ userId: ids.userA, accountId: ids.companyA, role: "merchant" });
 const stranger = (): Actor => ({ userId: ids.userB, accountId: ids.companyB, role: "merchant" });
 const staffIds: Record<string, string> = {};
-const staff = (role: string): Actor => ({ userId: staffIds[role]!, accountId: staffIds[role]!, role: role as Actor["role"] });
+const staff = (role: string): Actor => ({
+  userId: staffIds[role]!,
+  accountId: staffIds[role]!,
+  role: role as Actor["role"],
+});
 type Arrival = { order_id: string; arrived_at: string | null };
 const arrivals = async (actor: Actor, orders: string[]): Promise<Arrival[]> =>
-  (await appDb.withActor(actor, (tx) => tx.execute(sql`select * from core.pickup_arrivals(${sql.raw(`array[${orders.map((o) => `'${o}'`).join(",")}]::uuid[]`)})`))).rows as Arrival[];
+  (
+    await appDb.withActor(actor, (tx) =>
+      tx.execute(
+        sql`select * from core.pickup_arrivals(${sql.raw(`array[${orders.map((o) => `'${o}'`).join(",")}]::uuid[]`)})`,
+      ),
+    )
+  ).rows as Arrival[];
 
 /** The list maximum of the contract: the cap of the function is that number, read here and never chosen. */
 const PAGE_MAX = (
-  parse(readFileSync(createRequire(import.meta.url).resolve("@fastgo/contract/openapi.bundled.yaml"), "utf8")) as {
+  parse(
+    readFileSync(
+      createRequire(import.meta.url).resolve("@fastgo/contract/openapi.bundled.yaml"),
+      "utf8",
+    ),
+  ) as {
     components: { parameters: { Limit: { schema: { maximum: number } } } };
   }
 ).components.parameters.Limit.schema.maximum;
@@ -44,16 +59,36 @@ async function newOrder(company = ids.companyA, status = "assigned"): Promise<st
   seq += 1;
   const id = randomUUID();
   const recipient = randomUUID();
-  await q(`insert into core.recipients (id, owner_company_id, name, phone_e164) values ($1, $2, 'D', '+21620000099')`, [recipient, company]);
+  await q(
+    `insert into core.recipients (id, owner_company_id, name, phone_e164) values ($1, $2, 'D', '+21620000099')`,
+    [recipient, company],
+  );
   const address = company === ids.companyA ? ids.addressA : ids.addressB;
   await q(
     `insert into core.orders (id, tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
      values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, $7)`,
-    [id, `FG-R${String(seq).padStart(3, "0")}-0000`, company, company === ids.companyA ? ids.userA : ids.userB, address, recipient, status],
+    [
+      id,
+      `FG-R${String(seq).padStart(3, "0")}-0000`,
+      company,
+      company === ids.companyA ? ids.userA : ids.userB,
+      address,
+      recipient,
+      status,
+    ],
   );
   return id;
 }
-const mission = async (order: string, o: { kind?: string; status?: string; arrivedAgo?: string | null; endReason?: string | null; offeredAgo?: string } = {}) =>
+const mission = async (
+  order: string,
+  o: {
+    kind?: string;
+    status?: string;
+    arrivedAgo?: string | null;
+    endReason?: string | null;
+    offeredAgo?: string;
+  } = {},
+) =>
   q(
     `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at)
      values ($1, $2, $3, ${o.arrivedAgo ? `now() - interval '${o.arrivedAgo}'` : "null"}, $4, now() - interval '${o.offeredAgo ?? "0 minutes"}')`,
@@ -64,9 +99,23 @@ beforeAll(async () => {
   db = await startTestDb();
   ids = await seedMerchants(db);
   appDb = app();
-  for (const role of ["agent", "operations", "logistics", "customer_service", "admin", "accountant", "management", "cashier", "driver"]) {
+  for (const role of [
+    "agent",
+    "operations",
+    "logistics",
+    "customer_service",
+    "admin",
+    "accountant",
+    "management",
+    "cashier",
+    "driver",
+  ]) {
     staffIds[role] = randomUUID();
-    await q("insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', $2, $3)", [staffIds[role], role, `Staff ${role}`]);
+    await q("insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', $2, $3)", [
+      staffIds[role],
+      role,
+      `Staff ${role}`,
+    ]);
   }
 }, 120_000);
 afterAll(async () => {
@@ -93,7 +142,11 @@ describe("GH-120a pickup_arrivals: what it returns", () => {
     const o = await newOrder();
     await mission(o, { status: "refused", arrivedAgo: "50 minutes", offeredAgo: "60 minutes" });
     await mission(o, { status: "expired", arrivedAgo: "40 minutes", offeredAgo: "55 minutes" });
-    await mission(o, { endReason: "driverRemoved", arrivedAgo: "30 minutes", offeredAgo: "50 minutes" });
+    await mission(o, {
+      endReason: "driverRemoved",
+      arrivedAgo: "30 minutes",
+      offeredAgo: "50 minutes",
+    });
     await mission(o, { kind: "delivery", arrivedAgo: "20 minutes", offeredAgo: "5 minutes" });
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).toBeNull(); // nothing counts: not arrived
     await mission(o, { arrivedAgo: "15 minutes", offeredAgo: "10 minutes" });
@@ -119,16 +172,22 @@ describe("GH-120a pickup_arrivals: what it returns", () => {
 });
 
 describe("GH-120a pickup_arrivals: who may read (RV-19, RV-20)", () => {
-  it.each(["agent", "operations", "logistics", "customer_service", "admin"])("staff role %s (staff_reads_orders) sees any arrival", async (role) => {
-    const o = await newOrder();
-    await mission(o, { arrivedAgo: "5 minutes" });
-    expect((await arrivals(staff(role), [o]))[0]!.arrived_at).not.toBeNull();
-  });
-  it.each(["accountant", "management", "cashier", "driver"])("staff role %s, who does not read orders, sees nothing", async (role) => {
-    const o = await newOrder();
-    await mission(o, { arrivedAgo: "5 minutes" });
-    expect(await arrivals(staff(role), [o])).toEqual([]);
-  });
+  it.each(["agent", "operations", "logistics", "customer_service", "admin"])(
+    "staff role %s (staff_reads_orders) sees any arrival",
+    async (role) => {
+      const o = await newOrder();
+      await mission(o, { arrivedAgo: "5 minutes" });
+      expect((await arrivals(staff(role), [o]))[0]!.arrived_at).not.toBeNull();
+    },
+  );
+  it.each(["accountant", "management", "cashier", "driver"])(
+    "staff role %s, who does not read orders, sees nothing",
+    async (role) => {
+      const o = await newOrder();
+      await mission(o, { arrivedAgo: "5 minutes" });
+      expect(await arrivals(staff(role), [o])).toEqual([]);
+    },
+  );
   it("RV-19: a session that CLAIMS a staff role while the stored account is not staff sees nothing of another's order", async () => {
     const o = await newOrder();
     await mission(o, { arrivedAgo: "5 minutes" });
@@ -139,12 +198,17 @@ describe("GH-120a pickup_arrivals: who may read (RV-19, RV-20)", () => {
   });
   it("RV-20: a closed account sees nothing, even the order of its company (and sees it before it is closed)", async () => {
     const member = randomUUID();
-    await q("insert into core.accounts (id, kind, role, full_name) values ($1, 'merchant', 'merchant', 'Membre')", [member]);
+    await q(
+      "insert into core.accounts (id, kind, role, full_name) values ($1, 'merchant', 'merchant', 'Membre')",
+      [member],
+    );
     const o = await newOrder();
     await mission(o, { arrivedAgo: "5 minutes" });
     const actor: Actor = { userId: member, accountId: ids.companyA, role: "merchant" };
     expect(await arrivals(actor, [o])).toHaveLength(1); // control: the same call answers while the account is active
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [member]);
+    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
+      member,
+    ]);
     expect(await arrivals(actor, [o])).toEqual([]);
   });
 });
@@ -171,23 +235,40 @@ describe("GH-120a pickup_arrivals: the stored role list is the one of core.staff
     for (const role of roles) {
       const id = randomUUID();
       const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
-      await q("insert into core.accounts (id, kind, role, full_name) values ($1, $2, $3, $4)", [id, kind, role, `Drift ${role}`]);
+      await q("insert into core.accounts (id, kind, role, full_name) values ($1, $2, $3, $4)", [
+        id,
+        kind,
+        role,
+        `Drift ${role}`,
+      ]);
       // an actor of ANOTHER owner (a stranger's company id), so only a staff role can see this order
       const actor: Actor = { userId: id, accountId: randomUUID(), role: role as Actor["role"] };
-      const staffReads = (await appDb.withActor(actor, (tx) => tx.execute(sql`select core.staff_reads_orders() as s`))).rows[0] as { s: boolean };
+      const staffReads = (
+        await appDb.withActor(actor, (tx) => tx.execute(sql`select core.staff_reads_orders() as s`))
+      ).rows[0] as { s: boolean };
       const definerShows = (await arrivals(actor, [order])).length > 0;
       seen[role] = staffReads.s;
-      expect(definerShows, `role ${role}: pickup_arrivals shows the order = ${staffReads.s}`).toBe(staffReads.s);
+      expect(definerShows, `role ${role}: pickup_arrivals shows the order = ${staffReads.s}`).toBe(
+        staffReads.s,
+      );
     }
     // the control: the comparison is not between two empty answers
-    expect(Object.values(seen).filter(Boolean).length, "roles that read orders").toBeGreaterThanOrEqual(5);
-    expect(Object.values(seen).filter((v) => !v).length, "roles that do not").toBeGreaterThanOrEqual(4);
+    expect(
+      Object.values(seen).filter(Boolean).length,
+      "roles that read orders",
+    ).toBeGreaterThanOrEqual(5);
+    expect(
+      Object.values(seen).filter((v) => !v).length,
+      "roles that do not",
+    ).toBeGreaterThanOrEqual(4);
   });
 });
 
 describe("GH-120a: the proof levels of the database, of the domain and of the contract are one list", () => {
   it("the CHECK of parcels.proof_level (0004, read from pg_constraint) equals PROOF_LEVELS of the domain", async () => {
-    expect([...(await checkValues("core.parcels", "proof_level"))].sort()).toEqual([...PROOF_LEVELS].sort());
+    expect([...(await checkValues("core.parcels", "proof_level"))].sort()).toEqual(
+      [...PROOF_LEVELS].sort(),
+    );
   });
 });
 
@@ -204,12 +285,24 @@ describe("GH-120a pickup_arrivals: the cap, the rights, the shape", () => {
               pg_get_userbyid(p.proowner) as owner, p.prosecdef as definer, p.proconfig::text as cfg
          from pg_proc p where p.pronamespace = 'core'::regnamespace and p.proname = 'pickup_arrivals'`,
     );
-    expect(r.rows).toEqual([{ app: true, worker: false, ro: false, pub: false, owner: "fastgo_order_writer", definer: true, cfg: expect.stringContaining("search_path=pg_catalog, core") }]);
+    expect(r.rows).toEqual([
+      {
+        app: true,
+        worker: false,
+        ro: false,
+        pub: false,
+        owner: "fastgo_order_writer",
+        definer: true,
+        cfg: expect.stringContaining("search_path=pg_catalog, core"),
+      },
+    ]);
     for (const login of ["fastgo_worker", "fastgo_readonly"] as const) {
       const client = new pg.Client({ connectionString: db.url(login) });
       await client.connect();
       try {
-        await expect(client.query("select * from core.pickup_arrivals(array[]::uuid[])")).rejects.toThrow(/permission denied/);
+        await expect(
+          client.query("select * from core.pickup_arrivals(array[]::uuid[])"),
+        ).rejects.toThrow(/permission denied/);
       } finally {
         await client.end();
       }
@@ -221,13 +314,23 @@ describe("GH-120a F1 (RV-28): an assigned order the definer does not answer for 
   it("a session claim of agent over a stored accountant: RLS shows the order, pickup_arrivals returns no row, and the read fails with a 500 instead of a free cancel", async () => {
     const o = await newOrder();
     await mission(o, { arrivedAgo: "10 minutes" }); // the driver is there: the true answer is withFee, so `free` would be a false fact
-    const liar: Actor = { userId: staffIds.accountant!, accountId: staffIds.accountant!, role: "agent" };
+    const liar: Actor = {
+      userId: staffIds.accountant!,
+      accountId: staffIds.accountant!,
+      role: "agent",
+    };
     const repo = new OrdersRepo(appDb);
-    const err = await repo.get(liar, o).then(() => null, (e: unknown) => e);
+    const err = await repo.get(liar, o).then(
+      () => null,
+      (e: unknown) => e,
+    );
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe("INTERNAL_ERROR");
     // the same read with an honest claim answers, so the failure above is the missing definer row and nothing else
-    const honest = await repo.get({ userId: staffIds.agent!, accountId: staffIds.agent!, role: "agent" }, o);
+    const honest = await repo.get(
+      { userId: staffIds.agent!, accountId: staffIds.agent!, role: "agent" },
+      o,
+    );
     expect(honest?.cancel_option.option).toBe("withFee");
   });
 });
@@ -238,10 +341,27 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
   it("lock_order and pickup_arrivals pick the same arrival, for refused, expired, ended, delivery, older, newer and tied offers", async () => {
     const t0 = (await q("select now() - interval '2 hours' as t")).rows[0].t as Date;
     const at = (minutes: number) => new Date(t0.getTime() + minutes * 60_000);
-    const add = (order: string, o: { kind?: string; status?: string; offered: number; arrived: number | null; endReason?: string | null }) =>
+    const add = (
+      order: string,
+      o: {
+        kind?: string;
+        status?: string;
+        offered: number;
+        arrived: number | null;
+        endReason?: string | null;
+      },
+    ) =>
       q(
         `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`,
-        [order, o.kind ?? "pickup", o.status ?? "accepted", o.arrived === null ? null : at(o.arrived), o.endReason ?? null, at(o.offered), at(o.offered)],
+        [
+          order,
+          o.kind ?? "pickup",
+          o.status ?? "accepted",
+          o.arrived === null ? null : at(o.arrived),
+          o.endReason ?? null,
+          at(o.offered),
+          at(o.offered),
+        ],
       );
     const everything = await newOrder();
     await add(everything, { status: "refused", offered: 1, arrived: 11 });
@@ -266,10 +386,19 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
     const noMission = await newOrder();
     const orders = [everything, newerWins, newerNotArrived, sameOffer, deliveryOnly, noMission];
 
-    const viaDefiner = Object.fromEntries((await arrivals(staff("agent"), orders)).map((r) => [r.order_id, r.arrived_at ? new Date(r.arrived_at).getTime() : null]));
+    const viaDefiner = Object.fromEntries(
+      (await arrivals(staff("agent"), orders)).map((r) => [
+        r.order_id,
+        r.arrived_at ? new Date(r.arrived_at).getTime() : null,
+      ]),
+    );
     const viaLock: Record<string, number | null> = {};
     for (const o of orders) {
-      const r = (await appDb.withActor(staff("agent"), (tx) => tx.execute(sql`select core.lock_order(${o}::uuid) as r`))).rows[0] as { r: { pickup_arrived_at: string | null } };
+      const r = (
+        await appDb.withActor(staff("agent"), (tx) =>
+          tx.execute(sql`select core.lock_order(${o}::uuid) as r`),
+        )
+      ).rows[0] as { r: { pickup_arrived_at: string | null } };
       viaLock[o] = r.r.pickup_arrived_at ? new Date(r.r.pickup_arrived_at).getTime() : null;
     }
     expect(viaDefiner).toEqual(viaLock);

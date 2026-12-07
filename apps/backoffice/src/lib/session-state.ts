@@ -14,7 +14,10 @@ export type SessionState =
  * What the browser remembers once DELETE /v1/sessions answered (`done` is `signOutStaff`'s answer). A sign-out that did not happen keeps the
  * state as it is and sets `failed`, so the screen says the service did not answer.
  */
-export function afterSignOut(state: SessionState, done: boolean): { state: SessionState; failed: boolean } {
+export function afterSignOut(
+  state: SessionState,
+  done: boolean,
+): { state: SessionState; failed: boolean } {
   if (!done) return { state, failed: true };
   return { state: { phase: "ready", me: null, leaving: true }, failed: false };
 }

@@ -188,11 +188,13 @@ Source: PR 0 round 1, the public tracking parcel line wrote `{t("parcel")} 1 :` 
 Where the control is not a native input (a file picker, a group), the required state is in the accessible name or in a described text taken from the catalog, and a test reads it from the accessibility tree.
 Source: PR #73, the six document groups showed only an aria-hidden star.
 
-**RV-17. A new spec file is checked against every Playwright config.**
+**RV-34. A new spec file is checked against every Playwright config.**
+(Numbered RV-17/RV-18 before #145.)
 Run each config's `--list` and confirm the file runs only where it should.
 Source: #20 PR 4a round 1, auth-api.spec.ts would have run in the mock shards.
 
-**RV-18. A "did it work?" check after a lost answer asks the server and matches the subject.**
+**RV-35. A "did it work?" check after a lost answer asks the server and matches the subject.**
+(Numbered RV-17/RV-18 before #145.)
 Never fall back to a local copy, and compare the id or phone the request was about. Same for every write: a double submit guard where a second call with a used proof turns success into failure.
 Source: #20 PR 4a round 1, Change A returned the stale copy; the reset form sent two requests.
 
@@ -211,3 +213,7 @@ Source: 125-w S1, a 410 made the customer pay one more SMS.
 **RV-32. A sentinel value from the data layer is tested on the screen, not only in the adapter.**
 When an adapter returns a marker in place of data (`CLOSED_ACCOUNT_NAME`, an empty value), every component that renders that field maps it, and one e2e or component test checks the visible text. A lookup by a natural key (`?tracking=`) checks that the returned row carries that key.
 Source: #137 round 1. W16 rendered `i18n:account.closedName` raw, and `idOf` took `items[0]` without comparing the tracking number.
+
+**RV-33. When data becomes hidden or locked, every screen already showing it reacts too, not only the next read.**
+Test the screen where the event happens (the step that got the 401, the open tab), and check the data is no longer visible there.
+Source: #143 round 1, a 401 locked the order draft in storage while W15 kept showing names and phones.

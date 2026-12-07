@@ -6,8 +6,31 @@ import type { Messages } from "@fastgo/i18n";
 // as the API answers 403 for the same rows. The server stays the authority (it checks the rights on every action). The sidebar is the
 // mockup's (docs/ui A01-Bord, admin chrome): 6 groups, 24 items. A26 (RH et gains) has no item: the HR role is L2.
 
-export type NavGroupKey = "pilotage" | "exploitation" | "relation" | "finance" | "gestion" | "administration";
-export type NavIcon = "home" | "star" | "check" | "nav" | "list" | "box" | "warn" | "gps" | "bldg" | "bike" | "msg" | "cash" | "rcpt" | "doc" | "ref" | "file" | "pin" | "truck" | "print" | "users" | "shield" | "edit";
+export type NavGroupKey =
+  "pilotage" | "exploitation" | "relation" | "finance" | "gestion" | "administration";
+export type NavIcon =
+  | "home"
+  | "star"
+  | "check"
+  | "nav"
+  | "list"
+  | "box"
+  | "warn"
+  | "gps"
+  | "bldg"
+  | "bike"
+  | "msg"
+  | "cash"
+  | "rcpt"
+  | "doc"
+  | "ref"
+  | "file"
+  | "pin"
+  | "truck"
+  | "print"
+  | "users"
+  | "shield"
+  | "edit";
 
 export type NavItem = {
   /** The mockup's screen id. */
@@ -35,9 +58,21 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { id: "A05", slug: "a-confirmer", label: "aConfirmer", icon: "check", rows: ["DR05"] },
       { id: "A06", slug: "dispatch", label: "dispatch", icon: "nav", rows: ["DR07"] },
-      { id: "A02", slug: "commandes", label: "commandes", icon: "list", rows: ["DR03", "DR04", "DR06"] },
+      {
+        id: "A02",
+        slug: "commandes",
+        label: "commandes",
+        icon: "list",
+        rows: ["DR03", "DR04", "DR06"],
+      },
       { id: "A08", slug: "colis", label: "colis", icon: "box", rows: ["DR09", "DR10", "DR11"] },
-      { id: "A09", slug: "incidents", label: "incidents", icon: "warn", rows: ["DR09", "DR10", "DR11"] },
+      {
+        id: "A09",
+        slug: "incidents",
+        label: "incidents",
+        icon: "warn",
+        rows: ["DR09", "DR10", "DR11"],
+      },
       { id: "A07", slug: "tournees", label: "tournees", icon: "gps", rows: ["DR07", "DR08"] },
     ],
   },
@@ -46,13 +81,25 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { id: "A10", slug: "clients", label: "clients", icon: "bldg", rows: ["DR12", "DR13"] },
       { id: "A12", slug: "livreurs", label: "livreurs", icon: "bike", rows: ["DR19", "DR20"] },
-      { id: "A15", slug: "reclamations", label: "reclamations", icon: "msg", rows: ["DR21", "DR22", "DR23", "DR24"] },
+      {
+        id: "A15",
+        slug: "reclamations",
+        label: "reclamations",
+        icon: "msg",
+        rows: ["DR21", "DR22", "DR23", "DR24"],
+      },
     ],
   },
   {
     key: "finance",
     items: [
-      { id: "A22", slug: "caisses", label: "caisses", icon: "cash", rows: ["DR27", "DR28", "DR29"] },
+      {
+        id: "A22",
+        slug: "caisses",
+        label: "caisses",
+        icon: "cash",
+        rows: ["DR27", "DR28", "DR29"],
+      },
       { id: "A19", slug: "factures", label: "factures", icon: "rcpt", rows: ["DR25"] },
       { id: "A21", slug: "reglements", label: "reglements", icon: "doc", rows: ["DR26"] },
       { id: "A23", slug: "reversements", label: "reversements", icon: "ref", rows: ["DR30"] },
@@ -62,7 +109,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: "gestion",
     items: [
-      { id: "A25", slug: "contrats", label: "contrats", icon: "file", rows: ["DR14", "DR15", "DR16", "DR17"] },
+      {
+        id: "A25",
+        slug: "contrats",
+        label: "contrats",
+        icon: "file",
+        rows: ["DR14", "DR15", "DR16", "DR17"],
+      },
       { id: "A17", slug: "zones", label: "zones", icon: "pin", rows: ["DR18"] },
       { id: "A27", slug: "flotte", label: "flotte", icon: "truck", rows: ["DR19"] },
       { id: "A28", slug: "documents", label: "documents", icon: "file", rows: ["DR31"] },
@@ -81,18 +134,23 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 
 export const NAV_ITEMS: readonly NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
-export const itemOfSlug = (slug: string): NavItem | undefined => NAV_ITEMS.find((i) => i.slug === slug);
+export const itemOfSlug = (slug: string): NavItem | undefined =>
+  NAV_ITEMS.find((i) => i.slug === slug);
 
 export const canOpen = (role: BackofficeRole, slug: string): boolean => {
   const item = itemOfSlug(slug);
   return item !== undefined && hasAccess(role, item.rows);
 };
 
-export const visibleItems = (role: BackofficeRole): NavItem[] => NAV_ITEMS.filter((i) => hasAccess(role, i.rows));
+export const visibleItems = (role: BackofficeRole): NavItem[] =>
+  NAV_ITEMS.filter((i) => hasAccess(role, i.rows));
 
 /** The sidebar of a role: the groups that keep at least one item, in the mockup's order. */
 export const groupsFor = (role: BackofficeRole): { key: NavGroupKey; items: NavItem[] }[] =>
-  NAV_GROUPS.map((g) => ({ key: g.key, items: g.items.filter((i) => hasAccess(role, i.rows)) })).filter((g) => g.items.length > 0);
+  NAV_GROUPS.map((g) => ({
+    key: g.key,
+    items: g.items.filter((i) => hasAccess(role, i.rows)),
+  })).filter((g) => g.items.length > 0);
 
 /**
  * Where a role lands after sign-in and on "/". A01 for the roles that have DR01 (activity overview). The accountant and the cashier do

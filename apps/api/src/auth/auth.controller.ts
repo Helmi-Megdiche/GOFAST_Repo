@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
@@ -17,7 +28,11 @@ const localeOf = (req: FastifyRequest): string => {
   return first === "ar" || first === "en" ? first : "fr";
 };
 
-const ctxOf = (req: FastifyRequest): Ctx => ({ ip: req.ip, requestId: String(req.id), locale: localeOf(req) });
+const ctxOf = (req: FastifyRequest): Ctx => ({
+  ip: req.ip,
+  requestId: String(req.id),
+  locale: localeOf(req),
+});
 
 @Controller("v1")
 export class AuthController {
@@ -61,10 +76,16 @@ export class AuthController {
   @Delete("sessions")
   @HttpCode(204)
   @Operation("deleteSession")
-  async deleteSession(@Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<void> {
+  async deleteSession(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
     const id = (req.cookies ?? {})[this.cookie.cookieName];
     if (id) await this.auth.signOut(id);
-    void reply.clearCookie(this.cookie.cookieName, { ...sessionCookieOptions(false), maxAge: undefined });
+    void reply.clearCookie(this.cookie.cookieName, {
+      ...sessionCookieOptions(false),
+      maxAge: undefined,
+    });
   }
 
   @Post("phone-checks")
@@ -97,7 +118,10 @@ export class AuthController {
   @Post("password-resets")
   @HttpCode(204)
   @Operation("createPasswordReset")
-  async createPasswordReset(@Body() body: Schemas["PasswordResetRequest"], @Req() req: FastifyRequest): Promise<void> {
+  async createPasswordReset(
+    @Body() body: Schemas["PasswordResetRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<void> {
     await this.auth.resetPassword(body, ctxOf(req));
   }
 
