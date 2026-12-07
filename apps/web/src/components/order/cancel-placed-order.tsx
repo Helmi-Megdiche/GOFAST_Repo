@@ -99,7 +99,9 @@ export function CancelPlacedOrder({
     } catch (error) {
       if (error instanceof AuthRequiredError) {
         // The session is gone: sign in again and come back to this page.
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        window.location.assign(
+          signInUrl(locale, window.location.pathname + window.location.search),
+        );
         return;
       }
       if (!(error instanceof NetworkError || error instanceof ServerError)) throw error;

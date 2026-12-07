@@ -37,7 +37,9 @@ export function useLoader<T>(
         if (cancelled) return;
         // The session is gone (401): sign in again and come back to this page (S2).
         if (error instanceof AuthRequiredError) {
-          window.location.assign(signInUrl(locale, window.location.pathname));
+          window.location.assign(
+            signInUrl(locale, window.location.pathname + window.location.search),
+          );
           return;
         }
         setStored({ id, scope, result: { status: "error" } });

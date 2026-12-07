@@ -207,3 +207,7 @@ Source: #20 20-e round 1 B1, `address-book-api.spec.ts` seeded `fg.mock.addresse
 **RV-31. The client drops a server-side proof or token only when the server says it is spent or invalid.**
 A refusal checked before the server spends it (expired quote, changed price, slot) keeps it.
 Source: 125-w S1, a 410 made the customer pay one more SMS.
+
+**RV-32. A sentinel value from the data layer is tested on the screen, not only in the adapter.**
+When an adapter returns a marker in place of data (`CLOSED_ACCOUNT_NAME`, an empty value), every component that renders that field maps it, and one e2e or component test checks the visible text. A lookup by a natural key (`?tracking=`) checks that the returned row carries that key.
+Source: #137 round 1. W16 rendered `i18n:account.closedName` raw, and `idOf` took `items[0]` without comparing the tracking number.

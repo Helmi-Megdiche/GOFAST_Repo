@@ -925,6 +925,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.code.accountExists.title` | لهذا الرقم حساب بالفعل. | Ce numéro a déjà un compte. | [ ] |
 | `order.confirmation.newOrder` | طلب جديد | Nouvelle commande | [ ] |
 | `order.confirmation.notFound.text` | لا يطابق هذا الرابط أي طلب على هذا الجهاز. | Ce lien ne correspond à aucune commande passée sur cet appareil. | [ ] |
+| `order.confirmation.notFound.textAccount` | لا يوجد أي طلب في حسابك يطابق هذا الرابط. | Aucune commande de votre compte ne correspond à ce lien. | [ ] |
 | `order.confirmation.notFound.title` | لا يوجد طلب لعرضه. | Aucune commande à afficher. | [ ] |
 | `order.confirmation.number` | رقم التتبع: <code></code> | Numéro de suivi : <code></code> | [ ] |
 | `order.confirmation.slip` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
