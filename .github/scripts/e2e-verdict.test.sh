@@ -10,11 +10,11 @@ REAL="${VERDICT_SH:-$HERE/e2e-verdict.sh}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 pass=0; fail=0
 
-# verdict <script> <name> <green|red> CODE WEB SHARDS API PRIOR
+# verdict <script> <name> <green|red> CODE WEB SHARDS API PRIOR [BACKOFFICE]  (BACKOFFICE defaults to the value of API)
 verdict() {
   local s="$1" name="$2" want="$3"; shift 3
   local rc=0 got
-  CODE=$1 WEB=$2 SHARDS=$3 API=$4 PRIOR=$5 bash "$s" > /dev/null 2>&1 || rc=$?
+  CODE=$1 WEB=$2 SHARDS=$3 API=$4 PRIOR=$5 BACKOFFICE=${6-$4} bash "$s" > /dev/null 2>&1 || rc=$?
   [ "$rc" = 0 ] && got=green || got=red
   if [ "$got" = "$want" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   $name"
   else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL $name: want $want got $got"; fi
@@ -49,6 +49,19 @@ suite() {
   # PRIOR only excuses a skip, never a failure.
   verdict "$s" "prior passed but a shard failed"                red    true  true  failure    skipped    true
   verdict "$s" "prior passed but api e2e failed"                red    true  true  skipped    failure    true
+  # GH-25: the back-office e2e is a third job with the same rules as the api-mode one.
+  #       name                                                  want   CODE  WEB   SHARDS     API        PRIOR  BACKOFFICE
+  verdict "$s" "back-office e2e failed, the rest passed"        red    true  true  success    success    false  failure
+  verdict "$s" "back-office e2e cancelled, the rest passed"     red    true  true  success    success    false  cancelled
+  verdict "$s" "back-office e2e skipped although code changed"  red    true  true  success    success    false  skipped
+  verdict "$s" "back-office e2e empty (job missing)"            red    true  true  success    success    false  ""
+  verdict "$s" "docs only: back-office skipped too"             green  false false skipped    skipped    false  skipped
+  verdict "$s" "push: back-office skipped, tree passed"         green  true  true  skipped    skipped    true   skipped
+  verdict "$s" "prior passed but back-office e2e failed"        red    true  true  skipped    skipped    true   failure
+  # The back-office job passing must not excuse a missing api-mode job (it would hide the api twins above).
+  verdict "$s" "web change, api e2e skipped, back-office passed" red    true  true  success    skipped    false  success
+  verdict "$s" "code empty, api skipped, back-office passed"    red    ""    false skipped    skipped    false  success
+  verdict "$s" "api only: back-office passed with the rest"     green  true  false skipped    success    false  success
 }
 
 echo "== e2e-verdict.sh: the table"
@@ -78,6 +91,10 @@ twin prior-no-api-excuse     '/# MUT-priorapi$/d'
 twin prior-excuses-failure   '/# MUT-prior$/s/\[ "\$SHARDS" = skipped \] \&\& //'
 twin api-success-not-needed  '/# MUT-apisuccess$/d'
 twin shard-success-not-needed '/# MUT-shardsuccess$/d'
+twin bo-success-not-needed   '/# MUT-bosuccess$/d'
+twin boskip-always-ok        '/# MUT-boskip$/s/ \&\& \[ "\$CODE" = false \]//'
+twin boskip-never-ok         '/# MUT-boskip$/d'
+twin prior-no-bo-excuse      '/# MUT-priorbo$/d'
 
 if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail"; exit 1; fi
 echo "all good: $real_pass cases, $n twins failed as required"
