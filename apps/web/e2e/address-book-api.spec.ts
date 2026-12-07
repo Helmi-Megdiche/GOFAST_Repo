@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { axe, FIRST_CODE, noOverflow } from "./helpers";
+import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
 import { fillParcel, chooseStandard, payAndAccept, start, textbox, fillSender } from "./flow";
 
 /**
@@ -131,6 +131,14 @@ function answer(
   body: Row | null,
 ): { status: number; body?: unknown } {
   if (method === "GET" && path === "/v1/me") return { status: 200, body: me };
+  // The order code (GH-125): the sender phone of these orders is not the account one.
+  if (method === "POST" && path === "/v1/phone-checks") {
+    const at = (ms: number) => new Date(MORNING.getTime() + ms).toISOString();
+    return { status: 202, body: { expires_at: at(300_000), resend_at: at(60_000) } };
+  }
+  if (method === "POST" && path === "/v1/phone-checks/verify") {
+    return { status: 200, body: { phone_check_id: "5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11" } };
+  }
   if (path === "/v1/me/addresses") {
     if (method === "GET") return { status: 200, body: state.addresses };
     const row = { id: nextId(), ...(body as Row) };
@@ -366,16 +374,27 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   page,
 }) => {
   const api = await fakeApi(page);
-  // Record whether a failure text is ever on screen (window.name survives the navigation), and hold the
-  // sign-in document back so the old page stays up long enough for the text to show if it were going to.
+  // Record whether a failure text is ever on screen (in sessionStorage, which survives the navigation;
+  // window.name is emptied by it), and hold the sign-in document back so the old page stays up long
+  // enough for the text to show if it were going to.
   await page.addInitScript(() => {
-    new MutationObserver(() => {
-      // Only after the test arms it (just before the 401 attempt): the 403 text of the first attempt is expected.
+    new MutationObserver((records) => {
+      // Only after the test arms it (just before the 401 attempt), and only text new since then: the
+      // 403 text of the first attempt is still up when an unrelated change (<title>) lands.
       if (!location.pathname.includes("/compte/") || sessionStorage.getItem("armed") !== "1")
         return;
-      const text = document.body?.innerText ?? "";
-      if (text.includes("L'enregistrement a échoué") || text.includes("Vous n'avez pas le droit")) {
-        window.name = "failure-shown";
+      const added = records.flatMap((r) =>
+        r.type === "characterData" ? [r.target] : [...r.addedNodes],
+      );
+      for (const node of added) {
+        if (!document.body?.contains(node) || node.nodeName === "SCRIPT") continue;
+        const text = node.textContent ?? "";
+        if (
+          text.includes("L'enregistrement a échoué") ||
+          text.includes("Vous n'avez pas le droit")
+        ) {
+          sessionStorage.setItem("failureShown", "1");
+        }
       }
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
@@ -395,7 +414,6 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
     main(page).getByText("Vous n'avez pas le droit d'effectuer cette action."),
   ).toBeVisible();
   await page.evaluate(() => {
-    window.name = "";
     sessionStorage.setItem("armed", "1");
   });
   api.plan("POST /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
@@ -405,7 +423,13 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   await page.waitForTimeout(500);
   release();
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/, { timeout: 10000 });
-  expect(await page.evaluate(() => window.name)).not.toContain("failure-shown");
+  // "armed" still read back: the channel survived, so an absent flag means nothing was shown.
+  expect(
+    await page.evaluate(() => [
+      sessionStorage.getItem("armed"),
+      sessionStorage.getItem("failureShown"),
+    ]),
+  ).toEqual(["1", null]);
 });
 
 test("C08: axe and 360 px", async ({ page }) => {

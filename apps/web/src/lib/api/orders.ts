@@ -1,4 +1,5 @@
 import type { OrdersPort } from "../data/ports";
+import { phoneProofFor } from "../order/phone-proof";
 import type { OrderRequest } from "../order/request";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, mapOrderFailure } from "./errors";
@@ -8,14 +9,19 @@ import { createApiOrdersRead } from "./orders-read";
 /** The API forgets an Idempotency-Key after 24 h (contract, `x-replay: key`). */
 export const KEY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
+/** The body of POST /v1/orders, with the order code's proof when this page holds one (GH-125). */
+function serialize(request: OrderRequest): string {
+  return serializeOrderBody(request, phoneProofFor(request.sender.phone) ?? undefined);
+}
+
 export function createApiOrders(client: ReturnType<typeof createApiClient>): OrdersPort {
   return {
     kind: "api",
     keyLifetimeMs: KEY_LIFETIME_MS,
-    prepare: (request: OrderRequest) => serializeOrderBody(request),
+    prepare: serialize,
 
     async createOrder(request, key, body) {
-      const payload = body ?? serializeOrderBody(request);
+      const payload = body ?? serialize(request);
       const { data, error, response } = await client.POST("/v1/orders", {
         params: { header: { "Idempotency-Key": key } },
         body: JSON.parse(payload) as OrderCreate,

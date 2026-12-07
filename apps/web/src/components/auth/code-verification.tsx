@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import { Alert, Button, Card, CodeInput, Ltr } from "@fastgo/ui";
 import { sendCode, verifyCode, type CodePurpose, type CodeTarget } from "@/lib/data/otp";
-import type { AuthPort } from "@/lib/data/ports";
+import type { AuthPort, AuthPurpose } from "@/lib/data/ports";
 import { CODE_LENGTH, CODE_VALIDITY_MS } from "@fastgo/domain";
 import { useNow } from "@/components/order/use-now";
 
@@ -30,8 +30,8 @@ export function CodeVerification({
   /** Called once the code is right. May return something to show instead of the form. */
   onVerified: (checkId?: string) => Promise<ReactNode | void>;
   footer?: ReactNode;
-  /** Sign-up and reset: send and verify through the auth port (mock or api). Otherwise the mock otp. */
-  auth?: { port: AuthPort; purpose: "signUp" | "reset" };
+  /** Sign-up, reset and order: send and verify through the auth port. Otherwise the mock otp. */
+  auth?: { port: Pick<AuthPort, "sendCode" | "verifyCode">; purpose: AuthPurpose };
 }) {
   const t = useTranslations("auth.code");
   const tNotice = useTranslations("auth.notices");

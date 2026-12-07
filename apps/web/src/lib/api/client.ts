@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "@fastgo/contract";
-import { clearSessionCopy } from "../data/session";
+import { clearSessionCopy, hasSessionCopy } from "../data/session";
 import { usesApi } from "./domains";
 import { NetworkError } from "./errors";
 
@@ -35,7 +35,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await send(new Request(input, { signal: controller.signal }));
-      if (response.status === 401 && clearOn401 && !isSignInAttempt(input)) clearSessionCopy();
+      // A guest (no copy) has no session to end: their order draft stays (GH-125, CMD-03).
+      if (response.status === 401 && clearOn401 && !isSignInAttempt(input) && hasSessionCopy())
+        clearSessionCopy();
       return response;
     } catch {
       throw new NetworkError();
