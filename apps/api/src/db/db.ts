@@ -8,7 +8,12 @@ import * as schema from "./schema/core.ts";
 export type Tx = NodePgDatabase<typeof schema>;
 
 /** What is logged when a connection of the pool fails. Never the connection string. */
-export type PoolErrorEntry = { event: "db_pool_error"; code?: string; severity?: string; message: string };
+export type PoolErrorEntry = {
+  event: "db_pool_error";
+  code?: string;
+  severity?: string;
+  message: string;
+};
 /** What is logged when close() gives up: how many clients had still not ended. */
 export type CloseTimeoutEntry = { event: "db_close_timeout"; open: number };
 export type DbLogEntry = PoolErrorEntry | CloseTimeoutEntry;
@@ -53,7 +58,12 @@ export class Db {
       if (reported.has(error)) return;
       reported.add(error);
       // The message of a server error names no connection string; the code and severity say what it was.
-      onPoolError({ event: "db_pool_error", code: error.code, severity: error.severity, message: error.message });
+      onPoolError({
+        event: "db_pool_error",
+        code: error.code,
+        severity: error.severity,
+        message: error.message,
+      });
     };
     // An idle client that fails: the pool emits it here and removes the client.
     this.pool.on("error", report);
@@ -113,7 +123,9 @@ export class Db {
     );
     const problems = r.rows[0]?.problems ?? ["is unknown"];
     if (problems.length > 0) {
-      throw new Error(`The database login ${problems.join(", ")}: refusing to start (RLS would not apply).`);
+      throw new Error(
+        `The database login ${problems.join(", ")}: refusing to start (RLS would not apply).`,
+      );
     }
   }
 

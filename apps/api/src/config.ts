@@ -68,11 +68,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       throw new Error(`Invalid environment: ALLOWED_ORIGINS: ${origin} is not an origin`);
     }
     if (url.origin !== origin) {
-      throw new Error(`Invalid environment: ALLOWED_ORIGINS: ${origin} must be an origin (scheme, host, port)`);
+      throw new Error(
+        `Invalid environment: ALLOWED_ORIGINS: ${origin} must be an origin (scheme, host, port)`,
+      );
     }
   }
   if (e.NODE_ENV === "production" && !e.TOTP_KEY) {
-    throw new Error("Invalid environment: TOTP_KEY is required in production (the key of the back-office second factor, T60)");
+    throw new Error(
+      "Invalid environment: TOTP_KEY is required in production (the key of the back-office second factor, T60)",
+    );
   }
   let totpKey: Buffer | undefined;
   if (e.TOTP_KEY !== undefined) {
@@ -83,8 +87,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     }
   }
   // M3: .env.example holds a FAKE key (the bytes 0 to 31) so that a development machine starts. It is public: production refuses it.
-  if (e.NODE_ENV === "production" && totpKey?.equals(Buffer.from(Array.from({ length: 32 }, (_, i) => i)))) {
-    throw new Error("Invalid environment: TOTP_KEY is the example key of .env.example: set a real one (T60)");
+  if (
+    e.NODE_ENV === "production" &&
+    totpKey?.equals(Buffer.from(Array.from({ length: 32 }, (_, i) => i)))
+  ) {
+    throw new Error(
+      "Invalid environment: TOTP_KEY is the example key of .env.example: set a real one (T60)",
+    );
   }
   if (e.PUBLIC_WEB_URL !== undefined) {
     let url: URL | undefined;
@@ -94,14 +103,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       url = undefined;
     }
     if (!url || url.origin !== e.PUBLIC_WEB_URL) {
-      throw new Error(`Invalid environment: PUBLIC_WEB_URL: ${e.PUBLIC_WEB_URL} must be an origin (scheme, host, port)`);
+      throw new Error(
+        `Invalid environment: PUBLIC_WEB_URL: ${e.PUBLIC_WEB_URL} must be an origin (scheme, host, port)`,
+      );
     }
   }
   if (e.NODE_ENV === "production" && e.SMS_PROVIDER === "fake") {
-    throw new Error("Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production");
+    throw new Error(
+      "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",
+    );
   }
   if (e.NODE_ENV === "production" && !e.PUBLIC_WEB_URL) {
-    throw new Error("Invalid environment: PUBLIC_WEB_URL is required in production (the link of the tracking SMS)");
+    throw new Error(
+      "Invalid environment: PUBLIC_WEB_URL is required in production (the link of the tracking SMS)",
+    );
   }
   return {
     port: e.PORT,

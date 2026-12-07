@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { GenericContainer, Network, Wait, type StartedNetwork, type StartedTestContainer } from "testcontainers";
+import {
+  GenericContainer,
+  Network,
+  Wait,
+  type StartedNetwork,
+  type StartedTestContainer,
+} from "testcontainers";
 import pg from "pg";
 import { migrate } from "../db/migrate.ts";
 
@@ -48,18 +54,26 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query("create role fastgo_public_reader nologin");
   // Needed to hand the definer functions to that role (migration 0005); infra/servers does the same.
   // SET only: the migrator does not inherit the rights of the role.
-  await superClient.query("grant fastgo_public_reader to fastgo_migrator with inherit false, set true");
+  await superClient.query(
+    "grant fastgo_public_reader to fastgo_migrator with inherit false, set true",
+  );
   // Migration 0011 hands the order-history definers to this role (GH-22); same line in infra/servers/db-setup.sql.
   await superClient.query("create role fastgo_order_writer nologin");
-  await superClient.query("grant fastgo_order_writer to fastgo_migrator with inherit false, set true");
+  await superClient.query(
+    "grant fastgo_order_writer to fastgo_migrator with inherit false, set true",
+  );
   // Migration 0013 (GH-25) hands the second-factor definers to this role; the same lines are in infra/servers/db-setup.sql.
   await superClient.query("create role fastgo_staff_auth nologin");
-  await superClient.query("grant fastgo_staff_auth to fastgo_migrator with inherit false, set true");
+  await superClient.query(
+    "grant fastgo_staff_auth to fastgo_migrator with inherit false, set true",
+  );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
   await superClient.query("grant create on database fastgo to fastgo_migrator");
   await superClient.query("grant create on schema public to fastgo_migrator");
-  await superClient.query("grant usage on schema public to fastgo_app, fastgo_readonly, fastgo_worker");
+  await superClient.query(
+    "grant usage on schema public to fastgo_app, fastgo_readonly, fastgo_worker",
+  );
 
   await migrate(url("fastgo_migrator"), opts.migrationsDir);
 
@@ -90,7 +104,8 @@ export async function expectDbError(work: Promise<unknown>, pattern: RegExp): Pr
   } catch (error) {
     failure = error;
   }
-  if (failure === undefined) throw new Error(`Expected a database error matching ${pattern}, but the statement succeeded`);
+  if (failure === undefined)
+    throw new Error(`Expected a database error matching ${pattern}, but the statement succeeded`);
   const messages: string[] = [];
   for (let e: unknown = failure; e instanceof Error; e = e.cause) messages.push(e.message);
   if (!messages.some((m) => pattern.test(m))) {
@@ -99,7 +114,9 @@ export async function expectDbError(work: Promise<unknown>, pattern: RegExp): Pr
 }
 
 /** PgBouncer in transaction mode with ONE server connection, in front of the test database. */
-export async function startPgBouncer(db: TestDb): Promise<{ url: string; stop: () => Promise<void> }> {
+export async function startPgBouncer(
+  db: TestDb,
+): Promise<{ url: string; stop: () => Promise<void> }> {
   const bouncer = await new GenericContainer("edoburu/pgbouncer:v1.24.1-p1")
     .withNetwork(db.network)
     .withEnvironment({
@@ -141,10 +158,10 @@ export async function seedMerchants(db: TestDb) {
        ($2, 'merchant', 'merchant', 'Marchand Test B', '+21620000002')`,
     [ids.userA, ids.userB],
   );
-  await q(`insert into core.companies (id, legal_name) values ($1, 'Boutique Test A'), ($2, 'Boutique Test B')`, [
-    ids.companyA,
-    ids.companyB,
-  ]);
+  await q(
+    `insert into core.companies (id, legal_name) values ($1, 'Boutique Test A'), ($2, 'Boutique Test B')`,
+    [ids.companyA, ids.companyB],
+  );
   await q(
     `insert into core.addresses (id, owner_company_id, line) values ($1, $2, 'Rue Test A'), ($3, $4, 'Rue Test B')`,
     [ids.addressA, ids.companyA, ids.addressB, ids.companyB],

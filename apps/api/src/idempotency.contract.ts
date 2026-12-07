@@ -16,7 +16,11 @@ export type MakeStore = (clock: Clock, lockMs: number) => IdempotencyStore;
  * One behaviour for every store (memory, database): R202 replay, RV-08 24 h, the lease, RV-18
  * purge. `reset` empties the shared storage before each test.
  */
-export function idempotencyContract(label: string, make: MakeStore, reset: () => Promise<void> = async () => {}) {
+export function idempotencyContract(
+  label: string,
+  make: MakeStore,
+  reset: () => Promise<void> = async () => {},
+) {
   describe(`${label}: idempotency contract`, () => {
     const clock: Clock = { now: 0 };
     beforeEach(async () => {

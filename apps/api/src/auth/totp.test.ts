@@ -69,7 +69,8 @@ describe("T60 verifyTotp: a window of one step either side", () => {
     const right = at(step);
     const wrong = right === "000000" ? "111111" : "000000";
     expect(verifyTotp(RFC_SECRET, wrong, now)).toBeNull();
-    for (const bad of ["", "12345", "1234567", "12345a", " 123456", right + "0"]) expect(verifyTotp(RFC_SECRET, bad, now), bad).toBeNull();
+    for (const bad of ["", "12345", "1234567", "12345a", " 123456", right + "0"])
+      expect(verifyTotp(RFC_SECRET, bad, now), bad).toBeNull();
   });
 });
 
@@ -83,7 +84,11 @@ describe("T60 base32 and the otpauth URI", () => {
     expect(newSecret().equals(s)).toBe(false);
   });
   it("is the URI an authenticator app reads, with the parameters written out", () => {
-    const uri = otpauthUri({ secret: RFC_SECRET, account: "nadia@fastgo.example", issuer: "GOFAST" });
+    const uri = otpauthUri({
+      secret: RFC_SECRET,
+      account: "nadia@fastgo.example",
+      issuer: "GOFAST",
+    });
     expect(uri).toBe(
       "otpauth://totp/GOFAST:nadia%40fastgo.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GOFAST&algorithm=SHA1&digits=6&period=30",
     );

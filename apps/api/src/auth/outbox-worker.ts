@@ -6,14 +6,22 @@ import { codeText, type SmsSender } from "./sms.ts";
 export const SMS_TOPIC = "sms.code";
 export const MAX_SMS_ATTEMPTS = 3;
 
-type Row = { id: string; attempts: number; payload: { phone?: string; code?: string; locale?: string; skip?: boolean } };
+type Row = {
+  id: string;
+  attempts: number;
+  payload: { phone?: string; code?: string; locale?: string; skip?: boolean };
+};
 
 /**
  * One pass over the SMS rows of the outbox. After a send, or after the last failed try, the payload
  * is emptied to `{}` (the policy of 0006 refuses a processed row that still holds a payload): the
  * table keeps no code and no phone. Returns how many rows were closed.
  */
-export async function runSmsOutbox(db: Db, sender: SmsSender, now: () => Date = () => new Date()): Promise<number> {
+export async function runSmsOutbox(
+  db: Db,
+  sender: SmsSender,
+  now: () => Date = () => new Date(),
+): Promise<number> {
   return db.withWorker(async (tx) => {
     const rows = (
       await tx.execute(sql`

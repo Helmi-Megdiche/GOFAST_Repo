@@ -64,12 +64,29 @@ describe("R209 canAutoConfirm: the four checks, and which null lines are allowed
     ["the total is above the cap", { totalMillimes: 100_001 }],
     ["no cap is set (nothing is invented)", { capMillimes: null }],
     ["the order is not received", { status: "confirmed" as OrderStatus }],
-    ["a line other than vat and stamp has no amount (Q11)", { lines: [{ kind: "base", millimes: null }, { kind: "vat", millimes: null }] }],
+    [
+      "a line other than vat and stamp has no amount (Q11)",
+      {
+        lines: [
+          { kind: "base", millimes: null },
+          { kind: "vat", millimes: null },
+        ],
+      },
+    ],
     ["a distance line has no amount", { lines: [{ kind: "distance", millimes: null }] }],
   ])("does not confirm when %s", (_name, over) => {
     expect(canAutoConfirm({ ...ok, ...over })).toBe(false);
   });
   it("a null vat or stamp line does not block it (GOFAST has not confirmed them), a negative discount line neither", () => {
-    expect(canAutoConfirm({ ...ok, lines: [{ kind: "base", millimes: 6000 }, { kind: "discount", millimes: -500 }, { kind: "vat", millimes: null }] })).toBe(true);
+    expect(
+      canAutoConfirm({
+        ...ok,
+        lines: [
+          { kind: "base", millimes: 6000 },
+          { kind: "discount", millimes: -500 },
+          { kind: "vat", millimes: null },
+        ],
+      }),
+    ).toBe(true);
   });
 });

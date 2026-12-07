@@ -119,14 +119,18 @@ export class AuthService {
       ? { kind: "code", purpose: body.purpose, skip: true }
       : { kind: "code", purpose: body.purpose, phone, code, locale: ctx.locale ?? "fr" };
     await this.d.db.withNoActor((tx) =>
-      tx.execute(sql`insert into core.outbox (topic, payload) values (${SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`),
+      tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
+      ),
     );
     return { expires_at: iso(sent.expiresAt), resend_at: iso(sent.resendAt) };
   }
 
   private async canReset(phone: string): Promise<boolean> {
     const row = (
-      await this.d.db.withNoActor((tx) => tx.execute(sql`select core.can_reset_password(${phone}) as ok`))
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select core.can_reset_password(${phone}) as ok`),
+      )
     ).rows[0] as { ok: boolean } | undefined;
     return row?.ok === true;
   }
@@ -154,10 +158,7 @@ export class AuthService {
 
   // ---- sign-up (R101) ------------------------------------------------------------------------
 
-  async signUp(
-    body: components["schemas"]["SignUpRequest"],
-    ctx: Ctx,
-  ): Promise<SignedIn> {
+  async signUp(body: components["schemas"]["SignUpRequest"], ctx: Ctx): Promise<SignedIn> {
     const ip = await this.limit("signup-ip", ipKey(ctx.ip), LIMITS.signUpPerIp);
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const phone = this.phoneOf(body.phone);
@@ -192,7 +193,10 @@ export class AuthService {
 
   /** R101: a taken phone or e-mail is a refusal of the rule, with the field that is taken. */
   private duplicate(error: unknown): unknown {
-    const e = error as { code?: string; cause?: { code?: string; constraint?: string; detail?: string } };
+    const e = error as {
+      code?: string;
+      cause?: { code?: string; constraint?: string; detail?: string };
+    };
     const code = e.cause?.code ?? e.code;
     if (code !== "23505") return error;
     const where = `${e.cause?.constraint ?? ""} ${e.cause?.detail ?? ""}`;
@@ -218,7 +222,13 @@ export class AuthService {
   private async throttle(
     body: { identifier: string },
     ctx: Ctx,
-  ): Promise<{ subject: string; isEmail: boolean; phone: string | null; byId: { key: string }; byIp: { key: string } }> {
+  ): Promise<{
+    subject: string;
+    isEmail: boolean;
+    phone: string | null;
+    byId: { key: string };
+    byIp: { key: string };
+  }> {
     const identifier = body.identifier.trim();
     const isEmail = identifier.includes("@");
     const phone = isEmail ? null : normalizePhone(identifier);
@@ -233,12 +243,18 @@ export class AuthService {
         windowMs: LIMITS.signInPerIdentifier.windowMs,
       });
       if (first.allowed) await this.audit(ctx, "signin.limited", null, { scope });
-      throw this.tooMany(Math.max(byId.allowed ? 0 : byId.retryAfterMs, byIp.allowed ? 0 : byIp.retryAfterMs));
+      throw this.tooMany(
+        Math.max(byId.allowed ? 0 : byId.retryAfterMs, byIp.allowed ? 0 : byIp.retryAfterMs),
+      );
     }
     return { subject, isEmail, phone, byId, byIp };
   }
 
-  private async loginRow(t: { subject: string; isEmail: boolean; phone: string | null }): Promise<LoginRow | undefined> {
+  private async loginRow(t: {
+    subject: string;
+    isEmail: boolean;
+    phone: string | null;
+  }): Promise<LoginRow | undefined> {
     if (!t.isEmail && !t.phone) return undefined;
     return (
       await this.d.db.withNoActor((tx) =>
@@ -275,7 +291,9 @@ export class AuthService {
     if (this.d.passwords.needsRehash(row.password_hash)) {
       const fresh = await this.d.passwords.hash(body.password);
       await this.d.db.withNoActor((tx) =>
-        tx.execute(sql`select core.rehash_password(${row.id}::uuid, ${row.password_hash}, ${fresh})`),
+        tx.execute(
+          sql`select core.rehash_password(${row.id}::uuid, ${row.password_hash}, ${fresh})`,
+        ),
       );
     }
     // The session of the cookie the browser sent is closed: signing in again does not leave it open.
@@ -289,12 +307,18 @@ export class AuthService {
    * compare-and-set that makes a code usable once. Every refusal is the SAME 401 `invalidCredentials`; the audit keeps the reason
    * (never the identifier, the code or the secret). The staff session lasts 12 h and does not slide (sessions.ts).
    */
-  async staffSignIn(body: { identifier: string; password: string; code: string }, ctx: Ctx): Promise<SignedIn> {
+  async staffSignIn(
+    body: { identifier: string; password: string; code: string },
+    ctx: Ctx,
+  ): Promise<SignedIn> {
     const t = await this.throttle(body, ctx);
     const { byId, byIp } = t;
     const row = await this.loginRow(t);
     const staff =
-      row !== undefined && row.password_hash !== null && row.status === "active" && BACKOFFICE_ROLES.has(row.role);
+      row !== undefined &&
+      row.password_hash !== null &&
+      row.status === "active" &&
+      BACKOFFICE_ROLES.has(row.role);
     const passwordOk =
       staff && row?.password_hash
         ? await this.d.passwords.verify(row.password_hash, body.password)
@@ -329,7 +353,9 @@ export class AuthService {
     if (passwordOk && codeOk && !locked && row && step !== null) {
       fresh = (
         (
-          await this.d.db.withNoActor((tx) => tx.execute(sql`select core.staff_totp_use(${row.id}::uuid, ${step}::bigint) as ok`))
+          await this.d.db.withNoActor((tx) =>
+            tx.execute(sql`select core.staff_totp_use(${row.id}::uuid, ${step}::bigint) as ok`),
+          )
         ).rows[0] as { ok: boolean }
       ).ok;
     }
@@ -356,12 +382,20 @@ export class AuthService {
       const nowLocked = (
         (
           await this.d.db.withNoActor((tx) =>
-            tx.execute(sql`select core.staff_totp_failed(${counted}::uuid, ${PROVISIONAL.staffCodeFailuresBeforeLock}::integer) as locked`),
+            tx.execute(
+              sql`select core.staff_totp_failed(${counted}::uuid, ${PROVISIONAL.staffCodeFailuresBeforeLock}::integer) as locked`,
+            ),
           )
         ).rows[0] as { locked: boolean }
       ).locked;
-      if (nowLocked && row) await this.audit(ctx, "staff.signin.locked", row.id, { after: PROVISIONAL.staffCodeFailuresBeforeLock });
-      await this.audit(ctx, "staff.signin.refused", staff && row ? row.id : null, { reason, step: totpStep(nowMs) });
+      if (nowLocked && row)
+        await this.audit(ctx, "staff.signin.locked", row.id, {
+          after: PROVISIONAL.staffCodeFailuresBeforeLock,
+        });
+      await this.audit(ctx, "staff.signin.refused", staff && row ? row.id : null, {
+        reason,
+        step: totpStep(nowMs),
+      });
       throw new ApiError("AUTH_REQUIRED", [{ name: "identifier", reason: "invalidCredentials" }]);
     }
 
@@ -370,7 +404,9 @@ export class AuthService {
     if (row.password_hash && this.d.passwords.needsRehash(row.password_hash)) {
       const hash = row.password_hash;
       const fresh2 = await this.d.passwords.hash(body.password);
-      await this.d.db.withNoActor((tx) => tx.execute(sql`select core.rehash_password(${row.id}::uuid, ${hash}, ${fresh2})`));
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select core.rehash_password(${row.id}::uuid, ${hash}, ${fresh2})`),
+      );
     }
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     // M1: the audit first. If it fails, no session exists yet (a session without its audit row would live 12 h).
@@ -390,7 +426,9 @@ export class AuthService {
   private async actorOf(accountId: string): Promise<{ actor: Actor; validFrom: string }> {
     const row = (
       await this.d.db.withNoActor((tx) =>
-        tx.execute(sql`select role, company_id, valid_from from core.session_account(${accountId}::uuid)`),
+        tx.execute(
+          sql`select role, company_id, valid_from from core.session_account(${accountId}::uuid)`,
+        ),
       )
     ).rows[0] as { role: Role; company_id: string | null; valid_from: string } | undefined;
     const actor = row ? toActor(accountId, row.role, row.company_id) : null;
@@ -465,7 +503,8 @@ export class AuthService {
       account_id: actor.accountId,
       user_id: actor.userId,
       kind: r.kind,
-      role: r.kind === "customer" ? null : r.kind === "merchant" ? (r.member_role ?? "user") : r.role,
+      role:
+        r.kind === "customer" ? null : r.kind === "merchant" ? (r.member_role ?? "user") : r.role,
       // PROVISIONAL: no column holds the contract state yet (R104 arrives with the merchant PR).
       contract: r.kind === "merchant" ? "pending" : null,
       phone_verified: r.phone_verified_at !== null,
@@ -488,7 +527,9 @@ export class AuthService {
         set.push(sql`notify_email = ${change.notifications.email}`);
         set.push(sql`notify_offers = ${change.notifications.offers}`);
       }
-      await tx.execute(sql`update core.accounts set ${sql.join(set, sql`, `)} where id = ${actor.userId}::uuid`);
+      await tx.execute(
+        sql`update core.accounts set ${sql.join(set, sql`, `)} where id = ${actor.userId}::uuid`,
+      );
       return this.me(actor, tx);
     });
   }

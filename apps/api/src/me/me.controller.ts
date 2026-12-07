@@ -1,7 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Req,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
-import { type SavedAddress, type SavedAddressIn, type SavedRecipient, type SavedRecipientIn, MeService } from "./me.service.ts";
+import {
+  type SavedAddress,
+  type SavedAddressIn,
+  type SavedRecipient,
+  type SavedRecipientIn,
+  MeService,
+} from "./me.service.ts";
 
 /** GH-122: the address book and the saved recipients. The guard has already checked the role, the id and the body against the contract. */
 @Controller("v1/me")
@@ -25,7 +42,11 @@ export class MeController {
   @Patch("addresses/:id")
   @HttpCode(200)
   @Operation("updateAddress")
-  updateAddress(@Param("id") id: string, @Body() body: SavedAddressIn, @Req() req: FastifyRequest): Promise<SavedAddress> {
+  updateAddress(
+    @Param("id") id: string,
+    @Body() body: SavedAddressIn,
+    @Req() req: FastifyRequest,
+  ): Promise<SavedAddress> {
     return this.me.updateAddress(req.actor!, id, body);
   }
 
@@ -46,14 +67,21 @@ export class MeController {
   @Post("recipients")
   @HttpCode(201)
   @Operation("createRecipient")
-  createRecipient(@Body() body: SavedRecipientIn, @Req() req: FastifyRequest): Promise<SavedRecipient> {
+  createRecipient(
+    @Body() body: SavedRecipientIn,
+    @Req() req: FastifyRequest,
+  ): Promise<SavedRecipient> {
     return this.me.createRecipient(req.actor!, body);
   }
 
   @Patch("recipients/:id")
   @HttpCode(200)
   @Operation("updateRecipient")
-  updateRecipient(@Param("id") id: string, @Body() body: SavedRecipientIn, @Req() req: FastifyRequest): Promise<SavedRecipient> {
+  updateRecipient(
+    @Param("id") id: string,
+    @Body() body: SavedRecipientIn,
+    @Req() req: FastifyRequest,
+  ): Promise<SavedRecipient> {
     return this.me.updateRecipient(req.actor!, id, body);
   }
 

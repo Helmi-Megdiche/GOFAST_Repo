@@ -26,12 +26,19 @@ export function outcomeOf(answer: RawAnswer): SignInOutcome {
   if (answer.status === 401) return { kind: "invalid" };
   if (answer.status === 429) {
     const seconds = Number.parseInt(answer.headers.get("Retry-After") ?? "", 10);
-    return { kind: "wait", seconds: Number.isFinite(seconds) ? Math.max(1, seconds) : DEFAULT_WAIT_SECONDS };
+    return {
+      kind: "wait",
+      seconds: Number.isFinite(seconds) ? Math.max(1, seconds) : DEFAULT_WAIT_SECONDS,
+    };
   }
   if (answer.status === 400) {
-    const fields = ((answer.body as { error?: { fields?: { name?: string }[] } } | undefined)?.error?.fields ?? [])
+    const fields = (
+      (answer.body as { error?: { fields?: { name?: string }[] } } | undefined)?.error?.fields ?? []
+    )
       .map((f) => f.name)
-      .filter((name): name is (typeof FIELDS)[number] => (FIELDS as readonly string[]).includes(name ?? ""));
+      .filter((name): name is (typeof FIELDS)[number] =>
+        (FIELDS as readonly string[]).includes(name ?? ""),
+      );
     return fields.length > 0 ? { kind: "fields", fields } : { kind: "unavailable" };
   }
   return { kind: "unavailable" };

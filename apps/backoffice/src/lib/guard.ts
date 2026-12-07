@@ -36,7 +36,10 @@ export function guardDecision(me: MeLike | null, target: Target): Decision {
  * Where A00 goes after a sign-in: `?next=` only when it is a same-site path to a screen the role may see, otherwise the landing page.
  * The path has no language (the router adds it).
  */
-export function afterSignInPath(role: Parameters<typeof landingSlug>[0], next: string | null | undefined): string {
+export function afterSignInPath(
+  role: Parameters<typeof landingSlug>[0],
+  next: string | null | undefined,
+): string {
   if (typeof next !== "string" || next === "") return pathOf(landingSlug(role));
   const path = (safeNext(next).split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
   const slug = path.replace(/^\//, "");

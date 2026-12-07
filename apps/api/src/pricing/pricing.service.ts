@@ -24,7 +24,10 @@ type Schemas = components["schemas"];
  * on the wire, though the generated type lists them as present.
  */
 type AddressIn = Omit<Schemas["AddressInput"], "landmark"> & { landmark?: string };
-export type QuoteRequest = Omit<Schemas["QuoteRequest"], "packaging" | "fragile" | "departure" | "arrival"> & {
+export type QuoteRequest = Omit<
+  Schemas["QuoteRequest"],
+  "packaging" | "fragile" | "departure" | "arrival"
+> & {
   packaging?: boolean;
   fragile?: boolean;
   departure: AddressIn;
@@ -39,7 +42,13 @@ type LineOut = QuoteOut["lines"][number];
 /** PROVISIONAL (not in the cahier): the limit of the two public routes that cost a lookup, per IP. */
 export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
 
-export type ZoneRow = { id: string; name: string; nameAr: string; nameEn: string; governorate: string | null };
+export type ZoneRow = {
+  id: string;
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  governorate: string | null;
+};
 /** One row of `core.prices` in force. `withPackaging` true is the packaging supplement per parcel. */
 export type PriceRow = {
   serviceCode: ServiceCode;
@@ -146,7 +155,11 @@ export class PricingService {
 
   private async limit(scope: string, ctx: Ctx): Promise<void> {
     const key = `rl:${scope}:${this.d.keys.mac(scope, ipKey(ctx.ip))}`;
-    const r = await this.d.limiter.hit(key, PRICING_LIMITS.perIp.limit, PRICING_LIMITS.perIp.windowMs);
+    const r = await this.d.limiter.hit(
+      key,
+      PRICING_LIMITS.perIp.limit,
+      PRICING_LIMITS.perIp.windowMs,
+    );
     if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
   }
 
@@ -186,7 +199,13 @@ export class PricingService {
           { code: "retry", fee_millimes: settings.retryFeeMillimes },
           { code: "return", fee_millimes: settings.returnFeeMillimes },
         ],
-        zones: zones.map((z) => ({ id: z.id, name: z.name, name_ar: z.nameAr, name_en: z.nameEn, governorate: z.governorate ?? "" })),
+        zones: zones.map((z) => ({
+          id: z.id,
+          name: z.name,
+          name_ar: z.nameAr,
+          name_en: z.nameEn,
+          governorate: z.governorate ?? "",
+        })),
       };
     });
   }
@@ -202,7 +221,13 @@ export class PricingService {
           ? await this.d.store.zoneAt(tx, body.pin)
           : await this.d.store.activeZone(tx, body.zone_id);
       if (!zone)
-        return { status: "out_of_zone", zone_id: null, zone_name: null, services: [], reason: "outOfZone" };
+        return {
+          status: "out_of_zone",
+          zone_id: null,
+          zone_name: null,
+          services: [],
+          reason: "outOfZone",
+        };
       const services = this.offered(await this.grid(tx, at, zone.id));
       return { status: "in_zone", zone_id: zone.id, zone_name: zone.name, services, reason: null };
     });
@@ -211,7 +236,10 @@ export class PricingService {
   // ---- POST /v1/quotes -----------------------------------------------------------------------
 
   /** R201: a pin decides the zone; without one, the picked délégation must be active. */
-  private async resolve(tx: never, a: AddressIn): Promise<Resolved | "outOfZone" | "addressUnconfirmed"> {
+  private async resolve(
+    tx: never,
+    a: AddressIn,
+  ): Promise<Resolved | "outOfZone" | "addressUnconfirmed"> {
     if (a.pin) {
       const zone = await this.d.store.zoneAt(tx, a.pin);
       return zone ? { zone, pinned: true } : "outOfZone";
@@ -228,7 +256,10 @@ export class PricingService {
     const quotedAt = this.now();
     return this.d.store.run(async (tx) => {
       // 1. The zone of each address (R201), before anything else: no price, no row.
-      const [departure, arrival] = [await this.resolve(tx, body.departure), await this.resolve(tx, body.arrival)];
+      const [departure, arrival] = [
+        await this.resolve(tx, body.departure),
+        await this.resolve(tx, body.arrival),
+      ];
       const zoneFields: FieldError[] = [];
       if (typeof departure === "string") zoneFields.push({ name: "departure", reason: departure });
       if (typeof arrival === "string") zoneFields.push({ name: "arrival", reason: arrival });
@@ -244,7 +275,8 @@ export class PricingService {
       const maxWeight = settings.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G;
       const heavy: FieldError[] = [];
       body.parcels.forEach((p, i) => {
-        if (p.weight_g > maxWeight) heavy.push({ name: `parcels.${i}.weight_g`, reason: "tooHeavy" });
+        if (p.weight_g > maxWeight)
+          heavy.push({ name: `parcels.${i}.weight_g`, reason: "tooHeavy" });
       });
       if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
 
@@ -269,8 +301,14 @@ export class PricingService {
       const expiresAt = new Date(quotedAt.getTime() + settings.quoteValidityMs);
       const stored: StoredQuote = {
         id,
-        departureKeyHash: this.d.keys.mac("quote-address", addressPriceKey({ text: body.departure.text, pin: body.departure.pin ?? null })),
-        arrivalKeyHash: this.d.keys.mac("quote-address", addressPriceKey({ text: body.arrival.text, pin: body.arrival.pin ?? null })),
+        departureKeyHash: this.d.keys.mac(
+          "quote-address",
+          addressPriceKey({ text: body.departure.text, pin: body.departure.pin ?? null }),
+        ),
+        arrivalKeyHash: this.d.keys.mac(
+          "quote-address",
+          addressPriceKey({ text: body.arrival.text, pin: body.arrival.pin ?? null }),
+        ),
         service: body.service,
         parcelType: body.parcel_type,
         parcels: body.parcels.map((p) => ({ weight_g: p.weight_g })),
@@ -287,7 +325,9 @@ export class PricingService {
         // No formula for HT and TTC is given yet: both stay null (plan 4b-1).
         amountHtMillimes: null,
         amountTtcMillimes: null,
-        surcharge: settings.rainActive ? { code: "rain", ceiling_millimes: settings.rainCeilingMillimes } : null,
+        surcharge: settings.rainActive
+          ? { code: "rain", ceiling_millimes: settings.rainCeilingMillimes }
+          : null,
         priceListValidFrom: priced.priceListValidFrom,
         quotedAt,
         expiresAt,
@@ -317,14 +357,21 @@ export class PricingService {
       missing.push({ name: "surcharge", reason: "priceUnavailable" });
     if (missing.length > 0 || base?.millimes == null) throw new ApiError("RULE_REFUSED", missing);
 
-    const row = { base: base.millimes, vat: settings.vatMillimes ?? 0, packaging: packagingRow?.millimes ?? null };
+    const row = {
+      base: base.millimes,
+      vat: settings.vatMillimes ?? 0,
+      packaging: packagingRow?.millimes ?? null,
+    };
     const table: PriceTable = {
       rows: Object.fromEntries(
         SERVICES.map((s) => [s, Object.fromEntries(PARCEL_TYPES.map((t) => [t, row]))]),
       ) as PriceTable["rows"],
       distance: settings.distanceMillimes,
       // Whole kilograms: the domain counts every started kilogram above the included weight.
-      weight: { includedKg: Math.floor(settings.weightIncludedG / 1000), perKg: settings.weightPerKgMillimes },
+      weight: {
+        includedKg: Math.floor(settings.weightIncludedG / 1000),
+        perKg: settings.weightPerKgMillimes,
+      },
       optionsFragile: settings.fragileFeeMillimes ?? 0,
       surcharge: {
         code: "rain",
@@ -351,13 +398,17 @@ export class PricingService {
       lines: lineOut(lines, settings),
       totalMillimes: sumLines(lines),
       // R206: the latest start of every row the price used (the base row, and the packaging row when asked).
-      priceListValidFrom: new Date(Math.max(base.validFrom.getTime(), spec.packaging ? packagingRow!.validFrom.getTime() : 0)),
+      priceListValidFrom: new Date(
+        Math.max(base.validFrom.getTime(), spec.packaging ? packagingRow!.validFrom.getTime() : 0),
+      ),
     };
   }
 
   /** GH-22 (R206): what the same inputs cost today. The order compares it with the quote it was made from. */
   async priceAt(spec: PriceSpec, at: Date): Promise<Priced> {
-    return this.d.store.run(async (tx) => this.compute(tx, await this.d.store.settingsRow(tx), spec, at));
+    return this.d.store.run(async (tx) =>
+      this.compute(tx, await this.d.store.settingsRow(tx), spec, at),
+    );
   }
 
   // ---- GET /v1/quotes/{id} -------------------------------------------------------------------
@@ -378,8 +429,16 @@ function lineOut(lines: PriceLines, settings: Settings): LineOut[] {
   return PRICE_LINES.map((kind): LineOut => {
     const l = lines[kind];
     if (kind === "discount")
-      return { kind, unit_millimes: l.unitMillimes ?? 0, count: l.count, millimes: l.totalMillimes } as LineOut;
-    if ((kind === "vat" && settings.vatMillimes == null) || (kind === "stamp" && settings.stampMillimes == null))
+      return {
+        kind,
+        unit_millimes: l.unitMillimes ?? 0,
+        count: l.count,
+        millimes: l.totalMillimes,
+      } as LineOut;
+    if (
+      (kind === "vat" && settings.vatMillimes == null) ||
+      (kind === "stamp" && settings.stampMillimes == null)
+    )
       return { kind, unit_millimes: null, count: 1, millimes: null };
     return { kind, unit_millimes: l.unitMillimes, count: l.count, millimes: l.totalMillimes };
   });

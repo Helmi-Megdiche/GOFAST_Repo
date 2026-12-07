@@ -14,10 +14,17 @@ describe("bootAuth", () => {
       }
     }
     const passwords = new Spy();
-    const options = await bootAuth(config, { db: {} as never, redis: {} as never, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 3), passwords });
+    const options = await bootAuth(config, {
+      db: {} as never,
+      redis: {} as never,
+      authSecret: "s".repeat(40),
+      totpKey: Buffer.alloc(32, 3),
+      passwords,
+    });
     expect(calls).toEqual(["ready"]);
     expect(options.controllers).toHaveLength(1);
-    const service = (options.providers?.[0] as { useValue: { d: { passwords: Passwords } } }).useValue;
+    const service = (options.providers?.[0] as { useValue: { d: { passwords: Passwords } } })
+      .useValue;
     expect(service.d.passwords).toBe(passwords);
   });
 });

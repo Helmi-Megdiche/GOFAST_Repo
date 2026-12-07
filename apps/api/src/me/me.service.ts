@@ -4,10 +4,15 @@ import type { Actor } from "../http/session.ts";
 
 export type SavedAddress = components["schemas"]["SavedAddress"];
 // The generated types make the defaulted fields required; a body that omits them reaches the service as is (the guard does not apply defaults).
-export type SavedAddressIn = Omit<components["schemas"]["SavedAddressInput"], "landmark"> & { landmark?: string };
+export type SavedAddressIn = Omit<components["schemas"]["SavedAddressInput"], "landmark"> & {
+  landmark?: string;
+};
 export type SavedRecipient = components["schemas"]["SavedRecipient"];
 type Locale = SavedRecipient["locale"];
-export type SavedRecipientIn = Omit<components["schemas"]["SavedRecipientInput"], "landmark" | "locale"> & { landmark?: string; locale?: Locale };
+export type SavedRecipientIn = Omit<
+  components["schemas"]["SavedRecipientInput"],
+  "landmark" | "locale"
+> & { landmark?: string; locale?: Locale };
 
 /** The same pattern as the database CHECK of core.recipients (0001) and the contract's PhoneE164. */
 const PHONE = /^\+216[0-9]{8}$/;
@@ -16,14 +21,30 @@ const PHONE = /^\+216[0-9]{8}$/;
 export interface MePort {
   readAccount(actor: Actor): Promise<{ status: string } | null>;
   listAddresses(actor: Actor): Promise<SavedAddress[]>;
-  createAddress(actor: Actor, v: { label: string; text: string; landmark: string }, at: Date): Promise<SavedAddress>;
-  updateAddress(actor: Actor, id: string, v: { label: string; text: string; landmark: string }): Promise<SavedAddress | null>;
+  createAddress(
+    actor: Actor,
+    v: { label: string; text: string; landmark: string },
+    at: Date,
+  ): Promise<SavedAddress>;
+  updateAddress(
+    actor: Actor,
+    id: string,
+    v: { label: string; text: string; landmark: string },
+  ): Promise<SavedAddress | null>;
   /** Archives the address; true when the caller owns it (also when it is already archived), false when it is not theirs or unknown. */
   archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean>;
   listRecipients(actor: Actor): Promise<SavedRecipient[]>;
-  createRecipient(actor: Actor, v: { name: string; phone: string; address: string; landmark: string; locale: Locale }, at: Date): Promise<SavedRecipient>;
+  createRecipient(
+    actor: Actor,
+    v: { name: string; phone: string; address: string; landmark: string; locale: Locale },
+    at: Date,
+  ): Promise<SavedRecipient>;
   /** `locale: null` keeps the stored one. */
-  updateRecipient(actor: Actor, id: string, v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null }): Promise<SavedRecipient | null>;
+  updateRecipient(
+    actor: Actor,
+    id: string,
+    v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null },
+  ): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
 }
 
@@ -32,7 +53,11 @@ export interface MePort {
  * character (22021, a 500: Schemathesis found it), and a text that is blank after trimming is no text (`minLength`).
  */
 const bad = (name: string, value: string | undefined, required: boolean): FieldError[] =>
-  value?.includes("\u0000") ? [{ name, reason: "invalid" }] : required && (value ?? "").trim() === "" ? [{ name, reason: "minLength" }] : [];
+  value?.includes("\u0000")
+    ? [{ name, reason: "invalid" }]
+    : required && (value ?? "").trim() === ""
+      ? [{ name, reason: "minLength" }]
+      : [];
 const check = (fields: FieldError[]): void => {
   if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 };
@@ -59,8 +84,16 @@ export class MeService {
   }
 
   private addressOf(body: SavedAddressIn) {
-    check([...bad("label", body.label, true), ...bad("text", body.text, true), ...bad("landmark", body.landmark, false)]);
-    return { label: body.label.trim(), text: body.text.trim(), landmark: (body.landmark ?? "").trim() };
+    check([
+      ...bad("label", body.label, true),
+      ...bad("text", body.text, true),
+      ...bad("landmark", body.landmark, false),
+    ]);
+    return {
+      label: body.label.trim(),
+      text: body.text.trim(),
+      landmark: (body.landmark ?? "").trim(),
+    };
   }
 
   async createAddress(actor: Actor, body: SavedAddressIn): Promise<SavedAddress> {
@@ -93,7 +126,12 @@ export class MeService {
       ...bad("address", body.address, true),
       ...bad("landmark", body.landmark, false),
     ]);
-    return { name: body.name.trim(), phone: body.phone, address: body.address.trim(), landmark: (body.landmark ?? "").trim() };
+    return {
+      name: body.name.trim(),
+      phone: body.phone,
+      address: body.address.trim(),
+      landmark: (body.landmark ?? "").trim(),
+    };
   }
 
   async createRecipient(actor: Actor, body: SavedRecipientIn): Promise<SavedRecipient> {
@@ -114,6 +152,7 @@ export class MeService {
 
   async deleteRecipient(actor: Actor, id: string): Promise<void> {
     await this.writable(actor);
-    if (!(await this.d.port.archiveRecipient(actor, id, this.now()))) throw new ApiError("NOT_FOUND");
+    if (!(await this.d.port.archiveRecipient(actor, id, this.now())))
+      throw new ApiError("NOT_FOUND");
   }
 }

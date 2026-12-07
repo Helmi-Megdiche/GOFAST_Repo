@@ -71,13 +71,16 @@ export class DbIdempotencyStore extends IdempotencyStore {
     );
     const stored = (r.rowCount ?? 0) > 0;
     // The lease was lost (the lock time ran out and another call took over): the answer is not stored.
-    if (!stored) new Logger("idempotency").warn("lease lost: the answer was not stored (no scope in the log)");
+    if (!stored)
+      new Logger("idempotency").warn("lease lost: the answer was not stored (no scope in the log)");
     return stored;
   }
 
   override async abort(scope: string, token: string): Promise<void> {
     await this.db.withNoActor((tx) =>
-      tx.execute(sql`delete from core.idempotency_keys where scope = ${scope} and token = ${token}`),
+      tx.execute(
+        sql`delete from core.idempotency_keys where scope = ${scope} and token = ${token}`,
+      ),
     );
   }
 

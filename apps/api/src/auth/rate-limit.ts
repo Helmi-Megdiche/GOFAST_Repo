@@ -36,6 +36,10 @@ export class RateLimiter {
 
   /** Takes a hit back (a successful sign-in does not count against the IP). */
   async undo(key: string): Promise<void> {
-    await this.redis.eval("if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end return 0", 1, key);
+    await this.redis.eval(
+      "if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end return 0",
+      1,
+      key,
+    );
   }
 }

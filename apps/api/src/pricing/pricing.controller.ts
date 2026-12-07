@@ -28,7 +28,10 @@ export class PricingController {
   @Post("zone-checks")
   @HttpCode(200)
   @Operation("createZoneCheck")
-  createZoneCheck(@Body() body: ZoneCheckRequest, @Req() req: FastifyRequest): Promise<ZoneCheckOut> {
+  createZoneCheck(
+    @Body() body: ZoneCheckRequest,
+    @Req() req: FastifyRequest,
+  ): Promise<ZoneCheckOut> {
     return this.pricing.createZoneCheck(body, ctxOf(req));
   }
 

@@ -64,15 +64,27 @@ describe("GET /v1/services", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.offers).toEqual([
-      { code: "express", from_price_millimes: 15000, packaging_price_millimes: 2000, cutoff_time: null },
-      { code: "standard", from_price_millimes: 10000, packaging_price_millimes: 2000, cutoff_time: null },
+      {
+        code: "express",
+        from_price_millimes: 15000,
+        packaging_price_millimes: 2000,
+        cutoff_time: null,
+      },
+      {
+        code: "standard",
+        from_price_millimes: 10000,
+        packaging_price_millimes: 2000,
+        cutoff_time: null,
+      },
     ]);
     // The 48 real délégations (migration 0009) and the two active synthetic squares; the paused one is absent.
     const names = body.zones.map((z: { name: string }) => z.name);
     expect(names).toHaveLength(50);
     expect(names).toEqual(expect.arrayContaining(["Alpha", "Bravo"]));
     expect(names).not.toContain("Charlie");
-    expect(body.zones.filter((z: { governorate: string }) => z.governorate === "Manouba")).toHaveLength(8);
+    expect(
+      body.zones.filter((z: { governorate: string }) => z.governorate === "Manouba"),
+    ).toHaveLength(8);
     expect(body.extras).toContainEqual({ code: "fragile", fee_millimes: null });
     expect(body.extras).toContainEqual({ code: "declaredValue", fee_millimes: null });
     // every zone names itself in the three languages (French, Arabic, English)
@@ -95,25 +107,42 @@ describe("R201_T04 POST /v1/zone-checks", () => {
       reason: null,
     });
     res = await post("/v1/zone-checks", { pin: { x: 11, y: 37 } });
-    expect(res.json()).toEqual({ status: "out_of_zone", zone_id: null, zone_name: null, services: [], reason: "outOfZone" });
-    expect((await post("/v1/zone-checks", { zone_id: ZONES.bravo })).json().zone_name).toBe("Bravo");
-    expect((await post("/v1/zone-checks", { pin: { x: 10.35, y: 36.05 } })).json().status).toBe("out_of_zone");
-    expect((await post("/v1/zone-checks", { zone_id: ZONES.paused })).json().status).toBe("out_of_zone");
+    expect(res.json()).toEqual({
+      status: "out_of_zone",
+      zone_id: null,
+      zone_name: null,
+      services: [],
+      reason: "outOfZone",
+    });
+    expect((await post("/v1/zone-checks", { zone_id: ZONES.bravo })).json().zone_name).toBe(
+      "Bravo",
+    );
+    expect((await post("/v1/zone-checks", { pin: { x: 10.35, y: 36.05 } })).json().status).toBe(
+      "out_of_zone",
+    );
+    expect((await post("/v1/zone-checks", { zone_id: ZONES.paused })).json().status).toBe(
+      "out_of_zone",
+    );
   });
   it("takes exactly one of pin or zone_id, and never returns a polygon", async () => {
     expect((await post("/v1/zone-checks", {})).statusCode).toBe(400);
-    expect((await post("/v1/zone-checks", { pin: { x: 10, y: 36 }, zone_id: ZONES.alpha })).statusCode).toBe(400);
+    expect(
+      (await post("/v1/zone-checks", { pin: { x: 10, y: 36 }, zone_id: ZONES.alpha })).statusCode,
+    ).toBe(400);
     const body = (await post("/v1/zone-checks", { zone_id: ZONES.alpha })).body;
     expect(body).not.toMatch(/coordinates|POLYGON|area/i);
   });
   it("answers 429 with Retry-After after 120 requests from one address, and counts another address apart", async () => {
     const ip = "198.51.100.77";
-    for (let i = 0; i < 120; i++) expect((await post("/v1/zone-checks", { zone_id: ZONES.alpha }, ip)).statusCode).toBe(200);
+    for (let i = 0; i < 120; i++)
+      expect((await post("/v1/zone-checks", { zone_id: ZONES.alpha }, ip)).statusCode).toBe(200);
     const limited = await post("/v1/zone-checks", { zone_id: ZONES.alpha }, ip);
     expect(limited.statusCode).toBe(429);
     expect(limited.json().error.code).toBe("TOO_MANY_ATTEMPTS");
     expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
-    expect((await post("/v1/zone-checks", { zone_id: ZONES.alpha }, "198.51.100.78")).statusCode).toBe(200);
+    expect(
+      (await post("/v1/zone-checks", { zone_id: ZONES.alpha }, "198.51.100.78")).statusCode,
+    ).toBe(200);
   });
 });
 
@@ -125,9 +154,23 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
     const quote = res.json();
     expect(quote.total_millimes).toBe(12000);
     expect(quote.lines.map((l: { kind: string }) => l.kind)).toEqual([
-      "base", "distance", "weight", "options", "packaging", "surcharge", "discount", "vat", "stamp",
+      "base",
+      "distance",
+      "weight",
+      "options",
+      "packaging",
+      "surcharge",
+      "discount",
+      "vat",
+      "stamp",
     ]);
-    expect(quote).toMatchObject({ tax_basis: null, amount_ht_millimes: null, amount_ttc_millimes: null, departure_pinned: true, arrival_pinned: true });
+    expect(quote).toMatchObject({
+      tax_basis: null,
+      amount_ht_millimes: null,
+      amount_ttc_millimes: null,
+      departure_pinned: true,
+      arrival_pinned: true,
+    });
     expect(quote).toMatchObject({
       departure: { zone_id: ZONES.alpha, zone_name: "Alpha" },
       arrival: { zone_id: ZONES.bravo, zone_name: "Bravo" },
@@ -139,27 +182,44 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
   });
   it("R201_T04: out of zone is 422 with one entry per address, before any price, and no row is written", async () => {
     const before = await count();
-    const res = await post("/v1/quotes", quoteBody({ departure: { text: "Ailleurs", pin: { x: 11, y: 37 } }, service: "scheduled" }));
+    const res = await post(
+      "/v1/quotes",
+      quoteBody({ departure: { text: "Ailleurs", pin: { x: 11, y: 37 } }, service: "scheduled" }),
+    );
     expect(res.statusCode).toBe(422);
-    expect(res.json().error).toMatchObject({ code: "RULE_REFUSED", fields: [{ name: "departure", reason: "outOfZone" }] });
+    expect(res.json().error).toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "departure", reason: "outOfZone" }],
+    });
     expect(await count()).toBe(before);
   });
   it("R204: 20 parcels is 422 tooManyParcels, never 500, and nothing is stored", async () => {
     const before = await count();
-    const res = await post("/v1/quotes", quoteBody({ parcels: Array.from({ length: 20 }, () => ({ weight_g: 1000 })) }));
+    const res = await post(
+      "/v1/quotes",
+      quoteBody({ parcels: Array.from({ length: 20 }, () => ({ weight_g: 1000 })) }),
+    );
     expect(res.statusCode).toBe(422);
     expect(res.json().error.fields).toEqual([{ name: "parcels", reason: "tooManyParcels" }]);
     expect(await count()).toBe(before);
   });
   it("R201_T04: a picked délégation works without a pin, and an unpinned address is flagged", async () => {
-    const res = await post("/v1/quotes", quoteBody({ departure: { text: "Rue sans pin", zone_id: ZONES.alpha } }));
+    const res = await post(
+      "/v1/quotes",
+      quoteBody({ departure: { text: "Rue sans pin", zone_id: ZONES.alpha } }),
+    );
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ departure_pinned: false, arrival_pinned: true });
   });
   it("R201_T04: the pin wins over a zone_id that disagrees; no pin and no zone is addressUnconfirmed", async () => {
-    const res = await post("/v1/quotes", quoteBody({ departure: { text: "Rue", pin: { x: 10.05, y: 36.05 }, zone_id: ZONES.bravo } }));
+    const res = await post(
+      "/v1/quotes",
+      quoteBody({ departure: { text: "Rue", pin: { x: 10.05, y: 36.05 }, zone_id: ZONES.bravo } }),
+    );
     expect(res.statusCode).toBe(201);
-    const row = (await q("select departure_zone_id from core.quotes where id = $1", [res.json().id])).rows[0];
+    const row = (
+      await q("select departure_zone_id from core.quotes where id = $1", [res.json().id])
+    ).rows[0];
     expect(row.departure_zone_id).toBe(ZONES.alpha);
     // the RESPONSE too (created and read back): the pin's zone, not the picked one
     expect(res.json().departure).toEqual({ zone_id: ZONES.alpha, zone_name: "Alpha" });
@@ -171,7 +231,9 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
   });
   it("RV-18: no address text is stored anywhere in the quote row", async () => {
     await post("/v1/quotes", quoteBody());
-    const rows = (await q("select row_to_json(c)::text as t from core.quotes c")).rows.map((r) => r.t as string);
+    const rows = (await q("select row_to_json(c)::text as t from core.quotes c")).rows.map(
+      (r) => r.t as string,
+    );
     expect(rows.length).toBeGreaterThan(0);
     for (const t of rows) {
       expect(t).not.toContain("Secrète");
@@ -182,15 +244,21 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
     clock = Date.parse("2026-11-20T10:00:00.000Z");
     const quote = (await post("/v1/quotes", quoteBody())).json();
     clock = Date.parse(quote.expires_at) - 1;
-    expect((await app.inject({ method: "GET", url: `/v1/quotes/${quote.id}` })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: `/v1/quotes/${quote.id}` })).statusCode).toBe(
+      200,
+    );
     clock = Date.parse(quote.expires_at);
     const gone = await app.inject({ method: "GET", url: `/v1/quotes/${quote.id}` });
     expect(gone.statusCode).toBe(410);
     expect(gone.json().error.code).toBe("QUOTE_EXPIRED");
   });
   it("404 for an unknown id and 400 for a malformed one", async () => {
-    expect((await app.inject({ method: "GET", url: `/v1/quotes/${randomUUID()}` })).statusCode).toBe(404);
-    expect((await app.inject({ method: "GET", url: "/v1/quotes/not-a-uuid" })).statusCode).toBe(400);
+    expect(
+      (await app.inject({ method: "GET", url: `/v1/quotes/${randomUUID()}` })).statusCode,
+    ).toBe(404);
+    expect((await app.inject({ method: "GET", url: "/v1/quotes/not-a-uuid" })).statusCode).toBe(
+      400,
+    );
   });
   it("R206_T52: a price that starts later does not apply early (read from core.prices)", async () => {
     clock = Date.parse("2026-11-20T10:00:00.000Z");
