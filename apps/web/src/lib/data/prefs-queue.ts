@@ -11,7 +11,7 @@ const same = (a: NotificationPrefs, b: NotificationPrefs) =>
  * so a body built from the last saved state would drop a click made before the answer. The queue
  * keeps the wanted state, sends one request at a time, and after each answer sends once more if
  * the wanted state moved on. A refusal puts the toggles back to the last saved state. A lost
- * answer (RV-18) is not a refusal: the server may have saved it, so the queue asks `refresh` and
+ * answer (RV-35) is not a refusal: the server may have saved it, so the queue asks `refresh` and
  * shows what the server says.
  */
 export function createPrefsQueue(options: {

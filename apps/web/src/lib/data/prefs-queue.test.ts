@@ -119,7 +119,7 @@ describe("notification toggle queue", () => {
     expect(queue.wanted()).toEqual({ sms: false, email: true, offers: true });
   });
 
-  it("a lost answer asks the server: the change was saved, the box stays checked (RV-18)", async () => {
+  it("a lost answer asks the server: the change was saved, the box stays checked (RV-35)", async () => {
     const sent: unknown[] = [];
     const states: unknown[] = [];
     const results: boolean[] = [];
@@ -142,7 +142,7 @@ describe("notification toggle queue", () => {
     expect(states.at(-1)).toEqual({ sms: false, email: true, offers: true });
   });
 
-  it("a lost answer, and the server did not save it: the box goes back and it says so (RV-18)", async () => {
+  it("a lost answer, and the server did not save it: the box goes back and it says so (RV-35)", async () => {
     const results: boolean[] = [];
     const sent: unknown[] = [];
     const queue = createPrefsQueue({
