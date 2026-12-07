@@ -293,6 +293,13 @@ export class OrdersRepo implements OrdersPort {
 
     const items: (OrderOut & { cursor: string })[] = [];
     for (const r of rows) {
+      // RV-28: the definer answers one row for every order it may read, with a null arrival when the driver is not there yet. An
+      // `assigned` order that RLS showed and the definer did not answer for is a disagreement of the two (the claim of the session and the
+      // stored role): `free` would be a fact nobody checked, so the read fails and says which order.
+      if (r.status === "assigned" && !arrivals.has(r.id as string)) {
+        new Logger("orders").error(`pickup_arrivals gave no row for the assigned order ${r.id as string} that the read returned: the cancel option is unknown`);
+        throw new ApiError("INTERNAL_ERROR");
+      }
       const option = cancelOption({ status: r.status as OrderOut["status"] }, arrivals.get(r.id as string) ? { arrivedAt: arrivals.get(r.id as string) } : null);
       const cancel_option = { option, fee_millimes: cancelFeeOf(option) === "applies" ? await feeSetting() : null };
       items.push({ ...toOrder(r, by.get(r.id as string) ?? [], proofAt, cancel_option), cursor: `${r.created_cursor as string}|${r.id as string}` });

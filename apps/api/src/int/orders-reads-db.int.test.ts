@@ -7,6 +7,8 @@ import pg from "pg";
 import { parse } from "yaml";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
+import { ApiError } from "../http/errors.ts";
+import { OrdersRepo } from "../orders/orders.repo.ts";
 import type { Actor } from "../http/session.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
@@ -212,5 +214,71 @@ describe("GH-120a pickup_arrivals: the cap, the rights, the shape", () => {
         await client.end();
       }
     }
+  });
+});
+
+describe("GH-120a F1 (RV-28): an assigned order the definer does not answer for is never shown as free", () => {
+  it("a session claim of agent over a stored accountant: RLS shows the order, pickup_arrivals returns no row, and the read fails with a 500 instead of a free cancel", async () => {
+    const o = await newOrder();
+    await mission(o, { arrivedAgo: "10 minutes" }); // the driver is there: the true answer is withFee, so `free` would be a false fact
+    const liar: Actor = { userId: staffIds.accountant!, accountId: staffIds.accountant!, role: "agent" };
+    const repo = new OrdersRepo(appDb);
+    const err = await repo.get(liar, o).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("INTERNAL_ERROR");
+    // the same read with an honest claim answers, so the failure above is the missing definer row and nothing else
+    const honest = await repo.get({ userId: staffIds.agent!, accountId: staffIds.agent!, role: "agent" }, o);
+    expect(honest?.cancel_option.option).toBe("withFee");
+  });
+});
+
+describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
+  // `lock_order` (0012) and `pickup_arrivals` (0015) each carry the ORDER BY that says which mission counts. They are two copies of one rule, so the
+  // test runs both on the same fixtures and compares the arrival each one picks. A change of the rule in only one of them turns it red.
+  it("lock_order and pickup_arrivals pick the same arrival, for refused, expired, ended, delivery, older, newer and tied offers", async () => {
+    const t0 = (await q("select now() - interval '2 hours' as t")).rows[0].t as Date;
+    const at = (minutes: number) => new Date(t0.getTime() + minutes * 60_000);
+    const add = (order: string, o: { kind?: string; status?: string; offered: number; arrived: number | null; endReason?: string | null }) =>
+      q(
+        `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`,
+        [order, o.kind ?? "pickup", o.status ?? "accepted", o.arrived === null ? null : at(o.arrived), o.endReason ?? null, at(o.offered), at(o.offered)],
+      );
+    const everything = await newOrder();
+    await add(everything, { status: "refused", offered: 1, arrived: 11 });
+    await add(everything, { status: "expired", offered: 2, arrived: 12 });
+    await add(everything, { endReason: "driverRemoved", offered: 3, arrived: 13 });
+    await add(everything, { kind: "delivery", offered: 90, arrived: 91 });
+    await add(everything, { offered: 10, arrived: 14 }); // the only one that counts
+    const newerWins = await newOrder();
+    await add(newerWins, { offered: 10, arrived: 20 });
+    await add(newerWins, { offered: 30, arrived: 41 });
+    const newerNotArrived = await newOrder();
+    await add(newerNotArrived, { offered: 10, arrived: 20 });
+    await add(newerNotArrived, { offered: 30, arrived: null }); // the newer one has not arrived: the answer is null
+    const sameOffer = await newOrder(); // same `offered_at`: the later `created_at` decides
+    await q(
+      `insert into core.missions (order_id, kind, status, arrived_at, offered_at, created_at) values
+         ($1, 'pickup', 'accepted', $2, $4, $4), ($1, 'pickup', 'accepted', $3, $4, $5)`,
+      [sameOffer, at(21), at(22), at(40), at(41)],
+    );
+    const deliveryOnly = await newOrder();
+    await add(deliveryOnly, { kind: "delivery", offered: 10, arrived: 20 });
+    const noMission = await newOrder();
+    const orders = [everything, newerWins, newerNotArrived, sameOffer, deliveryOnly, noMission];
+
+    const viaDefiner = Object.fromEntries((await arrivals(staff("agent"), orders)).map((r) => [r.order_id, r.arrived_at ? new Date(r.arrived_at).getTime() : null]));
+    const viaLock: Record<string, number | null> = {};
+    for (const o of orders) {
+      const r = (await appDb.withActor(staff("agent"), (tx) => tx.execute(sql`select core.lock_order(${o}::uuid) as r`))).rows[0] as { r: { pickup_arrived_at: string | null } };
+      viaLock[o] = r.r.pickup_arrived_at ? new Date(r.r.pickup_arrived_at).getTime() : null;
+    }
+    expect(viaDefiner).toEqual(viaLock);
+    // and the picks are the ones the rule says, so two copies that drifted together would still be caught
+    expect(viaLock[everything]).toBe(at(14).getTime());
+    expect(viaLock[newerWins]).toBe(at(41).getTime());
+    expect(viaLock[newerNotArrived]).toBeNull();
+    expect(viaLock[sameOffer]).toBe(at(22).getTime());
+    expect(viaLock[deliveryOnly]).toBeNull();
+    expect(viaLock[noMission]).toBeNull();
   });
 });
