@@ -101,6 +101,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     cancelStatus: 200,
     /** The order once a cancel answered, whatever it answered (GH-141). */
     afterCancel: null as Row | null,
+    /** When set, every read of the order fails once the cancel has arrived. */
+    failReadsAfterCancel: false,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -194,6 +196,7 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
       if (state.cancelStatus === 401) state.me = null;
       if (state.afterCancel) state.order = state.afterCancel as typeof apiOrder;
+      if (state.failReadsAfterCancel) state.readStatus = 500;
       reply = {
         status: state.cancelStatus,
         body:
@@ -591,6 +594,25 @@ test("GH-141: a refused cancel keeps its warning while W16 reads the order again
   // The new status is on screen: the re-read is done.
   await expect(checkingStep(page)).not.toHaveAttribute("aria-current", "step");
   await expect(card(page).getByText(NOT_CANCELLABLE)).toBeVisible();
+});
+
+test("GH-141: a failed re-read after a cancel offers retry, not the old order", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
+  api.state.failReadsAfterCancel = true;
+  await cancelOnW16(page);
+  const alert = card(page).getByRole("alert").filter({ hasText: LOAD_ERROR });
+  await expect(alert).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+
+  api.state.readStatus = null;
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
 });
 
 // An expired session locks the draft to its account (GH-143, CMD-07).
