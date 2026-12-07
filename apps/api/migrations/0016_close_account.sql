@@ -40,12 +40,15 @@ grant insert (owner_account_id, owner_company_id, name, phone_e164, address_id, 
 grant select (erased_at) on core.addresses, core.recipients to fastgo_readonly;
 
 -- A closed account holds no identity. (The phone regex of 0001 passes NULL on purpose.)
+-- "closed" always means identity erased. Staff and driver offboarding will get their own status, never this one.
 alter table core.accounts
   add constraint accounts_closed_erased check (status <> 'closed' or (
     full_name is null and phone_e164 is null and email is null and google_sub is null
     and password_hash is null and phone_verified_at is null));
 
 -- ---- idempotency_keys: tied to the caller for the eraser (B2) ---------------------------------------------------------------
+-- PROVISIONAL (ruled by the supervisor): a merchant's keys are scoped by the company id (idempotency.ts), so a member's keys cannot be found
+-- alone and are not deleted here; the worker purges every key within 24 h (R202).
 -- The table had no row-level security (0002: the rows belong to no person). Now that the eraser deletes from it, the delete must be tied
 -- to its caller. RLS is enabled but NOT forced: the owner (migrator) is unaffected; the app and the worker keep the access of 0002 through
 -- a policy that says so.
@@ -175,6 +178,7 @@ declare
 begin
   if v_actor is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
   -- B1: the account row first, FOR UPDATE. Every writer takes it FOR SHARE before its own rows, so the order of locks is the same everywhere.
+  -- No lock_timeout here (PROVISIONAL, ruled): the statement timeout of the pool applies. Follow-up #139.
   select a.role, a.status, a.phone_e164 into v_role, v_status, v_phone from core.accounts a where a.id = v_actor for update;
   if not found or v_role not in ('individual', 'merchant') then
     raise exception 'forbidden: not a customer account' using errcode = 'insufficient_privilege';

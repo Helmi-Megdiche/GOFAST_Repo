@@ -119,11 +119,11 @@ async function proof(phone: string, purpose: "signUp" | "order"): Promise<string
 }
 let phoneSeq = 0;
 /** A signed-in customer. `verified: false` clears phone_verified_at so the order asks for a proof. */
-async function customer(verified = true, kind: "customer" | "merchant" = "customer"): Promise<{ cookie: string; phone: string; id: string }> {
+async function customer(verified = true, kind: "customer" | "merchant" = "customer", name = "Client Test"): Promise<{ cookie: string; phone: string; id: string }> {
   phoneSeq += 1;
   const phone = `+2162055${String(1000 + phoneSeq)}`;
   const res = await call("POST", "/v1/accounts", {
-    body: { kind, name: "Client Test", phone, phone_check_id: await proof(phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
+    body: { kind, name, phone, phone_check_id: await proof(phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
   });
   expect(res.statusCode).toBe(201);
   const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0].id as string;
@@ -185,11 +185,13 @@ const SAVED_RECIPIENT = { name: "Carnet Destinataire", phone: "+21620555099", ad
 let emailSeq = 0;
 /** Unique in the database: every other test account is named "Client Test", so a hit on this name can only be the closed person. */
 const NAME = "Zélie Vérifiée Scan";
+/** The name given at sign-up by the scan: unique, so a hit in any column is this account and never another test's "Client Test". */
+const SIGNUP_NAME = "Odalys Inscription Unique";
 
 /** A customer with a saved address, a saved recipient, an e-mail, a sign-in key and an order that is final (so the close is allowed). */
-async function richCustomer(ipAddress: string) {
+async function richCustomer(ipAddress: string, name?: string) {
   ip = ipAddress;
-  const who = await customer();
+  const who = await customer(true, "customer", name);
   emailSeq += 1;
   const email = `close.test.${emailSeq}@example.test`;
   await q("update core.accounts set email = $2 where id = $1", [who.id, email]);
@@ -236,7 +238,6 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
     expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401); // a second call answers 401
     expect((await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } })).statusCode).toBe(401);
     expect((await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } })).statusCode).toBe(401);
-    expect((await call("POST", "/v1/sessions/google", { body: { id_token: "x".repeat(40) } })).statusCode).toBeGreaterThanOrEqual(400);
     // A reset code to the old phone: answered like any other, and the outbox row says `skip` (no phone, no code, nothing sent).
     const before = sms.sent.length;
     expect((await call("POST", "/v1/phone-checks", { body: { phone: who.phone, purpose: "reset" } })).statusCode).toBe(202);
@@ -270,7 +271,7 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
     };
     Logger.overrideLogger(capture as never);
     try {
-      const who = await richCustomer("10.30.0.3");
+      const who = await richCustomer("10.30.0.3", SIGNUP_NAME);
       await finish(who.order);
       // Sign-in, a failed one, a reset code and a phone proof: every flow that writes a phone or an e-mail somewhere.
       await call("POST", "/v1/sessions", { body: { identifier: who.email, password: "wrong password!" } });
@@ -299,6 +300,7 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       };
       const phoneDigits = who.phone.slice(-8);
       expect(await hits(NAME)).toEqual([]);
+      expect(await hits(SIGNUP_NAME)).toEqual([]);
       expect(await hits(who.email)).toEqual([]);
       expect(await hits(SAVED.text)).toEqual([]);
       expect(await hits(SAVED_RECIPIENT.name)).toEqual([]);

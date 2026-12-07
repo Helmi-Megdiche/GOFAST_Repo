@@ -23,6 +23,7 @@ let db: Db;
 let redis: Redis;
 let stopRedis: () => Promise<void>;
 let closerCookie: string;
+let seedAccount = "";
 let sessionCookie = "";
 let staffCookie = "";
 const ORIGIN = "https://gofast.example";
@@ -48,6 +49,7 @@ beforeAll(async () => {
   const account = (await q(
     `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Contrat', '+21620777001', now()) returning id`,
   )).rows[0].id as string;
+  seedAccount = account;
   const zone = (await q("select id from core.zones where name = 'Alpha'")).rows[0].id as string;
   const address = (await q(`insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Contrat', $2) returning id`, [account, zone])).rows[0].id as string;
   const recipient = (await q(`insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Destinataire Contrat', '+21620777002', $2) returning id`, [account, address])).rows[0].id as string;
@@ -167,6 +169,8 @@ describe("Schemathesis against the contract", () => {
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
     await schemathesis(["closeMe"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`]);
+    // B1 minor 2: the run asked to close the seed account many times with generated input; the active order must have refused every one.
+    expect((await testDb.superClient.query("select status from core.accounts where id = $1", [seedAccount])).rows[0].status).toBe("active");
   });
   it("finds no difference on closeMe, signed in with no order (204, then 401)", async () => {
     await schemathesis(["closeMe"], ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"], [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`]);
