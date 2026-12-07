@@ -286,6 +286,16 @@ test("S2: a 401 on the list sends the client to sign-in, with the page to come b
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Fcommandes/);
 });
 
+test("GH-141: a 401 on a filtered list keeps the filters in the page to come back to", async ({
+  page,
+}) => {
+  await fakeApi(page, { "GET /v1/orders": () => ({ status: 401, body: err("AUTH_REQUIRED") }) });
+  await page.goto("/fr/compte/commandes?statut=livrees&q=Sami");
+  await page.waitForURL(
+    /\/fr\/connexion\?next=%2Fcompte%2Fcommandes%3Fstatut%3Dlivrees%26q%3DSami$/,
+  );
+});
+
 test("SUI-01: /suivi reads GET /v1/tracking/{number}; the URL stays the source of truth", async ({
   page,
 }) => {

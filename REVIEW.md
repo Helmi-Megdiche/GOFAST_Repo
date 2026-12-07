@@ -217,3 +217,7 @@ Source: #137 round 1. W16 rendered `i18n:account.closedName` raw, and `idOf` too
 **RV-33. When data becomes hidden or locked, every screen already showing it reacts too, not only the next read.**
 Test the screen where the event happens (the step that got the 401, the open tab), and check the data is no longer visible there.
 Source: #143 round 1, a 401 locked the order draft in storage while W15 kept showing names and phones.
+
+**RV-36. A redirect that must keep the way back is tested on the first code path that redirects, not the one you expect.**
+Find it by reverting your fix: if the test still passes, another path redirects first.
+Source: #141, `require-session.tsx` redirected before `use-loader.ts`.
