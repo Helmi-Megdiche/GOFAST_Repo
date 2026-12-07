@@ -1022,6 +1022,22 @@ describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
     expect((await call("GET", "/v1/orders")).statusCode).toBe(401);
   });
 
+  it("GH-140: the pickup window sent at creation comes back unchanged from the create, GET /v1/orders/{id} and the list", async () => {
+    ip = "10.20.3.3";
+    const a = await customer();
+    const body = orderBody(await newQuote(), a);
+    const created = await place(a, body);
+    expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+    const slot = body.sender.slot;
+    expect(created.json().pickup_slot).toEqual(slot);
+    const one = (await call("GET", `/v1/orders/${created.json().id}`, { cookie: a.cookie })).json();
+    expect(one.pickup_slot).toEqual(slot);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === created.json().id).pickup_slot).toEqual(
+      slot,
+    );
+  });
+
   it("a page of orders reads its parcels in one query, not one per order", async () => {
     ip = "10.20.3.2";
     const a = await customer();
