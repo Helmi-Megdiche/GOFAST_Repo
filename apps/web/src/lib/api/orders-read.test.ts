@@ -709,8 +709,26 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
       recipientName: "Sami Test",
       pickup: null,
       slipHref: null,
+      status: "confirmed",
+      cancelOption: "free",
+      cancel: null,
     });
     // The card shows no history, so it does not read the public tracking.
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
+  });
+
+  it.each([
+    ["received", "free", null],
+    ["assigned", "freeUnlessArrived", null],
+    ["canceled", "none", { fee: "applies" }],
+    ["a_future_status", "none", null],
+  ])("GH-141 W16: %s gives the status and the cancel data", async (status, option, cancel) => {
+    const { calls, orders } = setup(happy(apiOrder({ status, cancel })));
+    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({
+      status,
+      cancelOption: option,
+      cancel,
+    });
     expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
   });
 
