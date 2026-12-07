@@ -179,8 +179,8 @@ const window = (fromH: number, toH: number) => {
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
-  // eslint-disable-line @typescript-eslint/no-explicit-any
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
