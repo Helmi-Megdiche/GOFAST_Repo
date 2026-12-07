@@ -60,6 +60,23 @@ beforeAll(async () => {
   // GH-120a: the non-null side of the new parcel fields, so the response schema check meets a measured weight and a proof time too.
   await q("update core.parcels set weight_measured_g = 790 where order_id = $1", [order]);
   await q("insert into core.proofs (parcel_id, kind, captured_at) select id, 'photo', now() from core.parcels where order_id = $1", [order]);
+  // GH-120a F3: the two other sides of `cancel_option`, so the response schema check meets a `withFee` with a number (an assigned order whose
+  // driver has arrived: the amount is the setting) and a canceled order that keeps the fee it was canceled with (`applies`, 5000).
+  const assigned = (await q(
+    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
+     values ('FG-ASGN-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'assigned') returning id`,
+    [account, address, recipient],
+  )).rows[0].id as string;
+  await q(`insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())`, [assigned]);
+  const canceled = (await q(
+    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, canceled_at, cancel_fee, cancel_fee_millimes, canceled_by)
+     values ('FG-CNCL-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'canceled', now(), 'applies', 5000, $1) returning id`,
+    [account, address, recipient],
+  )).rows[0].id as string;
+  for (const [o, code] of [[assigned, "FG-ASGN-0001"], [canceled, "FG-CNCL-0001"]] as const) {
+    await q(`insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, barcode) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, $2)`, [o, `${code}-1`]);
+    await q(`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id) values ($1, 'order', $1, 'received', $2)`, [o, account]);
+  }
   // GH-25: the second-factor key too, and the back-office origin, for the staff sign-in route.
   const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] }, deps);
