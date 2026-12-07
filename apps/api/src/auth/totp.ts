@@ -1,4 +1,10 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 
 // GH-25 T60: the second factor of the back-office. TOTP (RFC 6238) with what authenticator apps use: HMAC-SHA1, 6 digits, steps of 30 s.
 // PROVISIONAL: the cahier says "un second facteur" and names no method; these are the app defaults, confirmed on #25.
@@ -16,7 +22,10 @@ export function hotp(secret: Buffer, counter: number | bigint): string {
   const hmac = createHmac("sha1", secret).update(message).digest();
   const offset = hmac[hmac.length - 1]! & 0x0f;
   const binary =
-    ((hmac[offset]! & 0x7f) << 24) | (hmac[offset + 1]! << 16) | (hmac[offset + 2]! << 8) | hmac[offset + 3]!;
+    ((hmac[offset]! & 0x7f) << 24) |
+    (hmac[offset + 1]! << 16) |
+    (hmac[offset + 2]! << 8) |
+    hmac[offset + 3]!;
   return String(binary % 10 ** DIGITS).padStart(DIGITS, "0");
 }
 

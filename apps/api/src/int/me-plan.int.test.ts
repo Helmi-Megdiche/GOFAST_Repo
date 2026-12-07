@@ -16,7 +16,9 @@ let individual: Actor;
 const OTHER_ROWS = 4000;
 const plan = async (actor: Actor, statement: ReturnType<typeof sql>): Promise<string> =>
   app.withActor(actor, async (tx) => {
-    const rows = (await tx.execute(sql`explain (analyze, costs off, timing off, summary off) ${statement}`)).rows as Array<Record<string, string>>;
+    const rows = (
+      await tx.execute(sql`explain (analyze, costs off, timing off, summary off) ${statement}`)
+    ).rows as Array<Record<string, string>>;
     return rows.map((r) => r["QUERY PLAN"]).join("\n");
   });
 
@@ -26,7 +28,9 @@ beforeAll(async () => {
   merchant = { userId: ids.userA, accountId: ids.companyA, role: "merchant" };
   const q = (text: string, values: unknown[] = []) => db.superClient.query(text, values);
   // Rows of ten other companies (the plan must not read them), and a handful of the merchant's own.
-  await q("insert into core.companies (legal_name) select 'Autre ' || g from generate_series(1, 10) g");
+  await q(
+    "insert into core.companies (legal_name) select 'Autre ' || g from generate_series(1, 10) g",
+  );
   await q(
     `insert into core.addresses (owner_company_id, line, landmark, archived_at)
      select (select id from core.companies where legal_name = 'Autre ' || (1 + g % 10)), 'Rue ' || g, '', null from generate_series(1, $1::int) g`,
@@ -37,15 +41,33 @@ beforeAll(async () => {
      select a.owner_company_id, 'Dest ' || a.line, '+21620000099', a.id from core.addresses a where a.line like 'Rue %' and a.owner_company_id <> $1 limit $2`,
     [ids.companyA, OTHER_ROWS / 2],
   );
-  for (let i = 0; i < 5; i++) await q("insert into core.addresses (owner_company_id, line) values ($1, $2)", [ids.companyA, `Ma rue ${i}`]);
+  for (let i = 0; i < 5; i++)
+    await q("insert into core.addresses (owner_company_id, line) values ($1, $2)", [
+      ids.companyA,
+      `Ma rue ${i}`,
+    ]);
   for (let i = 0; i < 3; i++) {
-    const own = (await q("insert into core.addresses (owner_company_id, line) values ($1, $2) returning id", [ids.companyA, `Rue du destinataire ${i}`])).rows[0].id;
-    await q("insert into core.recipients (owner_company_id, name, phone_e164, address_id) values ($1, $2, '+21620000098', $3)", [ids.companyA, `Mon destinataire ${i}`, own]);
+    const own = (
+      await q("insert into core.addresses (owner_company_id, line) values ($1, $2) returning id", [
+        ids.companyA,
+        `Rue du destinataire ${i}`,
+      ])
+    ).rows[0].id;
+    await q(
+      "insert into core.recipients (owner_company_id, name, phone_e164, address_id) values ($1, $2, '+21620000098', $3)",
+      [ids.companyA, `Mon destinataire ${i}`, own],
+    );
   }
   // An individual customer, with other customers' rows (owned by accounts) in the same tables
-  const person = (await q("insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Plan', '+21620000090') returning id")).rows[0].id as string;
+  const person = (
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Plan', '+21620000090') returning id",
+    )
+  ).rows[0].id as string;
   individual = { userId: person, accountId: person, role: "individual" };
-  await q("insert into core.accounts (kind, role, full_name, phone_e164) select 'customer', 'individual', 'Autre ' || g, '+2162000' || lpad((100 + g)::text, 4, '0') from generate_series(1, 10) g");
+  await q(
+    "insert into core.accounts (kind, role, full_name, phone_e164) select 'customer', 'individual', 'Autre ' || g, '+2162000' || lpad((100 + g)::text, 4, '0') from generate_series(1, 10) g",
+  );
   await q(
     `insert into core.addresses (owner_account_id, line)
      select (select id from core.accounts where full_name = 'Autre ' || (1 + g % 10)), 'Rue client ' || g from generate_series(1, $1::int) g`,
@@ -56,10 +78,22 @@ beforeAll(async () => {
      select a.owner_account_id, 'Dest ' || a.line, '+21620000097', a.id from core.addresses a where a.line like 'Rue client %' limit $1`,
     [OTHER_ROWS / 2],
   );
-  for (let i = 0; i < 4; i++) await q("insert into core.addresses (owner_account_id, line) values ($1, $2)", [person, `Ma rue perso ${i}`]);
+  for (let i = 0; i < 4; i++)
+    await q("insert into core.addresses (owner_account_id, line) values ($1, $2)", [
+      person,
+      `Ma rue perso ${i}`,
+    ]);
   for (let i = 0; i < 2; i++) {
-    const own = (await q("insert into core.addresses (owner_account_id, line) values ($1, $2) returning id", [person, `Rue perso destinataire ${i}`])).rows[0].id;
-    await q("insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, $2, '+21620000096', $3)", [person, `Mon destinataire perso ${i}`, own]);
+    const own = (
+      await q("insert into core.addresses (owner_account_id, line) values ($1, $2) returning id", [
+        person,
+        `Rue perso destinataire ${i}`,
+      ])
+    ).rows[0].id;
+    await q(
+      "insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, $2, '+21620000096', $3)",
+      [person, `Mon destinataire perso ${i}`, own],
+    );
   }
   await q("analyze core.addresses");
   await q("analyze core.recipients");

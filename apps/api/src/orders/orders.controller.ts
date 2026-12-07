@@ -4,9 +4,24 @@ import { Operation } from "../http/operation.ts";
 import { pickLocale } from "../http/messages.ts";
 import { scopeOf } from "../http/idempotency.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { type CancelRequestIn, type CancelResultOut, type OrderCreate, type OrderListOut, type OrderOut, OrdersService, type TrackingOut } from "./orders.service.ts";
+import {
+  type CancelRequestIn,
+  type CancelResultOut,
+  type OrderCreate,
+  type OrderListOut,
+  type OrderOut,
+  OrdersService,
+  type TrackingOut,
+} from "./orders.service.ts";
 
-type ListParams = { status?: string | string[]; from?: string; to?: string; tracking?: string; cursor?: string; limit?: number | string };
+type ListParams = {
+  status?: string | string[];
+  from?: string;
+  to?: string;
+  tracking?: string;
+  cursor?: string;
+  limit?: number | string;
+};
 
 /** The orders of GH-22 (PR 4b-2a). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
@@ -24,7 +39,10 @@ export class OrdersController {
   @HttpCode(200)
   @Operation("listOrders")
   listOrders(@Query() query: ListParams, @Req() req: FastifyRequest): Promise<OrderListOut> {
-    const limit = Math.min(Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1), PROVISIONAL.maxPageSize);
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
     return this.orders.list(req.actor!, {
       status: query.status === undefined ? undefined : [query.status].flat(),
       from: query.from,
@@ -45,7 +63,11 @@ export class OrdersController {
   @Post("orders/:id/cancel")
   @HttpCode(200)
   @Operation("cancelOrder")
-  cancelOrder(@Param("id") id: string, @Body() body: CancelRequestIn, @Req() req: FastifyRequest): Promise<CancelResultOut> {
+  cancelOrder(
+    @Param("id") id: string,
+    @Body() body: CancelRequestIn,
+    @Req() req: FastifyRequest,
+  ): Promise<CancelResultOut> {
     return this.orders.cancel(req.actor!, id, body);
   }
 

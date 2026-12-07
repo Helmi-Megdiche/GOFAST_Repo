@@ -26,7 +26,9 @@ const parsed = Object.fromEntries(
 
 describe("the matrix is the cahier's, cell by cell", () => {
   it("the fixture has the 36 rows, 9 cells each, and only the five symbols of the cahier", () => {
-    expect(Object.keys(parsed)).toEqual(Array.from({ length: 36 }, (_, i) => `DR${String(i + 1).padStart(2, "0")}`));
+    expect(Object.keys(parsed)).toEqual(
+      Array.from({ length: 36 }, (_, i) => `DR${String(i + 1).padStart(2, "0")}`),
+    );
     for (const [row, cells] of Object.entries(parsed)) {
       expect(cells, row).toHaveLength(9);
       for (const c of cells) expect(["D", "G", "A", "V", "–"], `${row} ${c}`).toContain(c);
@@ -34,11 +36,23 @@ describe("the matrix is the cahier's, cell by cell", () => {
   });
 
   it("rights.ts equals the fixture, row by row (324 cells)", () => {
-    expect(Object.fromEntries(Object.entries(RIGHTS).map(([row, cells]) => [row, [...cells]]))).toEqual(parsed);
+    expect(
+      Object.fromEntries(Object.entries(RIGHTS).map(([row, cells]) => [row, [...cells]])),
+    ).toEqual(parsed);
   });
 
   it("the columns are the cahier's, in its order", () => {
-    expect([...RIGHT_COLUMNS]).toEqual(["Dir", "Ops", "Agt", "Log", "SC", "Cpt", "Cai", "Adm", "RH"]);
+    expect([...RIGHT_COLUMNS]).toEqual([
+      "Dir",
+      "Ops",
+      "Agt",
+      "Log",
+      "SC",
+      "Cpt",
+      "Cai",
+      "Adm",
+      "RH",
+    ]);
   });
 
   it("spot checks against the printed page: Admin is not a superuser; the cashier has DR27 and DR28 only", () => {
@@ -48,7 +62,9 @@ describe("the matrix is the cahier's, cell by cell", () => {
     expect(rightOf("management", "DR17")).toBe("D");
     expect(rightOf("cashier", "DR27")).toBe("V");
     expect(rightOf("cashier", "DR28")).toBe("A");
-    const cashier = Object.keys(RIGHTS).filter((row) => rightOf("cashier", row as keyof typeof RIGHTS) !== "–");
+    const cashier = Object.keys(RIGHTS).filter(
+      (row) => rightOf("cashier", row as keyof typeof RIGHTS) !== "–",
+    );
     expect(cashier).toEqual(["DR27", "DR28"]);
     expect(rightOf("accountant", "DR01")).toBe("–"); // the accountant and the cashier have no activity overview
     expect(rightOf("cashier", "DR01")).toBe("–");
@@ -74,18 +90,39 @@ describe("the columns map to the roles of the API", () => {
       Adm: "admin",
     });
     expect([...BACKOFFICE_ROLES].sort()).toEqual(
-      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "cashier", "admin"].sort(),
+      [
+        "management",
+        "operations",
+        "agent",
+        "logistics",
+        "customer_service",
+        "accountant",
+        "cashier",
+        "admin",
+      ].sort(),
     );
   });
 });
 
 describe("isBackofficeRole: the eight slugs only", () => {
-  it.each(["management", "operations", "agent", "logistics", "customer_service", "accountant", "cashier", "admin"])("%s is a back-office role", (role) => {
+  it.each([
+    "management",
+    "operations",
+    "agent",
+    "logistics",
+    "customer_service",
+    "accountant",
+    "cashier",
+    "admin",
+  ])("%s is a back-office role", (role) => {
     expect(isBackofficeRole(role)).toBe(true);
   });
-  it.each(["driver", "hr", "individual", "merchant", "", "Admin", "root", "superuser"])("%s is not", (role) => {
-    expect(isBackofficeRole(role)).toBe(false);
-  });
+  it.each(["driver", "hr", "individual", "merchant", "", "Admin", "root", "superuser"])(
+    "%s is not",
+    (role) => {
+      expect(isBackofficeRole(role)).toBe(false);
+    },
+  );
   it("null, undefined and non-strings are not", () => {
     expect(isBackofficeRole(null)).toBe(false);
     expect(isBackofficeRole(undefined)).toBe(false);

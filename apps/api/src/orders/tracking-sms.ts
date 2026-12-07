@@ -7,7 +7,11 @@ import type { SmsSender } from "../auth/sms.ts";
 
 export const TRACKING_SMS_TOPIC = "sms.tracking";
 const MAX_ATTEMPTS = 3;
-const templates = { fr: fr.apiSms.tracking, ar: ar.apiSms.tracking, en: en.apiSms.tracking } as const;
+const templates = {
+  fr: fr.apiSms.tracking,
+  ar: ar.apiSms.tracking,
+  en: en.apiSms.tracking,
+} as const;
 
 type Row = { id: string; attempts: number; payload: { order_id?: string } };
 
@@ -15,7 +19,9 @@ type Row = { id: string; attempts: number; payload: { order_id?: string } };
 export function trackingText(locale: string, trackingNumber: string, webUrl: string): string {
   const t = templates[locale as keyof typeof templates] ?? templates.fr;
   const lang = locale in templates ? locale : "fr";
-  return t.replace("{tracking_number}", trackingNumber).replace("{link}", `${webUrl}/${lang}/suivi?n=${trackingNumber}`);
+  return t
+    .replace("{tracking_number}", trackingNumber)
+    .replace("{link}", `${webUrl}/${lang}/suivi?n=${trackingNumber}`);
 }
 
 /**
@@ -23,7 +29,12 @@ export function trackingText(locale: string, trackingNumber: string, webUrl: str
  * the number are read now, through `core.sms_tracking_payload` (nothing for a closed account, R105). After a send, or
  * after the last failed try, the payload is emptied. Returns how many rows were closed.
  */
-export async function runTrackingSms(db: Db, sender: SmsSender, webUrl: string, now: () => Date = () => new Date()): Promise<number> {
+export async function runTrackingSms(
+  db: Db,
+  sender: SmsSender,
+  webUrl: string,
+  now: () => Date = () => new Date(),
+): Promise<number> {
   return db.withWorker(async (tx) => {
     const rows = (
       await tx.execute(sql`
@@ -36,11 +47,18 @@ export async function runTrackingSms(db: Db, sender: SmsSender, webUrl: string, 
       let done = false;
       try {
         const found = (
-          await tx.execute(sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`)
-        ).rows[0] as { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
-        if (!found?.p) done = true; // nothing to send (a closed account): the row is closed and emptied
+          await tx.execute(
+            sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
+          )
+        ).rows[0] as
+          { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
+        if (!found?.p)
+          done = true; // nothing to send (a closed account): the row is closed and emptied
         else {
-          await sender.send(found.p.phone, trackingText(found.p.locale, found.p.tracking_number, webUrl));
+          await sender.send(
+            found.p.phone,
+            trackingText(found.p.locale, found.p.tracking_number, webUrl),
+          );
           done = true;
         }
       } catch {
@@ -48,7 +66,9 @@ export async function runTrackingSms(db: Db, sender: SmsSender, webUrl: string, 
       }
       const attempts = row.attempts + 1;
       if (done || attempts >= MAX_ATTEMPTS) {
-        await tx.execute(sql`update core.outbox set attempts = ${attempts}, processed_at = ${now()}, payload = '{}'::jsonb where id = ${row.id}`);
+        await tx.execute(
+          sql`update core.outbox set attempts = ${attempts}, processed_at = ${now()}, payload = '{}'::jsonb where id = ${row.id}`,
+        );
         closed += 1;
       } else {
         await tx.execute(sql`update core.outbox set attempts = ${attempts} where id = ${row.id}`);

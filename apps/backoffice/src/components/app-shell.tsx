@@ -14,7 +14,15 @@ import { useSession } from "./session";
  * The shell of every back-office page: the sidebar of the role (only what its DR rows allow, with no count badges: they are example
  * data in the mockup), the user menu, and `<main id="main">`. In 25b the screens are placeholders; the dashboard is #26.
  */
-export function AppShell({ role, name, children }: { role: BackofficeRole; name: string; children: ReactNode }) {
+export function AppShell({
+  role,
+  name,
+  children,
+}: {
+  role: BackofficeRole;
+  name: string;
+  children: ReactNode;
+}) {
   const t = useTranslations("backoffice");
   const pathname = usePathname();
   const router = useRouter();
@@ -47,7 +55,13 @@ export function AppShell({ role, name, children }: { role: BackofficeRole; name:
         {groupsFor(role).map((group) => (
           <NavGroup key={group.key} label={t(`nav.groups.${group.key}`)}>
             {group.items.map((item) => (
-              <NavItem key={item.id} as={Link} href={pathOf(item.slug)} icon={item.icon} current={pathname === pathOf(item.slug)}>
+              <NavItem
+                key={item.id}
+                as={Link}
+                href={pathOf(item.slug)}
+                icon={item.icon}
+                current={pathname === pathOf(item.slug)}
+              >
                 {t(`nav.items.${item.label}`)}
               </NavItem>
             ))}

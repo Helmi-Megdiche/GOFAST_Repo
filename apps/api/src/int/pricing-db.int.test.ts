@@ -60,7 +60,9 @@ describe("R201_T04 core.zone_at (PostGIS edges)", () => {
     expect(await zoneAt(10.35, 36.05)).toBeNull();
   });
   it("a zone without area never matches, and the index on the area exists", async () => {
-    await q("insert into core.zones (name, name_ar, name_en, governorate, active) values ('Sans polygone', 'بلا مضلع', 'Sans polygone', 'Tunis', true)");
+    await q(
+      "insert into core.zones (name, name_ar, name_en, governorate, active) values ('Sans polygone', 'بلا مضلع', 'Sans polygone', 'Tunis', true)",
+    );
     expect(await zoneAt(10.05, 36.05)).toBe(ZONES.alpha);
     const idx = await q(
       `select indexdef from pg_indexes where schemaname = 'core' and tablename = 'zones' and indexdef ilike '%gist%'`,
@@ -69,12 +71,16 @@ describe("R201_T04 core.zone_at (PostGIS edges)", () => {
   });
   it("only the four governorates of D1 are accepted", async () => {
     await expectDbError(
-      q("insert into core.zones (name, name_ar, name_en, governorate) values ('Hors', 'خارج', 'Hors', 'Sfax')"),
+      q(
+        "insert into core.zones (name, name_ar, name_en, governorate) values ('Hors', 'خارج', 'Hors', 'Sfax')",
+      ),
       /zones_governorate_check|violates check/,
     );
   });
   it("the app may call zone_at and read the zones, not write them", async () => {
-    const ids = await app.withNoActor((tx) => tx.execute(sql`select core.zone_at(10.05, 36.05) as id`));
+    const ids = await app.withNoActor((tx) =>
+      tx.execute(sql`select core.zone_at(10.05, 36.05) as id`),
+    );
     expect(ids.rows[0]!.id).toBe(ZONES.alpha);
     await expectDbError(
       app.withNoActor((tx) => tx.execute(sql`update core.zones set active = false`)),
@@ -133,17 +139,31 @@ describe("R206_T52 core.prices: versioned and per zone", () => {
     try {
       const repo = new PricingRepo(app);
       const at = new Date("2026-11-12T10:00:00Z");
-      const express = (rows: { serviceCode: string; withPackaging: boolean; millimes: number | null; zoneId: string | null }[]) =>
-        rows.find((r) => r.serviceCode === "express" && !r.withPackaging);
-      expect(express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.bravo)))).toMatchObject({ millimes: 14000, zoneId: ZONES.bravo });
+      const express = (
+        rows: {
+          serviceCode: string;
+          withPackaging: boolean;
+          millimes: number | null;
+          zoneId: string | null;
+        }[],
+      ) => rows.find((r) => r.serviceCode === "express" && !r.withPackaging);
+      expect(
+        express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.bravo))),
+      ).toMatchObject({ millimes: 14000, zoneId: ZONES.bravo });
       // another zone has no row of its own: the default in force (the newer one) applies
-      expect(express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.alpha)))).toMatchObject({ millimes: 16000, zoneId: null });
+      expect(
+        express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.alpha))),
+      ).toMatchObject({ millimes: 16000, zoneId: null });
     } finally {
-      await q("delete from core.prices where service_code = 'express' and not with_packaging and millimes in (14000, 16000)");
+      await q(
+        "delete from core.prices where service_code = 'express' and not with_packaging and millimes in (14000, 16000)",
+      );
     }
   });
   it("the app reads prices and cannot change them", async () => {
-    const r = await app.withNoActor((tx) => tx.execute(sql`select count(*)::int as n from core.prices`));
+    const r = await app.withNoActor((tx) =>
+      tx.execute(sql`select count(*)::int as n from core.prices`),
+    );
     expect(r.rows[0]!.n).toBeGreaterThanOrEqual(6);
     await expectDbError(
       app.withNoActor((tx) => tx.execute(sql`update core.prices set millimes = 1`)),
@@ -190,24 +210,37 @@ describe("core.pricing_settings: one typed row, the values of the plan", () => {
       expect(s[key], key).toBeNull();
   });
   it("can never have a second row, and a tax basis is ttc, ht or null", async () => {
-    await expectDbError(q("insert into core.pricing_settings default values"), /duplicate key|unique/);
+    await expectDbError(
+      q("insert into core.pricing_settings default values"),
+      /duplicate key|unique/,
+    );
     await expectDbError(q("update core.pricing_settings set tax_basis = 'both'"), /violates check/);
   });
   it("R204: the database refuses a setting the domain cannot price (no silent clamping)", async () => {
     const bad: [string, string][] = [
-      [`max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G + 1}`, "above the domain's MAX_PARCEL_WEIGHT_G (999900)"],
+      [
+        `max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G + 1}`,
+        "above the domain's MAX_PARCEL_WEIGHT_G (999900)",
+      ],
       ["weight_included_g = 2500", "weight_included_g not a multiple of 1000"],
       ["quote_validity_ms = 2147483648", "quote_validity_ms above 2147483647"],
       [`max_parcels = ${MAX_PARCELS + 1}`, "max_parcels above the domain's MAX_PARCELS (10)"],
     ];
-    for (const [set] of bad) await expectDbError(q(`update core.pricing_settings set ${set}`), /violates check/);
+    for (const [set] of bad)
+      await expectDbError(q(`update core.pricing_settings set ${set}`), /violates check/);
     // the limits themselves are accepted, then put back
-    await q(`update core.pricing_settings set max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G}, weight_included_g = 3000, quote_validity_ms = 2147483647, max_parcels = ${MAX_PARCELS}`);
-    await q("update core.pricing_settings set max_parcel_weight_g = null, weight_included_g = 2000, quote_validity_ms = 900000");
+    await q(
+      `update core.pricing_settings set max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G}, weight_included_g = 3000, quote_validity_ms = 2147483647, max_parcels = ${MAX_PARCELS}`,
+    );
+    await q(
+      "update core.pricing_settings set max_parcel_weight_g = null, weight_included_g = 2000, quote_validity_ms = 900000",
+    );
     expect(bad).toHaveLength(4);
   });
   it("the app reads the settings and cannot write them", async () => {
-    const r = await app.withNoActor((tx) => tx.execute(sql`select max_parcels from core.pricing_settings`));
+    const r = await app.withNoActor((tx) =>
+      tx.execute(sql`select max_parcels from core.pricing_settings`),
+    );
     expect(Number(r.rows[0]!.max_parcels)).toBe(10);
     await expectDbError(
       app.withNoActor((tx) => tx.execute(sql`update core.pricing_settings set max_parcels = 99`)),
@@ -229,12 +262,16 @@ describe("core.quotes: public, insert and select only, no address text (RV-18)",
 
   it("the app with nobody behind the request inserts and reads a quote", async () => {
     await app.withNoActor((tx) => tx.execute(insert(id)));
-    const r = await app.withNoActor((tx) => tx.execute(sql`select total_millimes from core.quotes where id = ${id}`));
+    const r = await app.withNoActor((tx) =>
+      tx.execute(sql`select total_millimes from core.quotes where id = ${id}`),
+    );
     expect(r.rows).toHaveLength(1);
   });
   it("the app can neither update nor delete a quote, and a read-back shows it unchanged (RV-21)", async () => {
     await expectDbError(
-      app.withNoActor((tx) => tx.execute(sql`update core.quotes set total_millimes = 1 where id = ${id}`)),
+      app.withNoActor((tx) =>
+        tx.execute(sql`update core.quotes set total_millimes = 1 where id = ${id}`),
+      ),
       /permission denied/,
     );
     await expectDbError(
@@ -247,9 +284,17 @@ describe("core.quotes: public, insert and select only, no address text (RV-18)",
   it("R204 RV-18: the read-only login cannot read the address key hashes (the names end in _hash)", async () => {
     const ro = new Db(db.url("fastgo_readonly"), 1);
     try {
-      await expectDbError(ro.withNoActor((tx) => tx.execute(sql`select departure_key_hash from core.quotes`)), /permission denied/);
-      await expectDbError(ro.withNoActor((tx) => tx.execute(sql`select arrival_key_hash from core.quotes`)), /permission denied/);
-      const r = await ro.withNoActor((tx) => tx.execute(sql`select total_millimes from core.quotes limit 1`));
+      await expectDbError(
+        ro.withNoActor((tx) => tx.execute(sql`select departure_key_hash from core.quotes`)),
+        /permission denied/,
+      );
+      await expectDbError(
+        ro.withNoActor((tx) => tx.execute(sql`select arrival_key_hash from core.quotes`)),
+        /permission denied/,
+      );
+      const r = await ro.withNoActor((tx) =>
+        tx.execute(sql`select total_millimes from core.quotes limit 1`),
+      );
       expect(r.rows).toHaveLength(1);
     } finally {
       await ro.close();
@@ -273,13 +318,17 @@ describe("core.quotes: public, insert and select only, no address text (RV-18)",
       await base(justExpired, "now() - interval '2 hours'", "now() - interval '1 hour'");
       await base(live, "now()", "now() + interval '15 minutes'");
       expect(await purgeExpiredQuotes(worker)).toBeGreaterThanOrEqual(1);
-      const left = (await q("select id from core.quotes where id = any($1)", [[old, live, justExpired]])).rows.map((r) => r.id);
+      const left = (
+        await q("select id from core.quotes where id = any($1)", [[old, live, justExpired]])
+      ).rows.map((r) => r.id);
       expect(left.sort()).toEqual([live, justExpired].sort());
       // the policy lets the worker delete an expired quote only, whatever the clock it is given
       await worker.withWorker((tx) => tx.execute(sql`delete from core.quotes where id = ${live}`));
       expect((await q("select id from core.quotes where id = $1", [live])).rows).toHaveLength(1);
       await expectDbError(
-        worker.withWorker((tx) => tx.execute(sql`update core.quotes set total_millimes = 2 where id = ${live}`)),
+        worker.withWorker((tx) =>
+          tx.execute(sql`update core.quotes set total_millimes = 2 where id = ${live}`),
+        ),
         /permission denied/,
       );
     } finally {
@@ -288,9 +337,13 @@ describe("core.quotes: public, insert and select only, no address text (RV-18)",
   });
   it("has no column that could hold an address text", async () => {
     const cols = (
-      await q(`select column_name from information_schema.columns where table_schema = 'core' and table_name = 'quotes'`)
+      await q(
+        `select column_name from information_schema.columns where table_schema = 'core' and table_name = 'quotes'`,
+      )
     ).rows.map((c) => c.column_name as string);
-    expect(cols.filter((c) => /text|line|address|landmark|label/.test(c) && !/^lines$/.test(c))).toEqual([]);
+    expect(
+      cols.filter((c) => /text|line|address|landmark|label/.test(c) && !/^lines$/.test(c)),
+    ).toEqual([]);
     expect(cols).toEqual(expect.arrayContaining(["departure_key_hash", "arrival_key_hash"]));
   });
 });

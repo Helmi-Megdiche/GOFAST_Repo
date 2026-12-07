@@ -129,7 +129,7 @@ describe("draft v2: a v1 draft is migrated, never dropped (GH-10, RV-08)", () =>
     expect(loaded?.parcel.weights).toEqual(["2,5"]);
   });
 
-  // RV-18: a lost submit must stay retryable. A quote with a pending submit is never dropped, even
+  // RV-35: a lost submit must stay retryable. A quote with a pending submit is never dropped, even
   // when it lacks a price line, because the fingerprint (and the stored body) were made from it.
   it.each([
     ["without a stored body", undefined],

@@ -1,13 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { BACKOFFICE_ROLES, RIGHTS, hasAccess, rightOf, type BackofficeRole, type RightRow } from "@fastgo/domain";
-import { LANDING, NAV_GROUPS, NAV_ITEMS, canOpen, groupsFor, itemOfSlug, landingSlug, pathOf, visibleItems } from "./nav";
+import {
+  BACKOFFICE_ROLES,
+  RIGHTS,
+  hasAccess,
+  rightOf,
+  type BackofficeRole,
+  type RightRow,
+} from "@fastgo/domain";
+import {
+  LANDING,
+  NAV_GROUPS,
+  NAV_ITEMS,
+  canOpen,
+  groupsFor,
+  itemOfSlug,
+  landingSlug,
+  pathOf,
+  visibleItems,
+} from "./nav";
 
 // GH-25 25b T29 DR01-DR35: the navigation of each role, from the cahier's matrix and nothing else. The screens themselves are #26 and later.
 
 const SLUGS = [
-  "tableau-de-bord", "direction", "a-confirmer", "dispatch", "commandes", "colis", "incidents", "tournees", "clients", "livreurs",
-  "reclamations", "caisses", "factures", "reglements", "reversements", "comptabilite", "contrats", "zones", "flotte", "documents",
-  "rapports", "utilisateurs", "journal", "parametres",
+  "tableau-de-bord",
+  "direction",
+  "a-confirmer",
+  "dispatch",
+  "commandes",
+  "colis",
+  "incidents",
+  "tournees",
+  "clients",
+  "livreurs",
+  "reclamations",
+  "caisses",
+  "factures",
+  "reglements",
+  "reversements",
+  "comptabilite",
+  "contrats",
+  "zones",
+  "flotte",
+  "documents",
+  "rapports",
+  "utilisateurs",
+  "journal",
+  "parametres",
 ];
 const ids = (role: BackofficeRole) => visibleItems(role).map((i) => i.id);
 
@@ -40,7 +78,8 @@ describe("the sidebar of the mockup: 6 groups, 24 items, in order", () => {
   it("the action rows are on the screens the senior named", () => {
     const rowsOf = (id: string) => NAV_ITEMS.find((i) => i.id === id)?.rows ?? [];
     for (const r of ["DR04", "DR06"]) expect(rowsOf("A02")).toContain(r);
-    for (const r of ["DR10", "DR11"]) for (const a of ["A08", "A09"]) expect(rowsOf(a)).toContain(r);
+    for (const r of ["DR10", "DR11"])
+      for (const a of ["A08", "A09"]) expect(rowsOf(a)).toContain(r);
     expect(rowsOf("A10")).toContain("DR13");
     for (const r of ["DR15", "DR16", "DR17"]) expect(rowsOf("A25")).toContain(r);
     expect(rowsOf("A12")).toContain("DR20");
@@ -66,15 +105,49 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
 
   it("is exactly the matrix: an item is visible iff a listed row is not a dash, for every role and every item", () => {
     for (const role of BACKOFFICE_ROLES)
-      for (const item of NAV_ITEMS) expect(canOpen(role, item.slug), `${role} ${item.id}`).toBe(item.rows.some((r) => rightOf(role, r) !== "–"));
+      for (const item of NAV_ITEMS)
+        expect(canOpen(role, item.slug), `${role} ${item.id}`).toBe(
+          item.rows.some((r) => rightOf(role, r) !== "–"),
+        );
   });
 
   it("the hidden items of each role (the API's 403 for the same rows)", () => {
-    const hidden = (role: BackofficeRole) => NAV_ITEMS.filter((i) => !ids(role).includes(i.id)).map((i) => i.id);
+    const hidden = (role: BackofficeRole) =>
+      NAV_ITEMS.filter((i) => !ids(role).includes(i.id)).map((i) => i.id);
     expect(hidden("management")).toEqual(["A05", "A06", "A02", "A08", "A09", "A07", "A21", "A31"]);
     expect(hidden("operations")).toEqual(["A21", "A31", "A32", "A33"]);
-    expect(hidden("customer_service")).toEqual(["A30", "A05", "A06", "A07", "A12", "A22", "A21", "A23", "A24", "A25", "A17", "A27", "A31", "A32", "A33"]);
-    expect(hidden("accountant")).toEqual(["A01", "A05", "A06", "A02", "A08", "A09", "A07", "A12", "A17", "A27", "A31", "A32", "A33"]);
+    expect(hidden("customer_service")).toEqual([
+      "A30",
+      "A05",
+      "A06",
+      "A07",
+      "A12",
+      "A22",
+      "A21",
+      "A23",
+      "A24",
+      "A25",
+      "A17",
+      "A27",
+      "A31",
+      "A32",
+      "A33",
+    ]);
+    expect(hidden("accountant")).toEqual([
+      "A01",
+      "A05",
+      "A06",
+      "A02",
+      "A08",
+      "A09",
+      "A07",
+      "A12",
+      "A17",
+      "A27",
+      "A31",
+      "A32",
+      "A33",
+    ]);
   });
 
   it("Admin is not a superuser: it never sees A21 Règlements or A22 Caisses (DR26 to DR29 are dashes)", () => {
@@ -92,8 +165,17 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
   });
 
   it("groupsFor hides a group with no visible item, and keeps the order", () => {
-    expect(groupsFor("cashier").map((g) => [g.key, g.items.map((i) => i.id)])).toEqual([["finance", ["A22"]]]);
-    expect(groupsFor("admin").map((g) => g.key)).toEqual(["pilotage", "exploitation", "relation", "finance", "gestion", "administration"]);
+    expect(groupsFor("cashier").map((g) => [g.key, g.items.map((i) => i.id)])).toEqual([
+      ["finance", ["A22"]],
+    ]);
+    expect(groupsFor("admin").map((g) => g.key)).toEqual([
+      "pilotage",
+      "exploitation",
+      "relation",
+      "finance",
+      "gestion",
+      "administration",
+    ]);
   });
 });
 
@@ -112,10 +194,13 @@ describe("the landing page is an explicit table, and it is visible to its role",
     expect(itemOfSlug(LANDING.accountant)?.id).toBe("A19");
     expect(itemOfSlug(LANDING.cashier)?.id).toBe("A22");
   });
-  it.each(BACKOFFICE_ROLES)("the landing page of %s is visible to it, and is A01 exactly when the role has DR01", (role) => {
-    expect(canOpen(role, landingSlug(role))).toBe(true);
-    expect(landingSlug(role) === "tableau-de-bord").toBe(rightOf(role, "DR01") !== "–");
-  });
+  it.each(BACKOFFICE_ROLES)(
+    "the landing page of %s is visible to it, and is A01 exactly when the role has DR01",
+    (role) => {
+      expect(canOpen(role, landingSlug(role))).toBe(true);
+      expect(landingSlug(role) === "tableau-de-bord").toBe(rightOf(role, "DR01") !== "–");
+    },
+  );
   it("pathOf gives the French slug path, whatever the language", () => {
     expect(pathOf("factures")).toBe("/factures");
     expect(pathOf(landingSlug("cashier"))).toBe("/caisses");

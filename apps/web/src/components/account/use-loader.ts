@@ -22,7 +22,9 @@ export function useLoader<T>(
   const session = useSession();
   const locale = useLocale();
   const [version, setVersion] = useState(0);
-  const [stored, setStored] = useState<{ id: string; scope: string; result: Loaded<T> } | null>(null);
+  const [stored, setStored] = useState<{ id: string; scope: string; result: Loaded<T> } | null>(
+    null,
+  );
   const scope = `${session?.accountId ?? ""}|${key}`;
   const id = `${scope}|${version}`;
 

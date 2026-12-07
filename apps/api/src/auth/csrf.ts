@@ -22,8 +22,11 @@ export class CsrfGuard implements CanActivate {
     const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
     if (cookies[this.options.cookieName] === undefined) return true;
     const origin = req.headers.origin;
-    if (!origin || !this.options.allowedOrigins.includes(origin)) throw new ApiError("ACCESS_DENIED");
-    const hasBody = Number(req.headers["content-length"] ?? 0) > 0 || req.headers["transfer-encoding"] !== undefined;
+    if (!origin || !this.options.allowedOrigins.includes(origin))
+      throw new ApiError("ACCESS_DENIED");
+    const hasBody =
+      Number(req.headers["content-length"] ?? 0) > 0 ||
+      req.headers["transfer-encoding"] !== undefined;
     if (hasBody && !/^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""))) {
       throw new ApiError("ACCESS_DENIED");
     }

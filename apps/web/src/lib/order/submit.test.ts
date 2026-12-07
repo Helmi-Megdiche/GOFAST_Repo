@@ -95,7 +95,7 @@ describe("submitOrder (R202)", () => {
   });
 });
 
-describe("a lost submit whose quote lacks a price line (GH-10-D7, RV-18)", () => {
+describe("a lost submit whose quote lacks a price line (GH-10-D7, RV-35)", () => {
   // A v1 draft saved before PRICE_LINES gained a key: the fingerprint was made from that quote.
   const pendingWithMissingLine = (withBody: boolean) => {
     const ready = readyDraft(T0);

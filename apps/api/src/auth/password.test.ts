@@ -10,7 +10,9 @@ describe("Passwords (Argon2id)", () => {
     expect(await passwords.verify(hash, "wrong password!")).toBe(false);
   });
   it("salts: two hashes of one password differ", async () => {
-    expect(await passwords.hash("same password 1")).not.toBe(await passwords.hash("same password 1"));
+    expect(await passwords.hash("same password 1")).not.toBe(
+      await passwords.hash("same password 1"),
+    );
   });
   it("a bad stored value verifies to false, never throws", async () => {
     expect(await passwords.verify("not a hash", "whatever")).toBe(false);

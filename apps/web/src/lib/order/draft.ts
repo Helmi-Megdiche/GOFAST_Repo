@@ -270,7 +270,7 @@ function migrate(value: unknown): unknown {
 /**
  * A quote that lacks a price line (saved before the line existed) is dropped so W14 prices the order
  * again; no value is invented for the missing line. Never while a submit waits for its answer: the
- * retry (R202, RV-18) must send the same quote, and the order may already exist on the server. The
+ * retry (R202, RV-35) must send the same quote, and the order may already exist on the server. The
  * screens skip a line the quote does not have (presentPriceLines).
  */
 function dropIncompleteQuote(draft: OrderDraft): OrderDraft {

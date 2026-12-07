@@ -38,11 +38,20 @@ beforeAll(async () => {
   await operator.connect();
   app = await createApp(
     { trustProxy: false },
-    authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, { db, redis, authSecret: "s".repeat(40), totpKey: KEY, now: () => new Date(now) }),
+    authOptions(
+      { nodeEnv: "test", allowedOrigins: [ORIGIN] },
+      { db, redis, authSecret: "s".repeat(40), totpKey: KEY, now: () => new Date(now) },
+    ),
   );
   BOOT = randomUUID();
-  await q(`insert into core.accounts (id, kind, role, full_name, email, status) values ($1, 'staff', 'admin', 'First admin', 'first-admin@fastgo.example', 'active')`, [BOOT]);
-  await operator.query("select core.staff_totp_enrol($1::uuid, $2::bytea, null::uuid)", [BOOT, encryptSecret(newSecret(), KEY, BOOT)]);
+  await q(
+    `insert into core.accounts (id, kind, role, full_name, email, status) values ($1, 'staff', 'admin', 'First admin', 'first-admin@fastgo.example', 'active')`,
+    [BOOT],
+  );
+  await operator.query("select core.staff_totp_enrol($1::uuid, $2::bytea, null::uuid)", [
+    BOOT,
+    encryptSecret(newSecret(), KEY, BOOT),
+  ]);
 }, 240_000);
 afterAll(async () => {
   await app?.close();
@@ -55,7 +64,11 @@ afterAll(async () => {
 
 let ip = "10.30.0.1";
 type Res = { statusCode: number; headers: Record<string, unknown>; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const call = (method: "GET" | "POST", url: string, opts: { body?: unknown; cookie?: string } = {}): Promise<Res> =>
+const call = (
+  method: "GET" | "POST",
+  url: string,
+  opts: { body?: unknown; cookie?: string } = {},
+): Promise<Res> =>
   app.inject({
     method,
     url,
@@ -84,8 +97,17 @@ async function make(role: string, over: { enrol?: boolean; status?: string } = {
   const secret = newSecret();
   const enrol = over.enrol ?? kind === "staff";
   if (enrol) {
-    if (kind === "staff" && role !== "driver" && !closed) await operator.query("select core.staff_totp_enrol($1::uuid, $2::bytea, $3::uuid)", [id, encryptSecret(secret, KEY, id), BOOT]);
-    else await q("insert into core.staff_totp (account_id, secret_enc) values ($1, $2)", [id, encryptSecret(secret, KEY, id)]);
+    if (kind === "staff" && role !== "driver" && !closed)
+      await operator.query("select core.staff_totp_enrol($1::uuid, $2::bytea, $3::uuid)", [
+        id,
+        encryptSecret(secret, KEY, id),
+        BOOT,
+      ]);
+    else
+      await q("insert into core.staff_totp (account_id, secret_enc) values ($1, $2)", [
+        id,
+        encryptSecret(secret, KEY, id),
+      ]);
   }
   return { id, email, secret };
 }
@@ -94,10 +116,18 @@ const staffSignIn = (who: Who, code: string, password = PASSWORD, identifier = w
   call("POST", "/v1/staff/sessions", { body: { identifier, password, code } });
 /** The answer of a refusal without its trace id: the same for every cause. */
 const refusal = (res: Res) => {
-  const error = Object.fromEntries(Object.entries(res.json().error as Record<string, unknown>).filter(([k]) => k !== "trace_id"));
+  const error = Object.fromEntries(
+    Object.entries(res.json().error as Record<string, unknown>).filter(([k]) => k !== "trace_id"),
+  );
   return { status: res.statusCode, error };
 };
-const SAME_401 = { status: 401, error: expect.objectContaining({ code: "AUTH_REQUIRED", fields: [{ name: "identifier", reason: "invalidCredentials" }] }) };
+const SAME_401 = {
+  status: 401,
+  error: expect.objectContaining({
+    code: "AUTH_REQUIRED",
+    fields: [{ name: "identifier", reason: "invalidCredentials" }],
+  }),
+};
 
 describe("GH-25 T60: the right code signs a staff member in", () => {
   it("201 with the person, a 12-hour session cookie, and the session works on GET /v1/me", async () => {
@@ -115,14 +145,23 @@ describe("GH-25 T60: the right code signs a staff member in", () => {
 
   it("each back-office role signs in; a malformed code is a 400 before anything is checked", async () => {
     ip = "10.30.1.2";
-    for (const role of ["agent", "operations", "logistics", "customer_service", "accountant", "management", "cashier"]) {
+    for (const role of [
+      "agent",
+      "operations",
+      "logistics",
+      "customer_service",
+      "accountant",
+      "management",
+      "cashier",
+    ]) {
       const who = await make(role);
       const res = await staffSignIn(who, codeAt(who));
       expect([role, res.statusCode]).toEqual([role, 201]);
       expect(res.json().role).toBe(role);
     }
     const who = await make("agent");
-    for (const bad of ["12345", "1234567", "12345a", ""]) expect((await staffSignIn(who, bad)).statusCode, bad).toBe(400);
+    for (const bad of ["12345", "1234567", "12345a", ""])
+      expect((await staffSignIn(who, bad)).statusCode, bad).toBe(400);
   });
 });
 
@@ -165,7 +204,12 @@ describe("GH-25 T60 RV-19 RV-20: every refusal is the same 401", () => {
       refusal(await staffSignIn(staff, codeAt(staff), "wrong password")),
       refusal(await staffSignIn(staff, codeAt(staff), PASSWORD, "nobody@fastgo.example")),
       refusal(await staffSignIn(await make("agent", { enrol: false }), "123456")),
-      refusal(await (async () => { const c = await make("agent", { status: "closed" }); return staffSignIn(c, codeAt(c)); })()),
+      refusal(
+        await (async () => {
+          const c = await make("agent", { status: "closed" });
+          return staffSignIn(c, codeAt(c));
+        })(),
+      ),
     ];
     for (const role of ["individual", "merchant", "driver"]) {
       const p = await make(role, { enrol: true }); // even with a secret on file, the role is not a back-office role
@@ -179,11 +223,19 @@ describe("GH-25 T60 RV-19 RV-20: every refusal is the same 401", () => {
     ip = "10.30.3.2";
     for (const role of ["agent", "admin", "cashier", "management"]) {
       const who = await make(role);
-      const res = await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } });
+      const res = await call("POST", "/v1/sessions", {
+        body: { identifier: who.email, password: PASSWORD },
+      });
       expect([role, refusal(res)]).toEqual([role, expect.objectContaining(SAME_401)]);
     }
     const customer = await make("individual");
-    expect((await call("POST", "/v1/sessions", { body: { identifier: customer.email, password: PASSWORD } })).statusCode).toBe(201);
+    expect(
+      (
+        await call("POST", "/v1/sessions", {
+          body: { identifier: customer.email, password: PASSWORD },
+        })
+      ).statusCode,
+    ).toBe(201);
   });
 });
 
@@ -197,7 +249,12 @@ describe("GH-25 T60: audit, with no code and no secret", () => {
     expect((await staffSignIn(who, code, "wrong password")).statusCode).toBe(401);
     expect((await staffSignIn(who, code)).statusCode).toBe(201);
     expect((await staffSignIn(who, code)).statusCode).toBe(401); // replay
-    const rows = (await q("select action, entity, entity_id, details from gestion.audit_events where entity_id = $1 and action like 'staff.signin%' order by at, id", [who.id])).rows;
+    const rows = (
+      await q(
+        "select action, entity, entity_id, details from gestion.audit_events where entity_id = $1 and action like 'staff.signin%' order by at, id",
+        [who.id],
+      )
+    ).rows;
     expect(rows.map((r) => [r.action, r.details.reason ?? null])).toEqual([
       ["staff.signin.refused", "code"],
       ["staff.signin.refused", "password"],
@@ -205,17 +262,43 @@ describe("GH-25 T60: audit, with no code and no secret", () => {
       ["staff.signin.refused", "replay"],
     ]);
     const text = JSON.stringify(rows);
-    for (const secret of [code, wrong, base32Encode(who.secret), who.secret.toString("hex"), PASSWORD, who.email]) expect(text).not.toContain(secret);
+    for (const secret of [
+      code,
+      wrong,
+      base32Encode(who.secret),
+      who.secret.toString("hex"),
+      PASSWORD,
+      who.email,
+    ])
+      expect(text).not.toContain(secret);
   });
 
   it("an unknown account and a customer are audited without naming the identifier", async () => {
     ip = "10.30.4.2";
-    const before = Number((await q("select count(*) as n from gestion.audit_events where action = 'staff.signin.refused'")).rows[0].n);
+    const before = Number(
+      (
+        await q(
+          "select count(*) as n from gestion.audit_events where action = 'staff.signin.refused'",
+        )
+      ).rows[0].n,
+    );
     await staffSignIn({ id: "", email: "ghost@fastgo.example", secret: newSecret() }, "123456");
     const customer = await make("individual");
     await staffSignIn(customer, codeAt(customer));
-    const rows = (await q("select entity_id, details from gestion.audit_events where action = 'staff.signin.refused' order by at desc, id desc limit 2")).rows;
-    expect(Number((await q("select count(*) as n from gestion.audit_events where action = 'staff.signin.refused'")).rows[0].n)).toBe(before + 2);
+    const rows = (
+      await q(
+        "select entity_id, details from gestion.audit_events where action = 'staff.signin.refused' order by at desc, id desc limit 2",
+      )
+    ).rows;
+    expect(
+      Number(
+        (
+          await q(
+            "select count(*) as n from gestion.audit_events where action = 'staff.signin.refused'",
+          )
+        ).rows[0].n,
+      ),
+    ).toBe(before + 2);
     expect(JSON.stringify(rows)).not.toContain("ghost@fastgo.example");
     expect(JSON.stringify(rows)).not.toContain(customer.email);
   });
@@ -225,7 +308,8 @@ describe("GH-25 R102: the attempts are limited per account and per IP", () => {
   it("the 6th attempt on one identifier is 429 with Retry-After, even with the right code", async () => {
     ip = "10.30.5.1";
     const who = await make("agent");
-    for (let i = 0; i < 5; i += 1) expect((await staffSignIn(who, "000000", "wrong password")).statusCode).toBe(401);
+    for (let i = 0; i < 5; i += 1)
+      expect((await staffSignIn(who, "000000", "wrong password")).statusCode).toBe(401);
     const blocked = await staffSignIn(who, codeAt(who));
     expect(blocked.statusCode).toBe(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
@@ -233,7 +317,11 @@ describe("GH-25 R102: the attempts are limited per account and per IP", () => {
 
   it("20 attempts from one IP on different identifiers are the limit of that IP", async () => {
     ip = "10.30.5.2";
-    for (let i = 0; i < 20; i += 1) await staffSignIn({ id: "", email: `ghost${i}@fastgo.example`, secret: newSecret() }, "123456");
+    for (let i = 0; i < 20; i += 1)
+      await staffSignIn(
+        { id: "", email: `ghost${i}@fastgo.example`, secret: newSecret() },
+        "123456",
+      );
     const who = await make("agent");
     expect((await staffSignIn(who, codeAt(who))).statusCode).toBe(429);
   });
@@ -250,7 +338,9 @@ const forgetLimits = async () => {
   const keys = await redis.keys("rl:*");
   if (keys.length > 0) await redis.del(...keys);
 };
-const stateOf = async (who: Who) => (await q("select failed_codes, locked_at from core.staff_totp where account_id = $1", [who.id])).rows[0];
+const stateOf = async (who: Who) =>
+  (await q("select failed_codes, locked_at from core.staff_totp where account_id = $1", [who.id]))
+    .rows[0];
 
 describe("GH-25 B1: wrong codes are counted per account, after the right password, and lock the account", () => {
   const N = PROVISIONAL.staffCodeFailuresBeforeLock;
@@ -262,24 +352,40 @@ describe("GH-25 B1: wrong codes are counted per account, after the right passwor
     // Two spellings of the same account: the per-identifier limit (5 each) is not what stops this, the count per account is.
     for (let i = 0; i < N; i += 1) {
       ip = `10.31.${seq}.${i + 1}`;
-      expect((await staffSignIn(who, wrongCodeFor(who), PASSWORD, i % 2 === 0 ? who.email : phone)).statusCode).toBe(401);
+      expect(
+        (await staffSignIn(who, wrongCodeFor(who), PASSWORD, i % 2 === 0 ? who.email : phone))
+          .statusCode,
+      ).toBe(401);
     }
     expect((await stateOf(who)).locked_at).not.toBeNull();
     await forgetLimits(); // the sign-in limit would answer 429 now; the lock is what must answer
     ip = `10.31.${seq}.99`;
     expect(refusal(await staffSignIn(who, codeAt(who)))).toMatchObject(SAME_401);
     ip = `10.31.${seq}.98`;
-    expect(refusal(await staffSignIn(who, codeAt(who, 1), PASSWORD, phone))).toMatchObject(SAME_401); // by the phone as well
-    const audit = (await q("select details from gestion.audit_events where entity_id = $1 and action = 'staff.signin.locked'", [who.id])).rows;
+    expect(refusal(await staffSignIn(who, codeAt(who, 1), PASSWORD, phone))).toMatchObject(
+      SAME_401,
+    ); // by the phone as well
+    const audit = (
+      await q(
+        "select details from gestion.audit_events where entity_id = $1 and action = 'staff.signin.locked'",
+        [who.id],
+      )
+    ).rows;
     expect(audit).toHaveLength(1);
-    const reasons = (await q("select details->>'reason' as r from gestion.audit_events where entity_id = $1 and action = 'staff.signin.refused' order by at, id", [who.id])).rows.map((r) => r.r);
+    const reasons = (
+      await q(
+        "select details->>'reason' as r from gestion.audit_events where entity_id = $1 and action = 'staff.signin.refused' order by at, id",
+        [who.id],
+      )
+    ).rows.map((r) => r.r);
     expect(reasons.slice(-2)).toEqual(["locked", "locked"]);
   });
 
   it("a wrong PASSWORD does not count, and a success resets the count", async () => {
     const who = await make("agent");
     ip = `10.31.${seq}.1`;
-    for (let i = 0; i < 4; i += 1) expect((await staffSignIn(who, wrongCodeFor(who), "not the password")).statusCode).toBe(401);
+    for (let i = 0; i < 4; i += 1)
+      expect((await staffSignIn(who, wrongCodeFor(who), "not the password")).statusCode).toBe(401);
     expect(await stateOf(who)).toMatchObject({ failed_codes: 0, locked_at: null });
     await forgetLimits();
     ip = `10.31.${seq}.2`;
@@ -346,7 +452,17 @@ describe("GH-25 S5: every refusal does the same work (one password check, one se
     countingDb = new CountingDb(testDb.url("fastgo_app"), 2);
     app2 = await createApp(
       { trustProxy: false },
-      authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, { db: countingDb, redis, authSecret: "s".repeat(40), totpKey: KEY, now: () => new Date(now), passwords: counting }),
+      authOptions(
+        { nodeEnv: "test", allowedOrigins: [ORIGIN] },
+        {
+          db: countingDb,
+          redis,
+          authSecret: "s".repeat(40),
+          totpKey: KEY,
+          now: () => new Date(now),
+          passwords: counting,
+        },
+      ),
     );
   });
   afterAll(async () => {
@@ -357,8 +473,18 @@ describe("GH-25 S5: every refusal does the same work (one password check, one se
     counting.checks = 0;
     countingDb.secretLookups = 0;
     countingDb.failedCalls = 0;
-    const res = await app2.inject({ method: "POST", url: "/v1/staff/sessions", remoteAddress: ip, payload: { identifier, password, code } });
-    return { status: res.statusCode, checks: counting.checks, lookups: countingDb.secretLookups, failedCalls: countingDb.failedCalls };
+    const res = await app2.inject({
+      method: "POST",
+      url: "/v1/staff/sessions",
+      remoteAddress: ip,
+      payload: { identifier, password, code },
+    });
+    return {
+      status: res.statusCode,
+      checks: counting.checks,
+      lookups: countingDb.secretLookups,
+      failedCalls: countingDb.failedCalls,
+    };
   };
 
   it("unknown account, customer, wrong password, no enrolment, wrong code and locked: one password check, one secret lookup and one failed-code call each (the call only differs in its account: a wrong password must cost the same as a wrong code)", async () => {
@@ -367,8 +493,16 @@ describe("GH-25 S5: every refusal does the same work (one password check, one se
     const noEnrolment = await make("agent", { enrol: false });
     const customer = await make("individual");
     const locked = await make("agent");
-    await q("update core.staff_totp set locked_at = now(), failed_codes = $2 where account_id = $1", [locked.id, PROVISIONAL.staffCodeFailuresBeforeLock]);
-    const kinds: Array<[string, () => Promise<{ status: number; checks: number; lookups: number; failedCalls: number }>]> = [
+    await q(
+      "update core.staff_totp set locked_at = now(), failed_codes = $2 where account_id = $1",
+      [locked.id, PROVISIONAL.staffCodeFailuresBeforeLock],
+    );
+    const kinds: Array<
+      [
+        string,
+        () => Promise<{ status: number; checks: number; lookups: number; failedCalls: number }>,
+      ]
+    > = [
       ["unknown account", () => attempt("ghost@fastgo.example", PASSWORD, "123456")],
       ["customer", () => attempt(customer.email, PASSWORD, codeAt(customer))],
       ["wrong password", () => attempt(staff.email, "not the password", codeAt(staff))],
@@ -378,7 +512,10 @@ describe("GH-25 S5: every refusal does the same work (one password check, one se
     ];
     for (const [kind, run] of kinds) {
       ip = `10.32.0.${kinds.findIndex((k) => k[0] === kind) + 2}`;
-      expect([kind, await run()]).toEqual([kind, { status: 401, checks: 1, lookups: 1, failedCalls: 1 }]);
+      expect([kind, await run()]).toEqual([
+        kind,
+        { status: 401, checks: 1, lookups: 1, failedCalls: 1 },
+      ]);
     }
   });
 });
@@ -388,10 +525,21 @@ describe("GH-25 S2 (#49): no role of STAFF_ROLES gets in on the customer route; 
     ip = "10.33.0.1";
     for (const role of STAFF_ROLES) {
       const who = await make(role);
-      const customerRoute = await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } });
-      expect([role, "customer route", refusal(customerRoute)]).toEqual([role, "customer route", expect.objectContaining(SAME_401)]);
+      const customerRoute = await call("POST", "/v1/sessions", {
+        body: { identifier: who.email, password: PASSWORD },
+      });
+      expect([role, "customer route", refusal(customerRoute)]).toEqual([
+        role,
+        "customer route",
+        expect.objectContaining(SAME_401),
+      ]);
       const staffRoute = await staffSignIn(who, codeAt(who));
-      if (role === "driver") expect([role, "staff route", refusal(staffRoute)]).toEqual([role, "staff route", expect.objectContaining(SAME_401)]);
+      if (role === "driver")
+        expect([role, "staff route", refusal(staffRoute)]).toEqual([
+          role,
+          "staff route",
+          expect.objectContaining(SAME_401),
+        ]);
       else expect([role, "staff route", staffRoute.statusCode]).toEqual([role, "staff route", 201]);
     }
   });
@@ -402,9 +550,15 @@ describe("GH-25 M4: the staff route replaces the previous session and sets a saf
     ip = "10.34.0.1";
     const who = await make("management");
     const first = await staffSignIn(who, codeAt(who, -1));
-    const sidA = [first.headers["set-cookie"]].flat().join(";").match(/session=([^;]+)/)?.[1] as string;
+    const sidA = [first.headers["set-cookie"]]
+      .flat()
+      .join(";")
+      .match(/session=([^;]+)/)?.[1] as string;
     expect((await call("GET", "/v1/me", { cookie: sidA })).statusCode).toBe(200);
-    const second = await call("POST", "/v1/staff/sessions", { body: { identifier: who.email, password: PASSWORD, code: codeAt(who, 1) }, cookie: sidA });
+    const second = await call("POST", "/v1/staff/sessions", {
+      body: { identifier: who.email, password: PASSWORD, code: codeAt(who, 1) },
+      cookie: sidA,
+    });
     expect(second.statusCode).toBe(201);
     expect((await call("GET", "/v1/me", { cookie: sidA })).statusCode).toBe(401); // the old one is gone
     const cookie = [second.headers["set-cookie"]].flat().join(";");
@@ -418,11 +572,16 @@ describe("GH-25 M1: the audit is written before the session exists", () => {
   it("when the audit insert fails, the answer is not a success and no session is left", async () => {
     ip = "10.35.0.1";
     const who = await make("agent");
-    await q("alter table gestion.audit_events add constraint zz_no_signin_audit check (action <> 'staff.signin') not valid");
+    await q(
+      "alter table gestion.audit_events add constraint zz_no_signin_audit check (action <> 'staff.signin') not valid",
+    );
     try {
       const res = await staffSignIn(who, codeAt(who));
       expect(res.statusCode).toBeGreaterThanOrEqual(500);
-      expect(await new SessionStore(redis).destroyAll(who.id), "no session of this account is left in Redis").toBe(0);
+      expect(
+        await new SessionStore(redis).destroyAll(who.id),
+        "no session of this account is left in Redis",
+      ).toBe(0);
     } finally {
       await q("alter table gestion.audit_events drop constraint zz_no_signin_audit");
     }

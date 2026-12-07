@@ -45,12 +45,24 @@ describe("apiErrors", () => {
       expect(entries["apiErrors.outOfZone"], locale).toBeTruthy();
   });
   it("R204: every RULE_REFUSED reason of a quote has a message in fr, en and ar", () => {
-    for (const reason of ["outOfZone", "addressUnconfirmed", "tooManyParcels", "tooHeavy", "priceUnavailable"])
+    for (const reason of [
+      "outOfZone",
+      "addressUnconfirmed",
+      "tooManyParcels",
+      "tooHeavy",
+      "priceUnavailable",
+    ])
       for (const [locale, entries] of Object.entries(flat))
         expect(entries[`apiErrors.${reason}`], `${locale} ${reason}`).toBeTruthy();
   });
   it("GH-22 RV-05 R607: every RULE_REFUSED reason of an order has a message in fr, en and ar", () => {
-    for (const reason of ["quoteChanged", "phoneRequired", "contractRequired", "addressMismatch", "freightPayerRequired"])
+    for (const reason of [
+      "quoteChanged",
+      "phoneRequired",
+      "contractRequired",
+      "addressMismatch",
+      "freightPayerRequired",
+    ])
       for (const [locale, entries] of Object.entries(flat))
         expect(entries[`apiErrors.${reason}`], `${locale} ${reason}`).toBeTruthy();
   });
@@ -58,7 +70,12 @@ describe("apiErrors", () => {
 
 describe("apiErrors of cancel and confirm", () => {
   it("GH-22 R212 R209: every refusal reason of cancelOrder and confirmOrder has a message in fr, en and ar", () => {
-    for (const reason of ["feeRequired", "claimOnly", "notCancellable", "notWaitingForConfirmation"])
+    for (const reason of [
+      "feeRequired",
+      "claimOnly",
+      "notCancellable",
+      "notWaitingForConfirmation",
+    ])
       for (const [locale, entries] of Object.entries(flat))
         expect(entries[`apiErrors.${reason}`], `${locale} ${reason}`).toBeTruthy();
   });
@@ -77,33 +94,92 @@ describe("apiSms", () => {
 describe("backoffice (GH-25 25b)", () => {
   const GROUPS = ["pilotage", "exploitation", "relation", "finance", "gestion", "administration"];
   const ITEMS = [
-    "tableauDeBord", "direction", "aConfirmer", "dispatch", "commandes", "colis", "incidents", "tournees", "clients", "livreurs",
-    "reclamations", "caisses", "factures", "reglements", "reversements", "comptabilite", "contrats", "zones", "flotte", "documents",
-    "rapports", "utilisateurs", "journal", "parametres",
+    "tableauDeBord",
+    "direction",
+    "aConfirmer",
+    "dispatch",
+    "commandes",
+    "colis",
+    "incidents",
+    "tournees",
+    "clients",
+    "livreurs",
+    "reclamations",
+    "caisses",
+    "factures",
+    "reglements",
+    "reversements",
+    "comptabilite",
+    "contrats",
+    "zones",
+    "flotte",
+    "documents",
+    "rapports",
+    "utilisateurs",
+    "journal",
+    "parametres",
   ];
-  const ROLES = ["management", "operations", "agent", "logistics", "customer_service", "accountant", "cashier", "admin"];
+  const ROLES = [
+    "management",
+    "operations",
+    "agent",
+    "logistics",
+    "customer_service",
+    "accountant",
+    "cashier",
+    "admin",
+  ];
 
   it("every group of the sidebar, each of its 24 items and each of the 8 roles has a label in fr, en and ar", () => {
     for (const [locale, entries] of Object.entries(flat)) {
-      for (const g of GROUPS) expect(entries[`backoffice.nav.groups.${g}`], `${locale} group ${g}`).toBeTruthy();
-      for (const i of ITEMS) expect(entries[`backoffice.nav.items.${i}`], `${locale} item ${i}`).toBeTruthy();
-      for (const r of ROLES) expect(entries[`backoffice.roles.${r}`], `${locale} role ${r}`).toBeTruthy();
+      for (const g of GROUPS)
+        expect(entries[`backoffice.nav.groups.${g}`], `${locale} group ${g}`).toBeTruthy();
+      for (const i of ITEMS)
+        expect(entries[`backoffice.nav.items.${i}`], `${locale} item ${i}`).toBeTruthy();
+      for (const r of ROLES)
+        expect(entries[`backoffice.roles.${r}`], `${locale} role ${r}`).toBeTruthy();
     }
   });
 
   it("the sign-in screen, the refusals and the three guard pages have their texts in fr, en and ar", () => {
     const keys = [
-      "signIn.title", "signIn.identifier", "signIn.password", "signIn.code", "signIn.submit", "signIn.busy", "signIn.notice",
-      "signIn.errors.invalid", "signIn.errors.wait", "signIn.errors.unavailable", "signIn.errors.retry", "signIn.errors.refused",
-      "signIn.errors.identifierRequired", "signIn.errors.passwordRequired", "signIn.errors.codeInvalid",
-      "noAccess.title", "noAccess.text", "noAccess.link", "noRole.title", "noRole.text", "placeholder.title", "placeholder.text",
-      "guard.busy", "guard.noscript", "shell.menu", "shell.closeMenu", "shell.signOut", "shell.language", "shell.navLabel",
+      "signIn.title",
+      "signIn.identifier",
+      "signIn.password",
+      "signIn.code",
+      "signIn.submit",
+      "signIn.busy",
+      "signIn.notice",
+      "signIn.errors.invalid",
+      "signIn.errors.wait",
+      "signIn.errors.unavailable",
+      "signIn.errors.retry",
+      "signIn.errors.refused",
+      "signIn.errors.identifierRequired",
+      "signIn.errors.passwordRequired",
+      "signIn.errors.codeInvalid",
+      "noAccess.title",
+      "noAccess.text",
+      "noAccess.link",
+      "noRole.title",
+      "noRole.text",
+      "placeholder.title",
+      "placeholder.text",
+      "guard.busy",
+      "guard.noscript",
+      "shell.menu",
+      "shell.closeMenu",
+      "shell.signOut",
+      "shell.language",
+      "shell.navLabel",
     ];
-    for (const [locale, entries] of Object.entries(flat)) for (const k of keys) expect(entries[`backoffice.${k}`], `${locale} ${k}`).toBeTruthy();
+    for (const [locale, entries] of Object.entries(flat))
+      for (const k of keys) expect(entries[`backoffice.${k}`], `${locale} ${k}`).toBeTruthy();
   });
 
   it("the wait message takes the seconds, and the placeholders of fr, en and ar are the same", () => {
-    for (const [locale, entries] of Object.entries(flat)) expect(entries["backoffice.signIn.errors.wait"], locale).toContain("{seconds}");
+    for (const [locale, entries] of Object.entries(flat))
+      expect(entries["backoffice.signIn.errors.wait"], locale).toContain("{seconds}");
   });
 });
 

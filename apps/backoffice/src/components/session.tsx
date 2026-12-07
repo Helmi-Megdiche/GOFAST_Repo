@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createApiClient, fetchMe, signOutStaff, type ApiClient } from "@/lib/api";
 import { afterSignOut, type SessionState } from "@/lib/session-state";
 import type { Me } from "@/lib/sign-in";
@@ -22,7 +31,13 @@ type Value = {
 
 const SessionContext = createContext<Value | null>(null);
 
-export function SessionProvider({ children, client: given }: { children: ReactNode; client?: ApiClient }) {
+export function SessionProvider({
+  children,
+  client: given,
+}: {
+  children: ReactNode;
+  client?: ApiClient;
+}) {
   const client = useMemo(() => given ?? createApiClient(), [given]);
   const [state, setState] = useState<State>({ phase: "loading" });
   const [signOutFailed, setSignOutFailed] = useState(false);

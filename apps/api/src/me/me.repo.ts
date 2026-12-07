@@ -11,7 +11,9 @@ type Locale = SavedRecipient["locale"];
  * orders.repo.ts). Exactly one of the two is set: the CHECK of 0001.
  */
 const ownerOf = (actor: Actor) =>
-  actor.role === "merchant" ? { account: null, company: actor.accountId } : { account: actor.userId, company: null };
+  actor.role === "merchant"
+    ? { account: null, company: actor.accountId }
+    : { account: actor.userId, company: null };
 
 /**
  * The caller's own rows, written in the query as well as in the RLS policy. The policy ends in `or core.staff_reads_customers()`, an arm no
@@ -51,10 +53,14 @@ const recipientOut = (r: Raw): SavedRecipient => ({
 const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale`;
 
 /** The two list statements, exported so that the plan test explains exactly what the routes run. */
-export const listAddressesQuery = (actor: Actor) => sql`select a.id, a.label, a.line, a.landmark from core.addresses a
+export const listAddressesQuery = (
+  actor: Actor,
+) => sql`select a.id, a.label, a.line, a.landmark from core.addresses a
   where ${ownedBy("a", actor)} and a.archived_at is null and ${notARecipientsAddress}
   order by a.created_at, a.id`;
-export const listRecipientsQuery = (actor: Actor) => sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id
+export const listRecipientsQuery = (
+  actor: Actor,
+) => sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id
   where ${ownedBy("r", actor)} and r.archived_at is null order by r.created_at, r.id`;
 
 /** Thrown inside a transaction to roll it back, and caught outside it. */
@@ -77,7 +83,9 @@ export class MeRepo implements MePort {
 
   readAccount(actor: Actor): Promise<{ status: string } | null> {
     return this.run(actor, async (tx) => {
-      const r = (await tx.execute(sql`select status from core.accounts where id = ${actor.userId}::uuid`)).rows[0] as Raw | undefined;
+      const r = (
+        await tx.execute(sql`select status from core.accounts where id = ${actor.userId}::uuid`)
+      ).rows[0] as Raw | undefined;
       return r ? { status: r.status as string } : null;
     });
   }
@@ -85,10 +93,16 @@ export class MeRepo implements MePort {
   // ---- addresses --------------------------------------------------------------------------------------------------------------
 
   listAddresses(actor: Actor): Promise<SavedAddress[]> {
-    return this.run(actor, async (tx) => (await tx.execute(listAddressesQuery(actor))).rows.map((r) => addressOut(r as Raw)));
+    return this.run(actor, async (tx) =>
+      (await tx.execute(listAddressesQuery(actor))).rows.map((r) => addressOut(r as Raw)),
+    );
   }
 
-  createAddress(actor: Actor, v: { label: string; text: string; landmark: string }, at: Date): Promise<SavedAddress> {
+  createAddress(
+    actor: Actor,
+    v: { label: string; text: string; landmark: string },
+    at: Date,
+  ): Promise<SavedAddress> {
     const owner = ownerOf(actor);
     return this.run(actor, async (tx) =>
       addressOut(
@@ -103,7 +117,11 @@ export class MeRepo implements MePort {
     );
   }
 
-  updateAddress(actor: Actor, id: string, v: { label: string; text: string; landmark: string }): Promise<SavedAddress | null> {
+  updateAddress(
+    actor: Actor,
+    id: string,
+    v: { label: string; text: string; landmark: string },
+  ): Promise<SavedAddress | null> {
     return this.run(actor, async (tx) => {
       const r = (
         await tx.execute(
@@ -125,7 +143,9 @@ export class MeRepo implements MePort {
       );
       if (done.rows.length > 0) return true;
       // Nothing to archive: either the row is not the caller's (the RLS hides it: 404) or it is already archived (204, Q1).
-      const own = await tx.execute(sql`select 1 from core.addresses a where a.id = ${id}::uuid and ${notARecipientsAddress}`);
+      const own = await tx.execute(
+        sql`select 1 from core.addresses a where a.id = ${id}::uuid and ${notARecipientsAddress}`,
+      );
       return own.rows.length > 0;
     });
   }
@@ -133,7 +153,9 @@ export class MeRepo implements MePort {
   // ---- recipients -------------------------------------------------------------------------------------------------------------
 
   listRecipients(actor: Actor): Promise<SavedRecipient[]> {
-    return this.run(actor, async (tx) => (await tx.execute(listRecipientsQuery(actor))).rows.map((r) => recipientOut(r as Raw)));
+    return this.run(actor, async (tx) =>
+      (await tx.execute(listRecipientsQuery(actor))).rows.map((r) => recipientOut(r as Raw)),
+    );
   }
 
   createRecipient(
@@ -166,7 +188,9 @@ export class MeRepo implements MePort {
 
   private async read(tx: Tx, id: string): Promise<SavedRecipient | null> {
     const r = (
-      await tx.execute(sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id where r.id = ${id}::uuid`)
+      await tx.execute(
+        sql`select ${RECIPIENT_COLUMNS} from core.recipients r join core.addresses a on a.id = r.address_id where r.id = ${id}::uuid`,
+      )
     ).rows[0] as Raw | undefined;
     return r ? recipientOut(r) : null;
   }
@@ -209,10 +233,15 @@ export class MeRepo implements MePort {
       ).rows[0] as Raw | undefined;
       if (r) {
         // The recipient and its own address row go together.
-        await tx.execute(sql`update core.addresses set archived_at = ${when} where id = ${r.address_id as string}::uuid and archived_at is null`);
+        await tx.execute(
+          sql`update core.addresses set archived_at = ${when} where id = ${r.address_id as string}::uuid and archived_at is null`,
+        );
         return true;
       }
-      return (await tx.execute(sql`select 1 from core.recipients where id = ${id}::uuid`)).rows.length > 0;
+      return (
+        (await tx.execute(sql`select 1 from core.recipients where id = ${id}::uuid`)).rows.length >
+        0
+      );
     });
   }
 }

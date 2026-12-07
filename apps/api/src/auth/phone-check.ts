@@ -14,8 +14,7 @@ import type { Keys } from "./crypto.ts";
 export type Purpose = "order" | "signUp" | "reset" | "googlePhone";
 
 export type SendResult =
-  | { ok: true; expiresAt: number; resendAt: number }
-  | { ok: false; retryAfterMs: number };
+  { ok: true; expiresAt: number; resendAt: number } | { ok: false; retryAfterMs: number };
 
 export type VerifyResult =
   | { ok: true; checkId: string; validUntil: number }
