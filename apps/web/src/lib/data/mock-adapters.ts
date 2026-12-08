@@ -11,7 +11,7 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
-import { cancelOption } from "./cancel-option";
+import { cancelOption, mockCancelOffer, mockCancelRecord } from "./cancel-option";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
 import { activePickupMission } from "./states";
@@ -65,8 +65,8 @@ export function createMockOrders(): OrdersPort {
         ...confirmation,
         slipHref: slip?.href ?? null,
         status: row?.status ?? "received",
-        cancelOption: own ? cancelOption(own, activePickupMission(own.code)) : null,
-        cancel: own?.cancel ?? null,
+        cancelOffer: own ? mockCancelOffer(cancelOption(own, activePickupMission(own.code))) : null,
+        cancel: mockCancelRecord(own?.cancel ?? null),
       };
     },
     getOrderDetail,

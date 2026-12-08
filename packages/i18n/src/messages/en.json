@@ -1319,8 +1319,7 @@
         "none": "Cancelled at no cost.",
         "applies": "Cancellation fee: <fee></fee>.",
         "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you."
-      },
-      "freeUnlessArrived": "Canceling is free unless the driver has already arrived. If they have, a fee of <fee></fee> applies under the terms."
+      }
     }
   },
   "parcels": {

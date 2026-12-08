@@ -103,7 +103,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     );
   }
 
-  const { pickup, slipHref, cancelOption } = order;
+  const { pickup, slipHref, cancelOffer } = order;
   const checking = checkingStep(order.status);
   return (
     <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
@@ -161,12 +161,12 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
         </Button>
       </div>
       {/* CMD-08: the same cancel as on C03, for the signed-in sender. */}
-      {cancelOption === null ? null : order.status === "canceled" ? (
-        <CanceledNotice fee={order.cancel?.fee ?? null} />
+      {cancelOffer === null ? null : order.status === "canceled" ? (
+        <CanceledNotice cancel={order.cancel} />
       ) : (
         <CancelPlacedOrder
           code={order.code}
-          option={cancelOption}
+          offer={cancelOffer}
           onChanged={() => setAttempt((n) => n + 1)}
         />
       )}

@@ -1086,7 +1086,6 @@ native-speaker review before release (CLAUDE.md).
 | `orders.cancel.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. استخدم شكوى بدلًا من ذلك. | Votre colis est pris en charge : l'annulation n'est plus possible. Passez par une réclamation. | [ ] |
 | `orders.cancel.confirm` | نعم، ألغِ | Oui, annuler | [ ] |
 | `orders.cancel.free` | الإلغاء مجاني: لم يصل السائق بعد. | L'annulation est gratuite : le livreur n'est pas encore arrivé. | [ ] |
-| `orders.cancel.freeUnlessArrived` | الإلغاء مجاني ما لم يكن السائق قد وصل. إذا وصل، تُطبَّق رسوم قدرها <fee></fee> وفق الشروط العامة. | L'annulation est gratuite tant que le livreur n'est pas arrivé. S'il est déjà là, des frais de <fee></fee> s'appliquent selon les CGV. | [ ] |
 | `orders.cancel.keep` | الاحتفاظ بالطلب | Garder la commande | [ ] |
 | `orders.cancel.mayHaveFee` | تعذّر الاستلام. قد تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع: <fee></fee>. وتقرّر GOFAST ذلك. | La collecte n'a pas pu se faire. Des frais d'annulation peuvent s'appliquer selon les CGV : <fee></fee>. C'est GOFAST qui décide. | [ ] |
 | `orders.cancel.network` | انقطع الاتصال. أعد المحاولة. | La connexion a été coupée. Réessayez. | [ ] |

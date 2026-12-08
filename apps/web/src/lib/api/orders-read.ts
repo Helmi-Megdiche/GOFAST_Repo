@@ -1,13 +1,18 @@
-import { cancelOption, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
+import {
+  cancelFeeOf,
+  exceedsWeightTolerance,
+  isValidTrackingCode,
+  normalizeTrackingCode,
+} from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import {
-  type DetailCancelOption,
   type OrderDetail,
   type OrderDetailResult,
   type TimelineEntry,
 } from "../data/account-orders";
 import { CLOSED_ACCOUNT_NAME } from "../data/order-model";
 import type { CancelResult } from "../data/cancel";
+import type { CancelOffer, CancelRecord } from "../data/cancel-option";
 import type { OrdersPort } from "../data/ports";
 import { buildOrdersPage, type OrderRow } from "../data/orders-page";
 import type { TrackingResult } from "../data/tracking";
@@ -86,17 +91,37 @@ async function readHistory(client: Client, code: string): Promise<ApiTracking> {
 }
 
 /**
- * The detail screen also shows what the API order does not carry (measured weight, failure reason,
- * proof, fragile flag): those stay at their empty value until the contract adds them.
+ * What a cancel would do now, as the server says it (CMD-08, R212): never guessed from the status.
+ * A fee with no amount breaks the contract. An option the web does not know offers no cancel.
  */
-/**
- * The driver's arrival (R-cancel) is on the mission, which the API order does not carry: for
- * `assigned` the screen says "free unless the driver has arrived" instead of a fact (RV-28).
- */
-function cancelOptionOf(status: ApiOrder["status"]): DetailCancelOption {
-  return status === "assigned" ? "freeUnlessArrived" : cancelOption({ status }, null);
+function offerOf({ option, fee_millimes }: ApiOrder["cancel_option"]): CancelOffer {
+  switch (option) {
+    case "withFee":
+      if (typeof fee_millimes !== "number") throw new ServerError(null);
+      return { option, feeMillimes: fee_millimes };
+    case "mayHaveFee":
+      return { option, feeMillimes: fee_millimes ?? null };
+    case "free":
+    case "claimOnly":
+      return { option };
+    default:
+      return { option: "none" };
+  }
 }
 
+/** The stored record of a cancel: the amount charged then, never the setting of now. */
+function recordOf(cancel: ApiOrder["cancel"]): CancelRecord | null {
+  if (!cancel) return null;
+  const { at, fee, fee_millimes } = cancel;
+  if (fee !== "applies") return { at, fee, feeMillimes: null };
+  if (typeof fee_millimes !== "number") throw new ServerError(null);
+  return { at, fee, feeMillimes: fee_millimes };
+}
+
+/**
+ * The detail screen also shows what the API does not carry: the failure reason, and the proof (the
+ * API gives the level required and a capture time with no stage). Both stay empty (RV-28).
+ */
 function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
   const timeline: TimelineEntry[] = history.history.map((e) => ({
     kind: "order",
@@ -123,18 +148,18 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
       millimes: line.millimes,
     })),
     paymentMode: order.payment_mode,
-    cancel: order.cancel,
-    cancelOption: cancelOptionOf(order.status),
+    cancel: recordOf(order.cancel),
+    cancelOffer: offerOf(order.cancel_option),
     parcels: order.parcels.map((p) => ({
       index: p.index,
       barcode: p.barcode,
       size: p.type,
-      fragile: false,
+      fragile: order.fragile,
       status: p.status,
       attempts: p.attempts,
       weightDeclaredG: p.weight_declared_g,
-      weightMeasuredG: null,
-      weightOverTolerance: false,
+      weightMeasuredG: p.weight_measured_g,
+      weightOverTolerance: exceedsWeightTolerance(p.weight_declared_g, p.weight_measured_g),
       failureReason: null,
       proof: null,
     })),
@@ -177,8 +202,8 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         pickup: null,
         slipHref: null,
         status: order.status,
-        cancelOption: cancelOptionOf(order.status),
-        cancel: order.cancel,
+        cancelOffer: offerOf(order.cancel_option),
+        cancel: recordOf(order.cancel),
       };
     },
 
@@ -212,20 +237,15 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         response.status === 422 &&
         fields.some((f) => f.name === "accepted_fee" && f.reason === "feeRequired")
       ) {
-        // The API wants the exact fee. Read the order again and say what to accept now (B2).
+        // The API wants the exact fee. Read the order once and say what to accept now (B2).
         const current = await readOrder(client, id);
         if (!current) return { status: "notFound" };
-        const option = cancelOptionOf(current.status);
-        if (option === "claimOnly") return { status: "claimOnly" };
-        if (option === "none") return { status: "notCancellable" };
-        if (option === "mayHaveFee") return { status: "feeRequired", fee: "backOfficeDecides" };
-        if (option === "freeUnlessArrived") {
-          // The driver's arrival is unknown here: toggle between the two fees it can be.
-          return { status: "feeRequired", fee: acceptedFee === "applies" ? "none" : "applies" };
-        }
-        // free (received, confirmed): a fee can only be "none". Refused after "none" is a fault.
-        if (acceptedFee === "none") throw new ServerError(traceIdOf(error));
-        return { status: "feeRequired", fee: "none" };
+        const offer = offerOf(current.cancel_option);
+        if (offer.option === "claimOnly") return { status: "claimOnly" };
+        if (offer.option === "none") return { status: "notCancellable" };
+        // The server refused the fee it still asks for: a fault, not something to ask again.
+        if (cancelFeeOf(offer.option) === acceptedFee) throw new ServerError(traceIdOf(error));
+        return { status: "feeRequired", offer };
       }
       return fail(response.status, error);
     },

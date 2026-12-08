@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { components } from "@fastgo/contract";
 import { useMemoryStorage } from "../storage";
 import type { Session } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "./errors";
 import { createApiClient } from "./client";
 import { createApiOrders } from "./orders";
+import { cancelFeeOf } from "../data/cancel";
 import { CLOSED_ACCOUNT_NAME } from "../data/order-model";
 
 /**
@@ -23,24 +25,38 @@ const SESSION = { accountId: "acc-1", userId: "usr-1" } as unknown as Session;
 const CODE = "FG-5A1C-0002";
 const ID = "0b6f7f0e-1111-4222-8333-444455556666";
 
-type Status =
-  | "received"
-  | "confirmed"
-  | "assigned"
-  | "pickup_failed"
-  | "picked_up"
-  | "in_transit"
-  | "delivered"
-  | "canceled";
+type Order = components["schemas"]["Order"];
+type Status = Order["status"];
+type Option = Order["cancel_option"]["option"];
+type Fee = components["schemas"]["CancelFee"];
 
-function apiOrder(over: Record<string, unknown> = {}) {
+const PARCEL: Order["parcels"][number] = {
+  id: "p1",
+  index: 1,
+  barcode: "BC-1",
+  type: "medium",
+  weight_declared_g: 1500,
+  weight_measured_g: null,
+  proof_level: "codeOrPhotoWithPosition",
+  proof_at: null,
+  status: "to_collect",
+  attempts: 0,
+};
+
+/** The API's `cancel_option`: an amount for `withFee` only (7500, never the mock's constant). */
+const quote = (option: Option, fee: number | null = option === "withFee" ? 7500 : null) => ({
+  option,
+  fee_millimes: fee,
+});
+
+function apiOrder(over: Partial<Order> = {}): Order {
   return {
     id: ID,
     tracking_number: CODE,
     address_unconfirmed: false,
     departure: { zone_id: "z1", zone_name: "Tunis" },
     arrival: { zone_id: "z2", zone_name: "Sfax" },
-    status: "confirmed" as Status,
+    status: "confirmed",
     service: "express",
     payment_mode: "cashPickup",
     freight_payer: "sender",
@@ -53,19 +69,11 @@ function apiOrder(over: Record<string, unknown> = {}) {
     eta_at: "2026-11-10T12:00:00Z",
     sender: { name: "Amel Test", phone: "+21698000001", address: "1 rue A", city: "Tunis" },
     recipient: { name: "Sami Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
-    parcels: [
-      {
-        id: "p1",
-        index: 1,
-        barcode: "BC-1",
-        type: "medium",
-        weight_declared_g: 1500,
-        status: "to_collect",
-        attempts: 0,
-      },
-    ],
+    parcels: [PARCEL],
     loss_reported: false,
     cancel: null,
+    cancel_option: quote("free"),
+    fragile: false,
     ...over,
   };
 }
@@ -270,7 +278,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       totalMillimes: 12500,
       paymentMode: "cashPickup",
       cancel: null,
-      cancelOption: "free",
+      cancelOffer: { option: "free" },
     });
     expect(result.order.priceLines).toEqual([
       { kind: "base", unitMillimes: 8000, count: 1, millimes: 8000 },
@@ -298,24 +306,109 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
   });
 
   it.each([
-    ["received", "free"],
-    ["confirmed", "free"],
-    ["assigned", "freeUnlessArrived"],
-    ["pickup_failed", "mayHaveFee"],
-    ["picked_up", "claimOnly"],
-    ["in_transit", "claimOnly"],
-    ["delivered", "none"],
-    ["canceled", "none"],
-  ] as [Status, string][])("status %s gives the cancel option %s", async (status, option) => {
-    const { orders } = setup(happy(apiOrder({ status })));
+    ["free", quote("free"), { option: "free" }],
+    ["withFee", quote("withFee"), { option: "withFee", feeMillimes: 7500 }],
+    ["mayHaveFee", quote("mayHaveFee"), { option: "mayHaveFee", feeMillimes: null }],
+    ["claimOnly", quote("claimOnly"), { option: "claimOnly" }],
+    ["none", quote("none"), { option: "none" }],
+  ])(
+    "GH-151: the offer %s comes from cancel_option, on the detail and on W16",
+    async (_name, cancel_option, expected) => {
+      const { orders } = setup(happy(apiOrder({ cancel_option })));
+      const detail = await orders.getOrderDetail(SESSION, CODE);
+      expect(detail.status === "found" && detail.order.cancelOffer).toEqual(expected);
+      expect((await orders.getConfirmation(SESSION, CODE))?.cancelOffer).toEqual(expected);
+    },
+  );
+
+  it.each([
+    [quote("withFee"), { option: "withFee", feeMillimes: 7500 }],
+    [quote("free"), { option: "free" }],
+  ])("GH-151: an assigned order is what the API says, never a guess (%o)", async (q, expected) => {
+    const { orders } = setup(happy(apiOrder({ status: "assigned", cancel_option: q })));
     const result = await orders.getOrderDetail(SESSION, CODE);
-    expect(result.status === "found" && result.order.cancelOption).toBe(option);
+    expect(result.status === "found" && result.order.cancelOffer).toEqual(expected);
+  });
+
+  it("GH-151: an option the web does not know offers no cancel", async () => {
+    const order = { ...apiOrder(), cancel_option: { option: "later", fee_millimes: null } };
+    const { orders } = setup((call) =>
+      call.path === "/v1/orders"
+        ? json(200, { items: [order], next_cursor: null })
+        : json(200, order),
+    );
+    expect((await orders.getConfirmation(SESSION, CODE))?.cancelOffer).toEqual({ option: "none" });
+  });
+
+  it.each([
+    ["applies", 8000],
+    ["none", null],
+    ["backOfficeDecides", null],
+  ] as [Fee, number | null][])(
+    "GH-151: a canceled order carries the stored record (%s)",
+    async (fee, fee_millimes) => {
+      const order = apiOrder({
+        status: "canceled",
+        cancel: { at: "2026-11-10T09:00:00Z", fee, fee_millimes },
+        cancel_option: quote("none"),
+      });
+      const expected = { at: "2026-11-10T09:00:00Z", fee, feeMillimes: fee_millimes };
+      const { orders } = setup(happy(order));
+      const detail = await orders.getOrderDetail(SESSION, CODE);
+      expect(detail.status === "found" && detail.order.cancel).toEqual(expected);
+      expect((await orders.getConfirmation(SESSION, CODE))?.cancel).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ["withFee with no amount", { cancel_option: quote("withFee", null) }],
+    [
+      "applies with no amount",
+      { cancel: { at: "2026-11-10T09:00:00Z", fee: "applies" as const, fee_millimes: null } },
+    ],
+  ])("GH-151: %s is a server error, never a made-up amount", async (_name, over) => {
+    const { orders } = setup(happy(apiOrder(over)));
+    await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
+    await expect(orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
+  });
+
+  it("GH-151: an amount left out of the answer is a server error too", async () => {
+    // Off contract, so it cannot be built with the typed fixture.
+    const order = { ...apiOrder(), cancel_option: { option: "withFee" } };
+    const { orders } = setup((call) =>
+      call.path === "/v1/orders"
+        ? json(200, { items: [order], next_cursor: null })
+        : json(200, order),
+    );
+    await expect(orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
+  });
+
+  it("GH-151: parcels carry fragile, the measured weight and the R208 warning; no proof is shown", async () => {
+    const order = apiOrder({
+      fragile: true,
+      parcels: [
+        {
+          ...PARCEL,
+          weight_measured_g: 9000,
+          proof_at: "2026-11-10T11:00:00Z",
+          status: "handed_over",
+        },
+        { ...PARCEL, id: "p2", index: 2, barcode: "BC-2", weight_measured_g: 1500 },
+      ],
+    });
+    const { orders } = setup(happy(order));
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.order.parcels).toMatchObject([
+      { fragile: true, weightMeasuredG: 9000, weightOverTolerance: true, proof: null },
+      { fragile: true, weightMeasuredG: 1500, weightOverTolerance: false, proof: null },
+    ]);
   });
 
   it("S7: loss_reported and attempts are read from the order, not left at their default", async () => {
     const order = apiOrder({
       loss_reported: true,
-      parcels: [{ ...apiOrder().parcels[0], attempts: 2 }],
+      parcels: [{ ...PARCEL, attempts: 2 }],
     });
     const { orders } = setup(happy(order));
     const result = await orders.getOrderDetail(SESSION, CODE);
@@ -353,13 +446,6 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
     const { orders } = setup(happy());
     const result = await orders.getOrderDetail(SESSION, CODE);
     expect(result.status === "found" && result.order.slipHref).toBeNull();
-  });
-
-  it("a canceled order carries the cancel record", async () => {
-    const cancel = { at: "2026-11-10T09:00:00Z", fee: "applies" };
-    const { orders } = setup(happy(apiOrder({ status: "canceled", cancel })));
-    const result = await orders.getOrderDetail(SESSION, CODE);
-    expect(result.status === "found" && result.order.cancel).toEqual(cancel);
   });
 
   it("an unknown number (empty list) is notFound, and nothing else is asked", async () => {
@@ -493,105 +579,105 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
     });
   });
 
-  it("B2, RV-01, RV-12: every state x every accepted fee terminates in at most three POSTs against a strict server", async () => {
-    // The API demands an exact match (accepted === fee). The driver's arrival is not in the order,
-    // so `assigned` is tried with and without it.
-    const statuses: Status[] = [
-      "received",
-      "confirmed",
-      "assigned",
-      "pickup_failed",
-      "picked_up",
-      "in_transit",
-      "delivered",
-      "canceled",
-    ];
-    const fees = ["none", "applies", "backOfficeDecides"] as const;
+  const FEE_REFUSED = () =>
+    json(422, err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]));
+
+  it("B2, RV-01, RV-12: every option x every accepted fee ends in at most two POSTs against a strict server", async () => {
+    const options: Option[] = ["free", "withFee", "mayHaveFee", "claimOnly", "none"];
+    const fees: Fee[] = ["none", "applies", "backOfficeDecides"];
     let cases = 0;
-    for (const status of statuses) {
-      for (const arrived of status === "assigned" ? [false, true] : [false]) {
-        for (const first of fees) {
-          const serverFee =
-            status === "received" || status === "confirmed" || (status === "assigned" && !arrived)
-              ? "none"
-              : status === "assigned"
-                ? "applies"
-                : "backOfficeDecides";
-          const post = (call: Call) => {
-            const body = JSON.parse(call.body) as { accepted_fee: string };
-            if (status === "canceled") return json(200, { status: "canceled", fee: "none" });
-            if (status === "picked_up" || status === "in_transit")
-              return json(409, err("STATE_CONFLICT", [{ name: "status", reason: "claimOnly" }]));
-            if (status === "delivered")
-              return json(
-                409,
-                err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]),
-              );
-            if (body.accepted_fee !== serverFee)
-              return json(
-                422,
-                err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
-              );
-            return json(200, { status: "canceled", fee: serverFee });
-          };
-          const { calls, orders } = setup((call) =>
-            call.method === "POST" ? post(call) : happy(apiOrder({ status }))(call),
-          );
-          const label = `${status} arrived=${arrived} first=${first}`;
-          let result = await orders.cancelOrder(SESSION, CODE, { acceptedFee: first });
-          let rounds = 1;
-          // What the dialog does: show the answered fee, the customer accepts it, send it.
-          while (result.status === "feeRequired" && rounds < 4) {
-            result = await orders.cancelOrder(SESSION, CODE, { acceptedFee: result.fee });
-            rounds += 1;
-          }
-          expect(result.status, label).not.toBe("feeRequired");
-          expect(calls.filter((c) => c.method === "POST").length, label).toBeLessThanOrEqual(3);
-          cases += 1;
+    for (const option of options) {
+      for (const first of fees) {
+        const serverFee: Fee =
+          option === "free" ? "none" : option === "withFee" ? "applies" : "backOfficeDecides";
+        const post = (call: Call) => {
+          const body = JSON.parse(call.body) as { accepted_fee: string };
+          if (option === "claimOnly")
+            return json(409, err("STATE_CONFLICT", [{ name: "status", reason: "claimOnly" }]));
+          if (option === "none")
+            return json(409, err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]));
+          if (body.accepted_fee !== serverFee) return FEE_REFUSED();
+          return json(200, { status: "canceled", fee: serverFee });
+        };
+        const { calls, orders } = setup((call) =>
+          call.method === "POST"
+            ? post(call)
+            : happy(apiOrder({ cancel_option: quote(option) }))(call),
+        );
+        const label = `${option} first=${first}`;
+        let result = await orders.cancelOrder(SESSION, CODE, { acceptedFee: first });
+        let rounds = 1;
+        // What the dialog does: show the answered offer, the customer accepts it, send its fee.
+        while (result.status === "feeRequired" && rounds < 4) {
+          result = await orders.cancelOrder(SESSION, CODE, {
+            acceptedFee: cancelFeeOf(result.offer.option),
+          });
+          rounds += 1;
         }
+        expect(result.status, label).not.toBe("feeRequired");
+        expect(calls.filter((c) => c.method === "POST").length, label).toBeLessThanOrEqual(2);
+        cases += 1;
       }
     }
-    expect(cases).toBe(27);
+    expect(cases).toBe(15);
   });
 
   it.each([
-    ["claimOnly", "picked_up", "none", { status: "claimOnly" }],
-    ["notCancellable", "delivered", "none", { status: "notCancellable" }],
+    ["claimOnly", "claimOnly", "none", { status: "claimOnly" }],
+    ["none", "none", "none", { status: "notCancellable" }],
     [
-      "backOfficeDecides",
-      "pickup_failed",
+      "mayHaveFee",
+      "mayHaveFee",
       "none",
-      { status: "feeRequired", fee: "backOfficeDecides" },
+      { status: "feeRequired", offer: { option: "mayHaveFee", feeMillimes: null } },
     ],
-    ["applies (the driver arrived)", "assigned", "none", { status: "feeRequired", fee: "applies" }],
-    ["none (the fee was dropped)", "assigned", "applies", { status: "feeRequired", fee: "none" }],
     [
-      "applies (a stale may-have-fee)",
-      "assigned",
-      "backOfficeDecides",
-      { status: "feeRequired", fee: "applies" },
+      "withFee",
+      "withFee",
+      "none",
+      { status: "feeRequired", offer: { option: "withFee", feeMillimes: 7500 } },
     ],
-    ["none (a free state)", "confirmed", "applies", { status: "feeRequired", fee: "none" }],
-  ] as [string, Status, "none" | "applies" | "backOfficeDecides", unknown][])(
-    "B2: 422 then a re-read gives %s",
-    async (_name, status, acceptedFee, expected) => {
+    ["free", "free", "applies", { status: "feeRequired", offer: { option: "free" } }],
+  ] as [string, Option, Fee, unknown][])(
+    "B2: 422 then one re-read answers from cancel_option (%s)",
+    async (_name, option, acceptedFee, expected) => {
       const { calls, orders } = setup((call) =>
         call.method === "POST"
-          ? json(422, err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]))
-          : happy(apiOrder({ status }))(call),
+          ? FEE_REFUSED()
+          : happy(apiOrder({ cancel_option: quote(option) }))(call),
       );
       expect(await orders.cancelOrder(SESSION, CODE, { acceptedFee })).toEqual(expected);
       expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(
         1,
       );
+      expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
     },
   );
 
-  it("B2: a 422 on a free state that was sent 'none' is a server error, not a guess", async () => {
+  it.each([
+    ["free", "none"],
+    ["withFee", "applies"],
+    ["mayHaveFee", "backOfficeDecides"],
+  ] as [Option, Fee][])(
+    "B2: a 422 and a re-read that wants the refused fee again (%s) is a server error",
+    async (option, acceptedFee) => {
+      const { calls, orders } = setup((call) =>
+        call.method === "POST"
+          ? FEE_REFUSED()
+          : happy(apiOrder({ cancel_option: quote(option) }))(call),
+      );
+      await expect(orders.cancelOrder(SESSION, CODE, { acceptedFee })).rejects.toBeInstanceOf(
+        ServerError,
+      );
+      expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    },
+  );
+
+  it("GH-151: a re-read that offers a fee with no amount is a server error", async () => {
     const { orders } = setup((call) =>
       call.method === "POST"
-        ? json(422, err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]))
-        : happy(apiOrder({ status: "confirmed" }))(call),
+        ? FEE_REFUSED()
+        : happy(apiOrder({ cancel_option: quote("withFee", null) }))(call),
     );
     await expect(orders.cancelOrder(SESSION, CODE, { acceptedFee: "none" })).rejects.toBeInstanceOf(
       ServerError,
@@ -710,7 +796,7 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
       pickup: null,
       slipHref: null,
       status: "confirmed",
-      cancelOption: "free",
+      cancelOffer: { option: "free" },
       cancel: null,
     });
     // The card shows no history, so it does not read the public tracking.
@@ -718,17 +804,12 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
   });
 
   it.each([
-    ["received", "free", null],
-    ["assigned", "freeUnlessArrived", null],
-    ["canceled", "none", { fee: "applies" }],
-    ["a_future_status", "none", null],
-  ])("GH-141 W16: %s gives the status and the cancel data", async (status, option, cancel) => {
-    const { calls, orders } = setup(happy(apiOrder({ status, cancel })));
-    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({
-      status,
-      cancelOption: option,
-      cancel,
-    });
+    ["received", "free"],
+    ["assigned", "withFee"],
+    ["canceled", "none"],
+  ] as [Status, Option][])("GH-141 W16: %s gives the status", async (status, option) => {
+    const { calls, orders } = setup(happy(apiOrder({ status, cancel_option: quote(option) })));
+    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({ status });
     expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
   });
 

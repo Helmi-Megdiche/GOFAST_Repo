@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import type { components } from "@fastgo/contract";
 
 /**
  * Client orders and public tracking on the API adapter (#20, PR 20-c).
@@ -34,7 +35,9 @@ const me = {
   notifications: {},
 };
 
-const order = (over: Record<string, unknown> = {}) => ({
+type Order = components["schemas"]["Order"];
+
+const order = (over: Partial<Order> = {}): Order => ({
   id: ID,
   tracking_number: CODE,
   address_unconfirmed: false,
@@ -57,14 +60,36 @@ const order = (over: Record<string, unknown> = {}) => ({
       barcode: "BC-1",
       type: "medium",
       weight_declared_g: 1500,
+      weight_measured_g: null,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
       status: "to_collect",
       attempts: 0,
     },
   ],
   loss_reported: false,
   cancel: null,
+  cancel_option: { option: "free", fee_millimes: null },
+  fragile: false,
   ...over,
 });
+
+/** 7500 and 8000, never the mock's 5000: a constant on screen fails. */
+const WITH_FEE: Order["cancel_option"] = { option: "withFee", fee_millimes: 7500 };
+const canceledWithFee = () =>
+  order({
+    status: "canceled",
+    cancel: { at: "2026-11-10T09:00:00Z", fee: "applies", fee_millimes: 8000 },
+    cancel_option: { option: "none", fee_millimes: null },
+  });
+const refused = () => ({
+  status: 422,
+  body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
+});
+const openCancel = (page: Page) =>
+  page.getByRole("button", { name: "Annuler la commande" }).click();
+const confirmCancel = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
 
 const tracking = (over: Record<string, unknown> = {}) => ({
   status: "confirmed",
@@ -229,53 +254,128 @@ test("CMD-08: a 409 notCancellable reads the order again and shows its real stat
   await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
 });
 
-test("CMD-08: a 422 feeRequired re-opens the dialog with the fee line", async ({ page }) => {
-  const api = await fakeApi(page, {
-    [`POST /v1/orders/${ID}/cancel`]: () => {
-      api.state.order = order({ status: "assigned" });
-      return {
-        status: 422,
-        body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
-      };
-    },
-  });
-  await page.goto(`/fr/compte/commandes/${CODE}`);
-  await page.getByRole("button", { name: "Annuler la commande" }).click();
-  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
-  await expect(dialog(page)).toContainText("Des frais d'annulation s'appliquent");
-  // The page said "free" and the order changed: the dialog says so.
-  await expect(dialog(page)).toContainText("La situation de votre commande a changé");
-});
-
-test("CMD-08 (B1): an assigned order is not announced as free; a 422 shows the fee without the changed line", async ({
+test("GH-151: the dialog shows the API's fee, posts applies, then shows the stored amount", async ({
   page,
 }) => {
-  const posts: unknown[] = [];
   const api = await fakeApi(page, {
-    [`POST /v1/orders/${ID}/cancel`]: (call) => {
-      posts.push(call.body);
-      const accepted = (call.body as { accepted_fee: string }).accepted_fee;
-      if (accepted === "none") {
-        return {
-          status: 422,
-          body: err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
-        };
-      }
-      api.state.order = order({ status: "canceled" });
+    [`POST /v1/orders/${ID}/cancel`]: () => {
+      api.state.order = canceledWithFee();
       return { status: 200, body: { status: "canceled", fee: "applies" } };
     },
   });
-  api.state.order = order({ status: "assigned" });
+  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
   await page.goto(`/fr/compte/commandes/${CODE}`);
-  await page.getByRole("button", { name: "Annuler la commande" }).click();
-  await expect(dialog(page)).toContainText("gratuite tant que le livreur n'est pas arrivé");
-  await expect(dialog(page)).not.toContainText("n'est pas encore arrivé");
-  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
+  await openCancel(page);
   await expect(dialog(page)).toContainText("Des frais d'annulation s'appliquent");
-  await expect(dialog(page)).not.toContainText("La situation de votre commande a changé");
-  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
-  await expect(page.getByText("Commande annulée").first()).toBeVisible();
-  expect(posts).toEqual([{ accepted_fee: "none" }, { accepted_fee: "applies" }]);
+  await expect(dialog(page)).toContainText("7,500");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s8,000\sTND/);
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "applies" },
+  ]);
+});
+
+test("GH-151: a 422 feeRequired shows the new fee from one re-read, and waits for a click", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      if ((call.body as { accepted_fee: string }).accepted_fee === "none") {
+        api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+        return refused();
+      }
+      api.state.order = canceledWithFee();
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("L'annulation est gratuite");
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("La situation de votre commande a changé");
+  await expect(dialog(page)).toContainText("7,500");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("8,000");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "none" },
+    { accepted_fee: "applies" },
+  ]);
+});
+
+test("GH-151: after a 422, Garder then reopening shows the new fee and posts applies (RV-37)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      if ((call.body as { accepted_fee: string }).accepted_fee === "none") {
+        api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+        return refused();
+      }
+      api.state.order = canceledWithFee();
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await dialog(page).getByRole("button", { name: "Garder la commande" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await expect(dialog(page)).not.toContainText("gratuite");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("8,000");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "none" },
+    { accepted_fee: "applies" },
+  ]);
+});
+
+test("GH-151: after a failed pickup the dialog names no amount and posts backOfficeDecides", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: () => {
+      api.state.order = order({
+        status: "canceled",
+        cancel: { at: "2026-11-10T09:00:00Z", fee: "backOfficeDecides", fee_millimes: null },
+        cancel_option: { option: "none", fee_millimes: null },
+      });
+      return { status: 200, body: { status: "canceled", fee: "backOfficeDecides" } };
+    },
+  });
+  api.state.order = order({
+    status: "pickup_failed",
+    cancel_option: { option: "mayHaveFee", fee_millimes: null },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("Des frais peuvent s'appliquer");
+  await expect(dialog(page)).not.toContainText("TND");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("Commande annulée");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "backOfficeDecides" },
+  ]);
+});
+
+test("GH-151: the confirmation page shows the API's fee, then the stored amount", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: () => {
+      api.state.order = canceledWithFee();
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+  await page.goto(`/fr/commander/confirmation?n=${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("8,000");
 });
 
 test("S2: a 401 on the list sends the client to sign-in, with the page to come back to", async ({

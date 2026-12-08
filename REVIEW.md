@@ -221,3 +221,7 @@ Source: #143 round 1, a 401 locked the order draft in storage while W15 kept sho
 **RV-36. A redirect that must keep the way back is tested on the first code path that redirects, not the one you expect.**
 Find it by reverting your fix: if the test still passes, another path redirects first.
 Source: #141, `require-session.tsx` redirected before `use-loader.ts`.
+
+**RV-37. A dialog that shows money opens with the newest offer the app knows (page read or the last `feeRequired`), never a copy taken before a server answer changed it.**
+Test: refuse once, close the dialog, open it again, and check the amount and what the next request sends.
+Source: #151 round 1, after a 422 and "Garder la commande" the dialog said "free" again while the server wanted a fee.
