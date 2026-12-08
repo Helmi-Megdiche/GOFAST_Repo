@@ -32,10 +32,22 @@ const ADDRESS_BOOK = new Set([
   "deleteRecipient",
 ]);
 
+/**
+ * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
+ * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
+ */
+const DISPATCH = new Set(["declareLoss", "validateLoss"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
-    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id) || ADDRESS_BOOK.has(id);
+    return (
+      OWN_PROFILE.has(id) ||
+      PRICING.has(id) ||
+      ORDERS.has(id) ||
+      ADDRESS_BOOK.has(id) ||
+      DISPATCH.has(id)
+    );
   }
 }

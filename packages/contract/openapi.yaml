@@ -34,6 +34,8 @@ tags:
     description: Services, zone check and price quotes.
   - name: orders
     description: Create, list, read and cancel orders.
+  - name: dispatch
+    description: Staff dispatch and incidents on orders and parcels (26a).
   - name: tracking
     description: Public tracking by number.
   - name: account
@@ -73,6 +75,10 @@ paths:
     $ref: paths/order-confirm.yaml
   /v1/orders/{id}/cancel:
     $ref: paths/order-cancel.yaml
+  /v1/parcels/{id}/loss-declarations:
+    $ref: paths/parcel-loss-declarations.yaml
+  /v1/loss-declarations/{id}/validate:
+    $ref: paths/loss-declaration-validate.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
   /v1/me:

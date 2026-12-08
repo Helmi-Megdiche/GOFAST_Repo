@@ -1,0 +1,39 @@
+import { Body, Controller, HttpCode, Inject, Param, Post, Req, Res } from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { Operation } from "../http/operation.ts";
+import {
+  DispatchService,
+  type LossDeclarationIn,
+  type LossDeclarationOut,
+  type LossValidateIn,
+} from "./dispatch.service.ts";
+
+/** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
+@Controller("v1")
+export class DispatchController {
+  constructor(@Inject(DispatchService) private readonly dispatch: DispatchService) {}
+
+  @Post("parcels/:id/loss-declarations")
+  @Operation("declareLoss")
+  async declareLoss(
+    @Param("id") id: string,
+    @Body() body: LossDeclarationIn,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<LossDeclarationOut> {
+    const { declaration, created } = await this.dispatch.declareLoss(req.actor!, id, body);
+    void reply.status(created ? 201 : 200);
+    return declaration;
+  }
+
+  @Post("loss-declarations/:id/validate")
+  @HttpCode(200)
+  @Operation("validateLoss")
+  validateLoss(
+    @Param("id") id: string,
+    @Body() body: LossValidateIn,
+    @Req() req: FastifyRequest,
+  ): Promise<LossDeclarationOut> {
+    return this.dispatch.validateLoss(req.actor!, id, body);
+  }
+}

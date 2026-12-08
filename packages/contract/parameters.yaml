@@ -59,3 +59,17 @@ TrackingNumberPath:
   required: true
   schema:
     $ref: "schemas/common.yaml#/TrackingNumber"
+ParcelId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+LossDeclarationId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

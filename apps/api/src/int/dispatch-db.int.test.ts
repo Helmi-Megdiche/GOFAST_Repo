@@ -242,3 +242,231 @@ describe("GH-26 R8 S2: 0017 re-creates assert_order_actor from 0016 and adds cor
     );
   });
 });
+
+// ---- helpers of the later rulings ----------------------------------------------------------------------------------------------
+const AT = "2026-12-30T10:00:00.000Z";
+const parcelsOf = async (order: string) =>
+  (await q("select id from core.parcels where order_id = $1 order by position", [order])).rows.map(
+    (r) => r.id as string,
+  );
+const statusOf = async (table: "orders" | "parcels", id: string) =>
+  (await one(`select status from core.${table} where id = $1`, [id])).status as string;
+/** An order on the road with two parcels `in_transit`: a loss can be declared on either. */
+async function onTheRoad(): Promise<{ order: string; parcels: string[] }> {
+  const order = await newOrder();
+  await q("update core.parcels set status = 'in_transit' where order_id = $1", [order]);
+  await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+  return { order, parcels: await parcelsOf(order) };
+}
+const counts = async (order: string) =>
+  await one(
+    `select (select count(*) from core.status_events where order_id = $1)::int as events,
+              (select count(*) from core.loss_declarations where order_id = $1)::int as declarations,
+              (select count(*) from gestion.audit_events where entity_id = $1::text or details->>'order_id' = $1::text)::int as audits`,
+    [order],
+  );
+
+const declare = (a: Actor, parcel: string, expected = "in_transit", reason = "colis introuvable") =>
+  open().withActor(a, async (tx) => {
+    const r = await tx.execute(
+      sql`select (core.declare_loss(${parcel}::uuid, ${expected}, ${reason}, ${AT}::timestamptz))->>'id' as id`,
+    );
+    return (r.rows as { id: string }[])[0]!.id;
+  });
+const validate = (
+  a: Actor,
+  declaration: string,
+  expected = "in_transit",
+  orderFrom = "in_transit",
+  orderTo = "in_transit",
+) =>
+  open().withActor(a, (tx) =>
+    tx.execute(
+      sql`select core.validate_loss(${declaration}::uuid, ${expected}, ${orderFrom}, ${orderTo}, ${AT}::timestamptz)`,
+    ),
+  );
+
+describe("GH-26 R1 (DR11, technique-api.md:65): a loss is declared, then validated by someone else", () => {
+  it("the table is closed to the app login: no direct read or write, whatever the role", async () => {
+    const { parcels } = await onTheRoad();
+    const id = await declare(as("operations"), parcels[0]!);
+    const app = open();
+    for (const stmt of [
+      "select * from core.loss_declarations",
+      "update core.loss_declarations set validated_by = declared_by",
+      "delete from core.loss_declarations",
+      `insert into core.loss_declarations (parcel_id, order_id, declared_by, declared_at, reason_note) select parcel_id, order_id, declared_by, declared_at, 'x' from core.loss_declarations where id = '${id}'`,
+    ])
+      await expectDbError(
+        app.withActor(as("admin"), (tx) => tx.execute(sql.raw(stmt))),
+        /permission denied/i,
+      );
+  });
+
+  it("Ops, Agt and Log declare; Adm, SC, Dir and the driver are refused (not found, nothing written)", async () => {
+    for (const role of ["operations", "agent", "logistics"] as const) {
+      const { parcels } = await onTheRoad();
+      const id = await declare(as(role), parcels[0]!);
+      const row = await one(
+        "select declared_by, validated_by, reason_note from core.loss_declarations where id = $1",
+        [id],
+      );
+      expect(row).toEqual({
+        declared_by: staffIds[role],
+        validated_by: null,
+        reason_note: "colis introuvable",
+      });
+      expect(await statusOf("parcels", parcels[0]!)).toBe("in_transit"); // a declaration moves no parcel
+    }
+    for (const role of [
+      "admin",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+    ] as const) {
+      const { order, parcels } = await onTheRoad();
+      await expectDbError(declare(as(role), parcels[0]!), /not found/i);
+      expect(await counts(order)).toEqual({ events: 0, declarations: 0, audits: 0 });
+    }
+  });
+
+  it("a declaration is refused for a parcel that cannot be lost (state compare-and-set), with nothing written", async () => {
+    const { order, parcels } = await onTheRoad();
+    await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[0]!]);
+    await expectDbError(declare(as("operations"), parcels[0]!, "in_transit"), /state conflict/i);
+    await expectDbError(declare(as("operations"), parcels[0]!, "handed_over"), /state conflict/i);
+    expect(await counts(order)).toEqual({ events: 0, declarations: 0, audits: 0 });
+    const fresh = await newOrder(); // parcels still `to_collect`: the domain does not allow lost from there
+    const [p] = await parcelsOf(fresh);
+    await expectDbError(declare(as("operations"), p!, "to_collect"), /state conflict/i);
+  });
+
+  it("one open declaration per parcel: a second one is refused (unique index), a parcel of another order is independent", async () => {
+    const { parcels } = await onTheRoad();
+    await declare(as("agent"), parcels[0]!);
+    await expectDbError(declare(as("operations"), parcels[0]!), /loss_declarations_one_open/);
+    await declare(as("operations"), parcels[1]!);
+  });
+
+  it("R1: the same person validating answers the CHECK, and nothing changes (declaration, parcel, order, events, audit)", async () => {
+    const { order, parcels } = await onTheRoad();
+    const id = await declare(as("operations"), parcels[0]!);
+    const before = await counts(order);
+    await expectDbError(validate(as("operations"), id), /loss_declarations_other_validator/);
+    expect(await counts(order)).toEqual(before);
+    expect(await statusOf("parcels", parcels[0]!)).toBe("in_transit");
+    expect(await statusOf("orders", order)).toBe("in_transit");
+    expect(
+      (await one("select validated_by from core.loss_declarations where id = $1", [id]))
+        .validated_by,
+    ).toBeNull();
+    // the table says it too, for any writer: the owner of the data cannot store a self-validation
+    await expectDbError(
+      q(
+        "update core.loss_declarations set validated_by = declared_by, validated_at = now() where id = $1",
+        [id],
+      ),
+      /loss_declarations_other_validator/,
+    );
+  });
+
+  it("a second Ops validates: the parcel is lost, the order derives, one event each with the validator, and the audit has both steps", async () => {
+    const { parcels } = await onTheRoad();
+    const id = await declare(as("operations"), parcels[0]!);
+    await validate(asSecondOps(), id, "in_transit", "in_transit", "in_transit");
+    expect(await statusOf("parcels", parcels[0]!)).toBe("lost");
+    expect(await statusOf("parcels", parcels[1]!)).toBe("in_transit");
+    const d = await one(
+      "select validated_by, validated_at from core.loss_declarations where id = $1",
+      [id],
+    );
+    expect(d.validated_by).toBe(secondOps);
+    expect(d.validated_at).not.toBeNull();
+    const ev = await one(
+      "select from_status, to_status, actor_id from core.status_events where subject_id = $1 and to_status = 'lost'",
+      [parcels[0]!],
+    );
+    expect(ev).toEqual({ from_status: "in_transit", to_status: "lost", actor_id: secondOps });
+    const audits = (
+      await q(
+        "select action, actor_id, actor_role from gestion.audit_events where entity = 'loss_declaration' and entity_id = $1 order by at, id",
+        [id],
+      )
+    ).rows;
+    expect(audits).toEqual([
+      { action: "lossDeclared", actor_id: staffIds.operations, actor_role: "operations" },
+      { action: "lossValidated", actor_id: secondOps, actor_role: "operations" },
+    ]);
+  });
+
+  it("the order outcome passed by the API is applied with its own compare-and-set, with an event for the order", async () => {
+    const { order, parcels } = await onTheRoad();
+    await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[1]!]);
+    const id = await declare(as("agent"), parcels[0]!);
+    // the order was `in_transit` when the API read it; the other parcel is handed over, so the order is partially delivered
+    await validate(asSecondOps(), id, "in_transit", "in_transit", "partially_delivered");
+    expect(await statusOf("orders", order)).toBe("partially_delivered");
+    expect(
+      (
+        await one(
+          "select count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'order' and to_status = 'partially_delivered' and actor_id = $2",
+          [order, secondOps],
+        )
+      ).n,
+    ).toBe(1);
+  });
+
+  it("Agt, Log, Adm and the driver cannot validate (not found); a stale parcel state or order state is a conflict; a validated declaration cannot be validated again", async () => {
+    const { order, parcels } = await onTheRoad();
+    const id = await declare(as("agent"), parcels[0]!);
+    for (const role of ["agent", "logistics", "admin", "driver", "customer_service"] as const)
+      await expectDbError(validate(as(role), id), /not found/i);
+    const before = await counts(order);
+    await expectDbError(validate(asSecondOps(), id, "at_depot"), /state conflict/i); // the parcel is not where the API saw it
+    await expectDbError(
+      validate(asSecondOps(), id, "in_transit", "confirmed", "in_transit"),
+      /state conflict/i,
+    );
+    expect(await counts(order)).toEqual(before);
+    await validate(asSecondOps(), id);
+    await expectDbError(validate(asSecondOps(), id, "lost"), /state conflict/i);
+    await expectDbError(validate(asSecondOps(), randomUUID()), /not found/i);
+  });
+
+  it("lock_parcel and lock_loss say what the API needs, after the rights check", async () => {
+    const { parcels } = await onTheRoad();
+    const id = await declare(as("agent"), parcels[0]!);
+    const app = open();
+    const locked = await app.withActor(as("operations"), async (tx) => {
+      const r = await tx.execute(sql`select core.lock_loss(${id}::uuid) as l`);
+      return (r.rows as { l: Record<string, unknown> }[])[0]!.l;
+    });
+    expect(locked).toMatchObject({
+      order_status: "in_transit",
+      parcel_status: "in_transit",
+      parcels: [
+        { id: expect.any(String), status: "in_transit" },
+        { id: expect.any(String), status: "in_transit" },
+      ],
+      declaration: {
+        id,
+        parcel_id: parcels[0],
+        declared_by: staffIds.agent,
+        validated_by: null,
+        reason: "colis introuvable",
+      },
+    });
+    await expectDbError(
+      app.withActor(as("agent"), (tx) => tx.execute(sql`select core.lock_loss(${id}::uuid)`)),
+      /not found/i,
+    );
+    await expectDbError(
+      app.withActor(as("admin"), (tx) =>
+        tx.execute(sql`select core.lock_parcel(${parcels[0]!}::uuid, 'lost')`),
+      ),
+      /not found/i,
+    );
+  });
+});

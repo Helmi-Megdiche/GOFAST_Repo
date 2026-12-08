@@ -24,6 +24,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["declareLoss", "validateLoss"])(
+    "GH-26: %s (staff incidents) is on the allow-list (the contract roles and the definers decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
@@ -47,7 +54,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-one of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these twenty-three of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -61,6 +68,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createQuote",
       "createRecipient",
       "createZoneCheck",
+      "declareLoss",
       "deleteAddress",
       "deleteRecipient",
       "deleteSession",
@@ -74,6 +82,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateAddress",
       "updateMe",
       "updateRecipient",
+      "validateLoss",
     ]);
   });
 });

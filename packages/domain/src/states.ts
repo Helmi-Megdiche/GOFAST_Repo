@@ -132,6 +132,8 @@ export type Refusal =
   | "orderNotAssigned"
   | "noParcelTaken"
   | "endReasonInternal"
+  | "sameActor"
+  | "noActor"
   | "notFound";
 
 export type MoveResult = { ok: true } | { refused: Refusal; from?: string; to?: string };
@@ -180,6 +182,15 @@ export function deriveOrderOutcome(
  */
 export function checkPublicEndReason(endReason: EndReason | undefined): MoveResult {
   return endReason != null ? { refused: "endReasonInternal" } : OK;
+}
+
+/**
+ * R1 (technique-api.md:65, 403 SAME_ACTOR): a loss is validated by someone other than the person who declared it. Compared on the ids of
+ * the accounts, exactly. The caller answers 403 SAME_ACTOR before any write; the table also refuses it (CHECK of 0017).
+ */
+export function checkLossValidation(declaredBy: string, validatedBy: string): MoveResult {
+  if (validatedBy === "") return { refused: "noActor" };
+  return declaredBy === validatedBy ? { refused: "sameActor" } : OK;
 }
 
 /** A direct order change (a client, an agent): derived states are never set by hand. */

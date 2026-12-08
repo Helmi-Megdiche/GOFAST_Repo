@@ -1,0 +1,38 @@
+LossDeclarationCreate:
+  type: object
+  description: >-
+    DR11. `from` is the state of the parcel the agent saw (RV-25): the declaration is refused with 409 STATE_CONFLICT, reason `staleFrom`, when the parcel
+    is elsewhere. `reason` is free text: the cahier gives no list for a loss.
+  required: [from, reason]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+    reason: { type: string, minLength: 1 }
+LossValidate:
+  type: object
+  required: [from]
+  additionalProperties: false
+  properties:
+    from:
+      description: The state of the parcel the validator saw (RV-25).
+      $ref: "common.yaml#/ParcelStatus"
+LossDeclaration:
+  type: object
+  description: A declared loss. It is open while `validated_by` is null (RV-23).
+  required: [id, parcel_id, order_id, declared_by, declared_at, reason, validated_by, validated_at]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    parcel_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    declared_by: { type: string, format: uuid }
+    declared_at: { type: string, format: date-time }
+    reason: { type: string }
+    validated_by:
+      description: Null while the declaration is open.
+      type: [string, "null"]
+      format: uuid
+    validated_at:
+      description: Null while the declaration is open.
+      type: [string, "null"]
+      format: date-time

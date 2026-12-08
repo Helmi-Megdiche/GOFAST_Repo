@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/loss-declarations/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a loss declaration (second step)
+         * @description DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 below is pinned to ACCESS_DENIED like every route, because the contract test allows one body per status; SAME_ACTOR is an open question for the supervisor (PLAN-PR-26 Open). The parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `alreadyValidated` (by someone else).
+         */
+        post: operations["validateLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -246,6 +266,26 @@ export interface paths {
          * @description R209, D8. The system confirms an order by itself only for a verified customer under the amount set in the settings; an agent confirms the others. Replay by state: an order that is already confirmed answers 200 again with no new event. An order that is not waiting for confirmation (for example canceled) answers 409 STATE_CONFLICT with the field `status` and the reason `notWaitingForConfirmation`.
          */
         post: operations["confirmOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/loss-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a parcel lost (first step)
+         * @description DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of someone else).
+         */
+        post: operations["declareLoss"];
         delete?: never;
         options?: never;
         head?: never;
@@ -605,6 +645,39 @@ export interface components {
          * @enum {string}
          */
         Locale: "fr" | "ar" | "en";
+        /** @description A declared loss. It is open while `validated_by` is null (RV-23). */
+        LossDeclaration: {
+            /** Format: date-time */
+            declared_at: string;
+            /** Format: uuid */
+            declared_by: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            parcel_id: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Null while the declaration is open.
+             */
+            validated_at: string | null;
+            /**
+             * Format: uuid
+             * @description Null while the declaration is open.
+             */
+            validated_by: string | null;
+        };
+        /** @description DR11. `from` is the state of the parcel the agent saw (RV-25): the declaration is refused with 409 STATE_CONFLICT, reason `staleFrom`, when the parcel is elsewhere. `reason` is free text: the cahier gives no list for a loss. */
+        LossDeclarationCreate: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: string;
+        };
+        LossValidate: {
+            /** @description The state of the parcel the validator saw (RV-25). */
+            from: components["schemas"]["ParcelStatus"];
+        };
         /** @description The signed-in person and their account. Also the answer of every sign-in route. */
         Me: {
             account_id: components["schemas"]["ResourceId"];
@@ -1198,7 +1271,9 @@ export interface components {
         IdempotencyKey: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
+        LossDeclarationId: string;
         OrderId: string;
+        ParcelId: string;
         QuoteId: string;
         RecipientId: string;
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
@@ -1259,6 +1334,38 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["LossDeclarationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossValidate"];
+            };
+        };
+        responses: {
+            /** @description The loss is validated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -1698,6 +1805,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossDeclarationCreate"];
+            };
+        };
+        responses: {
+            /** @description The same person had already declared it; the open declaration is returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            /** @description The declaration is filed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

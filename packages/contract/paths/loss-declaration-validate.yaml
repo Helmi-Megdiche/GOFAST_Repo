@@ -1,0 +1,31 @@
+post:
+  operationId: validateLoss
+  summary: Validate a loss declaration (second step)
+  description: >-
+    DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 below is pinned to ACCESS_DENIED like every route, because the contract test allows one body per status; SAME_ACTOR is an open question for the supervisor (PLAN-PR-26 Open). The
+    parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with
+    no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `alreadyValidated` (by
+    someone else).
+  tags: [dispatch]
+  x-roles: [operations]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/LossDeclarationId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/dispatch.yaml#/LossValidate" }
+  responses:
+    "200":
+      description: The loss is validated.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/LossDeclaration" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -203,6 +203,8 @@ const EXPECTED: Record<string, Expect> = {
   },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
+  // GH-26 R1 (0017): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
+  "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
 };
 
@@ -345,7 +347,17 @@ const ORDER_WRITER: Record<string, Rights> = {
       UPDATE: ["cancel_fee", "cancel_fee_millimes", "canceled_at", "canceled_by", "status"],
     },
   },
-  "core.parcels": { c: { SELECT: ["id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 (0017): `attempts` is read by lock_parcel (the API decides on it).
+  "core.parcels": { c: { SELECT: ["attempts", "id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 R1 (0017): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
+  "core.loss_declarations": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["validated_at", "validated_by"] },
+  },
+  // GH-26 (0017): the declaration and the validation of a loss are audited (Q7); nothing else of 26a.
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   "core.missions": {
     c: {
       SELECT: [

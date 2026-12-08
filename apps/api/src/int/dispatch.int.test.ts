@@ -1,0 +1,380 @@
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { Db } from "../db/index.ts";
+import { dispatchOptions } from "../dispatch/wiring.ts";
+import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { mergeOptions } from "../pricing/wiring.ts";
+import { seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// GH-26 (26a): the staff routes of dispatch and incidents over HTTP, against a real database and Redis. The definers and the constraints are
+// tested on their own in dispatch-db.int.test.ts; the order of the checks in dispatch.service.test.ts.
+
+const ORIGIN = "https://gofast.example";
+
+let testDb: TestDb;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let appDb: Db;
+let app: NestFastifyApplication;
+let ids: Awaited<ReturnType<typeof seedMerchants>>;
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+const one = async (text: string, values: unknown[] = []) => (await q(text, values)).rows[0];
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  ids = await seedMerchants(testDb);
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redis = createRedis(r.url);
+  appDb = new Db(testDb.url("fastgo_app"), 8);
+  const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
+  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  const merged = mergeOptions(auth, dispatchOptions({ db: appDb }));
+  app = await createApp(
+    { trustProxy: false },
+    {
+      ...auth,
+      controllers: merged.controllers,
+      providers: merged.providers,
+      idempotency: new DbIdempotencyStore(appDb),
+    },
+  );
+}, 240_000);
+afterAll(async () => {
+  await app?.close();
+  await appDb?.close();
+  redis?.disconnect();
+  await stopRedis?.();
+  await testDb?.stop();
+});
+
+type Res = { statusCode: number; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+const post = (url: string, body: unknown, cookie?: string): Promise<Res> =>
+  app.inject({
+    method: "POST",
+    url,
+    remoteAddress: "10.26.0.1",
+    payload: body as object,
+    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN } : {},
+  }) as unknown as Promise<Res>;
+
+/** A signed-in account of a role: staff and driver, or a customer (a staff session is the fixed one). */
+let phoneSeq = 0;
+async function person(role: string): Promise<{ id: string; cookie: string }> {
+  const customer = role === "individual" || role === "merchant";
+  phoneSeq += 1;
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164) values ($1, $2, 'Test', $3) returning id`,
+      [
+        customer ? (role === "merchant" ? "merchant" : "customer") : "staff",
+        role,
+        customer ? `+2162266${String(1000 + phoneSeq)}` : null,
+      ],
+    )
+  ).rows[0].id as string;
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+  return { id, cookie: await new SessionStore(redis).create(id, !customer, validFrom) };
+}
+
+let seq = 0;
+/** An order on the road with two parcels `in_transit`. */
+async function onTheRoad(): Promise<{ order: string; parcels: string[] }> {
+  seq += 1;
+  const order = randomUUID();
+  const recipient = randomUUID();
+  await q(
+    `insert into core.recipients (id, owner_company_id, name, phone_e164) values ($1, $2, 'D', '+21620000099')`,
+    [recipient, ids.companyA],
+  );
+  await q(
+    `insert into core.orders (id, tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
+     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, 'in_transit')`,
+    [
+      order,
+      `FG-H${String(seq).padStart(3, "0")}-0000`,
+      ids.companyA,
+      ids.userA,
+      ids.addressA,
+      recipient,
+    ],
+  );
+  await q(
+    `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, 'in_transit'), ($1, 'small', 900, 'codeOrPhotoWithPosition', 2, 'in_transit')`,
+    [order],
+  );
+  const parcels = (
+    await q("select id from core.parcels where order_id = $1 order by position", [order])
+  ).rows.map((r) => r.id as string);
+  return { order, parcels };
+}
+const counts = async (order: string) =>
+  one(
+    `select (select count(*) from core.status_events where order_id = $1)::int as events,
+            (select count(*) from core.loss_declarations where order_id = $1)::int as declarations,
+            (select count(*) from gestion.audit_events where details->>'order_id' = $1::text)::int as audits`,
+    [order],
+  );
+const declare = (cookie: string | undefined, parcel: string, body: unknown) =>
+  post(`/v1/parcels/${parcel}/loss-declarations`, body, cookie);
+const validate = (cookie: string | undefined, id: string, body: unknown) =>
+  post(`/v1/loss-declarations/${id}/validate`, body, cookie);
+const FROM = { from: "in_transit" };
+
+describe("GH-26 R1 DR11: declare a loss, then someone else validates it (HTTP)", () => {
+  it("DR11 declare: Ops, Agt and Log get 201; every other role, a customer and a driver get 403, and no cookie 401; nothing written for the refused", async () => {
+    for (const role of ["operations", "agent", "logistics"]) {
+      const { order, parcels } = await onTheRoad();
+      const who = await person(role);
+      const res = await declare(who.cookie, parcels[0]!, { ...FROM, reason: "introuvable" });
+      expect([role, res.statusCode]).toEqual([role, 201]);
+      expect(res.json()).toMatchObject({
+        parcel_id: parcels[0],
+        order_id: order,
+        declared_by: who.id,
+        reason: "introuvable",
+        validated_by: null,
+        validated_at: null,
+      });
+      expect(await one("select status from core.parcels where id = $1", [parcels[0]])).toEqual({
+        status: "in_transit",
+      });
+    }
+    const { order, parcels } = await onTheRoad();
+    for (const role of [
+      "admin",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ]) {
+      const who = await person(role);
+      const res = await declare(who.cookie, parcels[0]!, { ...FROM, reason: "x" });
+      expect([role, res.statusCode, res.json().error.code]).toEqual([role, 403, "ACCESS_DENIED"]);
+    }
+    expect((await declare(undefined, parcels[0]!, { ...FROM, reason: "x" })).statusCode).toBe(401);
+    expect(await counts(order)).toEqual({ events: 0, declarations: 0, audits: 0 });
+  });
+
+  it("declare: a body without `reason` or `from` is 400; an unknown parcel is 404; a stale `from` is 409 staleFrom; a parcel not yet collected is 409 notLostable; nothing written", async () => {
+    const { order, parcels } = await onTheRoad();
+    const ops = await person("operations");
+    expect((await declare(ops.cookie, parcels[0]!, { from: "in_transit" })).statusCode).toBe(400);
+    expect((await declare(ops.cookie, parcels[0]!, { reason: "x" })).statusCode).toBe(400);
+    expect((await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "" })).statusCode).toBe(400);
+    expect(
+      (await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "x", extra: 1 })).statusCode,
+    ).toBe(400);
+    expect((await declare(ops.cookie, "not-a-uuid", { ...FROM, reason: "x" })).statusCode).toBe(
+      400,
+    );
+    expect((await declare(ops.cookie, randomUUID(), { ...FROM, reason: "x" })).statusCode).toBe(
+      404,
+    );
+    const stale = await declare(ops.cookie, parcels[0]!, { from: "at_depot", reason: "x" });
+    expect([stale.statusCode, stale.json().error.code, stale.json().error.fields]).toEqual([
+      409,
+      "STATE_CONFLICT",
+      [expect.objectContaining({ name: "from", reason: "staleFrom" })],
+    ]);
+    await q("update core.parcels set status = 'to_collect' where id = $1", [parcels[1]]);
+    const early = await declare(ops.cookie, parcels[1]!, { from: "to_collect", reason: "x" });
+    expect([early.statusCode, early.json().error.fields[0].reason]).toEqual([409, "notLostable"]);
+    expect(await counts(order)).toEqual({ events: 0, declarations: 0, audits: 0 });
+  });
+
+  it("replay by state: the same person declaring again gets the open declaration back (200, no new row); someone else gets 409 alreadyDeclared", async () => {
+    const { order, parcels } = await onTheRoad();
+    const ops = await person("operations");
+    const first = await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "introuvable" });
+    expect(first.statusCode).toBe(201);
+    const again = await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "autre texte" });
+    expect([again.statusCode, again.json().id]).toEqual([200, first.json().id]);
+    expect(again.json().reason).toBe("introuvable"); // the first answer, not a second row
+    const other = await declare((await person("agent")).cookie, parcels[0]!, {
+      ...FROM,
+      reason: "x",
+    });
+    expect([other.statusCode, other.json().error.fields[0].reason]).toEqual([
+      409,
+      "alreadyDeclared",
+    ]);
+    expect((await counts(order)).declarations).toBe(1);
+  });
+
+  it("R1: the person who declared cannot validate: 403 SAME_ACTOR, whatever their role, and not one row changes (declaration, parcels, order, events, audit)", async () => {
+    const { order, parcels } = await onTheRoad();
+    const ops = await person("operations");
+    const declared = (
+      await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "introuvable" })
+    ).json();
+    const before = await counts(order);
+    const res = await validate(ops.cookie, declared.id, FROM);
+    expect([res.statusCode, res.json().error.code]).toEqual([403, "SAME_ACTOR"]);
+    // even with a stale `from`: the person is checked first
+    expect((await validate(ops.cookie, declared.id, { from: "at_depot" })).json().error.code).toBe(
+      "SAME_ACTOR",
+    );
+    expect(await counts(order)).toEqual(before);
+    expect(await one("select status from core.parcels where id = $1", [parcels[0]])).toEqual({
+      status: "in_transit",
+    });
+    expect(await one("select status from core.orders where id = $1", [order])).toEqual({
+      status: "in_transit",
+    });
+    expect(
+      await one("select validated_by from core.loss_declarations where id = $1", [declared.id]),
+    ).toEqual({ validated_by: null });
+  });
+
+  it("DR11 validate: only Operations. Agt and Log (who may declare), Adm, SC and the others get 403 ACCESS_DENIED, with nothing changed", async () => {
+    const { order, parcels } = await onTheRoad();
+    const declared = (
+      await declare((await person("agent")).cookie, parcels[0]!, { ...FROM, reason: "x" })
+    ).json();
+    const before = await counts(order);
+    for (const role of [
+      "agent",
+      "logistics",
+      "admin",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ]) {
+      const res = await validate((await person(role)).cookie, declared.id, FROM);
+      expect([role, res.statusCode, res.json().error.code]).toEqual([role, 403, "ACCESS_DENIED"]);
+    }
+    expect((await validate(undefined, declared.id, FROM)).statusCode).toBe(401);
+    expect(await counts(order)).toEqual(before);
+  });
+
+  it("validate: a body without `from`, a malformed id are 400; an unknown declaration is 404; a stale `from` is 409 staleFrom, nothing written", async () => {
+    const { order, parcels } = await onTheRoad();
+    const declared = (
+      await declare((await person("agent")).cookie, parcels[0]!, { ...FROM, reason: "x" })
+    ).json();
+    const ops = await person("operations");
+    expect((await validate(ops.cookie, declared.id, {})).statusCode).toBe(400);
+    expect((await validate(ops.cookie, "nope", FROM)).statusCode).toBe(400);
+    expect((await validate(ops.cookie, randomUUID(), FROM)).statusCode).toBe(404);
+    const before = await counts(order);
+    const stale = await validate(ops.cookie, declared.id, { from: "at_depot" });
+    expect([stale.statusCode, stale.json().error.fields[0].reason]).toEqual([409, "staleFrom"]);
+    expect(await counts(order)).toEqual(before);
+  });
+
+  it("another Ops validates: 200, the parcel is lost, the order derives, one parcel event with the validator, the audit has both steps; again is 200 with no new event; a third person gets 409 alreadyValidated", async () => {
+    const { order, parcels } = await onTheRoad();
+    const declarer = await person("operations");
+    const declared = (
+      await declare(declarer.cookie, parcels[0]!, { ...FROM, reason: "introuvable" })
+    ).json();
+    const validator = await person("operations");
+    const done = await validate(validator.cookie, declared.id, FROM);
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toMatchObject({
+      id: declared.id,
+      validated_by: validator.id,
+      declared_by: declarer.id,
+    });
+    expect(done.json().validated_at).toMatch(/Z$/);
+    expect((await one("select status from core.parcels where id = $1", [parcels[0]])).status).toBe(
+      "lost",
+    );
+    expect((await one("select status from core.parcels where id = $1", [parcels[1]])).status).toBe(
+      "in_transit",
+    );
+    expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+      "in_transit",
+    );
+    const events = await counts(order);
+    expect(
+      (
+        await one(
+          "select count(*)::int as n from core.status_events where subject_id = $1 and to_status = 'lost' and actor_id = $2",
+          [parcels[0], validator.id],
+        )
+      ).n,
+    ).toBe(1);
+    expect(events.audits).toBe(2);
+    const again = await validate(validator.cookie, declared.id, FROM);
+    expect([again.statusCode, again.json().validated_at]).toEqual([200, done.json().validated_at]);
+    expect(await counts(order)).toEqual(events);
+    const third = await validate((await person("operations")).cookie, declared.id, FROM);
+    expect([third.statusCode, third.json().error.fields[0].reason]).toEqual([
+      409,
+      "alreadyValidated",
+    ]);
+    expect(await counts(order)).toEqual(events);
+  });
+
+  it("when the other parcel was already handed over, validating the loss ends the order partially delivered (the domain's outcome), with an order event", async () => {
+    const { order, parcels } = await onTheRoad();
+    await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[1]]);
+    const declared = (
+      await declare((await person("agent")).cookie, parcels[0]!, { ...FROM, reason: "x" })
+    ).json();
+    expect(
+      (await validate((await person("operations")).cookie, declared.id, FROM)).statusCode,
+    ).toBe(200);
+    expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+      "partially_delivered",
+    );
+    expect(
+      (
+        await one(
+          "select count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'order' and to_status = 'partially_delivered'",
+          [order],
+        )
+      ).n,
+    ).toBe(1);
+  });
+
+  it("two connections racing, both orders of arrival: two people declaring the same parcel give one 201 and one 409 (never a 500); two Ops validating give one 200 and one 409 or the same 200, and one event", async () => {
+    for (const swap of [false, true]) {
+      const { order, parcels } = await onTheRoad();
+      const a = await person("operations");
+      const b = await person("agent");
+      const calls = [
+        declare(a.cookie, parcels[0]!, { ...FROM, reason: "A" }),
+        declare(b.cookie, parcels[0]!, { ...FROM, reason: "B" }),
+      ];
+      const res = await Promise.all(swap ? calls.reverse() : calls);
+      expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+      expect((await counts(order)).declarations).toBe(1);
+      const id = (await one("select id from core.loss_declarations where order_id = $1", [order]))
+        .id as string;
+      const v1 = await person("operations");
+      const v2 = await person("operations");
+      const races = [validate(v1.cookie, id, FROM), validate(v2.cookie, id, FROM)];
+      const out = await Promise.all(swap ? races.reverse() : races);
+      expect(out.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(
+        (
+          await one(
+            "select count(*)::int as n from core.status_events where subject_id = $1 and to_status = 'lost'",
+            [parcels[0]],
+          )
+        ).n,
+      ).toBe(1);
+      expect(
+        (await one("select status from core.parcels where id = $1", [parcels[0]])).status,
+      ).toBe("lost");
+    }
+  });
+});

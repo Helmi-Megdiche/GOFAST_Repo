@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cascadesOf,
+  checkLossValidation,
   checkMissionMove,
   checkOrderMove,
   checkParcelMove,
@@ -528,5 +529,18 @@ describe("walk: random legal parcel moves keep every order event in ORDER_NEXT",
         }
       }
     }
+  });
+});
+
+describe("checkLossValidation (R1, technique-api.md:65: nobody validates their own work)", () => {
+  it("refuses the person who declared the loss, whatever the role; accepts another person", () => {
+    expect(checkLossValidation("u1", "u1")).toEqual({ refused: "sameActor" });
+    expect(checkLossValidation("u1", "u2")).toEqual({ ok: true });
+  });
+  it("compares ids exactly: no trimming, no case folding, an empty id is never a validator", () => {
+    expect(checkLossValidation("U1", "u1")).toEqual({ ok: true });
+    expect(checkLossValidation("u1", " u1")).toEqual({ ok: true });
+    expect(checkLossValidation("u1", "")).toEqual({ refused: "noActor" });
+    expect(checkLossValidation("", "")).toEqual({ refused: "noActor" });
   });
 });
