@@ -40,7 +40,7 @@ const priced = (id: string): QuoteAnswer => ({
   quote: {
     id,
     input: askFor("standard").input,
-    lines: {} as never,
+    lines: {},
     totalMillimes: 10_000,
     surcharge: { code: "rain", ceilingMillimes: null },
     quotedAt: new Date(T0).toISOString(),
@@ -80,6 +80,24 @@ describe("quote desk (GH-158, no request storm, no stale answer)", () => {
     clock = T0 + 15 * MINUTE;
     void desk.ask(askFor("standard"));
     expect(sent).toHaveLength(3);
+  });
+
+  it("asks again in the last 30 seconds, not to meet a 410", async () => {
+    const { port, sent } = slowPort();
+    let clock = T0;
+    const desk = createQuoteDesk(
+      () => port,
+      () => clock,
+    );
+    const first = desk.ask(askFor("standard"));
+    sent[0]!.answer(priced("q1"));
+    await first;
+    clock = T0 + 15 * MINUTE - 31_000;
+    await desk.ask(askFor("standard"));
+    expect(sent).toHaveLength(1);
+    clock = T0 + 15 * MINUTE - 30_000;
+    void desk.ask(askFor("standard"));
+    expect(sent).toHaveLength(2);
   });
 
   it("one request for the same key asked twice while it is on its way", async () => {

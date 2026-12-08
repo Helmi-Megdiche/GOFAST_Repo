@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type RefCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Field, Input, MapPlaceholder, type MapPoint } from "@fastgo/ui";
 import { suggestAddresses } from "@/lib/data/addresses";
@@ -8,27 +8,40 @@ import { checkPoint, checkZone } from "@/lib/data/zones";
 import type { AddressDraft } from "@/lib/order/draft";
 import { confirmedText } from "@/lib/order/saved";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
+import { usesApi } from "@/lib/api/domains";
+import { DelegationAddressField } from "./delegation-field";
 
-/**
- * Address search + map pin (CMD-02). Free text alone never continues (decision 4): the visitor
- * picks a suggestion or places the pin, then the zone is checked. Landmark is a separate field.
- */
-export function AddressField({
-  label,
-  value,
-  onChange,
-  error,
-  autoComplete,
-  inputRef,
-}: {
+type AddressFieldProps = {
   label: string;
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
   error?: string;
   autoComplete?: string;
   /** react-hook-form's field.ref: the form focuses the address when it is the first error. */
-  inputRef?: Ref<HTMLInputElement>;
-}) {
+  inputRef?: RefCallback<HTMLElement>;
+};
+
+/** On the API the address is text and a délégation (GH-158); the mock keeps search and pin. */
+export function AddressField(props: AddressFieldProps) {
+  return usesApi("pricing") ? (
+    <DelegationAddressField {...props} />
+  ) : (
+    <SearchAddressField {...props} />
+  );
+}
+
+/**
+ * Address search + map pin (CMD-02). Free text alone never continues (decision 4): the visitor
+ * picks a suggestion or places the pin, then the zone is checked. Landmark is a separate field.
+ */
+function SearchAddressField({
+  label,
+  value,
+  onChange,
+  error,
+  autoComplete,
+  inputRef,
+}: AddressFieldProps) {
   const t = useTranslations("order.address");
   const message = useErrorMessage();
   const listId = useId();

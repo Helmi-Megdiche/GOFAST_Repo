@@ -1,5 +1,4 @@
 import type { components } from "@fastgo/contract";
-import type { PriceLines } from "@fastgo/domain";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
 import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
 import type { createApiClient } from "./client";
@@ -34,8 +33,7 @@ function addressInput(address: QuoteAsk["departure"]) {
   return {
     text: address.text,
     landmark: address.landmark,
-    ...(address.pin ? { pin: address.pin } : {}),
-    ...(address.zoneId ? { zone_id: address.zoneId } : {}),
+    ...(address.zoneId ? { zone_id: address.zoneId } : address.pin ? { pin: address.pin } : {}),
   };
 }
 
@@ -44,7 +42,7 @@ function addressInput(address: QuoteAsk["departure"]) {
  * request, so a wrong device clock never reads every new quote as expired (the server answers 410).
  */
 function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
-  const lines: Record<string, PriceLines[keyof PriceLines]> = {};
+  const lines: DraftQuote["lines"] = {};
   const unpricedLines: ApiQuoteInfo["unpricedLines"] = [];
   for (const line of data.lines) {
     if (line.millimes === null) unpricedLines.push(line.kind);
@@ -60,7 +58,7 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
   return {
     id: data.id,
     input: ask.input,
-    lines: lines as PriceLines,
+    lines,
     totalMillimes: data.total_millimes,
     surcharge: { code: "rain", ceilingMillimes: data.surcharge?.ceiling_millimes ?? null },
     quotedAt: new Date(at).toISOString(),
@@ -141,10 +139,10 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
     },
 
     async checkZone(address) {
-      const body = address.pin
-        ? { pin: address.pin }
-        : address.zoneId
-          ? { zone_id: address.zoneId }
+      const body = address.zoneId
+        ? { zone_id: address.zoneId }
+        : address.pin
+          ? { pin: address.pin }
           : null;
       if (!body) return { status: "unknown" };
       try {

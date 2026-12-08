@@ -842,7 +842,19 @@
       "inZone": "This address is served.",
       "outOfZone": "This address is not served yet.",
       "unknown": "Address not recognised. Pick a suggestion or place a pin.",
-      "pinPosition": "Pin at {x}% from the left and {y}% from the top. Press Enter to place it."
+      "pinPosition": "Pin at {x}% from the left and {y}% from the top. Press Enter to place it.",
+      "delegation": "Delegation",
+      "delegationPlaceholder": "Choose a delegation",
+      "delegationHint": "Type the street and number, then choose the delegation.",
+      "delegationMissing": "Choose the delegation of this address.",
+      "delegationsFailed": "The list of delegations cannot be loaded.",
+      "checkFailed": "The address cannot be checked right now.",
+      "governorates": {
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "Manouba",
+        "tunis": "Tunis"
+      }
     },
     "sender": {
       "title": "Where does the parcel leave from?",
@@ -919,7 +931,12 @@
       "submit": "Review my order",
       "pricing": "Calculating the price…",
       "unavailable": "Not available yet for these addresses.",
-      "unavailablePackaging": "No price yet with GOFAST packaging."
+      "unavailablePackaging": "No price yet with GOFAST packaging.",
+      "notAvailable": "Not available yet.",
+      "quoteFailed": "The price cannot be calculated right now.",
+      "retry": "Try again",
+      "parcelsRefused": "These parcels are over the limit (number or weight).",
+      "changeParcels": "Change the parcels"
     },
     "price": {
       "title": "Your price",
@@ -941,7 +958,8 @@
         "discount": "Discount",
         "vat": "VAT",
         "stamp": "Fiscal stamp",
-        "packaging": "GOFAST packaging"
+        "packaging": "GOFAST packaging",
+        "noSurcharge": "Surcharge"
       },
       "surchargeNames": {
         "rain": "Rain"
@@ -954,7 +972,12 @@
         "text": "The 15-minute guarantee has passed. New price: <next></next>. Before: <previous></previous>.",
         "accept": "Accept the new price",
         "accepted": "New price accepted."
-      }
+      },
+      "totalPlain": "Total",
+      "totalHt": "Total excl. VAT",
+      "guaranteePlain": "Price guaranteed for 15 minutes.",
+      "provisionalNoteApi": "The exact price shows at the Service step.",
+      "changed": "The price changed from <previous></previous> to <next></next>."
     },
     "review": {
       "title": "Check and confirm",
@@ -995,7 +1018,8 @@
         "title": "The connection was lost.",
         "text": "We don't know whether the order arrived. Try again: it will not be created twice.",
         "retry": "Try again",
-        "editBlocked": "Changes are blocked until this order gets an answer."
+        "editBlocked": "Changes are blocked until this order gets an answer.",
+        "serverTitle": "The service did not answer."
       },
       "errors": {
         "idempotencyConflict": "This order was already sent with different details. Reload the page.",
@@ -1011,7 +1035,9 @@
         "serviceUnavailable": "This service is no longer available for these addresses. Choose another one.",
         "returnBalanceDue": "A return fee balance must be settled before a new cash order.",
         "freightPayerNotAccepted": "Accept the pay-on-delivery terms to confirm.",
-        "accountClosed": "This account is closed. Sign in or create an account to order."
+        "accountClosed": "This account is closed. Sign in or create an account to order.",
+        "orderInvalid": "Some details are not accepted. Check the order.",
+        "accountNotAllowed": "This account cannot place orders."
       },
       "serviceLines": {
         "express": "{service}, in under 1 hour",

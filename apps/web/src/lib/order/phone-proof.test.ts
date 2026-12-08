@@ -15,7 +15,7 @@ import { DRAFT_KEY, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof, phoneProofFor, rememberPhoneProof } from "./phone-proof";
 import { draftPhoneProven } from "./steps";
 import { submitOrder } from "./submit";
-import { readyDraft, TEST_PHONE } from "./test-draft";
+import { apiReadyDraft, TEST_PHONE } from "./test-draft";
 
 // GH-125 (D1, D2): the api phone check of an order. The id is held in memory; the only copy in
 // storage is inside the pending request body, and it leaves with it.
@@ -80,7 +80,7 @@ afterEach(() => {
 function proven(userId = "acc-1"): OrderDraft {
   setSession(session(userId));
   rememberPhoneProof(TEST_PHONE, ID);
-  return saveDraft({ ...readyDraft(T0), verifiedPhone: "+21620000000" }, T0);
+  return saveDraft({ ...apiReadyDraft(T0), verifiedPhone: "+21620000000" }, T0);
 }
 
 /** RV-18: every stored key, not only the ones we expect to hold the id. */
@@ -141,7 +141,7 @@ describe("the proof in the order request", () => {
   it("without a proof no phone_check_id is sent", async () => {
     setSession(session("acc-1"));
     answer = cut;
-    await submitOrder(saveDraft(readyDraft(T0), T0));
+    await submitOrder(saveDraft(apiReadyDraft(T0), T0));
     expect(bodies[0]).not.toContain("phone_check_id");
   });
 
@@ -255,7 +255,7 @@ describe("D2: sign-out and account change", () => {
   });
 
   it("a guest who signs in keeps the draft (the way back from /connexion)", async () => {
-    saveDraft(readyDraft(T0), T0);
+    saveDraft(apiReadyDraft(T0), T0);
     await auth("acc-1").signIn("+21620123456", "password-1");
     expect(loadDraft()).not.toBeNull();
   });

@@ -4,7 +4,7 @@ import { setClock } from "./clock";
 import { clearDraft, editDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { isQuoteValid, withNewQuote } from "./steps";
 import { resolveLostSubmit, submitOrder } from "./submit";
-import { readyDraft } from "./test-draft";
+import { apiReadyDraft } from "./test-draft";
 
 // R202 over the api adapter (#20): the retry re-sends the stored bytes, and a key the server has
 // purged (24 h) never creates a second order.
@@ -35,7 +35,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const saved = (): OrderDraft => saveDraft(readyDraft(T0), T0);
+const saved = (): OrderDraft => saveDraft(apiReadyDraft(T0), T0);
 // The draft itself lives 24 h (DRAFT_RETENTION_MS); extended here so the key rule is what is tested.
 function keepDraftAlive() {
   const stored = loadDraft();

@@ -5,10 +5,9 @@ import {
   type ZoneResult,
   normalizePhone,
   type PaymentCode,
-  type Quote,
   type Slot,
 } from "@fastgo/domain";
-import type { OrderDraft } from "./draft";
+import type { DraftQuote, OrderDraft } from "./draft";
 import { parcelWeightsG } from "./schemas";
 import { declaredValueValid } from "./steps";
 
@@ -49,7 +48,7 @@ export type OrderRequest = {
     packaging: boolean;
   };
   service: { code: ServiceCode; slot: Slot | null };
-  quote: Quote;
+  quote: DraftQuote;
   acceptedQuoteId: string | null;
   payment: PaymentCode;
   termsAccepted: boolean;

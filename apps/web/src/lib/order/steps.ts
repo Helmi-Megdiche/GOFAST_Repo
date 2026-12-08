@@ -168,6 +168,7 @@ export function quoteMatches(draft: OrderDraft): boolean {
   const input = priceInputOf(draft);
   if (!input || !draft.quote || priceKey(input) !== priceKey(draft.quote.input)) return false;
   const api = draft.quote.api;
+  if (!api && usesApi("pricing")) return false;
   // The domain key has none of these, and the server takes them from the quote, not from the order
   // body (RV-05, RV-38): a moved delivery délégation would be delivered to the old one.
   return (

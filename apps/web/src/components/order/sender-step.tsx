@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { Button, Card, Field, Icon, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
 import { withSenderPhone, type AddressDraft } from "@/lib/order/draft";
+import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import { StepBusy } from "./busy";
@@ -76,6 +77,14 @@ function SenderForm({
   // Registered before the other fields, so on submit the form focuses the address first when it
   // is wrong (react-hook-form focuses the first registered field in error, through field.ref).
   const { field: addressField } = useController({ control, name: "address" });
+
+  // A quote refused this address (GH-158): its field says why.
+  const [refused] = useState(() => peekUnconfirmed() === "sender");
+  useEffect(() => {
+    if (!refused) return;
+    clearUnconfirmed();
+    setError("address", { message: "addressNotConfirmed" });
+  }, [refused, setError]);
 
   // Every change is saved, so a reload or "Enregistrer et quitter" keeps it (CMD-07).
   useEffect(() => {

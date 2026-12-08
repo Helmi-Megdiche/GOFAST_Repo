@@ -20,10 +20,13 @@ import {
   isSlotInFuture,
 } from "@fastgo/domain";
 import type { OrderDraft } from "@/lib/order/draft";
+import { handOffUnconfirmed, totalLabel, withZoneRefusal } from "@/lib/order/funnel";
+import { quoteDesk } from "@/lib/order/quotes";
 import { parseCount } from "@/lib/order/schemas";
 import {
   draftPhoneProven,
   priceInputOf,
+  quoteAskOf,
   STEP_PATHS,
   withNewQuote,
   type StepId,
@@ -39,6 +42,7 @@ import { StepBusy } from "./busy";
 import { PriceLines } from "./price-aside";
 import { useSlotLabel } from "./slot-label";
 import { markStepChange } from "./step-heading";
+import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 import { usePhoneState } from "./use-phone-state";
@@ -58,7 +62,14 @@ export function ReviewStep({ heading }: { heading: ReactNode }) {
   );
 }
 
-type Problem = { kind: "error"; code: string } | { kind: "lost" } | { kind: "unavailable" } | null;
+type Problem =
+  | { kind: "error"; code: string }
+  /** `cause` "server": an answer came back (api), so it is not called a network cut. */
+  | { kind: "lost"; cause?: "server" }
+  | { kind: "unavailable" }
+  /** Api: no price could be had. No amount is shown. */
+  | { kind: "quoteFailed" }
+  | null;
 
 function Review({
   draft,
@@ -74,6 +85,8 @@ function Review({
   const p = useTranslations("placeholders");
   const formErrors = useTranslations("forms.errors");
   const authNotices = useTranslations("auth.notices");
+  const serviceT = useTranslations("order.service");
+  const { api, catalog, failed: catalogFailed, reload: reloadCatalog } = useCatalog();
   const router = useRouter();
   const slotLabel = useSlotLabel();
   const current = useNow();
@@ -81,7 +94,7 @@ function Review({
   const [busy, setBusy] = useState(false);
   // A refusal handed over by the code step (W20) is shown here, once.
   const [problem, setProblem] = useState<Problem>(() => {
-    if (draft.pendingSubmit) return { kind: "lost" };
+    if (draft.pendingSubmit) return { kind: "lost", cause: draft.pendingSubmit.cause };
     const refusal = peekRefusal();
     if (refusal === "unavailable") return { kind: "unavailable" };
     return refusal ? { kind: "error", code: refusal } : null;
@@ -126,11 +139,45 @@ function Review({
     declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
   });
 
+  // Api: a new quote of the same order, never posted before the customer accepts it.
+  async function requote(): Promise<boolean> {
+    const ask = quoteAskOf(draft);
+    if (!ask || recalculating.current) return false;
+    recalculating.current = true;
+    setProblem((shown) => (shown?.kind === "quoteFailed" ? null : shown));
+    const answer = await quoteDesk.ask(ask);
+    recalculating.current = false;
+    // The catalog may have been dropped with the refused quote: the fees are read again.
+    reloadCatalog();
+    setAnnouncement("");
+    if (!answer) return false;
+    if (answer.status === "ok") {
+      save((latest) => withNewQuote(latest, answer.quote));
+      return true;
+    }
+    if (answer.status === "zoneRefused") {
+      save((latest) => withZoneRefusal(latest, answer.sides));
+      const side = answer.sides.departure ? "sender" : "recipient";
+      if (Object.values(answer.sides).includes("outOfZone")) goTo("outOfZone");
+      else {
+        handOffUnconfirmed(side);
+        goTo(side);
+      }
+    } else if (answer.status === "unavailable") {
+      setProblem({ kind: "quoteFailed" });
+    } else {
+      // An option or the parcels can no longer be priced: W14 says which.
+      goTo("service");
+    }
+    return false;
+  }
+
   // R205: at expiry, recalculate and ask the customer to validate the new price. The input is
   // rebuilt from the draft: a stale quote input would be refused again and again.
-  async function recalculate() {
+  async function recalculate(): Promise<boolean> {
+    if (api) return requote();
     const input = priceInputOf(draft);
-    if (!input || recalculating.current) return;
+    if (!input || recalculating.current) return false;
     recalculating.current = true;
     const result = await getQuote(
       input,
@@ -142,14 +189,17 @@ function Review({
     setAnnouncement("");
     if (result.status !== "ok") {
       goTo("outOfZone");
-      return;
+      return false;
     }
     save((latest) => withNewQuote(latest, result.quote));
+    return true;
   }
 
   const left = quote ? msLeft(quote, current) : 0;
-  const expired = quote != null && accepted && left === 0;
+  // Api: an expired price is not shown, so it is asked again even if it was never accepted.
+  const expired = quote != null && (accepted || quote.api != null) && left === 0;
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new price, asked once per expiry
     if (expired && !locked) void recalculate();
     // recalculate reads the latest draft through save(); run it once per expiry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,7 +273,7 @@ function Review({
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
     } else if (result.status === "lost") {
-      setProblem({ kind: "lost" });
+      setProblem({ kind: "lost", cause: result.cause });
     } else if (result.status === "signIn") {
       goToSignIn();
     } else if (result.status === "refused") {
@@ -232,7 +282,8 @@ function Review({
         askForCode();
         return;
       }
-      if (result.error === "quoteExpired") await recalculate();
+      // "It was recalculated" is said only once it was.
+      if (result.error === "quoteExpired" && !(await recalculate())) return;
       setProblem({ kind: "error", code: result.error });
     } else if (result.status === "changed") {
       // Another tab changed the order: show what is saved (the step guard may send it to W14).
@@ -255,7 +306,10 @@ function Review({
       router.push(`/commander/confirmation?n=${result.code}`);
       return;
     }
-    if (result.status === "lost") return;
+    if (result.status === "lost") {
+      setProblem({ kind: "lost", cause: result.cause });
+      return;
+    }
     if (result.status === "signIn") {
       goToSignIn();
       return;
@@ -311,6 +365,20 @@ function Review({
               slot: slotLabel(draft.service.slot),
             })
           : o("scheduled.name");
+  // Api: a price past its 15 minutes is no price. Nothing of it is shown while the new one is asked.
+  const shownQuote = quote && (!quote.api || isQuoteValid(quote, current)) ? quote : null;
+  // Api: the fees are the catalog's. Not drawn before it answers, and [TARIF] when it names none.
+  const feesKnown = !api || catalog != null || catalogFailed;
+  const feeText = (millimes: number | null, freeWhenZero: boolean): ReactNode =>
+    millimes == null ? (
+      p("fee")
+    ) : freeWhenZero && millimes === 0 ? (
+      t("attempts.free")
+    ) : (
+      <Money millimes={millimes} />
+    );
+  const retryFee = api ? (catalog?.retryFeeMillimes ?? null) : NEW_ATTEMPT_FEE_MILLIMES;
+  const returnFee = api ? (catalog?.returnFeeMillimes ?? null) : RETURN_FEE_MILLIMES;
   const minutesLeft = Math.ceil(left / 60_000);
   const clock = `${String(Math.floor(left / 60_000)).padStart(2, "0")}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, "0")}`;
 
@@ -394,7 +462,7 @@ function Review({
           ) : null}
         </fieldset>
 
-        {draft.payment === "cashDelivery" && quote ? (
+        {draft.payment === "cashDelivery" && shownQuote && feesKnown ? (
           <Checkbox
             id="order-freight"
             checked={draft.freightPayerAccepted === true}
@@ -410,8 +478,8 @@ function Review({
               save((latest) => ({ ...latest, freightPayerAccepted: checked }));
             }}
             label={t.rich("freight.accept", {
-              freight: () => <Money millimes={quote.totalMillimes} />,
-              fee: () => <Money millimes={RETURN_FEE_MILLIMES} />,
+              freight: () => <Money millimes={shownQuote.totalMillimes} />,
+              fee: () => feeText(returnFee, true),
             })}
           />
         ) : null}
@@ -431,20 +499,15 @@ function Review({
           <h2 id="attempts-title" className="text-h4">
             {t("attempts.title")}
           </h2>
-          <KeyValue
-            items={[
-              {
-                term: t("attempts.newAttempt"),
-                value:
-                  NEW_ATTEMPT_FEE_MILLIMES === 0 ? (
-                    t("attempts.free")
-                  ) : (
-                    <Money millimes={NEW_ATTEMPT_FEE_MILLIMES} />
-                  ),
-              },
-              { term: t("attempts.return"), value: <Money millimes={RETURN_FEE_MILLIMES} /> },
-            ]}
-          />
+          {feesKnown ? (
+            <KeyValue
+              items={[
+                { term: t("attempts.newAttempt"), value: feeText(retryFee, true) },
+                // The mock shows its return fee as an amount; an API return fee of 0 is "free".
+                { term: t("attempts.return"), value: feeText(returnFee, api) },
+              ]}
+            />
+          ) : null}
         </Card>
       </div>
 
@@ -456,14 +519,29 @@ function Review({
         <h2 id="price-detail" className="text-h4">
           {price("detail")}
         </h2>
-        {quote ? (
+        {quote && !shownQuote && !locked && problem?.kind !== "quoteFailed" ? (
+          <p className="text-sm text-muted" role="status">
+            {serviceT("pricing")}
+          </p>
+        ) : null}
+        {problem?.kind === "quoteFailed" ? (
+          <Alert tone="error">
+            <div className="flex flex-col items-start gap-2">
+              <span>{serviceT("quoteFailed")}</span>
+              <Button variant="secondary" size="sm" onClick={() => void recalculate()}>
+                {serviceT("retry")}
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+        {shownQuote ? (
           <>
-            <PriceLines quote={quote} serviceName={o(`${quote.input.service}.name`)} />
+            <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
             <hr className="border-line" />
             <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold">{price("total")}</span>
+              <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
               <span className="font-display text-[30px] leading-tight font-bold">
-                <Money millimes={quote.totalMillimes} />
+                <Money millimes={shownQuote.totalMillimes} />
               </span>
             </div>
             {accepted ? (
@@ -471,7 +549,7 @@ function Review({
                 <span role="timer" aria-live="off">
                   {price("timeLeft", { time: clock })}
                 </span>{" "}
-                {price("example")}
+                {shownQuote.api ? null : price("example")}
                 {/* Announced at a few thresholds only, not every second. */}
                 <span className="sr-only" role="status">
                   {minutesLeft === 5 || minutesLeft === 1
@@ -483,17 +561,28 @@ function Review({
               <Alert tone="warning">
                 <div className="flex flex-col gap-2">
                   <b>{price("expired.title")}</b>
-                  <span>
-                    {price.rich("expired.text", {
-                      next: () => <Money millimes={quote.totalMillimes} />,
-                      previous: () =>
-                        draft.previousTotalMillimes != null ? (
-                          <Money millimes={draft.previousTotalMillimes} />
-                        ) : (
-                          p("price")
-                        ),
-                    })}
-                  </span>
+                  {!shownQuote.api ? (
+                    <span>
+                      {price.rich("expired.text", {
+                        next: () => <Money millimes={shownQuote.totalMillimes} />,
+                        previous: () =>
+                          draft.previousTotalMillimes != null ? (
+                            <Money millimes={draft.previousTotalMillimes} />
+                          ) : (
+                            p("price")
+                          ),
+                      })}
+                    </span>
+                  ) : draft.previousTotalMillimes != null &&
+                    draft.previousTotalMillimes !== shownQuote.totalMillimes ? (
+                    // Api: the price can change without any expiry: old and new, then a new click.
+                    <span>
+                      {price.rich("changed", {
+                        previous: () => <Money millimes={draft.previousTotalMillimes!} />,
+                        next: () => <Money millimes={shownQuote.totalMillimes} />,
+                      })}
+                    </span>
+                  ) : null}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -548,7 +637,7 @@ function Review({
         {problem?.kind === "lost" ? (
           <Alert tone="warning">
             <div className="flex flex-col gap-2">
-              <b>{t("lost.title")}</b>
+              <b>{t(problem.cause === "server" ? "lost.serverTitle" : "lost.title")}</b>
               <span>{t("lost.text")}</span>
               <span className="text-2xs">{t("lost.editBlocked")}</span>
             </div>

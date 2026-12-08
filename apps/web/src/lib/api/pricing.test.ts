@@ -289,11 +289,15 @@ describe("api pricing: quote", () => {
     expect(answer.quote.expiresAt).toBe(new Date(T0 + 15 * 60_000).toISOString());
   });
 
-  it("sends a pin only when there is one", async () => {
+  it("sends a pin only when there is one and no délégation, never both", async () => {
     const { port, calls } = setup(() => json(201, quote));
-    await port.quote({ ...ask, departure: { ...ask.departure, pin: { x: 10.1, y: 36.8 } } }, T0);
-    expect(calls[0]?.body).toMatchObject({ departure: { pin: { x: 10.1, y: 36.8 } } });
+    const pin = { x: 10.1, y: 36.8 };
+    await port.quote({ ...ask, departure: { ...ask.departure, zoneId: undefined, pin } }, T0);
+    expect(calls[0]?.body).toMatchObject({ departure: { pin } });
     expect(calls[0]?.body).not.toHaveProperty("arrival.pin");
+    await port.quote({ ...ask, departure: { ...ask.departure, pin } }, T0);
+    expect(calls[1]?.body).toMatchObject({ departure: { zone_id: DEPARTURE } });
+    expect(calls[1]?.body).not.toHaveProperty("departure.pin");
   });
 
   it("names the refused side of each address", async () => {

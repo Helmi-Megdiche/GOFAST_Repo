@@ -11,8 +11,10 @@ import { type ParcelTypeCode, millimesInputText, parseMillimes } from "@fastgo/d
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import type { OrderDraft } from "@/lib/order/draft";
 import { parcelSchema, parseCount } from "@/lib/order/schemas";
+import { missingOptions, type OptionState } from "@/lib/order/funnel";
 import { StepBusy } from "./busy";
 import { PricePending, PriceProvisional } from "./price-aside";
+import { useCatalog } from "./use-catalog";
 import { useOrderStep } from "./use-order-step";
 
 const TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
@@ -73,11 +75,12 @@ function ParcelForm({
   goTo,
 }: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">) {
   const t = useTranslations("order.parcel");
+  const s = useTranslations("order.service");
   const c = useTranslations("cmd");
   const locale = useLocale() as Locale;
   const message = useErrorMessage();
 
-  const { register, handleSubmit, control, subscribe, formState } = useForm<Values>({
+  const { register, handleSubmit, control, subscribe, setFocus, formState } = useForm<Values>({
     resolver: zodResolver(parcelSchema(locale)),
     defaultValues: {
       type: draft.parcel.type,
@@ -93,6 +96,24 @@ function ParcelForm({
   const declared = parseMillimes(useWatch({ control, name: "declaredValue" }) ?? "", locale);
   // One weight field per parcel (the count is the list length, 1 to 10).
   const parcelCount = parseCount(useWatch({ control, name: "count" }) ?? "") ?? 0;
+  const options = missingOptions(useCatalog().catalog, {
+    fragile: useWatch({ control, name: "fragile" }),
+    packaging: useWatch({ control, name: "packaging" }),
+  });
+  // "Not available" is part of the box's name when it cannot be ticked, its error when it is.
+  const option = (name: "fragile" | "packaging", state: OptionState) => ({
+    id: `parcel-${name}`,
+    disabled: state === "disabled",
+    error: state === "blocking" ? s("notAvailable") : undefined,
+    label:
+      state === "disabled" ? (
+        <>
+          {t(name)} <span className="block text-2xs text-muted">{s("notAvailable")}</span>
+        </>
+      ) : (
+        t(name)
+      ),
+  });
 
   useEffect(() => {
     return subscribe({
@@ -104,6 +125,13 @@ function ParcelForm({
   }, [subscribe, save, locale]);
 
   const onSubmit = handleSubmit((values) => {
+    const blocked = (["fragile", "packaging"] as const).find(
+      (name) => options[name] === "blocking",
+    );
+    if (blocked) {
+      setFocus(blocked);
+      return;
+    }
     save((current) => ({ ...current, parcel: parcelOf(values, locale, current.parcel) }));
     goTo("service");
   });
@@ -167,15 +195,13 @@ function ParcelForm({
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium">{t("option")}</legend>
             <Checkbox
-              id="parcel-fragile"
-              label={t("fragile")}
               {...register("fragile")}
+              {...option("fragile", options.fragile)}
               className="min-h-11 justify-center"
             />
             <Checkbox
-              id="parcel-packaging"
-              label={t("packaging")}
               {...register("packaging")}
+              {...option("packaging", options.packaging)}
               className="min-h-11 justify-center"
             />
           </fieldset>

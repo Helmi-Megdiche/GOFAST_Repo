@@ -842,7 +842,19 @@
       "inZone": "Adresse desservie.",
       "outOfZone": "Cette adresse n'est pas encore desservie.",
       "unknown": "Adresse non reconnue. Choisissez une suggestion ou placez un repère.",
-      "pinPosition": "Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer."
+      "pinPosition": "Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer.",
+      "delegation": "Délégation",
+      "delegationPlaceholder": "Choisir une délégation",
+      "delegationHint": "Écrivez la rue et le numéro, puis choisissez la délégation.",
+      "delegationMissing": "Choisissez la délégation de cette adresse.",
+      "delegationsFailed": "La liste des délégations ne peut pas être chargée.",
+      "checkFailed": "L'adresse ne peut pas être vérifiée pour le moment.",
+      "governorates": {
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "La Manouba",
+        "tunis": "Tunis"
+      }
     },
     "sender": {
       "title": "D'où part le colis ?",
@@ -919,7 +931,12 @@
       "submit": "Vérifier ma commande",
       "pricing": "Calcul du prix…",
       "unavailable": "Pas encore disponible pour ces adresses.",
-      "unavailablePackaging": "Pas encore de prix avec l'emballage GOFAST."
+      "unavailablePackaging": "Pas encore de prix avec l'emballage GOFAST.",
+      "notAvailable": "Pas encore disponible.",
+      "quoteFailed": "Le prix ne peut pas être calculé pour le moment.",
+      "retry": "Réessayer",
+      "parcelsRefused": "Ces colis dépassent la limite (nombre ou poids).",
+      "changeParcels": "Modifier les colis"
     },
     "price": {
       "title": "Votre prix",
@@ -941,7 +958,8 @@
         "discount": "Remise",
         "vat": "TVA",
         "stamp": "Timbre fiscal",
-        "packaging": "Emballage GOFAST"
+        "packaging": "Emballage GOFAST",
+        "noSurcharge": "Majoration"
       },
       "surchargeNames": {
         "rain": "pluie"
@@ -954,7 +972,12 @@
         "text": "La garantie de 15 minutes est passée. Nouveau prix : <next></next>. Avant : <previous></previous>.",
         "accept": "Accepter le nouveau prix",
         "accepted": "Nouveau prix accepté."
-      }
+      },
+      "totalPlain": "Total",
+      "totalHt": "Total HT",
+      "guaranteePlain": "Prix garanti 15 minutes.",
+      "provisionalNoteApi": "Le prix exact s'affiche à l'étape Service.",
+      "changed": "Le prix a changé : <previous></previous> → <next></next>."
     },
     "review": {
       "title": "Vérifiez et validez",
@@ -995,7 +1018,8 @@
         "title": "La connexion a été coupée.",
         "text": "Nous ne savons pas si la commande est arrivée. Réessayez : elle ne sera pas créée deux fois.",
         "retry": "Réessayer",
-        "editBlocked": "Les modifications sont bloquées tant que cette commande n'a pas de réponse."
+        "editBlocked": "Les modifications sont bloquées tant que cette commande n'a pas de réponse.",
+        "serverTitle": "Le service n'a pas répondu."
       },
       "errors": {
         "idempotencyConflict": "Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page.",
@@ -1011,7 +1035,9 @@
         "serviceUnavailable": "Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre.",
         "returnBalanceDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces.",
         "freightPayerNotAccepted": "Acceptez les conditions du paiement à la livraison pour valider.",
-        "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander."
+        "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander.",
+        "orderInvalid": "Certaines informations ne sont pas acceptées. Vérifiez la commande.",
+        "accountNotAllowed": "Ce compte ne peut pas passer de commande."
       },
       "serviceLines": {
         "express": "{service}, en moins de 1 h",

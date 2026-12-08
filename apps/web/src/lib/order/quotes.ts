@@ -3,6 +3,9 @@ import { pricingPort } from "../data";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
 import { now } from "./clock";
 
+/** A kept quote this close to its end is asked again, not to meet a 410. Web only, unsourced. */
+export const QUOTE_MARGIN_MS = 30_000;
+
 /**
  * GH-158: the quotes of this page load. One request per offer and quote key while the quote is valid
  * (the API limits quote requests per IP, and mobile users share addresses), and an answer for a key
@@ -31,7 +34,8 @@ export function createQuoteDesk(
       const service = ask.input.service;
       latest.set(service, key);
       const found = kept.get(key);
-      if (found?.status === "ok" && isQuoteValid(found.quote, clock())) return found;
+      if (found?.status === "ok" && isQuoteValid(found.quote, clock() + QUOTE_MARGIN_MS))
+        return found;
       const started = epoch;
       let request = asking.get(key);
       if (!request) {

@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
+import { funnelReply } from "./funnel-api";
 import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 /**
@@ -152,7 +153,10 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       body: raw ? (JSON.parse(raw) as Row) : null,
     });
     let reply: Reply;
-    if (key === "GET /v1/me") {
+    const funnel = funnelReply(key, raw ? JSON.parse(raw) : null);
+    if (funnel) {
+      reply = funnel;
+    } else if (key === "GET /v1/me") {
       if (state.meGate) await state.meGate;
       reply = state.meStatus
         ? { status: state.meStatus, body: { error: { code: "INTERNAL" } } }

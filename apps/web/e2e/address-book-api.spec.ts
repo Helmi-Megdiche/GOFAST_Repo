@@ -1,6 +1,15 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
-import { fillParcel, chooseStandard, payAndAccept, start, textbox, fillSender } from "./flow";
+import {
+  fillParcel,
+  chooseStandard,
+  payAndAccept,
+  start,
+  textbox,
+  fillSender,
+  typeAddress,
+} from "./flow";
+import { funnelReply, ZONES } from "./funnel-api";
 
 /**
  * The address book and saved recipients on the API adapter (#20, 20-e): C08 and the saved pickers
@@ -109,7 +118,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
         body: planned.body === undefined ? undefined : JSON.stringify(planned.body),
       });
     }
-    const reply = answer(state, request.method(), path, body);
+    const reply = funnelReply(key, body) ?? answer(state, request.method(), path, body);
     return route.fulfill({
       status: reply.status,
       contentType: "application/json",
@@ -484,6 +493,10 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   ).toHaveCount(1);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau Lac" });
   await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  // GH-158: the book stores no délégation, so it is picked by hand and the text stays.
+  await expect(page.getByLabel("Délégation")).toHaveValue("");
+  await page.getByLabel("Délégation").selectOption(ZONES.tunis);
+  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -498,6 +511,8 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   await page.getByLabel("Destinataire enregistré").selectOption({ label: "Karim Sassi" });
   await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim Sassi");
   await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
+  await expect(page.getByLabel("Délégation")).toHaveValue("");
+  await page.getByLabel("Délégation").selectOption(ZONES.marsa);
   await page.getByRole("button", { name: "Continuer" }).click();
   await fillParcel(page);
   await chooseStandard(page);
@@ -526,8 +541,7 @@ test("N4: a recipient saved from an order (save: true) shows in the book on the 
   await start(page);
   await fillSender(page);
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
-  await textbox(page, "Adresse de livraison").fill("Rue Ibn");
-  await page.getByRole("button", { name: "Rue Ibn Khaldoun" }).click();
+  await typeAddress(page, "Adresse de livraison", "Rue Ibn Khaldoun", ZONES.marsa);
   await textbox(page, "Nom du destinataire").fill("Amel B.");
   await textbox(page, "Téléphone").fill("+216 50 000 000");
   await page.getByRole("checkbox", { name: "Enregistrer ce destinataire" }).check();

@@ -9,10 +9,12 @@ import {
   PRICE_LINES,
   MAX_PARCELS,
   type PriceLine,
+  type PriceLines,
   type Quote,
   type Slot,
   type PaymentCode,
 } from "@fastgo/domain";
+import { usesApi } from "../api/domains";
 import { readJson, removeKey, writeJson } from "../storage";
 import { now } from "./clock";
 
@@ -56,8 +58,11 @@ export type ApiQuoteInfo = {
   taxBasis: "ttc" | "ht" | null;
 };
 
-/** The quote of the draft. `api` is absent on a mock quote. */
-export type DraftQuote = Quote & { api?: ApiQuoteInfo };
+/**
+ * The quote of the draft. `api` is absent on a mock quote. A line may be missing: the API gives no
+ * amount for it (vat, stamp), or the quote was saved before the line existed.
+ */
+export type DraftQuote = Omit<Quote, "lines"> & { lines: Partial<PriceLines>; api?: ApiQuoteInfo };
 
 export type OrderDraft = {
   version: typeof VERSION;
@@ -324,6 +329,26 @@ function dropIncompleteQuote(draft: OrderDraft): OrderDraft {
   return { ...draft, quote: null, acceptedQuoteId: null, previousTotalMillimes: null };
 }
 
+/**
+ * GH-158: a draft written by the mock, opened on the API. An address with no délégation is not
+ * confirmed and keeps its text only, and a mock quote is no price. Never while a submit waits (R202).
+ */
+function dropMockAnswers(draft: OrderDraft): OrderDraft {
+  if (draft.pendingSubmit || !usesApi("pricing")) return draft;
+  const stale = (address: AddressDraft) =>
+    !address.zoneId && (address.confirmed || address.pin != null || address.zone != null);
+  const reset = (address: AddressDraft): AddressDraft =>
+    stale(address) ? { ...address, confirmed: false, pin: null, zone: null } : address;
+  const mockQuote = draft.quote != null && !draft.quote.api;
+  if (!mockQuote && !stale(draft.sender.address) && !stale(draft.recipient.address)) return draft;
+  return {
+    ...draft,
+    sender: { ...draft.sender, address: reset(draft.sender.address) },
+    recipient: { ...draft.recipient, address: reset(draft.recipient.address) },
+    ...(mockQuote ? { quote: null, acceptedQuoteId: null, previousTotalMillimes: null } : {}),
+  };
+}
+
 function isDraft(value: unknown): value is OrderDraft {
   return draftShape.safeParse(value).success;
 }
@@ -362,7 +387,7 @@ function readStored(
 export function loadDraft(at: number = now()): OrderDraft | null {
   const found = readStored(at);
   if (!found || found.lock) return null;
-  const value = dropIncompleteQuote(found.draft);
+  const value = dropMockAnswers(dropIncompleteQuote(found.draft));
   if (value !== found.draft || !found.asStored) writeJson(DRAFT_KEY, value);
   return value;
 }

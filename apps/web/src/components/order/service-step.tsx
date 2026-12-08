@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { getQuote } from "@/lib/data/pricing";
-import { type ServiceCode, sumLines, isSlotInFuture } from "@fastgo/domain";
+import { type ServiceCode, sumLines, isQuoteValid, isSlotInFuture } from "@fastgo/domain";
+import { usesApi } from "@/lib/api/domains";
 import { examplePriceLines, exampleAvailableSlots } from "@/lib/order/example-data";
 import { EXAMPLE_SURCHARGE } from "@/lib/data/fixtures/pricing";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
@@ -17,23 +18,29 @@ import {
   priceInputOf,
   quoteMatches,
 } from "@/lib/order/steps";
+import { ApiServiceForm } from "./api-service-form";
 import { StepBusy } from "./busy";
 import { PricePending, PriceTotal } from "./price-aside";
 import { useSlotLabel } from "./slot-label";
+import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 
-/** W14: when it must arrive. Every card shows its example price; the chosen one is the quote. */
+/** W14: when it must arrive. Every card shows its price; the chosen one is the quote. */
 export function ServiceStep({ heading }: { heading: ReactNode }) {
   const step = useOrderStep("service");
-  const quote = step.draft && quoteMatches(step.draft) ? step.draft.quote : null;
+  const current = useNow();
+  const matching = step.draft && quoteMatches(step.draft) ? step.draft.quote : null;
+  // An API price past its 15 minutes is not shown: the cards ask again.
+  const quote = matching?.api && !isQuoteValid(matching, current) ? null : matching;
+  const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (
     <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-4">
         {heading}
         {step.draft ? (
-          <ServiceForm
+          <Form
             key={step.draft.idempotencyKey}
             draft={step.draft}
             save={step.save}
