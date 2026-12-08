@@ -11,6 +11,10 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
+import { cancelOption } from "./cancel-option";
+import { readTable } from "./mock-db";
+import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
+import { activePickupMission } from "./states";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupTracking } from "./tracking";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
@@ -49,11 +53,20 @@ export function createMockOrders(): OrdersPort {
     createOrder: (request, key) => createOrder(request, key),
     findOrderByKey,
     listOrders,
-    async getConfirmation(_session, code) {
+    async getConfirmation(session, code) {
       const confirmation = await getOrderConfirmation(code);
       if (!confirmation) return null;
       const slip = await getOrderSlip(code);
-      return { ...confirmation, slipHref: slip?.href ?? null };
+      const row = readTable<AccountOrder>(ACCOUNT_ORDERS)[confirmation.code];
+      // The cancel block is for the signed-in owner only, like the account page.
+      const own = row && session && row.ownerAccountId === session.accountId ? row : null;
+      return {
+        ...confirmation,
+        slipHref: slip?.href ?? null,
+        status: row?.status ?? "received",
+        cancelOption: own ? cancelOption(own, activePickupMission(own.code)) : null,
+        cancel: own?.cancel ?? null,
+      };
     },
     getOrderDetail,
     cancelOrder,

@@ -175,6 +175,9 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         // The API order carries no pickup window (#140) and no slip (RV-28).
         pickup: null,
         slipHref: null,
+        status: order.status,
+        cancelOption: cancelOptionOf(order.status),
+        cancel: order.cancel,
       };
     },
 

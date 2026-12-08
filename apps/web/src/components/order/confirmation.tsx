@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { isValidTrackingCode } from "@fastgo/domain";
 import { Alert, Button, Card, Icon, Ltr, Timeline, TimelineItem } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
-import { useLoader } from "@/components/account/use-loader";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { Link } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
@@ -15,6 +14,7 @@ import { ordersPort } from "@/lib/data";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import type { OrderConfirmation } from "@/lib/data/ports";
 import { useSession } from "@/lib/data/use-session";
+import { checkingStep } from "@/lib/order/confirmation-step";
 import { StepBusy } from "./busy";
 
 type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation | null };
@@ -23,6 +23,8 @@ type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation 
  * W16 (CMD-06). Only ?n=FG-XXXX-XXXX is in the URL; the order comes from the orders port. On the
  * api it is the account's order, so a missing or expired session goes to sign-in and back here; the
  * mock reads this device's orders, a guest's too. A failed read is an error, never "not found".
+ * One read feeds the card and the cancel block. After a cancel the order is read again, and the card
+ * stays meanwhile, so the cancel block keeps what it says.
  */
 export function Confirmation({ heading }: { heading: ReactNode }) {
   const t = useTranslations("order.confirmation");
@@ -32,8 +34,9 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const session = useSession();
   const [attempt, setAttempt] = useState(0);
   // The answer is kept with what it answers: an old one is never shown for a new number.
-  const [stored, setStored] = useState<{ id: string; result: Result } | null>(null);
-  const id = `${session?.accountId ?? ""}|${code}|${attempt}`;
+  const [stored, setStored] = useState<{ id: string; scope: string; result: Result } | null>(null);
+  const scope = `${session?.accountId ?? ""}|${code}`;
+  const id = `${scope}|${attempt}`;
 
   useEffect(() => {
     if (session === undefined) return;
@@ -48,7 +51,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     let cancelled = false;
     port.getConfirmation(session, code).then(
       (order) => {
-        if (!cancelled) setStored({ id, result: { status: "ready", order } });
+        if (!cancelled) setStored({ id, scope, result: { status: "ready", order } });
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -56,7 +59,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           signIn();
           return;
         }
-        setStored({ id, result: { status: "error" } });
+        setStored({ id, scope, result: { status: "error" } });
       },
     );
     return () => {
@@ -66,7 +69,10 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, session]);
 
-  if (stored?.id !== id) return <StepBusy />;
+  // A new read of the same account and number keeps the order it shows until the answer arrives.
+  const rereading =
+    stored?.scope === scope && stored.result.status === "ready" && stored.result.order !== null;
+  if (!stored || (stored.id !== id && !rereading)) return <StepBusy />;
   const { result } = stored;
 
   if (result.status === "error") {
@@ -97,7 +103,8 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     );
   }
 
-  const { pickup, slipHref } = order;
+  const { pickup, slipHref, cancelOption } = order;
+  const checking = checkingStep(order.status);
   return (
     <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
       <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
@@ -115,23 +122,25 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           })}
         </p>
       </div>
-      <Timeline className="text-start">
-        <TimelineItem state="current">{t("steps.checking")}</TimelineItem>
-        {/* A closed account gets no SMS (R105), and its name is a marker, not a name. */}
-        {order.recipientName === CLOSED_ACCOUNT_NAME ? null : (
-          <TimelineItem state="todo">
-            {t("steps.recipientSms", { name: order.recipientName })}
-          </TimelineItem>
-        )}
-        {pickup ? (
-          <TimelineItem state="todo">
-            {t.rich("steps.pickup", {
-              start: () => <DateTime value={pickup.startUtc} style="time" />,
-              end: () => <DateTime value={pickup.endUtc} style="time" />,
-            })}
-          </TimelineItem>
-        ) : null}
-      </Timeline>
+      {checking ? (
+        <Timeline className="text-start">
+          <TimelineItem state={checking}>{t("steps.checking")}</TimelineItem>
+          {/* A closed account gets no SMS (R105), and its name is a marker, not a name. */}
+          {order.recipientName === CLOSED_ACCOUNT_NAME ? null : (
+            <TimelineItem state="todo">
+              {t("steps.recipientSms", { name: order.recipientName })}
+            </TimelineItem>
+          )}
+          {pickup ? (
+            <TimelineItem state="todo">
+              {t.rich("steps.pickup", {
+                start: () => <DateTime value={pickup.startUtc} style="time" />,
+                end: () => <DateTime value={pickup.endUtc} style="time" />,
+              })}
+            </TimelineItem>
+          ) : null}
+        </Timeline>
+      ) : null}
       <div className="flex flex-wrap justify-center gap-3">
         <Button as={Link} href={{ pathname: "/suivi", query: { n: order.code } }} size="lg">
           {t("track")}
@@ -151,19 +160,16 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           {t("newOrder")}
         </Button>
       </div>
-      <PlacedOrderCancel code={order.code} />
+      {/* CMD-08: the same cancel as on C03, for the signed-in sender. */}
+      {cancelOption === null ? null : order.status === "canceled" ? (
+        <CanceledNotice fee={order.cancel?.fee ?? null} />
+      ) : (
+        <CancelPlacedOrder
+          code={order.code}
+          option={cancelOption}
+          onChanged={() => setAttempt((n) => n + 1)}
+        />
+      )}
     </Card>
   );
-}
-
-/** CMD-08 on W16: the same cancel as on C03, for a signed-in sender (an order placed as a guest has no account page). */
-function PlacedOrderCancel({ code }: { code: string }) {
-  const { state, reload } = useLoader(
-    (session) => ordersPort().getOrderDetail(session, code),
-    code,
-  );
-  if (state.status !== "ready" || state.data.status !== "found") return null;
-  const { order } = state.data;
-  if (order.status === "canceled") return <CanceledNotice fee={order.cancel?.fee ?? null} />;
-  return <CancelPlacedOrder code={code} option={order.cancelOption} onChanged={reload} />;
 }

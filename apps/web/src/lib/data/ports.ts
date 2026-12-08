@@ -1,24 +1,32 @@
 import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
-import type { OrderDetailResult } from "./account-orders";
+import type { DetailCancelOption, OrderDetailResult } from "./account-orders";
+import type { AccountOrder } from "./order-model";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrdersPage, OrdersQuery } from "./orders-page";
 import type { TrackingResult } from "./tracking";
-import type { CancelFee } from "./states";
+import type { CancelFee, OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
 
-/** W16. `pickup` is null when the source does not give the window (api, #140). */
+/**
+ * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOption` and
+ * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOption` is null when
+ * there is no cancel block (mock: a guest, or another account's order).
+ */
 export type OrderConfirmation = {
   code: string;
   recipientName: string;
   pickup: { startUtc: string; endUtc: string } | null;
   slipHref: string | null;
+  status: OrderStatus;
+  cancelOption: DetailCancelOption | null;
+  cancel: AccountOrder["cancel"];
 };
 
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */

@@ -99,6 +99,10 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     /** The answer of GET /v1/orders/{id}. */
     order: apiOrder,
     cancelStatus: 200,
+    /** The order once a cancel answered, whatever it answered (GH-141). */
+    afterCancel: null as Row | null,
+    /** When set, every read of the order fails once the cancel has arrived. */
+    failReadsAfterCancel: false,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -191,7 +195,17 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
               };
     } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
       if (state.cancelStatus === 401) state.me = null;
-      reply = { status: state.cancelStatus, body: { error: { code: "AUTH_REQUIRED" } } };
+      if (state.afterCancel) state.order = state.afterCancel as typeof apiOrder;
+      if (state.failReadsAfterCancel) state.readStatus = 500;
+      reply = {
+        status: state.cancelStatus,
+        body:
+          state.cancelStatus === 200
+            ? { fee: "none" }
+            : state.cancelStatus === 409
+              ? { error: { code: "CONFLICT", fields: [{ name: "status", reason: "state" }] } }
+              : { error: { code: "AUTH_REQUIRED" } },
+      };
     } else {
       state.unexpected.push(key);
       reply = { status: 501 };
@@ -425,6 +439,7 @@ const card = (page: Page) => page.locator("main");
 const SIGN_IN_BACK = /\/fr\/connexion\?next=%2Fcommander%2Fconfirmation%3Fn%3DFG-5A1C-0007$/;
 const NOT_FOUND = "Aucune commande à afficher.";
 const LOAD_ERROR = "Impossible de charger cette commande.";
+const NOT_CANCELLABLE = "Cette commande ne peut plus être annulée.";
 
 async function place(page: Page) {
   await review(page);
@@ -519,6 +534,85 @@ test("GH-137 M2: signed out without ?n= is not found, not a sign-in", async ({ p
   await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/commander\/confirmation$/);
   expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+const checkingStep = (page: Page) =>
+  card(page).getByRole("listitem").filter({ hasText: "Nous vérifions votre commande" });
+
+/** The reads W16 makes of the order, whatever the route. */
+const orderReads = (api: Api) =>
+  api.state.calls
+    .filter((c) => c.method === "GET" && /^\/v1\/(orders|tracking)(\/|$)/.test(c.path))
+    .map((c) => c.path);
+
+async function cancelOnW16(page: Page) {
+  await card(page).getByRole("button", { name: "Annuler la commande" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Oui, annuler" }).click();
+}
+
+test("GH-141 CMD-06: W16 reads the order once: list and order, no tracking", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
+  await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
+  // A second read would start with the cancel block: give it the time to leave.
+  await page.waitForLoadState("networkidle");
+  expect(orderReads(api)).toEqual(["/v1/orders", `/v1/orders/${ORDER_ID}`]);
+});
+
+test("GH-141: a canceled order shows the notice and no step", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "canceled", cancel: { fee: "none" } } as never;
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+  await expect(card(page).getByText(/a reçu son lien de suivi/)).toHaveCount(0);
+});
+
+test("GH-141 CMD-08: a cancel on W16 reads the order again and drops the timeline", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await cancelOnW16(page);
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+});
+
+test("GH-141: a refused cancel keeps its warning while W16 reads the order again", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.cancelStatus = 409;
+  api.state.afterCancel = { ...apiOrder, status: "delivered" };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await cancelOnW16(page);
+  // The new status is on screen: the re-read is done.
+  await expect(checkingStep(page)).not.toHaveAttribute("aria-current", "step");
+  await expect(card(page).getByText(NOT_CANCELLABLE)).toBeVisible();
+});
+
+test("GH-141: a failed re-read after a cancel offers retry, not the old order", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
+  api.state.failReadsAfterCancel = true;
+  await cancelOnW16(page);
+  const alert = card(page).getByRole("alert").filter({ hasText: LOAD_ERROR });
+  await expect(alert).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+
+  api.state.readStatus = null;
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
 });
 
 // An expired session locks the draft to its account (GH-143, CMD-07).
