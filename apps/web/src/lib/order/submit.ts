@@ -32,6 +32,18 @@ async function existingOrder(idempotencyKey: string): Promise<SubmitResult | nul
 }
 
 /**
+ * An answer came back but does not say whether the order exists. It is not a network cut, and the
+ * draft says so after a reload too. Written only while this attempt is still the saved one: a
+ * cleared draft is never written back.
+ */
+function unknownOutcome(attempt: OrderDraft): SubmitResult {
+  if (attempt.pendingSubmit && loadDraft()?.idempotencyKey === attempt.idempotencyKey) {
+    saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause: "server" } });
+  }
+  return { status: "lost", cause: "server" };
+}
+
+/**
  * Sends the order once (R202). The idempotency key comes from the draft; before the call the draft
  * records the attempt and the request fingerprint, so after a lost answer (even after a reload)
  * only a retry of the same payload is offered. The draft is cleared once the order exists.
@@ -49,15 +61,18 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   if (!request) return { status: "incomplete" };
   const print = fingerprint(request);
   const pending = stored.pendingSubmit ?? draft.pendingSubmit;
-  if (pending && pending.fingerprint !== print) {
-    return { status: "refused", error: "idempotencyConflict" };
+  const port = ordersPort();
+  const differs = pending != null && pending.fingerprint !== print;
+  if (differs) {
+    if (port.kind !== "api") return { status: "refused", error: "idempotencyConflict" };
+    // RV-39: no lookup route there. Only a replay of what was sent says what happened to the key.
+    if (pending.body === undefined) return { status: "lost", cause: pending.cause };
   }
   // What this tab shows must be what is saved: a stale tab never sends (nor writes back) an order
   // that another tab has changed since, e.g. a new weight that needs a new price.
   const saved = buildOrderRequest(stored, stored.termsAccepted);
   if (!pending && (!saved || fingerprint(saved) !== print)) return { status: "changed" };
 
-  const port = ordersPort();
   const attemptedAt = stored.submitAttemptedAt ?? draft.submitAttemptedAt ?? now();
   // A retry re-sends the stored bytes, never a new serialization (R202). The key is purged by the
   // server after keyLifetimeMs: a replay then would create a second order, so nothing is sent and
@@ -71,7 +86,11 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     ...stored,
     submitAttemptedAt: attemptedAt,
     expiresAt: stored.expiresAt,
-    pendingSubmit: body === undefined ? { fingerprint: print } : { fingerprint: print, body },
+    pendingSubmit: {
+      // What was sent, not what this tab shows.
+      fingerprint: pending?.fingerprint ?? print,
+      ...(body === undefined ? {} : { body }),
+    },
   };
   saveDraft(attempt);
 
@@ -82,14 +101,8 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
     // 5xx, 429 or 409 STATE_CONFLICT: the order may exist. Retrying with the same key and bytes is
-    // safe. It is not a network cut, and the draft says so after a reload too.
-    if (error instanceof ServerError) {
-      // Only while this attempt is still the saved one: a cleared draft is never written back.
-      if (loadDraft()?.idempotencyKey === attempt.idempotencyKey) {
-        saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause: "server" } });
-      }
-      return { status: "lost", cause: "server" };
-    }
+    // safe.
+    if (error instanceof ServerError) return unknownOutcome(attempt);
     throw error;
   }
 
@@ -98,6 +111,15 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     forgetPhoneProof();
     clearDraft();
     return { status: "created", code: result.code };
+  }
+
+  // RV-39 (api): KEY_REUSED means an order holds this key, and a replay refused before the key was
+  // looked up proves nothing. The attempt stays as it is; the customer checks their orders.
+  if (
+    port.kind === "api" &&
+    (result.error === "idempotencyConflict" || (pending && result.keyUnchecked))
+  ) {
+    return unknownOutcome(attempt);
   }
 
   // The key is already used with another payload: the order exists, show it.
@@ -149,6 +171,10 @@ export async function resolveLostSubmit(
   // verified phone that no longer counts) is not undone by the tab's older copy.
   const stored = loadDraft();
   const base = stored && stored.idempotencyKey === draft.idempotencyKey ? stored : draft;
+  // RV-39 (api): an attempt still waiting for its answer has no proof either way.
+  if (base === stored && stored.pendingSubmit && ordersPort().kind === "api") {
+    return { draft: stored };
+  }
   return {
     draft: saveDraft({ ...base, idempotencyKey: crypto.randomUUID(), pendingSubmit: null }),
   };

@@ -168,10 +168,12 @@ export function quoteMatches(draft: OrderDraft): boolean {
   const input = priceInputOf(draft);
   if (!input || !draft.quote || priceKey(input) !== priceKey(draft.quote.input)) return false;
   const api = draft.quote.api;
-  // The domain key has neither, and the API refuses an order where one of them moved (RV-05).
+  // The domain key has none of these, and the server takes them from the quote, not from the order
+  // body (RV-05, RV-38): a moved delivery délégation would be delivered to the old one.
   return (
     !api ||
     (api.departureZoneId === draft.sender.address.zoneId &&
+      api.arrivalZoneId === draft.recipient.address.zoneId &&
       api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null))
   );
 }

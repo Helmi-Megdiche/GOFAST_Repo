@@ -272,6 +272,7 @@ describe("api pricing: quote", () => {
     expect(answer.quote.api).toEqual({
       departureZoneId: DEPARTURE,
       departureZoneName: "Ariana Ville",
+      arrivalZoneId: ARRIVAL,
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: 48_500,
       unpricedLines: ["vat", "stamp"],

@@ -62,7 +62,9 @@ export type OrderError =
   | "accountNotAllowed";
 
 export type CreateOrderResult =
-  { status: "created"; code: string; replay: boolean } | { status: "refused"; error: OrderError };
+  | { status: "created"; code: string; replay: boolean }
+  /** `keyUnchecked` (api): answered before the key was looked up, so it says nothing about it. */
+  | { status: "refused"; error: OrderError; keyUnchecked?: true };
 
 /** Moved to lib/api/errors (#20); re-exported so existing imports keep the same class. */
 export { NetworkError };

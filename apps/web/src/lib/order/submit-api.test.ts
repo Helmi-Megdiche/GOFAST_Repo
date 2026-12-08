@@ -190,3 +190,82 @@ describe("submitOrder on the api adapter (R202, #20)", () => {
     expect("draft" in resolved && resolved.draft.idempotencyKey).not.toBe(draft.idempotencyKey);
   });
 });
+
+// RV-39 (#158 round 1): there is no lookup route, so only a refusal the server gives after it has
+// looked the key up (404, 410, 422) proves that no order holds it.
+describe("a new key only with proof that no order exists (api)", () => {
+  const refusal = (status: number, code: string) => () =>
+    json(status, { error: { code, message: "x", fields: [], trace_id: "t" } });
+  async function stillThatAttempt(draft: OrderDraft) {
+    expect(loadDraft()?.idempotencyKey).toBe(draft.idempotencyKey);
+    expect(loadDraft()?.pendingSubmit?.body).toBe(calls[0]?.body);
+    const resolved = await resolveLostSubmit(draft);
+    expect("draft" in resolved && resolved.draft.idempotencyKey).toBe(draft.idempotencyKey);
+  }
+  const renamed = (draft: OrderDraft) => ({
+    ...draft,
+    recipient: { ...draft.recipient, name: "Autre Nom" },
+  });
+
+  it("409 KEY_REUSED keeps the key and the bytes, and says the answer is unknown", async () => {
+    const draft = saved();
+    answer = refusal(409, "KEY_REUSED");
+    expect(await submitOrder(draft)).toEqual({ status: "lost", cause: "server" });
+    await stillThatAttempt(draft);
+    expect((await submitOrder(draft)).status).toBe("lost");
+    expect(calls[1]).toEqual(calls[0]);
+  });
+
+  it("a tab whose order differs from the one sent re-sends the stored bytes with the old key", async () => {
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    answer = () => json(201, { tracking_number: "FG-5A1C-0001" });
+    expect(await submitOrder(renamed(draft))).toEqual({ status: "created", code: "FG-5A1C-0001" });
+    expect(calls[1]).toEqual(calls[0]);
+  });
+
+  it("a differing order with no stored bytes sends nothing and keeps the key", async () => {
+    const draft = saved();
+    saveDraft({ ...draft, submitAttemptedAt: T0, pendingSubmit: { fingerprint: "other" } }, T0);
+    expect((await submitOrder(draft)).status).toBe("lost");
+    expect(calls).toHaveLength(0);
+    expect(loadDraft()?.idempotencyKey).toBe(draft.idempotencyKey);
+    expect(loadDraft()?.pendingSubmit).not.toBeNull();
+  });
+
+  it.each([
+    [400, "VALIDATION_FAILED"],
+    [403, "ACCESS_DENIED"],
+  ])("a replay answered %i %s is checked before the key: it keeps it", async (status, code) => {
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    answer = refusal(status, code);
+    expect(await submitOrder(draft)).toEqual({ status: "lost", cause: "server" });
+    await stillThatAttempt(draft);
+  });
+
+  it.each([
+    [400, "VALIDATION_FAILED", "orderInvalid"],
+    [403, "ACCESS_DENIED", "accountNotAllowed"],
+  ])("a first send answered %i %s is a plain refusal", async (status, code, error) => {
+    const draft = saved();
+    answer = refusal(status, code);
+    expect(await submitOrder(draft)).toEqual({ status: "refused", error });
+    expect(loadDraft()?.pendingSubmit).toBeNull();
+  });
+
+  it.each([
+    [410, "QUOTE_EXPIRED"],
+    [422, "RULE_REFUSED"],
+  ])("a replay answered %i %s proves no order: a new key is allowed", async (status, code) => {
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    answer = refusal(status, code);
+    expect((await submitOrder(draft)).status).toBe("refused");
+    const resolved = await resolveLostSubmit(draft);
+    expect("draft" in resolved && resolved.draft.idempotencyKey).not.toBe(draft.idempotencyKey);
+  });
+});

@@ -46,6 +46,8 @@ export type AddressDraft = {
 export type ApiQuoteInfo = {
   departureZoneId: string;
   departureZoneName: string;
+  /** The server delivers to the quote's délégation, not to one named in the order body. */
+  arrivalZoneId: string;
   arrivalZoneName: string;
   declaredValueMillimes: number | null;
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
@@ -215,6 +217,7 @@ const quoteShape = z
       .object({
         departureZoneId: z.string(),
         departureZoneName: z.string(),
+        arrivalZoneId: z.string(),
         arrivalZoneName: z.string(),
         declaredValueMillimes: millimes.nullable(),
         unpricedLines: z.array(z.enum(PRICE_LINES)),

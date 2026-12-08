@@ -68,6 +68,7 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
     api: {
       departureZoneId: data.departure.zone_id,
       departureZoneName: data.departure.zone_name,
+      arrivalZoneId: data.arrival.zone_id,
       arrivalZoneName: data.arrival.zone_name,
       declaredValueMillimes: ask.declaredValueMillimes,
       unpricedLines,

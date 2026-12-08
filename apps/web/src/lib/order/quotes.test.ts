@@ -18,7 +18,7 @@ const address = (zoneId: string) => ({
 
 const askFor = (
   service: "express" | "standard",
-  over: Partial<{ weightG: number; from: string; declared: number | null }> = {},
+  over: Partial<{ weightG: number; from: string; to: string; declared: number | null }> = {},
 ): QuoteAsk => ({
   input: {
     service,
@@ -31,7 +31,7 @@ const askFor = (
     to: "2 rue B",
   },
   departure: address(over.from ?? "departure"),
-  arrival: address("arrival"),
+  arrival: address(over.to ?? "arrival"),
   declaredValueMillimes: over.declared ?? null,
 });
 
@@ -98,6 +98,7 @@ describe("quote desk (GH-158, no request storm, no stale answer)", () => {
   it.each([
     ["a weight", { weightG: 3000 }],
     ["the departure délégation", { from: "other" }],
+    ["the delivery délégation", { to: "other" }],
     ["the declared value", { declared: 1000 }],
   ])("a change of %s is a new key", async (_name, over) => {
     const { port, sent } = slowPort();

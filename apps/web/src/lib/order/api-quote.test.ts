@@ -34,6 +34,7 @@ function apiDraft(): OrderDraft {
     api: {
       departureZoneId: DEPARTURE,
       departureZoneName: "Ariana Ville",
+      arrivalZoneId: ARRIVAL,
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: draft.parcel.declaredValueMillimes,
       unpricedLines: ["vat", "stamp"],
@@ -75,6 +76,15 @@ describe("an API quote in the draft (GH-158)", () => {
     expect(quoteMatches(moved)).toBe(false);
     const declared = { ...draft, parcel: { ...draft.parcel, declaredValueMillimes: 1_000 } };
     expect(quoteMatches(declared)).toBe(false);
+  });
+
+  it("no longer matches after another delivery délégation (RV-38)", () => {
+    const draft = apiDraft();
+    // The same zone result and text: only the picked délégation moved.
+    const address = { ...draft.recipient.address, zoneId: DEPARTURE };
+    const moved = { ...draft, recipient: { ...draft.recipient, address } };
+    expect(quoteMatches(moved)).toBe(false);
+    expect(redirectFor(moved, "review", T0)).toBe("service");
   });
 
   it("the guard lets a priced draft reach W15 with packaging, before the catalog is read", () => {

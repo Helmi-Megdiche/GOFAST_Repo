@@ -18,7 +18,12 @@ export function createQuoteDesk(
   let epoch = 0;
 
   const keyOf = (ask: QuoteAsk) =>
-    JSON.stringify([priceKey(ask.input), ask.departure.zoneId ?? null, ask.declaredValueMillimes]);
+    JSON.stringify([
+      priceKey(ask.input),
+      ask.departure.zoneId ?? null,
+      ask.arrival.zoneId ?? null,
+      ask.declaredValueMillimes,
+    ]);
 
   return {
     async ask(ask: QuoteAsk): Promise<QuoteAnswer | null> {
