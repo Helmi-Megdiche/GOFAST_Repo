@@ -178,7 +178,7 @@ declare
 begin
   if v_actor is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
   -- B1: the account row first, FOR UPDATE. Every writer takes it FOR SHARE before its own rows, so the order of locks is the same everywhere.
-  -- No lock_timeout here (PROVISIONAL, ruled): the statement timeout of the pool applies. Follow-up #139.
+  -- No lock_timeout or statement_timeout yet (PROVISIONAL): a stuck writer holds the close. Follow-up #139.
   select a.role, a.status, a.phone_e164 into v_role, v_status, v_phone from core.accounts a where a.id = v_actor for update;
   if not found or v_role not in ('individual', 'merchant') then
     raise exception 'forbidden: not a customer account' using errcode = 'insufficient_privilege';
