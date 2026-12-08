@@ -21,9 +21,13 @@ export type CancelRecord =
 
 /** The mock names CANCEL_FEE_MILLIMES, as its screens always did. The api adapter never uses this. */
 export function mockCancelOffer(option: CancelOption): CancelOffer {
-  return option === "withFee" || option === "mayHaveFee"
-    ? { option, feeMillimes: CANCEL_FEE_MILLIMES }
-    : { option };
+  return option === "claimOnly" || option === "none" ? { option } : mockCancellableOffer(option);
+}
+
+export function mockCancellableOffer(
+  option: Exclude<CancelOption, "claimOnly" | "none">,
+): CancellableOffer {
+  return option === "free" ? { option } : { option, feeMillimes: CANCEL_FEE_MILLIMES };
 }
 
 export function mockCancelRecord(cancel: AccountOrder["cancel"]): CancelRecord | null {

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
 import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
@@ -9,6 +10,7 @@ import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
  */
 
 type Row = Record<string, unknown>;
+type Order = components["schemas"]["Order"];
 type Call = { method: string; path: string; body: Row | null };
 type Reply = { status: number; body?: unknown };
 
@@ -87,8 +89,8 @@ const apiOrder: Row = {
 };
 
 /** What the API says once an order is over: the stored record, and nothing left to cancel. */
-const NO_CANCEL = { option: "none", fee_millimes: null };
-const CANCELED = {
+const NO_CANCEL: Order["cancel_option"] = { option: "none", fee_millimes: null };
+const CANCELED: Pick<Order, "cancel" | "cancel_option"> = {
   cancel: { at: MORNING.toISOString(), fee: "none", fee_millimes: null },
   cancel_option: NO_CANCEL,
 };
@@ -575,7 +577,7 @@ test("GH-141 CMD-06: W16 reads the order once: list and order, no tracking", asy
 
 test("GH-141: a canceled order shows the notice and no step", async ({ page }) => {
   const api = await fakeApi(page);
-  api.state.order = { ...apiOrder, status: "canceled", ...CANCELED } as never;
+  api.state.order = { ...apiOrder, status: "canceled", ...CANCELED };
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await expect(card(page).getByText("Commande annulée")).toBeVisible();
   await expect(checkingStep(page)).toHaveCount(0);

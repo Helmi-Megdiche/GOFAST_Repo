@@ -1,7 +1,7 @@
 import { cancelFeeOf as domainFeeOf } from "@fastgo/domain";
 import {
   cancelOption,
-  mockCancelOffer,
+  mockCancellableOffer,
   type CancelOption,
   type CancellableOffer,
 } from "./cancel-option";
@@ -57,8 +57,7 @@ export async function cancelOrder(
   // The client accepts the fee line the dialog showed: a different fee now (a "may apply" that
   // became a certain fee, or the other way round) needs a new consent (RV-05).
   if (fee !== "none" && acceptedFee !== fee) {
-    // A fee is not "none", so the offer is one the client may confirm.
-    return { status: "feeRequired", offer: mockCancelOffer(option) as CancellableOffer };
+    return { status: "feeRequired", offer: mockCancellableOffer(option) };
   }
   const result = cancelOrderWithFee(order.code, fee, session.userId);
   return "ok" in result ? { status: "canceled", fee } : { status: "notCancellable" };

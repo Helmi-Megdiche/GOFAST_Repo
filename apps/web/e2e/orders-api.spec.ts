@@ -303,6 +303,36 @@ test("GH-151: a 422 feeRequired shows the new fee from one re-read, and waits fo
   ]);
 });
 
+test("GH-151: after a 422, Garder then reopening shows the new fee and posts applies (RV-37)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      if ((call.body as { accepted_fee: string }).accepted_fee === "none") {
+        api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+        return refused();
+      }
+      api.state.order = canceledWithFee();
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await dialog(page).getByRole("button", { name: "Garder la commande" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await expect(dialog(page)).not.toContainText("gratuite");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("8,000");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "none" },
+    { accepted_fee: "applies" },
+  ]);
+});
+
 test("GH-151: after a failed pickup the dialog names no amount and posts backOfficeDecides", async ({
   page,
 }) => {

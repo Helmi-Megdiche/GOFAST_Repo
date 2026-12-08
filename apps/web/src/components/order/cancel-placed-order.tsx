@@ -21,7 +21,8 @@ type Problem = "claimOnly" | "notCancellable" | "network" | null;
  * page is corrected, never trusted:
  * - the dialog shows the fee line **before** the client confirms, and `acceptedFee` is the fee
  *   that dialog showed (none, applies, backOfficeDecides), so a different fee now is refused;
- * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line;
+ * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line, and the
+ *   button keeps opening with it until the page reads the order again (RV-37);
  * - after the pickup there is no cancel button, only a claim.
  * `onChanged` asks the page to read the order again.
  */
@@ -39,6 +40,10 @@ export function CancelPlacedOrder({
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<CancellableOffer>({ option: "free" });
   const [changed, setChanged] = useState(false);
+  // The last `feeRequired` offer, and the page read it replaced: a newer page read wins over it.
+  const [refused, setRefused] = useState<{ read: CancelOffer; offer: CancellableOffer } | null>(
+    null,
+  );
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -85,6 +90,7 @@ export function CancelPlacedOrder({
       if (result.status === "feeRequired") {
         // The order changed since the page was read: show the fee, ask again.
         setShown(result.offer);
+        setRefused({ read: offer, offer: result.offer });
         setChanged(true);
         setOpen(true);
       } else if (result.status === "claimOnly" || result.status === "notCancellable") {
@@ -125,7 +131,7 @@ export function CancelPlacedOrder({
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;
-            setShown(cancellable);
+            setShown(refused?.read === offer ? refused.offer : cancellable);
             setChanged(false);
             setProblem(null);
             setOpen(true);
@@ -163,7 +169,7 @@ export function CancelPlacedOrder({
 export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
   const t = useTranslations("orders.cancel");
   const line = () => {
-    if (!cancel) return null;
+    if (!cancel) return null; // not expected: the server stores the record with every cancel
     if (cancel.fee !== "applies") return t(`canceled.${cancel.fee}`);
     const { feeMillimes } = cancel;
     return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
