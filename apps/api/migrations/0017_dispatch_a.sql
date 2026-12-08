@@ -278,6 +278,23 @@ end $$;
 revoke execute on function core.move_parcel(uuid, text, text, text, text, text, timestamptz) from public;
 grant execute on function core.move_parcel(uuid, text, text, text, text, text, timestamptz) to fastgo_app;
 
+-- ---- parcels: R5, R501 ---------------------------------------------------------------------------------------------------------
+-- `attempts` counts the moves TO delivery_failed (R501: two failed attempts, then no retry), nothing else: a second write that leaves the
+-- parcel there, a write to another column, and a move away do not change it. Only the trigger counts: the app login has no right on the
+-- column (the driver's failure of #49 and #50 goes through a definer, and through this trigger). A write that sets `attempts` itself together
+-- with the move is kept as written (a fixture, an admin correction by a login that has the right); nobody else can. The trigger runs as the caller.
+revoke update (attempts) on core.parcels from fastgo_app;
+create function core.parcels_count_attempts() returns trigger
+  language plpgsql set search_path = pg_catalog, core as $$
+begin
+  if old.status is distinct from 'delivery_failed' and new.status = 'delivery_failed' and new.attempts = old.attempts then
+    new.attempts := old.attempts + 1;
+  end if;
+  return new;
+end $$;
+create trigger parcels_count_attempts before update of status on core.parcels
+  for each row execute function core.parcels_count_attempts();
+
 -- ---- missions: R4, B1, DR08 --------------------------------------------------------------------------------------------------
 -- Assign and unassign a pickup mission (staff: Ops, Log, Adm). A mission is `proposed` to a driver; the driver's accept is the driver app's
 -- (#49, #50), not here. expires_at stays NULL: GOFAST gave no delay ("à mesurer au pilote", reponses-gofast.md), see RV-07.

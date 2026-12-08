@@ -1042,3 +1042,69 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     );
   });
 });
+
+describe("GH-26 R5 R501: attempts count the moves to delivery_failed, nothing else", () => {
+  const attemptsOf = async (parcel: string) =>
+    (await one("select attempts from core.parcels where id = $1", [parcel])).attempts as number;
+
+  it("the first move to delivery_failed makes attempts 1; a second write that leaves it there, and a write to another column, leave it at 1", async () => {
+    const { parcels } = await onTheRoad();
+    const p = parcels[0]!;
+    expect(await attemptsOf(p)).toBe(0);
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(1);
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(1);
+    await q("update core.parcels set weight_declared_g = 1000 where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(1);
+    await q("update core.parcels set status = status where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(1);
+  });
+
+  it("a move away (retry to the depot) leaves the count; a later failed delivery counts again (2); found does not count", async () => {
+    const { parcels } = await onTheRoad();
+    const p = parcels[0]!;
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [p]);
+    await open().withActor(as("operations"), (tx) =>
+      tx.execute(
+        sql`select core.move_parcel(${p}::uuid, 'delivery_failed', 'at_depot', 'in_transit', 'in_transit', null, ${AT}::timestamptz)`,
+      ),
+    );
+    expect(await attemptsOf(p)).toBe(1);
+    await q("update core.parcels set status = 'in_transit' where id = $1", [p]);
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(2);
+    await q("update core.parcels set status = 'lost' where id = $1", [p]);
+    await q("update core.parcels set status = 'at_depot' where id = $1", [p]);
+    expect(await attemptsOf(p)).toBe(2);
+  });
+
+  it("only the move to delivery_failed counts: every other status change, and a parcel inserted there, leave attempts at 0; an attempts value written with the move is kept (fixtures)", async () => {
+    const { order, parcels } = await onTheRoad();
+    for (const to of ["at_depot", "in_transit", "returning", "lost", "handed_over", "taken"])
+      await q("update core.parcels set status = $2 where id = $1", [parcels[1], to]);
+    expect(await attemptsOf(parcels[1]!)).toBe(0);
+    await q(
+      "insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 3, 'delivery_failed')",
+      [order],
+    );
+    expect(
+      (await one("select attempts from core.parcels where order_id = $1 and position = 3", [order]))
+        .attempts,
+    ).toBe(0);
+    await q("update core.parcels set status = 'delivery_failed', attempts = 2 where id = $1", [
+      parcels[0],
+    ]);
+    expect(await attemptsOf(parcels[0]!)).toBe(2);
+  });
+
+  it("the app login still cannot write attempts: only the trigger counts", async () => {
+    const { parcels } = await onTheRoad();
+    await expectDbError(
+      open().withActor(as("operations"), (tx) =>
+        tx.execute(sql`update core.parcels set attempts = 9 where id = ${parcels[0]}::uuid`),
+      ),
+      /permission denied/i,
+    );
+  });
+});

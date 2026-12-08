@@ -558,11 +558,9 @@ describe("GH-26 R3 R501 R502 DR10: return, with a reason, at any attempt count (
     post(`/v1/parcels/${parcel}/return`, body, cookie);
   async function at(status: string, attempts: number) {
     const road = await onTheRoad();
-    await q("update core.parcels set status = $2, attempts = $3 where id = $1", [
-      road.parcels[0],
-      status,
-      attempts,
-    ]);
+    // R5: the status first (the trigger counts the move), then the count the case needs.
+    await q("update core.parcels set status = $2 where id = $1", [road.parcels[0], status]);
+    await q("update core.parcels set attempts = $2 where id = $1", [road.parcels[0], attempts]);
     return road;
   }
 

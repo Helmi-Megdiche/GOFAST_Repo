@@ -155,7 +155,6 @@ const EXPECTED: Record<string, Expect> = {
         "weight_declared_g",
       ],
       UPDATE: [
-        "attempts",
         "barcode",
         "cod_millimes",
         "declared_value_millimes",
