@@ -29,7 +29,10 @@ class CaptureSms extends SmsSender {
     this.sent.push({ phone, text });
   }
   codeFor(phone: string): string {
-    const m = [...this.sent].reverse().find((s) => s.phone === phone)?.text.match(/\d{6}/);
+    const m = [...this.sent]
+      .reverse()
+      .find((s) => s.phone === phone)
+      ?.text.match(/\d{6}/);
     if (!m) throw new Error("no code sent");
     return m[0];
   }
@@ -70,10 +73,18 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
   const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
   const auth = authOptions(config, deps);
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions({ ...deps, webUrl: WEB }), meOptions(deps));
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions({ ...deps, webUrl: WEB }),
+    meOptions(deps),
+  );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
-  return createApp({ trustProxy: false }, { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency });
+  return createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency },
+  );
 }
 afterAll(async () => {
   await app?.close();
@@ -106,27 +117,47 @@ const call = (
   }) as unknown as Promise<Res>;
 
 const sessionOf = (res: Res): string => {
-  const m = [res.headers["set-cookie"]].flat().join(";").match(/session=([^;]+)/);
+  const m = [res.headers["set-cookie"]]
+    .flat()
+    .join(";")
+    .match(/session=([^;]+)/);
   if (!m?.[1]) throw new Error("no session cookie");
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
-  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(202);
+  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
+    202,
+  );
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
-  const ok = await call("POST", "/v1/phone-checks/verify", { body: { phone, purpose, code: sms.codeFor(phone) } });
+  const ok = await call("POST", "/v1/phone-checks/verify", {
+    body: { phone, purpose, code: sms.codeFor(phone) },
+  });
   expect(ok.statusCode).toBe(200);
   return ok.json().phone_check_id as string;
 }
 let phoneSeq = 0;
 /** A signed-in customer. `verified: false` clears phone_verified_at so the order asks for a proof. */
-async function customer(verified = true, kind: "customer" | "merchant" = "customer", name = "Client Test"): Promise<{ cookie: string; phone: string; id: string }> {
+async function customer(
+  verified = true,
+  kind: "customer" | "merchant" = "customer",
+  name = "Client Test",
+): Promise<{ cookie: string; phone: string; id: string }> {
   phoneSeq += 1;
   const phone = `+2162055${String(1000 + phoneSeq)}`;
   const res = await call("POST", "/v1/accounts", {
-    body: { kind, name, phone, phone_check_id: await proof(phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
+    body: {
+      kind,
+      name,
+      phone,
+      phone_check_id: await proof(phone, "signUp"),
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    },
   });
   expect(res.statusCode).toBe(201);
-  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0].id as string;
+  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0]
+    .id as string;
   if (!verified) await q("update core.accounts set phone_verified_at = null where id = $1", [id]);
   return { cookie: sessionOf(res), phone, id };
 }
@@ -152,7 +183,8 @@ const window = (fromH: number, toH: number) => {
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
-const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
@@ -169,7 +201,13 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
     sms_locale: "ar",
     save: false,
   },
-  parcel: { type: "small", parcels: [{ weight_g: 1000 }, { weight_g: 3500 }], content: "Documents", fragile: false, packaging: false },
+  parcel: {
+    type: "small",
+    parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+    content: "Documents",
+    fragile: false,
+    packaging: false,
+  },
   service: { code: "standard" },
   payment_mode: "cashPickup",
   terms_accepted: true,
@@ -179,9 +217,16 @@ const place = (who: { cookie: string }, body: unknown, key: string = randomUUID(
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
 
 const AUTH_SECRET = "s".repeat(40);
-const rows = async (text: string, values: unknown[] = []) => (await q(text, values)).rows as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+const rows = async (text: string, values: unknown[] = []) =>
+  (await q(text, values)).rows as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 const SAVED = { label: "Domicile", text: "7 Impasse Carnet Secrète", landmark: "Porte verte" };
-const SAVED_RECIPIENT = { name: "Carnet Destinataire", phone: "+21620555099", address: "9 Ruelle du Carnet", landmark: "Près du puits", locale: "fr" };
+const SAVED_RECIPIENT = {
+  name: "Carnet Destinataire",
+  phone: "+21620555099",
+  address: "9 Ruelle du Carnet",
+  landmark: "Près du puits",
+  locale: "fr",
+};
 let emailSeq = 0;
 /** Unique in the database: every other test account is named "Client Test", so a hit on this name can only be the closed person. */
 const NAME = "Zélie Vérifiée Scan";
@@ -197,22 +242,35 @@ async function richCustomer(ipAddress: string, name?: string) {
   await q("update core.accounts set email = $2 where id = $1", [who.id, email]);
   const address = await call("POST", "/v1/me/addresses", { body: SAVED, cookie: who.cookie });
   expect(address.statusCode).toBe(201);
-  const rec = await call("POST", "/v1/me/recipients", { body: SAVED_RECIPIENT, cookie: who.cookie });
+  const rec = await call("POST", "/v1/me/recipients", {
+    body: SAVED_RECIPIENT,
+    cookie: who.cookie,
+  });
   expect(rec.statusCode).toBe(201);
   const placed = await place(who, orderBody(await newQuote(), who));
   expect(placed.statusCode).toBe(201);
   return { ...who, email, order: placed.json().id as string };
 }
-const finish = (order: string) => q("update core.orders set status = 'delivered' where id = $1", [order]);
+const finish = (order: string) =>
+  q("update core.orders set status = 'delivered' where id = $1", [order]);
 
 describe("GH-23 Q1: an active order refuses the close with a 409, and nothing is erased", () => {
   it("answers 409 STATE_CONFLICT with field `orders` and reason `activeOrder`; the account and its rows are unchanged; the session lives", async () => {
     const who = await richCustomer("10.30.0.1");
-    const before = await rows("select full_name, phone_e164, email, status from core.accounts where id = $1", [who.id]);
+    const before = await rows(
+      "select full_name, phone_e164, email, status from core.accounts where id = $1",
+      [who.id],
+    );
     const res = await call("DELETE", "/v1/me", { cookie: who.cookie });
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ error: { code: "STATE_CONFLICT", fields: [{ name: "orders", reason: "activeOrder" }] } });
-    expect(await rows("select full_name, phone_e164, email, status from core.accounts where id = $1", [who.id])).toEqual(before);
+    expect(res.json()).toMatchObject({
+      error: { code: "STATE_CONFLICT", fields: [{ name: "orders", reason: "activeOrder" }] },
+    });
+    expect(
+      await rows("select full_name, phone_e164, email, status from core.accounts where id = $1", [
+        who.id,
+      ]),
+    ).toEqual(before);
     expect((await call("GET", "/v1/me", { cookie: who.cookie })).statusCode).toBe(200);
     expect((await call("GET", "/v1/me/addresses", { cookie: who.cookie })).json()).toHaveLength(1);
     // CONTROL: the same call is accepted once the order is final.
@@ -225,8 +283,13 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
   it("204; the session and a second call answer 401; sign-in by phone and by e-mail fails; a reset sends nothing; sign-up again sees nothing old", async () => {
     const who = await richCustomer("10.30.0.2");
     await finish(who.order);
-    const other = sessionOf(await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } }));
-    expect((await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } })).statusCode).toBe(201); // CONTROL: the e-mail signs in before
+    const other = sessionOf(
+      await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } }),
+    );
+    expect(
+      (await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } }))
+        .statusCode,
+    ).toBe(201); // CONTROL: the e-mail signs in before
     const closed = await call("DELETE", "/v1/me", { cookie: who.cookie });
     expect(closed.statusCode).toBe(204);
     // The sessions are destroyed in Redis right after the commit, before any request meets them (the stored status would refuse them anyway).
@@ -236,26 +299,56 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
     expect((await call("GET", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401);
     expect((await call("GET", "/v1/me", { cookie: other })).statusCode).toBe(401);
     expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401); // a second call answers 401
-    expect((await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } })).statusCode).toBe(401);
-    expect((await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } })).statusCode).toBe(401);
+    expect(
+      (await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } }))
+        .statusCode,
+    ).toBe(401);
+    expect(
+      (await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } }))
+        .statusCode,
+    ).toBe(401);
     // A reset code to the old phone: answered like any other, and the outbox row says `skip` (no phone, no code, nothing sent).
     const before = sms.sent.length;
-    expect((await call("POST", "/v1/phone-checks", { body: { phone: who.phone, purpose: "reset" } })).statusCode).toBe(202);
-    const resetRow = (await rows("select payload from core.outbox where topic = 'sms.code' and processed_at is null order by created_at desc limit 1"))[0]!;
+    expect(
+      (await call("POST", "/v1/phone-checks", { body: { phone: who.phone, purpose: "reset" } }))
+        .statusCode,
+    ).toBe(202);
+    const resetRow = (
+      await rows(
+        "select payload from core.outbox where topic = 'sms.code' and processed_at is null order by created_at desc limit 1",
+      )
+    )[0]!;
     expect(resetRow.payload).toEqual({ kind: "code", purpose: "reset", skip: true });
     for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
     expect(sms.sent.length).toBe(before);
     // The same phone signs up again: a new account, with nothing of the old one.
     const again = await call("POST", "/v1/accounts", {
-      body: { kind: "customer", name: "Autre Personne", phone: who.phone, phone_check_id: await proof(who.phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
+      body: {
+        kind: "customer",
+        name: "Autre Personne",
+        phone: who.phone,
+        phone_check_id: await proof(who.phone, "signUp"),
+        password: PASSWORD,
+        locale: "fr",
+        terms_accepted: true,
+      },
     });
     expect(again.statusCode).toBe(201);
     const fresh = sessionOf(again);
     expect((await call("GET", "/v1/me/addresses", { cookie: fresh })).json()).toEqual([]);
     expect((await call("GET", "/v1/me/recipients", { cookie: fresh })).json()).toEqual([]);
     expect((await call("GET", "/v1/orders", { cookie: fresh })).json().items ?? []).toEqual([]);
-    expect((await rows("select id from core.accounts where phone_e164 = $1", [who.phone]))[0]!.id).not.toBe(who.id);
-    expect((await rows("select count(*)::int as n from gestion.audit_events where action = 'account.closed' and entity_id = $1 and details = '{}'::jsonb", [who.id]))[0]!.n).toBe(1);
+    expect(
+      (await rows("select id from core.accounts where phone_e164 = $1", [who.phone]))[0]!.id,
+    ).not.toBe(who.id);
+    expect(
+      (
+        await rows(
+          "select count(*)::int as n from gestion.audit_events where action = 'account.closed' and entity_id = $1 and details = '{}'::jsonb",
+          [who.id],
+        )
+      )[0]!.n,
+    ).toBe(1);
   });
 });
 
@@ -274,12 +367,18 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       const who = await richCustomer("10.30.0.3", SIGNUP_NAME);
       await finish(who.order);
       // Sign-in, a failed one, a reset code and a phone proof: every flow that writes a phone or an e-mail somewhere.
-      await call("POST", "/v1/sessions", { body: { identifier: who.email, password: "wrong password!" } });
+      await call("POST", "/v1/sessions", {
+        body: { identifier: who.email, password: "wrong password!" },
+      });
       await call("POST", "/v1/phone-checks", { body: { phone: who.phone, purpose: "reset" } });
       for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
-      expect((await call("PATCH", "/v1/me", { body: { name: NAME }, cookie: who.cookie })).statusCode).toBe(200);
+      expect(
+        (await call("PATCH", "/v1/me", { body: { name: NAME }, cookie: who.cookie })).statusCode,
+      ).toBe(200);
       // CONTROL: before the close the identity is stored, so the empty scans below are not blind.
-      expect((await rows("select full_name, email from core.accounts where id = $1", [who.id]))[0]).toEqual({ full_name: NAME, email: who.email });
+      expect(
+        (await rows("select full_name, email from core.accounts where id = $1", [who.id]))[0],
+      ).toEqual({ full_name: NAME, email: who.email });
       expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(204);
       for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
 
@@ -293,7 +392,11 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       const hits = async (needle: string) => {
         const found: string[] = [];
         for (const { s, t, c } of columns) {
-          const n = (await rows(`select count(*)::int as n from ${s}.${t} where ${c}::text ilike $1`, [`%${needle}%`]))[0]!.n as number;
+          const n = (
+            await rows(`select count(*)::int as n from ${s}.${t} where ${c}::text ilike $1`, [
+              `%${needle}%`,
+            ])
+          )[0]!.n as number;
           if (n > 0) found.push(`${s}.${t}.${c}`);
         }
         return found;
@@ -316,7 +419,9 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
         const m = keys.mac("phone-check", `${who.phone}|${purpose}`);
         for (const prefix of ["pc:", "pcl:", "pcs:"]) mine.add(prefix + m);
       }
-      for (const scope of ["login-id"]) for (const subject of [who.phone, who.email]) mine.add(`rl:${scope}:${keys.mac(scope, subject)}`);
+      for (const scope of ["login-id"])
+        for (const subject of [who.phone, who.email])
+          mine.add(`rl:${scope}:${keys.mac(scope, subject)}`);
       const all: string[] = [];
       let cursor = "0";
       do {
@@ -327,7 +432,8 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       let present = 0;
       for (const key of all) {
         const dump = `${key} ${JSON.stringify(await redis.hgetall(key).catch(() => ({})))} ${await redis.get(key).catch(() => "")}`;
-        for (const needle of [who.phone, phoneDigits, who.email, NAME, SAVED.text]) expect([key, dump.includes(needle)]).toEqual([key, false]);
+        for (const needle of [who.phone, phoneDigits, who.email, NAME, SAVED.text])
+          expect([key, dump.includes(needle)]).toEqual([key, false]);
         const ttl = await redis.pttl(key);
         expect([key, ttl > 0]).toEqual([key, true]);
         if (mine.has(key)) present += 1;
@@ -335,7 +441,15 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       expect(present).toBeGreaterThan(0);
       // 3. The captured logs.
       const text = logs.join("\n");
-      for (const needle of [who.phone, phoneDigits, who.email, NAME, SAVED.text, SAVED_RECIPIENT.name]) expect([needle, text.includes(needle)]).toEqual([needle, false]);
+      for (const needle of [
+        who.phone,
+        phoneDigits,
+        who.email,
+        NAME,
+        SAVED.text,
+        SAVED_RECIPIENT.name,
+      ])
+        expect([needle, text.includes(needle)]).toEqual([needle, false]);
     } finally {
       Logger.overrideLogger(false as never);
     }
@@ -343,17 +457,25 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
 });
 
 describe("GH-23 B1: a close in flight and a writer of the account (two connections): exactly one wins, the loser leaves nothing", () => {
-  const holdClose = async (userId: string): Promise<{ commit: () => Promise<void>; end: () => Promise<void> }> => {
+  const holdClose = async (
+    userId: string,
+  ): Promise<{ commit: () => Promise<void>; end: () => Promise<void> }> => {
     const c = new pg.Client({ connectionString: testDb.url("fastgo_app") });
     await c.connect();
     await c.query("begin");
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)", [userId]);
+    await c.query(
+      "select set_config('app.user_id', $1, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)",
+      [userId],
+    );
     expect((await c.query("select core.close_account() as r")).rows[0].r).toBe("closed");
     return { commit: async () => void (await c.query("commit")), end: () => c.end() };
   };
   const settles = async (p: Promise<unknown>, ms = 600): Promise<boolean> => {
     let done = false;
-    void p.then(() => (done = true), () => (done = true));
+    void p.then(
+      () => (done = true),
+      () => (done = true),
+    );
     await new Promise((r) => setTimeout(r, ms));
     return done;
   };
@@ -369,9 +491,26 @@ describe("GH-23 B1: a close in flight and a writer of the account (two connectio
     const res = await answer;
     expect(res.statusCode).toBe(403);
     await held.end();
-    expect((await rows("select count(*)::int as n from core.orders where created_by = $1", [who.id]))[0]!.n).toBe(0);
-    expect((await rows("select count(*)::int as n from core.addresses where owner_account_id = $1 and line is not null", [who.id]))[0]!.n).toBe(0);
-    expect((await rows("select count(*)::int as n from core.recipients where owner_account_id = $1 and name is not null", [who.id]))[0]!.n).toBe(0);
+    expect(
+      (await rows("select count(*)::int as n from core.orders where created_by = $1", [who.id]))[0]!
+        .n,
+    ).toBe(0);
+    expect(
+      (
+        await rows(
+          "select count(*)::int as n from core.addresses where owner_account_id = $1 and line is not null",
+          [who.id],
+        )
+      )[0]!.n,
+    ).toBe(0);
+    expect(
+      (
+        await rows(
+          "select count(*)::int as n from core.recipients where owner_account_id = $1 and name is not null",
+          [who.id],
+        )
+      )[0]!.n,
+    ).toBe(0);
   });
 
   it("updateMe: the name does not come back on a closed account (403, and no 500 from the CHECK)", async () => {
@@ -383,7 +522,9 @@ describe("GH-23 B1: a close in flight and a writer of the account (two connectio
     await held.commit();
     expect((await answer).statusCode).toBe(403);
     await held.end();
-    expect((await rows("select full_name from core.accounts where id = $1", [who.id]))[0]!.full_name).toBeNull();
+    expect(
+      (await rows("select full_name from core.accounts where id = $1", [who.id]))[0]!.full_name,
+    ).toBeNull();
   });
 
   it("the address book and the saved recipients: a write waits, then answers 403 and writes nothing", async () => {
@@ -397,7 +538,14 @@ describe("GH-23 B1: a close in flight and a writer of the account (two connectio
     await held.commit();
     expect([(await a).statusCode, (await r).statusCode]).toEqual([403, 403]);
     await held.end();
-    expect((await rows("select count(*)::int as n from core.addresses where owner_account_id = $1 and line is not null", [who.id]))[0]!.n).toBe(0);
+    expect(
+      (
+        await rows(
+          "select count(*)::int as n from core.addresses where owner_account_id = $1 and line is not null",
+          [who.id],
+        )
+      )[0]!.n,
+    ).toBe(0);
   });
 
   it("the other order of arrival: a writer in flight makes the close wait, and the saved row it wrote is erased by the close", async () => {
@@ -407,16 +555,25 @@ describe("GH-23 B1: a close in flight and a writer of the account (two connectio
     await w.connect();
     try {
       await w.query("begin");
-      await w.query("select set_config('app.user_id', $1, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)", [who.id]);
+      await w.query(
+        "select set_config('app.user_id', $1, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)",
+        [who.id],
+      );
       await w.query("select status from core.accounts where id = $1 for share", [who.id]);
       const closing = call("DELETE", "/v1/me", { cookie: who.cookie });
       expect(await settles(closing)).toBe(false);
-      await w.query("insert into core.addresses (owner_account_id, line) values ($1, 'Adresse en vol 12') returning id", [who.id]);
+      await w.query(
+        "insert into core.addresses (owner_account_id, line) values ($1, 'Adresse en vol 12') returning id",
+        [who.id],
+      );
       await w.query("commit");
       expect((await closing).statusCode).toBe(204);
     } finally {
       await w.end();
     }
-    expect((await rows("select count(*)::int as n from core.addresses where line ilike '%en vol%'"))[0]!.n).toBe(0);
+    expect(
+      (await rows("select count(*)::int as n from core.addresses where line ilike '%en vol%'"))[0]!
+        .n,
+    ).toBe(0);
   });
 });

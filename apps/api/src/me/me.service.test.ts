@@ -256,10 +256,18 @@ describe("GH-122 Q1: DELETE", () => {
 });
 
 describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the sessions after the commit", () => {
-  const withSessions = (outcome: string, destroyAll: SessionsPort["destroyAll"] = vi.fn(async () => 1)) => {
+  const withSessions = (
+    outcome: string,
+    destroyAll: SessionsPort["destroyAll"] = vi.fn(async () => 1),
+  ) => {
     const warn = vi.fn();
     const { p } = port({ closeAccount: vi.fn(async () => outcome) });
-    const service = new MeService({ port: p as unknown as MePort, sessions: { destroyAll }, now: () => AT, warn });
+    const service = new MeService({
+      port: p as unknown as MePort,
+      sessions: { destroyAll },
+      now: () => AT,
+      warn,
+    });
     return { p, service, destroyAll, warn };
   };
   it("closed: the sessions of the account (the person, not the company) are destroyed once, after the close", async () => {
@@ -269,11 +277,16 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     expect(p.closeAccount).toHaveBeenCalledWith(merchant);
     expect(destroyAll).toHaveBeenCalledTimes(1);
     expect(destroyAll).toHaveBeenCalledWith("member");
-    expect(p.closeAccount.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(destroyAll).mock.invocationCallOrder[0]!);
+    expect(p.closeAccount.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(destroyAll).mock.invocationCallOrder[0]!,
+    );
   });
   it("activeOrder: 409 STATE_CONFLICT with the field `orders` and the reason `activeOrder`; no session is touched", async () => {
     const { service, destroyAll } = withSessions("activeOrder");
-    expect(await fieldsOf(service.closeMe(actor))).toEqual(["STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]]);
+    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "orders", reason: "activeOrder" }],
+    ]);
     expect(destroyAll).not.toHaveBeenCalled();
   });
   it("alreadyClosed: 401, as a second call answers; no session is touched", async () => {
@@ -290,7 +303,11 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     expect(String(warn.mock.calls[0]![0])).not.toContain("redis down");
   });
   it("a database error is not swallowed: the sessions stay and the error reaches the filter (a 500, not a 204)", async () => {
-    const { p } = port({ closeAccount: vi.fn(async () => { throw new Error("db"); }) });
+    const { p } = port({
+      closeAccount: vi.fn(async () => {
+        throw new Error("db");
+      }),
+    });
     const destroyAll = vi.fn(async () => 1);
     const service = new MeService({ port: p as unknown as MePort, sessions: { destroyAll } });
     await expect(service.closeMe(actor)).rejects.toThrow("db");

@@ -76,7 +76,14 @@ const check = (fields: FieldError[]): void => {
  */
 export class MeService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: MePort; sessions?: SessionsPort; now?: () => Date; warn?: (message: string) => void }) {
+  constructor(
+    private readonly d: {
+      port: MePort;
+      sessions?: SessionsPort;
+      now?: () => Date;
+      warn?: (message: string) => void;
+    },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
@@ -170,12 +177,15 @@ export class MeService {
    */
   async closeMe(actor: Actor): Promise<void> {
     const outcome = await this.d.port.closeAccount(actor);
-    if (outcome === "activeOrder") throw new ApiError("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]);
+    if (outcome === "activeOrder")
+      throw new ApiError("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]);
     if (outcome === "alreadyClosed") throw new ApiError("AUTH_REQUIRED");
     try {
       await this.d.sessions?.destroyAll(actor.userId);
     } catch {
-      this.d.warn?.("close: the sessions of the closed account could not be destroyed; the stored status refuses them");
+      this.d.warn?.(
+        "close: the sessions of the closed account could not be destroyed; the stored status refuses them",
+      );
     }
   }
 }

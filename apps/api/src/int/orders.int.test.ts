@@ -321,7 +321,12 @@ describe("definer functions", () => {
       }
       // GH-23: close_account belongs to fastgo_account_eraser; the app calls it, nobody else.
       if (f.proname === "close_account") {
-        expect(f, f.proname).toMatchObject({ owner: "fastgo_account_eraser", app: true, ro: false, worker: false });
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_eraser",
+          app: true,
+          ro: false,
+          worker: false,
+        });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }

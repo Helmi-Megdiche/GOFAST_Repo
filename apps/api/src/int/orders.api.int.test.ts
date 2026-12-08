@@ -173,8 +173,8 @@ const window = (fromH: number, toH: number) => {
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
-  // eslint-disable-line @typescript-eslint/no-explicit-any
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
@@ -239,9 +239,9 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
     expect(order.tracking_number).toMatch(/^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect(order.lines).toEqual(quote.lines);
     expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       order.parcels.map((p: any) => [p.index, p.barcode, p.weight_declared_g, p.status, p.type]),
     ).toEqual([
-      // eslint-disable-line @typescript-eslint/no-explicit-any
       [1, `${order.tracking_number}-1`, 1000, "to_collect", "small"],
       [2, `${order.tracking_number}-2`, 3500, "to_collect", "small"],
     ]);
