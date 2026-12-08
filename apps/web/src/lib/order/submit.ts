@@ -1,16 +1,19 @@
+import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
-import { ordersPort } from "../data/index";
+import { ordersPort, pricingPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof } from "./phone-proof";
+import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
 
 export type SubmitResult =
   | { status: "created"; code: string }
   | { status: "refused"; error: OrderError }
-  | { status: "lost" }
+  /** `cause` "server": an answer came back, but it does not say whether the order exists. */
+  | { status: "lost"; cause?: "server" }
   /**
    * 401: no session; the caller goes to sign-in and back. A guest keeps the draft; a session that
    * ended leaves it locked to its owner (GH-143), and nothing is sent while it is.
@@ -64,12 +67,13 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     return { status: "lost" };
   }
 
-  saveDraft({
+  const attempt = {
     ...stored,
     submitAttemptedAt: attemptedAt,
     expiresAt: stored.expiresAt,
     pendingSubmit: body === undefined ? { fingerprint: print } : { fingerprint: print, body },
-  });
+  };
+  saveDraft(attempt);
 
   let result;
   try {
@@ -77,8 +81,15 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   } catch (error) {
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
-    // 5xx or 429: the order may exist. Retrying with the same key and bytes is safe.
-    if (error instanceof ServerError) return { status: "lost" };
+    // 5xx, 429 or 409 STATE_CONFLICT: the order may exist. Retrying with the same key and bytes is
+    // safe. It is not a network cut, and the draft says so after a reload too.
+    if (error instanceof ServerError) {
+      // Only while this attempt is still the saved one: a cleared draft is never written back.
+      if (loadDraft()?.idempotencyKey === attempt.idempotencyKey) {
+        saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause: "server" } });
+      }
+      return { status: "lost", cause: "server" };
+    }
     throw error;
   }
 
@@ -101,9 +112,20 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // refusal comes before the server spends the proof: it is kept, no second SMS (RV-31).
   if (result.error === "phoneNotVerified") forgetPhoneProof();
   const latest = loadDraft() ?? draft;
+  // GH-158: the server no longer takes this quote. It is marked expired, so it is never sent again
+  // (a new price comes first, also after a retry or the code step) and no cache gives it back.
+  const dead = result.error === "quoteExpired" && usesApi("pricing");
+  if (dead) {
+    quoteDesk.forget();
+    pricingPort().forgetCatalog();
+  }
   saveDraft({
     ...latest,
     pendingSubmit: null,
+    quote:
+      dead && latest.quote
+        ? { ...latest.quote, expiresAt: new Date(now()).toISOString() }
+        : latest.quote,
     verifiedPhone: result.error === "phoneNotVerified" ? null : latest.verifiedPhone,
   });
   return { status: "refused", error: result.error };

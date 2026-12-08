@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
-import { loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { clearDraft, editDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { isQuoteValid, withNewQuote } from "./steps";
 import { resolveLostSubmit, submitOrder } from "./submit";
 import { readyDraft } from "./test-draft";
 
@@ -21,7 +22,7 @@ beforeEach(() => {
   clock = T0;
   setClock(() => clock);
   calls = [];
-  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders");
+  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
     calls.push({ key: request.headers.get("Idempotency-Key"), body: await request.text() });
@@ -91,12 +92,92 @@ describe("submitOrder on the api adapter (R202, #20)", () => {
     expect(loadDraft()?.idempotencyKey).toBe(draft.idempotencyKey);
   });
 
-  it("a 500 may hide a created order: it stays lost, same key", async () => {
+  const failure = (status: number, code: string, reason?: string) => () =>
+    json(status, {
+      error: {
+        code,
+        message: "x",
+        fields: reason ? [{ name: "quote_id", reason }] : [],
+        trace_id: "t",
+      },
+    });
+
+  it.each([
+    [429, "TOO_MANY_ATTEMPTS"],
+    [500, "INTERNAL_ERROR"],
+    [409, "STATE_CONFLICT"],
+  ])(
+    "a %i %s may hide a created order: same key and bytes, and it is not a network cut",
+    async (status, code) => {
+      const draft = saved();
+      answer = failure(status, code);
+      expect(await submitOrder(draft)).toEqual({ status: "lost", cause: "server" });
+      expect(loadDraft()?.pendingSubmit?.cause).toBe("server");
+      answer = () => json(201, { tracking_number: "FG-5A1C-0001" });
+      expect((await submitOrder(draft)).status).toBe("created");
+      expect(calls[1]).toEqual(calls[0]);
+    },
+  );
+
+  it("a server error that arrives after another tab finished the order writes nothing back", async () => {
     const draft = saved();
-    answer = () =>
-      json(500, { error: { code: "INTERNAL_ERROR", message: "x", fields: [], trace_id: "t" } });
+    answer = () => {
+      clearDraft();
+      return failure(500, "INTERNAL_ERROR")();
+    };
+    expect(await submitOrder(draft)).toEqual({ status: "lost", cause: "server" });
+    expect(loadDraft()).toBeNull();
+  });
+
+  it("a cut after a server error says network again, with the same bytes", async () => {
+    const draft = saved();
+    answer = failure(500, "INTERNAL_ERROR");
+    await submitOrder(draft);
+    answer = cut;
     expect(await submitOrder(draft)).toEqual({ status: "lost" });
-    expect(loadDraft()?.pendingSubmit).not.toBeNull();
+    expect(loadDraft()?.pendingSubmit?.cause).toBeUndefined();
+    expect(calls[1]).toEqual(calls[0]);
+  });
+
+  it.each([
+    [404, "NOT_FOUND", undefined],
+    [410, "QUOTE_EXPIRED", undefined],
+    [422, "RULE_REFUSED", "quoteChanged"],
+    [422, "RULE_REFUSED", "addressMismatch"],
+    [422, "RULE_REFUSED", "priceUnavailable"],
+  ])(
+    "%i %s %s: the draft is not locked, the quote is dead, and the new price goes out with a new key",
+    async (status, code, reason) => {
+      const draft = saved();
+      answer = failure(status, code, reason);
+      expect(await submitOrder(draft)).toEqual({ status: "refused", error: "quoteExpired" });
+      const refused = loadDraft();
+      if (!refused?.quote) throw new Error("draft");
+      expect(refused.pendingSubmit).toBeNull();
+      expect(isQuoteValid(refused.quote, clock)).toBe(false);
+
+      const next = editDraft(refused.idempotencyKey, (latest) =>
+        withNewQuote(latest, {
+          ...refused.quote!,
+          id: "44444444-4444-4444-8444-444444444444",
+          expiresAt: new Date(clock + 60_000).toISOString(),
+        }),
+      );
+      if (!next) throw new Error("next");
+      expect(next.idempotencyKey).not.toBe(draft.idempotencyKey);
+      answer = () => json(201, { tracking_number: "FG-5A1C-0001" });
+      const accepted = saveDraft({ ...next, acceptedQuoteId: next.quote!.id }, clock);
+      expect((await submitOrder(accepted)).status).toBe("created");
+      expect(calls[1]?.key).toBe(next.idempotencyKey);
+      expect(calls[1]?.body).toContain("44444444-4444-4444-8444-444444444444");
+    },
+  );
+
+  it("a refusal that is not about the price keeps the quote", async () => {
+    const draft = saved();
+    answer = failure(422, "RULE_REFUSED", "slotInvalid");
+    expect(await submitOrder(draft)).toEqual({ status: "refused", error: "slotPast" });
+    expect(isQuoteValid(loadDraft()!.quote, clock)).toBe(true);
   });
 
   it("a refused order resets the pending state; resolveLostSubmit then mints a new key", async () => {

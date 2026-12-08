@@ -1,4 +1,6 @@
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
+import { getQuote } from "./pricing";
+import { checkPoint, checkZone } from "./zones";
 import {
   claimOrderPhone,
   createAccount,
@@ -34,6 +36,7 @@ import type {
   OrderAccountPort,
   OrdersPort,
   PricingPort,
+  QuoteAnswer,
   ProfilePort,
   HomePort,
 } from "./ports";
@@ -80,6 +83,23 @@ export function createMockPricing(): PricingPort {
     kind: "mock",
     packagingPriced: (service, parcelType) =>
       packagingPriced(EXAMPLE_PRICE_TABLE, service, parcelType),
+    // The mock screens read their example fixtures directly: they have no catalog of délégations.
+    async loadCatalog() {
+      return null;
+    },
+    forgetCatalog() {},
+    checkZone: (address) => (address.pin ? checkPoint(address.pin) : checkZone(address.text)),
+    async quote(ask, at) {
+      const result = await getQuote(ask.input, ask.departure.zone, ask.arrival.zone, at);
+      if (result.status === "ok") return result;
+      const sides: Extract<QuoteAnswer, { status: "zoneRefused" }>["sides"] = {};
+      for (const side of ["departure", "arrival"] as const) {
+        const status = ask[side].zone?.status;
+        if (status !== "in-zone")
+          sides[side] = status === "out-of-zone" ? "outOfZone" : "addressUnconfirmed";
+      }
+      return { status: "zoneRefused", sides };
+    },
   };
 }
 

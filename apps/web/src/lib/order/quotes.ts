@@ -1,0 +1,59 @@
+import { isQuoteValid, priceKey, type ServiceCode } from "@fastgo/domain";
+import { pricingPort } from "../data";
+import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
+import { now } from "./clock";
+
+/**
+ * GH-158: the quotes of this page load. One request per offer and quote key while the quote is valid
+ * (the API limits quote requests per IP, and mobile users share addresses), and an answer for a key
+ * that is no longer the latest of its offer is dropped (null), however late it comes.
+ */
+export function createQuoteDesk(
+  port: () => PricingPort = () => pricingPort(),
+  clock: () => number = now,
+) {
+  const kept = new Map<string, QuoteAnswer>();
+  const asking = new Map<string, Promise<QuoteAnswer>>();
+  const latest = new Map<ServiceCode, string>();
+  let epoch = 0;
+
+  const keyOf = (ask: QuoteAsk) =>
+    JSON.stringify([priceKey(ask.input), ask.departure.zoneId ?? null, ask.declaredValueMillimes]);
+
+  return {
+    async ask(ask: QuoteAsk): Promise<QuoteAnswer | null> {
+      const key = keyOf(ask);
+      const service = ask.input.service;
+      latest.set(service, key);
+      const found = kept.get(key);
+      if (found?.status === "ok" && isQuoteValid(found.quote, clock())) return found;
+      const started = epoch;
+      let request = asking.get(key);
+      if (!request) {
+        request = port().quote(ask, clock());
+        asking.set(key, request);
+      }
+      const answer = await request;
+      if (epoch !== started) return null;
+      asking.delete(key);
+      if (answer.status === "ok") kept.set(key, answer);
+      return latest.get(service) === key ? answer : null;
+    },
+
+    /** The server refused a quote: none of them is given again, not even one still on its way. */
+    forget(): void {
+      epoch += 1;
+      kept.clear();
+      asking.clear();
+      latest.clear();
+    },
+  };
+}
+
+export const quoteDesk = createQuoteDesk();
+
+/** The lowest "from" price of the offers, or null: then no "from" amount is shown at all. */
+export function lowestFromPrice(catalog: Catalog): number | null {
+  const prices = catalog.offers.flatMap((offer) => offer.fromMillimes ?? []);
+  return prices.length > 0 ? Math.min(...prices) : null;
+}

@@ -57,7 +57,9 @@ export type OrderError =
   | "returnBalanceDue"
   | "freightPayerNotAccepted"
   | "slotPast"
-  | "termsRequired";
+  | "termsRequired"
+  | "orderInvalid"
+  | "accountNotAllowed";
 
 export type CreateOrderResult =
   { status: "created"; code: string; replay: boolean } | { status: "refused"; error: OrderError };

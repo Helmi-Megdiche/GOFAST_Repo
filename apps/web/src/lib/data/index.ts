@@ -94,10 +94,16 @@ export function homePort(
   return usesApi("account", flag) ? createApiHome(createApiClient({ locale })) : createMockHome();
 }
 
+// One api adapter per page load, so the catalog is read once per funnel (GH-158). Nothing in it
+// depends on the language: it carries the names in all three.
+let apiPricing: PricingPort | undefined;
+
 export function pricingPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): PricingPort {
-  return usesApi("pricing", flag) ? createApiPricing() : createMockPricing();
+  if (!usesApi("pricing", flag)) return createMockPricing();
+  apiPricing ??= createApiPricing(createApiClient());
+  return apiPricing;
 }
 
 /** The auth screens: sign-in, sign-up, phone code, password reset, sign-out. */

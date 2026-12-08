@@ -3,9 +3,18 @@ import type { OrderRequest } from "../order/request";
 
 export type OrderCreate = components["schemas"]["OrderCreate"];
 
+function addressInput(party: OrderRequest["sender"] | OrderRequest["recipient"]) {
+  return {
+    text: party.address,
+    landmark: party.landmark,
+    pin: party.pin,
+    ...(party.zoneId ? { zone_id: party.zoneId } : {}),
+  };
+}
+
 /**
- * The web OrderRequest as the contract's OrderCreate. The client never sends a zone (the server
- * resolves it).
+ * The web OrderRequest as the contract's OrderCreate. `zone_id` is the picked délégation; the
+ * server resolves the zone itself, a pin first (R201). The address text must be the quoted one.
  */
 export function toOrderCreate(request: OrderRequest, phoneCheckId?: string): OrderCreate {
   const { sender, recipient, parcel, service } = request;
@@ -15,13 +24,13 @@ export function toOrderCreate(request: OrderRequest, phoneCheckId?: string): Ord
     sender: {
       name: sender.name,
       phone: sender.phone,
-      address: { text: sender.address, landmark: sender.landmark, pin: sender.pin },
+      address: addressInput(sender),
       slot: { start_at: sender.slot.startUtc, end_at: sender.slot.endUtc },
     },
     recipient: {
       name: recipient.name,
       phone: recipient.phone,
-      address: { text: recipient.address, landmark: recipient.landmark, pin: recipient.pin },
+      address: addressInput(recipient),
       instructions: recipient.instructions,
       sms_locale: recipient.smsLanguage,
       save: recipient.save,

@@ -3,7 +3,7 @@ import type { components } from "@fastgo/contract";
 
 /**
  * Client orders and public tracking on the API adapter (#20, PR 20-c).
- * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,account (playwright.api.config.ts, port 3200). Every /v1
+ * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account (playwright.api.config.ts, port 3200). Every /v1
  * call is answered here with page.route: no API runs. Fake names and phones only.
  */
 

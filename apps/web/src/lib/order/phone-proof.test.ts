@@ -63,7 +63,7 @@ beforeEach(() => {
   setClock(() => clock);
   forgetPhoneProof();
   bodies = [];
-  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders");
+  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
     bodies.push(await request.text());

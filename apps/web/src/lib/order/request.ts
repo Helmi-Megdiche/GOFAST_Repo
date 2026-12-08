@@ -19,6 +19,8 @@ export type OrderRequest = {
     landmark: string;
     pin: { x: number; y: number } | null;
     zone: ZoneResult;
+    /** The picked délégation (api). */
+    zoneId?: string;
     name: string;
     phone: string;
     slot: Slot;
@@ -28,6 +30,7 @@ export type OrderRequest = {
     landmark: string;
     pin: { x: number; y: number } | null;
     zone: ZoneResult;
+    zoneId?: string;
     name: string;
     phone: string;
     instructions: string;
@@ -82,6 +85,7 @@ export function buildOrderRequest(draft: OrderDraft, termsAccepted: boolean): Or
       landmark: sender.address.landmark,
       pin: sender.address.pin,
       zone: sender.address.zone,
+      ...(sender.address.zoneId ? { zoneId: sender.address.zoneId } : {}),
       name: sender.name.trim(),
       phone: senderPhone,
       slot: sender.slot,
@@ -91,6 +95,7 @@ export function buildOrderRequest(draft: OrderDraft, termsAccepted: boolean): Or
       landmark: recipient.address.landmark,
       pin: recipient.address.pin,
       zone: recipient.address.zone,
+      ...(recipient.address.zoneId ? { zoneId: recipient.address.zoneId } : {}),
       name: recipient.name.trim(),
       phone: recipientPhone,
       instructions: recipient.instructions.trim(),

@@ -56,7 +56,7 @@ beforeEach(() => {
   setClock(() => clock);
   sent = [];
   events = [];
-  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders");
+  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
     sent.push({ key: request.headers.get("idempotency-key"), body: await request.text() });
