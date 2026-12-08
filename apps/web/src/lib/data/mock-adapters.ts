@@ -178,7 +178,6 @@ export function createMockProfile(): ProfilePort {
     addressBookAvailable: true,
     invoicesAvailable: true,
     claimsAvailable: true,
-    homeAvailable: true,
     get: async (session) => ({
       ...(await getProfile(session)),
       phoneVerified: findById(session.accountId)?.phoneVerified ?? false,

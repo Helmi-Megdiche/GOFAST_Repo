@@ -47,7 +47,6 @@ export function createApiProfile(client: Client): ProfilePort {
     addressBookAvailable: true,
     invoicesAvailable: false,
     claimsAvailable: false,
-    homeAvailable: false,
 
     async get() {
       const { data, error, response } = await client.GET("/v1/me");

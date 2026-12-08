@@ -1,0 +1,205 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import type { components } from "@fastgo/contract";
+
+/**
+ * C01 on the API adapter (GH-149): GET /v1/me and two filtered GET /v1/orders. Built with
+ * NEXT_PUBLIC_API_DOMAINS=auth,orders,account (playwright.api.config.ts). Every /v1 call is answered
+ * here. Names and tracking numbers are unlike the mock fixtures, so a mock read fails the tests
+ * (RV-30): the fixtures greet "Sami" and list FG-5A1…
+ */
+
+type Order = components["schemas"]["Order"];
+type Me = components["schemas"]["Me"];
+type Reply = { status: number; body?: unknown } | "abort";
+
+const OPEN_CODE = "FG-7B2D-0001";
+const DONE_CODE = "FG-7B2D-0009";
+
+const ME: Me = {
+  account_id: "acc-customer",
+  user_id: "acc-customer",
+  kind: "customer",
+  role: null,
+  contract: null,
+  phone_verified: true,
+  name: "Nour Hamdi",
+  phone: "+21655123456",
+  email: null,
+  google: false,
+  locale: "fr",
+  notifications: { sms: true, email: false, offers: false },
+};
+
+const order = (over: Partial<Order> = {}): Order => ({
+  id: "0b6f7f0e-1111-4222-8333-444455556666",
+  tracking_number: OPEN_CODE,
+  address_unconfirmed: false,
+  departure: { zone_id: "z1", zone_name: "Tunis" },
+  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  status: "confirmed",
+  service: "express",
+  payment_mode: "cashPickup",
+  freight_payer: "sender",
+  fragile: false,
+  total_millimes: 12500,
+  lines: [{ kind: "base", unit_millimes: 12500, count: 1, millimes: 12500 }],
+  created_at: "2026-11-10T08:00:00Z",
+  eta_at: null,
+  sender: { name: "Amel Test", phone: "+21698000001", address: "1 rue A", city: "Tunis" },
+  recipient: { name: "Rim Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
+  parcels: [
+    {
+      id: "p1",
+      index: 1,
+      barcode: "BC-1",
+      type: "medium",
+      weight_declared_g: 1500,
+      weight_measured_g: null,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
+      status: "to_collect",
+      attempts: 0,
+    },
+  ],
+  loss_reported: false,
+  cancel: null,
+  cancel_option: { option: "free", fee_millimes: null },
+  ...over,
+});
+
+const DONE = order({ tracking_number: DONE_CODE, status: "delivered", total_millimes: 9800 });
+const FAULT = {
+  error: { code: "X", message: "SERVER TEXT, never shown", fields: [], trace_id: "tr-e2e" },
+};
+
+/** The two lists are told apart by their `status` filter. Anything else is unexpected. */
+async function fakeApi(
+  page: Page,
+  replies: { me?: () => Reply; open?: () => Reply; done?: () => Reply } = {},
+) {
+  const state = { calls: [] as string[], unexpected: [] as string[] };
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "fg.mock.session",
+      JSON.stringify({
+        accountId: "acc-customer",
+        userId: "acc-customer",
+        role: null,
+        kind: "customer",
+        contract: null,
+        phoneVerified: true,
+        maskedPhone: "+216 55 ••• 456",
+      }),
+    ),
+  );
+  const list = (items: Order[]): Reply => ({ status: 200, body: { items, next_cursor: null } });
+  await page.route("**/v1/**", async (route: Route) => {
+    const url = new URL(route.request().url());
+    const key = `${route.request().method()} ${url.pathname}`;
+    const asked = url.searchParams.getAll("status");
+    state.calls.push(key);
+    let reply: Reply | undefined;
+    if (key === "GET /v1/me") reply = replies.me?.() ?? { status: 200, body: ME };
+    else if (key === "GET /v1/orders" && asked.includes("received"))
+      reply = replies.open?.() ?? list([order()]);
+    else if (key === "GET /v1/orders" && asked.includes("delivered"))
+      reply = replies.done?.() ?? list([DONE]);
+    if (!reply) {
+      state.unexpected.push(`${key}${url.search}`);
+      return route.fulfill({ status: 501 });
+    }
+    if (reply === "abort") return route.abort("failed");
+    return route.fulfill({
+      status: reply.status,
+      contentType: "application/json",
+      body: JSON.stringify(reply.body),
+    });
+  });
+  return state;
+}
+
+const inProgress = (page: Page) => page.locator('[data-slot="inProgress"]');
+const lastDeliveries = (page: Page) => page.locator('[data-slot="lastDeliveries"]');
+
+test("C01: the name and both lists come from the API, with no amount card (RV-28)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await page.goto("/fr/compte");
+  await expect(page.getByText("Bonjour Nour", { exact: true })).toBeVisible();
+  await expect(inProgress(page).getByText(OPEN_CODE)).toBeVisible();
+  await expect(inProgress(page).getByText("1 colis")).toBeVisible();
+  await expect(inProgress(page).getByRole("listitem")).toHaveCount(1);
+  await expect(inProgress(page).getByText("Arrivée estimée")).toHaveCount(0);
+  await expect(lastDeliveries(page).getByRole("row")).toHaveCount(2); // header + 1
+  await expect(lastDeliveries(page).getByRole("link", { name: DONE_CODE })).toBeVisible();
+  await expect(lastDeliveries(page)).toContainText("9,800 TND");
+  await expect(page.locator('[data-slot="toSettle"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Nouvelle livraison" })).toHaveAttribute(
+    "href",
+    /\/commander$/,
+  );
+  const seeded = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k.startsWith("fg.mock.seed")),
+  );
+  expect(seeded).toEqual([]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("C01: an ETA the API gives is shown, in Tunis time", async ({ page }) => {
+  await fakeApi(page, {
+    open: () => ({
+      status: 200,
+      body: { items: [order({ eta_at: "2026-11-10T12:00:00Z" })], next_cursor: null },
+    }),
+  });
+  await page.goto("/fr/compte");
+  await expect(inProgress(page).getByText("Arrivée estimée")).toBeVisible();
+  await expect(inProgress(page)).toContainText(/13\sh\s00/);
+});
+
+test("C01: a closed recipient shows the translated label (RV-32)", async ({ page }) => {
+  const closed = order({
+    ...DONE,
+    recipient: { name: null, phone: null, address: null, city: null },
+  });
+  await fakeApi(page, {
+    done: () => ({ status: 200, body: { items: [closed], next_cursor: null } }),
+  });
+  await page.goto("/fr/compte");
+  await expect(lastDeliveries(page).getByText("Compte fermé")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("closedName");
+});
+
+// RV-36: both redirects come from the session guard (require-session.tsx). The client drops the
+// session copy on any 401, so the guard answers before the loader does, also for an orders 401.
+for (const [route, replies] of [
+  ["/v1/orders", { open: () => ({ status: 401, body: FAULT }) }],
+  ["/v1/me", { me: () => ({ status: 401, body: FAULT }) }],
+] as const) {
+  test(`C01: a 401 from ${route} goes to sign-in and keeps the query`, async ({ page }) => {
+    await fakeApi(page, replies);
+    await page.goto("/fr/compte?x=1");
+    await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%3Fx%3D1$/);
+  });
+}
+
+for (const [name, failure] of [
+  ["a 500", { status: 500, body: FAULT }],
+  ["a cut connection", "abort"],
+] as const) {
+  test(`C01: ${name} shows the retry view, and retry loads the screen`, async ({ page }) => {
+    let broken = true;
+    await fakeApi(page, {
+      done: () => (broken ? failure : { status: 200, body: { items: [DONE], next_cursor: null } }),
+    });
+    await page.goto("/fr/compte");
+    const retry = page.getByRole("button", { name: "Réessayer" });
+    await expect(retry).toBeVisible();
+    await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+    await expect(inProgress(page)).toHaveCount(0);
+    broken = false;
+    await retry.click();
+    await expect(lastDeliveries(page).getByRole("link", { name: DONE_CODE })).toBeVisible();
+  });
+}

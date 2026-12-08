@@ -56,7 +56,6 @@ describe("profilePort and the account flag (20-d)", () => {
       api.closeAvailable,
       api.invoicesAvailable,
       api.claimsAvailable,
-      api.homeAvailable,
     ]) {
       expect(flag).toBe(false);
     }

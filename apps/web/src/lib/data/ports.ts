@@ -224,8 +224,6 @@ export interface ProfilePort {
   readonly addressBookAvailable: boolean;
   readonly invoicesAvailable: boolean;
   readonly claimsAvailable: boolean;
-  /** C01 reads the dashboard from mock tables only (no route aggregates it yet). */
-  readonly homeAvailable: boolean;
   /** Throws NetworkError, AuthRequiredError or ServerError. */
   get(session: Session): Promise<PortProfile>;
   updateName(session: Session, name: string): Promise<ProfileWrite | { status: "invalidName" }>;

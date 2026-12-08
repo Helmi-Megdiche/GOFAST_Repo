@@ -226,7 +226,6 @@ test("20-d: a failed notification save puts the toggle back", async ({ page }) =
 const FIXTURE_EMAIL = "sami.t@example.tn";
 const FIXTURE_INVOICE = "FAC-2026-0000001";
 const HIDDEN = [
-  ["C01 home", "/fr/compte", FIXTURE_EMAIL],
   ["ESP-01 e-mail", "/fr/compte/email", FIXTURE_EMAIL],
   ["C04 invoices", "/fr/compte/factures", FIXTURE_INVOICE],
   ["C05 invoice detail", "/fr/compte/factures/F-2026-0001", FIXTURE_INVOICE],
@@ -262,16 +261,4 @@ test("hidden: the space nav offers no invoices or claims entry", async ({ page }
   }
   await expect(page.locator('nav a[href="/fr/compte/commandes"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/profil"]').first()).toBeVisible();
-});
-
-test("C01 hidden: the 'Nouvelle livraison' button still shows, it has no data (S8)", async ({
-  page,
-}) => {
-  await fakeApi(page);
-  await page.goto("/fr/compte");
-  await expect(page.getByRole("link", { name: "Nouvelle livraison" })).toHaveAttribute(
-    "href",
-    /\/commander$/,
-  );
-  await expect(main(page).getByText(NOT_YET).first()).toBeVisible();
 });

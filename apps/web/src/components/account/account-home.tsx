@@ -5,7 +5,7 @@ import { Alert, Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fast
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
-import { getDashboard } from "@/lib/data/account-orders";
+import { homePort } from "@/lib/data";
 import type { HomeDashboard } from "@/lib/data/ports";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
@@ -16,7 +16,7 @@ import { useLoader } from "./use-loader";
  */
 export function AccountHomeView() {
   const t = useTranslations("account.home");
-  const { state, reload } = useLoader(getDashboard, "home");
+  const { state, reload } = useLoader((session) => homePort().getDashboard(session), "home");
 
   return (
     <div className="flex flex-col gap-6">
