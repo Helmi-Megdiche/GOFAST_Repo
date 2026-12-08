@@ -22,6 +22,7 @@ from the api image. The API itself uses `fastgo_app` through PgBouncer.
 
 Passwords go into connection URLs: on staging use URL-safe characters (letters, digits, `-`, `_`).
 Only values identical in every environment may be `NEXT_PUBLIC_*`: they are inlined into the web image at build time (`SITE_URL`, `API_DOMAINS`), and one image goes to staging and production. Per-environment values stay runtime variables.
+The web server reads the public catalog (home and services prices) straight from the api container, not through Caddy: `compose.yaml` sets `API_ORIGIN=http://api:4000` on `web`. Staging needs the same and inherits it from the base file.
 The five app containers run read-only (`/tmp` is a tmpfs), without capabilities and with `no-new-privileges`; the code is owned by root.
 
 ## Caddy (the only public door)
