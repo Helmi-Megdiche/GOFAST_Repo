@@ -146,6 +146,22 @@ test("C01: the name and both lists come from the API, with no amount card (RV-28
   expect(api.unexpected).toEqual([]);
 });
 
+test("C01: with no open order a cold load sends me twice (guard, screen) and two lists", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    open: () => ({ status: 200, body: { items: [], next_cursor: null } }),
+  });
+  await page.goto("/fr/compte");
+  await expect(page.getByText("Aucune commande en cours.")).toBeVisible();
+  expect([...api.calls].sort()).toEqual([
+    "GET /v1/me",
+    "GET /v1/me",
+    "GET /v1/orders",
+    "GET /v1/orders",
+  ]);
+});
+
 test("C01: an ETA the API gives is shown, in Tunis time", async ({ page }) => {
   await fakeApi(page, {
     open: () => ({
