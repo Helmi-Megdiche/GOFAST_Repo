@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressBookPort, ordersPort, pricingPort, profilePort } from "./index";
+import { addressBookPort, homePort, ordersPort, pricingPort, profilePort } from "./index";
 import { createMockOrders, createMockPricing } from "./mock-adapters";
 import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
@@ -30,6 +30,14 @@ describe("adapter selection and the shared interface (#20)", () => {
     const pricing: PricingPort[] = [createMockPricing(), createApiPricing()];
     expect(orders).toHaveLength(2);
     expect(pricing).toHaveLength(2);
+  });
+});
+
+describe("homePort and the account flag (GH-149)", () => {
+  it("is the mock unless account is on the flag", () => {
+    expect(homePort("").kind).toBe("mock");
+    expect(homePort("auth,orders").kind).toBe("mock");
+    expect(homePort("auth,orders,account").kind).toBe("api");
   });
 });
 

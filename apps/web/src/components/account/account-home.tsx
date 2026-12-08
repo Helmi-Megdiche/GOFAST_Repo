@@ -5,7 +5,8 @@ import { Alert, Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fast
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
-import { getDashboard, type Dashboard } from "@/lib/data/account-orders";
+import { getDashboard } from "@/lib/data/account-orders";
+import type { HomeDashboard } from "@/lib/data/ports";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
@@ -19,7 +20,7 @@ export function AccountHomeView() {
 
   return (
     <div className="flex flex-col gap-6">
-      {state.status === "ready" ? (
+      {state.status === "ready" && state.data.firstName ? (
         <p className="font-display text-2xl font-bold">
           {t("greeting", { name: state.data.firstName })}
         </p>
@@ -45,7 +46,7 @@ export function AccountHomeView() {
   );
 }
 
-function Home({ dashboard }: { dashboard: Dashboard }) {
+function Home({ dashboard }: { dashboard: HomeDashboard }) {
   const t = useTranslations("account.home");
   const orders = useTranslations("orders.list");
   const account = useTranslations("account");
@@ -80,10 +81,18 @@ function Home({ dashboard }: { dashboard: Dashboard }) {
                           service: o(`${order.service}.name`),
                         })}
                       </p>
-                      <p className="text-xs opacity-80">{t("eta")}</p>
-                      <p className="font-display text-3xl leading-tight font-bold">
-                        {order.etaUtc ? <DateTime value={order.etaUtc} style="time" /> : p("time")}
-                      </p>
+                      {order.etaUtc !== undefined ? (
+                        <>
+                          <p className="text-xs opacity-80">{t("eta")}</p>
+                          <p className="font-display text-3xl leading-tight font-bold">
+                            {order.etaUtc ? (
+                              <DateTime value={order.etaUtc} style="time" />
+                            ) : (
+                              p("time")
+                            )}
+                          </p>
+                        </>
+                      ) : null}
                     </div>
                     <div className="flex flex-col items-start gap-3">
                       <OrderStatusBadge status={order.status} />
@@ -161,22 +170,24 @@ function Home({ dashboard }: { dashboard: Dashboard }) {
       </div>
 
       <div className="flex flex-col gap-4">
-        <Card
-          as="section"
-          data-slot="toSettle"
-          aria-labelledby="settle-title"
-          className="flex flex-col gap-1"
-        >
-          <h2 id="settle-title" className="text-h4">
-            {t("slots.toSettle")}
-          </h2>
-          <p className="font-display text-3xl font-bold">
-            <Money millimes={dashboard.amountDueMillimes} />
-          </p>
-          <p className="text-sm text-muted">
-            {dashboard.amountDueMillimes > 0 ? t("owed") : t("settled")}
-          </p>
-        </Card>
+        {dashboard.amountDueMillimes !== null ? (
+          <Card
+            as="section"
+            data-slot="toSettle"
+            aria-labelledby="settle-title"
+            className="flex flex-col gap-1"
+          >
+            <h2 id="settle-title" className="text-h4">
+              {t("slots.toSettle")}
+            </h2>
+            <p className="font-display text-3xl font-bold">
+              <Money millimes={dashboard.amountDueMillimes} />
+            </p>
+            <p className="text-sm text-muted">
+              {dashboard.amountDueMillimes > 0 ? t("owed") : t("settled")}
+            </p>
+          </Card>
+        ) : null}
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
         <section data-slot="installBanner" aria-label={t("slots.installBanner")} />
       </div>

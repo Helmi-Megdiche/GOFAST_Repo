@@ -24,12 +24,12 @@ const PAGE = 100;
 const MAX_PAGES = 100;
 
 /** 401 means the session is gone; every other refusal has no message of its own here. */
-function fail(status: number, error: unknown): never {
+export function fail(status: number, error: unknown): never {
   if (status === 401) throw new AuthRequiredError();
   throw new ServerError(traceIdOf(error));
 }
 
-const rowOf = (order: ApiOrder): OrderRow => ({
+export const rowOf = (order: ApiOrder): OrderRow => ({
   code: order.tracking_number,
   recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
   service: order.service,
@@ -38,12 +38,13 @@ const rowOf = (order: ApiOrder): OrderRow => ({
   totalMillimes: order.total_millimes,
 });
 
-async function listAll(client: Client): Promise<ApiOrder[]> {
+/** Every page of the list, or of the orders in `status` only. */
+export async function listAll(client: Client, status?: ApiOrder["status"][]): Promise<ApiOrder[]> {
   const all: ApiOrder[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const { data, error, response } = await client.GET("/v1/orders", {
-      params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      params: { query: { status, limit: PAGE, ...(cursor ? { cursor } : {}) } },
     });
     if (!response.ok || !data) fail(response.status, error);
     all.push(...data.items);

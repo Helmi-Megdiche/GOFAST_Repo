@@ -22,6 +22,7 @@ import {
   type OrdersPage,
   type OrdersQuery,
 } from "./orders-page";
+import type { HomeDashboard } from "./ports";
 import type { Session } from "./session";
 import {
   activePickupMission,
@@ -91,18 +92,8 @@ export async function listOrders(session: Session, query: OrdersQuery): Promise<
   return buildOrdersPage(listAccountOrders(session).map(rowOf), query);
 }
 
-export type Dashboard = {
-  /** First name only, for the greeting. */
-  firstName: string;
-  inProgress: (OrderRow & { etaUtc: string | null; parcelCount: number })[];
-  /** The last three orders that ended (not canceled), newest first. */
-  lastDeliveries: OrderRow[];
-  /** What the account owes: its unpaid invoices and its return balance (R605), from `amountDueMillimes`. */
-  amountDueMillimes: number;
-};
-
 /** Mock of the data behind C01 (ESP-03). */
-export async function getDashboard(session: Session): Promise<Dashboard> {
+export async function getDashboard(session: Session): Promise<HomeDashboard> {
   await mockDelay();
   if (consumeFailNext("listOrders")) throw new NetworkError();
   const all = listAccountOrders(session);

@@ -9,7 +9,7 @@ import {
 } from "./accounts";
 import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
-import { getOrderDetail, listOrders } from "./account-orders";
+import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
 import { cancelOption } from "./cancel-option";
 import { readTable } from "./mock-db";
@@ -35,6 +35,7 @@ import type {
   OrdersPort,
   PricingPort,
   ProfilePort,
+  HomePort,
 } from "./ports";
 import {
   getProfile,
@@ -187,6 +188,10 @@ export function createMockProfile(): ProfilePort {
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
   };
+}
+
+export function createMockHome(): HomePort {
+  return { kind: "mock", getDashboard };
 }
 
 export function createMockOrderAccount(): OrderAccountPort {

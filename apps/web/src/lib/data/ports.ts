@@ -5,7 +5,7 @@ import type { DetailCancelOption, OrderDetailResult } from "./account-orders";
 import type { AccountOrder } from "./order-model";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
-import type { OrdersPage, OrdersQuery } from "./orders-page";
+import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
 import type { TrackingResult } from "./tracking";
 import type { CancelFee, OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
@@ -28,6 +28,24 @@ export type OrderConfirmation = {
   cancelOption: DetailCancelOption | null;
   cancel: AccountOrder["cancel"];
 };
+
+/** C01 (ESP-03). Codes, millimes and ISO dates only. */
+export type HomeDashboard = {
+  /** First name only, for the greeting. */
+  firstName: string;
+  /** `etaUtc` absent: the line is not shown (api, no time yet). null: shown as pending. */
+  inProgress: (OrderRow & { parcelCount: number; etaUtc?: string | null })[];
+  /** The last three orders that ended (not canceled), newest first. */
+  lastDeliveries: OrderRow[];
+  /** What the account owes (invoices and return balance, R605). null: no source, no card (RV-28). */
+  amountDueMillimes: number | null;
+};
+
+export interface HomePort {
+  readonly kind: "mock" | "api";
+  /** Everything or a throw: NetworkError, AuthRequiredError or ServerError. */
+  getDashboard(session: Session): Promise<HomeDashboard>;
+}
 
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
