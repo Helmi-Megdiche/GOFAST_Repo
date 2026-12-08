@@ -6,10 +6,12 @@ import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
+import { createApiHome } from "../api/home";
 import { createApiOrderAccount } from "../api/order-account";
 import {
   createMockAddressBook,
   createMockAuth,
+  createMockHome,
   createMockOrderAccount,
   createMockOrders,
   createMockPricing,
@@ -18,6 +20,7 @@ import {
 import type {
   AddressBookPort,
   AuthPort,
+  HomePort,
   OrderAccountPort,
   OrdersPort,
   PricingPort,
@@ -81,6 +84,14 @@ export function addressBookPort(
     apiBooks.set(key, port);
   }
   return port;
+}
+
+/** C01 (GH-149). Under `account`; the api adapter holds no state. */
+export function homePort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): HomePort {
+  return usesApi("account", flag) ? createApiHome(createApiClient({ locale })) : createMockHome();
 }
 
 export function pricingPort(

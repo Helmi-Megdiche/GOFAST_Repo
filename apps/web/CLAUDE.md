@@ -155,7 +155,7 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - `NEXT_PUBLIC_API_DOMAINS` (comma list: auth, orders, pricing, account). Empty = all mock (CI, e2e). An unknown name throws, and so do `account` without `auth`, `auth` without `orders` and `orders` without `auth` (GH-125).
 - Same origin: the browser calls `/v1/...`; `next.config.ts` rewrites it to the server-side `API_ORIGIN`. `proxy.ts` skips `/v1`. No CORS, no `NEXT_PUBLIC_API_URL`.
 - R202 on the api adapter: the draft stores the exact request body next to the key (`pendingSubmit.body`); a retry re-sends those bytes. Over 24 h (key purged) nothing is sent and the "lost" message stays.
-- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens), `address-book-api` (C08, saved pickers, sign-out cache), `order-account-api` (order code, guest, return balance).
+- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens), `account-home-api` (C01), `address-book-api` (C08, saved pickers, sign-out cache), `order-account-api` (order code, guest, return balance).
 - Orders on the api adapter (`lib/api/orders-read.ts`): the API addresses an order by id, the screens by tracking number, so the id comes from `GET /v1/orders?tracking=CODE&limit=1`; the detail timeline comes from `GET /v1/tracking/CODE`. Cancel sends `{accepted_fee}` and no Idempotency-Key (`x-replay: state`). Confirm is staff-only: the web client has no confirm method. Fields the API order lacks (measured weight, failure reason, proof, fragile) stay at their empty value.
 - W16 confirmation reads `ordersPort().getConfirmation` once (api: list and order, no tracking). The result carries the status and the cancel data (GH-141); "being checked" is current only for `received`, and a canceled order has no timeline. Gap against the mockup on api: the pickup line is hidden, because the API order carries no pickup window (#140). No slip button either (no route, RV-28).
 - Server text is never shown, only `trace_id` is kept. A 401 goes to `/connexion?next=` with a same-site path only (`signInUrl`). A guest's 401 keeps the order draft. A signed-in person's 401 (`expireSession`) locks it to their `userId` for 30 min (GH-143, `DRAFT_LOCK_MS`): every reader acts as if there is no draft; the same account signing in gets it back with its key and pending body (R202); another account, a staff account, sign-out or 30 min delete it (on the next read at the latest); a new order started meanwhile replaces it. A screen showing it (steps, code step, W17), here or in another tab, takes it off and goes to sign-in as soon as it is locked (`useLeaveWhenLocked`, RV-33). "Annuler" and a stale tab clear only their own unlocked draft (`clearDraft(key)`).
@@ -166,6 +166,18 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - Otherwise the code step uses `/v1/phone-checks` (purpose `order`) and `createOrder` carries `phone_check_id`. The id is held in memory (`lib/order/phone-proof.ts`): a reload before sending asks a new code. A refusal keeps it unless the API refuses the proof itself (RV-31). Its only stored copy is inside the pending request body of the draft, and leaves with it, also on sign-out and account change. A locked draft (GH-143) keeps that body; without a pending request, a new code is asked after signing in again.
 - Gap against CMD-03: the API creates no light account, so a guest signs in before the code step (no SMS, draft kept, `next` back to the order).
 - Gap against R605: no API route gives the unpaid return balance, so the web shows no line and blocks nothing.
+
+### C01 on the API (GH-149)
+
+- `homePort()` (`lib/api/home.ts`, under `account`) reads `/v1/me` for the first name and two filtered lists: every page of the orders in progress (bounded, an error rather than a cut list) and one page of the last 3 that ended, canceled excluded. No full history read.
+- Gap against ESP-03: no API route gives the amount to settle, so the card is not rendered.
+- Gap: the API sends `eta_at: null` today. The ETA line is hidden then and shows when a time is there (the mock keeps its `[HEURE]` placeholder).
+
+### C01 on the API (GH-149)
+
+- `homePort()` (`lib/api/home.ts`, under `account`) reads `/v1/me` for the first name and two filtered lists: every page of the orders in progress (bounded, an error rather than a cut list) and one page of the last 3 that ended, canceled excluded. No full history read.
+- Gap against ESP-03: no API route gives the amount to settle, so the card is not rendered.
+- Gap: the API sends `eta_at: null` today. The ETA line is hidden then and shows when a time is there (the mock keeps its `[HEURE]` placeholder).
 
 ### The `account` switch plan (20-d)
 
@@ -178,7 +190,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C09 Google card, C09 close account | hidden | Google on the API (#9); a later web PR for `DELETE /v1/me` |
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
 | C04, C05 invoices, C06, C07 claims | hidden | finance and ticket routes (Ala) |
-| C01 home | hidden (reads mock tables only) | an aggregate route or an orders-port build |
+| C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a light-account route (CMD-03) and a return-balance route (R605) |
 | Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is hidden under `account` | an e-mail route (#125) |
 

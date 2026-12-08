@@ -62,6 +62,8 @@ async function fakeApi(page: Page) {
       },
     }),
     "POST /v1/phone-checks/verify": () => ({ status: 200, body: { phone_check_id: CHECK_ID } }),
+    // A customer who signs in or up lands on C01, which reads two order lists (GH-149).
+    "GET /v1/orders": () => ({ status: 200, body: { items: [], next_cursor: null } }),
   };
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
