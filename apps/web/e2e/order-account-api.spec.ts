@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { MORNING } from "./helpers";
-import { payAndAccept, start, textbox, toReview } from "./flow";
+import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 /**
  * GH-125: what the order flow asks about the account, on the api adapter (playwright.api.config.ts).
@@ -45,6 +45,42 @@ const refusal = (reason: string): Reply => ({
   },
 });
 
+const NUMBER = "FG-5A1C-0007";
+const ORDER_ID = "0b6f7f0e-1111-4222-8333-444455556666";
+/** Not the name the flow types ("Amel B."): only the API can put it on the screen (GH-137). */
+const API_RECIPIENT = "Salma Test";
+
+const apiOrder: Row = {
+  id: ORDER_ID,
+  tracking_number: NUMBER,
+  address_unconfirmed: false,
+  departure: { zone_id: "z1", zone_name: "Tunis" },
+  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  status: "confirmed",
+  service: "express",
+  payment_mode: "cashPickup",
+  freight_payer: "sender",
+  total_millimes: 12500,
+  lines: [{ kind: "base", unit_millimes: 12500, count: 1, millimes: 12500 }],
+  created_at: MORNING.toISOString(),
+  eta_at: null,
+  sender: { name: "Nour Test", phone: "+21620000000", address: "1 rue A", city: "Tunis" },
+  recipient: { name: API_RECIPIENT, phone: "+21650000000", address: "2 rue B", city: "Sfax" },
+  parcels: [
+    {
+      id: "p1",
+      index: 1,
+      barcode: "BC-1",
+      type: "medium",
+      weight_declared_g: 2000,
+      status: "to_collect",
+      attempts: 0,
+    },
+  ],
+  loss_reported: false,
+  cancel: null,
+};
+
 /** A fake /v1. `account: null` is a guest (GET /v1/me answers 401, no session copy). */
 async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } = {}) {
   const account = opts.account === undefined ? "acc-customer" : opts.account;
@@ -53,12 +89,28 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     meStatus: null as number | null,
     /** When set, GET /v1/me waits for it. */
     meGate: null as Promise<void> | null,
+    /** The account that POST /v1/sessions signs in. */
+    signsIn: me(),
     orders: [] as Reply[],
+    /** When set, every read of the placed order answers it. A 401 also ends the session. */
+    readStatus: null as number | null,
+    /** The list answer of GET /v1/orders?tracking=, given for the placed number only. */
+    found: [apiOrder] as Row[],
+    /** The answer of GET /v1/orders/{id}. */
+    order: apiOrder,
+    cancelStatus: 200,
+    /** The order once a cancel answered, whatever it answered (GH-141). */
+    afterCancel: null as Row | null,
+    /** When set, every read of the order fails once the cancel has arrived. */
+    failReadsAfterCancel: false,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
   if (account !== null) {
     await page.addInitScript((id) => {
+      // Once only: a later page load must not bring back a copy that a 401 removed (GH-143).
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
       localStorage.setItem(
         "fg.mock.session",
         JSON.stringify({
@@ -76,7 +128,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
   let checks = 0;
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     const raw = request.postData();
     const key = `${request.method()} ${path}`;
     state.calls.push({
@@ -92,6 +145,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
         : state.me
           ? { status: 200, body: state.me }
           : { status: 401, body: { error: { code: "AUTH_REQUIRED" } } };
+    } else if (key === "POST /v1/sessions") {
+      state.me = state.signsIn;
+      reply = { status: 201, body: state.me };
     } else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients") {
       reply = state.me ? { status: 200, body: [] } : { status: 401 };
     } else if (key === "POST /v1/phone-checks") {
@@ -105,7 +161,51 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     } else if (key === "POST /v1/phone-checks/verify") {
       reply = { status: 200, body: { phone_check_id: CHECK_IDS[checks++] } };
     } else if (key === "POST /v1/orders") {
-      reply = state.orders.shift() ?? { status: 201, body: { tracking_number: "FG-5A1C-0007" } };
+      reply = state.orders.shift() ?? { status: 201, body: { tracking_number: NUMBER } };
+      if (reply.status === 401) state.me = null;
+    } else if (
+      key === "GET /v1/orders" ||
+      key === `GET /v1/orders/${ORDER_ID}` ||
+      key === `GET /v1/tracking/${NUMBER}`
+    ) {
+      if (state.readStatus === 401) state.me = null;
+      reply = state.readStatus
+        ? { status: state.readStatus, body: { error: { code: "INTERNAL", trace_id: "tr-e2e" } } }
+        : key === "GET /v1/orders"
+          ? {
+              status: 200,
+              body: {
+                items: url.searchParams.get("tracking") === NUMBER ? state.found : [],
+                next_cursor: null,
+              },
+            }
+          : key === `GET /v1/orders/${ORDER_ID}`
+            ? { status: 200, body: state.order }
+            : {
+                status: 200,
+                body: {
+                  status: "confirmed",
+                  eta_at: null,
+                  history: [{ status: "received", at: MORNING.toISOString() }],
+                  from_city: "Tunis",
+                  to_city: "Sfax",
+                  parcel_count: 1,
+                  parcel_outcomes: ["to_collect"],
+                },
+              };
+    } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
+      if (state.cancelStatus === 401) state.me = null;
+      if (state.afterCancel) state.order = state.afterCancel as typeof apiOrder;
+      if (state.failReadsAfterCancel) state.readStatus = 500;
+      reply = {
+        status: state.cancelStatus,
+        body:
+          state.cancelStatus === 200
+            ? { fee: "none" }
+            : state.cancelStatus === 409
+              ? { error: { code: "CONFLICT", fields: [{ name: "status", reason: "state" }] } }
+              : { error: { code: "AUTH_REQUIRED" } },
+      };
     } else {
       state.unexpected.push(key);
       reply = { status: 501 };
@@ -331,4 +431,379 @@ test("no return balance line: the mock balance is not read (R605, RV-28)", async
   await expect(page.locator("main").getByText(/7,000/)).toHaveCount(0);
   await validate(page).click();
   await created(page, api);
+});
+
+// W16 on the API (GH-137, CMD-06).
+
+const card = (page: Page) => page.locator("main");
+const SIGN_IN_BACK = /\/fr\/connexion\?next=%2Fcommander%2Fconfirmation%3Fn%3DFG-5A1C-0007$/;
+const NOT_FOUND = "Aucune commande à afficher.";
+const LOAD_ERROR = "Impossible de charger cette commande.";
+const NOT_CANCELLABLE = "Cette commande ne peut plus être annulée.";
+
+async function place(page: Page) {
+  await review(page);
+  await validate(page).click();
+}
+
+test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", async ({ page }) => {
+  const api = await fakeApi(page);
+  await place(page);
+  await created(page, api);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
+  // No route for the slip, no pickup window in the answer (#140): neither is shown (RV-28).
+  await expect(card(page).getByRole("link", { name: /Bon de commande/ })).toHaveCount(0);
+  await expect(card(page).getByText(/Un livreur vient/)).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("GH-137: 401 on W16 goes to sign-in and keeps ?n=", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.readStatus = 401;
+  await place(page);
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+});
+
+test("GH-137: 401 on the cancel of W16 goes to sign-in and keeps ?n=", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.cancelStatus = 401;
+  await place(page);
+  await card(page).getByRole("button", { name: "Annuler la commande" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Oui, annuler" }).click();
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+});
+
+test('GH-137: a server error on W16 offers retry, not "not found"', async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.readStatus = 500;
+  await place(page);
+  const alert = card(page).getByRole("alert").filter({ hasText: LOAD_ERROR });
+  await expect(alert).toBeVisible();
+  await expect(card(page).getByText(NOT_FOUND)).toHaveCount(0);
+
+  api.state.readStatus = null;
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+});
+
+test('GH-137: an order the account does not have: not found, without "this device"', async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.found = [];
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  await expect(card(page).getByText("Aucune commande de votre compte ne correspond")).toBeVisible();
+  await expect(card(page).getByText(/sur cet appareil/)).toHaveCount(0);
+});
+
+test("GH-137: W16 without ?n= asks no order", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.goto("/fr/commander/confirmation");
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+test("GH-137: W16 opened signed out goes to sign-in, no endless wait", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(page).toHaveURL(SIGN_IN_BACK);
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+test("GH-137 S1: a closed account's recipient: no raw key and no SMS line on W16", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = {
+    ...apiOrder,
+    recipient: { name: null, phone: null, address: null, city: null },
+  };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(card(page).getByText("Nous vérifions votre commande")).toBeVisible();
+  await expect(card(page).getByText(/i18n:/)).toHaveCount(0);
+  await expect(card(page).getByText(/a reçu son lien de suivi/)).toHaveCount(0);
+});
+
+test("GH-137 M2: signed out without ?n= is not found, not a sign-in", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  await page.goto("/fr/commander/confirmation");
+  await expect(card(page).getByText(NOT_FOUND)).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/commander\/confirmation$/);
+  expect(api.calls("GET /v1/orders")).toHaveLength(0);
+});
+
+const checkingStep = (page: Page) =>
+  card(page).getByRole("listitem").filter({ hasText: "Nous vérifions votre commande" });
+
+/** The reads W16 makes of the order, whatever the route. */
+const orderReads = (api: Api) =>
+  api.state.calls
+    .filter((c) => c.method === "GET" && /^\/v1\/(orders|tracking)(\/|$)/.test(c.path))
+    .map((c) => c.path);
+
+async function cancelOnW16(page: Page) {
+  await card(page).getByRole("button", { name: "Annuler la commande" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Oui, annuler" }).click();
+}
+
+test("GH-141 CMD-06: W16 reads the order once: list and order, no tracking", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
+  await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
+  // A second read would start with the cancel block: give it the time to leave.
+  await page.waitForLoadState("networkidle");
+  expect(orderReads(api)).toEqual(["/v1/orders", `/v1/orders/${ORDER_ID}`]);
+});
+
+test("GH-141: a canceled order shows the notice and no step", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "canceled", cancel: { fee: "none" } } as never;
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+  await expect(card(page).getByText(/a reçu son lien de suivi/)).toHaveCount(0);
+});
+
+test("GH-141 CMD-08: a cancel on W16 reads the order again and drops the timeline", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await cancelOnW16(page);
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+});
+
+test("GH-141: a refused cancel keeps its warning while W16 reads the order again", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.cancelStatus = 409;
+  api.state.afterCancel = { ...apiOrder, status: "delivered" };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await cancelOnW16(page);
+  // The new status is on screen: the re-read is done.
+  await expect(checkingStep(page)).not.toHaveAttribute("aria-current", "step");
+  await expect(card(page).getByText(NOT_CANCELLABLE)).toBeVisible();
+});
+
+test("GH-141: a failed re-read after a cancel offers retry, not the old order", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "received" };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
+  api.state.failReadsAfterCancel = true;
+  await cancelOnW16(page);
+  const alert = card(page).getByRole("alert").filter({ hasText: LOAD_ERROR });
+  await expect(alert).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+
+  api.state.readStatus = null;
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page).getByText("Commande annulée")).toBeVisible();
+});
+
+// An expired session locks the draft to its account (GH-143, CMD-07).
+
+const storedDraft = (page: Page) => page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
+const draftKey = async (page: Page) =>
+  (JSON.parse((await storedDraft(page))!) as { idempotencyKey: string }).idempotencyKey;
+const RETRY = "Réessayer";
+const BACK_TO_REVIEW = /\/fr\/connexion\?next=%2Fcommander%2Fverification$/;
+
+/**
+ * W15 filled and signed in, then the cookie is gone: the reload's GET /v1/me answers 401 and the page
+ * leaves for sign-in.
+ */
+async function expireOnReview(page: Page, api: Api) {
+  await review(page);
+  api.state.me = null;
+  await page.reload();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toContain('"lock"');
+}
+
+/** The lock written without its "storage" event: what the page's own next write must still catch. */
+const lockSilently = (page: Page) =>
+  page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem("fg.order.draft.v1")!) as object;
+    const lock = { userId: "acc-customer", until: Date.now() + 30 * 60_000 };
+    localStorage.setItem("fg.order.draft.v1", JSON.stringify({ ...draft, lock }));
+  });
+
+/** A second tab on the same device, signed out on the server: its first /v1 read answers 401. */
+async function expireInOtherTab(page: Page) {
+  const other = await page.context().newPage();
+  await fakeApi(other, { account: null });
+  await other.clock.install({ time: MORNING });
+  await other.goto("/fr/compte");
+}
+
+/** The sign-in form, once React is attached (RV-10). */
+async function signIn(page: Page) {
+  await page.waitForFunction(() => {
+    const form = document.querySelector("main form");
+    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
+  });
+  await page.locator('main input[name="identifier"]').fill(PHONE);
+  await page.locator('main input[name="password"]').fill("fake-password-1");
+  await page.locator('main button[type="submit"]').last().click();
+}
+
+test("GH-143 CMD-07: the same account signs in again and W15 has the draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const key = await draftKey(page);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+  await expect(card(page).getByText("Amel B.")).toBeVisible();
+  expect(await draftKey(page)).toBe(key);
+  expect(await storedDraft(page)).not.toContain('"lock"');
+  await validate(page).click();
+  await created(page, api);
+});
+
+test("GH-143: another account signs in: the order form is empty", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  api.state.signsIn = me({ account_id: "acc-other", user_id: "acc-other" });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+});
+
+test("GH-143: opening the order form while locked shows nothing and destroys nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  const locked = await storedDraft(page);
+  await page.goto("/fr/commander");
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  expect(await storedDraft(page)).toBe(locked);
+  // "Annuler" on the empty form cancels nothing: the hidden draft stays.
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("button", { name: "Oui, tout effacer" }).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(await storedDraft(page)).toBe(locked);
+  // The same account comes back: the draft is as it was.
+  await page.goto("/fr/connexion?next=%2Fcommander%2Fverification");
+  await signIn(page);
+  await expect(card(page).getByText("Yasmine K.")).toBeVisible();
+});
+
+test("GH-143: a guest who starts a new order replaces the locked draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await expireOnReview(page, api);
+  await page.goto("/fr/commander/expediteur");
+  await textbox(page, "Votre nom").fill("Sami T.");
+  await expect.poll(async () => (await storedDraft(page)) ?? "").toContain("Sami T.");
+  expect(await storedDraft(page)).not.toContain("Yasmine K.");
+  expect(await storedDraft(page)).not.toContain('"lock"');
+});
+
+test("GH-143: a change in a tab that still shows the locked draft goes to sign-in", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await review(page);
+  await lockSilently(page);
+  const locked = await storedDraft(page);
+  await page.getByRole("checkbox", { name: /CGV/ }).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toBe(locked);
+});
+
+test("GH-143: the automatic re-pricing of a locked W15 writes nothing and goes to sign-in", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await review(page);
+  await lockSilently(page);
+  const locked = await storedDraft(page);
+  await page.clock.fastForward("15:05");
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(await storedDraft(page)).toBe(locked);
+});
+
+test("GH-143 RV-33: the W15 that gets the 401 stops showing the draft", async ({ page }) => {
+  const api = await fakeApi(page);
+  await review(page);
+  // Sign-in never loads (204), so the old page stays. Playwright cannot query a page that is
+  // navigating: the page reports its own text, once React has had time to render after the lock.
+  await page.route("**/fr/connexion**", (route) => route.fulfill({ status: 204 }));
+  await page.addInitScript(() => {
+    window.addEventListener("storage", () =>
+      setTimeout(
+        () => console.log(`after-lock:${document.querySelector("main")?.textContent}`),
+        500,
+      ),
+    );
+  });
+  let shown = "";
+  page.on("console", (message) => {
+    if (message.text().startsWith("after-lock:")) shown = message.text();
+  });
+  api.state.me = null;
+  await page.reload();
+  await expect.poll(() => shown).toContain("Vérifiez et validez");
+  expect(shown).not.toContain("Amel B.");
+  expect(shown).not.toContain("Yasmine K.");
+});
+
+test("GH-143 RV-33: a W15 open in another tab leaves too", async ({ page }) => {
+  await fakeApi(page);
+  await review(page);
+  await expireInOtherTab(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await expect(page.getByText("Amel B.")).toHaveCount(0);
+});
+
+test("GH-143 RV-33: a W17 showing the address leaves when the draft is locked", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await start(page);
+  await fillSender(page, PHONE, "Route de Sousse, km 40");
+  await expect(page).toHaveURL(/\/commander\/hors-zone$/);
+  await expect(card(page).getByText("Route de Sousse, km 40")).toBeVisible();
+  await expireInOtherTab(page);
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommander%2Fhors-zone$/);
+  await expect(page.getByText("Route de Sousse, km 40")).toHaveCount(0);
+});
+
+test("GH-143 R202: a 401 on the order after the code: sign in, same bytes sent again", async ({
+  page,
+}) => {
+  const phone = { phone: "+21655123456" };
+  const api = await fakeApi(page, { me: phone });
+  api.state.signsIn = me(phone);
+  api.state.orders.push({ status: 401, body: { error: { code: "AUTH_REQUIRED" } } });
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const sent = api.calls("POST /v1/orders").map((c) => c.body);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[0]?.phone_check_id).toBe(CHECK_IDS[0]);
 });

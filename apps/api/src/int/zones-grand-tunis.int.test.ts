@@ -8,13 +8,18 @@ import { startTestDb, type TestDb } from "./harness.ts";
 // migrated has them, so a test needs no seed.
 const ZONES_DIR = new URL("../../../../infra/data/zones/", import.meta.url);
 const read = (name: string) => readFileSync(fileURLToPath(new URL(name, ZONES_DIR)), "utf8");
-const MIGRATION = fileURLToPath(new URL("../../migrations/0009_zones_grand_tunis.sql", import.meta.url));
+const MIGRATION = fileURLToPath(
+  new URL("../../migrations/0009_zones_grand_tunis.sql", import.meta.url),
+);
 
 let db: TestDb;
 const zoneAt = async (lon: number, lat: number) =>
-  (await db.superClient.query("select z.name, z.governorate from core.zones z where z.id = core.zone_at($1, $2)", [lon, lat])).rows[0] as
-    | { name: string; governorate: string }
-    | undefined;
+  (
+    await db.superClient.query(
+      "select z.name, z.governorate from core.zones z where z.id = core.zone_at($1, $2)",
+      [lon, lat],
+    )
+  ).rows[0] as { name: string; governorate: string } | undefined;
 
 beforeAll(async () => {
   db = await startTestDb();
@@ -96,7 +101,9 @@ describe("R201_T04 the délégations of the Grand Tunis (migration 0009)", () =>
   });
 
   it("names: no 'Délégation' prefix and no hidden character; Arabic and English names present; names unique", async () => {
-    const rows = (await db.superClient.query("select name, name_ar, name_en from core.zones order by name")).rows as {
+    const rows = (
+      await db.superClient.query("select name, name_ar, name_en from core.zones order by name")
+    ).rows as {
       name: string;
       name_ar: string;
       name_en: string;
@@ -104,14 +111,17 @@ describe("R201_T04 the délégations of the Grand Tunis (migration 0009)", () =>
     expect(rows).toHaveLength(48);
     for (const z of rows) {
       expect(z.name, z.name).not.toMatch(/^D[ée]l[ée]gation/i);
-      for (const v of Object.values(z)) expect(v, `${z.name}: control or bidi character`).not.toMatch(/\p{Cf}/u);
+      for (const v of Object.values(z))
+        expect(v, `${z.name}: control or bidi character`).not.toMatch(/\p{Cf}/u);
       expect(z.name_ar, z.name).toMatch(/[؀-ۿ]/);
       expect(z.name_ar, z.name).not.toMatch(/^\s|\s$/);
       expect(z.name_ar, z.name).not.toMatch(/^معتمدية/); // "معتمدية" (délégation)
       expect(z.name_en.trim(), z.name).not.toBe("");
     }
     expect(new Set(rows.map((z) => z.name)).size).toBe(48);
-    expect(rows.map((z) => z.name)).toEqual(expect.arrayContaining(["Sidi Thabet", "Manouba", "Carthage", "Le Kram"]));
+    expect(rows.map((z) => z.name)).toEqual(
+      expect.arrayContaining(["Sidi Thabet", "Manouba", "Carthage", "Le Kram"]),
+    );
   });
 
   it("the synthetic squares of the other tests (lon 10 to 10.4, lat 36 to 36.1) overlap no real délégation", async () => {
@@ -124,14 +134,21 @@ describe("R201_T04 the délégations of the Grand Tunis (migration 0009)", () =>
 
   it("the migration is generated from delegations.geojson and is the only copy of the data in the API", () => {
     const sql = readFileSync(MIGRATION, "utf8");
-    const geo = JSON.parse(read("delegations.geojson")) as { features: { properties: { name: string } }[] };
+    const geo = JSON.parse(read("delegations.geojson")) as {
+      features: { properties: { name: string } }[];
+    };
     expect(geo.features).toHaveLength(48);
-    for (const f of geo.features) expect(sql, f.properties.name).toContain(`'${f.properties.name.replaceAll("'", "''")}'`);
+    for (const f of geo.features)
+      expect(sql, f.properties.name).toContain(`'${f.properties.name.replaceAll("'", "''")}'`);
     expect(sql).not.toMatch(/^(begin|commit);/im); // the runner already wraps a migration in one transaction
   });
 
   it("carries the ODbL credit in the data, the seed and the attribution file", () => {
-    for (const [name, text] of [["delegations.geojson", read("delegations.geojson")], ["0009", readFileSync(MIGRATION, "utf8")], ["ATTRIBUTION.md", read("ATTRIBUTION.md")]])
+    for (const [name, text] of [
+      ["delegations.geojson", read("delegations.geojson")],
+      ["0009", readFileSync(MIGRATION, "utf8")],
+      ["ATTRIBUTION.md", read("ATTRIBUTION.md")],
+    ])
       expect(text, name).toContain("© OpenStreetMap contributors");
     expect(read("ATTRIBUTION.md")).toContain("ODbL");
   });

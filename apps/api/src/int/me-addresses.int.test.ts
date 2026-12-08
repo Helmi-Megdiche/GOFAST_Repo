@@ -26,7 +26,10 @@ class CaptureSms extends SmsSender {
     this.sent.push({ phone, text });
   }
   codeFor(phone: string): string {
-    const m = [...this.sent].reverse().find((s) => s.phone === phone)?.text.match(/\d{6}/);
+    const m = [...this.sent]
+      .reverse()
+      .find((s) => s.phone === phone)
+      ?.text.match(/\d{6}/);
     if (!m) throw new Error("no code sent");
     return m[0];
   }
@@ -67,10 +70,18 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
   const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
   const auth = authOptions(config, deps);
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions({ ...deps, webUrl: WEB }), meOptions(deps));
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions({ ...deps, webUrl: WEB }),
+    meOptions(deps),
+  );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
-  return createApp({ trustProxy: false }, { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency });
+  return createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency },
+  );
 }
 afterAll(async () => {
   await app?.close();
@@ -103,27 +114,46 @@ const call = (
   }) as unknown as Promise<Res>;
 
 const sessionOf = (res: Res): string => {
-  const m = [res.headers["set-cookie"]].flat().join(";").match(/session=([^;]+)/);
+  const m = [res.headers["set-cookie"]]
+    .flat()
+    .join(";")
+    .match(/session=([^;]+)/);
   if (!m?.[1]) throw new Error("no session cookie");
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
-  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(202);
+  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
+    202,
+  );
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
-  const ok = await call("POST", "/v1/phone-checks/verify", { body: { phone, purpose, code: sms.codeFor(phone) } });
+  const ok = await call("POST", "/v1/phone-checks/verify", {
+    body: { phone, purpose, code: sms.codeFor(phone) },
+  });
   expect(ok.statusCode).toBe(200);
   return ok.json().phone_check_id as string;
 }
 let phoneSeq = 0;
 /** A signed-in customer. `verified: false` clears phone_verified_at so the order asks for a proof. */
-async function customer(verified = true, kind: "customer" | "merchant" = "customer"): Promise<{ cookie: string; phone: string; id: string }> {
+async function customer(
+  verified = true,
+  kind: "customer" | "merchant" = "customer",
+): Promise<{ cookie: string; phone: string; id: string }> {
   phoneSeq += 1;
   const phone = `+2162055${String(1000 + phoneSeq)}`;
   const res = await call("POST", "/v1/accounts", {
-    body: { kind, name: "Client Test", phone, phone_check_id: await proof(phone, "signUp"), password: PASSWORD, locale: "fr", terms_accepted: true },
+    body: {
+      kind,
+      name: "Client Test",
+      phone,
+      phone_check_id: await proof(phone, "signUp"),
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    },
   });
   expect(res.statusCode).toBe(201);
-  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0].id as string;
+  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0]
+    .id as string;
   if (!verified) await q("update core.accounts set phone_verified_at = null where id = $1", [id]);
   return { cookie: sessionOf(res), phone, id };
 }
@@ -149,7 +179,8 @@ const window = (fromH: number, toH: number) => {
   return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
 };
 /** The order body for a quote, as the form sends it. */
-const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
+  // eslint-disable-line @typescript-eslint/no-explicit-any
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
@@ -166,7 +197,13 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
     sms_locale: "ar",
     save: false,
   },
-  parcel: { type: "small", parcels: [{ weight_g: 1000 }, { weight_g: 3500 }], content: "Documents", fragile: false, packaging: false },
+  parcel: {
+    type: "small",
+    parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+    content: "Documents",
+    fragile: false,
+    packaging: false,
+  },
   service: { code: "standard" },
   payment_mode: "cashPickup",
   terms_accepted: true,
@@ -174,7 +211,6 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
 });
 const place = (who: { cookie: string }, body: unknown, key: string = randomUUID()) =>
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
-
 
 const rowsOf = async (orderId: string) =>
   (
@@ -197,19 +233,44 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
     const res = await place(who, orderBody(await newQuote(), who));
     expect(res.statusCode).toBe(201);
     const r = await rowsOf(res.json().id);
-    expect([r.pickup_archived, r.delivery_archived, r.recipient_archived].map((v) => v !== null)).toEqual([true, true, true]);
-    expect((await q("select count(*)::int as n from core.addresses where owner_account_id = $1 and archived_at is null", [who.id])).rows[0].n).toBe(0);
-    expect((await q("select count(*)::int as n from core.recipients where owner_account_id = $1 and archived_at is null", [who.id])).rows[0].n).toBe(0);
+    expect(
+      [r.pickup_archived, r.delivery_archived, r.recipient_archived].map((v) => v !== null),
+    ).toEqual([true, true, true]);
+    expect(
+      (
+        await q(
+          "select count(*)::int as n from core.addresses where owner_account_id = $1 and archived_at is null",
+          [who.id],
+        )
+      ).rows[0].n,
+    ).toBe(0);
+    expect(
+      (
+        await q(
+          "select count(*)::int as n from core.recipients where owner_account_id = $1 and archived_at is null",
+          [who.id],
+        )
+      ).rows[0].n,
+    ).toBe(0);
   });
 
   it("with save: the order keeps its own archived rows, and the saved recipient and its address are other rows, not archived", async () => {
     ip = "10.22.1.2";
     const who = await customer();
     const body = orderBody(await newQuote(), who);
-    const res = await place(who, { ...body, recipient: { ...body.recipient, save: true, address: { ...body.recipient.address, landmark: "Près de la mosquée" } } });
+    const res = await place(who, {
+      ...body,
+      recipient: {
+        ...body.recipient,
+        save: true,
+        address: { ...body.recipient.address, landmark: "Près de la mosquée" },
+      },
+    });
     expect(res.statusCode).toBe(201);
     const r = await rowsOf(res.json().id);
-    expect([r.pickup_archived, r.delivery_archived, r.recipient_archived].map((v) => v !== null)).toEqual([true, true, true]);
+    expect(
+      [r.pickup_archived, r.delivery_archived, r.recipient_archived].map((v) => v !== null),
+    ).toEqual([true, true, true]);
     const saved = (
       await q(
         `select r.id, r.name, r.phone_e164, r.locale, r.address_id, a.line, a.landmark, a.zone_id, a.archived_at as address_archived
@@ -219,10 +280,25 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
       )
     ).rows;
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ name: "Destinataire Test", phone_e164: "+21620999001", locale: "ar", line: "34 Avenue Confidentielle", landmark: "Près de la mosquée", zone_id: null, address_archived: null });
+    expect(saved[0]).toMatchObject({
+      name: "Destinataire Test",
+      phone_e164: "+21620999001",
+      locale: "ar",
+      line: "34 Avenue Confidentielle",
+      landmark: "Près de la mosquée",
+      zone_id: null,
+      address_archived: null,
+    });
     expect([saved[0].id, saved[0].address_id]).not.toContain(r.recipient_id);
     expect(saved[0].address_id).not.toBe(r.delivery_address_id);
-    expect((await q("select count(*)::int as n from core.addresses where owner_account_id = $1 and archived_at is null", [who.id])).rows[0].n).toBe(1);
+    expect(
+      (
+        await q(
+          "select count(*)::int as n from core.addresses where owner_account_id = $1 and archived_at is null",
+          [who.id],
+        )
+      ).rows[0].n,
+    ).toBe(1);
   });
 });
 
@@ -230,11 +306,28 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
 
 const AD = "/v1/me/addresses";
 const RC = "/v1/me/recipients";
-const addr = (over: Record<string, unknown> = {}) => ({ label: "Maison", text: "12 Rue des Jasmins", landmark: "près du café", ...over });
-const rec = (over: Record<string, unknown> = {}) => ({ name: "Amine Test", phone: "+21620111222", address: "5 Avenue de la Liberté", landmark: "2e étage", locale: "ar", ...over });
+const addr = (over: Record<string, unknown> = {}) => ({
+  label: "Maison",
+  text: "12 Rue des Jasmins",
+  landmark: "près du café",
+  ...over,
+});
+const rec = (over: Record<string, unknown> = {}) => ({
+  name: "Amine Test",
+  phone: "+21620111222",
+  address: "5 Avenue de la Liberté",
+  landmark: "2e étage",
+  locale: "ar",
+  ...over,
+});
 const merchant = () => customer(true, "merchant");
 const addressRows = async (owner: string, column = "owner_account_id") =>
-  (await q(`select id, label, line, landmark, archived_at from core.addresses where ${column} = $1 order by created_at, id`, [owner])).rows;
+  (
+    await q(
+      `select id, label, line, landmark, archived_at from core.addresses where ${column} = $1 order by created_at, id`,
+      [owner],
+    )
+  ).rows;
 
 describe("GH-122 ESP-02: /v1/me/addresses", () => {
   it("creates, lists, replaces and deletes a saved address; deleting again answers 204; an unknown id answers 404", async () => {
@@ -243,20 +336,46 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
     const created = await call("POST", AD, { cookie: who.cookie, body: addr() });
     expect(created.statusCode).toBe(201);
     const a = created.json();
-    expect(a).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), label: "Maison", text: "12 Rue des Jasmins", landmark: "près du café" });
+    expect(a).toEqual({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      label: "Maison",
+      text: "12 Rue des Jasmins",
+      landmark: "près du café",
+    });
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
     // POST keeps the text only: no zone, no pin (R201), and the row belongs to the person, not to a company
-    expect((await q("select zone_id, location, owner_account_id, owner_company_id from core.addresses where id = $1", [a.id])).rows[0]).toEqual({ zone_id: null, location: null, owner_account_id: who.id, owner_company_id: null });
-    const patched = await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "Bureau", text: "3 Rue Neuve", landmark: undefined }) });
+    expect(
+      (
+        await q(
+          "select zone_id, location, owner_account_id, owner_company_id from core.addresses where id = $1",
+          [a.id],
+        )
+      ).rows[0],
+    ).toEqual({ zone_id: null, location: null, owner_account_id: who.id, owner_company_id: null });
+    const patched = await call("PATCH", `${AD}/${a.id}`, {
+      cookie: who.cookie,
+      body: addr({ label: "Bureau", text: "3 Rue Neuve", landmark: undefined }),
+    });
     expect(patched.statusCode).toBe(200);
-    expect(patched.json()).toEqual({ id: a.id, label: "Bureau", text: "3 Rue Neuve", landmark: "" });
+    expect(patched.json()).toEqual({
+      id: a.id,
+      label: "Bureau",
+      text: "3 Rue Neuve",
+      landmark: "",
+    });
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([]);
     // deleted: nothing can edit it any more, and the row is still there (archived), not removed
-    expect((await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr() })).statusCode).toBe(404);
-    expect((await q("select archived_at from core.addresses where id = $1", [a.id])).rows[0].archived_at).not.toBeNull();
-    expect((await call("DELETE", `${AD}/${randomUUID()}`, { cookie: who.cookie })).statusCode).toBe(404);
+    expect(
+      (await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr() })).statusCode,
+    ).toBe(404);
+    expect(
+      (await q("select archived_at from core.addresses where id = $1", [a.id])).rows[0].archived_at,
+    ).not.toBeNull();
+    expect((await call("DELETE", `${AD}/${randomUUID()}`, { cookie: who.cookie })).statusCode).toBe(
+      404,
+    );
   });
 
   it("answers 400 for a blank label or text (spaces only), 401 without a session, and writes nothing", async () => {
@@ -273,8 +392,16 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
     ip = "10.22.2.3";
     const who = await merchant();
     const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
-    const company = (await q("select company_id from core.company_members where account_id = $1", [who.id])).rows[0].company_id as string;
-    expect((await q("select owner_account_id, owner_company_id from core.addresses where id = $1", [a.id])).rows[0]).toEqual({ owner_account_id: null, owner_company_id: company });
+    const company = (
+      await q("select company_id from core.company_members where account_id = $1", [who.id])
+    ).rows[0].company_id as string;
+    expect(
+      (
+        await q("select owner_account_id, owner_company_id from core.addresses where id = $1", [
+          a.id,
+        ])
+      ).rows[0],
+    ).toEqual({ owner_account_id: null, owner_company_id: company });
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
   });
 });
@@ -286,35 +413,86 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
     const created = await call("POST", RC, { cookie: who.cookie, body: rec() });
     expect(created.statusCode).toBe(201);
     const r = created.json();
-    expect(r).toEqual({ id: expect.any(String), name: "Amine Test", phone: "+21620111222", address: "5 Avenue de la Liberté", landmark: "2e étage", locale: "ar" });
-    const stored = (await q("select r.address_id, a.line, a.zone_id, a.archived_at from core.recipients r join core.addresses a on a.id = r.address_id where r.id = $1", [r.id])).rows[0];
-    expect(stored).toMatchObject({ line: "5 Avenue de la Liberté", zone_id: null, archived_at: null });
+    expect(r).toEqual({
+      id: expect.any(String),
+      name: "Amine Test",
+      phone: "+21620111222",
+      address: "5 Avenue de la Liberté",
+      landmark: "2e étage",
+      locale: "ar",
+    });
+    const stored = (
+      await q(
+        "select r.address_id, a.line, a.zone_id, a.archived_at from core.recipients r join core.addresses a on a.id = r.address_id where r.id = $1",
+        [r.id],
+      )
+    ).rows[0];
+    expect(stored).toMatchObject({
+      line: "5 Avenue de la Liberté",
+      zone_id: null,
+      archived_at: null,
+    });
     expect((await call("GET", RC, { cookie: who.cookie })).json()).toEqual([r]);
     // the address of a recipient is not an address of the book: it is not listed, and the book cannot edit or delete it
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([]);
-    expect((await call("PATCH", `${AD}/${stored.address_id}`, { cookie: who.cookie, body: addr() })).statusCode).toBe(404);
-    expect((await call("DELETE", `${AD}/${stored.address_id}`, { cookie: who.cookie })).statusCode).toBe(404);
-    expect((await q("select line from core.addresses where id = $1", [stored.address_id])).rows[0].line).toBe("5 Avenue de la Liberté");
+    expect(
+      (await call("PATCH", `${AD}/${stored.address_id}`, { cookie: who.cookie, body: addr() }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await call("DELETE", `${AD}/${stored.address_id}`, { cookie: who.cookie })).statusCode,
+    ).toBe(404);
+    expect(
+      (await q("select line from core.addresses where id = $1", [stored.address_id])).rows[0].line,
+    ).toBe("5 Avenue de la Liberté");
 
-    const patched = await call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec({ name: "Amine Nouveau", address: "9 Rue Neuve", landmark: "", locale: undefined }) });
+    const patched = await call("PATCH", `${RC}/${r.id}`, {
+      cookie: who.cookie,
+      body: rec({ name: "Amine Nouveau", address: "9 Rue Neuve", landmark: "", locale: undefined }),
+    });
     expect(patched.statusCode).toBe(200);
-    expect(patched.json()).toEqual({ id: r.id, name: "Amine Nouveau", phone: "+21620111222", address: "9 Rue Neuve", landmark: "", locale: "ar" });
+    expect(patched.json()).toEqual({
+      id: r.id,
+      name: "Amine Nouveau",
+      phone: "+21620111222",
+      address: "9 Rue Neuve",
+      landmark: "",
+      locale: "ar",
+    });
 
     expect((await call("DELETE", `${RC}/${r.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("DELETE", `${RC}/${r.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("GET", RC, { cookie: who.cookie })).json()).toEqual([]);
-    expect((await q("select archived_at from core.addresses where id = $1", [stored.address_id])).rows[0].archived_at).not.toBeNull();
-    expect((await call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec() })).statusCode).toBe(404);
-    expect((await call("DELETE", `${RC}/${randomUUID()}`, { cookie: who.cookie })).statusCode).toBe(404);
+    expect(
+      (await q("select archived_at from core.addresses where id = $1", [stored.address_id])).rows[0]
+        .archived_at,
+    ).not.toBeNull();
+    expect(
+      (await call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec() })).statusCode,
+    ).toBe(404);
+    expect((await call("DELETE", `${RC}/${randomUUID()}`, { cookie: who.cookie })).statusCode).toBe(
+      404,
+    );
   });
 
   it("an omitted locale is fr on create; a phone that is not +216 and 8 digits, or a blank name or address, is 400", async () => {
     ip = "10.22.3.2";
     const who = await customer();
-    expect((await call("POST", RC, { cookie: who.cookie, body: rec({ locale: undefined }) })).json().locale).toBe("fr");
-    for (const [over, field] of [[{ name: "  " }, "name"], [{ address: "\t" }, "address"], [{ phone: "+21620" }, "phone"]] as const) {
+    expect(
+      (await call("POST", RC, { cookie: who.cookie, body: rec({ locale: undefined }) })).json()
+        .locale,
+    ).toBe("fr");
+    for (const [over, field] of [
+      [{ name: "  " }, "name"],
+      [{ address: "\t" }, "address"],
+      [{ phone: "+21620" }, "phone"],
+    ] as const) {
       const res = await call("POST", RC, { cookie: who.cookie, body: rec(over) });
-      expect([field, res.statusCode, res.json().error.fields.map((f: { name: string }) => f.name)]).toEqual([field, 400, [field]]);
+      expect([
+        field,
+        res.statusCode,
+        res.json().error.fields.map((f: { name: string }) => f.name),
+      ]).toEqual([field, 400, [field]]);
     }
     expect((await call("GET", RC, { cookie: who.cookie })).json()).toHaveLength(1);
   });
@@ -324,15 +502,37 @@ describe("GH-122 rights (own data, else 404) RV-24: nobody reads or changes the 
   it("A cannot read, change or delete B's address or recipient: lists exclude, PATCH and DELETE are 404, rows unchanged (person, person)", async () => {
     ip = "10.22.4.1";
     const [a, b] = [await customer(), await customer()];
-    const theirsA = (await call("POST", AD, { cookie: b.cookie, body: addr({ label: "B" }) })).json();
-    const theirsR = (await call("POST", RC, { cookie: b.cookie, body: rec({ name: "Dest B" }) })).json();
+    const theirsA = (
+      await call("POST", AD, { cookie: b.cookie, body: addr({ label: "B" }) })
+    ).json();
+    const theirsR = (
+      await call("POST", RC, { cookie: b.cookie, body: rec({ name: "Dest B" }) })
+    ).json();
     for (const who of [a]) {
       expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([]);
       expect((await call("GET", RC, { cookie: who.cookie })).json()).toEqual([]);
-      expect((await call("PATCH", `${AD}/${theirsA.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) })).statusCode).toBe(404);
-      expect((await call("DELETE", `${AD}/${theirsA.id}`, { cookie: who.cookie })).statusCode).toBe(404);
-      expect((await call("PATCH", `${RC}/${theirsR.id}`, { cookie: who.cookie, body: rec({ name: "pris" }) })).statusCode).toBe(404);
-      expect((await call("DELETE", `${RC}/${theirsR.id}`, { cookie: who.cookie })).statusCode).toBe(404);
+      expect(
+        (
+          await call("PATCH", `${AD}/${theirsA.id}`, {
+            cookie: who.cookie,
+            body: addr({ label: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${AD}/${theirsA.id}`, { cookie: who.cookie })).statusCode).toBe(
+        404,
+      );
+      expect(
+        (
+          await call("PATCH", `${RC}/${theirsR.id}`, {
+            cookie: who.cookie,
+            body: rec({ name: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${RC}/${theirsR.id}`, { cookie: who.cookie })).statusCode).toBe(
+        404,
+      );
     }
     expect((await call("GET", AD, { cookie: b.cookie })).json()).toEqual([theirsA]);
     expect((await call("GET", RC, { cookie: b.cookie })).json()).toEqual([theirsR]);
@@ -344,10 +544,28 @@ describe("GH-122 rights (own data, else 404) RV-24: nobody reads or changes the 
     const mine = (await call("POST", AD, { cookie: m1.cookie, body: addr() })).json();
     const rcp = (await call("POST", RC, { cookie: m1.cookie, body: rec() })).json();
     for (const other of [m2, p]) {
-      expect((await call("PATCH", `${AD}/${mine.id}`, { cookie: other.cookie, body: addr({ label: "pris" }) })).statusCode).toBe(404);
-      expect((await call("DELETE", `${AD}/${mine.id}`, { cookie: other.cookie })).statusCode).toBe(404);
-      expect((await call("PATCH", `${RC}/${rcp.id}`, { cookie: other.cookie, body: rec({ name: "pris" }) })).statusCode).toBe(404);
-      expect((await call("DELETE", `${RC}/${rcp.id}`, { cookie: other.cookie })).statusCode).toBe(404);
+      expect(
+        (
+          await call("PATCH", `${AD}/${mine.id}`, {
+            cookie: other.cookie,
+            body: addr({ label: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${AD}/${mine.id}`, { cookie: other.cookie })).statusCode).toBe(
+        404,
+      );
+      expect(
+        (
+          await call("PATCH", `${RC}/${rcp.id}`, {
+            cookie: other.cookie,
+            body: rec({ name: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${RC}/${rcp.id}`, { cookie: other.cookie })).statusCode).toBe(
+        404,
+      );
       expect((await call("GET", AD, { cookie: other.cookie })).json()).toEqual([]);
     }
     expect((await call("GET", AD, { cookie: m1.cookie })).json()).toEqual([mine]);
@@ -365,14 +583,33 @@ describe("GH-122 rights (own data, else 404) RV-24: nobody reads or changes the 
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([]);
     const saved = (await call("GET", RC, { cookie: who.cookie })).json();
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ name: "Destinataire Test", address: "34 Avenue Confidentielle" });
-    const read = async () => [(await call("GET", `/v1/orders/${withSave.json().id}`, { cookie: who.cookie })).json(), (await call("GET", `/v1/orders/${without.json().id}`, { cookie: who.cookie })).json()];
+    expect(saved[0]).toMatchObject({
+      name: "Destinataire Test",
+      address: "34 Avenue Confidentielle",
+    });
+    const read = async () => [
+      (await call("GET", `/v1/orders/${withSave.json().id}`, { cookie: who.cookie })).json(),
+      (await call("GET", `/v1/orders/${without.json().id}`, { cookie: who.cookie })).json(),
+    ];
     const before = await read();
-    expect((await call("PATCH", `${RC}/${saved[0].id}`, { cookie: who.cookie, body: rec({ name: "Autre Nom", phone: "+21620999777", address: "Ailleurs" }) })).statusCode).toBe(200);
+    expect(
+      (
+        await call("PATCH", `${RC}/${saved[0].id}`, {
+          cookie: who.cookie,
+          body: rec({ name: "Autre Nom", phone: "+21620999777", address: "Ailleurs" }),
+        })
+      ).statusCode,
+    ).toBe(200);
     expect(await read()).toEqual(before);
-    expect((await call("DELETE", `${RC}/${saved[0].id}`, { cookie: who.cookie })).statusCode).toBe(204);
+    expect((await call("DELETE", `${RC}/${saved[0].id}`, { cookie: who.cookie })).statusCode).toBe(
+      204,
+    );
     expect(await read()).toEqual(before);
-    expect(before[0].recipient).toMatchObject({ name: "Destinataire Test", phone: "+21620999001", address: "34 Avenue Confidentielle" });
+    expect(before[0].recipient).toMatchObject({
+      name: "Destinataire Test",
+      phone: "+21620999001",
+      address: "34 Avenue Confidentielle",
+    });
   });
 });
 
@@ -381,29 +618,66 @@ describe("GH-122 RV-17 (decided, Q3): every member of a company edits the compan
     ip = "10.22.6.1";
     const [a, b, other] = [await merchant(), await merchant(), await merchant()];
     // B joins A's company, then signs in again: the session carries the company at sign-in
-    const company = (await q("select company_id from core.company_members where account_id = $1", [a.id])).rows[0].company_id as string;
-    await q("update core.company_members set company_id = $1 where account_id = $2", [company, b.id]);
-    const login = await call("POST", "/v1/sessions", { body: { identifier: b.phone, password: PASSWORD } });
+    const company = (
+      await q("select company_id from core.company_members where account_id = $1", [a.id])
+    ).rows[0].company_id as string;
+    await q("update core.company_members set company_id = $1 where account_id = $2", [
+      company,
+      b.id,
+    ]);
+    const login = await call("POST", "/v1/sessions", {
+      body: { identifier: b.phone, password: PASSWORD },
+    });
     expect(login.statusCode).toBe(201);
     const member = { cookie: sessionOf(login) };
 
-    const address = (await call("POST", AD, { cookie: a.cookie, body: addr({ label: "Dépôt" }) })).json();
-    const recipient = (await call("POST", RC, { cookie: a.cookie, body: rec({ name: "Dest Société" }) })).json();
+    const address = (
+      await call("POST", AD, { cookie: a.cookie, body: addr({ label: "Dépôt" }) })
+    ).json();
+    const recipient = (
+      await call("POST", RC, { cookie: a.cookie, body: rec({ name: "Dest Société" }) })
+    ).json();
     expect((await call("GET", AD, { cookie: member.cookie })).json()).toEqual([address]);
     expect((await call("GET", RC, { cookie: member.cookie })).json()).toEqual([recipient]);
-    const edited = await call("PATCH", `${AD}/${address.id}`, { cookie: member.cookie, body: addr({ label: "Changé par B" }) });
+    const edited = await call("PATCH", `${AD}/${address.id}`, {
+      cookie: member.cookie,
+      body: addr({ label: "Changé par B" }),
+    });
     expect(edited.statusCode).toBe(200);
     expect((await call("GET", AD, { cookie: a.cookie })).json()).toEqual([edited.json()]);
-    expect((await call("PATCH", `${RC}/${recipient.id}`, { cookie: member.cookie, body: rec({ name: "Changé par B" }) })).json().name).toBe("Changé par B");
+    expect(
+      (
+        await call("PATCH", `${RC}/${recipient.id}`, {
+          cookie: member.cookie,
+          body: rec({ name: "Changé par B" }),
+        })
+      ).json().name,
+    ).toBe("Changé par B");
 
     // a company that is not theirs: 404 everywhere, and nothing changes
-    for (const [route, id] of [[AD, address.id], [RC, recipient.id]] as const) {
-      expect((await call("PATCH", `${route}/${id}`, { cookie: other.cookie, body: route === AD ? addr({ label: "pris" }) : rec({ name: "pris" }) })).statusCode).toBe(404);
-      expect((await call("DELETE", `${route}/${id}`, { cookie: other.cookie })).statusCode).toBe(404);
+    for (const [route, id] of [
+      [AD, address.id],
+      [RC, recipient.id],
+    ] as const) {
+      expect(
+        (
+          await call("PATCH", `${route}/${id}`, {
+            cookie: other.cookie,
+            body: route === AD ? addr({ label: "pris" }) : rec({ name: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${route}/${id}`, { cookie: other.cookie })).statusCode).toBe(
+        404,
+      );
       expect((await call("GET", route, { cookie: other.cookie })).json()).toEqual([]);
     }
-    expect((await call("DELETE", `${AD}/${address.id}`, { cookie: member.cookie })).statusCode).toBe(204);
-    expect((await call("DELETE", `${RC}/${recipient.id}`, { cookie: member.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", `${AD}/${address.id}`, { cookie: member.cookie })).statusCode,
+    ).toBe(204);
+    expect(
+      (await call("DELETE", `${RC}/${recipient.id}`, { cookie: member.cookie })).statusCode,
+    ).toBe(204);
     expect((await call("GET", AD, { cookie: a.cookie })).json()).toEqual([]);
     expect((await call("GET", RC, { cookie: a.cookie })).json()).toEqual([]);
   });
@@ -411,19 +685,45 @@ describe("GH-122 RV-17 (decided, Q3): every member of a company edits the compan
 
 describe("GH-122 S4: pickup points and billing addresses of a company are not in the book", () => {
   it.each([
-    ["a pickup point", (id: string) => q("update core.addresses set is_pickup_point = true where id = $1", [id])],
-    ["the billing address", async (id: string) => q("update core.companies set billing_address_id = $1 where id = (select owner_company_id from core.addresses where id = $1)", [id])],
-  ] as const)("%s is not listed and the book cannot edit or delete it (404), the row stays as it was", async (_name, mark) => {
-    ip = "10.22.6.2";
-    const who = await merchant();
-    const a = (await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Réservée" }) })).json();
-    const plain = (await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Ordinaire" }) })).json();
-    await mark(a.id);
-    expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([plain]);
-    expect((await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) })).statusCode).toBe(404);
-    expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(404);
-    expect((await q("select label, archived_at from core.addresses where id = $1", [a.id])).rows[0]).toEqual({ label: "Réservée", archived_at: null });
-  });
+    [
+      "a pickup point",
+      (id: string) => q("update core.addresses set is_pickup_point = true where id = $1", [id]),
+    ],
+    [
+      "the billing address",
+      async (id: string) =>
+        q(
+          "update core.companies set billing_address_id = $1 where id = (select owner_company_id from core.addresses where id = $1)",
+          [id],
+        ),
+    ],
+  ] as const)(
+    "%s is not listed and the book cannot edit or delete it (404), the row stays as it was",
+    async (_name, mark) => {
+      ip = "10.22.6.2";
+      const who = await merchant();
+      const a = (
+        await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Réservée" }) })
+      ).json();
+      const plain = (
+        await call("POST", AD, { cookie: who.cookie, body: addr({ label: "Ordinaire" }) })
+      ).json();
+      await mark(a.id);
+      expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([plain]);
+      expect(
+        (
+          await call("PATCH", `${AD}/${a.id}`, {
+            cookie: who.cookie,
+            body: addr({ label: "pris" }),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(404);
+      expect(
+        (await q("select label, archived_at from core.addresses where id = $1", [a.id])).rows[0],
+      ).toEqual({ label: "Réservée", archived_at: null });
+    },
+  );
 });
 
 describe("GH-122 review: a recipient with no address row is not editable and nothing is committed", () => {
@@ -431,11 +731,19 @@ describe("GH-122 review: a recipient with no address row is not editable and not
     ip = "10.22.6.3";
     const who = await customer();
     const id = (
-      await q("insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Sans adresse', '+21620000077', null) returning id", [who.id])
+      await q(
+        "insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Sans adresse', '+21620000077', null) returning id",
+        [who.id],
+      )
     ).rows[0].id as string;
-    const res = await call("PATCH", `${RC}/${id}`, { cookie: who.cookie, body: rec({ name: "Nom écrit à tort" }) });
+    const res = await call("PATCH", `${RC}/${id}`, {
+      cookie: who.cookie,
+      body: rec({ name: "Nom écrit à tort" }),
+    });
     expect(res.statusCode).toBe(404);
-    expect((await q("select name, phone_e164 from core.recipients where id = $1", [id])).rows[0]).toEqual({ name: "Sans adresse", phone_e164: "+21620000077" });
+    expect(
+      (await q("select name, phone_e164 from core.recipients where id = $1", [id])).rows[0],
+    ).toEqual({ name: "Sans adresse", phone_e164: "+21620000077" });
   });
 });
 
@@ -444,13 +752,19 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
     ip = "10.22.5.1";
     const who = await customer();
     const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
-    await q("update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1", [who.id]);
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1",
+      [who.id],
+    );
     for (const res of [
       await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) }),
       await call("POST", AD, { cookie: who.cookie, body: addr() }),
       await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie }),
-    ]) expect(res.statusCode).toBe(401);
-    expect((await addressRows(who.id)).map((r) => [r.label, r.archived_at])).toEqual([["Maison", null]]);
+    ])
+      expect(res.statusCode).toBe(401);
+    expect((await addressRows(who.id)).map((r) => [r.label, r.archived_at])).toEqual([
+      ["Maison", null],
+    ]);
   });
 });
 
@@ -462,14 +776,34 @@ describe("GH-122 RV-22: a NUL character is a 400 on every text field, and nothin
     const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
     const r = (await call("POST", RC, { cookie: who.cookie, body: rec() })).json();
     const cases: Array<[string, Promise<Res>, string]> = [
-      ["POST address landmark", call("POST", AD, { cookie: who.cookie, body: addr({ landmark: NUL }) }), "landmark"],
-      ["PATCH address label", call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: NUL }) }), "label"],
-      ["POST recipient name", call("POST", RC, { cookie: who.cookie, body: rec({ name: NUL }) }), "name"],
-      ["PATCH recipient address", call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec({ address: NUL }) }), "address"],
+      [
+        "POST address landmark",
+        call("POST", AD, { cookie: who.cookie, body: addr({ landmark: NUL }) }),
+        "landmark",
+      ],
+      [
+        "PATCH address label",
+        call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: NUL }) }),
+        "label",
+      ],
+      [
+        "POST recipient name",
+        call("POST", RC, { cookie: who.cookie, body: rec({ name: NUL }) }),
+        "name",
+      ],
+      [
+        "PATCH recipient address",
+        call("PATCH", `${RC}/${r.id}`, { cookie: who.cookie, body: rec({ address: NUL }) }),
+        "address",
+      ],
     ];
     for (const [name, pending, field] of cases) {
       const res = await pending;
-      expect([name, res.statusCode, res.json().error.fields]).toEqual([name, 400, [{ name: field, reason: "invalid" }]]);
+      expect([name, res.statusCode, res.json().error.fields]).toEqual([
+        name,
+        400,
+        [{ name: field, reason: "invalid" }],
+      ]);
     }
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
     expect((await call("GET", RC, { cookie: who.cookie })).json()).toEqual([r]);
@@ -480,11 +814,15 @@ describe("GH-122 RV-22: a database refusal never reaches the client with its con
   it("a CHECK that fails on insert answers 500 INTERNAL_ERROR with a trace id and nothing of the constraint, and writes nothing", async () => {
     ip = "10.22.6.1";
     const who = await customer();
-    await q("alter table core.addresses add constraint zz_never_boom check (line <> 'boom') not valid");
+    await q(
+      "alter table core.addresses add constraint zz_never_boom check (line <> 'boom') not valid",
+    );
     try {
       const res = await call("POST", AD, { cookie: who.cookie, body: addr({ text: "boom" }) });
       expect(res.statusCode).toBe(500);
-      expect(JSON.stringify(res.json())).not.toMatch(/zz_never_boom|violates|check constraint|core\.addresses|boom/i);
+      expect(JSON.stringify(res.json())).not.toMatch(
+        /zz_never_boom|violates|check constraint|core\.addresses|boom/i,
+      );
       expect(res.json().error.code).toBe("INTERNAL_ERROR");
       expect(await addressRows(who.id)).toEqual([]);
     } finally {

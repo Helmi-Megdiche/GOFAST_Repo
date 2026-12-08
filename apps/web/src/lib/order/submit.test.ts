@@ -6,16 +6,17 @@ import { sendCode, verifyCode } from "../data/otp";
 import { useMemoryStorage, writeJson } from "../storage";
 import { setClock } from "./clock";
 import { CODE_VERIFIED_WINDOW_MS } from "@fastgo/domain";
-import { DRAFT_KEY, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { DRAFT_KEY, loadDraft, lockDraft, saveDraft, type OrderDraft } from "./draft";
 import { buildOrderRequest, fingerprint } from "./request";
 import { resolveLostSubmit, submitOrder } from "./submit";
 import { readyDraft, TEST_PHONE } from "./test-draft";
 
 const T0 = Date.parse("2026-11-04T08:30:00Z"); // 09:30 in Tunis
 let clock = T0;
+let store: Map<string, string>;
 
 beforeEach(async () => {
-  useMemoryStorage();
+  store = useMemoryStorage();
   clock = T0;
   setClock(() => clock);
   await sendCode({ channel: "sms", value: TEST_PHONE }, "order");
@@ -67,6 +68,19 @@ describe("submitOrder (R202)", () => {
     expect(loadDraft()?.idempotencyKey).toBe("another-draft");
   });
 
+  it.each([
+    ["resolveLostSubmit", (stale: OrderDraft) => resolveLostSubmit(stale)],
+    ["submitOrder", (stale: OrderDraft) => submitOrder(stale)],
+  ])("GH-143 M2: %s finding a stale tab's order leaves another draft alone", async (_n, run) => {
+    const stale = saved();
+    await submitOrder(structuredClone(stale));
+    saveDraft({ ...readyDraft(T0), idempotencyKey: "another-draft" }, T0);
+    lockDraft("acc-1", T0);
+    const before = store.get(DRAFT_KEY);
+    expect(await run(stale)).toHaveProperty("code");
+    expect(store.get(DRAFT_KEY)).toBe(before);
+  });
+
   it("a server conflict looks the order up and clears the draft", async () => {
     const draft = saved();
     writeJson(FAIL_NEXT_ORDER_RESPONSE_KEY, true);
@@ -81,7 +95,7 @@ describe("submitOrder (R202)", () => {
   });
 });
 
-describe("a lost submit whose quote lacks a price line (GH-10-D7, RV-18)", () => {
+describe("a lost submit whose quote lacks a price line (GH-10-D7, RV-35)", () => {
   // A v1 draft saved before PRICE_LINES gained a key: the fingerprint was made from that quote.
   const pendingWithMissingLine = (withBody: boolean) => {
     const ready = readyDraft(T0);

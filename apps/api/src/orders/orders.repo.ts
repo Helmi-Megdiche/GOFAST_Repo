@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { isStorableTimestamp } from "@fastgo/domain";
+import { cancelFeeOf, cancelOption, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -26,7 +26,11 @@ const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
 
 /** The constraint a unique_violation names (the driver wraps the pg error in `cause`). */
 const constraintOf = (error: unknown): string | undefined => {
-  const e = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } };
+  const e = error as {
+    code?: string;
+    constraint?: string;
+    cause?: { code?: string; constraint?: string };
+  };
   const code = e.cause?.code ?? e.code;
   return code === "23505" ? (e.cause?.constraint ?? e.constraint ?? "") : undefined;
 };
@@ -36,8 +40,14 @@ const constraintOf = (error: unknown): string | undefined => {
  * rule is missing in the service. It is a logged 500 (the constraint name only, no data), never a 4xx and never silent.
  */
 const checkViolationOf = (error: unknown): string | undefined => {
-  const e = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } };
-  return (e.cause?.code ?? e.code) === "23514" ? (e.cause?.constraint ?? e.constraint ?? "") : undefined;
+  const e = error as {
+    code?: string;
+    constraint?: string;
+    cause?: { code?: string; constraint?: string };
+  };
+  return (e.cause?.code ?? e.code) === "23514"
+    ? (e.cause?.constraint ?? e.constraint ?? "")
+    : undefined;
 };
 
 /** What a definer raises, as the API's own error: not found, not allowed, a lost race or a deadlock the database broke (a retry would do). */
@@ -48,13 +58,14 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   if (code === "42501") return new ApiError("ACCESS_DENIED");
   if (code === "40001" || code === "40P01") return new ApiError("STATE_CONFLICT");
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
-  if (code === "55000") return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
+  if (code === "55000")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
   return undefined;
 };
 
 const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
-  o.created_at, o.canceled_at, o.cancel_fee, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
+  o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.address_unconfirmed,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
@@ -78,12 +89,22 @@ export class OrdersRepo implements OrdersPort {
     return actor ? this.db.withActor(actor, fn) : this.db.withNoActor(fn);
   }
 
-  async findByScope(actor: Actor, scope: string): Promise<{ order: OrderOut; bodyHash: string | null } | null> {
+  async findByScope(
+    actor: Actor,
+    scope: string,
+  ): Promise<{ order: OrderOut; bodyHash: string | null } | null> {
     return this.run(actor, async (tx) => {
       const order = (await this.read(tx, sql`o.idempotency_scope = ${scope}`))[0];
       if (!order) return null;
-      const hash = (await tx.execute(sql`select idempotency_body_hash as h from core.orders where id = ${order.id}::uuid`)).rows[0] as Raw | undefined;
-      return { order: stripCursor(order), bodyHash: (hash?.h as string | null | undefined) ?? null };
+      const hash = (
+        await tx.execute(
+          sql`select idempotency_body_hash as h from core.orders where id = ${order.id}::uuid`,
+        )
+      ).rows[0] as Raw | undefined;
+      return {
+        order: stripCursor(order),
+        bodyHash: (hash?.h as string | null | undefined) ?? null,
+      };
     });
   }
 
@@ -102,7 +123,11 @@ export class OrdersRepo implements OrdersPort {
       );
       const a = (r.rows as Raw[])[0];
       return a
-        ? { status: a.status as string, phone: (a.phone_e164 as string | null) ?? null, phoneVerified: a.phone_verified_at != null }
+        ? {
+            status: a.status as string,
+            phone: (a.phone_e164 as string | null) ?? null,
+            phoneVerified: a.phone_verified_at != null,
+          }
         : null;
     });
   }
@@ -111,14 +136,24 @@ export class OrdersRepo implements OrdersPort {
 
   async insert(plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
-    const owner = actor.role === "merchant" ? { account: null, company: actor.accountId } : { account: actor.userId, company: null };
+    const owner =
+      actor.role === "merchant"
+        ? { account: null, company: actor.accountId }
+        : { account: actor.userId, company: null };
     return this.run(actor, async (tx) => {
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).
-      const open = (await tx.execute(sql`select status from core.accounts where id = ${actor.userId}::uuid for share`)).rows[0] as Raw | undefined;
+      const open = (
+        await tx.execute(
+          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+        )
+      ).rows[0] as Raw | undefined;
       if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
-      const address = async (a: { text: string; landmark?: string; pin?: { x: number; y: number } | null }, zoneId: string) => {
+      const address = async (
+        a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
+        zoneId: string,
+      ) => {
         const point = a.pin
           ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
           : sql`null`;
@@ -158,7 +193,14 @@ export class OrdersRepo implements OrdersPort {
       }
 
       const delivery = body.service.slot ?? null;
-      const { id: orderId, tracking } = await this.insertOrder(tx, plan, owner, pickupId, recipientId, delivery);
+      const { id: orderId, tracking } = await this.insertOrder(
+        tx,
+        plan,
+        owner,
+        pickupId,
+        recipientId,
+        delivery,
+      );
       const values = body.parcel.parcels.map(
         (p, i) =>
           sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevel})`,
@@ -168,14 +210,24 @@ export class OrdersRepo implements OrdersPort {
       );
       await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
       if (plan.markPhoneVerified) {
-        await tx.execute(sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`);
+        await tx.execute(
+          sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,
+        );
       }
       // The SMS is written as a template key, the order and the language: no phone, no number, no text (R105, R903).
-      const payload = { template: "tracking", order_id: orderId, locale: body.recipient.sms_locale ?? "fr" };
-      await tx.execute(sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`);
+      const payload = {
+        template: "tracking",
+        order_id: orderId,
+        locale: body.recipient.sms_locale ?? "fr",
+      };
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
+      );
       // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
       if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
-        await tx.execute(sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`);
+        await tx.execute(
+          sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
+        );
       }
       return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
     });
@@ -207,7 +259,10 @@ export class OrdersRepo implements OrdersPort {
                 values (${plan.newTrackingNumber()}, ${owner.account}::uuid, ${owner.company}::uuid, ${actor.userId}::uuid, ${plan.scope},
                   ${quote.service}, ${body.payment_mode}, ${plan.freightPayer}, ${body.recipient.sms_locale ?? "fr"},
                   ${quote.totalMillimes}, ${pickupId}::uuid, ${recipientId}::uuid,
-                  ${quote.id}::uuid, ${JSON.stringify(quote.lines)}::jsonb, ${sql.raw("array[")}${sql.join(plan.nullLines.map((k) => sql`${k}`), sql`, `)}${sql.raw("]::text[]")},
+                  ${quote.id}::uuid, ${JSON.stringify(quote.lines)}::jsonb, ${sql.raw("array[")}${sql.join(
+                    plan.nullLines.map((k) => sql`${k}`),
+                    sql`, `,
+                  )}${sql.raw("]::text[]")},
                   ${quote.priceListValidFrom.toISOString()}::timestamptz, ${quote.departureZoneId}::uuid, ${quote.arrivalZoneId}::uuid,
                   ${plan.addressUnconfirmed}, ${body.sender.name}, ${body.sender.phone},
                   ${body.sender.slot.start_at}::timestamptz, ${body.sender.slot.end_at}::timestamptz,
@@ -227,7 +282,9 @@ export class OrdersRepo implements OrdersPort {
       } catch (error) {
         const check = checkViolationOf(error);
         if (check !== undefined) {
-          new Logger("orders").error(`CHECK ${check || "(unnamed)"} refused an order row that the service let through: a rule is missing before the insert`);
+          new Logger("orders").error(
+            `CHECK ${check || "(unnamed)"} refused an order row that the service let through: a rule is missing before the insert`,
+          );
           throw new ApiError("INTERNAL_ERROR");
         }
         const constraint = constraintOf(error);
@@ -243,19 +300,112 @@ export class OrdersRepo implements OrdersPort {
   // ---- read -------------------------------------------------------------------------------------------------
 
   /** Orders and their parcels, the parcels of the whole page in one query (no N+1). */
-  private async read(tx: Tx, where: SQL, tail: SQL = sql`order by o.created_at desc, o.id desc`): Promise<(OrderOut & { cursor: string })[]> {
-    const rows = (await tx.execute(sql`select ${ORDER_COLUMNS} ${ORDER_JOINS} where ${where} ${tail}`)).rows as Raw[];
-    if (rows.length === 0) return [];
-    const ids = sql.join(rows.map((r) => sql`${r.id as string}::uuid`), sql`, `);
+  private async read(
+    tx: Tx,
+    where: SQL,
+    tail: SQL = sql`order by o.created_at desc, o.id desc`,
+  ): Promise<(OrderOut & { cursor: string })[]> {
+    return (await this.readPage(tx, where, tail)).items;
+  }
+
+  /**
+   * One page of orders, each with what the screen needs besides the row, read ONCE for the whole page (GH-120a):
+   * - the arrival of the driver, from `core.pickup_arrivals`, one call for the page, only for the orders that are `assigned` (the only
+   *   state in which the option depends on it) and only for the orders that are shown (`keep`): the definer caps its array at the list maximum;
+   * - the amount of the cancel fee before a cancel, from `pricing_settings`, read once and only when some order is `withFee`;
+   * - the time of the latest proof of each parcel, named columns only (the app can read the whole `proofs` row: never `file_id`, `location`,
+   *   `validated_by`).
+   * The option itself comes from `cancelOption` and `cancelFeeOf` of packages/domain: the one rule (supervisor S2).
+   * `keep` is the page size: the list reads one row more to know whether a next page exists, and that row gets none of the above.
+   */
+  private async readPage(
+    tx: Tx,
+    where: SQL,
+    tail: SQL = sql`order by o.created_at desc, o.id desc`,
+    keep?: number,
+  ): Promise<{ items: (OrderOut & { cursor: string })[]; more: boolean }> {
+    const fetched = (
+      await tx.execute(sql`select ${ORDER_COLUMNS} ${ORDER_JOINS} where ${where} ${tail}`)
+    ).rows as Raw[];
+    const rows = keep === undefined ? fetched : fetched.slice(0, keep);
+    const more = fetched.length > rows.length;
+    if (rows.length === 0) return { items: [], more };
+    const ids = sql.join(
+      rows.map((r) => sql`${r.id as string}::uuid`),
+      sql`, `,
+    );
     const parcels = (
       await tx.execute(
-        sql`select id, order_id, position, barcode, size, weight_declared_g, status, attempts from core.parcels
+        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts from core.parcels
              where order_id in (${ids}) order by order_id, position nulls last, created_at, id`,
       )
     ).rows as Raw[];
     const by = new Map<string, Raw[]>();
-    for (const p of parcels) by.set(p.order_id as string, [...(by.get(p.order_id as string) ?? []), p]);
-    return rows.map((r) => ({ ...toOrder(r, by.get(r.id as string) ?? []), cursor: `${r.created_cursor as string}|${r.id as string}` }));
+    for (const p of parcels)
+      by.set(p.order_id as string, [...(by.get(p.order_id as string) ?? []), p]);
+
+    const proofAt = new Map<string, string>();
+    if (parcels.length > 0) {
+      const parcelIds = sql.join(
+        parcels.map((p) => sql`${p.id as string}::uuid`),
+        sql`, `,
+      );
+      const proofs = (
+        await tx.execute(
+          sql`select parcel_id, max(captured_at) as captured_at from core.proofs where parcel_id in (${parcelIds}) group by parcel_id`,
+        )
+      ).rows as Raw[];
+      for (const p of proofs) proofAt.set(p.parcel_id as string, iso(p.captured_at));
+    }
+
+    const assigned = rows.filter((r) => r.status === "assigned").map((r) => r.id as string);
+    const arrivals = new Map<string, unknown>();
+    if (assigned.length > 0) {
+      const list = sql`array[${sql.join(
+        assigned.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )}]::uuid[]`;
+      for (const a of (
+        await tx.execute(sql`select order_id, arrived_at from core.pickup_arrivals(${list})`)
+      ).rows as Raw[])
+        arrivals.set(a.order_id as string, a.arrived_at);
+    }
+    let fee: number | undefined;
+    const feeSetting = async (): Promise<number> => {
+      fee ??= int(
+        (
+          (await tx.execute(sql`select cancel_fee_millimes from core.pricing_settings`))
+            .rows as Raw[]
+        )[0]!.cancel_fee_millimes,
+      );
+      return fee;
+    };
+
+    const items: (OrderOut & { cursor: string })[] = [];
+    for (const r of rows) {
+      // RV-28: the definer answers one row for every order it may read, with a null arrival when the driver is not there yet. An
+      // `assigned` order that RLS showed and the definer did not answer for is a disagreement of the two (the claim of the session and the
+      // stored role): `free` would be a fact nobody checked, so the read fails and says which order.
+      if (r.status === "assigned" && !arrivals.has(r.id as string)) {
+        new Logger("orders").error(
+          `pickup_arrivals gave no row for the assigned order ${r.id as string} that the read returned: the cancel option is unknown`,
+        );
+        throw new ApiError("INTERNAL_ERROR");
+      }
+      const option = cancelOption(
+        { status: r.status as OrderOut["status"] },
+        arrivals.get(r.id as string) ? { arrivedAt: arrivals.get(r.id as string) } : null,
+      );
+      const cancel_option = {
+        option,
+        fee_millimes: cancelFeeOf(option) === "applies" ? await feeSetting() : null,
+      };
+      items.push({
+        ...toOrder(r, by.get(r.id as string) ?? [], proofAt, cancel_option),
+        cursor: `${r.created_cursor as string}|${r.id as string}`,
+      });
+    }
+    return { items, more };
   }
 
   async get(actor: Actor, id: string): Promise<OrderOut | null> {
@@ -267,22 +417,34 @@ export class OrdersRepo implements OrdersPort {
 
   async list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor"> {
     const conds: SQL[] = [sql`true`];
-    if (q.status?.length) conds.push(sql`o.status in (${sql.join(q.status.map((s) => sql`${s}`), sql`, `)})`);
+    if (q.status?.length)
+      conds.push(
+        sql`o.status in (${sql.join(
+          q.status.map((s) => sql`${s}`),
+          sql`, `,
+        )})`,
+      );
     if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'UTC'`);
     if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'UTC')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
     if (q.cursor) {
-      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
+        Buffer.from(q.cursor, "base64url").toString("utf8"),
+      );
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor"; // a pattern is not a date: 2026-13-45 or year 0000 would be a 500 from the cast
       conds.push(sql`(o.created_at, o.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }
     return this.run(actor, async (tx) => {
-      const rows = await this.read(tx, sql.join(conds, sql` and `), sql`order by o.created_at desc, o.id desc limit ${q.limit + 1}`);
-      const items = rows.slice(0, q.limit);
+      const { items, more } = await this.readPage(
+        tx,
+        sql.join(conds, sql` and `),
+        sql`order by o.created_at desc, o.id desc limit ${q.limit + 1}`,
+        q.limit,
+      );
       const last = items[items.length - 1];
       return {
         items: items.map(stripCursor),
-        next_cursor: rows.length > q.limit && last ? Buffer.from(last.cursor, "utf8").toString("base64url") : null,
+        next_cursor: more && last ? Buffer.from(last.cursor, "utf8").toString("base64url") : null,
       };
     });
   }
@@ -290,10 +452,20 @@ export class OrdersRepo implements OrdersPort {
   // ---- cancel and confirm (4b-2b) ---------------------------------------------------------------------------------------
 
   /** `core.lock_order`: the checks of who asks, the lock (order, then missions), and the facts. Plus the two settings. */
-  private async lock(tx: Tx, id: string, mode: "cancel" | "confirm" | "creator"): Promise<LockedOrder> {
+  private async lock(
+    tx: Tx,
+    id: string,
+    mode: "cancel" | "confirm" | "creator",
+  ): Promise<LockedOrder> {
     const r = await tx.execute(sql`select core.lock_order(${id}::uuid, ${mode}) as f`);
     const f = (r.rows as Raw[])[0]!.f as Raw;
-    const s = ((await tx.execute(sql`select cancel_fee_millimes, auto_confirm_max_millimes from core.pricing_settings`)).rows as Raw[])[0]!;
+    const s = (
+      (
+        await tx.execute(
+          sql`select cancel_fee_millimes, auto_confirm_max_millimes from core.pricing_settings`,
+        )
+      ).rows as Raw[]
+    )[0]!;
     return {
       status: f.status as LockedOrder["status"],
       totalMillimes: int(f.total_millimes),
@@ -303,11 +475,19 @@ export class OrdersRepo implements OrdersPort {
       cancelFee: (f.cancel_fee as LockedOrder["cancelFee"]) ?? null,
       cancelFeeMillimes: f.cancel_fee_millimes == null ? null : int(f.cancel_fee_millimes),
       canceledAt: (f.canceled_at as string | null) ?? null,
-      settings: { cancelFeeMillimes: int(s.cancel_fee_millimes), autoConfirmMaxMillimes: int(s.auto_confirm_max_millimes) },
+      settings: {
+        cancelFeeMillimes: int(s.cancel_fee_millimes),
+        autoConfirmMaxMillimes: int(s.auto_confirm_max_millimes),
+      },
     };
   }
 
-  async cancel(actor: Actor, id: string, decide: (f: LockedOrder) => CancelDecision, now: () => Date): Promise<CancelResultOut> {
+  async cancel(
+    actor: Actor,
+    id: string,
+    decide: (f: LockedOrder) => CancelDecision,
+    now: () => Date,
+  ): Promise<CancelResultOut> {
     return this.definer(() =>
       this.run(actor, async (tx) => {
         const decision = decide(await this.lock(tx, id, "cancel"));
@@ -320,11 +500,18 @@ export class OrdersRepo implements OrdersPort {
     );
   }
 
-  async confirm(actor: Actor, id: string, decide: (f: LockedOrder) => "replay" | "confirm", now: () => Date): Promise<OrderOut> {
+  async confirm(
+    actor: Actor,
+    id: string,
+    decide: (f: LockedOrder) => "replay" | "confirm",
+    now: () => Date,
+  ): Promise<OrderOut> {
     return this.definer(() =>
       this.run(actor, async (tx) => {
         if (decide(await this.lock(tx, id, "confirm")) === "confirm") {
-          await tx.execute(sql`select core.confirm_order(${id}::uuid, ${now().toISOString()}::timestamptz)`);
+          await tx.execute(
+            sql`select core.confirm_order(${id}::uuid, ${now().toISOString()}::timestamptz)`,
+          );
         }
         return stripCursor((await this.read(tx, sql`o.id = ${id}::uuid`))[0]!);
       }),
@@ -348,11 +535,20 @@ export class OrdersRepo implements OrdersPort {
   }
 }
 
-const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string }): OrderOut => order;
+const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string }): OrderOut =>
+  order;
 
 /** The contract's Order from a row and its parcels. The money is integer millimes. */
-function toOrder(r: Raw, parcels: Raw[]): OrderOut {
-  const zone = (id: unknown, name: unknown) => ({ zone_id: id as string, zone_name: (name as string | null) ?? "" });
+function toOrder(
+  r: Raw,
+  parcels: Raw[],
+  proofAt: Map<string, string>,
+  cancel_option: OrderOut["cancel_option"],
+): OrderOut {
+  const zone = (id: unknown, name: unknown) => ({
+    zone_id: id as string,
+    zone_name: (name as string | null) ?? "",
+  });
   return {
     id: r.id as string,
     tracking_number: r.tracking_number as string,
@@ -385,10 +581,25 @@ function toOrder(r: Raw, parcels: Raw[]): OrderOut {
       barcode: (p.barcode as string | null) ?? "",
       type: p.size as OrderOut["parcels"][number]["type"],
       weight_declared_g: int(p.weight_declared_g),
+      weight_measured_g: p.weight_measured_g == null ? null : int(p.weight_measured_g),
+      proof_level: p.proof_level as OrderOut["parcels"][number]["proof_level"],
+      proof_at: proofAt.get(p.id as string) ?? null,
       status: p.status as OrderOut["parcels"][number]["status"],
       attempts: int(p.attempts),
     })),
     loss_reported: parcels.some((p) => p.status === "lost"),
-    cancel: r.canceled_at ? { at: iso(r.canceled_at), fee: r.cancel_fee as NonNullable<OrderOut["cancel"]>["fee"] } : null,
+    cancel: r.canceled_at
+      ? {
+          at: iso(r.canceled_at),
+          fee: r.cancel_fee as NonNullable<OrderOut["cancel"]>["fee"],
+          // the amount stored when it was canceled (set exactly when the fee applied, 0012), never the setting of now
+          fee_millimes:
+            r.cancel_fee === "applies" && r.cancel_fee_millimes != null
+              ? int(r.cancel_fee_millimes)
+              : null,
+        }
+      : null,
+    cancel_option,
+    fragile: Boolean(r.fragile),
   };
 }

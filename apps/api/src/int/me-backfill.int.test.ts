@@ -31,7 +31,12 @@ const address = async (line: string, archived = false, createdDaysAgo = 0) =>
       [ids.companyA, line, String(createdDaysAgo)],
     )
   ).rows[0].id as string;
-const recipient = async (name: string, addressId: string | null, archived = false, createdDaysAgo = 0) =>
+const recipient = async (
+  name: string,
+  addressId: string | null,
+  archived = false,
+  createdDaysAgo = 0,
+) =>
   (
     await q(
       `insert into core.recipients (owner_company_id, name, phone_e164, address_id, locale, archived_at, created_at)
@@ -66,7 +71,8 @@ const orderView = async (orderId: string) =>
 beforeAll(async () => {
   const before = mkdtempSync(join(tmpdir(), "fastgo-mig-"));
   for (const f of readdirSync(MIGRATIONS_DIR))
-    if (f.startsWith("R__") || /^00(0\d|1[0-2])_/.test(f)) cpSync(join(MIGRATIONS_DIR, f), join(before, f));
+    if (f.startsWith("R__") || /^00(0\d|1[0-2])_/.test(f))
+      cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
   ids = await seedMerchants(db);
   merchant = { userId: ids.userA, accountId: ids.companyA, role: "merchant" };
@@ -94,17 +100,27 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
   let applied: string[];
 
   it("BEFORE 0014: the old shape is really there (the pickup is in the book, the recipient is shared)", async () => {
-    expect((await q("select archived_at from core.addresses where id = $1", [pickup])).rows[0].archived_at).toBeNull();
-    expect((await q("select archived_at from core.recipients where id = $1", [sharedRecipient])).rows[0].archived_at).toBeNull();
+    expect(
+      (await q("select archived_at from core.addresses where id = $1", [pickup])).rows[0]
+        .archived_at,
+    ).toBeNull();
+    expect(
+      (await q("select archived_at from core.recipients where id = $1", [sharedRecipient])).rows[0]
+        .archived_at,
+    ).toBeNull();
     viewBefore = await orderView(orderIds.saved);
     viewPlainBefore = await orderView(orderIds.plain);
     expect((await repo.listAddresses(merchant)).map((a) => a.text)).toContain("Rue du Départ");
   });
 
-  it("applies what comes after 0012 (the staff second factor, then 0014, and the later ones) to it", async () => {
+  it("applies every migration after 0012 (0013, the staff second factor, 0014, and whatever comes later) to it, in order", async () => {
     applied = await migrate(db.url("fastgo_migrator"));
-    // Every migration after 0012, read from the folder: the day a new one lands this test does not need an edit.
-    expect(applied).toEqual(readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{4}_/.test(f) && f.slice(0, 4) > "0012").sort());
+    // The list is read from the folder, so a later migration (0015, ...) does not make this test lie.
+    const after = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => /^\d{4}_.+\.sql$/.test(f) && f.slice(0, 4) > "0012")
+      .sort();
+    expect(after).toContain("0014_address_book.sql");
+    expect(applied).toEqual(after);
   });
 
   it("the orders read exactly the same", async () => {
@@ -113,15 +129,28 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
   });
 
   it("the order's own rows are archived, the pickup address too", async () => {
-    for (const [table, id] of [["recipients", sharedRecipient], ["addresses", sharedAddress], ["addresses", pickup]] as const) {
-      expect((await q(`select archived_at from core.${table} where id = $1`, [id])).rows[0].archived_at, `${table} ${id}`).not.toBeNull();
+    for (const [table, id] of [
+      ["recipients", sharedRecipient],
+      ["addresses", sharedAddress],
+      ["addresses", pickup],
+    ] as const) {
+      expect(
+        (await q(`select archived_at from core.${table} where id = $1`, [id])).rows[0].archived_at,
+        `${table} ${id}`,
+      ).not.toBeNull();
     }
   });
 
   it("the book and the recipient list show ONE copy each, and the pickup is no longer in the book", async () => {
     const recipients = await repo.listRecipients(merchant);
     expect(recipients).toHaveLength(1);
-    expect(recipients[0]).toMatchObject({ name: "Destinataire Ancien", phone: "+21620000071", locale: "ar", address: "Avenue de la Livraison", landmark: "près de la poste" });
+    expect(recipients[0]).toMatchObject({
+      name: "Destinataire Ancien",
+      phone: "+21620000071",
+      locale: "ar",
+      address: "Avenue de la Livraison",
+      landmark: "près de la poste",
+    });
     expect(recipients[0]!.id).not.toBe(sharedRecipient);
     copyId = recipients[0]!.id;
     const addresses = (await repo.listAddresses(merchant)).map((a) => a.text);
@@ -131,7 +160,13 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
 
   it("RV-24: editing and deleting the copy leaves the order unchanged", async () => {
     const [copy] = await repo.listRecipients(merchant);
-    const patched = await repo.updateRecipient(merchant, copy!.id, { name: "Autre Nom", phone: "+21620000072", address: "Ailleurs", landmark: "x", locale: null });
+    const patched = await repo.updateRecipient(merchant, copy!.id, {
+      name: "Autre Nom",
+      phone: "+21620000072",
+      address: "Ailleurs",
+      landmark: "x",
+      locale: null,
+    });
     expect(patched).not.toBeNull();
     expect(await orderView(orderIds.saved)).toEqual(viewBefore);
     expect(await repo.archiveRecipient(merchant, copy!.id, new Date())).toBe(true);
@@ -139,17 +174,26 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
   });
 
   it("an order's old pickup address cannot be edited or archived from the book any more", async () => {
-    expect(await repo.updateAddress(merchant, pickup, { label: "", text: "changé", landmark: "" })).toBeNull();
+    expect(
+      await repo.updateAddress(merchant, pickup, { label: "", text: "changé", landmark: "" }),
+    ).toBeNull();
     expect(await orderView(orderIds.saved)).toEqual(viewBefore);
   });
 
   it("row-level security is forced again on the three tables after the migration", async () => {
-    const r = await q("select relname from pg_class where relname in ('addresses','recipients','orders') and relnamespace = 'core'::regnamespace and not relforcerowsecurity");
+    const r = await q(
+      "select relname from pg_class where relname in ('addresses','recipients','orders') and relnamespace = 'core'::regnamespace and not relforcerowsecurity",
+    );
     expect(r.rows).toEqual([]);
   });
 
   it("calling the function again is a no-op: it returns 0 and no row changes", async () => {
-    const count = async () => (await q("select (select count(*) from core.addresses) as a, (select count(*) from core.recipients) as r, (select count(*) from core.addresses where archived_at is null) as ua, (select count(*) from core.recipients where archived_at is null) as ur")).rows[0];
+    const count = async () =>
+      (
+        await q(
+          "select (select count(*) from core.addresses) as a, (select count(*) from core.recipients) as r, (select count(*) from core.addresses where archived_at is null) as ua, (select count(*) from core.recipients where archived_at is null) as ur",
+        )
+      ).rows[0];
     const before = await count();
     expect((await q("select core.address_book_backfill() as n")).rows[0].n).toBe(0);
     expect(await count()).toEqual(before);
@@ -174,7 +218,9 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
     const client = new pg.Client({ connectionString: db.url("fastgo_app") });
     await client.connect();
     try {
-      await expect(client.query("select core.address_book_backfill()")).rejects.toThrow(/permission denied/);
+      await expect(client.query("select core.address_book_backfill()")).rejects.toThrow(
+        /permission denied/,
+      );
     } finally {
       await client.end();
     }
@@ -190,24 +236,35 @@ describe("GH-122 0014 backfill: orders made before 0014", () => {
     const [v2, v3] = [await orderView(o2), await orderView(o3)];
     const listBefore = (await repo.listRecipients(merchant)).length;
     // the old code's shape is back: the book would edit the order
-    expect((await repo.listAddresses(merchant)).map((a) => a.text)).toContain("Rue du Départ rollback");
+    expect((await repo.listAddresses(merchant)).map((a) => a.text)).toContain(
+      "Rue du Départ rollback",
+    );
 
     expect((await q("select core.address_book_backfill() as n")).rows[0].n).toBe(1); // one copy: the recipient with no address gets none
 
     expect(await orderView(o2)).toEqual(v2);
     expect(await orderView(o3)).toEqual(v3);
-    expect((await repo.listAddresses(merchant)).map((a) => a.text)).not.toContain("Rue du Départ rollback");
+    expect((await repo.listAddresses(merchant)).map((a) => a.text)).not.toContain(
+      "Rue du Départ rollback",
+    );
     const recipients = await repo.listRecipients(merchant);
     expect(recipients).toHaveLength(listBefore); // the shared row left the list, its copy joined it
     expect(recipients.filter((r) => r.name === "Destinataire Rollback")).toHaveLength(1);
     expect(recipients.some((r) => r.name === "Sans adresse")).toBe(false);
-    expect((await q("select archived_at from core.recipients where id = $1", [noAddress])).rows[0].archived_at).not.toBeNull();
-    expect((await q("select count(*) as n from core.recipients where name = 'Sans adresse'")).rows[0].n).toBe("1"); // no copy of it
+    expect(
+      (await q("select archived_at from core.recipients where id = $1", [noAddress])).rows[0]
+        .archived_at,
+    ).not.toBeNull();
+    expect(
+      (await q("select count(*) as n from core.recipients where name = 'Sans adresse'")).rows[0].n,
+    ).toBe("1"); // no copy of it
     expect((await q("select core.address_book_backfill() as n")).rows[0].n).toBe(0);
   });
 
   it("row-level security is forced again on the three tables after every call", async () => {
-    const r = await q("select relname from pg_class where relname in ('addresses','recipients','orders') and relnamespace = 'core'::regnamespace and not relforcerowsecurity");
+    const r = await q(
+      "select relname from pg_class where relname in ('addresses','recipients','orders') and relnamespace = 'core'::regnamespace and not relforcerowsecurity",
+    );
     expect(r.rows).toEqual([]);
   });
 });

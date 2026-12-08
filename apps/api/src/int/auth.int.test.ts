@@ -11,13 +11,7 @@ import { vi } from "vitest";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
-import {
-  seedMerchants,
-  startPgBouncer,
-  startRedis,
-  startTestDb,
-  type TestDb,
-} from "./harness.ts";
+import { seedMerchants, startPgBouncer, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 const ORIGIN = "https://gofast.example";
 const PASSWORD = "correct horse battery";
@@ -28,7 +22,10 @@ class CaptureSms extends SmsSender {
     this.sent.push({ phone, text });
   }
   codeFor(phone: string): string {
-    const m = [...this.sent].reverse().find((s) => s.phone === phone)?.text.match(/\d{6}/);
+    const m = [...this.sent]
+      .reverse()
+      .find((s) => s.phone === phone)
+      ?.text.match(/\d{6}/);
     if (!m) throw new Error("no code sent");
     return m[0];
   }
@@ -55,7 +52,14 @@ const build = async (
     { trustProxy: extra.trustProxy ?? false },
     authOptions(
       { nodeEnv: "test", allowedOrigins: [ORIGIN] },
-      { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 3), now: extra.now, passwords: extra.passwords },
+      {
+        db,
+        redis,
+        authSecret: "s".repeat(40),
+        totpKey: Buffer.alloc(32, 3),
+        now: extra.now,
+        passwords: extra.passwords,
+      },
     ),
   );
 
@@ -92,7 +96,12 @@ type Res = { statusCode: number; headers: Record<string, unknown>; json: () => a
 const call = (
   method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
-  opts: { body?: unknown; cookie?: string; origin?: boolean; headers?: Record<string, string> } = {},
+  opts: {
+    body?: unknown;
+    cookie?: string;
+    origin?: boolean;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<Res> =>
   app.inject({
     method,
@@ -117,7 +126,9 @@ async function verifiedCheck(phone: string, purpose: "signUp" | "reset"): Promis
   const sent = await call("POST", "/v1/phone-checks", { body: { phone, purpose } });
   expect(sent.statusCode).toBe(202);
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
-  const ok = await call("POST", "/v1/phone-checks/verify", { body: { phone, purpose, code: sms.codeFor(phone) } });
+  const ok = await call("POST", "/v1/phone-checks/verify", {
+    body: { phone, purpose, code: sms.codeFor(phone) },
+  });
   expect(ok.statusCode).toBe(200);
   return ok.json().phone_check_id as string;
 }
@@ -146,7 +157,12 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     const check = await verifiedCheck(PHONE, "signUp");
     const res = await signUp(PHONE, check);
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ kind: "customer", role: null, phone_verified: true, phone: PHONE });
+    expect(res.json()).toMatchObject({
+      kind: "customer",
+      role: null,
+      phone_verified: true,
+      phone: PHONE,
+    });
     const cookie = [res.headers["set-cookie"]].flat().join(";");
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/Secure/i);
@@ -160,7 +176,8 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
   });
 
   it("the outbox keeps no code and no phone once the SMS is sent", async () => {
-    const rows = (await q("select payload, processed_at from core.outbox where topic = 'sms.code'")).rows;
+    const rows = (await q("select payload, processed_at from core.outbox where topic = 'sms.code'"))
+      .rows;
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(row.processed_at).not.toBeNull();
@@ -172,7 +189,9 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     const check = await verifiedCheck(PHONE, "signUp");
     const res = await signUp(PHONE, check);
     expect(res.statusCode).toBe(422);
-    expect(res.json().error.fields).toEqual([expect.objectContaining({ name: "phone", reason: "phoneTaken" })]);
+    expect(res.json().error.fields).toEqual([
+      expect.objectContaining({ name: "phone", reason: "phoneTaken" }),
+    ]);
     const again = await signUp("+21620111002", check);
     expect(again.statusCode).toBe(422);
   });
@@ -182,20 +201,32 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     const check = await verifiedCheck(phone, "signUp");
     const res = await signUp(phone, check, { password: "short" });
     expect(res.statusCode).toBe(422);
-    expect(res.json().error.fields[0]).toMatchObject({ name: "password", reason: "passwordTooShort" });
+    expect(res.json().error.fields[0]).toMatchObject({
+      name: "password",
+      reason: "passwordTooShort",
+    });
   });
 
   it("sign-in gives a fresh session id; wrong password and unknown identifier answer the same", async () => {
-    const ok = await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: PASSWORD } });
+    const ok = await call("POST", "/v1/sessions", {
+      body: { identifier: PHONE, password: PASSWORD },
+    });
     expect(ok.statusCode).toBe(201);
     expect(sessionOf(ok)).not.toBe(first);
-    const wrong = await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: "wrong password!" } });
-    const unknown = await call("POST", "/v1/sessions", { body: { identifier: "+21620999999", password: "wrong password!" } });
+    const wrong = await call("POST", "/v1/sessions", {
+      body: { identifier: PHONE, password: "wrong password!" },
+    });
+    const unknown = await call("POST", "/v1/sessions", {
+      body: { identifier: "+21620999999", password: "wrong password!" },
+    });
     expect(wrong.statusCode).toBe(401);
     expect(unknown.statusCode).toBe(401);
     const noTrace = (r: Res) => ({ ...r.json().error, trace_id: undefined });
     expect(noTrace(unknown)).toEqual(noTrace(wrong));
-    expect(wrong.json().error.fields[0]).toMatchObject({ name: "identifier", reason: "invalidCredentials" });
+    expect(wrong.json().error.fields[0]).toMatchObject({
+      name: "identifier",
+      reason: "invalidCredentials",
+    });
   });
 
   it("PATCH /me changes the name and the notifications; the phone is not writable", async () => {
@@ -204,17 +235,27 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
       body: { name: "Client Renommé", notifications: { sms: false, email: true, offers: false } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ name: "Client Renommé", phone: PHONE, notifications: { sms: false, email: true, offers: false } });
+    expect(res.json()).toMatchObject({
+      name: "Client Renommé",
+      phone: PHONE,
+      notifications: { sms: false, email: true, offers: false },
+    });
   });
 
   it("a write with the cookie and no Origin is refused (CSRF); a read is not", async () => {
-    const res = await call("PATCH", "/v1/me", { cookie: first, origin: false, body: { name: "X Y" } });
+    const res = await call("PATCH", "/v1/me", {
+      cookie: first,
+      origin: false,
+      body: { name: "X Y" },
+    });
     expect(res.statusCode).toBe(403);
     expect((await call("GET", "/v1/me", { cookie: first, origin: false })).statusCode).toBe(200);
   });
 
   it("logout kills the session at once and clears the cookie", async () => {
-    const own = sessionOf(await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: PASSWORD } }));
+    const own = sessionOf(
+      await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: PASSWORD } }),
+    );
     const out = await call("DELETE", "/v1/sessions", { cookie: own });
     expect(out.statusCode).toBe(204);
     expect((await call("GET", "/v1/me", { cookie: own })).statusCode).toBe(401);
@@ -224,11 +265,14 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
 describe("limits count unknown identifiers like known ones (T59)", () => {
   it("the 6th attempt on an identifier with no account is 429 with Retry-After, and is audited", async () => {
     const body = { identifier: "+21620888888", password: "wrong password!" };
-    for (let i = 0; i < 5; i += 1) expect((await call("POST", "/v1/sessions", { body })).statusCode).toBe(401);
+    for (let i = 0; i < 5; i += 1)
+      expect((await call("POST", "/v1/sessions", { body })).statusCode).toBe(401);
     const res = await call("POST", "/v1/sessions", { body });
     expect(res.statusCode).toBe(429);
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
-    const audit = (await q("select details, actor_id from gestion.audit_events where action = 'signin.limited'")).rows;
+    const audit = (
+      await q("select details, actor_id from gestion.audit_events where action = 'signin.limited'")
+    ).rows;
     expect(audit.length).toBeGreaterThan(0);
     expect(JSON.stringify(audit)).not.toContain("888888");
   });
@@ -241,7 +285,9 @@ describe("password reset (R102)", () => {
     const check = await verifiedCheck(PHONE, "signUp");
     const created = await signUp(PHONE, check);
     const old = sessionOf(created);
-    const other = sessionOf(await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: PASSWORD } }));
+    const other = sessionOf(
+      await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: PASSWORD } }),
+    );
 
     // A verified check for THIS phone, but for the purpose signUp: it must not reset the password.
     const wrongPurpose = await verifiedCheck(PHONE, "signUp");
@@ -257,10 +303,14 @@ describe("password reset (R102)", () => {
     expect(done.statusCode).toBe(204);
     expect((await call("GET", "/v1/me", { cookie: old })).statusCode).toBe(401);
     expect((await call("GET", "/v1/me", { cookie: other })).statusCode).toBe(401);
-    const fresh = await call("POST", "/v1/sessions", { body: { identifier: PHONE, password: "a brand new secret" } });
+    const fresh = await call("POST", "/v1/sessions", {
+      body: { identifier: PHONE, password: "a brand new secret" },
+    });
     expect(fresh.statusCode).toBe(201);
     expect(sessionOf(fresh)).not.toBe(old);
-    const audit = (await q("select entity_id, details from gestion.audit_events where action = 'password.reset'")).rows;
+    const audit = (
+      await q("select entity_id, details from gestion.audit_events where action = 'password.reset'")
+    ).rows;
     expect(audit).toHaveLength(1);
   });
 
@@ -281,11 +331,13 @@ describe("password reset (R102)", () => {
 
 describe("definers return no secret", () => {
   it("session_account and set_password expose no hash", async () => {
-    const cols = (await q("select * from core.session_account((select id from core.accounts limit 1))")).fields.map(
-      (f) => f.name,
-    );
+    const cols = (
+      await q("select * from core.session_account((select id from core.accounts limit 1))")
+    ).fields.map((f) => f.name);
     expect(cols.sort()).toEqual(["company_id", "role", "status", "valid_from"]);
-    const r = await q("select pg_get_function_result('core.set_password(text,text,timestamptz)'::regprocedure) as t");
+    const r = await q(
+      "select pg_get_function_result('core.set_password(text,text,timestamptz)'::regprocedure) as t",
+    );
     expect(r.rows[0].t).toBe("uuid");
   });
 });
@@ -300,8 +352,14 @@ describe("T55: two merchants in parallel through PgBouncer", () => {
     const a = await sessions.create(ids.userA, false, await validFromOf(ids.userA));
     const b = await sessions.create(ids.userB, false, await validFromOf(ids.userB));
     const get = (cookie: string) =>
-      bouncerApp.inject({ method: "GET", url: "/v1/me", headers: { cookie: `session=${cookie}` } }) as unknown as Promise<Res>;
-    const results = await Promise.all(Array.from({ length: 40 }, (_, i) => (i % 2 === 0 ? get(a) : get(b))));
+      bouncerApp.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { cookie: `session=${cookie}` },
+      }) as unknown as Promise<Res>;
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => (i % 2 === 0 ? get(a) : get(b))),
+    );
     results.forEach((res, i) => {
       expect(res.statusCode).toBe(200);
       expect(res.json().account_id).toBe(i % 2 === 0 ? ids.companyA : ids.companyB);
@@ -314,7 +372,9 @@ describe("no actor, no leak", () => {
   it("an unsigned write to an own-only route is 401, and a no-actor audit insert works", async () => {
     expect((await call("GET", "/v1/me")).statusCode).toBe(401);
     await appDb.withNoActor((tx) =>
-      tx.execute(sql`insert into gestion.audit_events (actor_id, actor_role, action, entity) values (null, null, 'test.noactor', 'account')`),
+      tx.execute(
+        sql`insert into gestion.audit_events (actor_id, actor_role, action, entity) values (null, null, 'test.noactor', 'account')`,
+      ),
     );
   });
 });
@@ -333,16 +393,25 @@ const rawInject = (
     url,
     remoteAddress: ip,
     payload: opts.body as object | undefined,
-    headers: { ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}), ...opts.headers },
+    headers: {
+      ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}),
+      ...opts.headers,
+    },
   }) as unknown as Promise<Res>;
 
 const validFromOf = async (id: string) =>
-  (await q("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [id])).rows[0].v as string;
+  (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
 
 async function newCustomer(phone: string): Promise<{ id: string; cookie: string }> {
   const res = await signUp(phone, await verifiedCheck(phone, "signUp"));
   expect(res.statusCode).toBe(201);
-  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0].id as string;
+  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0]
+    .id as string;
   return { id, cookie: sessionOf(res) };
 }
 
@@ -353,7 +422,11 @@ describe("a reset kills every older session (Blocking 1)", () => {
     const { id, cookie } = await newCustomer(phone);
     await redis.del(`sess-by:${id}`);
     const done = await call("POST", "/v1/password-resets", {
-      body: { phone, phone_check_id: await verifiedCheck(phone, "reset"), new_password: "a brand new secret" },
+      body: {
+        phone,
+        phone_check_id: await verifiedCheck(phone, "reset"),
+        new_password: "a brand new secret",
+      },
     });
     expect(done.statusCode).toBe(204);
     expect((await call("GET", "/v1/me", { cookie })).statusCode).toBe(401);
@@ -384,7 +457,11 @@ describe("a reset kills every older session (Blocking 1)", () => {
       });
       await inVerify;
       const reset = await call("POST", "/v1/password-resets", {
-        body: { phone, phone_check_id: await verifiedCheck(phone, "reset"), new_password: "a brand new secret" },
+        body: {
+          phone,
+          phone_check_id: await verifiedCheck(phone, "reset"),
+          new_password: "a brand new secret",
+        },
       });
       expect(reset.statusCode).toBe(204);
       release();
@@ -432,7 +509,11 @@ describe("session lifetime: sliding, cap, no resurrection", () => {
         return typeof v === "function" ? v.bind(target) : v;
       },
     });
-    const id = await new SessionStore(redis, () => t).create("00000000-0000-4000-8000-0000000000bb", false, "0");
+    const id = await new SessionStore(redis, () => t).create(
+      "00000000-0000-4000-8000-0000000000bb",
+      false,
+      "0",
+    );
     t += 2 * 3_600_000;
     expect(await new SessionStore(racing, () => t).get(id)).toBeNull();
     expect(await new SessionStore(redis, () => t).get(id)).toBeNull();
@@ -447,7 +528,8 @@ describe("proxy hops (Blocking 2)", () => {
     });
 
   it("trust proxy 0: X-Forwarded-For is ignored, one counter for the socket address", async () => {
-    for (let i = 1; i <= 10; i += 1) expect((await send(app, "10.2.0.1", i, `9.9.${i}.1`)).statusCode).toBe(202);
+    for (let i = 1; i <= 10; i += 1)
+      expect((await send(app, "10.2.0.1", i, `9.9.${i}.1`)).statusCode).toBe(202);
     expect((await send(app, "10.2.0.1", 11, "9.9.99.1")).statusCode).toBe(429);
   });
 
@@ -455,7 +537,9 @@ describe("proxy hops (Blocking 2)", () => {
     const one = await build(appDb, { trustProxy: 1 });
     try {
       for (let i = 1; i <= 10; i += 1) {
-        expect((await send(one, "10.2.0.2", 100 + i, `${i}.${i}.${i}.${i}, 2.2.2.2`)).statusCode).toBe(202);
+        expect(
+          (await send(one, "10.2.0.2", 100 + i, `${i}.${i}.${i}.${i}, 2.2.2.2`)).statusCode,
+        ).toBe(202);
       }
       expect((await send(one, "10.2.0.2", 111, "7.7.7.7, 2.2.2.2")).statusCode).toBe(429);
       expect((await send(one, "10.2.0.2", 112, "7.7.7.7, 3.3.3.3")).statusCode).toBe(202);
@@ -493,9 +577,14 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
     const phone = "+21620336001";
     const { id } = await newCustomer(phone);
     await q("update core.accounts set role = 'operations' where id = $1", [id]);
-    const res = await call("POST", "/v1/sessions", { body: { identifier: phone, password: PASSWORD } });
+    const res = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: PASSWORD },
+    });
     expect(res.statusCode).toBe(401);
-    expect(res.json().error.fields[0]).toMatchObject({ name: "identifier", reason: "invalidCredentials" });
+    expect(res.json().error.fields[0]).toMatchObject({
+      name: "identifier",
+      reason: "invalidCredentials",
+    });
   });
 
   it("a customer session on an account that became staff is refused", async () => {
@@ -520,7 +609,9 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
     const last = async (identifier: string) => {
       let res!: Res;
       for (let i = 0; i < 6; i += 1) {
-        res = await call("POST", "/v1/sessions", { body: { identifier, password: "wrong password!" } });
+        res = await call("POST", "/v1/sessions", {
+          body: { identifier, password: "wrong password!" },
+        });
       }
       return res;
     };
@@ -536,7 +627,13 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
     currentIp = "10.4.0.5";
     const body = { identifier: "+21620336555", password: "wrong password!" };
     const count = async () =>
-      Number((await q("select count(*)::int as n from gestion.audit_events where action = 'signin.limited'")).rows[0].n);
+      Number(
+        (
+          await q(
+            "select count(*)::int as n from gestion.audit_events where action = 'signin.limited'",
+          )
+        ).rows[0].n,
+      );
     const before = await count();
     for (let i = 0; i < 15; i += 1) await call("POST", "/v1/sessions", { body });
     expect((await count()) - before).toBe(1);
@@ -547,11 +644,19 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
     const phone = "+21620336006";
     const { id } = await newCustomer(phone);
     const { hash } = await import("@node-rs/argon2");
-    const weak = await hash(PASSWORD, { algorithm: 2, memoryCost: 8192, timeCost: 1, parallelism: 1 });
+    const weak = await hash(PASSWORD, {
+      algorithm: 2,
+      memoryCost: 8192,
+      timeCost: 1,
+      parallelism: 1,
+    });
     await q("update core.accounts set password_hash = $1 where id = $2", [weak, id]);
-    const res = await call("POST", "/v1/sessions", { body: { identifier: phone, password: PASSWORD } });
+    const res = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: PASSWORD },
+    });
     expect(res.statusCode).toBe(201);
-    const now = (await q("select password_hash from core.accounts where id = $1", [id])).rows[0].password_hash as string;
+    const now = (await q("select password_hash from core.accounts where id = $1", [id])).rows[0]
+      .password_hash as string;
     expect(now).not.toBe(weak);
     expect(now).toMatch(/m=19456,t=2,p=1/);
   });
@@ -560,17 +665,24 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
 describe("the outbox payload is scrubbed (RV-21)", () => {
   it("the worker cannot set processed_at and keep the payload", async () => {
     currentIp = "10.5.0.1";
-    const sent = await call("POST", "/v1/phone-checks", { body: { phone: "+21620337001", purpose: "signUp" } });
+    const sent = await call("POST", "/v1/phone-checks", {
+      body: { phone: "+21620337001", purpose: "signUp" },
+    });
     expect(sent.statusCode).toBe(202);
     const row = (
-      await q("select id from core.outbox where topic = 'sms.code' and processed_at is null order by created_at desc limit 1")
+      await q(
+        "select id from core.outbox where topic = 'sms.code' and processed_at is null order by created_at desc limit 1",
+      )
     ).rows[0];
     expect(row).toBeDefined();
     await expect(
-      workerDb.withWorker((tx) => tx.execute(sql`update core.outbox set processed_at = now() where id = ${row.id}::uuid`)),
+      workerDb.withWorker((tx) =>
+        tx.execute(sql`update core.outbox set processed_at = now() where id = ${row.id}::uuid`),
+      ),
     ).rejects.toThrow();
     await runSmsOutbox(workerDb, sms);
-    const done = (await q("select payload, processed_at from core.outbox where id = $1", [row.id])).rows[0];
+    const done = (await q("select payload, processed_at from core.outbox where id = $1", [row.id]))
+      .rows[0];
     expect(done.processed_at).not.toBeNull();
     expect(done.payload).toEqual({});
   });
@@ -582,7 +694,11 @@ const drain = async (sender: SmsSender = sms) => {
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sender);
 };
 const pendingSms = async () =>
-  (await q("select payload, attempts, processed_at from core.outbox where topic = 'sms.code' order by created_at")).rows;
+  (
+    await q(
+      "select payload, attempts, processed_at from core.outbox where topic = 'sms.code' order by created_at",
+    )
+  ).rows;
 
 describe("Q1: no SMS to an unknown phone (Helmi, comment 6896735959)", () => {
   it("a known and an unknown phone get the same answer and limits; only the known one reaches the sender", async () => {
@@ -594,7 +710,8 @@ describe("Q1: no SMS to an unknown phone (Helmi, comment 6896735959)", () => {
     await q("delete from core.outbox where topic = 'sms.code'");
     sms.sent.length = 0;
 
-    const ask = (phone: string) => call("POST", "/v1/phone-checks", { body: { phone, purpose: "reset" } });
+    const ask = (phone: string) =>
+      call("POST", "/v1/phone-checks", { body: { phone, purpose: "reset" } });
     const [a, b] = [await ask(known), await ask(unknown)];
     expect(a.statusCode).toBe(202);
     expect(b.statusCode).toBe(a.statusCode);
@@ -618,7 +735,9 @@ describe("Q1: no SMS to an unknown phone (Helmi, comment 6896735959)", () => {
     await drain();
     expect(sms.sent.map((s) => s.phone)).toEqual([known]);
     const after = await pendingSms();
-    expect(after.every((r) => r.processed_at !== null && JSON.stringify(r.payload) === "{}")).toBe(true);
+    expect(after.every((r) => r.processed_at !== null && JSON.stringify(r.payload) === "{}")).toBe(
+      true,
+    );
   });
 
   it("a sign-up code still goes to a phone with no account", async () => {
@@ -671,9 +790,14 @@ describe("the session keeps the cut-off read with the hash (no clock)", () => {
     currentIp = "10.6.0.5";
     const phone = "+21620338005";
     const { id } = await newCustomer(phone);
-    await q("update core.accounts set sessions_valid_from = '2030-01-01T00:00:00Z' where id = $1", [id]);
+    await q("update core.accounts set sessions_valid_from = '2030-01-01T00:00:00Z' where id = $1", [
+      id,
+    ]);
     const before = await validFromOf(id);
-    await q("select core.set_password($1, $2, '2020-01-01T00:00:00Z')", [phone, "$argon2id$placeholder"]);
+    await q("select core.set_password($1, $2, '2020-01-01T00:00:00Z')", [
+      phone,
+      "$argon2id$placeholder",
+    ]);
     expect(await validFromOf(id)).not.toBe(before);
   });
 });
@@ -683,7 +807,10 @@ describe("minor: sign-in and sign-up", () => {
     currentIp = "10.6.0.6";
     const phone = "+21620338006";
     const { cookie: old } = await newCustomer(phone);
-    const res = await call("POST", "/v1/sessions", { body: { identifier: phone, password: PASSWORD }, cookie: old });
+    const res = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: PASSWORD },
+      cookie: old,
+    });
     expect(res.statusCode).toBe(201);
     expect((await call("GET", "/v1/me", { cookie: old })).statusCode).toBe(401);
     expect((await call("GET", "/v1/me", { cookie: sessionOf(res) })).statusCode).toBe(200);
@@ -710,13 +837,16 @@ describe("GH-9 R102: a wrong code puts attempts_left in fields[].details", () =>
     for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
     const real = sms.codeFor(phone);
     const wrong = real === "000000" ? "111111" : "000000";
-    const verify = () => call("POST", "/v1/phone-checks/verify", { body: { phone, purpose: "signUp", code: wrong } });
+    const verify = () =>
+      call("POST", "/v1/phone-checks/verify", { body: { phone, purpose: "signUp", code: wrong } });
 
     const first = await verify();
     expect(first.statusCode).toBe(422);
     const body = first.json();
     expect(body.error.code).toBe("RULE_REFUSED");
-    expect(body.error.fields).toEqual([{ name: "code", reason: "wrong", details: { attempts_left: 4 } }]);
+    expect(body.error.fields).toEqual([
+      { name: "code", reason: "wrong", details: { attempts_left: 4 } },
+    ]);
     expect("details" in body.error).toBe(false); // the contract has no top-level details (ErrorInfo)
 
     const second = await verify();
@@ -736,11 +866,15 @@ describe("GH-9 R102: reset checks the password length before it spends the proof
 
     const short = await reset("123456789");
     expect(short.statusCode).toBe(422);
-    expect(short.json().error.fields).toEqual([{ name: "new_password", reason: "passwordTooShort" }]);
+    expect(short.json().error.fields).toEqual([
+      { name: "new_password", reason: "passwordTooShort" },
+    ]);
 
     const done = await reset("a brand new secret");
     expect(done.statusCode).toBe(204);
-    const signedIn = await call("POST", "/v1/sessions", { body: { identifier: phone, password: "a brand new secret" } });
+    const signedIn = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: "a brand new secret" },
+    });
     expect(signedIn.statusCode).toBe(201);
 
     const again = await reset("another new secret");

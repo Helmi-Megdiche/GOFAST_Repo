@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
 // `requireBackends`, never a SyntaxError. It kills the process after that output (the watcher never ends by itself).
 // It writes apps/api/dist, the same folder `pnpm build` writes.
 const API = join(dirname(fileURLToPath(import.meta.url)), "..");
-const dev = (JSON.parse(readFileSync(join(API, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts.dev!;
+const dev = (
+  JSON.parse(readFileSync(join(API, "package.json"), "utf8")) as { scripts: Record<string, string> }
+).scripts.dev!;
 
 function stop(pid: number | undefined): void {
   if (pid === undefined) return;
@@ -26,9 +28,17 @@ function stop(pid: number | undefined): void {
 
 describe("GH-123 the dev script", () => {
   it("gets past module loading and fails only on the missing environment", async () => {
-    const env: Record<string, string | undefined> = { ...process.env, PATH: `${join(API, "node_modules", ".bin")}${delimiter}${process.env.PATH ?? ""}` };
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      PATH: `${join(API, "node_modules", ".bin")}${delimiter}${process.env.PATH ?? ""}`,
+    };
     for (const name of ["DATABASE_URL", "REDIS_URL", "AUTH_SECRET"]) delete env[name];
-    const child = spawn(dev, { cwd: API, env, shell: true, detached: process.platform !== "win32" });
+    const child = spawn(dev, {
+      cwd: API,
+      env,
+      shell: true,
+      detached: process.platform !== "win32",
+    });
     let output = "";
     const seen = new Promise<void>((resolve) => {
       const onData = (chunk: Buffer) => {

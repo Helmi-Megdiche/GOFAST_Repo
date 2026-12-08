@@ -124,7 +124,9 @@ export const accounts = core.table("accounts", {
   fullName: text("full_name"),
   phoneE164: text("phone_e164").unique(),
   phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
-  sessionsValidFrom: timestamp("sessions_valid_from", { withTimezone: true }).notNull().default(sql`'epoch'`),
+  sessionsValidFrom: timestamp("sessions_valid_from", { withTimezone: true })
+    .notNull()
+    .default(sql`'epoch'`),
   email: text("email"),
   googleSub: text("google_sub").unique(),
   passwordHash: text("password_hash"),
@@ -351,7 +353,10 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
   ...hashes: K[]
 ): Omit<T, K> {
   const drop = new Set<PropertyKey>(hashes);
-  return Object.fromEntries(Object.entries(columns).filter(([key]) => !drop.has(key))) as Omit<T, K>;
+  return Object.fromEntries(Object.entries(columns).filter(([key]) => !drop.has(key))) as Omit<
+    T,
+    K
+  >;
 }
 export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
 export const deliveryCodeColumns = withoutHashes(getTableColumns(deliveryCodes), "codeHash");

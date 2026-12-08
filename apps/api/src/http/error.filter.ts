@@ -34,9 +34,14 @@ function clientStatus(error: unknown): number | undefined {
 export function describe(error: unknown): string {
   const parts = [error instanceof Error ? error.constructor.name : typeof error];
   for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 4; depth++) {
-    const { code, constraint, cause } = e as { code?: unknown; constraint?: unknown; cause?: unknown };
+    const { code, constraint, cause } = e as {
+      code?: unknown;
+      constraint?: unknown;
+      cause?: unknown;
+    };
     if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) parts.push(`pg=${code}`);
-    if (typeof constraint === "string" && /^[\w.]{1,80}$/.test(constraint)) parts.push(`constraint=${constraint}`);
+    if (typeof constraint === "string" && /^[\w.]{1,80}$/.test(constraint))
+      parts.push(`constraint=${constraint}`);
     e = cause;
   }
   return parts.join(" ");

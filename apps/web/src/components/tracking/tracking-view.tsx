@@ -54,9 +54,11 @@ export function TrackingView({ code }: { code: string }) {
   const router = useRouter();
   const inputId = useId();
   const current = normalizeTrackingCode(code);
-  const [stored, setStored] = useState<{ code: string; attempt: number; result: TrackingResult } | null>(
-    null,
-  );
+  const [stored, setStored] = useState<{
+    code: string;
+    attempt: number;
+    result: TrackingResult;
+  } | null>(null);
   // "Try again" on the same number: the URL does not change, so a counter re-runs the lookup (S5).
   const [attempt, setAttempt] = useState(0);
 

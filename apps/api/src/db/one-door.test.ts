@@ -16,10 +16,22 @@ const stripComments = (text: string) =>
 
 // What makes a pooled connection unsafe behind PgBouncer (transaction mode), or lets code skip the door.
 const FORBIDDEN: Array<[string, RegExp]> = [
-  ["set_config(..., false) keeps the value for the whole session", /set_config\s*\([^)]*,\s*false\s*\)/i],
-  ["a bare SET outlives the transaction (use set_config(..., true))", /(^|[;'"`\s])set\s+(session\s+\w+|\w+\.\w+\s*(=|to\b)|(statement_timeout|lock_timeout|role|time\s*zone)\b)/im],
-  ["advisory locks (session level) break under PgBouncer; use pg_advisory_xact_lock", /pg_advisory_lock\b|pg_try_advisory_lock\b/i],
-  ["named prepared statements break under PgBouncer", /\bprepare\s+\w+\s+(as|\()|query\s*\(\s*\{[^}]*\bname\s*:/i],
+  [
+    "set_config(..., false) keeps the value for the whole session",
+    /set_config\s*\([^)]*,\s*false\s*\)/i,
+  ],
+  [
+    "a bare SET outlives the transaction (use set_config(..., true))",
+    /(^|[;'"`\s])set\s+(session\s+\w+|\w+\.\w+\s*(=|to\b)|(statement_timeout|lock_timeout|role|time\s*zone)\b)/im,
+  ],
+  [
+    "advisory locks (session level) break under PgBouncer; use pg_advisory_xact_lock",
+    /pg_advisory_lock\b|pg_try_advisory_lock\b/i,
+  ],
+  [
+    "named prepared statements break under PgBouncer",
+    /\bprepare\s+\w+\s+(as|\()|query\s*\(\s*\{[^}]*\bname\s*:/i,
+  ],
 ];
 
 describe("one door to the database (T55 support)", () => {

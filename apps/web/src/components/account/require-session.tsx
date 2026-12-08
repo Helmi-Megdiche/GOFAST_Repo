@@ -47,8 +47,12 @@ export function RequireSession({
   const target = decision?.action === "redirect" ? decision.to : null;
 
   useEffect(() => {
-    if (action === "signIn") router.replace({ pathname: "/connexion", query: { next: pathname } });
-    else if (target) router.replace(target);
+    // This redirect beats the loader's own on a 401, so it keeps the query too. Read from the
+    // window: useSearchParams would need a Suspense boundary on every guarded page.
+    if (action === "signIn") {
+      const next = pathname + window.location.search;
+      router.replace({ pathname: "/connexion", query: { next } });
+    } else if (target) router.replace(target);
   }, [action, target, pathname, router]);
 
   if (decision?.action === "allow") return <>{children}</>;

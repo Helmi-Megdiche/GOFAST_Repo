@@ -14,17 +14,35 @@ const port = (over: Partial<Record<keyof MePort, unknown>> = {}) => {
   const p = {
     readAccount: vi.fn(async () => ({ status: "active" })),
     listAddresses: vi.fn(async () => []),
-    createAddress: vi.fn(async (_a: Actor, v: { label: string; text: string; landmark: string }) => ({ id: ID, ...v })),
-    updateAddress: vi.fn(async (_a: Actor, id: string, v: { label: string; text: string; landmark: string }) => ({ id, ...v })),
+    createAddress: vi.fn(
+      async (_a: Actor, v: { label: string; text: string; landmark: string }) => ({ id: ID, ...v }),
+    ),
+    updateAddress: vi.fn(
+      async (_a: Actor, id: string, v: { label: string; text: string; landmark: string }) => ({
+        id,
+        ...v,
+      }),
+    ),
     archiveAddress: vi.fn(async () => true),
     listRecipients: vi.fn(async () => []),
-    createRecipient: vi.fn(async (_a: Actor, v: Record<string, string>) => ({ id: ID, address: v.address, ...v })),
-    updateRecipient: vi.fn(async (_a: Actor, id: string, v: Record<string, string>) => ({ id, address: v.address, ...v })),
+    createRecipient: vi.fn(async (_a: Actor, v: Record<string, string>) => ({
+      id: ID,
+      address: v.address,
+      ...v,
+    })),
+    updateRecipient: vi.fn(async (_a: Actor, id: string, v: Record<string, string>) => ({
+      id,
+      address: v.address,
+      ...v,
+    })),
     archiveRecipient: vi.fn(async () => true),
     closeAccount: vi.fn(async () => "closed"),
     ...over,
   };
-  return { p: p as unknown as Record<keyof MePort, ReturnType<typeof vi.fn>>, service: new MeService({ port: p as unknown as MePort, now: () => AT }) };
+  return {
+    p: p as unknown as Record<keyof MePort, ReturnType<typeof vi.fn>>,
+    service: new MeService({ port: p as unknown as MePort, now: () => AT }),
+  };
 };
 const fieldsOf = async (promise: Promise<unknown>) => {
   const e = (await promise.catch((x) => x)) as ApiError;
@@ -35,8 +53,13 @@ const fieldsOf = async (promise: Promise<unknown>) => {
 describe("GH-122 RV-22: addresses are checked before the database", () => {
   it("a blank label or text (spaces only) is 400 VALIDATION_FAILED with the field, and nothing is written", async () => {
     const { p, service } = port();
-    expect(await fieldsOf(service.createAddress(actor, { label: "   ", text: "Rue A" }))).toEqual(["VALIDATION_FAILED", [{ name: "label", reason: "minLength" }]]);
-    expect(await fieldsOf(service.createAddress(actor, { label: "Maison", text: "\t \n" }))).toEqual(["VALIDATION_FAILED", [{ name: "text", reason: "minLength" }]]);
+    expect(await fieldsOf(service.createAddress(actor, { label: "   ", text: "Rue A" }))).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "label", reason: "minLength" }],
+    ]);
+    expect(
+      await fieldsOf(service.createAddress(actor, { label: "Maison", text: "\t \n" })),
+    ).toEqual(["VALIDATION_FAILED", [{ name: "text", reason: "minLength" }]]);
     expect(await fieldsOf(service.updateAddress(actor, ID, { label: " ", text: " " }))).toEqual([
       "VALIDATION_FAILED",
       [
@@ -51,8 +74,16 @@ describe("GH-122 RV-22: addresses are checked before the database", () => {
 
   it("stores the trimmed text, and an omitted landmark as an empty string", async () => {
     const { p, service } = port();
-    await service.createAddress(actor, { label: " Maison ", text: " 12 Rue A ", landmark: undefined });
-    expect(p.createAddress).toHaveBeenCalledWith(actor, { label: "Maison", text: "12 Rue A", landmark: "" }, AT);
+    await service.createAddress(actor, {
+      label: " Maison ",
+      text: " 12 Rue A ",
+      landmark: undefined,
+    });
+    expect(p.createAddress).toHaveBeenCalledWith(
+      actor,
+      { label: "Maison", text: "12 Rue A", landmark: "" },
+      AT,
+    );
   });
 });
 
@@ -60,16 +91,25 @@ describe("GH-122 RV-22: a NUL character is refused before the database (22021 wo
   const NUL = "a\u0000b";
   it("names each text field of an address or a recipient that holds one, with the reason `invalid`, and nothing is written", async () => {
     const { p, service } = port();
-    expect(await fieldsOf(service.createAddress(actor, { label: NUL, text: "Rue A", landmark: NUL }))).toEqual([
+    expect(
+      await fieldsOf(service.createAddress(actor, { label: NUL, text: "Rue A", landmark: NUL })),
+    ).toEqual([
       "VALIDATION_FAILED",
       [
         { name: "label", reason: "invalid" },
         { name: "landmark", reason: "invalid" },
       ],
     ]);
-    expect(await fieldsOf(service.updateAddress(actor, ID, { label: "L", text: NUL }))).toEqual(["VALIDATION_FAILED", [{ name: "text", reason: "invalid" }]]);
+    expect(await fieldsOf(service.updateAddress(actor, ID, { label: "L", text: NUL }))).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "text", reason: "invalid" }],
+    ]);
     const r = { name: "N", phone: "+21620000001", address: "A", landmark: "" };
-    expect(await fieldsOf(service.createRecipient(actor, { ...r, name: NUL, address: NUL, landmark: NUL }))).toEqual([
+    expect(
+      await fieldsOf(
+        service.createRecipient(actor, { ...r, name: NUL, address: NUL, landmark: NUL }),
+      ),
+    ).toEqual([
       "VALIDATION_FAILED",
       [
         { name: "name", reason: "invalid" },
@@ -77,19 +117,51 @@ describe("GH-122 RV-22: a NUL character is refused before the database (22021 wo
         { name: "landmark", reason: "invalid" },
       ],
     ]);
-    expect(await fieldsOf(service.updateRecipient(actor, ID, { ...r, landmark: NUL }))).toEqual(["VALIDATION_FAILED", [{ name: "landmark", reason: "invalid" }]]);
-    for (const m of ["createAddress", "updateAddress", "createRecipient", "updateRecipient", "readAccount"] as const) expect(p[m]).not.toHaveBeenCalled();
+    expect(await fieldsOf(service.updateRecipient(actor, ID, { ...r, landmark: NUL }))).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "landmark", reason: "invalid" }],
+    ]);
+    for (const m of [
+      "createAddress",
+      "updateAddress",
+      "createRecipient",
+      "updateRecipient",
+      "readAccount",
+    ] as const)
+      expect(p[m]).not.toHaveBeenCalled();
   });
 });
 
 describe("GH-122 RV-22: recipients are checked before the database", () => {
-  const input = { name: "Destinataire", phone: "+21620000001", address: "Rue B", landmark: "", locale: "ar" as const };
+  const input = {
+    name: "Destinataire",
+    phone: "+21620000001",
+    address: "Rue B",
+    landmark: "",
+    locale: "ar" as const,
+  };
   it("a blank name or address is 400; a phone that is not +216 and 8 digits is 400 (the database CHECK is never reached)", async () => {
     const { p, service } = port();
-    expect(await fieldsOf(service.createRecipient(actor, { ...input, name: "  " }))).toEqual(["VALIDATION_FAILED", [{ name: "name", reason: "minLength" }]]);
-    expect(await fieldsOf(service.createRecipient(actor, { ...input, address: " " }))).toEqual(["VALIDATION_FAILED", [{ name: "address", reason: "minLength" }]]);
-    for (const phone of ["+2162000000", "+216200000011", "20000001", "+21620 000001", "+216abcdefgh", "+21620000001\n"]) {
-      expect(await fieldsOf(service.createRecipient(actor, { ...input, phone })), phone).toEqual(["VALIDATION_FAILED", [{ name: "phone", reason: "pattern" }]]);
+    expect(await fieldsOf(service.createRecipient(actor, { ...input, name: "  " }))).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "name", reason: "minLength" }],
+    ]);
+    expect(await fieldsOf(service.createRecipient(actor, { ...input, address: " " }))).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "address", reason: "minLength" }],
+    ]);
+    for (const phone of [
+      "+2162000000",
+      "+216200000011",
+      "20000001",
+      "+21620 000001",
+      "+216abcdefgh",
+      "+21620000001\n",
+    ]) {
+      expect(await fieldsOf(service.createRecipient(actor, { ...input, phone })), phone).toEqual([
+        "VALIDATION_FAILED",
+        [{ name: "phone", reason: "pattern" }],
+      ]);
     }
     expect(p.createRecipient).not.toHaveBeenCalled();
   });
@@ -99,9 +171,17 @@ describe("GH-122 RV-22: recipients are checked before the database", () => {
     const noLocale: Omit<typeof input, "locale"> & { locale?: "fr" | "ar" | "en" } = { ...input };
     delete noLocale.locale;
     await service.createRecipient(actor, noLocale);
-    expect(p.createRecipient).toHaveBeenCalledWith(actor, expect.objectContaining({ locale: "fr" }), AT);
+    expect(p.createRecipient).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({ locale: "fr" }),
+      AT,
+    );
     await service.updateRecipient(actor, ID, noLocale);
-    expect(p.updateRecipient).toHaveBeenCalledWith(actor, ID, expect.objectContaining({ locale: null }));
+    expect(p.updateRecipient).toHaveBeenCalledWith(
+      actor,
+      ID,
+      expect.objectContaining({ locale: null }),
+    );
   });
 });
 
@@ -113,12 +193,32 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
         ["createAddress", () => service.createAddress(actor, { label: "a", text: "b" })],
         ["updateAddress", () => service.updateAddress(actor, ID, { label: "a", text: "b" })],
         ["deleteAddress", () => service.deleteAddress(actor, ID)],
-        ["createRecipient", () => service.createRecipient(actor, { name: "n", phone: "+21620000001", address: "a" })],
-        ["updateRecipient", () => service.updateRecipient(actor, ID, { name: "n", phone: "+21620000001", address: "a" })],
+        [
+          "createRecipient",
+          () => service.createRecipient(actor, { name: "n", phone: "+21620000001", address: "a" }),
+        ],
+        [
+          "updateRecipient",
+          () =>
+            service.updateRecipient(actor, ID, { name: "n", phone: "+21620000001", address: "a" }),
+        ],
         ["deleteRecipient", () => service.deleteRecipient(actor, ID)],
       ];
-      for (const [name, run] of writes) expect([status, name, await fieldsOf(run())]).toEqual([status, name, ["ACCESS_DENIED", []]]);
-      for (const m of ["createAddress", "updateAddress", "archiveAddress", "createRecipient", "updateRecipient", "archiveRecipient"] as const) expect(p[m]).not.toHaveBeenCalled();
+      for (const [name, run] of writes)
+        expect([status, name, await fieldsOf(run())]).toEqual([
+          status,
+          name,
+          ["ACCESS_DENIED", []],
+        ]);
+      for (const m of [
+        "createAddress",
+        "updateAddress",
+        "archiveAddress",
+        "createRecipient",
+        "updateRecipient",
+        "archiveRecipient",
+      ] as const)
+        expect(p[m]).not.toHaveBeenCalled();
     }
     const { service } = port({ readAccount: vi.fn(async () => null) });
     expect(await fieldsOf(service.deleteAddress(actor, ID))).toEqual(["ACCESS_DENIED", []]);
@@ -139,9 +239,19 @@ describe("GH-122 Q1: DELETE", () => {
   });
 
   it("PATCH of a row that is not the caller's, or is archived, is 404", async () => {
-    const { service } = port({ updateAddress: vi.fn(async () => null), updateRecipient: vi.fn(async () => null) });
-    expect(await fieldsOf(service.updateAddress(actor, ID, { label: "a", text: "b" }))).toEqual(["NOT_FOUND", []]);
-    expect(await fieldsOf(service.updateRecipient(actor, ID, { name: "n", phone: "+21620000001", address: "a" }))).toEqual(["NOT_FOUND", []]);
+    const { service } = port({
+      updateAddress: vi.fn(async () => null),
+      updateRecipient: vi.fn(async () => null),
+    });
+    expect(await fieldsOf(service.updateAddress(actor, ID, { label: "a", text: "b" }))).toEqual([
+      "NOT_FOUND",
+      [],
+    ]);
+    expect(
+      await fieldsOf(
+        service.updateRecipient(actor, ID, { name: "n", phone: "+21620000001", address: "a" }),
+      ),
+    ).toEqual(["NOT_FOUND", []]);
   });
 });
 

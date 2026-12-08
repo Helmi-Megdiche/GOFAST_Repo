@@ -18,7 +18,9 @@ export async function createApp(
       // A hop count, never `true`: with `true` the left-most X-Forwarded-For entry (the client's own
       // header) becomes req.ip and every IP limit can be dodged by changing it.
       // proxy-addr counts the socket address as hop 0: trust the first `n` addresses.
-      trustProxy: config.trustProxy ? (_address: string, hop: number) => hop < Number(config.trustProxy) : false,
+      trustProxy: config.trustProxy
+        ? (_address: string, hop: number) => hop < Number(config.trustProxy)
+        : false,
       genReqId: () => randomUUID(),
       bodyLimit: 1_048_576,
       // The router refuses a path parameter over 100 characters (414) or a malformed URL before any guard
@@ -28,7 +30,12 @@ export async function createApp(
           error: {
             code: "VALIDATION_FAILED",
             message: errorMessage("VALIDATION_FAILED", req.headers["accept-language"]),
-            fields: [{ name: "path", reason: error.code === "FST_ERR_MAX_PARAM_LENGTH" ? "tooLong" : "invalid" }],
+            fields: [
+              {
+                name: "path",
+                reason: error.code === "FST_ERR_MAX_PARAM_LENGTH" ? "tooLong" : "invalid",
+              },
+            ],
             trace_id: String(req.id),
           },
         });

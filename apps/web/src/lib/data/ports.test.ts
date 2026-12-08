@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressBookPort, ordersPort, pricingPort, profilePort } from "./index";
+import { addressBookPort, homePort, ordersPort, pricingPort, profilePort } from "./index";
 import { createMockOrders, createMockPricing } from "./mock-adapters";
 import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
@@ -33,6 +33,14 @@ describe("adapter selection and the shared interface (#20)", () => {
   });
 });
 
+describe("homePort and the account flag (GH-149)", () => {
+  it("is the mock unless account is on the flag", () => {
+    expect(homePort("").kind).toBe("mock");
+    expect(homePort("auth,orders").kind).toBe("mock");
+    expect(homePort("auth,orders,account").kind).toBe("api");
+  });
+});
+
 describe("profilePort and the account flag (20-d)", () => {
   it("is the mock unless account is on the flag", () => {
     expect(profilePort("").kind).toBe("mock");
@@ -48,7 +56,6 @@ describe("profilePort and the account flag (20-d)", () => {
       api.closeAvailable,
       api.invoicesAvailable,
       api.claimsAvailable,
-      api.homeAvailable,
     ]) {
       expect(flag).toBe(false);
     }

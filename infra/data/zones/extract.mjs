@@ -38,7 +38,8 @@ async function fetchRetry(url, init, label) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(url, init);
     if (res.ok) return res;
-    if (![429, 502, 503, 504].includes(res.status) || attempt === 6) throw new Error(`${label}: ${res.status}`);
+    if (![429, 502, 503, 504].includes(res.status) || attempt === 6)
+      throw new Error(`${label}: ${res.status}`);
     await sleep(attempt * 8000);
   }
 }
@@ -76,14 +77,25 @@ async function boundaries(ids) {
 // Names: OSM gives "Délégation Ariana Ville", "Délégation de Sidi Thabet" and, here and there, invisible
 // direction marks. The zone name is the place: no "Délégation (de)" prefix, no hidden character. The Arabic
 // name is OSM `name:ar`; the English one is `name:en`, else the French name.
-const clean = (s) => s.replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim();
-const placeName = (s) => clean(s).replace(/^D[ée]l[ée]gation\s+(de\s+|d['’]\s*)?/i, "").trim();
+const clean = (s) =>
+  s
+    .replace(/\p{Cf}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const placeName = (s) =>
+  clean(s)
+    .replace(/^D[ée]l[ée]gation\s+(de\s+|d['’]\s*)?/i, "")
+    .trim();
 function namesOf(tags) {
   const fr = tags["name:fr"] ?? tags.name;
   if (!fr) return null;
   const name = placeName(fr);
   // Arabic: without the word "معتمدية" (délégation), like the French prefix.
-  const ar = tags["name:ar"] ? clean(tags["name:ar"]).replace(/^معتمدية\s+/, "").trim() : "";
+  const ar = tags["name:ar"]
+    ? clean(tags["name:ar"])
+        .replace(/^معتمدية\s+/, "")
+        .trim()
+    : "";
   const en = tags["name:en"] ? placeName(tags["name:en"]) : name;
   return { name, nameAr: ar, nameEn: en || name };
 }
@@ -115,60 +127,95 @@ if (FROM_GEOJSON || REFRESH_NAMES) {
     for (const f of features) {
       const tags = byId.get(f.properties.osm_relation);
       const n = tags && namesOf(tags);
-      if (!n) throw new Error(`Relation ${f.properties.osm_relation} (${f.properties.name}) has no name in OSM`);
-      if (!n.nameAr) throw new Error(`Relation ${f.properties.osm_relation} (${n.name}) has no name:ar`);
-      f.properties = { name: n.name, name_ar: n.nameAr, name_en: n.nameEn, governorate: f.properties.governorate, osm_relation: f.properties.osm_relation };
+      if (!n)
+        throw new Error(
+          `Relation ${f.properties.osm_relation} (${f.properties.name}) has no name in OSM`,
+        );
+      if (!n.nameAr)
+        throw new Error(`Relation ${f.properties.osm_relation} (${n.name}) has no name:ar`);
+      f.properties = {
+        name: n.name,
+        name_ar: n.nameAr,
+        name_en: n.nameEn,
+        governorate: f.properties.governorate,
+        osm_relation: f.properties.osm_relation,
+      };
     }
-    features.sort((a, b) => a.properties.governorate.localeCompare(b.properties.governorate) || a.properties.name.localeCompare(b.properties.name));
-    writeFileSync(GEOJSON, JSON.stringify({ type: "FeatureCollection", license: saved.license, osm_data_timestamp: osmTimestamp, features }) + "\n");
+    features.sort(
+      (a, b) =>
+        a.properties.governorate.localeCompare(b.properties.governorate) ||
+        a.properties.name.localeCompare(b.properties.name),
+    );
+    writeFileSync(
+      GEOJSON,
+      JSON.stringify({
+        type: "FeatureCollection",
+        license: saved.license,
+        osm_data_timestamp: osmTimestamp,
+        features,
+      }) + "\n",
+    );
   }
 } else {
   osmTimestamp = "";
-// 1. The relations of each governorate (cheap), checked before any boundary is downloaded.
-const listed = [];
-for (const [governorate, iso] of GOVERNORATES) {
-  const { timestamp, relations } = await overpass(iso);
-  osmTimestamp = osmTimestamp < timestamp ? timestamp : osmTimestamp;
-  for (const r of relations)
-    listed.push({ governorate, id: r.id, codegeo: r.tags["ref:tn:codegeo"] ?? "", ...(namesOf(r.tags) ?? { name: "", nameAr: "", nameEn: "" }) });
-  await sleep(5000);
-}
-const count = new Map();
-for (const r of listed) count.set(r.name, (count.get(r.name) ?? 0) + 1);
-const dup = listed.filter((r) => count.get(r.name) > 1);
-if (dup.length > 0) {
-  console.error("Duplicate délégation names (core.zones.name is unique):");
-  for (const r of dup.sort((x, y) => x.name.localeCompare(y.name)))
-    console.error(`  ${r.name} | ${r.governorate} | relation ${r.id} | codegeo ${r.codegeo}`);
-  throw new Error("Resolve the duplicates before loading");
-}
+  // 1. The relations of each governorate (cheap), checked before any boundary is downloaded.
+  const listed = [];
+  for (const [governorate, iso] of GOVERNORATES) {
+    const { timestamp, relations } = await overpass(iso);
+    osmTimestamp = osmTimestamp < timestamp ? timestamp : osmTimestamp;
+    for (const r of relations)
+      listed.push({
+        governorate,
+        id: r.id,
+        codegeo: r.tags["ref:tn:codegeo"] ?? "",
+        ...(namesOf(r.tags) ?? { name: "", nameAr: "", nameEn: "" }),
+      });
+    await sleep(5000);
+  }
+  const count = new Map();
+  for (const r of listed) count.set(r.name, (count.get(r.name) ?? 0) + 1);
+  const dup = listed.filter((r) => count.get(r.name) > 1);
+  if (dup.length > 0) {
+    console.error("Duplicate délégation names (core.zones.name is unique):");
+    for (const r of dup.sort((x, y) => x.name.localeCompare(y.name)))
+      console.error(`  ${r.name} | ${r.governorate} | relation ${r.id} | codegeo ${r.codegeo}`);
+    throw new Error("Resolve the duplicates before loading");
+  }
 
-// 2. The boundaries.
-features = [];
-const geometry = await boundaries(listed.map((r) => r.id));
-for (const r of listed) {
-  const g = geometry.get(r.id);
-  if (!r.name || !g) throw new Error(`Relation ${r.id} has no name or no boundary`);
-  if (g.type !== "Polygon" && g.type !== "MultiPolygon")
-    throw new Error(`Relation ${r.id} (${r.name}): ${g.type} is not a polygon`);
-  if (!r.nameAr) throw new Error(`Relation ${r.id} (${r.name}) has no name:ar`);
-  features.push({
-    type: "Feature",
-    properties: { name: r.name, name_ar: r.nameAr, name_en: r.nameEn, governorate: r.governorate, osm_relation: r.id },
-    geometry: roundGeometry(g),
-  });
-}
-features.sort((a, b) => a.properties.governorate.localeCompare(b.properties.governorate) || a.properties.name.localeCompare(b.properties.name));
+  // 2. The boundaries.
+  features = [];
+  const geometry = await boundaries(listed.map((r) => r.id));
+  for (const r of listed) {
+    const g = geometry.get(r.id);
+    if (!r.name || !g) throw new Error(`Relation ${r.id} has no name or no boundary`);
+    if (g.type !== "Polygon" && g.type !== "MultiPolygon")
+      throw new Error(`Relation ${r.id} (${r.name}): ${g.type} is not a polygon`);
+    if (!r.nameAr) throw new Error(`Relation ${r.id} (${r.name}) has no name:ar`);
+    features.push({
+      type: "Feature",
+      properties: {
+        name: r.name,
+        name_ar: r.nameAr,
+        name_en: r.nameEn,
+        governorate: r.governorate,
+        osm_relation: r.id,
+      },
+      geometry: roundGeometry(g),
+    });
+  }
+  features.sort(
+    (a, b) =>
+      a.properties.governorate.localeCompare(b.properties.governorate) ||
+      a.properties.name.localeCompare(b.properties.name),
+  );
 
-
-const collection = {
-  type: "FeatureCollection",
-  license: "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
-  osm_data_timestamp: osmTimestamp,
-  features,
-};
-writeFileSync(join(HERE, "delegations.geojson"), JSON.stringify(collection) + "\n");
-
+  const collection = {
+    type: "FeatureCollection",
+    license: "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+    osm_data_timestamp: osmTimestamp,
+    features,
+  };
+  writeFileSync(join(HERE, "delegations.geojson"), JSON.stringify(collection) + "\n");
 }
 
 // The migration: one insert per délégation, all switched on (D1). No begin/commit: the runner wraps a

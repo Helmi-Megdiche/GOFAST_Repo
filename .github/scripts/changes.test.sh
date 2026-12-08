@@ -63,7 +63,9 @@ suite() { # script -> sets pass/fail
   expect "$s" "package.json inside apps/web is not the root"  "$T $F $T" "apps/web/package.json$nl"
 
   # --- Rule 5, everything else is web code only.
-  expect "$s" "apps/backoffice"                               "$T $F $T" "apps/backoffice/src/x.ts$nl"
+  expect "$s" "apps/backoffice"                               "$T $F $F" "apps/backoffice/src/x.ts$nl"
+  expect "$s" "apps/backoffice + apps/web: web too"           "$T $F $T" "apps/backoffice/src/x.ts${nl}apps/web/src/a.ts$nl"
+  expect "$s" "Markdown inside apps/backoffice follows its rule" "$T $F $F" "apps/backoffice/README.md$nl"
   expect "$s" "apps/driver"                                   "$T $F $T" "apps/driver/src/x.ts$nl"
   expect "$s" "unknown root file"                             "$T $F $T" "something.txt$nl"
 
@@ -166,6 +168,7 @@ twin no-docs          drop docs
 twin no-infra         drop infra
 twin no-md            drop md
 twin no-api           drop api
+twin no-backoffice    drop backoffice
 twin no-packages      drop packages
 twin no-turbo         drop turbo
 twin no-package-json  drop pkgjson

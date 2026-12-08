@@ -13,6 +13,7 @@ Needs bash and Python 3; does not run in PowerShell.
 3. `pnpm --filter @fastgo/i18n test` (parity, placeholders, no "10 min", AR-REVIEW in sync).
 
 Rules:
+
 - `{name}` placeholders take strings, numbers or dates only. For `<Money>`, `<Ltr>`, `<DateTime>` or links use empty tags in the message (`Dès <amount></amount>`) and `t.rich(key, { amount: () => <Money .../> })`.
 - Plurals: ICU `{count, plural, one {...} other {...}}`; Arabic needs `one two few many other`.
 - Business placeholders stay in brackets: `[PRIX]`, `[HEURE]`, `[PLAFOND]`... Never invent values.

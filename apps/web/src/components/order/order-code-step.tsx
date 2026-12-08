@@ -8,7 +8,7 @@ import { useRouter } from "@/i18n/navigation";
 import { AccountExists, CodeVerification } from "@/components/auth/code-verification";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { orderAccountPort, sharedAuthPort } from "@/lib/data";
-import { editDraft } from "@/lib/order/draft";
+import { editDraft, isDraftLocked } from "@/lib/order/draft";
 import { rememberPhoneProof } from "@/lib/order/phone-proof";
 import { draftPhoneProven, STEP_PATHS } from "@/lib/order/steps";
 import { clearRefusal, handOffRefusal, peekRefusal, submitOrder } from "@/lib/order/submit";
@@ -61,6 +61,11 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     }
   }, [account, back, goTo, locale]);
 
+  /** No session any more: sign in, then back to W15, where the draft is (GH-143). */
+  function toSignIn(): void {
+    window.location.assign(signInUrl(locale, `/${locale}${STEP_PATHS.review}`));
+  }
+
   async function placeOrder(verified: NonNullable<typeof draft>): Promise<void> {
     const result = await submitOrder(verified);
     if (result.status === "created") {
@@ -68,6 +73,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
       router.push(`/commander/confirmation?n=${result.code}`);
       return;
     }
+    if (result.status === "signIn") return toSignIn();
     // Refused (W15 shows why, and recalculates an expired price), lost (W15 offers the retry with
     // the same payload) or incomplete: W15 handles each.
     if (result.status === "refused") handOffRefusal(result.error);
@@ -101,6 +107,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
                 verifiedPhone: phone,
               }));
               if (!verified) {
+                if (isDraftLocked(draft.idempotencyKey)) return toSignIn();
                 goTo("review");
                 return;
               }

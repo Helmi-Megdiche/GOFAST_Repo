@@ -1,5 +1,16 @@
 import type { components } from "@fastgo/contract";
-import { addressPriceKey, canAutoConfirm, cancelFeeOf, cancelOption, checkOrderSlots, isQuoteValid, isStorableTimestamp, MAX_PARCELS, proofLevelFor, randomTrackingCode } from "@fastgo/domain";
+import {
+  addressPriceKey,
+  canAutoConfirm,
+  cancelFeeOf,
+  cancelOption,
+  checkOrderSlots,
+  isQuoteValid,
+  isStorableTimestamp,
+  MAX_PARCELS,
+  proofLevelFor,
+  randomTrackingCode,
+} from "@fastgo/domain";
 import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
@@ -45,7 +56,8 @@ export const TRACKING_LIMITS = {
  * The print of the order's body, kept on the order with its idempotency scope (R202). The same key with another body must never
  * be answered with the order of the first one, even in the hours between the expiry of the key and its purge.
  */
-export const bodyHashOf = (keys: Keys, body: OrderCreate): string => keys.mac("order-body", canonical(body));
+export const bodyHashOf = (keys: Keys, body: OrderCreate): string =>
+  keys.mac("order-body", canonical(body));
 
 export type AccountRow = { status: string; phone: string | null; phoneVerified: boolean };
 
@@ -84,7 +96,10 @@ export class ScopeTaken extends Error {}
 /** What the service needs from the database. Each method is one transaction. */
 export interface OrdersPort {
   /** The order that holds this idempotency scope, with the print of the body it was made from. */
-  findByScope(actor: Actor, scope: string): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
+  findByScope(
+    actor: Actor,
+    scope: string,
+  ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
   readQuote(actor: Actor, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
   settings(actor: Actor): Promise<Settings>;
@@ -94,9 +109,19 @@ export interface OrdersPort {
   get(actor: Actor, id: string): Promise<OrderOut | null>;
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
   /** One transaction: lock the order (then its missions), let `decide` choose, run the compare-and-set. A refusal thrown by `decide` rolls back. */
-  cancel(actor: Actor, id: string, decide: (f: LockedOrder) => CancelDecision, now: () => Date): Promise<CancelResultOut>;
+  cancel(
+    actor: Actor,
+    id: string,
+    decide: (f: LockedOrder) => CancelDecision,
+    now: () => Date,
+  ): Promise<CancelResultOut>;
   /** Same for the confirmation: `replay` answers the order as it is, `confirm` runs the compare-and-set. */
-  confirm(actor: Actor, id: string, decide: (f: LockedOrder) => "replay" | "confirm", now: () => Date): Promise<OrderOut>;
+  confirm(
+    actor: Actor,
+    id: string,
+    decide: (f: LockedOrder) => "replay" | "confirm",
+    now: () => Date,
+  ): Promise<OrderOut>;
 }
 
 export type OrdersDeps = {
@@ -125,7 +150,9 @@ export function fieldsWithNul(body: OrderCreate): FieldError[] {
     ["recipient.instructions", body.recipient.instructions],
     ["parcel.content", body.parcel.content],
   ];
-  return texts.filter(([, value]) => value?.includes("\u0000")).map(([name]) => ({ name, reason: "invalid" }));
+  return texts
+    .filter(([, value]) => value?.includes("\u0000"))
+    .map(([name]) => ({ name, reason: "invalid" }));
 }
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
@@ -166,33 +193,53 @@ export class OrdersService {
 
     // 0. The slots (R503): a window that ends before it starts, a delivery slot that is not for `scheduled` (or missing for it), a
     // pickup window already over. Refused here, so the CHECKs of the database never see them and the proof is not spent.
-    const slots = checkOrderSlots({ serviceCode: body.service.code, serviceSlot: body.service.slot, pickupSlot: body.sender.slot }, at.getTime());
+    const slots = checkOrderSlots(
+      {
+        serviceCode: body.service.code,
+        serviceSlot: body.service.slot,
+        pickupSlot: body.sender.slot,
+      },
+      at.getTime(),
+    );
     if (slots.length > 0) throw new ApiError("RULE_REFUSED", slots);
 
     // 1. The quote: unknown (or purged, 24 h after its expiry) is 404, expired is 410.
     const quote = await port.readQuote(actor, body.quote_id);
     if (!quote) throw new ApiError("NOT_FOUND");
-    if (!isQuoteValid({ expiresAt: quote.expiresAt.toISOString() }, at.getTime())) throw new ApiError("QUOTE_EXPIRED");
+    if (!isQuoteValid({ expiresAt: quote.expiresAt.toISOString() }, at.getTime()))
+      throw new ApiError("QUOTE_EXPIRED");
 
     // 2. The body is the quote: parcels, service, packaging and the two addresses.
     const settings = await port.settings(actor);
     const parcels = body.parcel.parcels;
-    if (parcels.length > Math.min(settings.maxParcels, MAX_PARCELS)) throw refuse("parcel.parcels", "tooManyParcels");
+    if (parcels.length > Math.min(settings.maxParcels, MAX_PARCELS))
+      throw refuse("parcel.parcels", "tooManyParcels");
     const changed: FieldError[] = [];
-    if (!same(parcels.map((p) => p.weight_g), quote.parcels.map((p) => p.weight_g)))
+    if (
+      !same(
+        parcels.map((p) => p.weight_g),
+        quote.parcels.map((p) => p.weight_g),
+      )
+    )
       changed.push({ name: "parcel.parcels", reason: "quoteChanged" });
-    if (body.service.code !== quote.service) changed.push({ name: "service.code", reason: "quoteChanged" });
-    if (body.parcel.type !== quote.parcelType) changed.push({ name: "parcel.type", reason: "quoteChanged" });
-    if ((body.parcel.packaging ?? false) !== quote.packaging) changed.push({ name: "parcel.packaging", reason: "quoteChanged" });
-    if ((body.parcel.fragile ?? false) !== quote.fragile) changed.push({ name: "parcel.fragile", reason: "quoteChanged" });
+    if (body.service.code !== quote.service)
+      changed.push({ name: "service.code", reason: "quoteChanged" });
+    if (body.parcel.type !== quote.parcelType)
+      changed.push({ name: "parcel.type", reason: "quoteChanged" });
+    if ((body.parcel.packaging ?? false) !== quote.packaging)
+      changed.push({ name: "parcel.packaging", reason: "quoteChanged" });
+    if ((body.parcel.fragile ?? false) !== quote.fragile)
+      changed.push({ name: "parcel.fragile", reason: "quoteChanged" });
     if ((body.parcel.declared_value_millimes ?? null) !== quote.declaredValueMillimes)
       changed.push({ name: "parcel.declared_value_millimes", reason: "quoteChanged" });
     if (changed.length > 0) throw new ApiError("RULE_REFUSED", changed);
     const keyOf = (a: { text: string; pin?: { x: number; y: number } | null }) =>
       this.d.keys.mac("quote-address", addressPriceKey({ text: a.text, pin: a.pin ?? null }));
     const wrong: FieldError[] = [];
-    if (keyOf(body.sender.address) !== quote.departureKeyHash) wrong.push({ name: "sender.address", reason: "addressMismatch" });
-    if (keyOf(body.recipient.address) !== quote.arrivalKeyHash) wrong.push({ name: "recipient.address", reason: "addressMismatch" });
+    if (keyOf(body.sender.address) !== quote.departureKeyHash)
+      wrong.push({ name: "sender.address", reason: "addressMismatch" });
+    if (keyOf(body.recipient.address) !== quote.arrivalKeyHash)
+      wrong.push({ name: "recipient.address", reason: "addressMismatch" });
     if (wrong.length > 0) throw new ApiError("RULE_REFUSED", wrong);
 
     // 3. The grid of today gives the quote's price and date, then the total the customer saw (RV-05, R206).
@@ -208,9 +255,13 @@ export class OrdersService {
       },
       at,
     );
-    if (priced.totalMillimes !== quote.totalMillimes || priced.priceListValidFrom.getTime() !== quote.priceListValidFrom.getTime())
+    if (
+      priced.totalMillimes !== quote.totalMillimes ||
+      priced.priceListValidFrom.getTime() !== quote.priceListValidFrom.getTime()
+    )
       throw refuse("quote_id", "quoteChanged");
-    if (body.accepted_total_millimes !== quote.totalMillimes) throw refuse("accepted_total_millimes", "quoteChanged");
+    if (body.accepted_total_millimes !== quote.totalMillimes)
+      throw refuse("accepted_total_millimes", "quoteChanged");
 
     // 4. Payment: no contract exists yet (4b-2b and PR 3b); freight due needs the acceptance (R607).
     if (body.payment_mode === "account") throw refuse("payment_mode", "contractRequired");
@@ -229,7 +280,8 @@ export class OrdersService {
     // account is marked verified only when the proved phone is the account's own.
     if (needsProof && proofId) {
       // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
-      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order"))) throw refuse("phone_check_id", "invalid");
+      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
+        throw refuse("phone_check_id", "invalid");
     }
 
     const plan: OrderPlan = {
@@ -277,10 +329,17 @@ export class OrdersService {
 
   async list(actor: Actor, q: ListQuery): Promise<OrderListOut> {
     // RV-22: a date the database cannot read (year 0000) is a 400 here, not a 500 from the cast.
-    const bad = (["from", "to"] as const).filter((k) => q[k] !== undefined && !isStorableTimestamp(`${q[k]}T00:00:00Z`));
-    if (bad.length > 0) throw new ApiError("VALIDATION_FAILED", bad.map((name) => ({ name, reason: "invalid" })));
+    const bad = (["from", "to"] as const).filter(
+      (k) => q[k] !== undefined && !isStorableTimestamp(`${q[k]}T00:00:00Z`),
+    );
+    if (bad.length > 0)
+      throw new ApiError(
+        "VALIDATION_FAILED",
+        bad.map((name) => ({ name, reason: "invalid" })),
+      );
     const page = await this.d.port.list(actor, q);
-    if (page === "badCursor") throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+    if (page === "badCursor")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
     return page;
   }
 
@@ -305,10 +364,15 @@ export class OrdersService {
       (f) => {
         // Already canceled: the stored fee, whatever `accepted_fee` says, no new event.
         if (f.status === "canceled" && f.cancelFee) return { kind: "replay", fee: f.cancelFee };
-        const option = cancelOption({ status: f.status }, f.pickupArrivedAt ? { arrivedAt: f.pickupArrivedAt } : null);
-        if (option === "claimOnly") throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "claimOnly" }]);
+        const option = cancelOption(
+          { status: f.status },
+          f.pickupArrivedAt ? { arrivedAt: f.pickupArrivedAt } : null,
+        );
+        if (option === "claimOnly")
+          throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "claimOnly" }]);
         const fee = cancelFeeOf(option);
-        if (fee === null) throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
+        if (fee === null)
+          throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
         // A customer accepts the fee they saw: any difference needs a new consent. Staff cancel free by default, or record
         // the fee that applies on purpose (Q10): the choice is kept with their id.
         const accepted = body.accepted_fee;
@@ -333,7 +397,10 @@ export class OrdersService {
       id,
       (f) => {
         if (f.status === "confirmed") return "replay";
-        if (f.status !== "received") throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notWaitingForConfirmation" }]);
+        if (f.status !== "received")
+          throw new ApiError("STATE_CONFLICT", [
+            { name: "status", reason: "notWaitingForConfirmation" },
+          ]);
         return "confirm";
       },
       this.now,
@@ -350,7 +417,11 @@ export class OrdersService {
     const { missKey } = await this.trackingGate(ctx.ip);
     const found = await this.d.port.tracking(number, locale);
     if (!found) {
-      await this.d.limiter.hit(missKey, TRACKING_LIMITS.misses.limit, TRACKING_LIMITS.misses.windowMs);
+      await this.d.limiter.hit(
+        missKey,
+        TRACKING_LIMITS.misses.limit,
+        TRACKING_LIMITS.misses.windowMs,
+      );
       throw new ApiError("NOT_FOUND");
     }
     return found;
@@ -363,17 +434,26 @@ export class OrdersService {
    */
   async malformedTracking(ctx: { ip: string }): Promise<void> {
     const { missKey } = await this.trackingGate(ctx.ip);
-    await this.d.limiter.hit(missKey, TRACKING_LIMITS.misses.limit, TRACKING_LIMITS.misses.windowMs);
+    await this.d.limiter.hit(
+      missKey,
+      TRACKING_LIMITS.misses.limit,
+      TRACKING_LIMITS.misses.windowMs,
+    );
   }
 
   /** The two limits, in this order: the 120 a minute (counted), then the misses already made (read). */
   private async trackingGate(ip: string): Promise<{ missKey: string }> {
     const ipKey = this.d.keys.mac("tracking-ip", ip);
-    const all = await this.d.limiter.hit(`rl:tracking:${ipKey}`, TRACKING_LIMITS.perIp.limit, TRACKING_LIMITS.perIp.windowMs);
+    const all = await this.d.limiter.hit(
+      `rl:tracking:${ipKey}`,
+      TRACKING_LIMITS.perIp.limit,
+      TRACKING_LIMITS.perIp.windowMs,
+    );
     if (!all.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(all.retryAfterMs));
     const missKey = `rl:tracking-miss:${ipKey}`;
     const seen = await this.d.limiter.peek(missKey);
-    if (seen.count >= TRACKING_LIMITS.misses.limit) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));
+    if (seen.count >= TRACKING_LIMITS.misses.limit)
+      throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));
     return { missKey };
   }
 }

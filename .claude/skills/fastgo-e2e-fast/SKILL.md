@@ -18,6 +18,7 @@ The scripts need bash (and `git`, `curl`); they do not run in PowerShell.
 Container notes: the browser for the pinned Playwright is linked at `/root/.cache/ms-playwright`; `run.sh` keeps a `PLAYWRIGHT_BROWSERS_PATH` you already set and otherwise uses that folder if it exists. If the shell already sets `PLAYWRIGHT_BROWSERS_PATH` to a folder without the pinned build (this cloud container sets `/opt/pw-browsers`, which has an older build), run `PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright bash .../run.sh ...`. If that folder is missing, link `/opt/pw-browsers/chromium_headless_shell-*` to `/root/.cache/ms-playwright/chromium_headless_shell-<pinned build>`.
 
 Locator lessons from this project:
+
 - Field labels include a hidden `*`: use `getByRole("textbox", { name, exact: true })`, or `input[name=...]` for password fields.
 - Amounts contain a no-break space: in regexes use `\s`, or `toContainText` (it normalises spaces).
 - Scope alerts to `main` (Next has its own route announcer with role alert).

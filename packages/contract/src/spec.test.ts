@@ -226,7 +226,10 @@ describe("GH-25 T60: staff sign-in with a second factor", () => {
 
   it("takes an identifier, a password and a 6-digit code, and nothing else", () => {
     expect(required("StaffSignInRequest")).toEqual(["identifier", "password", "code"]);
-    expect(props("StaffSignInRequest").code).toMatchObject({ type: "string", pattern: "^[0-9]{6}$" });
+    expect(props("StaffSignInRequest").code).toMatchObject({
+      type: "string",
+      pattern: "^[0-9]{6}$",
+    });
   });
 
   it("POST /v1/sessions says that staff accounts are refused there, and the staff route says a wrong code is the same 401", () => {
@@ -415,7 +418,8 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(Object.keys(quote)).not.toContain("zone_id");
     expect(Object.keys(quote)).not.toContain("zone_name");
     expect(required("Quote")).toEqual(expect.arrayContaining(["departure", "arrival"]));
-    for (const side of ["departure", "arrival"]) expect(quote[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
+    for (const side of ["departure", "arrival"])
+      expect(quote[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
     expect(required("QuoteZone")).toEqual(["zone_id", "zone_name"]);
     expect(props("QuoteZone").zone_id).toMatchObject({ $ref: "#/components/schemas/ResourceId" });
     expect(props("QuoteZone").zone_name).toMatchObject({ type: "string" });
@@ -423,8 +427,12 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
 
   it("the catalog zones carry the name in French, Arabic and English", () => {
     const zone = (((props("ServiceCatalog").zones as Json).items as Json) ?? {}) as Json;
-    expect(zone.required).toEqual(expect.arrayContaining(["id", "name", "name_ar", "name_en", "governorate"]));
-    expect(Object.keys(zone.properties as Json)).toEqual(expect.arrayContaining(["name_ar", "name_en"]));
+    expect(zone.required).toEqual(
+      expect.arrayContaining(["id", "name", "name_ar", "name_en", "governorate"]),
+    );
+    expect(Object.keys(zone.properties as Json)).toEqual(
+      expect.arrayContaining(["name_ar", "name_en"]),
+    );
   });
 
   it("R204: a quote has a packaging line, the tax basis and the two taxed totals", () => {
@@ -448,9 +456,12 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
 
   it("GH-22 R204 R206: an order names the zone of each address and says when an address is unconfirmed", () => {
     const order = props("Order");
-    expect(required("Order")).toEqual(expect.arrayContaining(["address_unconfirmed", "departure", "arrival"]));
+    expect(required("Order")).toEqual(
+      expect.arrayContaining(["address_unconfirmed", "departure", "arrival"]),
+    );
     expect(order.address_unconfirmed).toMatchObject({ type: "boolean" });
-    for (const side of ["departure", "arrival"]) expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
+    for (const side of ["departure", "arrival"])
+      expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
   });
 
   it("GH-22 RV-05 R607: createOrder lists the 422 reasons it can answer", () => {

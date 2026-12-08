@@ -179,8 +179,7 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
               items={[
                 ...order.priceLines.map((line) => ({
                   term: t(`priceLines.${line.kind}`),
-                  value:
-                    line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
+                  value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
                 })),
                 { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },
                 { term: t("payment"), value: review(`payments.${order.paymentMode}.title`) },

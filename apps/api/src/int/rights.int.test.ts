@@ -38,7 +38,22 @@ const EXPECTED: Record<string, Expect> = {
   // GH-10: a public quote has no owner; the app inserts and reads it, never updates or deletes (no hash column).
   "core.quotes": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true },
   // Column grants only (no table-level right): hash hidden from the app, 7 columns updatable.
-  "core.accounts": { app: [], appCols: { UPDATE: ["email", "full_name", "locale", "notify_email", "notify_offers", "notify_sms", "updated_at"] }, ro: "no-hash", rls: true },
+  "core.accounts": {
+    app: [],
+    appCols: {
+      UPDATE: [
+        "email",
+        "full_name",
+        "locale",
+        "notify_email",
+        "notify_offers",
+        "notify_sms",
+        "updated_at",
+      ],
+    },
+    ro: "no-hash",
+    rls: true,
+  },
   "core.companies": OWNED,
   "core.company_members": OWNED,
   // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move.
@@ -46,7 +61,18 @@ const EXPECTED: Record<string, Expect> = {
   "core.addresses": {
     app: ["SELECT"],
     appCols: {
-      INSERT: ["archived_at", "created_at", "is_pickup_point", "label", "landmark", "line", "location", "owner_account_id", "owner_company_id", "zone_id"],
+      INSERT: [
+        "archived_at",
+        "created_at",
+        "is_pickup_point",
+        "label",
+        "landmark",
+        "line",
+        "location",
+        "owner_account_id",
+        "owner_company_id",
+        "zone_id",
+      ],
       UPDATE: ["archived_at", "label", "landmark", "line"],
     },
     ro: "no-hash",
@@ -55,7 +81,16 @@ const EXPECTED: Record<string, Expect> = {
   "core.recipients": {
     app: ["SELECT"],
     appCols: {
-      INSERT: ["address_id", "archived_at", "created_at", "locale", "name", "owner_account_id", "owner_company_id", "phone_e164"],
+      INSERT: [
+        "address_id",
+        "archived_at",
+        "created_at",
+        "locale",
+        "name",
+        "owner_account_id",
+        "owner_company_id",
+        "phone_e164",
+      ],
       UPDATE: ["archived_at", "locale", "name", "phone_e164"],
     },
     ro: "no-hash",
@@ -109,7 +144,16 @@ const EXPECTED: Record<string, Expect> = {
   "core.parcels": {
     app: ["SELECT"],
     appCols: {
-      INSERT: ["barcode", "cod_millimes", "declared_value_millimes", "order_id", "position", "proof_level", "size", "weight_declared_g"],
+      INSERT: [
+        "barcode",
+        "cod_millimes",
+        "declared_value_millimes",
+        "order_id",
+        "position",
+        "proof_level",
+        "size",
+        "weight_declared_g",
+      ],
       UPDATE: [
         "attempts",
         "barcode",
@@ -129,7 +173,18 @@ const EXPECTED: Record<string, Expect> = {
   "core.status_events": {
     app: ["INSERT"],
     appCols: {
-      SELECT: ["event_id", "from_status", "id", "occurred_at", "order_id", "received_at", "seq", "subject_id", "subject_type", "to_status"],
+      SELECT: [
+        "event_id",
+        "from_status",
+        "id",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "seq",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
     },
     ro: "none",
     rls: true,
@@ -141,7 +196,11 @@ const EXPECTED: Record<string, Expect> = {
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
   "core.tickets": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
   "core.ticket_messages": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
-  "core.idempotency_keys": { app: ["DELETE", "INSERT", "SELECT", "UPDATE"], ro: "none", rls: false },
+  "core.idempotency_keys": {
+    app: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+    ro: "none",
+    rls: false,
+  },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
@@ -169,15 +228,50 @@ const ERASER: Record<string, Rights> = {
   "core.accounts": {
     c: {
       SELECT: ["id", "phone_e164", "role", "status"],
-      UPDATE: ["closed_at", "email", "full_name", "google_sub", "password_hash", "phone_e164", "phone_verified_at", "sessions_valid_from", "status", "updated_at"],
+      UPDATE: [
+        "closed_at",
+        "email",
+        "full_name",
+        "google_sub",
+        "password_hash",
+        "phone_e164",
+        "phone_verified_at",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
     },
   },
-  "core.addresses": { c: { SELECT: ["archived_at", "erased_at", "id", "owner_account_id"], UPDATE: ["archived_at", "erased_at", "label", "landmark", "line", "location"] } },
-  "core.recipients": { c: { SELECT: ["address_id", "archived_at", "erased_at", "id", "owner_account_id"], UPDATE: ["archived_at", "erased_at", "name", "phone_e164"] } },
-  "core.orders": {
-    c: { SELECT: ["created_by", "delivery_instructions", "id", "owner_account_id", "pickup_address_id", "recipient_id", "status"], UPDATE: ["delivery_instructions"] },
+  "core.addresses": {
+    c: {
+      SELECT: ["archived_at", "erased_at", "id", "owner_account_id"],
+      UPDATE: ["archived_at", "erased_at", "label", "landmark", "line", "location"],
+    },
   },
-  "core.outbox": { t: ["DELETE"], c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] } },
+  "core.recipients": {
+    c: {
+      SELECT: ["address_id", "archived_at", "erased_at", "id", "owner_account_id"],
+      UPDATE: ["archived_at", "erased_at", "name", "phone_e164"],
+    },
+  },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "created_by",
+        "delivery_instructions",
+        "id",
+        "owner_account_id",
+        "pickup_address_id",
+        "recipient_id",
+        "status",
+      ],
+      UPDATE: ["delivery_instructions"],
+    },
+  },
+  "core.outbox": {
+    t: ["DELETE"],
+    c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
+  },
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
@@ -200,7 +294,9 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
   "core.recipients": { c: { SELECT: ["address_id", "id"] } },
   "core.zones": { c: { SELECT: ["id", "name", "name_ar", "name_en"] } },
-  "core.status_events": { c: { SELECT: ["occurred_at", "order_id", "seq", "subject_type", "to_status"] } },
+  "core.status_events": {
+    c: { SELECT: ["occurred_at", "order_id", "seq", "subject_type", "to_status"] },
+  },
   // GH-22: the tracking counts and lists the states of the parcels (never a weight, a value or a barcode).
   "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
   "core.recipient_links": { t: ["SELECT"] },
@@ -216,7 +312,10 @@ const PUBLIC_READER: Record<string, Rights> = {
 
 // GH-25: the owner of the second-factor definers (staff_totp_*). It reads and writes the secrets table and nothing else, and audits.
 const STAFF_AUTH: Record<string, Rights> = {
-  "core.staff_totp": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["failed_codes", "last_step", "locked_at"] } },
+  "core.staff_totp": {
+    t: ["DELETE", "INSERT", "SELECT"],
+    c: { UPDATE: ["failed_codes", "last_step", "locked_at"] },
+  },
   "core.accounts": { c: { SELECT: ["id", "role", "status"] } },
   "gestion.audit_events": { t: ["INSERT"] },
 };
@@ -249,7 +348,16 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.parcels": { c: { SELECT: ["id", "order_id", "status"], UPDATE: ["status"] } },
   "core.missions": {
     c: {
-      SELECT: ["arrived_at", "created_at", "end_reason", "id", "kind", "offered_at", "order_id", "status"],
+      SELECT: [
+        "arrived_at",
+        "created_at",
+        "end_reason",
+        "id",
+        "kind",
+        "offered_at",
+        "order_id",
+        "status",
+      ],
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -259,7 +367,15 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.status_events": {
     c: {
       SELECT: ["id", "occurred_at", "order_id", "subject_type"], // occurred_at: core.history_time (the time of a change is never before the last event)
-      INSERT: ["actor_id", "from_status", "occurred_at", "order_id", "subject_id", "subject_type", "to_status"],
+      INSERT: [
+        "actor_id",
+        "from_status",
+        "occurred_at",
+        "order_id",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
     },
   },
 };
@@ -324,7 +440,8 @@ describe("grant test: every table, as it is in the database", () => {
     const app = await rightsOf("fastgo_app");
     for (const t of tables) {
       const want = EXPECTED[t.name]!;
-      if (want.rls) expect([t.rls, t.force], `${t.name}: RLS enabled and forced`).toEqual([true, true]);
+      if (want.rls)
+        expect([t.rls, t.force], `${t.name}: RLS enabled and forced`).toEqual([true, true]);
       const grants = (
         await db.superClient.query<{ grantee: string }>(
           `select grantee from information_schema.role_table_grants where table_schema || '.' || table_name = $1`,
@@ -354,7 +471,8 @@ describe("grant test: every table, as it is in the database", () => {
         )
       ).rows;
       for (const c of cols) {
-        const allowed = want.ro === "all" || (want.ro === "no-hash" && !c.attname.endsWith("_hash"));
+        const allowed =
+          want.ro === "all" || (want.ro === "no-hash" && !c.attname.endsWith("_hash"));
         expect(c.ro, `${t.name}.${c.attname} for fastgo_readonly`).toBe(allowed);
       }
     }
@@ -366,7 +484,10 @@ describe("grant test: every table, as it is in the database", () => {
         r.t.filter((p) => p !== "SELECT"),
         `${table}: table rights of fastgo_readonly`,
       ).toEqual([]);
-      expect(Object.keys(r.c).filter((p) => p !== "SELECT"), `${table}: column rights of fastgo_readonly`).toEqual([]);
+      expect(
+        Object.keys(r.c).filter((p) => p !== "SELECT"),
+        `${table}: column rights of fastgo_readonly`,
+      ).toEqual([]);
     }
   });
 
@@ -374,7 +495,10 @@ describe("grant test: every table, as it is in the database", () => {
     const got = await rightsOf("fastgo_worker");
     for (const [table, r] of Object.entries(got)) {
       const want = WORKER[table] ?? {};
-      expect({ t: r.t, c: r.c }, `${table} for fastgo_worker`).toEqual({ t: want.t ?? [], c: want.c ?? {} });
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_worker`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
     }
     expect(Object.keys(WORKER).filter((t) => !(t in got))).toEqual([]);
   });
@@ -383,7 +507,10 @@ describe("grant test: every table, as it is in the database", () => {
     const got = await rightsOf("fastgo_public_reader");
     for (const [table, r] of Object.entries(got)) {
       const want = PUBLIC_READER[table] ?? {};
-      expect({ t: r.t, c: r.c }, `${table} for fastgo_public_reader`).toEqual({ t: want.t ?? [], c: want.c ?? {} });
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_public_reader`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
     }
     expect(Object.keys(PUBLIC_READER).filter((t) => !(t in got))).toEqual([]);
   });
@@ -392,7 +519,10 @@ describe("grant test: every table, as it is in the database", () => {
     const got = await rightsOf("fastgo_staff_auth");
     for (const [table, r] of Object.entries(got)) {
       const want = STAFF_AUTH[table] ?? {};
-      expect({ t: r.t, c: r.c }, `${table} for fastgo_staff_auth`).toEqual({ t: want.t ?? [], c: want.c ?? {} });
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_staff_auth`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
     }
     expect(Object.keys(STAFF_AUTH).filter((t) => !(t in got))).toEqual([]);
   });
@@ -401,7 +531,10 @@ describe("grant test: every table, as it is in the database", () => {
     const got = await rightsOf("fastgo_account_eraser");
     for (const [table, r] of Object.entries(got)) {
       const want = ERASER[table] ?? {};
-      expect({ t: r.t, c: r.c }, `${table} for fastgo_account_eraser`).toEqual({ t: want.t ?? [], c: want.c ?? {} });
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_account_eraser`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
     }
     expect(Object.keys(ERASER).filter((t) => !(t in got))).toEqual([]);
   });
@@ -410,7 +543,10 @@ describe("grant test: every table, as it is in the database", () => {
     const got = await rightsOf("fastgo_order_writer");
     for (const [table, r] of Object.entries(got)) {
       const want = ORDER_WRITER[table] ?? {};
-      expect({ t: r.t, c: r.c }, `${table} for fastgo_order_writer`).toEqual({ t: want.t ?? [], c: want.c ?? {} });
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_order_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
     }
     expect(Object.keys(ORDER_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
@@ -428,7 +564,13 @@ describe("grant test: every table, as it is in the database", () => {
            from pg_roles where rolname like 'fastgo\\_%' order by 1`,
       )
     ).rows;
-    const safe = { rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false, rolreplication: false };
+    const safe = {
+      rolsuper: false,
+      rolcreaterole: false,
+      rolcreatedb: false,
+      rolbypassrls: false,
+      rolreplication: false,
+    };
     expect(attrs).toEqual([
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
@@ -508,7 +650,9 @@ describe("core.zone_at (R201): only the app calls it", () => {
               coalesce((select bool_or(a.grantee = 0) from aclexplode(p.proacl) a), false) as public_grant
          from pg_proc p where p.oid = 'core.zone_at(double precision, double precision)'::regprocedure`,
     );
-    expect(r.rows).toEqual([{ app: true, ro: false, worker: false, public_reader: false, public_grant: false }]);
+    expect(r.rows).toEqual([
+      { app: true, ro: false, worker: false, public_reader: false, public_grant: false },
+    ]);
   });
 });
 
@@ -525,11 +669,17 @@ describe("accounts: column rights of fastgo_app", () => {
       /permission denied/,
     );
     await expectDbError(
-      app.withActor(me, (tx) => tx.execute(sql`update core.accounts set role = 'admin' where id = ${USER}`)),
+      app.withActor(me, (tx) =>
+        tx.execute(sql`update core.accounts set role = 'admin' where id = ${USER}`),
+      ),
       /permission denied/,
     );
-    await app.withActor(me, (tx) => tx.execute(sql`update core.accounts set full_name = 'Nouveau' where id = ${USER}`));
-    const rows = await db.superClient.query("select full_name from core.accounts where id = $1", [USER]);
+    await app.withActor(me, (tx) =>
+      tx.execute(sql`update core.accounts set full_name = 'Nouveau' where id = ${USER}`),
+    );
+    const rows = await db.superClient.query("select full_name from core.accounts where id = $1", [
+      USER,
+    ]);
     expect(rows.rows[0].full_name).toBe("Nouveau");
   });
 });
@@ -575,7 +725,9 @@ describe("audit_events is append-only", () => {
   it("refuses UPDATE, DELETE and TRUNCATE for the app, and even for a superuser (trigger)", async () => {
     const app = open(db.url("fastgo_app"));
     await expectDbError(
-      app.withActor(staff("admin"), (tx) => tx.execute(sql`update gestion.audit_events set action = 'x'`)),
+      app.withActor(staff("admin"), (tx) =>
+        tx.execute(sql`update gestion.audit_events set action = 'x'`),
+      ),
       /permission denied/,
     );
     await expectDbError(
@@ -583,7 +735,9 @@ describe("audit_events is append-only", () => {
       /permission denied/,
     );
     const su = db.superClient;
-    await expect(su.query("update gestion.audit_events set action = 'x'")).rejects.toThrow(/append-only/);
+    await expect(su.query("update gestion.audit_events set action = 'x'")).rejects.toThrow(
+      /append-only/,
+    );
     await expect(su.query("delete from gestion.audit_events")).rejects.toThrow(/append-only/);
     await expect(su.query("truncate gestion.audit_events")).rejects.toThrow(/append-only/);
   });
@@ -592,9 +746,13 @@ describe("audit_events is append-only", () => {
     const w = new pg.Client({ connectionString: db.url("fastgo_worker") });
     await w.connect();
     try {
-      await w.query("insert into gestion.audit_events (action, entity) values ('purge', 'idempotency_keys')");
+      await w.query(
+        "insert into gestion.audit_events (action, entity) values ('purge', 'idempotency_keys')",
+      );
       await expect(
-        w.query("insert into gestion.audit_events (actor_id, action, entity) values (gen_random_uuid(), 'a', 'b')"),
+        w.query(
+          "insert into gestion.audit_events (actor_id, action, entity) values (gen_random_uuid(), 'a', 'b')",
+        ),
       ).rejects.toThrow(/row-level security/);
     } finally {
       await w.end();

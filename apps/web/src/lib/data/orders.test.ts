@@ -10,6 +10,7 @@ import { readJson, useMemoryStorage, writeJson } from "../storage";
 import { createAccount, returnBalanceMillimes, sessionFor } from "./accounts";
 import { savedRecipients } from "./address-book";
 import { signIn } from "./auth";
+import { createMockOrders } from "./mock-adapters";
 import { FIXTURE_ACCOUNTS, FIXTURE_PASSWORD, FIXTURE_TEAM_MEMBERS } from "./fixtures/accounts";
 import { FOUND_TRACKING_CODE } from "./fixtures/tracking";
 import { FAIL_NEXT_ORDER_REQUEST_KEY, FAIL_NEXT_ORDER_RESPONSE_KEY, readTable } from "./mock-db";
@@ -293,6 +294,52 @@ describe("after the order", () => {
     expect(await getOrderConfirmation("FG-0000-0000")).toBeNull();
     expect(await getOrderConfirmation("<script>")).toBeNull();
     expect(await getOrderSlip("FG-0000-0000")).toBeNull();
+  });
+
+  it("GH-137 mock: a guest gets the name, the window and the example slip", async () => {
+    await verifyPhone();
+    const created = await createOrder(request(), "w16-port");
+    if (created.status !== "created") throw new Error();
+    const port = createMockOrders();
+    const stored = await getOrderConfirmation(created.code);
+    expect(await port.getConfirmation(null, created.code)).toEqual({
+      code: created.code,
+      recipientName: "Amel B.",
+      pickup: stored?.pickup,
+      slipHref: "/examples/bon-de-commande-exemple.pdf",
+      status: "received",
+      // A guest has no account page, so no cancel block.
+      cancelOption: null,
+      cancel: null,
+    });
+    expect(stored?.pickup.startUtc).toEqual(expect.any(String));
+    expect(await port.getConfirmation(null, "FG-0000-0000")).toBeNull();
+  });
+
+  it("GH-141 mock: the owner gets the cancel data, another account does not", async () => {
+    const owner = sessionFor({ ...FIXTURE_ACCOUNTS[0]!, google: false });
+    setSession(owner);
+    await verifyPhone();
+    const created = await createOrder(request(), "w16-owner");
+    if (created.status !== "created") throw new Error();
+    const port = createMockOrders();
+    expect(await port.getConfirmation(owner, created.code)).toMatchObject({
+      status: "received",
+      cancelOption: "free",
+      cancel: null,
+    });
+    await port.cancelOrder(owner, created.code, { acceptedFee: "none" });
+    expect(await port.getConfirmation(owner, created.code)).toMatchObject({
+      status: "canceled",
+      cancelOption: "none",
+      cancel: { fee: "none" },
+    });
+    const other = sessionFor({ ...FIXTURE_ACCOUNTS[1]!, google: false });
+    expect(await port.getConfirmation(other, created.code)).toMatchObject({
+      status: "canceled",
+      cancelOption: null,
+      cancel: null,
+    });
   });
 
   it("/suivi finds a new order with status and date only, no name, phone or address", async () => {

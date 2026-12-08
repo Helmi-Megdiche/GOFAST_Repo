@@ -1,17 +1,51 @@
 import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
-import type { OrderDetailResult } from "./account-orders";
+import type { DetailCancelOption, OrderDetailResult } from "./account-orders";
+import type { AccountOrder } from "./order-model";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
-import type { OrdersPage, OrdersQuery } from "./orders-page";
+import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
 import type { TrackingResult } from "./tracking";
-import type { CancelFee } from "./states";
+import type { CancelFee, OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
+
+/**
+ * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOption` and
+ * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOption` is null when
+ * there is no cancel block (mock: a guest, or another account's order).
+ */
+export type OrderConfirmation = {
+  code: string;
+  recipientName: string;
+  pickup: { startUtc: string; endUtc: string } | null;
+  slipHref: string | null;
+  status: OrderStatus;
+  cancelOption: DetailCancelOption | null;
+  cancel: AccountOrder["cancel"];
+};
+
+/** C01 (ESP-03). Codes, millimes and ISO dates only. */
+export type HomeDashboard = {
+  /** First name only, for the greeting. */
+  firstName: string;
+  /** `etaUtc` absent: the line is not shown (api, no time yet). null: shown as pending. */
+  inProgress: (OrderRow & { parcelCount: number; etaUtc?: string | null })[];
+  /** The last three orders that ended (not canceled), newest first. */
+  lastDeliveries: OrderRow[];
+  /** What the account owes (invoices and return balance, R605). null: no source, no card (RV-28). */
+  amountDueMillimes: number | null;
+};
+
+export interface HomePort {
+  readonly kind: "mock" | "api";
+  /** Everything or a throw: NetworkError, AuthRequiredError or ServerError. */
+  getDashboard(session: Session): Promise<HomeDashboard>;
+}
 
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
@@ -31,6 +65,11 @@ export interface OrdersPort {
     query: OrdersQuery,
     options?: { fresh?: boolean },
   ): Promise<OrdersPage>;
+  /**
+   * CMD-06, W16. Null when there is no such order. Api: needs a session and throws like
+   * getOrderDetail. Mock: reads this device's orders, so a guest has one too.
+   */
+  getConfirmation(session: Session | null, code: string): Promise<OrderConfirmation | null>;
   /** C03, by tracking number. Another account's order answers like an unknown one. */
   getOrderDetail(session: Session, code: string): Promise<OrderDetailResult>;
   /** CMD-08. Replay by state: no Idempotency-Key. `acceptedFee` is the fee the dialog showed. */
@@ -185,8 +224,6 @@ export interface ProfilePort {
   readonly addressBookAvailable: boolean;
   readonly invoicesAvailable: boolean;
   readonly claimsAvailable: boolean;
-  /** C01 reads the dashboard from mock tables only (no route aggregates it yet). */
-  readonly homeAvailable: boolean;
   /** Throws NetworkError, AuthRequiredError or ServerError. */
   get(session: Session): Promise<PortProfile>;
   updateName(session: Session, name: string): Promise<ProfileWrite | { status: "invalidName" }>;

@@ -235,7 +235,9 @@ function Results({ page, href }: { page: OrdersPage; href: Href }) {
                   <Ltr mono>{row.code}</Ltr>
                 </Td>
                 <Td label={t("columns.recipient")}>
-                  {row.recipientName === CLOSED_ACCOUNT_NAME ? account("closedName") : row.recipientName}
+                  {row.recipientName === CLOSED_ACCOUNT_NAME
+                    ? account("closedName")
+                    : row.recipientName}
                 </Td>
                 <Td label={t("columns.offer")}>{o(`${row.service}.name`)}</Td>
                 <Td label={t("columns.status")}>

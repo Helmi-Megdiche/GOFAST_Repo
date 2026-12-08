@@ -23,6 +23,8 @@ while IFS= read -r f || [ -n "$f" ]; do
     infra/data/*) code=true; api=true ;; # MUT-infradata
     # A package's own Markdown (AR-REVIEW.md, READMEs) follows the package rule, so these come before *.md.
     apps/api/*) code=true; api=true ;; # MUT-api
+    # The back-office has its own e2e job (gated on code) and shares nothing with the web app: its own files never run the web shards.
+    apps/backoffice/*) code=true ;; # MUT-backoffice
     packages/*) code=true; api=true; web=true ;; # MUT-packages
     docs/*) ;; # MUT-docs
     infra/*) ;; # MUT-infra

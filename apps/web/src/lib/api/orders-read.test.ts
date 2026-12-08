@@ -84,7 +84,13 @@ const apiTracking = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-type Call = { method: string; path: string; search: URLSearchParams; headers: Headers; body: string };
+type Call = {
+  method: string;
+  path: string;
+  search: URLSearchParams;
+  headers: Headers;
+  body: string;
+};
 
 function setup(respond: (call: Call) => Promise<Response> | Response) {
   const calls: Call[] = [];
@@ -145,7 +151,10 @@ describe("api orders adapter, list (GET /v1/orders)", () => {
   it("follows next_cursor until the last page, asking 100 at a time", async () => {
     const { calls, orders } = setup((call) =>
       call.search.get("cursor") === "c2"
-        ? json(200, { items: [apiOrder({ id: "b", tracking_number: "FG-5A1C-0003" })], next_cursor: null })
+        ? json(200, {
+            items: [apiOrder({ id: "b", tracking_number: "FG-5A1C-0003" })],
+            next_cursor: null,
+          })
         : json(200, { items: [apiOrder()], next_cursor: "c2" }),
     );
     const page = await orders.listOrders(SESSION, query);
@@ -373,17 +382,20 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
     await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toBeInstanceOf(AuthRequiredError);
   });
 
-  it.each(FAILURES)("%i on the order throws a server error with the trace id", async (status, code) => {
-    const { orders } = setup((call) =>
-      call.path === "/v1/orders"
-        ? json(200, { items: [apiOrder()], next_cursor: null })
-        : json(status, err(code)),
-    );
-    await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toMatchObject({
-      name: "ServerError",
-      traceId: "tr-9",
-    });
-  });
+  it.each(FAILURES)(
+    "%i on the order throws a server error with the trace id",
+    async (status, code) => {
+      const { orders } = setup((call) =>
+        call.path === "/v1/orders"
+          ? json(200, { items: [apiOrder()], next_cursor: null })
+          : json(status, err(code)),
+      );
+      await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toMatchObject({
+        name: "ServerError",
+        traceId: "tr-9",
+      });
+    },
+  );
 
   it("a failing history read is an error, not a page without a timeline", async () => {
     const { orders } = setup((call) =>
@@ -511,9 +523,15 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
             if (status === "picked_up" || status === "in_transit")
               return json(409, err("STATE_CONFLICT", [{ name: "status", reason: "claimOnly" }]));
             if (status === "delivered")
-              return json(409, err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]));
+              return json(
+                409,
+                err("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]),
+              );
             if (body.accepted_fee !== serverFee)
-              return json(422, err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]));
+              return json(
+                422,
+                err("RULE_REFUSED", [{ name: "accepted_fee", reason: "feeRequired" }]),
+              );
             return json(200, { status: "canceled", fee: serverFee });
           };
           const { calls, orders } = setup((call) =>
@@ -539,10 +557,20 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
   it.each([
     ["claimOnly", "picked_up", "none", { status: "claimOnly" }],
     ["notCancellable", "delivered", "none", { status: "notCancellable" }],
-    ["backOfficeDecides", "pickup_failed", "none", { status: "feeRequired", fee: "backOfficeDecides" }],
+    [
+      "backOfficeDecides",
+      "pickup_failed",
+      "none",
+      { status: "feeRequired", fee: "backOfficeDecides" },
+    ],
     ["applies (the driver arrived)", "assigned", "none", { status: "feeRequired", fee: "applies" }],
     ["none (the fee was dropped)", "assigned", "applies", { status: "feeRequired", fee: "none" }],
-    ["applies (a stale may-have-fee)", "assigned", "backOfficeDecides", { status: "feeRequired", fee: "applies" }],
+    [
+      "applies (a stale may-have-fee)",
+      "assigned",
+      "backOfficeDecides",
+      { status: "feeRequired", fee: "applies" },
+    ],
     ["none (a free state)", "confirmed", "applies", { status: "feeRequired", fee: "none" }],
   ] as [string, Status, "none" | "applies" | "backOfficeDecides", unknown][])(
     "B2: 422 then a re-read gives %s",
@@ -553,7 +581,9 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
           : happy(apiOrder({ status }))(call),
       );
       expect(await orders.cancelOrder(SESSION, CODE, { acceptedFee })).toEqual(expected);
-      expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(1);
+      expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(
+        1,
+      );
     },
   );
 
@@ -583,9 +613,9 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
     const { orders } = setup((call) =>
       call.method === "POST" ? json(401, err("AUTH_REQUIRED")) : happy()(call),
     );
-    await expect(
-      orders.cancelOrder(SESSION, CODE, { acceptedFee: "none" }),
-    ).rejects.toBeInstanceOf(AuthRequiredError);
+    await expect(orders.cancelOrder(SESSION, CODE, { acceptedFee: "none" })).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
   });
 
   it.each(FAILURES)("%i throws a server error with the trace id", async (status, code) => {
@@ -611,7 +641,9 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
 
 describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () => {
   it("maps the allowlist: status, eta, history, cities, counted parcels, outcomes", async () => {
-    const { calls, orders } = setup(() => json(200, apiTracking({ parcel_outcomes: ["delivered"] })));
+    const { calls, orders } = setup(() =>
+      json(200, apiTracking({ parcel_outcomes: ["delivered"] })),
+    );
     const result = await orders.lookupTracking(CODE);
     expect(calls[0]?.path).toBe(`/v1/tracking/${CODE}`);
     expect(result).toEqual({
@@ -666,5 +698,86 @@ describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () =
       throw new TypeError("offline");
     });
     expect(await orders.lookupTracking(CODE)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("api orders adapter, W16 confirmation (GH-137)", () => {
+  it("GH-137 W16: name from the API, no window, no slip", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, CODE)).toEqual({
+      code: CODE,
+      recipientName: "Sami Test",
+      pickup: null,
+      slipHref: null,
+      status: "confirmed",
+      cancelOption: "free",
+      cancel: null,
+    });
+    // The card shows no history, so it does not read the public tracking.
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
+  });
+
+  it.each([
+    ["received", "free", null],
+    ["assigned", "freeUnlessArrived", null],
+    ["canceled", "none", { fee: "applies" }],
+    ["a_future_status", "none", null],
+  ])("GH-141 W16: %s gives the status and the cancel data", async (status, option, cancel) => {
+    const { calls, orders } = setup(happy(apiOrder({ status, cancel })));
+    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({
+      status,
+      cancelOption: option,
+      cancel,
+    });
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
+  });
+
+  it("GH-137: a closed account's recipient has the catalog key, not an empty name", async () => {
+    const order = apiOrder({ recipient: { name: null, phone: null, address: null, city: null } });
+    const { orders } = setup(happy(order));
+    expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({
+      recipientName: CLOSED_ACCOUNT_NAME,
+    });
+  });
+
+  it("GH-137: unknown number answers null", async () => {
+    const { orders } = setup(() => json(200, { items: [], next_cursor: null }));
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+  });
+
+  it("GH-137 S2: a list row with another number is not the order asked for", async () => {
+    const { calls, orders } = setup(happy(apiOrder({ tracking_number: "FG-AAAA-BBBB" })));
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders"]);
+  });
+
+  it("GH-137: an order gone between the lookup and the read answers null", async () => {
+    const { orders } = setup((call) =>
+      call.path === "/v1/orders"
+        ? json(200, { items: [apiOrder()], next_cursor: null })
+        : json(404, err("NOT_FOUND")),
+    );
+    expect(await orders.getConfirmation(SESSION, CODE)).toBeNull();
+  });
+
+  it("GH-137: an empty code answers null and sends no request", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, "")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("GH-137: a malformed number answers null and sends no request", async () => {
+    const { calls, orders } = setup(happy());
+    expect(await orders.getConfirmation(SESSION, "nope")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("GH-137: 401 throws AuthRequiredError, 500 throws ServerError", async () => {
+    const gone = setup(() => json(401, err("UNAUTHENTICATED")));
+    await expect(gone.orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
+    const broken = setup(() => json(500, err("INTERNAL_ERROR")));
+    await expect(broken.orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
   });
 });

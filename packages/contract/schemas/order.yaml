@@ -108,7 +108,19 @@ OrderParty:
     city: { type: [string, "null"] }
 OrderParcel:
   type: object
-  required: [id, index, barcode, type, weight_declared_g, status, attempts]
+  required:
+    [
+      id,
+      index,
+      barcode,
+      type,
+      weight_declared_g,
+      weight_measured_g,
+      proof_level,
+      proof_at,
+      status,
+      attempts,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -116,15 +128,46 @@ OrderParcel:
     barcode: { type: string }
     type: { $ref: "common.yaml#/ParcelTypeCode" }
     weight_declared_g: { type: integer }
+    weight_measured_g:
+      description: The weight staff measured, in grams. Null until it is measured.
+      x-cahier: addition
+      type: [integer, "null"]
+    proof_level:
+      description: The proof the delivery of this parcel needs.
+      x-cahier: addition
+      $ref: "common.yaml#/ProofLevel"
+    proof_at:
+      description: When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator).
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     status: { $ref: "common.yaml#/ParcelStatus" }
     attempts: { type: integer, minimum: 0 }
 OrderCancelRecord:
   type: object
-  required: [at, fee]
+  required: [at, fee, fee_millimes]
   additionalProperties: false
   properties:
     at: { $ref: "common.yaml#/UtcTimestamp" }
     fee: { $ref: "common.yaml#/CancelFee" }
+    fee_millimes:
+      description: The amount charged, as stored when the order was canceled. Set exactly when `fee` is `applies`, otherwise null.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+OrderCancelOption:
+  type: object
+  x-cahier: addition
+  description: >-
+    What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same
+    option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is
+    the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only
+    while the setting does not change (see issue #132).
+  required: [option, fee_millimes]
+  additionalProperties: false
+  properties:
+    option: { $ref: "common.yaml#/CancelOptionCode" }
+    fee_millimes:
+      description: The fee of a `withFee` cancel. Null for every other option.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
 Order:
   type: object
   required:
@@ -144,6 +187,8 @@ Order:
       parcels,
       loss_reported,
       cancel,
+      cancel_option,
+      fragile,
       address_unconfirmed,
       departure,
       arrival,
@@ -184,6 +229,11 @@ Order:
       description: True whenever a counted parcel is lost.
     cancel:
       oneOf: [{ $ref: "#/OrderCancelRecord" }, { type: "null" }]
+    cancel_option: { $ref: "#/OrderCancelOption", x-cahier: addition }
+    fragile:
+      type: boolean
+      description: The sender declared the parcels fragile.
+      x-cahier: addition
 OrderList:
   type: object
   required: [items, next_cursor]

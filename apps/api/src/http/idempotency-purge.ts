@@ -9,6 +9,9 @@ export const IDEMPOTENCY_PURGE_EVERY_MS = 60 * 60 * 1000;
  * only clear `orders.idempotency_scope`). The stored answer of an order holds names, phones and addresses, so it must not stay;
  * the scope of the order is freed with the key (R202). Returns how many keys it deleted.
  */
-export async function purgeExpiredIdempotency(db: Db, now: () => Date = () => new Date()): Promise<number> {
+export async function purgeExpiredIdempotency(
+  db: Db,
+  now: () => Date = () => new Date(),
+): Promise<number> {
   return new DbIdempotencyStore(db, () => now().getTime(), 300_000, db).purgeExpired();
 }

@@ -24,12 +24,12 @@ const PAGE = 100;
 const MAX_PAGES = 100;
 
 /** 401 means the session is gone; every other refusal has no message of its own here. */
-function fail(status: number, error: unknown): never {
+export function fail(status: number, error: unknown): never {
   if (status === 401) throw new AuthRequiredError();
   throw new ServerError(traceIdOf(error));
 }
 
-const rowOf = (order: ApiOrder): OrderRow => ({
+export const rowOf = (order: ApiOrder): OrderRow => ({
   code: order.tracking_number,
   recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
   service: order.service,
@@ -38,12 +38,13 @@ const rowOf = (order: ApiOrder): OrderRow => ({
   totalMillimes: order.total_millimes,
 });
 
-async function listAll(client: Client): Promise<ApiOrder[]> {
+/** Every page of the list, or of the orders in `status` only. */
+export async function listAll(client: Client, status?: ApiOrder["status"][]): Promise<ApiOrder[]> {
   const all: ApiOrder[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const { data, error, response } = await client.GET("/v1/orders", {
-      params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      params: { query: { status, limit: PAGE, ...(cursor ? { cursor } : {}) } },
     });
     if (!response.ok || !data) fail(response.status, error);
     all.push(...data.items);
@@ -63,7 +64,8 @@ async function idOf(client: Client, code: string): Promise<string | null> {
     params: { query: { tracking, limit: 1 } },
   });
   if (!response.ok || !data) fail(response.status, error);
-  return data.items[0]?.id ?? null;
+  // The row must carry the number asked for (RV-32): a lost filter would answer another order.
+  return data.items.find((o) => o.tracking_number === tracking)?.id ?? null;
 }
 
 async function readOrder(client: Client, id: string): Promise<ApiOrder | null> {
@@ -109,7 +111,10 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
     etaUtc: order.eta_at,
     lossReported: order.loss_reported,
     sender: { name: order.sender.name ?? CLOSED_ACCOUNT_NAME, address: order.sender.address },
-    recipient: { name: order.recipient.name ?? CLOSED_ACCOUNT_NAME, address: order.recipient.address },
+    recipient: {
+      name: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
+      address: order.recipient.address,
+    },
     totalMillimes: order.total_millimes,
     priceLines: order.lines.map((line) => ({
       kind: line.kind,
@@ -140,7 +145,7 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
 
 type OrdersRead = Pick<
   OrdersPort,
-  "listOrders" | "getOrderDetail" | "cancelOrder" | "lookupTracking"
+  "listOrders" | "getConfirmation" | "getOrderDetail" | "cancelOrder" | "lookupTracking"
 >;
 
 export function createApiOrdersRead(client: Client): OrdersRead {
@@ -158,6 +163,23 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       }
       const orders = await cached.list;
       return buildOrdersPage(orders.map(rowOf), query);
+    },
+
+    async getConfirmation(_session, code) {
+      const id = await idOf(client, code);
+      if (!id) return null;
+      const order = await readOrder(client, id);
+      if (!order) return null;
+      return {
+        code: order.tracking_number,
+        recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
+        // The API order carries no pickup window (#140) and no slip (RV-28).
+        pickup: null,
+        slipHref: null,
+        status: order.status,
+        cancelOption: cancelOptionOf(order.status),
+        cancel: order.cancel,
+      };
     },
 
     async getOrderDetail(_session, code): Promise<OrderDetailResult> {

@@ -9,9 +9,13 @@ import {
 } from "./accounts";
 import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
-import { getOrderDetail, listOrders } from "./account-orders";
+import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
-import { createOrder, findOrderByKey } from "./orders";
+import { cancelOption } from "./cancel-option";
+import { readTable } from "./mock-db";
+import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
+import { activePickupMission } from "./states";
+import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupTracking } from "./tracking";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
@@ -31,6 +35,7 @@ import type {
   OrdersPort,
   PricingPort,
   ProfilePort,
+  HomePort,
 } from "./ports";
 import {
   getProfile,
@@ -49,6 +54,21 @@ export function createMockOrders(): OrdersPort {
     createOrder: (request, key) => createOrder(request, key),
     findOrderByKey,
     listOrders,
+    async getConfirmation(session, code) {
+      const confirmation = await getOrderConfirmation(code);
+      if (!confirmation) return null;
+      const slip = await getOrderSlip(code);
+      const row = readTable<AccountOrder>(ACCOUNT_ORDERS)[confirmation.code];
+      // The cancel block is for the signed-in owner only, like the account page.
+      const own = row && session && row.ownerAccountId === session.accountId ? row : null;
+      return {
+        ...confirmation,
+        slipHref: slip?.href ?? null,
+        status: row?.status ?? "received",
+        cancelOption: own ? cancelOption(own, activePickupMission(own.code)) : null,
+        cancel: own?.cancel ?? null,
+      };
+    },
     getOrderDetail,
     cancelOrder,
     lookupTracking,
@@ -158,7 +178,6 @@ export function createMockProfile(): ProfilePort {
     addressBookAvailable: true,
     invoicesAvailable: true,
     claimsAvailable: true,
-    homeAvailable: true,
     get: async (session) => ({
       ...(await getProfile(session)),
       phoneVerified: findById(session.accountId)?.phoneVerified ?? false,
@@ -168,6 +187,10 @@ export function createMockProfile(): ProfilePort {
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
   };
+}
+
+export function createMockHome(): HomePort {
+  return { kind: "mock", getDashboard };
 }
 
 export function createMockOrderAccount(): OrderAccountPort {

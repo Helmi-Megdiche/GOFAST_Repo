@@ -3,7 +3,7 @@ import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
 import { ordersPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
-import { clearDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof } from "./phone-proof";
 import { buildOrderRequest, fingerprint } from "./request";
 
@@ -13,7 +13,7 @@ export type SubmitResult =
   | { status: "lost" }
   /**
    * 401: no session; the caller goes to sign-in and back. A guest keeps the draft; a session that
-   * ended took the draft with it (clearSessionCopy).
+   * ended leaves it locked to its owner (GH-143), and nothing is sent while it is.
    */
   | { status: "signIn" }
   | { status: "incomplete" }
@@ -24,7 +24,7 @@ export type SubmitResult =
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
   const code = await ordersPort().findOrderByKey(idempotencyKey);
   if (!code) return null;
-  clearDraft();
+  clearDraft(idempotencyKey);
   return { status: "created", code };
 }
 
@@ -36,6 +36,7 @@ async function existingOrder(idempotencyKey: string): Promise<SubmitResult | nul
  * A tab whose draft was changed elsewhere sends nothing ("changed") and shows the saved draft.
  */
 export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
+  if (isDraftLocked(draft.idempotencyKey)) return { status: "signIn" };
   const stored = loadDraft();
   if (!stored || stored.idempotencyKey !== draft.idempotencyKey) {
     return (await existingOrder(draft.idempotencyKey)) ?? { status: "incomplete" };
@@ -117,9 +118,11 @@ export async function resolveLostSubmit(
 ): Promise<{ code: string } | { draft: OrderDraft }> {
   const code = await ordersPort().findOrderByKey(draft.idempotencyKey);
   if (code) {
-    clearDraft();
+    clearDraft(draft.idempotencyKey);
     return { code };
   }
+  // The session ended meanwhile (GH-143): the attempt stays as it is for its owner (R202).
+  if (isDraftLocked(draft.idempotencyKey)) return { draft };
   // Built on the saved copy of this attempt when there is one: what the refusal just changed (a
   // verified phone that no longer counts) is not undone by the tab's older copy.
   const stored = loadDraft();

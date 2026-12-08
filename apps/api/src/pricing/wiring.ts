@@ -20,11 +20,16 @@ export function pricingOptions(deps: {
     limiter: new RateLimiter(deps.redis),
     now: deps.now,
   });
-  return { controllers: [PricingController], providers: [{ provide: PricingService, useValue: service }] };
+  return {
+    controllers: [PricingController],
+    providers: [{ provide: PricingService, useValue: service }],
+  };
 }
 
 /** Merges the options of several modules into the one the app takes. */
-export function mergeOptions(...parts: Pick<AppOptions, "controllers" | "providers">[]): Pick<AppOptions, "controllers" | "providers"> {
+export function mergeOptions(
+  ...parts: Pick<AppOptions, "controllers" | "providers">[]
+): Pick<AppOptions, "controllers" | "providers"> {
   return {
     controllers: parts.flatMap((p) => p.controllers ?? []),
     providers: parts.flatMap((p) => p.providers ?? []),

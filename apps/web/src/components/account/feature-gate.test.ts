@@ -3,7 +3,7 @@ import { profilePort } from "@/lib/data";
 import { featureAvailable, type AccountFeature } from "./feature-available";
 
 /** Screens with no API route yet. The address book left this list in 20-e (8 routes under /v1/me). */
-const HIDDEN: AccountFeature[] = ["home", "email", "invoices", "claims"];
+const HIDDEN: AccountFeature[] = ["email", "invoices", "claims"];
 const FEATURES: AccountFeature[] = [...HIDDEN, "addressBook"];
 
 /** GH-20 (20-d, RV-28): with `account` on, a screen without an API route is hidden, not filled with mock data. */

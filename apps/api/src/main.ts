@@ -23,7 +23,12 @@ const me = meOptions({ db, redis });
 const merged = mergeOptions(auth, pricing, orders, me);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
-const app = await createApp(config, { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency });
+const app = await createApp(config, {
+  ...auth,
+  controllers: merged.controllers,
+  providers: merged.providers,
+  idempotency,
+});
 // SIGTERM and SIGINT: stop listening, let the requests in flight finish, then redis and the database (one owner of the signals).
 onShutdown("api", apiShutdownSteps({ app, redis, db }));
 await app.listen(config.port, config.host);

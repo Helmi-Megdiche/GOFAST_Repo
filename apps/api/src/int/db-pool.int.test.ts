@@ -105,7 +105,9 @@ describe("close() leaves nothing open and the container stop raises no error (fo
       const before = sockets();
       const d = new Db(own.url("fastgo_app"), 4);
       // Two clients idle, two busy at the moment of close().
-      await Promise.all([1, 2].map(() => d.withNoActor((tx) => tx.execute("select pg_sleep(0.1)"))));
+      await Promise.all(
+        [1, 2].map(() => d.withNoActor((tx) => tx.execute("select pg_sleep(0.1)"))),
+      );
       const busy = [1, 2].map(() => d.withNoActor((tx) => tx.execute("select pg_sleep(0.3)")));
       await settle(50);
       await d.close();
@@ -176,7 +178,12 @@ describe("close() gives up after closeTimeoutMs on a client that never ends (#11
   it("resolves after the timeout and logs exactly one db_close_timeout with the number of clients still open", async () => {
     const relay = await startRelay(db.host, db.port);
     const logged: DbLogEntry[] = [];
-    const d = new Db(`postgres://fastgo_app:app-test@127.0.0.1:${relay.port}/fastgo`, 2, (e) => logged.push(e), 50);
+    const d = new Db(
+      `postgres://fastgo_app:app-test@127.0.0.1:${relay.port}/fastgo`,
+      2,
+      (e) => logged.push(e),
+      50,
+    );
     try {
       await d.withNoActor((tx) => tx.execute("select 1"));
       relay.hold();

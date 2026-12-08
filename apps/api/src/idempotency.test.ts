@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { MemoryIdempotencyStore, canonical, fingerprint } from "./http/idempotency.ts";
 import { idempotencyContract } from "./idempotency.contract.ts";
 
-idempotencyContract("memory store (one process only)", (clock, lockMs) => new MemoryIdempotencyStore(() => clock.now, lockMs));
+idempotencyContract(
+  "memory store (one process only)",
+  (clock, lockMs) => new MemoryIdempotencyStore(() => clock.now, lockMs),
+);
 
 describe("fingerprint is canonical", () => {
   const r = "POST /v1/orders";
