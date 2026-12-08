@@ -28,10 +28,12 @@ const zone = (id: string, name: string, nameAr: string, governorate: string) => 
 
 const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   offers: [
-    { code: "express", fromMillimes: 15_000, packagingMillimes: null },
-    { code: "standard", fromMillimes: 10_000, packagingMillimes: 2_000 },
+    { code: "express", fromMillimes: 15_000, packagingMillimes: null, cutoffTime: null },
+    { code: "standard", fromMillimes: 10_000, packagingMillimes: 2_000, cutoffTime: null },
   ],
   fragileFeeMillimes: null,
+  parcelTypes: [],
+  declaredValueFeeMillimes: null,
   retryFeeMillimes: 0,
   returnFeeMillimes: 5_000,
   zones: [
@@ -86,7 +88,9 @@ describe("W13: an option GOFAST has not priced", () => {
       packaging: "ok",
     });
     const none = catalog({
-      offers: [{ code: "standard", fromMillimes: 10_000, packagingMillimes: null }],
+      offers: [
+        { code: "standard", fromMillimes: 10_000, packagingMillimes: null, cutoffTime: null },
+      ],
     });
     expect(missingOptions(none, parcel).packaging).toBe("disabled");
   });

@@ -166,7 +166,8 @@
     "home": "الرئيسية",
     "loading": "جارٍ التحميل…",
     "from": "ابتداءً من",
-    "notAvailableYet": "هذا القسم غير متاح بعد."
+    "notAvailableYet": "هذا القسم غير متاح بعد.",
+    "pricesUnavailable": "لا يمكن عرض الأسعار حاليًا."
   },
   "languageSwitcher": {
     "label": "اللغة"

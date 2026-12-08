@@ -85,7 +85,14 @@ export interface OrdersPort {
 
 /** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */
 export type Catalog = {
-  offers: { code: ServiceCode; fromMillimes: number | null; packagingMillimes: number | null }[];
+  offers: {
+    code: ServiceCode;
+    fromMillimes: number | null;
+    packagingMillimes: number | null;
+    cutoffTime: string | null;
+  }[];
+  parcelTypes: { code: ParcelTypeCode; limit: string | null }[];
+  declaredValueFeeMillimes: number | null;
   fragileFeeMillimes: number | null;
   retryFeeMillimes: number | null;
   returnFeeMillimes: number | null;
@@ -114,7 +121,8 @@ export type QuoteAnswer =
   /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
   | { status: "unavailable" };
 
-export type ZoneAnswer = ZoneResult | { status: "unavailable" };
+/** "limited": 429, the visitor must wait. "unavailable": any other answer with no meaning here. */
+export type ZoneAnswer = ZoneResult | { status: "limited" } | { status: "unavailable" };
 
 export interface PricingPort {
   readonly kind: "mock" | "api";
