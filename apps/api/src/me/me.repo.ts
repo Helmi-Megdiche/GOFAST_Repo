@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
+import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { MePort, SavedAddress, SavedRecipient } from "./me.service.ts";
 
@@ -81,6 +82,39 @@ export class MeRepo implements MePort {
     return this.db.withActor(actor, fn);
   }
 
+  /**
+   * B1 (GH-23): every write of the saved rows reads the status of the account FOR SHARE as the first statement of its own transaction. A close
+   * that commits first is seen as closed (nothing is written); a close that comes later waits for this transaction (the account row is always
+   * locked first, see close_account in 0016). The check of the service before it is only the early answer.
+   */
+  private runWrite<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.run(actor, async (tx) => {
+      const r = (
+        await tx.execute(
+          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+        )
+      ).rows[0] as Raw | undefined;
+      if (!r || r.status !== "active") throw new ApiError("ACCESS_DENIED");
+      return fn(tx);
+    });
+  }
+
+  /** R105: closes the caller's account. The definer decides and returns the outcome; only a close leaves an audit event (no name, no phone). */
+  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder"> {
+    return this.run(actor, async (tx) => {
+      const outcome = (
+        (await tx.execute(sql`select core.close_account() as outcome`)).rows[0] as Raw
+      ).outcome as "closed" | "alreadyClosed" | "activeOrder";
+      if (outcome === "closed") {
+        await tx.execute(
+          sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+              values (${actor.userId}::uuid, ${actor.role}, 'account.closed', 'account', ${actor.userId}, '{}'::jsonb)`,
+        );
+      }
+      return outcome;
+    });
+  }
+
   readAccount(actor: Actor): Promise<{ status: string } | null> {
     return this.run(actor, async (tx) => {
       const r = (
@@ -104,7 +138,7 @@ export class MeRepo implements MePort {
     at: Date,
   ): Promise<SavedAddress> {
     const owner = ownerOf(actor);
-    return this.run(actor, async (tx) =>
+    return this.runWrite(actor, async (tx) =>
       addressOut(
         (
           await tx.execute(
@@ -122,7 +156,7 @@ export class MeRepo implements MePort {
     id: string,
     v: { label: string; text: string; landmark: string },
   ): Promise<SavedAddress | null> {
-    return this.run(actor, async (tx) => {
+    return this.runWrite(actor, async (tx) => {
       const r = (
         await tx.execute(
           sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark}
@@ -135,7 +169,7 @@ export class MeRepo implements MePort {
   }
 
   archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean> {
-    return this.run(actor, async (tx) => {
+    return this.runWrite(actor, async (tx) => {
       const done = await tx.execute(
         sql`update core.addresses a set archived_at = ${at.toISOString()}::timestamptz
             where a.id = ${id}::uuid and a.archived_at is null and ${notARecipientsAddress}
@@ -165,7 +199,7 @@ export class MeRepo implements MePort {
   ): Promise<SavedRecipient> {
     const owner = ownerOf(actor);
     const when = sql`${at.toISOString()}::timestamptz`;
-    return this.run(actor, async (tx) => {
+    return this.runWrite(actor, async (tx) => {
       // The recipient has its OWN address row (never null, Q8): text and landmark only, like the address book (R201).
       const address = (
         await tx.execute(
@@ -202,7 +236,7 @@ export class MeRepo implements MePort {
   ): Promise<SavedRecipient | null> {
     // A saved recipient always has its own address row. One that has none (a row of the old shape) is not editable: throwing inside the
     // transaction rolls back the name and phone written just before, so the 404 leaves nothing behind.
-    return this.run(actor, async (tx) => {
+    return this.runWrite(actor, async (tx) => {
       const r = (
         await tx.execute(
           sql`update core.recipients r set name = ${v.name}, phone_e164 = ${v.phone}, locale = coalesce(${v.locale}::text, r.locale)
@@ -225,7 +259,7 @@ export class MeRepo implements MePort {
 
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean> {
     const when = sql`${at.toISOString()}::timestamptz`;
-    return this.run(actor, async (tx) => {
+    return this.runWrite(actor, async (tx) => {
       const r = (
         await tx.execute(
           sql`update core.recipients r set archived_at = ${when} where r.id = ${id}::uuid and r.archived_at is null returning r.address_id`,

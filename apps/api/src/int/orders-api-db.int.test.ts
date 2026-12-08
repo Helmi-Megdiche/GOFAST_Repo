@@ -569,12 +569,13 @@ describe("GH-22 RV-23: NULL in the checks of 0011", () => {
       ((await q("select core.sms_tracking_payload($1::uuid) as p", [id])).rows[0] as { p: unknown })
         .p;
     expect(await payload(company)).toMatchObject({ locale: "fr" });
-    await q(
-      "insert into core.accounts (id, kind, role, full_name, phone_e164, status, closed_at) values ($1, 'customer', 'individual', 'Fermé', '+21620111777', 'closed', now())",
-      [randomUUID()],
-    );
-    const closed = (await q("select id from core.accounts where phone_e164 = '+21620111777'"))
-      .rows[0].id as string;
+    // GH-23 (0016): a closed account holds no identity, so it has no phone to look it up by.
+    const closed = (
+      await q(
+        "insert into core.accounts (id, kind, role, status, closed_at) values ($1, 'customer', 'individual', 'closed', now()) returning id",
+        [randomUUID()],
+      )
+    ).rows[0].id as string;
     const mine = await insertOrder({
       owner_company_id: null,
       owner_account_id: closed,

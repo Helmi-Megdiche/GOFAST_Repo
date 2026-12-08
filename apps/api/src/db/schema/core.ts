@@ -172,12 +172,13 @@ export const addresses = core.table(
     ownerAccountId: uuid("owner_account_id").references(() => accounts.id),
     ownerCompanyId: uuid("owner_company_id").references(() => companies.id),
     label: text("label"),
-    line: text("line").notNull(),
+    line: text("line"), // null only once erased_at is set (0016, CHECK addresses_erased_line)
     landmark: text("landmark").notNull().default(""),
     location: geography("location", "Point"),
     zoneId: uuid("zone_id").references(() => zones.id),
     isPickupPoint: boolean("is_pickup_point").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    erasedAt: timestamp("erased_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   () => [check("addresses_one_owner", sql`num_nonnulls(owner_account_id, owner_company_id) = 1`)],
@@ -187,11 +188,12 @@ export const recipients = core.table("recipients", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerAccountId: uuid("owner_account_id").references(() => accounts.id),
   ownerCompanyId: uuid("owner_company_id").references(() => companies.id),
-  name: text("name").notNull(),
-  phoneE164: text("phone_e164").notNull(),
+  name: text("name"), // null only once erased_at is set (0016)
+  phoneE164: text("phone_e164"),
   addressId: uuid("address_id").references(() => addresses.id),
   locale: text("locale").notNull().default("fr"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  erasedAt: timestamp("erased_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 

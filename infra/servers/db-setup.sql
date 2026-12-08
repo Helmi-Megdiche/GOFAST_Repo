@@ -47,6 +47,8 @@ select 'create role fastgo_order_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_order_writer') \gexec
 select 'create role fastgo_staff_auth nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_staff_auth') \gexec
+select 'create role fastgo_account_eraser nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_account_eraser') \gexec
 
 \if :from_vars
   alter role fastgo_migrator password :'pw_migrator';
@@ -72,6 +74,9 @@ grant fastgo_order_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0013 (GH-25) hands the back-office second-factor definers (staff_totp_*) to fastgo_staff_auth, with the same SET-only
 -- grant. 0013 stops if this line is missing.
 grant fastgo_staff_auth to fastgo_migrator with inherit false, set true;
+-- Migration 0016 (GH-23) hands the account-closing definer (close_account) to fastgo_account_eraser, with the same SET-only grant. 0016
+-- stops if this line is missing.
+grant fastgo_account_eraser to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;
 grant create on database fastgo to fastgo_migrator;

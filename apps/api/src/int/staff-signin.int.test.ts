@@ -89,11 +89,19 @@ async function make(role: string, over: { enrol?: boolean; status?: string } = {
   const email = `person${seq}@fastgo.example`;
   const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
   const closed = over.status === "closed";
-  await q(
-    `insert into core.accounts (id, kind, role, full_name, email, password_hash, phone_verified_at, status, closed_at)
-     values ($1, $2, $3, 'Test', $4, $5, now(), $6, ${closed ? "now()" : "null"})`,
-    [id, kind, role, email, await passwords.hash(PASSWORD), over.status ?? "active"],
-  );
+  // GH-23 (0016): a closed account holds no identity (CHECK accounts_closed_erased), so a closed one is made as close_account leaves it.
+  if (closed)
+    await q(
+      "insert into core.accounts (id, kind, role, status, closed_at) values ($1, $2, $3, 'closed', now())",
+      [id, kind, role],
+    );
+  else {
+    await q(
+      `insert into core.accounts (id, kind, role, full_name, email, password_hash, phone_verified_at, status)
+       values ($1, $2, $3, 'Test', $4, $5, now(), $6)`,
+      [id, kind, role, email, await passwords.hash(PASSWORD), over.status ?? "active"],
+    );
+  }
   const secret = newSecret();
   const enrol = over.enrol ?? kind === "staff";
   if (enrol) {

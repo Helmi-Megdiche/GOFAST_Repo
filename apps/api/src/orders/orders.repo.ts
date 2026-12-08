@@ -141,6 +141,15 @@ export class OrdersRepo implements OrdersPort {
         ? { account: null, company: actor.accountId }
         : { account: actor.userId, company: null };
     return this.run(actor, async (tx) => {
+      // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
+      // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
+      // later waits for this transaction (the account row is always locked first).
+      const open = (
+        await tx.execute(
+          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+        )
+      ).rows[0] as Raw | undefined;
+      if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
       const address = async (
         a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
         zoneId: string,

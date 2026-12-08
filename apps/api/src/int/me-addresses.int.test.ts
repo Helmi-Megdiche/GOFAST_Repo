@@ -752,9 +752,10 @@ describe("GH-122 RV-19 RV-20: a closed account writes nothing", () => {
     ip = "10.22.5.1";
     const who = await customer();
     const a = (await call("POST", AD, { cookie: who.cookie, body: addr() })).json();
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
-      who.id,
-    ]);
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1",
+      [who.id],
+    );
     for (const res of [
       await call("PATCH", `${AD}/${a.id}`, { cookie: who.cookie, body: addr({ label: "pris" }) }),
       await call("POST", AD, { cookie: who.cookie, body: addr() }),

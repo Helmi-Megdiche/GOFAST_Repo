@@ -527,9 +527,12 @@ export class AuthService {
         set.push(sql`notify_email = ${change.notifications.email}`);
         set.push(sql`notify_offers = ${change.notifications.offers}`);
       }
-      await tx.execute(
-        sql`update core.accounts set ${sql.join(set, sql`, `)} where id = ${actor.userId}::uuid`,
+      // B1 (GH-23): one UPDATE with the status in its WHERE. If a close commits first the row is closed and nothing changes; if it comes
+      // later it waits for this transaction. Without it a closed account could get a name back (and the CHECK would answer 500).
+      const done = await tx.execute(
+        sql`update core.accounts set ${sql.join(set, sql`, `)} where id = ${actor.userId}::uuid and status = 'active' returning id`,
       );
+      if (done.rows.length === 0) throw new ApiError("ACCESS_DENIED");
       return this.me(actor, tx);
     });
   }

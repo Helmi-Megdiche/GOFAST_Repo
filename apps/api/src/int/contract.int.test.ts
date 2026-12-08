@@ -22,6 +22,9 @@ let testDb: TestDb;
 let db: Db;
 let redis: Redis;
 let stopRedis: () => Promise<void>;
+let closerCookie: string;
+let holderAccount = "";
+let holderCookie = "";
 let sessionCookie = "";
 let staffCookie = "";
 const ORIGIN = "https://gofast.example";
@@ -147,6 +150,50 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   staffCookie = await new SessionStore(redis).create(agent, true, agentFrom);
+  // GH-23: a customer with no order, whose account the closeMe run closes (204, then 401 for every later call: all documented).
+  const closer = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Fermeture', '+21620777003', now()) returning id`,
+    )
+  ).rows[0].id as string;
+  const closerFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [closer],
+    )
+  ).rows[0].v as string;
+  closerCookie = await new SessionStore(redis).create(closer, false, closerFrom);
+  // B1 minor 2: a customer who keeps an ACTIVE order of their own, that no other route of this file reaches (the seed order is cancelled by the
+  // cancelOrder run, so it cannot be the account that must stay refused by closeMe: the first version of the assertion found it closed).
+  holderAccount = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Actif', '+21620777004', now()) returning id`,
+    )
+  ).rows[0].id as string;
+  const holderAddress = (
+    await q(
+      `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue Active', $2) returning id`,
+      [holderAccount, zone],
+    )
+  ).rows[0].id as string;
+  const holderRecipient = (
+    await q(
+      `insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Destinataire Actif', '+21620777005', $2) returning id`,
+      [holderAccount, holderAddress],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
+     values ('FG-HOLD-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'confirmed')`,
+    [holderAccount, holderAddress, holderRecipient],
+  );
+  const holderFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [holderAccount],
+    )
+  ).rows[0].v as string;
+  holderCookie = await new SessionStore(redis).create(holderAccount, false, holderFrom);
   await app.listen(0, "0.0.0.0");
   port = (app.getHttpServer().address() as AddressInfo).port;
 });
@@ -251,6 +298,31 @@ describe("Schemathesis against the contract", () => {
       );
     });
   }
+
+  // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
+  // account that has none: 204, then 401 (the session is gone), both in the contract.
+  it("finds no difference on closeMe, signed in with an active order (409)", async () => {
+    await schemathesis(
+      ["closeMe"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${holderCookie}`, `Origin: ${ORIGIN}`],
+    );
+    // B1 minor 2: the run asked to close the seed account many times with generated input; the active order must have refused every one.
+    expect(
+      (
+        await testDb.superClient.query("select status from core.accounts where id = $1", [
+          holderAccount,
+        ])
+      ).rows[0].status,
+    ).toBe("active");
+  });
+  it("finds no difference on closeMe, signed in with no order (204, then 401)", async () => {
+    await schemathesis(
+      ["closeMe"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
 
   // confirmOrder is for staff: signed in as an agent, it answers 200 or 409 for the seeded order and 404 for the others.
   it("finds no difference on confirmOrder, signed in as an agent", async () => {

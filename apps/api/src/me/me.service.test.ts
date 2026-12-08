@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import { type MePort, MeService } from "./me.service.ts";
+import { type MePort, MeService, type SessionsPort } from "./me.service.ts";
 
 // GH-122: the order of the checks of the address book and the saved recipients, with a fake database. The real one is in
 // me-addresses.int.test.ts. RV-08: `pnpm test` runs this suite a second time with the date 40 days ahead; the clock is injected.
@@ -36,6 +36,7 @@ const port = (over: Partial<Record<keyof MePort, unknown>> = {}) => {
       ...v,
     })),
     archiveRecipient: vi.fn(async () => true),
+    closeAccount: vi.fn(async () => "closed"),
     ...over,
   };
   return {
@@ -251,5 +252,65 @@ describe("GH-122 Q1: DELETE", () => {
         service.updateRecipient(actor, ID, { name: "n", phone: "+21620000001", address: "a" }),
       ),
     ).toEqual(["NOT_FOUND", []]);
+  });
+});
+
+describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the sessions after the commit", () => {
+  const withSessions = (
+    outcome: string,
+    destroyAll: SessionsPort["destroyAll"] = vi.fn(async () => 1),
+  ) => {
+    const warn = vi.fn();
+    const { p } = port({ closeAccount: vi.fn(async () => outcome) });
+    const service = new MeService({
+      port: p as unknown as MePort,
+      sessions: { destroyAll },
+      now: () => AT,
+      warn,
+    });
+    return { p, service, destroyAll, warn };
+  };
+  it("closed: the sessions of the account (the person, not the company) are destroyed once, after the close", async () => {
+    const merchant: Actor = { accountId: "company", userId: "member", role: "merchant" };
+    const { p, service, destroyAll } = withSessions("closed");
+    await expect(service.closeMe(merchant)).resolves.toBeUndefined();
+    expect(p.closeAccount).toHaveBeenCalledWith(merchant);
+    expect(destroyAll).toHaveBeenCalledTimes(1);
+    expect(destroyAll).toHaveBeenCalledWith("member");
+    expect(p.closeAccount.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(destroyAll).mock.invocationCallOrder[0]!,
+    );
+  });
+  it("activeOrder: 409 STATE_CONFLICT with the field `orders` and the reason `activeOrder`; no session is touched", async () => {
+    const { service, destroyAll } = withSessions("activeOrder");
+    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "orders", reason: "activeOrder" }],
+    ]);
+    expect(destroyAll).not.toHaveBeenCalled();
+  });
+  it("alreadyClosed: 401, as a second call answers; no session is touched", async () => {
+    const { service, destroyAll } = withSessions("alreadyClosed");
+    expect(await fieldsOf(service.closeMe(actor))).toEqual(["AUTH_REQUIRED", []]);
+    expect(destroyAll).not.toHaveBeenCalled();
+  });
+  it("Redis failing after the commit still answers 204: the stored status refuses the sessions, and the failure is logged without any identity", async () => {
+    const { service, warn } = withSessions("closed", async () => {
+      throw new Error("redis down");
+    });
+    await expect(service.closeMe(actor)).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).not.toContain("redis down");
+  });
+  it("a database error is not swallowed: the sessions stay and the error reaches the filter (a 500, not a 204)", async () => {
+    const { p } = port({
+      closeAccount: vi.fn(async () => {
+        throw new Error("db");
+      }),
+    });
+    const destroyAll = vi.fn(async () => 1);
+    const service = new MeService({ port: p as unknown as MePort, sessions: { destroyAll } });
+    await expect(service.closeMe(actor)).rejects.toThrow("db");
+    expect(destroyAll).not.toHaveBeenCalled();
   });
 });

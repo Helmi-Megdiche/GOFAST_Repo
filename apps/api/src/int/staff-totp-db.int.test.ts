@@ -25,10 +25,17 @@ async function account(role: string, over: { status?: string } = {}): Promise<st
   seq += 1;
   const id = randomUUID();
   const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
-  await q(
-    `insert into core.accounts (id, kind, role, full_name, phone_e164, status, closed_at) values ($1, $2, $3, 'Test', $4, $5, ${over.status === "closed" ? "now()" : "null"})`,
-    [id, kind, role, `+2162066${String(1000 + seq)}`, over.status ?? "active"],
-  );
+  // GH-23 (0016): a closed account holds no identity (CHECK accounts_closed_erased): it is made as close_account leaves it.
+  if (over.status === "closed")
+    await q(
+      "insert into core.accounts (id, kind, role, status, closed_at) values ($1, $2, $3, 'closed', now())",
+      [id, kind, role],
+    );
+  else
+    await q(
+      "insert into core.accounts (id, kind, role, full_name, phone_e164, status) values ($1, $2, $3, 'Test', $4, 'active')",
+      [id, kind, role, `+2162066${String(1000 + seq)}`],
+    );
   return id;
 }
 const secret = (tag: string) =>

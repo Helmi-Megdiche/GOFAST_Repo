@@ -206,9 +206,11 @@ describe("GH-120a pickup_arrivals: who may read (RV-19, RV-20)", () => {
     await mission(o, { arrivedAgo: "5 minutes" });
     const actor: Actor = { userId: member, accountId: ids.companyA, role: "merchant" };
     expect(await arrivals(actor, [o])).toHaveLength(1); // control: the same call answers while the account is active
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
-      member,
-    ]);
+    // 0016: a closed account is an erased one (CHECK accounts_closed_erased), so the close clears the identity columns too.
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1",
+      [member],
+    );
     expect(await arrivals(actor, [o])).toEqual([]);
   });
 });

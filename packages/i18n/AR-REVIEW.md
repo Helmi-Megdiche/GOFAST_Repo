@@ -98,6 +98,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.STATE_CONFLICT` | هذا الإجراء غير ممكن في الحالة الحالية. | Cette action n'est pas possible dans l'état actuel. | [ ] |
 | `apiErrors.TOO_MANY_ATTEMPTS` | محاولات كثيرة جدًا، حاول لاحقًا. | Trop de tentatives, réessayez plus tard. | [ ] |
 | `apiErrors.VALIDATION_FAILED` | بعض الحقول مفقودة أو غير صالحة. | Certains champs sont manquants ou invalides. | [ ] |
+| `apiErrors.activeOrder` | لا تزال هناك طلبية قيد التنفيذ. يمكنك إغلاق حسابك بعد انتهائها. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `apiErrors.addressMismatch` | العنوانان ليسا عنواني السعر المحسوب: احسب السعر من جديد. | Les adresses ne sont pas celles du prix calculé : calculez le prix à nouveau. | [ ] |
 | `apiErrors.addressUnconfirmed` | تعذّر تحديد هذا العنوان على الخريطة: اختر المعتمدية من القائمة. | Cette adresse n'a pas pu être placée sur la carte : choisissez la délégation dans la liste. | [ ] |
 | `apiErrors.claimOnly` | تم استلام الطرد بالفعل: قدّم شكوى. | Le colis est déjà pris en charge : faites une réclamation. | [ ] |

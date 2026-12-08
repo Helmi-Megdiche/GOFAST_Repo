@@ -25,7 +25,7 @@ afterAll(async () => {
 
 // Every table of core and gestion must be listed here: a new table without a decision fails.
 // app = table-level rights of fastgo_app; appCols = rights granted column by column (INSERT, UPDATE);
-// ro = what fastgo_readonly may read; rls = false only for reference tables and idempotency_keys.
+// ro = what fastgo_readonly may read; rls = false only for reference tables and idempotency_keys (RLS is enabled but not forced on it since 0016, for the eraser's policies).
 type Cols = Partial<Record<"SELECT" | "INSERT" | "UPDATE", string[]>>;
 type Expect = { app: string[]; appCols?: Cols; ro: "no-hash" | "all" | "none"; rls: boolean };
 const REFERENCE: Expect = { app: ["SELECT"], ro: "all", rls: false };
@@ -57,15 +57,42 @@ const EXPECTED: Record<string, Expect> = {
   "core.companies": OWNED,
   "core.company_members": OWNED,
   // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move.
+  // GH-23 (0016): INSERT is column by column too, so the app can never write erased_at (a row that looks erased); only close_account does.
   "core.addresses": {
-    app: ["INSERT", "SELECT"],
-    appCols: { UPDATE: ["archived_at", "label", "landmark", "line"] },
+    app: ["SELECT"],
+    appCols: {
+      INSERT: [
+        "archived_at",
+        "created_at",
+        "is_pickup_point",
+        "label",
+        "landmark",
+        "line",
+        "location",
+        "owner_account_id",
+        "owner_company_id",
+        "zone_id",
+      ],
+      UPDATE: ["archived_at", "label", "landmark", "line"],
+    },
     ro: "no-hash",
     rls: true,
   },
   "core.recipients": {
-    app: ["INSERT", "SELECT"],
-    appCols: { UPDATE: ["archived_at", "locale", "name", "phone_e164"] },
+    app: ["SELECT"],
+    appCols: {
+      INSERT: [
+        "address_id",
+        "archived_at",
+        "created_at",
+        "locale",
+        "name",
+        "owner_account_id",
+        "owner_company_id",
+        "phone_e164",
+      ],
+      UPDATE: ["archived_at", "locale", "name", "phone_e164"],
+    },
     ro: "no-hash",
     rls: true,
   },
@@ -196,6 +223,57 @@ const WORKER: Record<string, Rights> = {
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
   "core.orders": { c: { SELECT: ["id", "idempotency_scope"], UPDATE: ["idempotency_scope"] } },
 };
+// GH-23 (0016): the owner of close_account. Every policy of it reads core.app_user_id() (close-account-db.int.test.ts proves it).
+const ERASER: Record<string, Rights> = {
+  "core.accounts": {
+    c: {
+      SELECT: ["id", "phone_e164", "role", "status"],
+      UPDATE: [
+        "closed_at",
+        "email",
+        "full_name",
+        "google_sub",
+        "password_hash",
+        "phone_e164",
+        "phone_verified_at",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
+    },
+  },
+  "core.addresses": {
+    c: {
+      SELECT: ["archived_at", "erased_at", "id", "owner_account_id"],
+      UPDATE: ["archived_at", "erased_at", "label", "landmark", "line", "location"],
+    },
+  },
+  "core.recipients": {
+    c: {
+      SELECT: ["address_id", "archived_at", "erased_at", "id", "owner_account_id"],
+      UPDATE: ["archived_at", "erased_at", "name", "phone_e164"],
+    },
+  },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "created_by",
+        "delivery_instructions",
+        "id",
+        "owner_account_id",
+        "pickup_address_id",
+        "recipient_id",
+        "status",
+      ],
+      UPDATE: ["delivery_instructions"],
+    },
+  },
+  "core.outbox": {
+    t: ["DELETE"],
+    c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
+  },
+  "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
+};
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
     c: {
@@ -283,7 +361,8 @@ const ORDER_WRITER: Record<string, Rights> = {
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
-  "core.accounts": { c: { SELECT: ["id", "role", "status"] } },
+  // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
+  "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
   "core.status_events": {
     c: {
@@ -448,6 +527,18 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(STAFF_AUTH).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-23: fastgo_account_eraser (owner of close_account) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_account_eraser");
+    for (const [table, r] of Object.entries(got)) {
+      const want = ERASER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_account_eraser`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(ERASER).filter((t) => !(t in got))).toEqual([]);
+  });
+
   it("GH-22: fastgo_order_writer (owner of the history and SMS definers) has exactly the rights of the map", async () => {
     const got = await rightsOf("fastgo_order_writer");
     for (const [table, r] of Object.entries(got)) {
@@ -481,6 +572,7 @@ describe("grant test: every table, as it is in the database", () => {
       rolreplication: false,
     };
     expect(attrs).toEqual([
+      { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
       { rolname: "fastgo_order_writer", rolcanlogin: false, ...safe },
@@ -495,6 +587,14 @@ describe("grant test: every table, as it is in the database", () => {
     const r = await db.superClient.query(
       `select pg_has_role('fastgo_migrator', 'fastgo_public_reader', 'SET') as can_set,
               pg_has_role('fastgo_migrator', 'fastgo_public_reader', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
+  it("GH-23: the migrator may SET ROLE to the eraser but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_account_eraser', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_account_eraser', 'USAGE') as inherits`,
     );
     expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
   });

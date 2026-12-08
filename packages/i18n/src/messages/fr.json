@@ -1770,7 +1770,8 @@
     "feeRequired": "Les frais d'annulation ont changé : vérifiez-les avant de confirmer.",
     "claimOnly": "Le colis est déjà pris en charge : faites une réclamation.",
     "notCancellable": "Cette commande ne peut plus être annulée.",
-    "notWaitingForConfirmation": "Cette commande n'attend pas de confirmation."
+    "notWaitingForConfirmation": "Cette commande n'attend pas de confirmation.",
+    "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",

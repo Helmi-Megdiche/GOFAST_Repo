@@ -412,9 +412,10 @@ describe("GH-22 R212 RV-05 RV-19: core.cancel_order", () => {
       cancel(staff("customer_service"), id, "received", "none", null),
       /not found|forbidden/i,
     );
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
-      ids.userA,
-    ]);
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1",
+      [ids.userA],
+    );
     await expectDbError(
       cancel(owner(), id, "received", "none", null),
       /forbidden|closed|permission/i,

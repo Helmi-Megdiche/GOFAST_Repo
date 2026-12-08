@@ -25,6 +25,14 @@ import {
 export class MeController {
   constructor(@Inject(MeService) private readonly me: MeService) {}
 
+  /** R105: closes the account of the signed-in person (the contract: individuals and merchants). */
+  @Delete()
+  @HttpCode(204)
+  @Operation("closeMe")
+  closeMe(@Req() req: FastifyRequest): Promise<void> {
+    return this.me.closeMe(req.actor!);
+  }
+
   @Get("addresses")
   @HttpCode(200)
   @Operation("listAddresses")
