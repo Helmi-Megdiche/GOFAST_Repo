@@ -170,8 +170,9 @@ const EXPECTED: Record<string, Expect> = {
   },
   "core.missions": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true }, // GH-22 RV-01: no UPDATE, the definers move a mission
   // GH-96: no table-level SELECT, so the driver's position and the actor stay hidden from the app.
+  // GH-26 S4 (0017): no INSERT for the app any more; every event is written by a definer.
   "core.status_events": {
-    app: ["INSERT"],
+    app: [],
     appCols: {
       SELECT: [
         "event_id",
@@ -384,6 +385,8 @@ const ORDER_WRITER: Record<string, Rights> = {
         "from_status",
         "occurred_at",
         "order_id",
+        "reason_code", // GH-26 R3 (0017)
+        "reason_note",
         "subject_id",
         "subject_type",
         "to_status",

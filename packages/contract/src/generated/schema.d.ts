@@ -332,6 +332,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcels/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a parcel back to the sender
+         * @description DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's. Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturnable`.
+         */
+        post: operations["returnParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/password-resets": {
         parameters: {
             query?: never;
@@ -907,6 +927,11 @@ export interface components {
             /** Format: uuid */
             order_id: string;
             status: components["schemas"]["ParcelStatus"];
+        };
+        /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
+        ParcelReturn: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: string;
         };
         /**
          * @description States of a parcel (docs/spec/regles.md, "États d'un colis").
@@ -1971,6 +1996,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    returnParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelReturn"];
+            };
+        };
+        responses: {
+            /** @description The parcel is `returning`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

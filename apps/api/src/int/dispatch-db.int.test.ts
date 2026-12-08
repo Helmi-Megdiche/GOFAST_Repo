@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BACKOFFICE_ROLES, rightOf, type BackofficeRole, type RightRow } from "@fastgo/domain";
+import {
+  BACKOFFICE_ROLES,
+  FAILURE_REASONS,
+  rightOf,
+  type BackofficeRole,
+  type RightRow,
+} from "@fastgo/domain";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
@@ -479,10 +485,11 @@ describe("GH-26 R2 R501 (DR10): staff retry goes to at_depot only; found brings 
     to: string,
     orderFrom = "in_transit",
     orderTo = "in_transit",
+    reason: string | null = null,
   ) =>
     open().withActor(a, async (tx) => {
       const r = await tx.execute(
-        sql`select core.move_parcel(${parcel}::uuid, ${from}, ${to}, ${orderFrom}, ${orderTo}, ${AT}::timestamptz) as r`,
+        sql`select core.move_parcel(${parcel}::uuid, ${from}, ${to}, ${orderFrom}, ${orderTo}, ${reason}, ${AT}::timestamptz) as r`,
       );
       return (r.rows as { r: Record<string, unknown> }[])[0]!.r;
     });
@@ -605,5 +612,159 @@ describe("GH-26 R2 R501 (DR10): staff retry goes to at_depot only; found brings 
         )
       ).n,
     ).toBe(1);
+  });
+});
+
+describe("GH-26 R3 R502 B5: the reason of an event, from the one list of the domain", () => {
+  let orderForEvents: string;
+  beforeAll(async () => {
+    orderForEvents = await newOrder();
+  });
+  const insert = (cols: Record<string, unknown>) => {
+    const row: Record<string, unknown> = {
+      event_id: randomUUID(),
+      subject_type: "parcel",
+      subject_id: randomUUID(),
+      to_status: "delivery_failed",
+      ...cols,
+    };
+    const names = Object.keys(row);
+    return q(
+      `insert into core.status_events (order_id, ${names.join(", ")}) values ($1, ${names.map((_, i) => `$${i + 2}`).join(", ")})`,
+      [orderForEvents, ...names.map((n) => row[n])],
+    );
+  };
+
+  it("R3: the CHECK on status_events.reason_code (read from pg_constraint) equals FAILURE_REASONS of the domain: one list, GOFAST's five (reponses-gofast.md:50)", async () => {
+    const rows = (
+      await q(
+        `select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'core.status_events'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ $1`,
+        [String.raw`\mreason_code\M.*(IN|ANY)`],
+      )
+    ).rows as { def: string }[];
+    expect(rows).toHaveLength(1);
+    const values = [...rows[0]!.def.matchAll(/'([A-Za-z_]+)'/g)].map((m) => m[1]!);
+    expect([...values].sort()).toEqual([...FAILURE_REASONS].sort());
+    expect(FAILURE_REASONS).toEqual([
+      "recipientAbsent",
+      "phoneUnreachable",
+      "recipientRefused",
+      "addressIncorrect",
+      "other",
+    ]);
+  });
+
+  it("a code of the list is accepted with or without a note; a code that is not in the list is refused", async () => {
+    for (const code of FAILURE_REASONS.filter((c) => c !== "other")) {
+      await insert({ reason_code: code });
+      await insert({ reason_code: code, reason_note: "précision" });
+    }
+    await expectDbError(insert({ reason_code: "weird" }), /reason_code/);
+    await expectDbError(insert({ reason_code: "" }), /reason_code/);
+    await expectDbError(insert({ reason_code: "Other" }), /reason_code/);
+  });
+
+  it("`other` needs a note (R502: autre, commentaire obligatoire); with a note it passes", async () => {
+    await expectDbError(insert({ reason_code: "other" }), /status_events_reason_other/);
+    await expectDbError(
+      insert({ reason_code: "other", reason_note: null }),
+      /status_events_reason_other/,
+    );
+    await insert({ reason_code: "other", reason_note: "le portail est muré" });
+  });
+
+  it("a NULL code means free text, no list: a note alone is accepted; an empty note is refused (RV-23)", async () => {
+    await insert({ reason_note: "texte libre" });
+    await insert({}); // no reason at all, for a status that needs none
+    await expectDbError(insert({ reason_note: "" }), /status_events_reason_note/);
+    await expectDbError(
+      insert({ reason_code: "recipientAbsent", reason_note: "" }),
+      /status_events_reason_note/,
+    );
+  });
+
+  it("B5: a move to returning or lost carries a code or a note, for any writer; any other status does not need one", async () => {
+    for (const to of ["returning", "lost"]) {
+      await expectDbError(insert({ to_status: to }), /status_events_reason_required/);
+      await insert({ to_status: to, reason_note: "raison" });
+      await insert({ to_status: to, reason_code: "recipientRefused" });
+    }
+    for (const to of ["at_depot", "delivered", "canceled", "in_transit"])
+      await insert({ to_status: to });
+  });
+
+  it("the app login can neither read nor write the reason columns (R405: the note never reaches tracking or the recipient link)", async () => {
+    for (const col of ["reason_note", "reason_code"])
+      await expectDbError(
+        open().withActor(as("operations"), (tx) =>
+          tx.execute(sql.raw(`select ${col} from core.status_events limit 1`)),
+        ),
+        /permission denied/i,
+      );
+    await expectDbError(
+      open().withActor(as("operations"), (tx) =>
+        tx.execute(
+          sql`insert into core.status_events (order_id, subject_type, subject_id, to_status, reason_note) values (${orderForEvents}::uuid, 'parcel', ${randomUUID()}::uuid, 'x', 'n')`,
+        ),
+      ),
+      /permission denied/i,
+    );
+  });
+
+  it("return: move_parcel to `returning` needs a reason (refused without or with an empty one, nothing written) and stores it on the event; retry and found need none", async () => {
+    for (const from of ["delivery_failed", "at_depot"]) {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = $2 where id = $1", [parcels[0], from]);
+      const mv = (reason: string | null) =>
+        open().withActor(as("operations"), (tx) =>
+          tx.execute(
+            sql`select core.move_parcel(${parcels[0]!}::uuid, ${from}, 'returning', 'in_transit', 'in_transit', ${reason}, ${AT}::timestamptz) as r`,
+          ),
+        );
+      const before = await counts(order);
+      await expectDbError(mv(null), /reason/i);
+      await expectDbError(mv(""), /reason/i);
+      expect(await counts(order)).toEqual(before);
+      await mv("retour demandé par l'expéditeur");
+      expect(await statusOf("parcels", parcels[0]!)).toBe("returning");
+      expect(
+        await one(
+          "select reason_code, reason_note from core.status_events where subject_id = $1 and to_status = 'returning'",
+          [parcels[0]],
+        ),
+      ).toEqual({ reason_code: null, reason_note: "retour demandé par l'expéditeur" });
+    }
+    const road = await onTheRoad();
+    await q("update core.parcels set status = 'delivery_failed', attempts = 1 where id = $1", [
+      road.parcels[0],
+    ]);
+    await open().withActor(as("agent"), (tx) =>
+      tx.execute(
+        sql`select core.move_parcel(${road.parcels[0]!}::uuid, 'delivery_failed', 'at_depot', 'in_transit', 'in_transit', null, ${AT}::timestamptz)`,
+      ),
+    );
+    expect(
+      await one(
+        "select reason_code, reason_note from core.status_events where subject_id = $1 and to_status = 'at_depot'",
+        [road.parcels[0]],
+      ),
+    ).toEqual({ reason_code: null, reason_note: null });
+  });
+
+  it("the validation of a loss writes the declaration's reason on the parcel event and on the order event, so the B5 CHECK holds", async () => {
+    const { order, parcels } = await onTheRoad();
+    await q("update core.parcels set status = 'lost' where id = $1", [parcels[1]]);
+    const id = await declare(as("agent"), parcels[0]!, "in_transit", "colis écrasé");
+    await validate(asSecondOps(), id, "in_transit", "in_transit", "lost");
+    const notes = (
+      await q(
+        "select subject_type, reason_note from core.status_events where order_id = $1 and to_status = 'lost' order by subject_type",
+        [order],
+      )
+    ).rows;
+    expect(notes).toEqual([
+      { subject_type: "order", reason_note: "colis écrasé" },
+      { subject_type: "parcel", reason_note: "colis écrasé" },
+    ]);
   });
 });

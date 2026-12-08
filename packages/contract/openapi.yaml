@@ -81,6 +81,8 @@ paths:
     $ref: paths/loss-declaration-validate.yaml
   /v1/parcels/{id}/retry:
     $ref: paths/parcel-retry.yaml
+  /v1/parcels/{id}/return:
+    $ref: paths/parcel-return.yaml
   /v1/parcels/{id}/found:
     $ref: paths/parcel-found.yaml
   /v1/tracking/{number}:

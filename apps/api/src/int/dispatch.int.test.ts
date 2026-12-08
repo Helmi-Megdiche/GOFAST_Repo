@@ -539,3 +539,105 @@ describe("GH-26 R2 R501 DR10: retry goes to the depot only; found brings a lost 
     expect([no.statusCode, no.json().error.fields[0].reason]).toEqual([409, "notLost"]);
   });
 });
+
+describe("GH-26 R3 R501 R502 DR10: return, with a reason, at any attempt count (HTTP)", () => {
+  const ret = (cookie: string | undefined, parcel: string, body: unknown) =>
+    post(`/v1/parcels/${parcel}/return`, body, cookie);
+  async function at(status: string, attempts: number) {
+    const road = await onTheRoad();
+    await q("update core.parcels set status = $2, attempts = $3 where id = $1", [
+      road.parcels[0],
+      status,
+      attempts,
+    ]);
+    return road;
+  }
+
+  it("DR10 return: Ops, Agt, Log and Adm get 200 `returning`; SC, Dir, Cpt, Cai, the driver and a customer get 403; no cookie 401; nothing written for the refused", async () => {
+    for (const role of ["operations", "agent", "logistics", "admin"]) {
+      const { parcels } = await at("delivery_failed", 1);
+      const res = await ret((await person(role)).cookie, parcels[0]!, {
+        from: "delivery_failed",
+        reason: "retour demandé",
+      });
+      expect([role, res.statusCode, res.json().status]).toEqual([role, 200, "returning"]);
+    }
+    const { order, parcels } = await at("delivery_failed", 1);
+    const before = await counts(order);
+    for (const role of [
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ]) {
+      const res = await ret((await person(role)).cookie, parcels[0]!, {
+        from: "delivery_failed",
+        reason: "x",
+      });
+      expect([role, res.statusCode]).toEqual([role, 403]);
+    }
+    expect(
+      (await ret(undefined, parcels[0]!, { from: "delivery_failed", reason: "x" })).statusCode,
+    ).toBe(401);
+    expect(await counts(order)).toEqual(before);
+  });
+
+  it("R501 R502: from at_depot and delivery_failed, at 0, 1, 2 and 5 attempts, the parcel goes to `returning` and the reason is stored as the event note, with no code", async () => {
+    const ops = await person("operations");
+    for (const status of ["delivery_failed", "at_depot"])
+      for (const attempts of [0, 1, 2, 5]) {
+        const { parcels } = await at(status, attempts);
+        const res = await ret(ops.cookie, parcels[0]!, {
+          from: status,
+          reason: "adresse introuvable",
+        });
+        expect([status, attempts, res.statusCode, res.json().status, res.json().attempts]).toEqual([
+          status,
+          attempts,
+          200,
+          "returning",
+          attempts,
+        ]);
+        expect(
+          await one(
+            "select reason_code, reason_note from core.status_events where subject_id = $1 and to_status = 'returning'",
+            [parcels[0]],
+          ),
+        ).toEqual({ reason_code: null, reason_note: "adresse introuvable" });
+      }
+  });
+
+  it("validation and state: no reason, an empty reason or no `from` is 400; a stale `from` 409 staleFrom; a parcel on the road 409 notReturnable; nothing written", async () => {
+    const { order, parcels } = await at("delivery_failed", 1);
+    const ops = await person("operations");
+    for (const body of [
+      { from: "delivery_failed" },
+      { from: "delivery_failed", reason: "" },
+      { reason: "x" },
+    ])
+      expect([JSON.stringify(body), (await ret(ops.cookie, parcels[0]!, body)).statusCode]).toEqual(
+        [JSON.stringify(body), 400],
+      );
+    const stale = await ret(ops.cookie, parcels[0]!, { from: "at_depot", reason: "x" });
+    expect([stale.statusCode, stale.json().error.fields[0].reason]).toEqual([409, "staleFrom"]);
+    const road = await ret(ops.cookie, parcels[1]!, { from: "in_transit", reason: "x" });
+    expect([road.statusCode, road.json().error.fields[0].reason]).toEqual([409, "notReturnable"]);
+    expect(
+      (await ret(ops.cookie, randomUUID(), { from: "delivery_failed", reason: "x" })).statusCode,
+    ).toBe(404);
+    expect((await counts(order)).events).toBe(0);
+  });
+
+  it("replay by state: a second return answers 200 with the same body and writes no second event", async () => {
+    const { order, parcels } = await at("at_depot", 0);
+    const ops = await person("operations");
+    const body = { from: "at_depot", reason: "demande de l'expéditeur" };
+    const first = await ret(ops.cookie, parcels[0]!, body);
+    const events = await counts(order);
+    const again = await ret(ops.cookie, parcels[0]!, body);
+    expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
+    expect(await counts(order)).toEqual(events);
+  });
+});

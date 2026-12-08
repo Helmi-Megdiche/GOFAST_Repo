@@ -15,6 +15,7 @@ export type LossDeclarationIn = components["schemas"]["LossDeclarationCreate"];
 export type LossValidateIn = components["schemas"]["LossValidate"];
 export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
 export type ParcelMoveIn = components["schemas"]["ParcelMove"];
+export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
 
 /** What `core.lock_parcel` says, under the lock: all the API needs to decide a move on one parcel (RV-22). */
@@ -51,6 +52,8 @@ export type ParcelMoveDecision =
       to: ParcelStatus;
       orderFrom: OrderStatus;
       orderTo: OrderStatus;
+      /** The note of the event (R3): required for a return, null for a retry and a found. */
+      reasonNote: string | null;
     };
 
 /** The storage of the loss moves. Each call takes the locks, calls `decide` with what it read, and writes what `decide` says (or nothing). */
@@ -147,12 +150,17 @@ export class DispatchService {
 
   /** R2, R501, DR10: a failed delivery goes back to the depot, with an attempt left. */
   retry(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
-    return this.staffMove(actor, id, "retry", body);
+    return this.staffMove(actor, id, "retry", body, null);
   }
 
   /** DR10 (depot work): a parcel declared lost that turns up is back at the depot; a final order stays final (H4). */
   found(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
-    return this.staffMove(actor, id, "found", body);
+    return this.staffMove(actor, id, "found", body, null);
+  }
+
+  /** R501, DR10: staff send a parcel back, with a reason, at any attempt count (Q8). */
+  returnParcel(actor: Actor, id: string, body: ParcelReturnIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "return", body, body.reason);
   }
 
   /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */
@@ -161,6 +169,7 @@ export class DispatchService {
     id: string,
     kind: StaffParcelMove,
     body: ParcelMoveIn,
+    reasonNote: string | null,
   ): Promise<ParcelMoveOut> {
     const to = STAFF_PARCEL_MOVES[kind].to;
     return this.d.port.moveParcel(
@@ -180,7 +189,10 @@ export class DispatchService {
         if ("refused" in checked) {
           if (checked.refused === "attemptsExhausted")
             throw new ApiError("RULE_REFUSED", [{ name: "attempts", reason: "attemptsExhausted" }]);
-          throw conflict("from", kind === "retry" ? "notRetryable" : "notLost");
+          throw conflict(
+            "from",
+            { retry: "notRetryable", found: "notLost", return: "notReturnable" }[kind],
+          );
         }
         const after = f.parcels.map((p) => (p.id === id ? to : p.status));
         return {
@@ -189,6 +201,7 @@ export class DispatchService {
           to,
           orderFrom: f.orderStatus,
           orderTo: nextOrderOutcome(f.orderStatus, after).status,
+          reasonNote,
         };
       },
       this.now,

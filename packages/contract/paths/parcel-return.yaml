@@ -1,0 +1,31 @@
+post:
+  operationId: returnParcel
+  summary: Send a parcel back to the sender
+  description: >-
+    DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of
+    attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's.
+    Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason
+    `staleFrom` (the parcel is not in `from`) or `notReturnable`.
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/dispatch.yaml#/ParcelReturn" }
+  responses:
+    "200":
+      description: The parcel is `returning`.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/ParcelMoveResult" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

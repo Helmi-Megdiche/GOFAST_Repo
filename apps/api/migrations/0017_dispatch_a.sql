@@ -52,6 +52,25 @@ begin
   if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
 end $$;
 
+-- ---- events: R3 (R502), B5 -------------------------------------------------------------------------------------------------------
+-- The reason of an event. `reason_code` is one of GOFAST's five reasons for a failed delivery (reponses-gofast.md:50; the list of the domain,
+-- FAILURE_REASONS, compared with this CHECK by a test). NULL means: the reason is free text, no list (a staff move: return, loss, unassign).
+-- `reason_note` NULL means: no note. `other` ("autre") needs a note (commentaire obligatoire). A move to `returning` or `lost` carries a code
+-- or a note, whoever writes it. The app login has no right on these two columns: the note never reaches tracking or the recipient link (R405).
+alter table core.status_events
+  add column reason_code text,
+  add column reason_note text,
+  add constraint status_events_reason_code check (reason_code is null or reason_code in
+    ('recipientAbsent', 'phoneUnreachable', 'recipientRefused', 'addressIncorrect', 'other')),
+  add constraint status_events_reason_note check (reason_note is null or reason_note <> ''),
+  add constraint status_events_reason_other check (reason_code <> 'other' or reason_note is not null),
+  add constraint status_events_reason_required check (to_status not in ('returning', 'lost') or reason_code is not null or reason_note is not null);
+grant insert (reason_code, reason_note) on core.status_events to fastgo_order_writer;
+-- S4 / RV-21: every event is written by a definer (cancel_order, confirm_order, record_order_created, and those of 26a); no code of the API
+-- inserts one. The app login loses INSERT with its policy (0004:236), so it cannot write a reason either.
+revoke insert on core.status_events from fastgo_app;
+drop policy status_events_insert on core.status_events;
+
 -- ---- loss: R1, DR11, technique-api.md:65 ------------------------------------------------------------------------------------
 -- A loss is declared (Ops, Agt, Log), then validated by Ops: never by the person who declared it (403 SAME_ACTOR). The declaration is a row of its
 -- own; the parcel moves to `lost` only at the validation. Only the definers below write it: the app login has no right on the table.
@@ -173,7 +192,7 @@ declare
   v_order_status text;
   v_at timestamptz;
 begin
-  select d.parcel_id, d.order_id into v_d from core.loss_declarations d where d.id = p_declaration;
+  select d.parcel_id, d.order_id, d.reason_note into v_d from core.loss_declarations d where d.id = p_declaration;
   if not found then raise exception 'declaration not found' using errcode = 'no_data_found'; end if;
   perform core.lock_parcel(v_d.parcel_id, 'lostValidate');
   perform 1 from core.loss_declarations d where d.id = p_declaration for no key update;
@@ -188,12 +207,13 @@ begin
     raise exception 'state conflict: parcel %, order %', v_parcel_status, v_order_status using errcode = 'serialization_failure';
   end if;
   update core.parcels set status = 'lost' where id = v_d.parcel_id;
-  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-    values (v_d.order_id, 'parcel', v_d.parcel_id, v_parcel_status, 'lost', v_actor, v_at);
+  -- B5: a move to `lost` carries a note: the reason of the declaration.
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+    values (v_d.order_id, 'parcel', v_d.parcel_id, v_parcel_status, 'lost', v_actor, v_at, v_d.reason_note);
   if p_order_to is distinct from p_order_from then
     update core.orders set status = p_order_to where id = v_d.order_id;
-    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-      values (v_d.order_id, 'order', v_d.order_id, p_order_from, p_order_to, v_actor, v_at);
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+      values (v_d.order_id, 'order', v_d.order_id, p_order_from, p_order_to, v_actor, v_at, case when p_order_to = 'lost' then v_d.reason_note end);
   end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, (select a.role from core.accounts a where a.id = v_actor), 'lossValidated', 'loss_declaration', p_declaration::text,
@@ -217,7 +237,7 @@ grant execute on function core.validate_loss(uuid, text, text, text, timestamptz
 -- carries it; the next delivery leaves with a driver (#49, #50). The rules (which move, how many attempts) are the domain's, decided by the
 -- API under lock_parcel; here only the net: the pair of states must be one of the three, then compare-and-set on the parcel and on the order as
 -- the API read them. The order outcome is the one the domain derived (nextOrderOutcome). One event for the parcel, one for the order if it moved.
-create function core.move_parcel(p_parcel uuid, p_from text, p_to text, p_order_from text, p_order_to text, p_at timestamptz) returns jsonb
+create function core.move_parcel(p_parcel uuid, p_from text, p_to text, p_order_from text, p_order_to text, p_reason_note text, p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -233,6 +253,10 @@ begin
   if not ((p_to = 'at_depot' and p_from in ('delivery_failed', 'lost')) or (p_to = 'returning' and p_from in ('at_depot', 'delivery_failed'))) then
     raise exception 'move refused: % to %', p_from, p_to using errcode = 'invalid_parameter_value';
   end if;
+  -- R3, B5: a return carries a reason (free text, code NULL); retry and found need none.
+  if p_to = 'returning' and coalesce(p_reason_note, '') = '' then
+    raise exception 'reason required for a return' using errcode = 'invalid_parameter_value';
+  end if;
   select p.status, p.attempts into v_status, v_attempts from core.parcels p where p.id = p_parcel;
   select o.status into v_order_status from core.orders o where o.id = v_order;
   if v_status is distinct from p_from or v_order_status is distinct from p_order_from then
@@ -241,18 +265,18 @@ begin
   v_at := core.history_time(v_order, p_at);
   perform set_config('app.at', v_at::text, true);
   update core.parcels set status = p_to where id = p_parcel;
-  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-    values (v_order, 'parcel', p_parcel, p_from, p_to, v_actor, v_at);
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+    values (v_order, 'parcel', p_parcel, p_from, p_to, v_actor, v_at, nullif(p_reason_note, ''));
   if p_order_to is distinct from p_order_from then
     update core.orders set status = p_order_to where id = v_order;
-    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-      values (v_order, 'order', v_order, p_order_from, p_order_to, v_actor, v_at);
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+      values (v_order, 'order', v_order, p_order_from, p_order_to, v_actor, v_at, case when p_order_to in ('returning', 'lost') then nullif(p_reason_note, '') end);
   end if;
   return jsonb_build_object('id', p_parcel, 'order_id', v_order, 'status', p_to, 'attempts', v_attempts);
 end $$;
 
-revoke execute on function core.move_parcel(uuid, text, text, text, text, timestamptz) from public;
-grant execute on function core.move_parcel(uuid, text, text, text, text, timestamptz) to fastgo_app;
+revoke execute on function core.move_parcel(uuid, text, text, text, text, text, timestamptz) from public;
+grant execute on function core.move_parcel(uuid, text, text, text, text, text, timestamptz) to fastgo_app;
 
 -- ---- ownership of the definers (kept at the end of the file; each ruling adds its functions here) ----------------------------------
 revoke execute on function core.order_mode_allows(text, text) from public;
@@ -265,5 +289,5 @@ alter function core.lock_parcel(uuid, text) owner to fastgo_order_writer;
 alter function core.lock_loss(uuid) owner to fastgo_order_writer;
 alter function core.declare_loss(uuid, text, text, timestamptz) owner to fastgo_order_writer;
 alter function core.validate_loss(uuid, text, text, text, timestamptz) owner to fastgo_order_writer;
-alter function core.move_parcel(uuid, text, text, text, text, timestamptz) owner to fastgo_order_writer;
+alter function core.move_parcel(uuid, text, text, text, text, text, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;

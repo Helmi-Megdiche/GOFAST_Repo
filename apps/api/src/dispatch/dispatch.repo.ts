@@ -122,7 +122,7 @@ export class DispatchRepo implements DispatchPort {
       if (decision.kind === "replay") return decision.parcel;
       const done = await first(
         tx,
-        sql`select core.move_parcel(${parcelId}::uuid, ${decision.from}, ${decision.to}, ${decision.orderFrom}, ${decision.orderTo}, ${now().toISOString()}::timestamptz) as r`,
+        sql`select core.move_parcel(${parcelId}::uuid, ${decision.from}, ${decision.to}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`,
       );
       return {
         id: done.id as string,

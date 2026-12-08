@@ -218,6 +218,7 @@ describe("GH-26 R2 R501 (DR10): retry and found", () => {
         to: "at_depot",
         orderFrom: "in_transit",
         orderTo: "in_transit",
+        reasonNote: null,
       },
     ]);
   });
@@ -283,6 +284,7 @@ describe("GH-26 R2 R501 (DR10): retry and found", () => {
         to: "at_depot",
         orderFrom: "partially_delivered",
         orderTo: "partially_delivered",
+        reasonNote: null,
       },
     ]);
     const no = port(locked({ parcelStatus: "in_transit" }));
@@ -291,5 +293,61 @@ describe("GH-26 R2 R501 (DR10): retry and found", () => {
       "from",
       "notLost",
     ]);
+  });
+});
+
+describe("GH-26 R3 R501 (DR10): return, with a reason, at any attempt count", () => {
+  const at = (status: "delivery_failed" | "at_depot", attempts: number) =>
+    locked({
+      parcelStatus: status,
+      attempts,
+      parcels: [
+        { id: "p1", status },
+        { id: "p2", status: "in_transit" },
+      ],
+    });
+
+  it("a return from delivery_failed or at_depot goes to `returning` with the reason as the note, at 0, 1, 2 and 5 attempts", async () => {
+    for (const status of ["delivery_failed", "at_depot"] as const)
+      for (const attempts of [0, 1, 2, 5]) {
+        const { service, writes } = port(at(status, attempts));
+        await service.returnParcel(ops("u1"), "p1", {
+          from: status,
+          reason: "demande de l'expéditeur",
+        });
+        expect(writes).toEqual([
+          {
+            kind: "move",
+            from: status,
+            to: "returning",
+            orderFrom: "in_transit",
+            orderTo: "in_transit",
+            reasonNote: "demande de l'expéditeur",
+          },
+        ]);
+      }
+  });
+
+  it("another state is 409 notReturnable, a stale `from` 409 staleFrom, a parcel already returning is a replay; nothing written", async () => {
+    for (const status of ["in_transit", "lost", "handed_over", "taken"] as const) {
+      const p = port(locked({ parcelStatus: status }));
+      expect(
+        await reasonOf(p.service.returnParcel(ops("u1"), "p1", { from: status, reason: "x" })),
+      ).toEqual(["STATE_CONFLICT", "from", "notReturnable"]);
+      expect(p.writes).toEqual([]);
+    }
+    const stale = port(at("delivery_failed", 1));
+    expect(
+      await reasonOf(
+        stale.service.returnParcel(ops("u1"), "p1", { from: "at_depot", reason: "x" }),
+      ),
+    ).toEqual(["STATE_CONFLICT", "from", "staleFrom"]);
+    const done = port(locked({ parcelStatus: "returning", attempts: 2 }));
+    expect(
+      await done.service.returnParcel(ops("u1"), "p1", { from: "delivery_failed", reason: "x" }),
+    ).toMatchObject({
+      status: "returning",
+    });
+    expect(done.writes).toEqual([]);
   });
 });
