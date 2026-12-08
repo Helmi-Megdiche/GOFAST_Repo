@@ -1,5 +1,10 @@
 import { cancelFeeOf as domainFeeOf } from "@fastgo/domain";
-import { cancelOption, type CancelOption } from "./cancel-option";
+import {
+  cancelOption,
+  mockCancelOffer,
+  type CancelOption,
+  type CancellableOffer,
+} from "./cancel-option";
 import { isClosedSession } from "./accounts";
 import { mockDelay } from "./delay";
 import { getAccountOrder } from "./account-orders";
@@ -20,7 +25,8 @@ export function cancelFeeOf(option: Exclude<CancelOption, "claimOnly" | "none">)
 
 export type CancelResult =
   | { status: "canceled"; fee: CancelFee }
-  | { status: "feeRequired"; fee: CancelFee }
+  /** The server wants another fee than the one accepted: show this offer and ask again. */
+  | { status: "feeRequired"; offer: CancellableOffer }
   | { status: "claimOnly" }
   | { status: "notCancellable" }
   | { status: "notFound" };
@@ -50,7 +56,10 @@ export async function cancelOrder(
   const fee = cancelFeeOf(option);
   // The client accepts the fee line the dialog showed: a different fee now (a "may apply" that
   // became a certain fee, or the other way round) needs a new consent (RV-05).
-  if (fee !== "none" && acceptedFee !== fee) return { status: "feeRequired", fee };
+  if (fee !== "none" && acceptedFee !== fee) {
+    // A fee is not "none", so the offer is one the client may confirm.
+    return { status: "feeRequired", offer: mockCancelOffer(option) as CancellableOffer };
+  }
   const result = cancelOrderWithFee(order.code, fee, session.userId);
   return "ok" in result ? { status: "canceled", fee } : { status: "notCancellable" };
 }

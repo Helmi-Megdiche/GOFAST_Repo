@@ -309,7 +309,7 @@ describe("after the order", () => {
       slipHref: "/examples/bon-de-commande-exemple.pdf",
       status: "received",
       // A guest has no account page, so no cancel block.
-      cancelOption: null,
+      cancelOffer: null,
       cancel: null,
     });
     expect(stored?.pickup.startUtc).toEqual(expect.any(String));
@@ -325,19 +325,19 @@ describe("after the order", () => {
     const port = createMockOrders();
     expect(await port.getConfirmation(owner, created.code)).toMatchObject({
       status: "received",
-      cancelOption: "free",
+      cancelOffer: { option: "free" },
       cancel: null,
     });
     await port.cancelOrder(owner, created.code, { acceptedFee: "none" });
     expect(await port.getConfirmation(owner, created.code)).toMatchObject({
       status: "canceled",
-      cancelOption: "none",
+      cancelOffer: { option: "none" },
       cancel: { fee: "none" },
     });
     const other = sessionFor({ ...FIXTURE_ACCOUNTS[1]!, google: false });
     expect(await port.getConfirmation(other, created.code)).toMatchObject({
       status: "canceled",
-      cancelOption: null,
+      cancelOffer: null,
       cancel: null,
     });
   });

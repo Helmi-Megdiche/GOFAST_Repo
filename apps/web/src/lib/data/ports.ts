@@ -1,8 +1,8 @@
 import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
-import type { DetailCancelOption, OrderDetailResult } from "./account-orders";
-import type { AccountOrder } from "./order-model";
+import type { OrderDetailResult } from "./account-orders";
+import type { CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
@@ -15,8 +15,8 @@ import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
 
 /**
- * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOption` and
- * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOption` is null when
+ * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOffer` and
+ * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOffer` is null when
  * there is no cancel block (mock: a guest, or another account's order).
  */
 export type OrderConfirmation = {
@@ -25,8 +25,8 @@ export type OrderConfirmation = {
   pickup: { startUtc: string; endUtc: string } | null;
   slipHref: string | null;
   status: OrderStatus;
-  cancelOption: DetailCancelOption | null;
-  cancel: AccountOrder["cancel"];
+  cancelOffer: CancelOffer | null;
+  cancel: CancelRecord | null;
 };
 
 /** C01 (ESP-03). Codes, millimes and ISO dates only. */

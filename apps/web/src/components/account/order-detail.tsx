@@ -114,11 +114,11 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
               {t("slip")}
             </Button>
           ) : null}
-          <CancelPlacedOrder code={order.code} option={order.cancelOption} onChanged={onChanged} />
+          <CancelPlacedOrder code={order.code} offer={order.cancelOffer} onChanged={onChanged} />
         </div>
       </div>
 
-      {order.status === "canceled" ? <CanceledNotice fee={order.cancel?.fee ?? null} /> : null}
+      {order.status === "canceled" ? <CanceledNotice cancel={order.cancel} /> : null}
 
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="flex min-w-0 flex-col gap-5">

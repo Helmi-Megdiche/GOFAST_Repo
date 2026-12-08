@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { CANCEL_FEE_MILLIMES } from "@fastgo/domain";
 import { setClock } from "../order/clock";
 import { writeJson, useMemoryStorage } from "../storage";
 import { getAccountOrder, getOrderDetail, parcelsOf } from "./account-orders";
@@ -91,7 +92,7 @@ describe("cancelOption (CMD-08, R212)", () => {
     const option = async (code: string) => {
       const result = await getOrderDetail(customer, code);
       if (result.status !== "found") throw new Error("not found");
-      return result.order.cancelOption;
+      return result.order.cancelOffer.option;
     };
     expect(await option(RECEIVED)).toBe("free");
     expect(await option(CONFIRMED)).toBe("free");
@@ -113,7 +114,7 @@ describe("cancelOption (CMD-08, R212)", () => {
     );
     const result = await getOrderDetail(customer, PICKUP_FAILED);
     if (result.status !== "found") throw new Error();
-    expect(result.order.cancelOption).toBe("free");
+    expect(result.order.cancelOffer.option).toBe("free");
     // A new mission, then assigned: it has no arrivedAt, so the cancel stays free (H6).
     createMission(PICKUP_FAILED, "pickup", T0);
     expect(transition({ type: "order", id: PICKUP_FAILED }, "assigned", "bo", { at: T0 })).toEqual({
@@ -121,7 +122,7 @@ describe("cancelOption (CMD-08, R212)", () => {
     });
     const again = await getOrderDetail(customer, PICKUP_FAILED);
     if (again.status !== "found") throw new Error();
-    expect(again.order.cancelOption).toBe("free");
+    expect(again.order.cancelOffer.option).toBe("free");
   });
 });
 
@@ -139,7 +140,7 @@ describe("cancelOrder", () => {
   it("after arrival: feeRequired, nothing written, then canceled with the fee once accepted", async () => {
     expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      fee: "applies",
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
     expect(statusOf(ARRIVED)).toBe("assigned");
     expect(orderEvents(ARRIVED, "canceled")).toHaveLength(0);
@@ -153,7 +154,7 @@ describe("cancelOrder", () => {
   it("from pickup_failed: feeRequired, then canceled with backOfficeDecides", async () => {
     expect(await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      fee: "backOfficeDecides",
+      offer: { option: "mayHaveFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
     expect(
       await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "backOfficeDecides" }),
@@ -258,7 +259,7 @@ describe("cancelOrder", () => {
   it("a stale page: free when read, the driver arrives, then the confirm needs the fee", async () => {
     const read = await getOrderDetail(customer, ASSIGNED);
     if (read.status !== "found") throw new Error();
-    expect(read.order.cancelOption).toBe("free");
+    expect(read.order.cancelOffer.option).toBe("free");
     const mission = activePickupMission(ASSIGNED)!;
     expect(
       transition({ type: "mission", id: mission.id }, "arrived", "driver", { at: T0 }),
@@ -268,7 +269,7 @@ describe("cancelOrder", () => {
     // The page still believed "free" and sent acceptedFee: "none".
     expect(await cancelOrder(customer, ASSIGNED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      fee: "applies",
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
     expect(statusOf(ASSIGNED)).toBe("assigned");
   });
@@ -302,7 +303,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
   it("a may-apply consent does not become a certain fee after the driver arrived", async () => {
     const read = await getOrderDetail(customer, PICKUP_FAILED);
     if (read.status !== "found") throw new Error();
-    expect(read.order.cancelOption).toBe("mayHaveFee");
+    expect(read.order.cancelOffer.option).toBe("mayHaveFee");
     // Back-office: new slot, new mission, assigned, then the driver arrives.
     const step = (type: "order" | "mission", id: string, to: string) =>
       expect(transition({ type, id }, to, "bo", { at: T0 })).toEqual({ ok: true });
@@ -315,7 +316,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
       await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "backOfficeDecides" }),
     ).toEqual({
       status: "feeRequired",
-      fee: "applies",
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
     expect(statusOf(PICKUP_FAILED)).toBe("assigned");
     expect(orderEvents(PICKUP_FAILED, "canceled")).toHaveLength(0);
@@ -332,7 +333,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
     });
     expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" })).toEqual({
       status: "feeRequired",
-      fee: "backOfficeDecides",
+      offer: { option: "mayHaveFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
     expect(statusOf(ARRIVED)).toBe("pickup_failed");
   });
@@ -342,5 +343,29 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
       status: "canceled",
       fee: "none",
     });
+  });
+});
+
+describe("GH-151: the mock offer and record carry the amount the mock screens always showed", () => {
+  it("names CANCEL_FEE_MILLIMES before the cancel and on the record", async () => {
+    const before = await getOrderDetail(customer, ARRIVED);
+    if (before.status !== "found") throw new Error();
+    expect(before.order.cancelOffer).toEqual({
+      option: "withFee",
+      feeMillimes: CANCEL_FEE_MILLIMES,
+    });
+    await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" });
+    const after = await getOrderDetail(customer, ARRIVED);
+    if (after.status !== "found") throw new Error();
+    expect(after.order.cancel).toMatchObject({
+      fee: "applies",
+      feeMillimes: CANCEL_FEE_MILLIMES,
+    });
+  });
+
+  it("a record with no fee has no amount", async () => {
+    const result = await getOrderDetail(customer, CANCELED);
+    if (result.status !== "found") throw new Error();
+    expect(result.order.cancel).toMatchObject({ fee: "none", feeMillimes: null });
   });
 });
