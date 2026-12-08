@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcels/{id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A lost parcel is found (back to the depot)
+         * @description DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notLost`.
+         */
+        post: operations["foundParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcels/{id}/loss-declarations": {
         parameters: {
             query?: never;
@@ -286,6 +306,26 @@ export interface paths {
          * @description DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of someone else).
          */
         post: operations["declareLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a failed delivery again (back to the depot)
+         * @description DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notRetryable`. Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
+         */
+        post: operations["retryParcel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -855,6 +895,19 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
+        ParcelMove: {
+            from: components["schemas"]["ParcelStatus"];
+        };
+        ParcelMoveResult: {
+            /** @description How many delivery attempts failed so far (R501). */
+            attempts: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            status: components["schemas"]["ParcelStatus"];
+        };
         /**
          * @description States of a parcel (docs/spec/regles.md, "États d'un colis").
          * @enum {string}
@@ -1815,6 +1868,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    foundParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     declareLoss: {
         parameters: {
             query?: never;
@@ -1853,6 +1938,39 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retryParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -378,3 +378,164 @@ describe("GH-26 R1 DR11: declare a loss, then someone else validates it (HTTP)",
     }
   });
 });
+
+describe("GH-26 R2 R501 DR10: retry goes to the depot only; found brings a lost parcel back (HTTP)", () => {
+  const retry = (cookie: string | undefined, parcel: string, body: unknown) =>
+    post(`/v1/parcels/${parcel}/retry`, body, cookie);
+  const found = (cookie: string | undefined, parcel: string, body: unknown) =>
+    post(`/v1/parcels/${parcel}/found`, body, cookie);
+  const FAILED = { from: "delivery_failed" };
+  async function failed(attempts: number) {
+    const road = await onTheRoad();
+    await q("update core.parcels set status = 'delivery_failed', attempts = $2 where id = $1", [
+      road.parcels[0],
+      attempts,
+    ]);
+    return road;
+  }
+
+  it("DR10 retry: Ops, Agt, Log and Adm get 200 and the parcel is at the depot, with its event and the staff id; SC, Dir, Cpt, Cai, the driver and a customer get 403; no cookie 401", async () => {
+    for (const role of ["operations", "agent", "logistics", "admin"]) {
+      const { order, parcels } = await failed(1);
+      const who = await person(role);
+      const res = await retry(who.cookie, parcels[0]!, FAILED);
+      expect([role, res.statusCode]).toEqual([role, 200]);
+      expect(res.json()).toEqual({
+        id: parcels[0],
+        order_id: order,
+        status: "at_depot",
+        attempts: 1,
+      });
+      expect(
+        (
+          await one(
+            "select count(*)::int as n from core.status_events where subject_id = $1 and to_status = 'at_depot' and actor_id = $2",
+            [parcels[0], who.id],
+          )
+        ).n,
+      ).toBe(1);
+      expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+        "in_transit",
+      );
+    }
+    const { order, parcels } = await failed(1);
+    const before = await counts(order);
+    for (const role of [
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ]) {
+      const res = await retry((await person(role)).cookie, parcels[0]!, FAILED);
+      expect([role, res.statusCode, res.json().error.code]).toEqual([role, 403, "ACCESS_DENIED"]);
+    }
+    expect((await retry(undefined, parcels[0]!, FAILED)).statusCode).toBe(401);
+    expect(await counts(order)).toEqual(before);
+    expect((await one("select status from core.parcels where id = $1", [parcels[0]])).status).toBe(
+      "delivery_failed",
+    );
+  });
+
+  it("R2: there is no way to ask for in_transit: a body with a target is 400, and a retry never leaves the parcel on the road", async () => {
+    const { order, parcels } = await failed(1);
+    const ops = await person("operations");
+    const before = await counts(order);
+    for (const extra of [
+      { to: "in_transit" },
+      { target: "in_transit" },
+      { status: "in_transit" },
+    ]) {
+      const res = await retry(ops.cookie, parcels[0]!, { ...FAILED, ...extra });
+      expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
+    }
+    expect(await counts(order)).toEqual(before);
+    expect((await retry(ops.cookie, parcels[0]!, FAILED)).json().status).toBe("at_depot");
+    expect(
+      (await one("select status from core.parcels where id = $1", [parcels[0]])).status,
+    ).not.toBe("in_transit");
+  });
+
+  it("R501: at two failed attempts a retry is 422 RULE_REFUSED attemptsExhausted with nothing written; at one it passes; the parcel stays failed", async () => {
+    const { order, parcels } = await failed(2);
+    const ops = await person("operations");
+    const before = await counts(order);
+    const res = await retry(ops.cookie, parcels[0]!, FAILED);
+    expect([res.statusCode, res.json().error.code, res.json().error.fields[0].reason]).toEqual([
+      422,
+      "RULE_REFUSED",
+      "attemptsExhausted",
+    ]);
+    expect(await counts(order)).toEqual(before);
+    expect((await one("select status from core.parcels where id = $1", [parcels[0]])).status).toBe(
+      "delivery_failed",
+    );
+  });
+
+  it("validation and state: a body without `from` or a malformed id is 400; an unknown parcel 404; a stale `from` 409 staleFrom; a parcel that did not fail 409 notRetryable; nothing written", async () => {
+    const { order, parcels } = await failed(1);
+    const ops = await person("operations");
+    expect((await retry(ops.cookie, parcels[0]!, {})).statusCode).toBe(400);
+    expect((await retry(ops.cookie, "nope", FAILED)).statusCode).toBe(400);
+    expect((await retry(ops.cookie, randomUUID(), FAILED)).statusCode).toBe(404);
+    const stale = await retry(ops.cookie, parcels[0]!, { from: "in_transit" });
+    expect([stale.statusCode, stale.json().error.fields[0].reason]).toEqual([409, "staleFrom"]);
+    const road = await retry(ops.cookie, parcels[1]!, { from: "in_transit" });
+    expect([road.statusCode, road.json().error.fields[0].reason]).toEqual([409, "notRetryable"]);
+    expect((await counts(order)).events).toBe(0);
+  });
+
+  it("replay by state: a second retry answers 200 with the same body and writes no second event", async () => {
+    const { order, parcels } = await failed(1);
+    const ops = await person("operations");
+    const first = await retry(ops.cookie, parcels[0]!, FAILED);
+    const events = await counts(order);
+    const again = await retry(ops.cookie, parcels[0]!, FAILED);
+    expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
+    expect(await counts(order)).toEqual(events);
+  });
+
+  it("two connections retrying at once, both orders: one moves the parcel, the other replays; exactly one event", async () => {
+    for (const swap of [false, true]) {
+      const { parcels } = await failed(1);
+      const a = await person("operations");
+      const b = await person("agent");
+      const calls = [retry(a.cookie, parcels[0]!, FAILED), retry(b.cookie, parcels[0]!, FAILED)];
+      const res = await Promise.all(swap ? calls.reverse() : calls);
+      expect(res.map((r) => r.statusCode)).toEqual([200, 200]);
+      expect(
+        (
+          await one(
+            "select count(*)::int as n from core.status_events where subject_id = $1 and to_status = 'at_depot'",
+            [parcels[0]],
+          )
+        ).n,
+      ).toBe(1);
+    }
+  });
+
+  it("found: Ops and Adm (depot work) bring a lost parcel back to at_depot; a final order stays final; Agt too; SC is 403; a parcel that is not lost is 409 notLost", async () => {
+    for (const role of ["operations", "admin", "agent"]) {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'lost' where id = $1", [parcels[0]]);
+      await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[1]]);
+      await q("update core.orders set status = 'partially_delivered' where id = $1", [order]);
+      const res = await found((await person(role)).cookie, parcels[0]!, { from: "lost" });
+      expect([role, res.statusCode, res.json().status]).toEqual([role, 200, "at_depot"]);
+      expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+        "partially_delivered",
+      );
+    }
+    const { parcels } = await onTheRoad();
+    await q("update core.parcels set status = 'lost' where id = $1", [parcels[0]]);
+    expect(
+      (await found((await person("customer_service")).cookie, parcels[0]!, { from: "lost" }))
+        .statusCode,
+    ).toBe(403);
+    const no = await found((await person("operations")).cookie, parcels[1]!, {
+      from: "in_transit",
+    });
+    expect([no.statusCode, no.json().error.fields[0].reason]).toEqual([409, "notLost"]);
+  });
+});

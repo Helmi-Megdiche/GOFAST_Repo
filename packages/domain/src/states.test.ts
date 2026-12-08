@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   cascadesOf,
   checkLossValidation,
+  checkStaffParcelMove,
+  STAFF_PARCEL_MOVES,
   checkMissionMove,
   checkOrderMove,
   checkParcelMove,
@@ -21,6 +23,7 @@ import {
   type OrderStatus,
   type ParcelStatus,
 } from "./states";
+import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
 
 // The expected values are literals copied from regles.md "États" and NOT read from the tables under
 // test: a test that builds its expectation from ORDER_NEXT, PARCEL_NEXT... passes whatever they say (RV-12).
@@ -542,5 +545,66 @@ describe("checkLossValidation (R1, technique-api.md:65: nobody validates their o
     expect(checkLossValidation("u1", " u1")).toEqual({ ok: true });
     expect(checkLossValidation("u1", "")).toEqual({ refused: "noActor" });
     expect(checkLossValidation("", "")).toEqual({ refused: "noActor" });
+  });
+});
+
+describe("checkStaffParcelMove (R2, R501, DR10): what staff may do with a parcel, and where it goes", () => {
+  const STATUSES: ParcelStatus[] = [
+    "to_collect",
+    "taken",
+    "at_depot",
+    "in_transit",
+    "delivery_failed",
+    "returning",
+    "handed_over",
+    "returned",
+    "lost",
+    "canceled",
+  ];
+
+  it("R2: a retry always goes to at_depot, never to in_transit (no delivery mission in 26: a parcel on the road has nobody)", () => {
+    expect(STAFF_PARCEL_MOVES.retry.to).toBe("at_depot");
+    expect(STAFF_PARCEL_MOVES.found.to).toBe("at_depot");
+    expect(STAFF_PARCEL_MOVES.return.to).toBe("returning");
+    for (const kind of ["retry", "found", "return"] as const)
+      expect(STAFF_PARCEL_MOVES[kind].to).not.toBe("in_transit");
+  });
+
+  it("retry only from delivery_failed, found only from lost, return from at_depot or delivery_failed: every other state is refused (literals, RV-12)", () => {
+    const ok = {
+      retry: ["delivery_failed"],
+      found: ["lost"],
+      return: ["at_depot", "delivery_failed"],
+    } as const;
+    for (const kind of ["retry", "found", "return"] as const)
+      for (const status of STATUSES) {
+        const got = checkStaffParcelMove(kind, { status, attempts: 0 });
+        const allowed = (ok[kind] as readonly string[]).includes(status);
+        expect([kind, status, "ok" in got]).toEqual([kind, status, allowed]);
+        if (!allowed) expect(got).toMatchObject({ refused: "illegalTransition", from: status });
+      }
+  });
+
+  it("every move it allows is in the PARCEL_NEXT table (the table stays the one rule source)", () => {
+    for (const kind of ["retry", "found", "return"] as const)
+      for (const from of STAFF_PARCEL_MOVES[kind].from)
+        expect(PARCEL_NEXT[from]).toContain(STAFF_PARCEL_MOVES[kind].to);
+  });
+
+  it("R501: a retry is refused once the parcel failed DELIVERY_ATTEMPTS_MAX (2) times; a return is never refused for the count", () => {
+    expect(DELIVERY_ATTEMPTS_MAX).toBe(2);
+    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 1 })).toEqual({
+      ok: true,
+    });
+    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 2 })).toEqual({
+      refused: "attemptsExhausted",
+    });
+    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 3 })).toEqual({
+      refused: "attemptsExhausted",
+    });
+    for (const attempts of [0, 1, 2, 5])
+      expect(checkStaffParcelMove("return", { status: "delivery_failed", attempts })).toEqual({
+        ok: true,
+      });
   });
 });

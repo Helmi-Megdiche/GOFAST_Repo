@@ -36,7 +36,7 @@ const ADDRESS_BOOK = new Set([
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
  * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
  */
-const DISPATCH = new Set(["declareLoss", "validateLoss"]);
+const DISPATCH = new Set(["declareLoss", "validateLoss", "retryParcel", "foundParcel"]);
 
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {

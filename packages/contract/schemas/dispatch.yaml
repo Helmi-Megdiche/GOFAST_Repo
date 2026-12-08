@@ -36,3 +36,24 @@ LossDeclaration:
       description: Null while the declaration is open.
       type: [string, "null"]
       format: date-time
+ParcelMove:
+  type: object
+  description: >-
+    A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the
+    route (a retry goes to `at_depot`, never to `in_transit`, R2).
+  required: [from]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+ParcelMoveResult:
+  type: object
+  required: [id, order_id, status, attempts]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    status: { $ref: "common.yaml#/ParcelStatus" }
+    attempts:
+      description: How many delivery attempts failed so far (R501).
+      type: integer
+      minimum: 0

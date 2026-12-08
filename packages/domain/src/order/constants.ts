@@ -113,3 +113,15 @@ export const CLAIM_REPLY_DELAY_HOURS = 48;
 export const CLAIM_ATTACHMENT_MAX_BYTES = MAX_ATTACHMENT_BYTES;
 export const CLAIM_ATTACHMENT_MAX_FILES = 5;
 export const CLAIM_ATTACHMENT_TYPES = ATTACHMENT_TYPES;
+
+/**
+ * R501 (docs/spec/reponses-gofast.md:47, GOFAST 6 Nov 2026, PROVISIONAL, admin-editable): two delivery attempts, then the parcel goes back to
+ * the sender. A retry is refused once the parcel has failed this many times.
+ */
+export const DELIVERY_ATTEMPTS_MAX = 2;
+
+/**
+ * R503 (docs/spec/reponses-gofast.md:48, PROVISIONAL): hours the recipient has to answer after a failed delivery before the return starts.
+ * The clock that starts the return is the worker's, not the staff routes'.
+ */
+export const RETURN_ANSWER_HOURS = 24;

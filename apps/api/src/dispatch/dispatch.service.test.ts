@@ -3,12 +3,10 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import {
   DispatchService,
-  type DeclareDecision,
   type DispatchPort,
   type LockedLoss,
   type LockedParcel,
   type LossDeclarationOut,
-  type ValidateDecision,
 } from "./dispatch.service.ts";
 
 // GH-26 R1: the decisions of the loss routes, under the lock, with a port that records what would be written.
@@ -53,6 +51,12 @@ function port(facts: LockedParcel | LockedLoss) {
       if (d.kind === "replay") return d.declaration;
       writes.push(d);
       return decl({ validated_by: "x", validated_at: "2026-12-30T11:00:00.000Z" });
+    },
+    async moveParcel(_actor, id, decide) {
+      const d = decide(facts);
+      if (d.kind === "replay") return d.parcel;
+      writes.push(d);
+      return { id, order_id: "o1", status: d.to, attempts: 1 };
     },
   };
   return { service: new DispatchService({ port: p }), writes };
@@ -192,4 +196,100 @@ describe("GH-26 R1: validate a loss (DR11, technique-api.md:65)", () => {
   });
 });
 
-export type { DeclareDecision, ValidateDecision };
+describe("GH-26 R2 R501 (DR10): retry and found", () => {
+  const failed = (attempts: number, over: Partial<LockedParcel> = {}) =>
+    locked({
+      parcelStatus: "delivery_failed",
+      attempts,
+      parcels: [
+        { id: "p1", status: "delivery_failed" },
+        { id: "p2", status: "in_transit" },
+      ],
+      ...over,
+    });
+
+  it("R2: a retry goes to at_depot (never in_transit), carrying the state it was decided on", async () => {
+    const { service, writes } = port(failed(1));
+    await service.retry(ops("u1"), "p1", { from: "delivery_failed" });
+    expect(writes).toEqual([
+      {
+        kind: "move",
+        from: "delivery_failed",
+        to: "at_depot",
+        orderFrom: "in_transit",
+        orderTo: "in_transit",
+      },
+    ]);
+  });
+
+  it("R501: at 2 failed attempts a retry is 422 RULE_REFUSED attemptsExhausted, nothing written; at 1 it passes", async () => {
+    const stop = port(failed(2));
+    await expect(
+      stop.service.retry(ops("u1"), "p1", { from: "delivery_failed" }),
+    ).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      status: 422,
+      fields: [{ name: "attempts", reason: "attemptsExhausted" }],
+    });
+    expect(stop.writes).toEqual([]);
+  });
+
+  it("stale `from`: 409 staleFrom; a parcel that did not fail: 409 notRetryable; a lost one cannot be retried; nothing written", async () => {
+    const stale = port(failed(1));
+    expect(await reasonOf(stale.service.retry(ops("u1"), "p1", { from: "in_transit" }))).toEqual([
+      "STATE_CONFLICT",
+      "from",
+      "staleFrom",
+    ]);
+    for (const status of ["in_transit", "lost", "handed_over", "returning"] as const) {
+      const p = port(locked({ parcelStatus: status }));
+      expect(await reasonOf(p.service.retry(ops("u1"), "p1", { from: status }))).toEqual([
+        "STATE_CONFLICT",
+        "from",
+        "notRetryable",
+      ]);
+      expect(p.writes).toEqual([]);
+    }
+    expect(stale.writes).toEqual([]);
+  });
+
+  it("replay by state: a parcel already at the depot answers with its state and writes nothing", async () => {
+    const { service, writes } = port(locked({ parcelStatus: "at_depot", attempts: 1 }));
+    expect(await service.retry(ops("u1"), "p1", { from: "delivery_failed" })).toEqual({
+      id: "p1",
+      order_id: "o1",
+      status: "at_depot",
+      attempts: 1,
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("found: lost → at_depot; a final order stays final (the outcome is the order's own state); another state is 409 notLost", async () => {
+    const done = port(
+      locked({
+        orderStatus: "partially_delivered",
+        parcelStatus: "lost",
+        parcels: [
+          { id: "p1", status: "lost" },
+          { id: "p2", status: "handed_over" },
+        ],
+      }),
+    );
+    await done.service.found(ops("u1"), "p1", { from: "lost" });
+    expect(done.writes).toEqual([
+      {
+        kind: "move",
+        from: "lost",
+        to: "at_depot",
+        orderFrom: "partially_delivered",
+        orderTo: "partially_delivered",
+      },
+    ]);
+    const no = port(locked({ parcelStatus: "in_transit" }));
+    expect(await reasonOf(no.service.found(ops("u1"), "p1", { from: "in_transit" }))).toEqual([
+      "STATE_CONFLICT",
+      "from",
+      "notLost",
+    ]);
+  });
+});

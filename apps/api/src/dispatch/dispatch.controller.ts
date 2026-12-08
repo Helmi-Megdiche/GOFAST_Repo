@@ -6,6 +6,8 @@ import {
   type LossDeclarationIn,
   type LossDeclarationOut,
   type LossValidateIn,
+  type ParcelMoveIn,
+  type ParcelMoveOut,
 } from "./dispatch.service.ts";
 
 /** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
@@ -35,5 +37,27 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<LossDeclarationOut> {
     return this.dispatch.validateLoss(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/retry")
+  @HttpCode(200)
+  @Operation("retryParcel")
+  retryParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelMoveIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.retry(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/found")
+  @HttpCode(200)
+  @Operation("foundParcel")
+  foundParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelMoveIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.found(req.actor!, id, body);
   }
 }

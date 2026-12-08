@@ -470,3 +470,140 @@ describe("GH-26 R1 (DR11, technique-api.md:65): a loss is declared, then validat
     );
   });
 });
+
+describe("GH-26 R2 R501 (DR10): staff retry goes to at_depot only; found brings a lost parcel back to the depot", () => {
+  const move = (
+    a: Actor,
+    parcel: string,
+    from: string,
+    to: string,
+    orderFrom = "in_transit",
+    orderTo = "in_transit",
+  ) =>
+    open().withActor(a, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.move_parcel(${parcel}::uuid, ${from}, ${to}, ${orderFrom}, ${orderTo}, ${AT}::timestamptz) as r`,
+      );
+      return (r.rows as { r: Record<string, unknown> }[])[0]!.r;
+    });
+  /** An order `in_transit` whose first parcel failed its delivery once. */
+  async function failedOnce(attempts = 1) {
+    const road = await onTheRoad();
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [road.parcels[0]]);
+    await q("update core.parcels set attempts = $2 where id = $1", [road.parcels[0], attempts]);
+    return road;
+  }
+
+  it("R2: retry delivery_failed → at_depot by Ops, Agt, Log and Adm, with the parcel event and the staff id; the order stays in_transit", async () => {
+    for (const role of ["operations", "agent", "logistics", "admin"] as const) {
+      const { order, parcels } = await failedOnce();
+      const r = await move(as(role), parcels[0]!, "delivery_failed", "at_depot");
+      expect(r).toMatchObject({ id: parcels[0], order_id: order, status: "at_depot", attempts: 1 });
+      expect(await statusOf("parcels", parcels[0]!)).toBe("at_depot");
+      expect(
+        await one(
+          "select from_status, to_status, actor_id from core.status_events where subject_id = $1 and to_status = 'at_depot'",
+          [parcels[0]],
+        ),
+      ).toEqual({
+        from_status: "delivery_failed",
+        to_status: "at_depot",
+        actor_id: staffIds[role],
+      });
+      expect(await statusOf("orders", order)).toBe("in_transit");
+    }
+  });
+
+  it("R2: the definer refuses `in_transit` as a target, from every state, and writes nothing", async () => {
+    for (const from of ["delivery_failed", "at_depot", "lost", "taken"]) {
+      const { order, parcels } = await failedOnce();
+      await q("update core.parcels set status = $2 where id = $1", [parcels[0], from]);
+      const before = await counts(order);
+      await expectDbError(move(as("operations"), parcels[0]!, from, "in_transit"), /move refused/i);
+      expect(await counts(order)).toEqual(before);
+      expect(await statusOf("parcels", parcels[0]!)).toBe(from);
+    }
+  });
+
+  it("the definer allows only the three staff moves: others (to_collect, handed_over, delivery_failed as a target, canceled) are refused", async () => {
+    for (const [from, to] of [
+      ["in_transit", "delivery_failed"],
+      ["delivery_failed", "handed_over"],
+      ["at_depot", "canceled"],
+      ["at_depot", "to_collect"],
+      ["at_depot", "lost"], // a loss goes through the two steps of R1
+      ["in_transit", "at_depot"],
+      ["lost", "returning"],
+    ] as const) {
+      const { parcels } = await failedOnce();
+      await q("update core.parcels set status = $2 where id = $1", [parcels[0], from]);
+      await expectDbError(move(as("operations"), parcels[0]!, from, to), /move refused/i);
+    }
+  });
+
+  it("roles: SC, Dir, Cpt, Cai and the driver are refused (not found), nothing written; DR10 roles pass", async () => {
+    const { order, parcels } = await failedOnce();
+    const before = await counts(order);
+    for (const role of [
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+    ] as const)
+      await expectDbError(move(as(role), parcels[0]!, "delivery_failed", "at_depot"), /not found/i);
+    expect(await counts(order)).toEqual(before);
+  });
+
+  it("compare-and-set: a parcel that is not in `from`, or an order that is not in `order_from`, is a conflict with nothing written", async () => {
+    const { order, parcels } = await failedOnce();
+    const before = await counts(order);
+    await expectDbError(move(as("agent"), parcels[0]!, "lost", "at_depot"), /state conflict/i);
+    await expectDbError(
+      move(as("agent"), parcels[0]!, "delivery_failed", "at_depot", "confirmed", "confirmed"),
+      /state conflict/i,
+    );
+    expect(await counts(order)).toEqual(before);
+  });
+
+  it("found: lost → at_depot by DR10 roles including Adm; a final order stays final (the order outcome is passed unchanged)", async () => {
+    for (const role of ["operations", "admin"] as const) {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'lost' where id = $1", [parcels[0]]);
+      await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[1]]);
+      await q("update core.orders set status = 'partially_delivered' where id = $1", [order]);
+      await move(
+        as(role),
+        parcels[0]!,
+        "lost",
+        "at_depot",
+        "partially_delivered",
+        "partially_delivered",
+      );
+      expect(await statusOf("parcels", parcels[0]!)).toBe("at_depot");
+      expect(await statusOf("orders", order)).toBe("partially_delivered");
+    }
+  });
+
+  it("a move that changes the order outcome writes the order event with the staff id", async () => {
+    const { order, parcels } = await failedOnce();
+    await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+    await move(
+      as("operations"),
+      parcels[0]!,
+      "delivery_failed",
+      "at_depot",
+      "in_transit",
+      "picked_up",
+    );
+    expect(await statusOf("orders", order)).toBe("picked_up");
+    expect(
+      (
+        await one(
+          "select count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'order' and to_status = 'picked_up' and actor_id = $2",
+          [order, staffIds.operations],
+        )
+      ).n,
+    ).toBe(1);
+  });
+});

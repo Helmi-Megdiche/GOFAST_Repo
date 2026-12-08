@@ -211,6 +211,49 @@ grant execute on function core.lock_loss(uuid) to fastgo_app;
 grant execute on function core.declare_loss(uuid, text, text, timestamptz) to fastgo_app;
 grant execute on function core.validate_loss(uuid, text, text, text, timestamptz) to fastgo_app;
 
+-- ---- parcels: R2, R501, DR10 --------------------------------------------------------------------------------------------------
+-- The staff moves on one parcel (packages/domain STAFF_PARCEL_MOVES): retry = delivery_failed -> at_depot, found = lost -> at_depot,
+-- return = at_depot or delivery_failed -> returning. R2: never `in_transit`: in 26 a parcel on the road has no delivery mission, so nobody
+-- carries it; the next delivery leaves with a driver (#49, #50). The rules (which move, how many attempts) are the domain's, decided by the
+-- API under lock_parcel; here only the net: the pair of states must be one of the three, then compare-and-set on the parcel and on the order as
+-- the API read them. The order outcome is the one the domain derived (nextOrderOutcome). One event for the parcel, one for the order if it moved.
+create function core.move_parcel(p_parcel uuid, p_from text, p_to text, p_order_from text, p_order_to text, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_order uuid;
+  v_status text;
+  v_order_status text;
+  v_attempts integer;
+  v_at timestamptz;
+begin
+  select p.order_id into v_order from core.parcels p where p.id = p_parcel;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  perform core.lock_parcel(p_parcel, 'incident');
+  if not ((p_to = 'at_depot' and p_from in ('delivery_failed', 'lost')) or (p_to = 'returning' and p_from in ('at_depot', 'delivery_failed'))) then
+    raise exception 'move refused: % to %', p_from, p_to using errcode = 'invalid_parameter_value';
+  end if;
+  select p.status, p.attempts into v_status, v_attempts from core.parcels p where p.id = p_parcel;
+  select o.status into v_order_status from core.orders o where o.id = v_order;
+  if v_status is distinct from p_from or v_order_status is distinct from p_order_from then
+    raise exception 'state conflict: parcel %, order %', v_status, v_order_status using errcode = 'serialization_failure';
+  end if;
+  v_at := core.history_time(v_order, p_at);
+  perform set_config('app.at', v_at::text, true);
+  update core.parcels set status = p_to where id = p_parcel;
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
+    values (v_order, 'parcel', p_parcel, p_from, p_to, v_actor, v_at);
+  if p_order_to is distinct from p_order_from then
+    update core.orders set status = p_order_to where id = v_order;
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
+      values (v_order, 'order', v_order, p_order_from, p_order_to, v_actor, v_at);
+  end if;
+  return jsonb_build_object('id', p_parcel, 'order_id', v_order, 'status', p_to, 'attempts', v_attempts);
+end $$;
+
+revoke execute on function core.move_parcel(uuid, text, text, text, text, timestamptz) from public;
+grant execute on function core.move_parcel(uuid, text, text, text, text, timestamptz) to fastgo_app;
+
 -- ---- ownership of the definers (kept at the end of the file; each ruling adds its functions here) ----------------------------------
 revoke execute on function core.order_mode_allows(text, text) from public;
 revoke execute on function core.assert_order_actor(uuid, text) from public;
@@ -222,4 +265,5 @@ alter function core.lock_parcel(uuid, text) owner to fastgo_order_writer;
 alter function core.lock_loss(uuid) owner to fastgo_order_writer;
 alter function core.declare_loss(uuid, text, text, timestamptz) owner to fastgo_order_writer;
 alter function core.validate_loss(uuid, text, text, text, timestamptz) owner to fastgo_order_writer;
+alter function core.move_parcel(uuid, text, text, text, text, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;

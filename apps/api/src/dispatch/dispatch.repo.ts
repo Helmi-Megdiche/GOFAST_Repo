@@ -10,6 +10,8 @@ import type {
   LockedLoss,
   LockedParcel,
   LossDeclarationOut,
+  ParcelMoveDecision,
+  ParcelMoveOut,
   ValidateDecision,
 } from "./dispatch.service.ts";
 
@@ -104,6 +106,30 @@ export class DispatchRepo implements DispatchPort {
         sql`select core.validate_loss(${declarationId}::uuid, ${decision.expectedParcel}, ${decision.orderFrom}, ${decision.orderTo}, ${now().toISOString()}::timestamptz) as r`,
       );
       return declarationOf(done);
+    });
+  }
+
+  moveParcel(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => ParcelMoveDecision,
+    now: () => Date,
+  ): Promise<ParcelMoveOut> {
+    return this.definer(actor, async (tx) => {
+      const decision = decide(
+        lockedOf(await first(tx, sql`select core.lock_parcel(${parcelId}::uuid, 'incident') as r`)),
+      );
+      if (decision.kind === "replay") return decision.parcel;
+      const done = await first(
+        tx,
+        sql`select core.move_parcel(${parcelId}::uuid, ${decision.from}, ${decision.to}, ${decision.orderFrom}, ${decision.orderTo}, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        id: done.id as string,
+        order_id: done.order_id as string,
+        status: done.status as ParcelMoveOut["status"],
+        attempts: Number(done.attempts),
+      };
     });
   }
 }

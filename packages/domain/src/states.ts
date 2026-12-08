@@ -5,6 +5,8 @@
  * "Le serveur refuse tout autre changement d'état."
  */
 
+import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
+
 export type OrderStatus =
   | "received"
   | "confirmed"
@@ -127,6 +129,7 @@ export const SCAN_ALLOWED: readonly OrderStatus[] = Object.freeze([
 ] as const);
 
 export type Refusal =
+  | "attemptsExhausted"
   | "illegalTransition"
   | "derivedState"
   | "orderNotAssigned"
@@ -191,6 +194,40 @@ export function checkPublicEndReason(endReason: EndReason | undefined): MoveResu
 export function checkLossValidation(declaredBy: string, validatedBy: string): MoveResult {
   if (validatedBy === "") return { refused: "noActor" };
   return declaredBy === validatedBy ? { refused: "sameActor" } : OK;
+}
+
+/**
+ * R2, DR10: the moves staff make on a parcel, with the state each starts from and the one it ends in. Under the decision of Q1 (no delivery
+ * mission in 26) a parcel that is `in_transit` has a driver; so a retry goes back to the depot (`at_depot`), never to `in_transit`: the next
+ * delivery leaves with a driver (#49, #50).
+ */
+export const STAFF_PARCEL_MOVES = Object.freeze({
+  retry: Object.freeze({
+    from: Object.freeze(["delivery_failed"] as const),
+    to: "at_depot" as const,
+  }),
+  return: Object.freeze({
+    from: Object.freeze(["at_depot", "delivery_failed"] as const),
+    to: "returning" as const,
+  }),
+  found: Object.freeze({ from: Object.freeze(["lost"] as const), to: "at_depot" as const }),
+});
+export type StaffParcelMove = keyof typeof STAFF_PARCEL_MOVES;
+
+/**
+ * A staff move on a parcel: the state must be one the move starts from, and a retry needs an attempt left (R501: DELIVERY_ATTEMPTS_MAX).
+ * A return is allowed at any count (Q8, with a reason the route requires).
+ */
+export function checkStaffParcelMove(
+  kind: StaffParcelMove,
+  parcel: { status: ParcelStatus; attempts: number },
+): MoveResult {
+  const move = STAFF_PARCEL_MOVES[kind];
+  if (!(move.from as readonly ParcelStatus[]).includes(parcel.status))
+    return illegal(parcel.status, move.to);
+  if (kind === "retry" && parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
+    return { refused: "attemptsExhausted" };
+  return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);
 }
 
 /** A direct order change (a client, an agent): derived states are never set by hand. */

@@ -1,5 +1,12 @@
 import type { components } from "@fastgo/contract";
-import { checkLossValidation, checkParcelMove, nextOrderOutcome } from "@fastgo/domain";
+import {
+  checkLossValidation,
+  checkParcelMove,
+  checkStaffParcelMove,
+  nextOrderOutcome,
+  STAFF_PARCEL_MOVES,
+  type StaffParcelMove,
+} from "@fastgo/domain";
 import type { OrderStatus, ParcelStatus } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
@@ -7,6 +14,8 @@ import type { Actor } from "../http/session.ts";
 export type LossDeclarationIn = components["schemas"]["LossDeclarationCreate"];
 export type LossValidateIn = components["schemas"]["LossValidate"];
 export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
+export type ParcelMoveIn = components["schemas"]["ParcelMove"];
+export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
 
 /** What `core.lock_parcel` says, under the lock: all the API needs to decide a move on one parcel (RV-22). */
 export type LockedParcel = {
@@ -34,6 +43,16 @@ export type ValidateDecision =
       orderTo: OrderStatus;
     };
 
+export type ParcelMoveDecision =
+  | { kind: "replay"; parcel: ParcelMoveOut }
+  | {
+      kind: "move";
+      from: ParcelStatus;
+      to: ParcelStatus;
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+    };
+
 /** The storage of the loss moves. Each call takes the locks, calls `decide` with what it read, and writes what `decide` says (or nothing). */
 export interface DispatchPort {
   declareLoss(
@@ -48,6 +67,13 @@ export interface DispatchPort {
     decide: (f: LockedLoss) => ValidateDecision,
     now: () => Date,
   ): Promise<LossDeclarationOut>;
+  /** A staff move on a parcel (retry, found): lock, decide, write. */
+  moveParcel(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => ParcelMoveDecision,
+    now: () => Date,
+  ): Promise<ParcelMoveOut>;
 }
 
 const conflict = (field: string, reason: string) =>
@@ -113,6 +139,56 @@ export class DispatchService {
           expectedParcel: f.parcelStatus,
           orderFrom: f.orderStatus,
           orderTo: status,
+        };
+      },
+      this.now,
+    );
+  }
+
+  /** R2, R501, DR10: a failed delivery goes back to the depot, with an attempt left. */
+  retry(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "retry", body);
+  }
+
+  /** DR10 (depot work): a parcel declared lost that turns up is back at the depot; a final order stays final (H4). */
+  found(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "found", body);
+  }
+
+  /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */
+  private staffMove(
+    actor: Actor,
+    id: string,
+    kind: StaffParcelMove,
+    body: ParcelMoveIn,
+  ): Promise<ParcelMoveOut> {
+    const to = STAFF_PARCEL_MOVES[kind].to;
+    return this.d.port.moveParcel(
+      actor,
+      id,
+      (f) => {
+        if (f.parcelStatus === to)
+          return {
+            kind: "replay",
+            parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
+          };
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        const checked = checkStaffParcelMove(kind, {
+          status: f.parcelStatus,
+          attempts: f.attempts,
+        });
+        if ("refused" in checked) {
+          if (checked.refused === "attemptsExhausted")
+            throw new ApiError("RULE_REFUSED", [{ name: "attempts", reason: "attemptsExhausted" }]);
+          throw conflict("from", kind === "retry" ? "notRetryable" : "notLost");
+        }
+        const after = f.parcels.map((p) => (p.id === id ? to : p.status));
+        return {
+          kind: "move",
+          from: f.parcelStatus,
+          to,
+          orderFrom: f.orderStatus,
+          orderTo: nextOrderOutcome(f.orderStatus, after).status,
         };
       },
       this.now,
