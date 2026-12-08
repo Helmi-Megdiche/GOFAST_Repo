@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 C:/Users/alaas/GOFAST/wt-26a/apps/api
+
+
+ Test Files  1 passed (1)
+      Tests  42 passed (42)
+   Start at  17:30:18
+   Duration  17.40s (tests 84%, import 15%, transform 1%)
+

@@ -42,6 +42,8 @@ const DISPATCH = new Set([
   "retryParcel",
   "foundParcel",
   "returnParcel",
+  "assignMission",
+  "unassignMission",
 ]);
 
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */

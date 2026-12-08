@@ -1,8 +1,23 @@
-import { Body, Controller, HttpCode, Inject, Param, Post, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import {
   DispatchService,
+  type AssignmentEndOut,
+  type AssignmentIn,
+  type AssignmentOut,
+  type UnassignQuery,
   type LossDeclarationIn,
   type LossDeclarationOut,
   type LossValidateIn,
@@ -71,5 +86,21 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<ParcelMoveOut> {
     return this.dispatch.returnParcel(req.actor!, id, body);
+  }
+
+  @Post("dispatch/assignments")
+  @Operation("assignMission")
+  assignMission(@Body() body: AssignmentIn, @Req() req: FastifyRequest): Promise<AssignmentOut> {
+    return this.dispatch.assign(req.actor!, body);
+  }
+
+  @Delete("dispatch/assignments")
+  @HttpCode(200)
+  @Operation("unassignMission")
+  unassignMission(
+    @Query() query: UnassignQuery,
+    @Req() req: FastifyRequest,
+  ): Promise<AssignmentEndOut> {
+    return this.dispatch.unassign(req.actor!, query);
   }
 }

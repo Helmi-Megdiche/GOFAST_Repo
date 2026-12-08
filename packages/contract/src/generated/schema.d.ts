@@ -24,6 +24,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer a pickup to a driver
+         * @description DR08, R4. Creates one pickup mission, `proposed`, for an active driver account. The order stays `confirmed`: it becomes `assigned` when the driver accepts (driver app, not in this version). Idempotent by key (R202). No expiry is set on the proposal: GOFAST gave no delay (PROVISIONAL). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED, reason `notADriver` on `driver_id`.
+         */
+        post: operations["assignMission"];
+        /**
+         * Take a pickup back from a driver
+         * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`.
+         */
+        delete: operations["unassignMission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -602,6 +626,42 @@ export interface components {
             millimes: components["schemas"]["Money"] | null;
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version). */
+        Assignment: {
+            /** Format: uuid */
+            driver_id: string;
+            /** @enum {string} */
+            kind: "pickup";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** @enum {string} */
+            status: "proposed";
+        };
+        /** @description DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission. */
+        AssignmentCreate: {
+            /**
+             * Format: uuid
+             * @description An active account with the role `driver`.
+             */
+            driver_id: string;
+            /** Format: uuid */
+            order_id: string;
+        };
+        /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
+        AssignmentEnd: {
+            /** @enum {string} */
+            end_reason: "withdrawn" | "driverRemoved";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** @enum {string} */
+            order_status: "confirmed";
+            /** @enum {string} */
+            status: "finished";
         };
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
@@ -1343,6 +1403,10 @@ export interface components {
     };
     parameters: {
         AddressId: string;
+        /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+        AssignmentFrom: "proposed" | "accepted" | "arrived";
+        /** @description The mission to take back. */
+        AssignmentMissionId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
@@ -1388,6 +1452,74 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assignMission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The mission is `proposed`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unassignMission: {
+        parameters: {
+            query: {
+                /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+                from: components["parameters"]["AssignmentFrom"];
+                /** @description The mission to take back. */
+                mission_id: components["parameters"]["AssignmentMissionId"];
+            };
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mission is finished. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentEnd"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

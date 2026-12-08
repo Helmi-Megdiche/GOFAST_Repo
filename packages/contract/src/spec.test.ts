@@ -198,7 +198,9 @@ describe("operations", () => {
     for (const { method, path, op } of operations) {
       const names = parametersOf(op).map((p) => p.name);
       if (op["x-replay"] === "key") {
-        expect(method, path).toBe("POST");
+        // POST, or the DELETE of the cahier row `/v1/dispatch/assignments | POST, DELETE | Key` (technique-api.md:33).
+        expect(["POST", "DELETE"], `${method} ${path}`).toContain(method);
+        if (method === "DELETE") expect(path).toBe("/v1/dispatch/assignments");
         expect(names, path).toContain("Idempotency-Key");
         expect(Object.keys(op.responses as Json), path).toContain("409");
       } else {
@@ -487,5 +489,24 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");
+  });
+});
+
+describe("R4: unassign is on the cahier path (technique-api.md:33)", () => {
+  it("the route is /v1/dispatch/assignments with POST and DELETE, the mission in the query, and no route has {missionId} or an extra assignment path", () => {
+    const paths = operations.map((o) => `${o.method} ${o.path}`);
+    expect(paths).toContain("POST /v1/dispatch/assignments");
+    expect(paths).toContain("DELETE /v1/dispatch/assignments");
+    expect(paths.filter((p) => /assignment/i.test(p)).sort()).toEqual([
+      "DELETE /v1/dispatch/assignments",
+      "POST /v1/dispatch/assignments",
+    ]);
+    expect(paths.filter((p) => /\{(mission|missionId|mission_id)\}/.test(p))).toEqual([]);
+    const del = operations.find((o) => o.id === "unassignMission")?.op as Json;
+    const names = parametersOf(del).map((p) => `${String(p.in)}:${String(p.name)}`);
+    expect(names).toEqual(
+      expect.arrayContaining(["query:mission_id", "query:from", "header:Idempotency-Key"]),
+    );
+    expect(del["x-cahier"]).toBe("cahier");
   });
 });

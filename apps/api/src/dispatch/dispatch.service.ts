@@ -2,12 +2,13 @@ import type { components } from "@fastgo/contract";
 import {
   checkLossValidation,
   checkParcelMove,
+  checkUnassign,
   checkStaffParcelMove,
   nextOrderOutcome,
   STAFF_PARCEL_MOVES,
   type StaffParcelMove,
 } from "@fastgo/domain";
-import type { OrderStatus, ParcelStatus } from "@fastgo/domain";
+import type { EndReason, MissionStatus, OrderStatus, ParcelStatus } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
@@ -17,6 +18,40 @@ export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
 export type ParcelMoveIn = components["schemas"]["ParcelMove"];
 export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
+export type AssignmentIn = components["schemas"]["AssignmentCreate"];
+export type AssignmentOut = components["schemas"]["Assignment"];
+export type AssignmentEndOut = components["schemas"]["AssignmentEnd"];
+export type UnassignQuery = { mission_id: string; from: "proposed" | "accepted" | "arrived" };
+
+/** `core.lock_assign`: what assigning needs, under the lock (R4, B1). */
+export type LockedAssign = {
+  orderStatus: OrderStatus;
+  driverEligible: boolean;
+  /** The active pickup mission of the order (proposed, accepted or arrived, not ended), if any. */
+  activeMission: { id: string; status: MissionStatus } | null;
+};
+/** `core.lock_mission`: the mission and the state of its order, under the lock. */
+export type LockedMission = {
+  orderId: string;
+  orderStatus: OrderStatus;
+  mission: {
+    id: string;
+    kind: "pickup" | "delivery";
+    status: MissionStatus;
+    endReason: EndReason;
+    driverId: string | null;
+  };
+};
+export type AssignDecision = { kind: "assign"; orderStatus: OrderStatus };
+export type UnassignMissionDecision =
+  | { kind: "replay"; result: AssignmentEndOut }
+  | {
+      kind: "unassign";
+      from: MissionStatus;
+      endReason: "withdrawn" | "driverRemoved";
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+    };
 
 /** What `core.lock_parcel` says, under the lock: all the API needs to decide a move on one parcel (RV-22). */
 export type LockedParcel = {
@@ -70,6 +105,21 @@ export interface DispatchPort {
     decide: (f: LockedLoss) => ValidateDecision,
     now: () => Date,
   ): Promise<LossDeclarationOut>;
+  /** R4: lock the order, decide, write one `proposed` pickup mission. */
+  assignMission(
+    actor: Actor,
+    orderId: string,
+    driverId: string,
+    decide: (f: LockedAssign) => AssignDecision,
+    now: () => Date,
+  ): Promise<AssignmentOut>;
+  /** R4: lock the order of a mission, decide, end the mission (and move the order back to `confirmed` when it was `assigned`). */
+  unassignMission(
+    actor: Actor,
+    missionId: string,
+    decide: (f: LockedMission) => UnassignMissionDecision,
+    now: () => Date,
+  ): Promise<AssignmentEndOut>;
   /** A staff move on a parcel (retry, found): lock, decide, write. */
   moveParcel(
     actor: Actor,
@@ -156,6 +206,61 @@ export class DispatchService {
   /** DR10 (depot work): a parcel declared lost that turns up is back at the depot; a final order stays final (H4). */
   found(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
     return this.staffMove(actor, id, "found", body, null);
+  }
+
+  /** DR08, R4, B1. The checks in this order: an active mission, the state of the order, the driver. The second assign never reaches a write. */
+  assign(actor: Actor, body: AssignmentIn): Promise<AssignmentOut> {
+    return this.d.port.assignMission(
+      actor,
+      body.order_id,
+      body.driver_id,
+      (f) => {
+        if (f.activeMission) throw conflict("order", "alreadyAssigned");
+        if (f.orderStatus !== "confirmed") throw conflict("order", "notAssignable");
+        if (!f.driverEligible)
+          throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
+        return { kind: "assign", orderStatus: f.orderStatus };
+      },
+      this.now,
+    );
+  }
+
+  /** DR08, R4. A mission already taken back is answered again (RV-25); `from` is the state the staff member saw; the rest is the domain's. */
+  unassign(actor: Actor, q: UnassignQuery): Promise<AssignmentEndOut> {
+    return this.d.port.unassignMission(
+      actor,
+      q.mission_id,
+      (f) => {
+        const m = f.mission;
+        if (
+          m.kind === "pickup" &&
+          m.status === "finished" &&
+          (m.endReason === "withdrawn" || m.endReason === "driverRemoved") &&
+          (m.endReason === "withdrawn") === (q.from === "proposed")
+        )
+          return {
+            kind: "replay",
+            result: {
+              mission_id: m.id,
+              order_id: f.orderId,
+              status: "finished",
+              end_reason: m.endReason,
+              order_status: "confirmed",
+            },
+          };
+        if (q.from !== m.status) throw conflict("from", "staleFrom");
+        const checked = checkUnassign(m, f.orderStatus);
+        if ("refused" in checked) throw conflict("mission", "notUnassignable");
+        return {
+          kind: "unassign",
+          from: m.status,
+          endReason: checked.endReason,
+          orderFrom: checked.orderFrom,
+          orderTo: checked.orderTo,
+        };
+      },
+      this.now,
+    );
   }
 
   /** R501, DR10: staff send a parcel back, with a reason, at any attempt count (Q8). */

@@ -5,13 +5,19 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import type {
+  AssignDecision,
+  AssignmentEndOut,
+  AssignmentOut,
   DeclareDecision,
   DispatchPort,
+  LockedAssign,
   LockedLoss,
+  LockedMission,
   LockedParcel,
   LossDeclarationOut,
   ParcelMoveDecision,
   ParcelMoveOut,
+  UnassignMissionDecision,
   ValidateDecision,
 } from "./dispatch.service.ts";
 
@@ -31,6 +37,9 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   // R1: the table refuses a self-validation for any writer; the service answers first, this is the net.
   if (code === "23514" && constraint === "loss_declarations_other_validator")
     return new ApiError("SAME_ACTOR");
+  // B1: the unique index is the net under the check made under lock_order; a race answers 409, never a 500 (RV-22).
+  if (code === "23505" && constraint === "missions_one_active_pickup")
+    return new ApiError("STATE_CONFLICT", [{ name: "order", reason: "alreadyAssigned" }]);
   return definerErrorOf(error);
 };
 
@@ -53,6 +62,25 @@ const lockedOf = (j: Json): LockedParcel => ({
   parcels: j.parcels as LockedParcel["parcels"],
   openDeclaration: j.open_declaration ? declarationOf(j.open_declaration as Json) : null,
 });
+const lockedAssignOf = (j: Json): LockedAssign => ({
+  orderStatus: j.status as OrderStatus,
+  driverEligible: j.driver_eligible === true,
+  activeMission: j.active_mission ? (j.active_mission as LockedAssign["activeMission"]) : null,
+});
+const lockedMissionOf = (j: Json): LockedMission => {
+  const m = j.mission as Json;
+  return {
+    orderId: j.order_id as string,
+    orderStatus: j.status as OrderStatus,
+    mission: {
+      id: m.id as string,
+      kind: m.kind as "pickup" | "delivery",
+      status: m.status as LockedMission["mission"]["status"],
+      endReason: (m.end_reason as LockedMission["mission"]["endReason"]) ?? null,
+      driverId: (m.driver_id as string | null) ?? null,
+    },
+  };
+};
 const first = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Json> =>
   ((await tx.execute(query)).rows as { r: Json }[])[0]!.r;
 
@@ -129,6 +157,58 @@ export class DispatchRepo implements DispatchPort {
         order_id: done.order_id as string,
         status: done.status as ParcelMoveOut["status"],
         attempts: Number(done.attempts),
+      };
+    });
+  }
+
+  assignMission(
+    actor: Actor,
+    orderId: string,
+    driverId: string,
+    decide: (f: LockedAssign) => AssignDecision,
+    now: () => Date,
+  ): Promise<AssignmentOut> {
+    return this.definer(actor, async (tx) => {
+      const decision = decide(
+        lockedAssignOf(
+          await first(tx, sql`select core.lock_assign(${orderId}::uuid, ${driverId}::uuid) as r`),
+        ),
+      );
+      const done = await first(
+        tx,
+        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        mission_id: done.mission_id as string,
+        order_id: done.order_id as string,
+        driver_id: done.driver_id as string,
+        kind: "pickup",
+        status: "proposed",
+      };
+    });
+  }
+
+  unassignMission(
+    actor: Actor,
+    missionId: string,
+    decide: (f: LockedMission) => UnassignMissionDecision,
+    now: () => Date,
+  ): Promise<AssignmentEndOut> {
+    return this.definer(actor, async (tx) => {
+      const decision = decide(
+        lockedMissionOf(await first(tx, sql`select core.lock_mission(${missionId}::uuid) as r`)),
+      );
+      if (decision.kind === "replay") return decision.result;
+      const done = await first(
+        tx,
+        sql`select core.unassign_mission(${missionId}::uuid, ${decision.from}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.endReason}, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        mission_id: done.mission_id as string,
+        order_id: done.order_id as string,
+        status: "finished",
+        end_reason: done.end_reason as AssignmentEndOut["end_reason"],
+        order_status: "confirmed",
       };
     });
   }

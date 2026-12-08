@@ -73,3 +73,19 @@ LossDeclarationId:
   schema:
     type: string
     format: uuid
+AssignmentMissionId:
+  name: mission_id
+  in: query
+  required: true
+  description: The mission to take back.
+  schema:
+    type: string
+    format: uuid
+AssignmentFrom:
+  name: from
+  in: query
+  required: true
+  description: The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`.
+  schema:
+    type: string
+    enum: [proposed, accepted, arrived]

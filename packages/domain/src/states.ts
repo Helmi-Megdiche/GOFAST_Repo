@@ -35,7 +35,11 @@ export type ParcelStatus =
 export type MissionStatus =
   "proposed" | "accepted" | "refused" | "expired" | "arrived" | "finished";
 
-export type EndReason = null | "driverRemoved" | "pickupFailed" | "orderCanceled";
+/**
+ * `withdrawn` (R4): staff took back a `proposed` pickup mission before the driver answered. The order did not move, so it is neither
+ * `driverRemoved` (an order change) nor a cancel. Like the others it is internal: a public call never sets it.
+ */
+export type EndReason = null | "driverRemoved" | "pickupFailed" | "orderCanceled" | "withdrawn";
 
 export type DerivedOutcome =
   "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost";
@@ -228,6 +232,67 @@ export function checkStaffParcelMove(
   if (kind === "retry" && parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
     return { refused: "attemptsExhausted" };
   return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);
+}
+
+/**
+ * R4, DR08: staff take back a proposal. Only a pickup mission that is `proposed` and has not ended; it finishes `withdrawn`.
+ * An `accepted` or `arrived` mission is not a proposal: it goes through the order change (checkUnassign).
+ */
+export function checkWithdrawProposal(mission: {
+  kind: "pickup" | "delivery";
+  status: MissionStatus;
+  endReason: EndReason;
+}): MoveResult {
+  if (mission.kind !== "pickup" || mission.status !== "proposed" || mission.endReason !== null)
+    return illegal(mission.status, "finished");
+  return checkMissionMove(mission, "finished", "withdrawn", [], "cascade");
+}
+
+const refuse = (from: string, to: string): UnassignDecision => ({
+  refused: "illegalTransition",
+  from,
+  to,
+});
+
+export type UnassignDecision =
+  | {
+      ok: true;
+      endReason: "withdrawn" | "driverRemoved";
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+    }
+  | { refused: Refusal; from?: string; to?: string };
+
+/**
+ * R4, DR08: what unassigning a pickup mission does. A `proposed` mission is withdrawn and the order (`confirmed`) stays as it is. An `accepted` or
+ * `arrived` one ends `driverRemoved` through the order change `assigned → confirmed` (checkOrderMove, cascadesOf). Anything else is refused.
+ */
+export function checkUnassign(
+  mission: { kind: "pickup" | "delivery"; status: MissionStatus; endReason: EndReason },
+  orderStatus: OrderStatus,
+): UnassignDecision {
+  if (mission.kind !== "pickup" || mission.endReason !== null)
+    return refuse(mission.status, "finished");
+  if (mission.status === "proposed") {
+    if (orderStatus !== "confirmed") return refuse(orderStatus, orderStatus);
+    const verdict = checkWithdrawProposal(mission);
+    return "ok" in verdict
+      ? { ok: true, endReason: "withdrawn", orderFrom: "confirmed", orderTo: "confirmed" }
+      : refuse(mission.status, "finished");
+  }
+  if (mission.status === "accepted" || mission.status === "arrived") {
+    const verdict = checkOrderMove(orderStatus, "confirmed");
+    if (!("ok" in verdict) || orderStatus !== "assigned") return refuse(orderStatus, "confirmed");
+    const reason = cascadesOf({
+      type: "order",
+      from: orderStatus,
+      to: "confirmed",
+    }).endPickupMission;
+    if (reason !== "driverRemoved")
+      throw new Error("checkUnassign: the cascade of assigned -> confirmed changed");
+    return { ok: true, endReason: reason, orderFrom: "assigned", orderTo: "confirmed" };
+  }
+  return refuse(mission.status, "finished");
 }
 
 /** A direct order change (a client, an agent): derived states are never set by hand. */

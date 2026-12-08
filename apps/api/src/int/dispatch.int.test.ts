@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cancelOption } from "@fastgo/domain";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -54,13 +55,25 @@ afterAll(async () => {
 });
 
 type Res = { statusCode: number; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const post = (url: string, body: unknown, cookie?: string): Promise<Res> =>
+const post = (
+  url: string,
+  body: unknown,
+  cookie?: string,
+  extra: Record<string, string> = {},
+): Promise<Res> =>
   app.inject({
     method: "POST",
     url,
     remoteAddress: "10.26.0.1",
     payload: body as object,
-    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN } : {},
+    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN, ...extra } : {},
+  }) as unknown as Promise<Res>;
+const del = (url: string, cookie?: string, extra: Record<string, string> = {}): Promise<Res> =>
+  app.inject({
+    method: "DELETE",
+    url,
+    remoteAddress: "10.26.0.1",
+    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN, ...extra } : {},
   }) as unknown as Promise<Res>;
 
 /** A signed-in account of a role: staff and driver, or a customer (a staff session is the fixed one). */
@@ -639,5 +652,253 @@ describe("GH-26 R3 R501 R502 DR10: return, with a reason, at any attempt count (
     const again = await ret(ops.cookie, parcels[0]!, body);
     expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
     expect(await counts(order)).toEqual(events);
+  });
+});
+
+describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
+  const key = () => ({ "idempotency-key": randomUUID() });
+  const assign = (cookie: string | undefined, body: unknown, k: Record<string, string> = key()) =>
+    post("/v1/dispatch/assignments", body, cookie, k);
+  const unassign = (cookie: string | undefined, mission: string, from: string, k = key()) =>
+    del(`/v1/dispatch/assignments?mission_id=${mission}&from=${from}`, cookie, k);
+  let driver: { id: string; cookie: string };
+  async function confirmed(): Promise<string> {
+    const { order } = await onTheRoad();
+    await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+    await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+    return order;
+  }
+  const missions = async (order: string) =>
+    (await q("select id, status, end_reason from core.missions where order_id = $1", [order])).rows;
+  const events = async (order: string) =>
+    (await one("select count(*)::int as n from core.status_events where order_id = $1", [order]))
+      .n as number;
+  async function withMission(status: "proposed" | "accepted" | "arrived") {
+    const order = await confirmed();
+    const ops = await person("operations");
+    const res = await assign(ops.cookie, { order_id: order, driver_id: driver.id });
+    expect(res.statusCode).toBe(201);
+    const mission = res.json().mission_id as string;
+    if (status !== "proposed") {
+      await q("update core.missions set status = $2, arrived_at = $3 where id = $1", [
+        mission,
+        status,
+        status === "arrived" ? "2026-12-30T10:00:00Z" : null,
+      ]);
+      await q("update core.orders set status = 'assigned' where id = $1", [order]);
+    }
+    return { order, mission, ops };
+  }
+  beforeAll(async () => {
+    driver = await person("driver");
+  });
+
+  it("DR08: Log, Ops and Adm get 201 with a `proposed` mission; Agt, SC, Dir, Cpt, Cai, the driver and a customer get 403; no cookie 401; nothing written for the refused", async () => {
+    for (const role of ["logistics", "operations", "admin"]) {
+      const order = await confirmed();
+      const res = await assign((await person(role)).cookie, {
+        order_id: order,
+        driver_id: driver.id,
+      });
+      expect([role, res.statusCode]).toEqual([role, 201]);
+      expect(res.json()).toEqual({
+        mission_id: expect.any(String),
+        order_id: order,
+        driver_id: driver.id,
+        kind: "pickup",
+        status: "proposed",
+      });
+    }
+    const order = await confirmed();
+    for (const role of [
+      "agent",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ]) {
+      const res = await assign((await person(role)).cookie, {
+        order_id: order,
+        driver_id: driver.id,
+      });
+      expect([role, res.statusCode]).toEqual([role, 403]);
+    }
+    expect((await assign(undefined, { order_id: order, driver_id: driver.id })).statusCode).toBe(
+      401,
+    );
+    expect(await missions(order)).toEqual([]);
+  });
+
+  it("the same key and body answers the first answer again with one mission and one event; the same key with another body is 409 KEY_REUSED", async () => {
+    const order = await confirmed();
+    const ops = await person("operations");
+    const k = key();
+    const body = { order_id: order, driver_id: driver.id };
+    const first = await assign(ops.cookie, body, k);
+    const again = await assign(ops.cookie, body, k);
+    expect([again.statusCode, again.json()]).toEqual([201, first.json()]);
+    expect(await missions(order)).toHaveLength(1);
+    expect(await events(order)).toBe(1);
+    const other = await assign(ops.cookie, { ...body, driver_id: (await person("driver")).id }, k);
+    expect([other.statusCode, other.json().error.code]).toEqual([409, "KEY_REUSED"]);
+  });
+
+  it("validation and state: a missing key, a body that is not valid, an unknown order are 400/404; a person who is no driver is 422 notADriver; an order that is not `confirmed` 409 notAssignable; an active mission 409 alreadyAssigned", async () => {
+    const order = await confirmed();
+    const ops = await person("operations");
+    expect(
+      (await assign(ops.cookie, { order_id: order, driver_id: driver.id }, {})).statusCode,
+    ).toBe(400);
+    for (const body of [
+      {},
+      { order_id: order },
+      { order_id: "nope", driver_id: driver.id },
+      { order_id: order, driver_id: driver.id, x: 1 },
+    ])
+      expect([JSON.stringify(body), (await assign(ops.cookie, body)).statusCode]).toEqual([
+        JSON.stringify(body),
+        400,
+      ]);
+    expect(
+      (await assign(ops.cookie, { order_id: randomUUID(), driver_id: driver.id })).statusCode,
+    ).toBe(404);
+    const notDriver = await assign(ops.cookie, {
+      order_id: order,
+      driver_id: (await person("agent")).id,
+    });
+    expect([
+      notDriver.statusCode,
+      notDriver.json().error.code,
+      notDriver.json().error.fields[0],
+    ]).toEqual([
+      422,
+      "RULE_REFUSED",
+      expect.objectContaining({ name: "driver_id", reason: "notADriver" }),
+    ]);
+    const received = await confirmed();
+    await q("update core.orders set status = 'received' where id = $1", [received]);
+    const na = await assign(ops.cookie, { order_id: received, driver_id: driver.id });
+    expect([na.statusCode, na.json().error.fields[0].reason]).toEqual([409, "notAssignable"]);
+    expect((await assign(ops.cookie, { order_id: order, driver_id: driver.id })).statusCode).toBe(
+      201,
+    );
+    const second = await assign(ops.cookie, { order_id: order, driver_id: driver.id });
+    expect([second.statusCode, second.json().error.fields[0].reason]).toEqual([
+      409,
+      "alreadyAssigned",
+    ]);
+    expect(await missions(order)).toHaveLength(1);
+  });
+
+  it("B1: two requests assigning the same order at once, both orders: one 201 and one 409 alreadyAssigned, one mission, never a 500", async () => {
+    for (const swap of [false, true]) {
+      const order = await confirmed();
+      const a = await person("operations");
+      const b = await person("logistics");
+      const calls = [
+        assign(a.cookie, { order_id: order, driver_id: driver.id }),
+        assign(b.cookie, { order_id: order, driver_id: driver.id }),
+      ];
+      const res = await Promise.all(swap ? calls.reverse() : calls);
+      expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+      const lost = res.find((r) => r.statusCode === 409)!;
+      expect(lost.json().error.fields[0].reason).toBe("alreadyAssigned");
+      expect(await missions(order)).toHaveLength(1);
+      expect(await events(order)).toBe(1);
+    }
+  });
+
+  it("DELETE a `proposed` mission: 200 `withdrawn`, the order stays `confirmed`; the same key again answers the same; the order can be assigned again", async () => {
+    const { order, mission, ops } = await withMission("proposed");
+    const k = key();
+    const res = await unassign(ops.cookie, mission, "proposed", k);
+    expect([res.statusCode, res.json()]).toEqual([
+      200,
+      {
+        mission_id: mission,
+        order_id: order,
+        status: "finished",
+        end_reason: "withdrawn",
+        order_status: "confirmed",
+      },
+    ]);
+    const events1 = await events(order);
+    const again = await unassign(ops.cookie, mission, "proposed", k);
+    expect([again.statusCode, again.json()]).toEqual([200, res.json()]);
+    expect(await events(order)).toBe(events1);
+    expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+      "confirmed",
+    );
+    expect((await assign(ops.cookie, { order_id: order, driver_id: driver.id })).statusCode).toBe(
+      201,
+    );
+  });
+
+  it("DELETE an `accepted` or `arrived` mission: `driverRemoved`, the order goes back to `confirmed`; an arrived driver no longer makes the cancel fee apply (PROVISIONAL)", async () => {
+    for (const from of ["accepted", "arrived"] as const) {
+      const { order, mission, ops } = await withMission(from);
+      if (from === "arrived")
+        expect(cancelOption({ status: "assigned" }, { arrivedAt: "2026-12-30T10:00:00Z" })).toBe(
+          "withFee",
+        );
+      const res = await unassign(ops.cookie, mission, from);
+      expect([from, res.statusCode, res.json().end_reason, res.json().order_status]).toEqual([
+        from,
+        200,
+        "driverRemoved",
+        "confirmed",
+      ]);
+      const status = (await one("select status from core.orders where id = $1", [order])).status;
+      expect(status).toBe("confirmed");
+      expect(cancelOption({ status }, null)).toBe("free");
+    }
+  });
+
+  it("DELETE refusals, nothing written: no `mission_id`, a bad id or a `from` that is not a live state is 400; an unknown mission 404; a stale `from` 409 staleFrom; a replay by state with another key answers 200 once ended; roles", async () => {
+    const { order, mission, ops } = await withMission("proposed");
+    const before = await events(order);
+    for (const url of [
+      "/v1/dispatch/assignments?from=proposed",
+      "/v1/dispatch/assignments?mission_id=nope&from=proposed",
+      `/v1/dispatch/assignments?mission_id=${mission}`,
+      `/v1/dispatch/assignments?mission_id=${mission}&from=finished`,
+    ])
+      expect([url, (await del(url, ops.cookie, key())).statusCode]).toEqual([url, 400]);
+    expect((await unassign(ops.cookie, randomUUID(), "proposed")).statusCode).toBe(404);
+    const stale = await unassign(ops.cookie, mission, "accepted");
+    expect([stale.statusCode, stale.json().error.fields[0].reason]).toEqual([409, "staleFrom"]);
+    for (const role of [
+      "agent",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ])
+      expect([
+        role,
+        (await unassign((await person(role)).cookie, mission, "proposed")).statusCode,
+      ]).toEqual([role, 403]);
+    expect((await unassign(undefined, mission, "proposed")).statusCode).toBe(401);
+    expect(await events(order)).toBe(before);
+    expect((await unassign(ops.cookie, mission, "proposed")).statusCode).toBe(200);
+    const later = await unassign(ops.cookie, mission, "proposed");
+    expect([later.statusCode, later.json().end_reason]).toEqual([200, "withdrawn"]);
+  });
+
+  it("R4: the missions of one order never exceed one active pickup, whatever the sequence of assign and unassign", async () => {
+    const order = await confirmed();
+    const ops = await person("operations");
+    for (let i = 0; i < 3; i += 1) {
+      const a = await assign(ops.cookie, { order_id: order, driver_id: driver.id });
+      expect(a.statusCode).toBe(201);
+      expect((await unassign(ops.cookie, a.json().mission_id, "proposed")).statusCode).toBe(200);
+    }
+    const rows = await missions(order);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.status === "finished" && r.end_reason === "withdrawn")).toBe(true);
   });
 });

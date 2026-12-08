@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 C:/Users/alaas/GOFAST/wt-26a/apps/api
+
+[31m[Nest] 20760  - [39m08/12/2026 17:37:08 [31m  ERROR[39m [38;5;3m[orders] [39m[31mpickup_arrivals gave no row for the assigned order e72ce6b6-35a0-4f5b-8ea1-d21317eeae45 that the read returned: the cancel option is unknown[39m
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  17:36:59
+   Duration  10.16s (tests 76%, import 22%, transform 2%)
+

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   cascadesOf,
   checkLossValidation,
+  checkUnassign,
+  checkWithdrawProposal,
   checkStaffParcelMove,
   STAFF_PARCEL_MOVES,
   checkMissionMove,
@@ -606,5 +608,91 @@ describe("checkStaffParcelMove (R2, R501, DR10): what staff may do with a parcel
       expect(checkStaffParcelMove("return", { status: "delivery_failed", attempts })).toEqual({
         ok: true,
       });
+  });
+});
+
+describe("R4 B1 DR08: staff unassign a pickup mission (RV-04)", () => {
+  const STATES: MissionStatus[] = [
+    "proposed",
+    "accepted",
+    "refused",
+    "expired",
+    "arrived",
+    "finished",
+  ];
+  const KINDS = ["pickup", "delivery"] as const;
+
+  it("checkWithdrawProposal: only a `proposed` pickup mission that has not ended; every other state and kind is refused", () => {
+    for (const kind of KINDS)
+      for (const status of STATES)
+        for (const endReason of [null, "driverRemoved"] as EndReason[]) {
+          const got = checkWithdrawProposal({ kind, status, endReason });
+          const allowed = kind === "pickup" && status === "proposed" && endReason === null;
+          expect([kind, status, endReason, "ok" in got]).toEqual([
+            kind,
+            status,
+            endReason,
+            allowed,
+          ]);
+        }
+  });
+
+  it("`withdrawn` is an internal end reason: a public move cannot set it (checkMissionMove refuses it first); a cascade finishes a `proposed` mission with it", () => {
+    for (const status of STATES)
+      expect(
+        checkMissionMove({ kind: "pickup", status }, "finished", "withdrawn", [], "public"),
+      ).toEqual({ refused: "endReasonInternal" });
+    expect(checkPublicEndReason("withdrawn")).toEqual({ refused: "endReasonInternal" });
+    expect(
+      checkMissionMove(
+        { kind: "pickup", status: "proposed" },
+        "finished",
+        "withdrawn",
+        [],
+        "cascade",
+      ),
+    ).toEqual({ ok: true });
+  });
+
+  it("checkUnassign: a `proposed` mission is withdrawn and the order stays `confirmed`; an `accepted` or `arrived` one is `driverRemoved` and the order goes `assigned` to `confirmed`", () => {
+    expect(
+      checkUnassign({ kind: "pickup", status: "proposed", endReason: null }, "confirmed"),
+    ).toEqual({
+      ok: true,
+      endReason: "withdrawn",
+      orderFrom: "confirmed",
+      orderTo: "confirmed",
+    });
+    for (const status of ["accepted", "arrived"] as const)
+      expect(checkUnassign({ kind: "pickup", status, endReason: null }, "assigned")).toEqual({
+        ok: true,
+        endReason: "driverRemoved",
+        orderFrom: "assigned",
+        orderTo: "confirmed",
+      });
+    // the order move is the one the table and the cascade give
+    expect(checkOrderMove("assigned", "confirmed")).toEqual({ ok: true });
+    expect(cascadesOf({ type: "order", from: "assigned", to: "confirmed" }).endPickupMission).toBe(
+      "driverRemoved",
+    );
+  });
+
+  it("checkUnassign refuses every other mission state, kind and order state", () => {
+    for (const kind of KINDS)
+      for (const status of STATES)
+        for (const order of ORDERS) {
+          const got = checkUnassign({ kind, status, endReason: null }, order);
+          const ok =
+            kind === "pickup" &&
+            ((status === "proposed" && order === "confirmed") ||
+              ((status === "accepted" || status === "arrived") && order === "assigned"));
+          expect([kind, status, order, "ok" in got]).toEqual([kind, status, order, ok]);
+          if (!ok) expect(got).toMatchObject({ refused: "illegalTransition" });
+        }
+    expect(
+      checkUnassign({ kind: "pickup", status: "accepted", endReason: "driverRemoved" }, "assigned"),
+    ).toMatchObject({
+      refused: "illegalTransition",
+    });
   });
 });

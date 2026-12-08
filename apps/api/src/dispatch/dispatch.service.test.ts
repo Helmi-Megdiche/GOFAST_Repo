@@ -4,7 +4,9 @@ import type { Actor } from "../http/session.ts";
 import {
   DispatchService,
   type DispatchPort,
+  type LockedAssign,
   type LockedLoss,
+  type LockedMission,
   type LockedParcel,
   type LossDeclarationOut,
 } from "./dispatch.service.ts";
@@ -57,6 +59,12 @@ function port(facts: LockedParcel | LockedLoss) {
       if (d.kind === "replay") return d.parcel;
       writes.push(d);
       return { id, order_id: "o1", status: d.to, attempts: 1 };
+    },
+    async assignMission() {
+      throw new Error("not under test");
+    },
+    async unassignMission() {
+      throw new Error("not under test");
     },
   };
   return { service: new DispatchService({ port: p }), writes };
@@ -349,5 +357,174 @@ describe("GH-26 R3 R501 (DR10): return, with a reason, at any attempt count", ()
       status: "returning",
     });
     expect(done.writes).toEqual([]);
+  });
+});
+
+describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
+  const lockedAssign = (over: Partial<LockedAssign> = {}): LockedAssign => ({
+    orderStatus: "confirmed",
+    driverEligible: true,
+    activeMission: null,
+    ...over,
+  });
+  const lockedMission = (
+    status: LockedMission["mission"]["status"],
+    orderStatus: LockedMission["orderStatus"],
+    over: Partial<LockedMission["mission"]> = {},
+  ): LockedMission => ({
+    orderId: "o1",
+    orderStatus,
+    mission: { id: "m1", kind: "pickup", status, endReason: null, driverId: "d1", ...over },
+  });
+  function adPort(a: LockedAssign, m: LockedMission) {
+    const writes: unknown[] = [];
+    const p: DispatchPort = {
+      async declareLoss() {
+        throw new Error("not under test");
+      },
+      async validateLoss() {
+        throw new Error("not under test");
+      },
+      async moveParcel() {
+        throw new Error("not under test");
+      },
+      async assignMission(_actor, order, driver, decide) {
+        const d = decide(a);
+        writes.push(d);
+        return {
+          mission_id: "m1",
+          order_id: order,
+          driver_id: driver,
+          kind: "pickup",
+          status: "proposed",
+        };
+      },
+      async unassignMission(_actor, _id, decide) {
+        const d = decide(m);
+        if (d.kind === "replay") return d.result;
+        writes.push(d);
+        return {
+          mission_id: "m1",
+          order_id: "o1",
+          status: "finished",
+          end_reason: d.endReason,
+          order_status: "confirmed",
+        };
+      },
+    };
+    return { service: new DispatchService({ port: p }), writes };
+  }
+
+  it("assign: a `confirmed` order with no active mission and an eligible driver is written; the driver and the order come from the request", async () => {
+    const { service, writes } = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    const r = await service.assign(ops("u1"), { order_id: "o1", driver_id: "d1" });
+    expect(r).toMatchObject({ order_id: "o1", driver_id: "d1", status: "proposed" });
+    expect(writes).toEqual([{ kind: "assign", orderStatus: "confirmed" }]);
+  });
+
+  it("assign refusals, nothing written: an active mission is 409 alreadyAssigned (first), another order state 409 notAssignable, a person who is no driver 422 notADriver", async () => {
+    const run = (a: LockedAssign) => {
+      const t = adPort(a, lockedMission("proposed", "confirmed"));
+      return reasonOf(t.service.assign(ops("u1"), { order_id: "o1", driver_id: "d1" })).then(
+        (r) => [r, t.writes],
+      );
+    };
+    expect(await run(lockedAssign({ activeMission: { id: "m0", status: "proposed" } }))).toEqual([
+      ["STATE_CONFLICT", "order", "alreadyAssigned"],
+      [],
+    ]);
+    expect(
+      await run(
+        lockedAssign({ orderStatus: "assigned", activeMission: { id: "m0", status: "accepted" } }),
+      ),
+    ).toEqual([["STATE_CONFLICT", "order", "alreadyAssigned"], []]);
+    for (const orderStatus of [
+      "received",
+      "assigned",
+      "in_transit",
+      "canceled",
+      "pickup_failed",
+    ] as const)
+      expect(await run(lockedAssign({ orderStatus }))).toEqual([
+        ["STATE_CONFLICT", "order", "notAssignable"],
+        [],
+      ]);
+    expect(await run(lockedAssign({ driverEligible: false }))).toEqual([
+      ["RULE_REFUSED", "driver_id", "notADriver"],
+      [],
+    ]);
+  });
+
+  it("unassign: a `proposed` mission is withdrawn (the order stays `confirmed`); an `accepted` or `arrived` one is driverRemoved (`assigned` to `confirmed`)", async () => {
+    const a = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    await a.service.unassign(ops("u1"), { mission_id: "m1", from: "proposed" });
+    expect(a.writes).toEqual([
+      {
+        kind: "unassign",
+        from: "proposed",
+        endReason: "withdrawn",
+        orderFrom: "confirmed",
+        orderTo: "confirmed",
+      },
+    ]);
+    for (const status of ["accepted", "arrived"] as const) {
+      const t = adPort(lockedAssign(), lockedMission(status, "assigned"));
+      await t.service.unassign(ops("u1"), { mission_id: "m1", from: status });
+      expect(t.writes).toEqual([
+        {
+          kind: "unassign",
+          from: status,
+          endReason: "driverRemoved",
+          orderFrom: "assigned",
+          orderTo: "confirmed",
+        },
+      ]);
+    }
+  });
+
+  it("unassign refusals, nothing written: a stale `from` is 409 staleFrom; a mission that is not a pickup in a live state, or an order out of step, 409 notUnassignable", async () => {
+    const run = (m: LockedMission, from: "proposed" | "accepted" | "arrived") => {
+      const t = adPort(lockedAssign(), m);
+      return reasonOf(t.service.unassign(ops("u1"), { mission_id: "m1", from })).then((r) => [
+        r,
+        t.writes,
+      ]);
+    };
+    expect(await run(lockedMission("accepted", "assigned"), "proposed")).toEqual([
+      ["STATE_CONFLICT", "from", "staleFrom"],
+      [],
+    ]);
+    expect(await run(lockedMission("refused", "confirmed"), "proposed")).toEqual([
+      ["STATE_CONFLICT", "from", "staleFrom"],
+      [],
+    ]);
+    expect(await run(lockedMission("proposed", "assigned"), "proposed")).toEqual([
+      ["STATE_CONFLICT", "mission", "notUnassignable"],
+      [],
+    ]);
+    expect(await run(lockedMission("accepted", "confirmed"), "accepted")).toEqual([
+      ["STATE_CONFLICT", "mission", "notUnassignable"],
+      [],
+    ]);
+    expect(
+      await run(lockedMission("proposed", "confirmed", { kind: "delivery" }), "proposed"),
+    ).toEqual([["STATE_CONFLICT", "mission", "notUnassignable"], []]);
+  });
+
+  it("unassign replay by state: a mission already ended `withdrawn` or `driverRemoved` answers the result again, nothing written", async () => {
+    for (const [endReason, from] of [
+      ["withdrawn", "proposed"],
+      ["driverRemoved", "accepted"],
+    ] as const) {
+      const t = adPort(lockedAssign(), lockedMission("finished", "confirmed", { endReason }));
+      expect(await t.service.unassign(ops("u1"), { mission_id: "m1", from })).toEqual({
+        mission_id: "m1",
+        order_id: "o1",
+        status: "finished",
+        end_reason: endReason,
+        order_status: "confirmed",
+      });
+      expect(t.writes).toEqual([]);
+    }
   });
 });

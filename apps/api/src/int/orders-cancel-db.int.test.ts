@@ -736,8 +736,9 @@ describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
       )
     ).rows[0] as { f: Record<string, unknown> };
     expect(g.f.pickup_arrived_at).toBeNull();
+    // GH-26 B1: one active pickup mission per order (0017), so the driver of the `accepted` mission arrives instead of a second one being added.
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', '2026-11-20T09:00:00Z')",
+      "update core.missions set status = 'arrived', arrived_at = '2026-11-20T09:00:00Z' where order_id = $1 and status = 'accepted' and end_reason is null",
       [id],
     );
     const h = (

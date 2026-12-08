@@ -768,3 +768,277 @@ describe("GH-26 R3 R502 B5: the reason of an event, from the one list of the dom
     ]);
   });
 });
+
+describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", () => {
+  /** A confirmed order with no mission. */
+  async function confirmed(): Promise<string> {
+    const order = await newOrder();
+    await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+    return order;
+  }
+  const assign = (a: Actor, order: string, driver = staffIds.driver, orderStatus = "confirmed") =>
+    open().withActor(a, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.assign_mission(${order}::uuid, ${driver}::uuid, ${orderStatus}, ${AT}::timestamptz) as r`,
+      );
+      return (r.rows as { r: Record<string, string> }[])[0]!.r;
+    });
+  const unassign = (
+    a: Actor,
+    mission: string,
+    from: string,
+    orderFrom: string,
+    orderTo: string,
+    reason: string,
+  ) =>
+    open().withActor(a, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.unassign_mission(${mission}::uuid, ${from}, ${orderFrom}, ${orderTo}, ${reason}, ${AT}::timestamptz) as r`,
+      );
+      return (r.rows as { r: Record<string, string> }[])[0]!.r;
+    });
+  const missionsOf = async (order: string) =>
+    (
+      await q(
+        "select id, driver_id, kind, status, end_reason, finished_at from core.missions where order_id = $1 order by created_at",
+        [order],
+      )
+    ).rows;
+  const eventsOf = async (order: string, type: string) =>
+    (
+      await q(
+        "select from_status, to_status, actor_id from core.status_events where order_id = $1 and subject_type = $2 order by seq",
+        [order, type],
+      )
+    ).rows;
+  /** A confirmed or assigned order with one active pickup mission in `status`, written as the accept of a driver would leave it. */
+  async function withMission(status: "proposed" | "accepted" | "arrived") {
+    const order = await confirmed();
+    const m = await assign(as("operations"), order);
+    if (status !== "proposed") {
+      await q("update core.missions set status = $2, arrived_at = $3 where id = $1", [
+        m.mission_id,
+        status,
+        status === "arrived" ? AT : null,
+      ]);
+      await q("update core.orders set status = 'assigned' where id = $1", [order]);
+    }
+    return { order, mission: m.mission_id! };
+  }
+
+  it("DR08: Ops, Log and Adm may assign; the other roles are answered `order not found`; nothing is written", async () => {
+    for (const role of BACKOFFICE_ROLES) {
+      const order = await confirmed();
+      const call = assign(as(role), order);
+      if (rightOf(role, "DR08") !== "–") {
+        const m = await call;
+        expect([role, m.status]).toEqual([role, "proposed"]);
+      } else {
+        await expectDbError(call, /order not found/);
+        expect(await missionsOf(order)).toEqual([]);
+      }
+    }
+    for (const role of ["driver"] as const)
+      await expectDbError(assign(as(role), await confirmed()), /order not found/);
+  });
+
+  it("assign: one `proposed` pickup mission for the driver, an event with the staff id, the order stays `confirmed`, expires_at stays null (no delay given)", async () => {
+    const order = await confirmed();
+    const m = await assign(as("logistics"), order);
+    expect(m).toMatchObject({ order_id: order, driver_id: staffIds.driver, status: "proposed" });
+    expect(await missionsOf(order)).toEqual([
+      expect.objectContaining({
+        id: m.mission_id,
+        driver_id: staffIds.driver,
+        kind: "pickup",
+        status: "proposed",
+        end_reason: null,
+      }),
+    ]);
+    expect(
+      (await one("select expires_at from core.missions where id = $1", [m.mission_id])).expires_at,
+    ).toBeNull();
+    expect(await eventsOf(order, "mission")).toEqual([
+      { from_status: null, to_status: "proposed", actor_id: staffIds.logistics },
+    ]);
+    expect(await statusOf("orders", order)).toBe("confirmed");
+  });
+
+  it("assign refuses a person who is not an active driver account (22023, nothing written), and an order that is not `confirmed` (40001)", async () => {
+    const order = await confirmed();
+    const closed = randomUUID();
+    await q(
+      "insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', 'driver', 'Gone')",
+      [closed],
+    );
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null where id = $1",
+      [closed],
+    );
+    for (const who of [staffIds.agent, ids.userA, closed, randomUUID()])
+      await expectDbError(assign(as("operations"), order, who), /driver not eligible/);
+    expect(await missionsOf(order)).toEqual([]);
+    for (const status of ["received", "assigned", "in_transit", "canceled", "pickup_failed"]) {
+      const o = await newOrder();
+      await q("update core.orders set status = $2 where id = $1", [o, status]);
+      await expectDbError(assign(as("operations"), o, staffIds.driver, status), /state conflict/);
+      expect(await missionsOf(o)).toEqual([]);
+    }
+    // the expected status is compared too
+    await expectDbError(
+      assign(as("operations"), order, staffIds.driver, "received"),
+      /state conflict/,
+    );
+  });
+
+  it("B1: a second assign on an order with an active mission is refused, under the lock (40001) and by the unique index (23505); an ended mission does not count", async () => {
+    const order = await confirmed();
+    await assign(as("operations"), order);
+    await expectDbError(assign(as("operations"), order), /state conflict|already assigned/);
+    await expectDbError(
+      q(
+        "insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'pickup', 'accepted')",
+        [order, staffIds.driver],
+      ),
+      /missions_one_active_pickup/,
+    );
+    // a delivery mission is another kind, refused and expired and ended ones are not active
+    for (const [status, reason] of [
+      ["refused", null],
+      ["expired", null],
+      ["finished", "driverRemoved"],
+      ["finished", "withdrawn"],
+      ["finished", "pickupFailed"],
+    ] as const)
+      await q(
+        "insert into core.missions (order_id, driver_id, kind, status, end_reason) values ($1, $2, 'pickup', $3, $4)",
+        [order, staffIds.driver, status, reason],
+      );
+    await q(
+      "insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'delivery', 'proposed')",
+      [order, staffIds.driver],
+    );
+    expect(await q("select 1 from core.missions where order_id = $1", [order])).toHaveProperty(
+      "rowCount",
+      7,
+    );
+  });
+
+  it("B1: two connections assigning the same order at once, both orders: exactly one mission, the other gets a state conflict (never a 500-class error)", async () => {
+    for (const swap of [false, true]) {
+      const order = await confirmed();
+      const calls = [assign(as("operations"), order), assign(as("logistics"), order)];
+      const res = await Promise.allSettled(swap ? calls.reverse() : calls);
+      expect(res.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+      const lost = res.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      await expectDbError(Promise.reject(lost.reason), /state conflict|already assigned/);
+      expect(await missionsOf(order)).toHaveLength(1);
+      expect(await eventsOf(order, "mission")).toHaveLength(1);
+    }
+  });
+
+  it("unassign a `proposed` mission: it finishes as `withdrawn`, the order stays `confirmed`, one event for the mission, none for the order", async () => {
+    const { order, mission } = await withMission("proposed");
+    const r = await unassign(
+      as("operations"),
+      mission,
+      "proposed",
+      "confirmed",
+      "confirmed",
+      "withdrawn",
+    );
+    expect(r).toMatchObject({ mission_id: mission, status: "finished", end_reason: "withdrawn" });
+    expect(await missionsOf(order)).toEqual([
+      expect.objectContaining({ status: "finished", end_reason: "withdrawn" }),
+    ]);
+    expect((await missionsOf(order))[0].finished_at).toEqual(new Date(AT));
+    expect(await eventsOf(order, "mission")).toEqual([
+      { from_status: null, to_status: "proposed", actor_id: staffIds.operations },
+      { from_status: "proposed", to_status: "finished", actor_id: staffIds.operations },
+    ]);
+    expect(await eventsOf(order, "order")).toEqual([]);
+    expect(await statusOf("orders", order)).toBe("confirmed");
+    // the order can be assigned again
+    await assign(as("operations"), order);
+  });
+
+  it("unassign an `accepted` or `arrived` mission: `driverRemoved`, the order goes `assigned` to `confirmed`, two events with the staff id", async () => {
+    for (const from of ["accepted", "arrived"] as const) {
+      const { order, mission } = await withMission(from);
+      await unassign(as("admin"), mission, from, "assigned", "confirmed", "driverRemoved");
+      expect(await missionsOf(order)).toEqual([
+        expect.objectContaining({ status: "finished", end_reason: "driverRemoved" }),
+      ]);
+      expect(await statusOf("orders", order)).toBe("confirmed");
+      expect(await eventsOf(order, "order")).toEqual([
+        { from_status: "assigned", to_status: "confirmed", actor_id: staffIds.admin },
+      ]);
+    }
+  });
+
+  it("unassign: the stale `from`, the stale order, a reason that does not fit the state, a final mission, an unknown mission and a role without DR08 are refused; nothing changes", async () => {
+    const { order, mission } = await withMission("accepted");
+    const before = await counts(order);
+    const bad: [string, string, string, string, RegExp][] = [
+      ["proposed", "assigned", "confirmed", "driverRemoved", /state conflict/],
+      ["accepted", "confirmed", "confirmed", "driverRemoved", /state conflict/],
+      ["accepted", "assigned", "confirmed", "withdrawn", /reason/],
+      ["accepted", "assigned", "assigned", "driverRemoved", /move refused/],
+      ["accepted", "assigned", "confirmed", "orderCanceled", /reason/],
+    ];
+    for (const [from, oFrom, oTo, reason, re] of bad)
+      await expectDbError(unassign(as("operations"), mission, from, oFrom, oTo, reason), re);
+    for (const role of BACKOFFICE_ROLES.filter((r) => rightOf(r, "DR08") === "–"))
+      await expectDbError(
+        unassign(as(role), mission, "accepted", "assigned", "confirmed", "driverRemoved"),
+        /order not found/,
+      );
+    await expectDbError(
+      unassign(as("operations"), randomUUID(), "proposed", "confirmed", "confirmed", "withdrawn"),
+      /not found/,
+    );
+    expect(await counts(order)).toEqual(before);
+    expect(await missionsOf(order)).toEqual([expect.objectContaining({ status: "accepted" })]);
+    // a mission already ended is not ended again
+    await unassign(as("operations"), mission, "accepted", "assigned", "confirmed", "driverRemoved");
+    await expectDbError(
+      unassign(as("operations"), mission, "accepted", "assigned", "confirmed", "driverRemoved"),
+      /state conflict/,
+    );
+  });
+
+  it("unassign of an arrived driver: the pickup arrival no longer counts, so lock_order reports no arrival (the cancel fee goes back to free: PROVISIONAL)", async () => {
+    const { order, mission } = await withMission("arrived");
+    const arrivedBefore = await open().withActor(as("operations"), async (tx) => {
+      const r = await tx.execute(sql`select core.lock_order(${order}::uuid, 'cancel') as r`);
+      return (r.rows as { r: { pickup_arrived_at: string | null } }[])[0]!.r.pickup_arrived_at;
+    });
+    expect(arrivedBefore).not.toBeNull();
+    await unassign(as("operations"), mission, "arrived", "assigned", "confirmed", "driverRemoved");
+    const after = await open().withActor(as("operations"), async (tx) => {
+      const r = await tx.execute(sql`select core.lock_order(${order}::uuid, 'cancel') as r`);
+      return (r.rows as { r: { pickup_arrived_at: string | null } }[])[0]!.r.pickup_arrived_at;
+    });
+    expect(after).toBeNull();
+  });
+
+  it("S4: the app login can no longer insert or update a mission by itself; the end_reason CHECK holds the three old reasons and `withdrawn`", async () => {
+    const order = await confirmed();
+    await expectDbError(
+      open().withActor(as("operations"), (tx) =>
+        tx.execute(
+          sql`insert into core.missions (order_id, driver_id, kind, status) values (${order}::uuid, ${staffIds.driver}::uuid, 'pickup', 'proposed')`,
+        ),
+      ),
+      /permission denied/i,
+    );
+    const def = (
+      await one(
+        "select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'core.missions'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ 'end_reason'",
+      )
+    ).def as string;
+    expect([...def.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(
+      ["driverRemoved", "orderCanceled", "pickupFailed", "withdrawn"].sort(),
+    );
+  });
+});

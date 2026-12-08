@@ -67,3 +67,36 @@ ParcelReturn:
   properties:
     from: { $ref: "common.yaml#/ParcelStatus" }
     reason: { type: string, minLength: 1 }
+AssignmentCreate:
+  type: object
+  description: >-
+    DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission.
+  required: [order_id, driver_id]
+  additionalProperties: false
+  properties:
+    order_id: { type: string, format: uuid }
+    driver_id: { type: string, format: uuid, description: An active account with the role `driver`. }
+Assignment:
+  type: object
+  description: A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version).
+  required: [mission_id, order_id, driver_id, kind, status]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    driver_id: { type: string, format: uuid }
+    kind: { type: string, enum: [pickup] }
+    status: { type: string, enum: [proposed] }
+AssignmentEnd:
+  type: object
+  description: >-
+    A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an
+    accepted or arrived mission (the order goes from `assigned` back to `confirmed`).
+  required: [mission_id, order_id, status, end_reason, order_status]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    status: { type: string, enum: [finished] }
+    end_reason: { type: string, enum: [withdrawn, driverRemoved] }
+    order_status: { type: string, enum: [confirmed] }
