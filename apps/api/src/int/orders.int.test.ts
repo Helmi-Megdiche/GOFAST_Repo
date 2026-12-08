@@ -288,6 +288,7 @@ describe("definer functions", () => {
       "lock_order",
       "login_account",
       "mark_phone_verified",
+      "pickup_arrivals",
       "recipient_link",
       "record_order_created",
       "rehash_password",
@@ -326,6 +327,7 @@ describe("definer functions", () => {
         "cancel_order",
         "confirm_order",
         "lock_order",
+        "pickup_arrivals",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second

@@ -9,6 +9,17 @@ UtcTimestamp:
   format: date-time
   description: An instant in UTC. The client shows it in Africa/Tunis.
   examples: ["2026-11-20T09:30:00Z"]
+CancelOptionCode:
+  type: string
+  description: >-
+    What the client may do with an order now (R212, the domain's `CancelOption`, copied value for value; a test compares the two
+    lists). `free`: cancel at no cost. `withFee`: cancel, the fee applies. `mayHaveFee`: the back-office decides after a failed pickup.
+    `claimOnly`: no cancel, a claim instead. `none`: the order is over.
+  enum: [free, withFee, mayHaveFee, claimOnly, none]
+ProofLevel:
+  type: string
+  description: The proof the delivery of a parcel needs (the domain's `ProofLevel`, copied value for value; a test compares the two lists).
+  enum: [codeOrPhotoWithPosition, codeOrSignatureAndPhoto, codeOrAgentPhoneWithSignatureAndPhoto]
 ResourceId:
   type: string
   format: uuid
