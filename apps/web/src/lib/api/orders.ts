@@ -32,7 +32,12 @@ export function createApiOrders(client: ReturnType<typeof createApiClient>): Ord
         return { status: "created", code: data.tracking_number, replay: false };
       }
       const failure = mapOrderFailure(response.status, error);
-      if (failure.kind === "refused") return { status: "refused", error: failure.error };
+      if (failure.kind === "refused") {
+        // The API checks the role (403) and the body (400) before it looks the key up.
+        return response.status === 400 || response.status === 403
+          ? { status: "refused", error: failure.error, keyUnchecked: true }
+          : { status: "refused", error: failure.error };
+      }
       if (failure.kind === "signIn") throw new AuthRequiredError();
       if (failure.kind === "tooManyAttempts") throw new ServerError(null, "tooManyAttempts");
       throw new ServerError(failure.traceId);

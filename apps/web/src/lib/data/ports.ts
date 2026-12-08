@@ -1,4 +1,5 @@
-import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
+import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
+import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult } from "./account-orders";
@@ -82,9 +83,49 @@ export interface OrdersPort {
   lookupTracking(code: string): Promise<TrackingResult>;
 }
 
+/** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */
+export type Catalog = {
+  offers: { code: ServiceCode; fromMillimes: number | null; packagingMillimes: number | null }[];
+  fragileFeeMillimes: number | null;
+  retryFeeMillimes: number | null;
+  returnFeeMillimes: number | null;
+  /** The délégations of the picker (api). */
+  zones: { id: string; name: string; nameAr: string; nameEn: string; governorate: string }[];
+};
+
+export type QuoteAsk = {
+  input: PriceInput;
+  departure: AddressDraft;
+  arrival: AddressDraft;
+  declaredValueMillimes: number | null;
+};
+
+export type ZoneSide = "departure" | "arrival";
+
+export type QuoteAnswer =
+  | { status: "ok"; quote: DraftQuote }
+  | {
+      status: "zoneRefused";
+      sides: Partial<Record<ZoneSide, "outOfZone" | "addressUnconfirmed">>;
+    }
+  /** `fields`: service, fragile, packaging or surcharge. */
+  | { status: "priceUnavailable"; fields: string[] }
+  | { status: "parcelsRefused"; reason: "tooManyParcels" | "tooHeavy" }
+  /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
+  | { status: "unavailable" };
+
+export type ZoneAnswer = ZoneResult | { status: "unavailable" };
+
 export interface PricingPort {
   readonly kind: "mock" | "api";
+  /** Api: false until the catalog is read, so nothing is offered without a known price. */
   packagingPriced(service: ServiceCode, parcelType: ParcelTypeCode): boolean;
+  /** Read once and kept; null when it cannot be read (the next call tries again). */
+  loadCatalog(): Promise<Catalog | null>;
+  forgetCatalog(): void;
+  checkZone(address: Pick<AddressDraft, "text" | "pin" | "zoneId">): Promise<ZoneAnswer>;
+  /** `at` is this device's time of the request (R205). */
+  quote(ask: QuoteAsk, at: number): Promise<QuoteAnswer>;
 }
 
 /** The code purposes of the auth port: sign-up, password reset and the order code. */

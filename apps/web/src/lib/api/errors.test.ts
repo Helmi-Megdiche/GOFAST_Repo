@@ -20,8 +20,29 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
       422,
       "RULE_REFUSED",
       [{ name: "accepted_total_millimes", reason: "quoteChanged" }],
-      "quoteNotAccepted",
+      "quoteExpired",
     ],
+    [404, "NOT_FOUND", [], "quoteExpired"],
+    [422, "RULE_REFUSED", [{ name: "quote_id", reason: "quoteChanged" }], "quoteExpired"],
+    [422, "RULE_REFUSED", [{ name: "sender.address", reason: "addressMismatch" }], "quoteExpired"],
+    [422, "RULE_REFUSED", [{ name: "fragile", reason: "priceUnavailable" }], "quoteExpired"],
+    [
+      422,
+      "RULE_REFUSED",
+      [{ name: "payment_mode", reason: "contractRequired" }],
+      "paymentNotAllowed",
+    ],
+    [
+      422,
+      "RULE_REFUSED",
+      [{ name: "freight_payer_accepted", reason: "freightPayerRequired" }],
+      "freightPayerNotAccepted",
+    ],
+    [422, "RULE_REFUSED", [{ name: "sender.slot", reason: "slotInvalid" }], "slotPast"],
+    [422, "RULE_REFUSED", [{ name: "parcel.parcels", reason: "tooManyParcels" }], "orderInvalid"],
+    [422, "RULE_REFUSED", [{ name: "x", reason: "newReason" }], "orderInvalid"],
+    [400, "VALIDATION_FAILED", [{ name: "sender.name", reason: "required" }], "orderInvalid"],
+    [403, "ACCESS_DENIED", [], "accountNotAllowed"],
   ];
   it.each(table)("%i %s %j gives %s", (status, code, fields, expected) => {
     expect(mapOrderFailure(status, body(code, fields))).toEqual({
@@ -30,17 +51,13 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
     });
   });
 
-  it("an unknown 422 reason, or any other code, is a generic server error (no server text)", () => {
-    const unknown = mapOrderFailure(
-      422,
-      body("RULE_REFUSED", [{ name: "x", reason: "newReason" }]),
-    );
-    expect(unknown).toEqual({ kind: "server", traceId: "tr-1" });
-    expect(JSON.stringify(unknown)).not.toContain("Texte du serveur");
-    expect(mapOrderFailure(500, body("INTERNAL_ERROR"))).toEqual({
-      kind: "server",
-      traceId: "tr-1",
-    });
+  it("an answer that may hide a created order is a server error (no server text)", () => {
+    const failed = mapOrderFailure(500, body("INTERNAL_ERROR"));
+    expect(failed).toEqual({ kind: "server", traceId: "tr-1" });
+    expect(JSON.stringify(failed)).not.toContain("Texte du serveur");
+    expect(mapOrderFailure(409, body("STATE_CONFLICT"))).toMatchObject({ kind: "server" });
+    // A 404 that is not the contract's body (a wrong route) proves nothing.
+    expect(mapOrderFailure(404, "<html></html>")).toEqual({ kind: "server", traceId: null });
   });
 
   it("401 asks for sign-in, 429 is too many attempts", () => {

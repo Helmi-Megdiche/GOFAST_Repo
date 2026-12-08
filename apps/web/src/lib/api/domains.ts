@@ -22,9 +22,10 @@ export function apiDomains(raw: string | undefined): ApiDomain[] {
     throw new Error("NEXT_PUBLIC_API_DOMAINS: account needs auth");
   }
   // GH-125: auth without orders lets the mock order code write mock accounts beside a real session;
-  // orders without auth answers 401 for ever to a mock session.
-  if (list.includes("auth") !== list.includes("orders")) {
-    throw new Error("NEXT_PUBLIC_API_DOMAINS: auth and orders go together");
+  // orders without auth answers 401 for ever to a mock session. GH-158: api orders with mock prices
+  // send a quote the API does not know, and mock orders cannot take an API quote.
+  if (new Set(["auth", "orders", "pricing"].map((name) => names.includes(name))).size > 1) {
+    throw new Error("NEXT_PUBLIC_API_DOMAINS: auth, orders and pricing go together");
   }
   return list;
 }

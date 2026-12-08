@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 /**
  * The client profile on the API adapter (#20, PR 20-d): GET and PATCH /v1/me behind the `account` flag.
- * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,account (playwright.api.config.ts, port 3200). Every /v1
+ * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account (playwright.api.config.ts, port 3200). Every /v1
  * call is answered here with page.route: no API runs. Fake names and phones only.
  * Screens with no API route are hidden and say so: each has a test that fails if mock data shows (RV-28).
  */

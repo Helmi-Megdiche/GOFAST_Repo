@@ -225,3 +225,11 @@ Source: #141, `require-session.tsx` redirected before `use-loader.ts`.
 **RV-37. A dialog that shows money opens with the newest offer the app knows (page read or the last `feeRequired`), never a copy taken before a server answer changed it.**
 Test: refuse once, close the dialog, open it again, and check the amount and what the next request sends.
 Source: #151 round 1, after a 422 and "Garder la commande" the dialog said "free" again while the server wanted a fee.
+
+**RV-38. A quote match compares every value the server takes from the quote rather than from the order body.**
+Both délégations, the declared value, the parcels and the service. Change each one after a quote, then try to continue and to submit: a new quote comes first.
+Source: #158 round 1, the delivery délégation was not compared, and the API delivers to the quote's zone.
+
+**RV-39. A new idempotency key only after proof that no order exists for the old one.**
+Where no lookup route exists, the only proof is a replay of the same key and bytes, refused after the server has looked the key up. Test `KEY_REUSED`, a local mismatch and a refusal answered before the key (400, 403): each keeps the key.
+Source: #158 round 1, on the API any refusal after a lost answer made a new key, and `findOrderByKey` always answers null there.

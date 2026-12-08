@@ -5,7 +5,7 @@ import { createApiClient } from "../api/client";
 import { setClock } from "../order/clock";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
 import { resolveLostSubmit, submitOrder } from "../order/submit";
-import { readyDraft } from "../order/test-draft";
+import { apiReadyDraft } from "../order/test-draft";
 import { useMemoryStorage } from "../storage";
 import { getSession, setSession, type Session } from "./session";
 
@@ -56,7 +56,7 @@ beforeEach(() => {
   setClock(() => clock);
   sent = [];
   events = [];
-  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders");
+  vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
     sent.push({ key: request.headers.get("idempotency-key"), body: await request.text() });
@@ -83,7 +83,7 @@ const auth = (reply: (request: Request) => Response) =>
 /** Signed in with a draft, then the session expires on GET /v1/me. */
 async function expire(userId = "acc-1") {
   setSession(session(userId));
-  const draft = saveDraft(readyDraft(T0), T0);
+  const draft = saveDraft(apiReadyDraft(T0), T0);
   await auth(unauthorized).refreshSession();
   return draft;
 }
@@ -148,7 +148,7 @@ describe("GH-143: a 401", () => {
 
   it("with no usable userId deletes the draft: nobody could be given it back (M1)", async () => {
     setSession({ ...session(""), userId: "" });
-    saveDraft(readyDraft(T0), T0);
+    saveDraft(apiReadyDraft(T0), T0);
     await auth(unauthorized).refreshSession();
     expect(store.has(DRAFT_KEY)).toBe(false);
   });
@@ -175,7 +175,7 @@ describe("GH-143: a 401", () => {
 
   it("on sign-out (DELETE answers 401) still deletes the draft", async () => {
     setSession(session("acc-1"));
-    saveDraft(readyDraft(T0), T0);
+    saveDraft(apiReadyDraft(T0), T0);
     await auth(unauthorized).signOut();
     expect(store.has(DRAFT_KEY)).toBe(false);
   });
@@ -190,7 +190,7 @@ describe("GH-143: a 401", () => {
 describe("GH-143: a 401 on the order itself (R202)", () => {
   async function submitExpired() {
     setSession(session("acc-1"));
-    const draft = saveDraft(readyDraft(T0), T0);
+    const draft = saveDraft(apiReadyDraft(T0), T0);
     answer = unauthorized;
     expect(await submitOrder(draft)).toEqual({ status: "signIn" });
     return draft;

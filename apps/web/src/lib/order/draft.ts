@@ -8,10 +8,13 @@ import {
   DRAFT_RETENTION_MS,
   PRICE_LINES,
   MAX_PARCELS,
+  type PriceLine,
+  type PriceLines,
   type Quote,
   type Slot,
   type PaymentCode,
 } from "@fastgo/domain";
+import { usesApi } from "../api/domains";
 import { readJson, removeKey, writeJson } from "../storage";
 import { now } from "./clock";
 
@@ -37,7 +40,29 @@ export type AddressDraft = {
   pin: { x: number; y: number } | null;
   zone: ZoneResult | null;
   landmark: string;
+  /** The picked délégation (api, GH-158). Absent on the mock. */
+  zoneId?: string;
 };
+
+/** What an API quote says that the domain Quote has no field for. */
+export type ApiQuoteInfo = {
+  departureZoneId: string;
+  departureZoneName: string;
+  /** The server delivers to the quote's délégation, not to one named in the order body. */
+  arrivalZoneId: string;
+  arrivalZoneName: string;
+  declaredValueMillimes: number | null;
+  /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
+  unpricedLines: PriceLine[];
+  surcharge: boolean;
+  taxBasis: "ttc" | "ht" | null;
+};
+
+/**
+ * The quote of the draft. `api` is absent on a mock quote. A line may be missing: the API gives no
+ * amount for it (vat, stamp), or the quote was saved before the line existed.
+ */
+export type DraftQuote = Omit<Quote, "lines"> & { lines: Partial<PriceLines>; api?: ApiQuoteInfo };
 
 export type OrderDraft = {
   version: typeof VERSION;
@@ -50,7 +75,8 @@ export type OrderDraft = {
   submitAttemptedAt: number | null;
   /** A submit whose answer never came back: only "Réessayer" with the same payload is allowed. */
   /** `body`: the exact bytes sent with the key (api adapter), re-sent unchanged on a retry (R202). */
-  pendingSubmit: { fingerprint: string; body?: string } | null;
+  /** `cause`: "server" when an answer came back but does not say if the order exists; else a cut. */
+  pendingSubmit: { fingerprint: string; body?: string; cause?: "server" } | null;
   sender: { address: AddressDraft; name: string; phone: string; slot: Slot | null };
   recipient: {
     address: AddressDraft;
@@ -80,7 +106,7 @@ export type OrderDraft = {
     packaging: boolean;
   };
   service: { code: ServiceCode | null; slot: Slot | null };
-  quote: Quote | null;
+  quote: DraftQuote | null;
   /** Id of the quote the customer accepted after a recalculation (R205). */
   acceptedQuoteId: string | null;
   /** Total of the accepted quote that a recalculation replaced ("Avant : …" on W15, R205). */
@@ -159,6 +185,7 @@ const addressShape = z.object({
   pin: pinShape,
   zone: zoneShape,
   landmark: z.string(),
+  zoneId: z.string().optional(),
 });
 const slotShape = z.object({ id: z.string(), startUtc: z.string(), endUtc: z.string() }).nullable();
 const millimes = z.number().int();
@@ -191,6 +218,18 @@ const quoteShape = z
     surcharge: z.object({ code: z.literal("rain"), ceilingMillimes: millimes.nullable() }),
     quotedAt: z.string(),
     expiresAt: z.string(),
+    api: z
+      .object({
+        departureZoneId: z.string(),
+        departureZoneName: z.string(),
+        arrivalZoneId: z.string(),
+        arrivalZoneName: z.string(),
+        declaredValueMillimes: millimes.nullable(),
+        unpricedLines: z.array(z.enum(PRICE_LINES)),
+        surcharge: z.boolean(),
+        taxBasis: z.enum(["ttc", "ht"]).nullable(),
+      })
+      .optional(),
   })
   .nullable();
 
@@ -200,7 +239,13 @@ const draftShape = z.object({
   expiresAt: z.number(),
   idempotencyKey: z.string().min(1),
   submitAttemptedAt: z.number().nullable(),
-  pendingSubmit: z.object({ fingerprint: z.string(), body: z.string().optional() }).nullable(),
+  pendingSubmit: z
+    .object({
+      fingerprint: z.string(),
+      body: z.string().optional(),
+      cause: z.literal("server").optional(),
+    })
+    .nullable(),
   sender: z.object({
     address: addressShape,
     name: z.string(),
@@ -276,8 +321,32 @@ function migrate(value: unknown): unknown {
 function dropIncompleteQuote(draft: OrderDraft): OrderDraft {
   if (draft.pendingSubmit) return draft;
   const lines = draft.quote?.lines as Record<string, unknown> | undefined;
-  if (!draft.quote || PRICE_LINES.every((line) => lines?.[line] !== undefined)) return draft;
+  const unpriced = draft.quote?.api?.unpricedLines ?? [];
+  const complete = PRICE_LINES.every(
+    (line) => lines?.[line] !== undefined || unpriced.includes(line),
+  );
+  if (!draft.quote || complete) return draft;
   return { ...draft, quote: null, acceptedQuoteId: null, previousTotalMillimes: null };
+}
+
+/**
+ * GH-158: a draft written by the mock, opened on the API. An address with no délégation is not
+ * confirmed and keeps its text only, and a mock quote is no price. Never while a submit waits (R202).
+ */
+function dropMockAnswers(draft: OrderDraft): OrderDraft {
+  if (draft.pendingSubmit || !usesApi("pricing")) return draft;
+  const stale = (address: AddressDraft) =>
+    !address.zoneId && (address.confirmed || address.pin != null || address.zone != null);
+  const reset = (address: AddressDraft): AddressDraft =>
+    stale(address) ? { ...address, confirmed: false, pin: null, zone: null } : address;
+  const mockQuote = draft.quote != null && !draft.quote.api;
+  if (!mockQuote && !stale(draft.sender.address) && !stale(draft.recipient.address)) return draft;
+  return {
+    ...draft,
+    sender: { ...draft.sender, address: reset(draft.sender.address) },
+    recipient: { ...draft.recipient, address: reset(draft.recipient.address) },
+    ...(mockQuote ? { quote: null, acceptedQuoteId: null, previousTotalMillimes: null } : {}),
+  };
 }
 
 function isDraft(value: unknown): value is OrderDraft {
@@ -318,7 +387,7 @@ function readStored(
 export function loadDraft(at: number = now()): OrderDraft | null {
   const found = readStored(at);
   if (!found || found.lock) return null;
-  const value = dropIncompleteQuote(found.draft);
+  const value = dropMockAnswers(dropIncompleteQuote(found.draft));
   if (value !== found.draft || !found.asStored) writeJson(DRAFT_KEY, value);
   return value;
 }
