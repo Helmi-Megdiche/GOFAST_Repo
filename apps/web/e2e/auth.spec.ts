@@ -393,7 +393,7 @@ test("Google: a second tab cannot skip the e-mail code of a known e-mail (R103, 
   await expect(page).toHaveURL(/\/fr\/code$/);
   // Tab 2: the known Google e-mail replaces the sign-in in progress, e-mail not confirmed.
   const other = await page.context().newPage();
-  await other.goto("/fr/connexion");
+  await openForm(other, "/fr/connexion");
   await other.locator("main button").filter({ hasText: "Google" }).first().click();
   await other.getByRole("button", { name: /Sami T\./ }).click();
   await expect(other).toHaveURL(/\/fr\/google-telephone$/);
