@@ -1277,7 +1277,7 @@
       "title": "طلبي",
       "back": "طلباتي",
       "slip": "وصل الطلب",
-      "summary": "{service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}",
+      "summary": "{service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}}",
       "eta": "الوصول المتوقع",
       "history": "سجل الطلب",
       "lossReported": "تم التبليغ عن فقدان طرد من هذا الطلب.",

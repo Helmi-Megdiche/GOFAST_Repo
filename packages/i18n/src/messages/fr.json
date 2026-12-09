@@ -1277,7 +1277,7 @@
       "title": "Ma commande",
       "back": "Mes commandes",
       "slip": "Bon de commande",
-      "summary": "{service}, {count, plural, one {# colis} other {# colis}}",
+      "summary": "{service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Arrivée estimée",
       "history": "Historique de la commande",
       "lossReported": "Un colis de cette commande a été déclaré perdu.",

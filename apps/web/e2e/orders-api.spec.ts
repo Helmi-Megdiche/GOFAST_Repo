@@ -378,6 +378,26 @@ test("GH-151: the confirmation page shows the API's fee, then the stored amount"
   await expect(page.getByRole("main")).toContainText("8,000");
 });
 
+test("S5 N1 (GH-159): C03 says fragile, and a canceled order does not read 0 parcel", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = order({ fragile: true });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await expect(page.getByText("1 colis, fragile")).toBeVisible();
+
+  const canceled = await fakeApi(page);
+  canceled.state.order = order({
+    status: "canceled",
+    cancel: { at: "2026-11-10T09:00:00Z", fee: "none", fee_millimes: null },
+    cancel_option: { option: "none", fee_millimes: null },
+    parcels: [{ ...order().parcels[0]!, status: "canceled" }],
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await expect(page.getByText(/\b1 colis\b/).first()).toBeVisible();
+  await expect(page.getByText(/\b0 colis\b/)).toHaveCount(0);
+});
+
 test("S2: a 401 on the list sends the client to sign-in, with the page to come back to", async ({
   page,
 }) => {

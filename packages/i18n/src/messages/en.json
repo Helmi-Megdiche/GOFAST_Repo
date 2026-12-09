@@ -1277,7 +1277,7 @@
       "title": "My order",
       "back": "My orders",
       "slip": "Order slip",
-      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}",
+      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Estimated arrival",
       "history": "Order history",
       "lossReported": "A parcel of this order was reported lost.",

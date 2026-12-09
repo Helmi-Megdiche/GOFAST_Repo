@@ -1160,7 +1160,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |
 | `orders.detail.status` | الحالة | État | [ ] |
-| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {service}, {count, plural, one {# colis} other {# colis}} | [ ] |
+| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}} | {service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}} | [ ] |
 | `orders.detail.timeline.deliveryFailed` | الطرد <n></n>: فشل التسليم، {reason} | Colis <n></n> : remise ratée, {reason} | [ ] |
 | `orders.detail.timeline.deliveryFailedNoReason` | الطرد <n></n>: فشل التسليم | Colis <n></n> : remise ratée | [ ] |
 | `orders.detail.title` | طلبي | Ma commande | [ ] |

@@ -12,7 +12,7 @@ const render = (cancel: Parameters<typeof CanceledNotice>[0]["cancel"]) =>
   renderToStaticMarkup(
     createElement(
       NextIntlClientProvider,
-      { locale: "fr", messages: fr, timeZone: "Africa/Tunis" },
+      { locale: "fr", messages: fr, timeZone: "Africa/Tunis" } as never,
       createElement(CanceledNotice, { cancel }),
     ),
   );

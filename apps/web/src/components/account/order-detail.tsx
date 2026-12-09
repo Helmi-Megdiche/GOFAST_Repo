@@ -1,5 +1,6 @@
 "use client";
 
+import { parcelSummary } from "@/lib/data/order-summary";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -82,7 +83,7 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
   const failure = useTranslations("parcels.failure");
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = !final && order.status !== "pickup_failed";
-  const counted = order.parcels.filter((parcel) => parcel.status !== "canceled").length;
+  const { count, fragile } = parcelSummary(order.parcels);
   const timeline = [...order.timeline].reverse();
   // R105: a closed account has no name; a missing address is left out, never a blank in the sentence.
   const party = (key: "from" | "to", who: { name: string; address: string | null }) => {
@@ -104,7 +105,11 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
             {order.code}
           </Ltr>
           <p className="text-muted">
-            {t("summary", { service: o(`${order.service}.name`), count: counted })}
+            {t("summary", {
+              service: o(`${order.service}.name`),
+              count,
+              fragile: fragile ? "yes" : "no",
+            })}
           </p>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-start gap-3">
