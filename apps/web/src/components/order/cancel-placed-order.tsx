@@ -178,7 +178,8 @@ export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
     <Alert tone="info">
       <span className="flex flex-col gap-1">
         <b>{t("canceled.title")}</b>
-        {line()}
+        {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
+        <span>{line()}</span>
       </span>
     </Alert>
   );
