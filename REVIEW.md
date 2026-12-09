@@ -253,3 +253,7 @@ Source: driver D0 round 1 (#49), the Playwright build with the device enrolment 
 **RV-44. An item hidden for a reason comes back when the reason ends.**
 For every "do not show again" set or flag, list why an item enters it. Only a final answer (done, read) keeps it out; a pause (off duty, tab hidden, no network) does not. Test: hide it for the pause, end the pause, and check it shows again.
 Source: driver D1 round 1 (#49), an offer closed by going off duty stayed in the closed set, so after going back on duty the driver never saw it and it expired.
+
+**RV-45. A secret the client holds is never an id anyone else sees.**
+A device id, a token or a link code that proves possession is not the resource id, not in a staff list, not in a URL that gets logged, and is stored only as a hash. Limits on a guess (PIN, code) count per account, per device and per IP, so one value tried across many accounts is caught.
+Source: driver contract round 1 (#49), `Device.id` was the phone's own `device_id`, listed to staff, while wrong PINs were limited per driver only.
