@@ -59,3 +59,25 @@ TrackingNumberPath:
   required: true
   schema:
     $ref: "schemas/common.yaml#/TrackingNumber"
+DriverDeviceId:
+  name: device_id
+  in: path
+  required: true
+  description: The UUID the phone made at its first launch.
+  schema:
+    type: string
+    format: uuid
+DeviceId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+MissionId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

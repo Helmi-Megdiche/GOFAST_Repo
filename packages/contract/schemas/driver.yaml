@@ -1,0 +1,83 @@
+DriverDeviceHint:
+  type: object
+  description: >-
+    What the sign-in screen needs before the PIN: the first name of the driver this phone belongs to (AL01). Nothing else about the
+    driver is public.
+  required: [device_id, first_name]
+  additionalProperties: false
+  properties:
+    device_id: { $ref: "common.yaml#/ResourceId" }
+    first_name: { type: string }
+DriverSignInRequest:
+  type: object
+  description: The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN.
+  required: [device_id, pin]
+  additionalProperties: false
+  properties:
+    device_id:
+      description: The UUID the phone made at its first launch.
+      $ref: "common.yaml#/ResourceId"
+    pin:
+      type: string
+      pattern: "^[0-9]+$"
+      format: password
+      description: >-
+        Digits only. The number of digits is a server setting (G-31, unsourced, setting): the contract does not fix it. A PIN of
+        another length is a wrong PIN (401), not a validation error, so the answer does not tell the length.
+DriverMe:
+  type: object
+  description: The signed-in driver. The answer of the driver sign-in. It carries no phone, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    first_name: { type: string }
+    on_duty:
+      type: boolean
+      description: LIV-02. True while the driver is available.
+Device:
+  type: object
+  description: A phone enrolled for a driver (LIV-01). The PIN and its attempt count are never part of it.
+  required: [id, driver_id, label, enrolled_at, last_seen_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: >-
+        The device's id, the `device_id` of the driver routes (the UUID the phone made at its first launch). A contract choice to
+        confirm, with G-30.
+      $ref: "common.yaml#/ResourceId"
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    label:
+      type: [string, "null"]
+      description: A name for the phone (for example its model). Null when none was given.
+    enrolled_at: { $ref: "common.yaml#/UtcTimestamp" }
+    last_seen_at:
+      description: The last request this device made. Null until it made one.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DeviceList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Device" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+DutyState:
+  type: object
+  description: LIV-02. Whether the driver is available for missions.
+  required: [on_duty, since]
+  additionalProperties: false
+  properties:
+    on_duty: { type: boolean }
+    since:
+      description: When `on_duty` took its current value. Null when the driver never set it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DutyChange:
+  type: object
+  required: [on_duty]
+  additionalProperties: false
+  properties:
+    on_duty: { type: boolean }

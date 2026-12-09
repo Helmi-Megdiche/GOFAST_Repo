@@ -8,8 +8,8 @@ post:
     cahier). Attempts are limited per account and per IP. A staff account (any role of the back-office)
     is refused here, whatever its password: it signs in with a second factor on `POST /v1/staff/sessions`
     and gets the same 401 `invalidCredentials` here (T60). A driver is refused here too, and on the
-    staff route as well: the driver sign-in (a recognised phone and a PIN, cahier p.54) does not exist
-    yet; it is ticket #49.
+    staff route as well: the driver signs in with a recognised device and a PIN on
+    `POST /v1/driver/sessions` (cahier p.54, ticket #49).
   tags: [auth]
   x-roles: [public]
   x-replay: none

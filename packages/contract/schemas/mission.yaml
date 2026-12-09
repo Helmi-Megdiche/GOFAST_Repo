@@ -1,0 +1,137 @@
+MissionStop:
+  type: object
+  description: >-
+    The place of this mission: the sender's address for a `pickup`, the recipient's for a `delivery`. It carries no phone number.
+  required: [name, street, zone_id, zone_name, note, latitude, longitude, window]
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      description: Who to ask for at this stop.
+    street: { type: string }
+    zone_id: { $ref: "common.yaml#/ResourceId" }
+    zone_name:
+      type: string
+      description: The délégation, in French, as `QuoteZone.zone_name`.
+    note:
+      type: [string, "null"]
+      description: The landmark or instruction of the address. Null when there is none.
+    latitude:
+      type: [number, "null"]
+      minimum: -90
+      maximum: 90
+      description: WGS84. Null when the address has no pin (R201). The only thing a navigation link carries.
+    longitude:
+      type: [number, "null"]
+      minimum: -180
+      maximum: 180
+      description: WGS84. Null when the address has no pin (R201).
+    window:
+      description: The time window of this stop (the pickup slot, R503). Null when there is none.
+      oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
+MissionParcels:
+  type: object
+  description: What the driver carries on this mission, in total.
+  required: [count, size, weight_grams]
+  additionalProperties: false
+  properties:
+    count: { type: integer, minimum: 1 }
+    size: { $ref: "common.yaml#/ParcelTypeCode" }
+    weight_grams: { type: integer, minimum: 0 }
+Mission:
+  type: object
+  description: >-
+    A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
+    The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at`.
+  required:
+    - id
+    - order_id
+    - tracking_number
+    - kind
+    - status
+    - offered_at
+    - expires_at
+    - arrived_at
+    - finished_at
+    - service
+    - stop
+    - parcels
+    - cash_to_collect
+    - proof_level
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status: { $ref: "common.yaml#/MissionStatus" }
+    offered_at: { $ref: "common.yaml#/UtcTimestamp" }
+    expires_at:
+      description: >-
+        The end of the acceptance delay. After it the mission can no longer be accepted or refused. The length of the delay is a
+        setting of GOFAST, not a value of the contract.
+      $ref: "common.yaml#/UtcTimestamp"
+    arrived_at:
+      description: When the driver arrived (R402 event). Null until then. The reference for the cancel fee and the wait (regles.md line 57).
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    finished_at:
+      description: Null until the mission is finished.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    service: { $ref: "common.yaml#/ServiceCode" }
+    stop: { $ref: "#/MissionStop" }
+    parcels: { $ref: "#/MissionParcels" }
+    cash_to_collect:
+      description: The cash the driver collects on this mission, in millimes. Null when there is none.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    proof_level:
+      description: The proof the delivery needs (the order's, see `OrderParcel.proof_level`).
+      $ref: "common.yaml#/ProofLevel"
+MissionList:
+  type: object
+  required: [items, next_cursor, server_time]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Mission" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    server_time:
+      description: >-
+        The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the
+        countdown against `expires_at` with it.
+      $ref: "common.yaml#/UtcTimestamp"
+MissionRefuseRequest:
+  type: object
+  description: LIV-03, the motivated refusal.
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      description: >-
+        Free text, required. Its minimum and maximum length are server settings (G-33, unsourced, setting): the contract only
+        refuses an empty one. A text that breaks the settings answers 400 VALIDATION_FAILED on `reason`.
+MissionEventType:
+  type: string
+  description: >-
+    The kind of event the phone reports. `arrived`: the driver is at the pickup or the delivery address; it sets `arrived_at`.
+    Other types join with their features, each with its own plan (#183).
+  enum: [arrived]
+MissionEventRequest:
+  type: object
+  description: >-
+    The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of
+    the action and reuses `event_id` on a retry.
+  required: [event_id, occurred_at, type]
+  additionalProperties: false
+  properties:
+    event_id:
+      description: Made by the phone. Scoped per driver, so the same id sent by two drivers is two events.
+      $ref: "common.yaml#/ResourceId"
+    occurred_at:
+      description: When the driver did it, by the phone's clock. The server records its own reception time besides.
+      $ref: "common.yaml#/UtcTimestamp"
+    type: { $ref: "#/MissionEventType" }

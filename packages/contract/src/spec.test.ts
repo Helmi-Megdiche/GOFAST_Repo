@@ -85,6 +85,8 @@ const CAHIER_ROLES: Record<string, string[]> = {
   direction: ["management"],
   admin: ["admin"],
   public: ["public"],
+  driver: ["driver"],
+  "driver on duty": ["driver"],
   "any account": ROLES.filter((r) => r !== "public"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
@@ -236,6 +238,292 @@ describe("GH-25 T60: staff sign-in with a second factor", () => {
     const sessions = operations.find((o) => o.id === "createSession")?.op as Json;
     expect(String(sessions.description)).toMatch(/staff/i);
     expect(String(staff()?.op.description)).toMatch(/same 401/);
+  });
+});
+
+describe("GH-49 driver routes", () => {
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const description = (id: string) => String(op(id)?.op.description);
+  const schemaRef = (name: string) => `#/components/schemas/${name}`;
+  const bodyRef = (id: string): string | undefined =>
+    (
+      (
+        ((op(id)?.op.requestBody as Json | undefined)?.content as Json | undefined)?.[
+          "application/json"
+        ] as Json | undefined
+      )?.schema as Json | undefined
+    )?.$ref as string | undefined;
+  const answerRef = (id: string, status: string): string | undefined =>
+    (
+      (
+        (
+          ((op(id)?.op.responses as Json)[status] as Json | undefined)?.content as Json | undefined
+        )?.["application/json"] as Json | undefined
+      )?.schema as Json | undefined
+    )?.$ref as string | undefined;
+
+  // One row per route of the ticket: [operationId, method, path, roles, replay, origin].
+  const ROUTES = [
+    ["getDriverDevice", "GET", "/v1/driver/devices/{device_id}", ["public"], "none", "addition"],
+    ["createDriverSession", "POST", "/v1/driver/sessions", ["public"], "none", "addition"],
+    ["listDevices", "GET", "/v1/devices", ["driver", "logistics", "admin"], "none", "cahier"],
+    [
+      "deleteDevice",
+      "DELETE",
+      "/v1/devices/{id}",
+      ["driver", "logistics", "admin"],
+      "state",
+      "cahier",
+    ],
+    ["getDriverDuty", "GET", "/v1/driver/duty", ["driver"], "none", "addition"],
+    ["setDriverDuty", "PUT", "/v1/driver/duty", ["driver"], "state", "addition"],
+    ["listMissions", "GET", "/v1/missions", ["driver"], "none", "cahier"],
+    ["acceptMission", "POST", "/v1/missions/{id}/accept", ["driver"], "state", "cahier"],
+    ["refuseMission", "POST", "/v1/missions/{id}/refuse", ["driver"], "state", "cahier"],
+    ["createMissionEvent", "POST", "/v1/missions/{id}/events", ["driver"], "event", "cahier"],
+  ] as const;
+
+  it.each(ROUTES)(
+    "%s: %s %s has its roles, replay and cahier mark",
+    (id, method, path, roles, replay, origin) => {
+      const found = op(id);
+      expect(found, `${id} exists`).toBeDefined();
+      expect(found?.method).toBe(method);
+      expect(found?.path).toBe(path);
+      expect(found?.op["x-roles"]).toEqual(roles);
+      expect(found?.op["x-replay"]).toBe(replay);
+      expect(found?.op["x-cahier"]).toBe(origin);
+      // A public route has no security (also checked for every route above); the others keep the cookie.
+      if (roles[0] === "public") expect(found?.op.security).toEqual([]);
+      else expect(found?.op.security).toBeUndefined();
+    },
+  );
+
+  it("the `cahier` routes match their table rows, read from the table with the driver role mapped", () => {
+    const rows = cahierRows();
+    for (const [, method, path, roles, replay, origin] of ROUTES) {
+      const key = `${method} ${normalizePath(path)}`;
+      if (origin !== "cahier") {
+        expect(rows.has(key), `${key} is not in the table`).toBe(false);
+        continue;
+      }
+      const row = rows.get(key);
+      expect(row, `${key} is in the table`).toBeDefined();
+      const allowed = [...(row?.roles ?? []), ...(method === "GET" ? (row?.readRoles ?? []) : [])];
+      expect(
+        allowed.filter((r) => r.startsWith("?")),
+        `${key} role names`,
+      ).toEqual([]);
+      expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());
+      expect(replay, `${key} replay`).toBe(method === "GET" ? "none" : row?.replay);
+    }
+    // The positions row ("Driver on duty") maps to the driver role too, although positions are not in the contract yet.
+    const positions = [...rows].find(([key]) => key.includes("/v1/positions"));
+    expect(positions?.[1].roles).toEqual(["driver"]);
+  });
+
+  it("the public routes are limited by attempts (429 with Retry-After) and never answer 403", () => {
+    for (const id of ["getDriverDevice", "createDriverSession"]) {
+      const responses = op(id)?.op.responses as Record<string, Json>;
+      expect(Object.keys(responses), id).toEqual(expect.arrayContaining(["404", "429"]));
+      expect(Object.keys(responses), id).not.toContain("403");
+      const raw = responses["429"] as Json;
+      const full = raw.$ref
+        ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
+        : raw;
+      const retry = (full.headers as Json | undefined)?.["Retry-After"];
+      expect(retry, `${id} Retry-After`).toBeDefined();
+    }
+  });
+
+  it("GET /v1/driver/devices/{device_id}: the same 404 for unknown and revoked, and enrolment is not in the contract (G-30)", () => {
+    expect(description("getDriverDevice")).toMatch(
+      /unknown device and a revoked one give the same\s+404/,
+    );
+    expect(description("getDriverDevice")).toContain("G-30");
+    expect(description("getDriverDevice")).toMatch(/NOT in this contract/);
+    expect(required("DriverDeviceHint")).toEqual(["device_id", "first_name"]);
+    // No route of the contract enrols a device.
+    for (const { path, op: o } of operations)
+      expect(`${path} ${String(o.operationId)}`, path).not.toMatch(/enrol/i);
+  });
+
+  it("POST /v1/driver/sessions: body device_id + digits-only PIN, 201 answers DriverMe, 401 for a wrong PIN, lock on the server", () => {
+    expect(bodyRef("createDriverSession")).toBe(schemaRef("DriverSignInRequest"));
+    expect(required("DriverSignInRequest")).toEqual(["device_id", "pin"]);
+    expect(props("DriverSignInRequest").pin).toMatchObject({ type: "string", pattern: "^[0-9]+$" });
+    expect(JSON.stringify(props("DriverSignInRequest").pin)).toContain("G-31");
+    expect(answerRef("createDriverSession", "201")).toBe(schemaRef("DriverMe"));
+    expect(required("DriverMe")).toEqual(["driver_id", "first_name", "on_duty"]);
+    const text = description("createDriverSession");
+    expect(text).toContain("invalidCredentials");
+    expect(text).toMatch(/per driver, never by the phone/);
+    expect(text).toContain("Retry-After");
+    expect(Object.keys(op("createDriverSession")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["201", "400", "401", "404", "429", "500"]),
+    );
+  });
+
+  it("POST /v1/sessions points to the driver sign-in instead of saying it does not exist", () => {
+    const text = description("createSession");
+    expect(text).toContain("POST /v1/driver/sessions");
+    expect(text).not.toMatch(/does not exist\s+yet/);
+  });
+
+  it("a Device has id, driver_id, label, enrolled_at, last_seen_at, with label and last_seen_at nullable; removing twice answers 204 both times", () => {
+    expect(required("Device")).toEqual(["id", "driver_id", "label", "enrolled_at", "last_seen_at"]);
+    expect(JSON.stringify(props("Device").label)).toContain('"null"');
+    expect(JSON.stringify(props("Device").last_seen_at)).toContain('"null"');
+    expect(Object.keys(props("Device"))).not.toContain("pin");
+    expect(answerRef("listDevices", "200")).toBe(schemaRef("DeviceList"));
+    const del = op("deleteDevice");
+    expect(Object.keys(del?.op.responses as Json)).toEqual(expect.arrayContaining(["204", "404"]));
+    expect(description("deleteDevice")).toMatch(/already\s+removed answers 204 again/);
+  });
+
+  it("duty: GET and PUT share DutyState, PUT takes on_duty, replays by state and lists activeMission", () => {
+    expect(answerRef("getDriverDuty", "200")).toBe(schemaRef("DutyState"));
+    expect(answerRef("setDriverDuty", "200")).toBe(schemaRef("DutyState"));
+    expect(bodyRef("setDriverDuty")).toBe(schemaRef("DutyChange"));
+    expect(required("DutyChange")).toEqual(["on_duty"]);
+    expect(required("DutyState")).toEqual(["on_duty", "since"]);
+    expect(JSON.stringify(props("DutyState").since)).toContain('"null"');
+    expect(Object.keys(op("setDriverDuty")?.op.responses as Json)).toContain("409");
+    expect(description("setDriverDuty")).toContain("activeMission");
+    expect(description("setDriverDuty")).toMatch(/contract choice to confirm/);
+  });
+
+  it("GET /v1/missions repeats `status` over the mission states, pages like the orders, and answers server_time", () => {
+    const params = parametersOf(op("listMissions")?.op as Json);
+    expect(params.map((p) => p.name)).toEqual(["status", "cursor", "limit"]);
+    const status = params[0] as Json;
+    expect(status).toMatchObject({ in: "query", explode: true });
+    expect(JSON.stringify(status.schema)).toContain(schemaRef("MissionStatus"));
+    expect(answerRef("listMissions", "200")).toBe(schemaRef("MissionList"));
+    expect(required("MissionList")).toEqual(expect.arrayContaining(["items", "server_time"]));
+    expect(props("MissionList").server_time).toMatchObject({ $ref: schemaRef("UtcTimestamp") });
+    expect(props("MissionList").items).toMatchObject({
+      type: "array",
+      items: { $ref: schemaRef("Mission") },
+    });
+  });
+
+  it("MissionStatus is the thread of regles.md and MissionKind is pickup or delivery", () => {
+    expect(schemas.MissionStatus?.enum).toEqual([
+      "proposed",
+      "accepted",
+      "refused",
+      "expired",
+      "arrived",
+      "finished",
+    ]);
+    expect(schemas.MissionKind?.enum).toEqual(["pickup", "delivery"]);
+  });
+
+  it("a Mission carries every field of the ticket, reuses the shared enums and has no phone and no earnings", () => {
+    const fields = [
+      "id",
+      "order_id",
+      "tracking_number",
+      "kind",
+      "status",
+      "offered_at",
+      "expires_at",
+      "arrived_at",
+      "finished_at",
+      "service",
+      "stop",
+      "parcels",
+      "cash_to_collect",
+      "proof_level",
+    ];
+    expect(required("Mission")).toEqual(fields);
+    expect(Object.keys(props("Mission"))).toEqual(fields);
+    const mission = props("Mission");
+    expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
+    expect(mission.status).toMatchObject({ $ref: schemaRef("MissionStatus") });
+    expect(mission.service).toMatchObject({ $ref: schemaRef("ServiceCode") });
+    expect(mission.proof_level).toMatchObject({ $ref: schemaRef("ProofLevel") });
+    expect(mission.tracking_number).toMatchObject({ $ref: schemaRef("TrackingNumber") });
+    for (const key of ["arrived_at", "finished_at", "cash_to_collect"])
+      expect(JSON.stringify(mission[key]), key).toContain('"null"');
+    expect(JSON.stringify(mission.cash_to_collect)).toContain(schemaRef("Money"));
+    const everything = JSON.stringify(
+      ["Mission", "MissionStop", "MissionParcels"].map((name) => Object.keys(props(name))),
+    );
+    expect(everything).not.toMatch(/phone|earning|gain|fee/i);
+  });
+
+  it("a MissionStop has the place, the zone, the pin and the window; a MissionParcels has count, size and weight", () => {
+    expect(required("MissionStop")).toEqual([
+      "name",
+      "street",
+      "zone_id",
+      "zone_name",
+      "note",
+      "latitude",
+      "longitude",
+      "window",
+    ]);
+    const stop = props("MissionStop");
+    for (const key of ["note", "latitude", "longitude", "window"])
+      expect(JSON.stringify(stop[key]), key).toContain('"null"');
+    expect(JSON.stringify(stop.window)).toContain(schemaRef("TimeWindow"));
+    expect(stop.zone_id).toMatchObject({ $ref: schemaRef("ResourceId") });
+    expect(required("MissionParcels")).toEqual(["count", "size", "weight_grams"]);
+    expect(props("MissionParcels").size).toMatchObject({ $ref: schemaRef("ParcelTypeCode") });
+  });
+
+  it("accept, refuse and events answer the Mission and list their 409 and 422 reasons", () => {
+    for (const id of ["acceptMission", "refuseMission", "createMissionEvent"])
+      expect(answerRef(id, "200"), id).toBe(schemaRef("Mission"));
+    for (const reason of ["expired", "notOffered", "offDuty"])
+      expect(description("acceptMission"), reason).toContain(reason);
+    for (const reason of ["expired", "notOffered"])
+      expect(description("refuseMission"), reason).toContain(reason);
+    expect(description("createMissionEvent")).toContain("illegalMove");
+    const accept = Object.keys(op("acceptMission")?.op.responses as Json);
+    expect(accept).toEqual(expect.arrayContaining(["404", "409", "422"]));
+    expect(Object.keys(op("refuseMission")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["400", "404", "409"]),
+    );
+    expect(Object.keys(op("createMissionEvent")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["400", "404", "409"]),
+    );
+    expect(op("acceptMission")?.op.requestBody).toBeUndefined();
+  });
+
+  it("replay: accept and refuse answer 200 again for a mission already in the target state, and say the replay is checked first", () => {
+    for (const id of ["acceptMission", "refuseMission"])
+      expect(description(id), id).toMatch(/Replay by state, checked first/);
+    expect(description("acceptMission")).toMatch(/already `accepted`/);
+    expect(description("refuseMission")).toMatch(/already `refused`/);
+  });
+
+  it("a refusal needs a reason, whose length is a server setting (G-33)", () => {
+    expect(bodyRef("refuseMission")).toBe(schemaRef("MissionRefuseRequest"));
+    expect(required("MissionRefuseRequest")).toEqual(["reason"]);
+    expect(props("MissionRefuseRequest").reason).toMatchObject({ type: "string", minLength: 1 });
+    expect(JSON.stringify(props("MissionRefuseRequest").reason)).toContain("G-33");
+    expect(JSON.stringify(props("MissionRefuseRequest").reason)).not.toContain("maxLength");
+  });
+
+  it("the event envelope requires event_id (uuid), occurred_at (date-time) and type, whose only value is arrived", () => {
+    expect(bodyRef("createMissionEvent")).toBe(schemaRef("MissionEventRequest"));
+    expect(required("MissionEventRequest")).toEqual(["event_id", "occurred_at", "type"]);
+    expect(props("MissionEventRequest").event_id).toMatchObject({ $ref: schemaRef("ResourceId") });
+    expect(schemas.ResourceId).toMatchObject({ type: "string", format: "uuid" });
+    expect(props("MissionEventRequest").occurred_at).toMatchObject({
+      $ref: schemaRef("UtcTimestamp"),
+    });
+    expect(schemas.UtcTimestamp).toMatchObject({ type: "string", format: "date-time" });
+    expect(schemas.MissionEventType?.enum).toEqual(["arrived"]);
+    const text = description("createMissionEvent");
+    expect(text).toMatch(/scoped per driver/);
+    expect(text).toMatch(/answers 200 with the same result/);
+    expect(text).toMatch(/reception time/);
   });
 });
 

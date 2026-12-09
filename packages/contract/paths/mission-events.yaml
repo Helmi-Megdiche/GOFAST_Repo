@@ -1,0 +1,33 @@
+post:
+  operationId: createMissionEvent
+  summary: Report an event of a mission
+  description: >-
+    Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`,
+    which moves a mission from `accepted` to `arrived` and sets `arrived_at` (pickup or delivery). Replay by event: an `event_id`
+    the server already received from this driver (event ids are scoped per driver) answers 200 with the same result as the first
+    reception and changes nothing. The server records its own reception time besides `occurred_at`. A move the mission thread
+    refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and
+    the reason `illegalMove`, with nothing written. Another driver's mission answers 404.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: event
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/MissionId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/mission.yaml#/MissionEventRequest" }
+  responses:
+    "200":
+      description: The event is recorded (or was already). The mission.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/Mission" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

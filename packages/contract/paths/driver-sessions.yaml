@@ -1,0 +1,31 @@
+post:
+  operationId: createDriverSession
+  summary: Sign in as a driver with a known device and a PIN
+  description: >-
+    LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the
+    device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the lock (429), then the PIN. A wrong
+    PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like
+    `POST /v1/sessions`). The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the
+    driver is locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. The number of wrong PINs
+    before the lock and the length of the lock are server settings (G-31, unsourced, setting). The sign-out is `DELETE /v1/sessions`.
+  tags: [driver]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverSignInRequest" }
+  responses:
+    "201":
+      description: Signed in.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverMe" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

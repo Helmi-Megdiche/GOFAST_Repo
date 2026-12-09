@@ -1,0 +1,24 @@
+get:
+  operationId: listDevices
+  summary: List the enrolled devices
+  description: >-
+    LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another
+    driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not
+    listed. Enrolment is not part of this contract (G-30).
+  tags: [driver]
+  x-roles: [driver, logistics, admin]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DeviceList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -7,8 +7,10 @@ info:
     against it at every merge (Schemathesis) and the web client types are generated from it.
 
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
-    space and the staff order list need. Routes of the cahier that are not here yet (recipient
-    links, imports, tickets, invoices, missions, dispatch, back-office) join with their lots.
+    space and the staff order list need, and the driver's devices, duty and missions up to the
+    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (recipient
+    links, imports, tickets, invoices, proofs, positions, cash, dispatch, back-office) join with
+    their lots.
 
     **Conventions.**
     - JSON uses snake_case. Money is an integer number of millimes. Times are UTC.
@@ -38,6 +40,10 @@ tags:
     description: Public tracking by number.
   - name: account
     description: Profile, address book and recipients of the signed-in account.
+  - name: driver
+    description: The driver app's sign-in by device and PIN, devices and availability.
+  - name: missions
+    description: The driver's missions and their events.
 security:
   - sessionCookie: []
 paths:
@@ -75,6 +81,24 @@ paths:
     $ref: paths/order-cancel.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
+  /v1/driver/devices/{device_id}:
+    $ref: paths/driver-device.yaml
+  /v1/driver/sessions:
+    $ref: paths/driver-sessions.yaml
+  /v1/driver/duty:
+    $ref: paths/driver-duty.yaml
+  /v1/devices:
+    $ref: paths/devices.yaml
+  /v1/devices/{id}:
+    $ref: paths/device.yaml
+  /v1/missions:
+    $ref: paths/missions.yaml
+  /v1/missions/{id}/accept:
+    $ref: paths/mission-accept.yaml
+  /v1/missions/{id}/refuse:
+    $ref: paths/mission-refuse.yaml
+  /v1/missions/{id}/events:
+    $ref: paths/mission-events.yaml
   /v1/me:
     $ref: paths/me.yaml
   /v1/me/addresses:

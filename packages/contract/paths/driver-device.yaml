@@ -1,0 +1,27 @@
+get:
+  operationId: getDriverDevice
+  summary: Read the first name behind a device
+  description: >-
+    LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device"
+    screen when the device is not known. Answers only `device_id` and `first_name`. An unknown device and a revoked one give the same
+    404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP (429 with `Retry-After`; server setting).
+    `device_id` is a UUID made by the phone at its first launch. How a phone becomes a known device (who enrols it, with what proof,
+    how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment
+    route exists yet.
+  tags: [driver]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  parameters:
+    - $ref: "../parameters.yaml#/DriverDeviceId"
+  responses:
+    "200":
+      description: The device is known.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverDeviceHint" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
