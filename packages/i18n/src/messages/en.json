@@ -1968,7 +1968,11 @@
       "body": "Marks this device as recognised with a fake driver. Only available in development and in the test build.",
       "enrol": "Mark this device as known",
       "done": "This device is now recognised.",
-      "toSignIn": "Go to sign-in"
+      "toSignIn": "Go to sign-in",
+      "sendOffer": "Send a new offer",
+      "offerSent": "Offer sent. It expires at the end of the acceptance delay.",
+      "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
+      "offerNoSession": "Sign in first: the offer is made for the signed-in driver."
     }
   }
 }

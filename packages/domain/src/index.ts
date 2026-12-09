@@ -5,6 +5,7 @@ export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./digits";
 export * from "./driver/constants";
+export * from "./driver/mission";
 export * from "./driver/pin";
 export * from "./hash";
 export * from "./limits";

@@ -89,6 +89,8 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 | `fg.driver.mock.devices`  | `{deviceId: driverId}`: the devices known to the mock "server"                                                                                                                       |
 | `fg.driver.mock.pinState` | `{driverId: {failedAttempts, lockedUntil}}`: the PIN count and lock, per driver. No PIN                                                                                              |
 | `fg.driver.mock.duty`     | `{driverId: {onDuty, since}}`: per driver (LIV-02)                                                                                                                                   |
+| `fg.driver.mock.missions` | `{missionId: mission + driverId}` (LIV-03, LIV-04). Seeded with the fixtures when the key is absent; `{}` is an empty table (the empty state). Removing the key brings the fixtures back (limit of a client-only mock) |
+| `fg.driver.mock.missionEvents` | `{eventId: {driverId, missionId, action accept/refuse/expire, fingerprint, from, to, reason, occurredAt, receivedAt, answer}}`: the events the mock "server" applied (R402). A repeat of an `eventId` with the same body gets the first answer; with another body it is refused (`eventReused`). Refused moves write nothing |
 
 - Fixtures (`lib/data/fixtures/drivers.ts`, fake): Sami (the driver of the mockups) and Amine (a second driver, for the tests that two drivers
   never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged. **They ship in every build** while the mock is the only adapter (the

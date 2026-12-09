@@ -1968,7 +1968,11 @@
       "body": "Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test.",
       "enrol": "Marquer cet appareil comme connu",
       "done": "Cet appareil est maintenant reconnu.",
-      "toSignIn": "Aller à la connexion"
+      "toSignIn": "Aller à la connexion",
+      "sendOffer": "Envoyer une nouvelle offre",
+      "offerSent": "Offre envoyée. Elle expire à la fin du délai d'acceptation.",
+      "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
+      "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté."
     }
   }
 }

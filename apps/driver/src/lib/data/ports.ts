@@ -3,6 +3,8 @@
  * adapter. Only the mock adapter exists in D0 (no driver route in packages/contract yet). Functions return codes, ids,
  * epoch ms and ISO UTC dates: never display text.
  */
+import type { MissionStatus, ParcelTypeCode, ProofLevel, ServiceCode } from "@fastgo/domain";
+
 export type DriverSession = { driverId: string; firstName: string; deviceId: string };
 
 export type DeviceStatus =
@@ -31,4 +33,73 @@ export type DutyState = { onDuty: boolean; since: string | null };
 export interface DutyPort {
   get(driverId: string): Promise<DutyState>;
   set(driverId: string, onDuty: boolean): Promise<DutyState>;
+}
+
+/**
+ * Every driver write carries an event made on the phone at the click (R402): the server ignores an `eventId` it already has.
+ * Create it once per action and reuse it on a retry (`lib/event.ts`).
+ */
+export type DriverEvent = { eventId: string; occurredAt: string };
+
+export type MissionKind = "pickup" | "delivery";
+
+/** One end of a mission. The text comes from the order (fixtures here); the coordinates are the only thing a navigation link carries. */
+export type MissionStop = {
+  name: string;
+  street: string;
+  delegation: string;
+  note: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  /** Latest time for this stop, ISO UTC, or null. */
+  window: string | null;
+};
+
+/** A mission for the screens: codes, ids, numbers and ISO dates. `kind` says which stop is the mission's step. */
+export type Mission = {
+  id: string;
+  kind: MissionKind;
+  status: MissionStatus;
+  trackingCode: string;
+  offer: ServiceCode;
+  pickup: MissionStop;
+  delivery: MissionStop;
+  parcels: { count: number; size: ParcelTypeCode; weightGrams: number };
+  /** Cash to collect in millimes, or null. */
+  cashMillimes: number | null;
+  proofLevel: ProofLevel;
+  offeredAt: string;
+  expiresAt: string;
+};
+
+export type MissionRefusal =
+  /** Not signed in, or not this driver's mission (the two look the same: nothing is told about another driver's mission). */
+  | "notFound"
+  /** The event body is malformed (not a UUID, not an ISO date). */
+  | "invalidEvent"
+  /** The refusal reason is empty, too short or too long. */
+  | "invalidReason"
+  /** This `eventId` was already used for another body. */
+  | "eventReused"
+  /** `expires_at` has passed: the mission can no longer be accepted or refused. */
+  | "expired"
+  /** The driver is off duty (accept only). */
+  | "offDuty"
+  /** The mission state does not allow the move (`checkMissionMove`): already accepted, refused, expired... */
+  | "illegalMove"
+  /** Storage refused the write: nothing changed. */
+  | "unavailable";
+
+export type MissionResult = { ok: true; mission: Mission } | { ok: false; reason: MissionRefusal };
+
+/** LIV-03 and LIV-04. Both writes refuse a driver who is not the signed-in one. */
+export interface MissionPort {
+  /** Every mission of the driver, whatever its state, oldest offer first. The screens group them. */
+  list(driverId: string): Promise<Mission[]>;
+  /** Missions in the `proposed` state for this driver whose `expiresAt` has not passed, oldest first. Empty while off duty. */
+  offers(driverId: string): Promise<Mission[]>;
+  accept(missionId: string, event: DriverEvent): Promise<MissionResult>;
+  refuse(missionId: string, reason: string, event: DriverEvent): Promise<MissionResult>;
+  /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is at or before `now` to `expired`. Returns their ids. */
+  expireDue(now: number): Promise<string[]>;
 }

@@ -578,6 +578,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
 | `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
 | `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
+| `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
+| `driverApp.dev.offerOffDuty` | أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً. | Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord. | [ ] |
+| `driverApp.dev.offerSent` | تم إرسال العرض. ينتهي عند انتهاء مهلة القبول. | Offre envoyée. Elle expire à la fin du délai d'acceptation. | [ ] |
+| `driverApp.dev.sendOffer` | إرسال عرض جديد | Envoyer une nouvelle offre | [ ] |
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |

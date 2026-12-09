@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button } from "@fastgo/ui";
+import { driverAuthPort, mockMissionTools } from "@/lib/data";
 import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
 
@@ -20,6 +21,14 @@ export function DevScreen() {
   const locale = useLocale();
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [offer, setOffer] = useState<"sent" | "offDuty" | "noSession" | "failed" | null>(null);
+
+  async function sendOffer() {
+    const session = driverAuthPort().currentSession();
+    if (session === null) return setOffer("noSession");
+    const result = await mockMissionTools().sendTestOffer(session.driverId);
+    setOffer(result.ok ? "sent" : result.reason === "offDuty" ? "offDuty" : "failed");
+  }
 
   return (
     <main
@@ -38,6 +47,15 @@ export function DevScreen() {
       >
         {t("dev.enrol")}
       </Button>
+      <Button variant="secondary" onClick={() => void sendOffer().catch(() => setOffer("failed"))}>
+        {t("dev.sendOffer")}
+      </Button>
+      <div role="status" className="flex flex-col gap-2 empty:hidden">
+        {offer === "sent" ? <Alert tone="success">{t("dev.offerSent")}</Alert> : null}
+        {offer === "offDuty" ? <Alert tone="warning">{t("dev.offerOffDuty")}</Alert> : null}
+        {offer === "noSession" ? <Alert tone="warning">{t("dev.offerNoSession")}</Alert> : null}
+        {offer === "failed" ? <Alert tone="error">{t("genericError")}</Alert> : null}
+      </div>
       {done ? <Alert tone="success">{t("dev.done")}</Alert> : null}
       {failed ? <Alert tone="error">{t("genericError")}</Alert> : null}
       <Link to={`/${locale}/connexion`} className="font-medium text-orange-dark underline">
