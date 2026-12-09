@@ -75,7 +75,8 @@ AssignmentCreate:
   additionalProperties: false
   properties:
     order_id: { type: string, format: uuid }
-    driver_id: { type: string, format: uuid, description: An active account with the role `driver`. }
+    driver_id:
+      { type: string, format: uuid, description: An active account with the role `driver`. }
 Assignment:
   type: object
   description: A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version).
