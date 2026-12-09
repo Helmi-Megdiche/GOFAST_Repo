@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate } from "./date";
+import { formatDate, formatDateParts } from "./date";
 
 describe("formatDate", () => {
   // Tunisia is UTC+1 all year (no daylight saving time).
@@ -46,5 +46,36 @@ describe("formatDate", () => {
 
   it("rejects invalid dates", () => {
     expect(() => formatDate("not a date", "fr")).toThrow(RangeError);
+  });
+});
+
+describe("formatDateParts (S3)", () => {
+  const utc = "2026-11-04T10:00:00Z";
+
+  it("keeps only the time left-to-right in Arabic, so the date reads in Arabic order", () => {
+    const parts = formatDateParts(utc, "ar", "dateTime");
+    expect(parts.map((p) => p.text).join("")).toBe(formatDate(utc, "ar", "dateTime"));
+    expect(parts.filter((p) => p.ltr).map((p) => p.text)).toEqual(["11:00"]);
+    // The words and the day are outside the left-to-right piece.
+    const rtl = parts
+      .filter((p) => !p.ltr)
+      .map((p) => p.text)
+      .join("");
+    expect(rtl).toMatch(/[\u0600-\u06ff]/);
+    expect(rtl).toMatch(/4/);
+  });
+
+  it("a date without a time has no left-to-right piece in Arabic", () => {
+    expect(formatDateParts(utc, "ar", "date").every((p) => !p.ltr)).toBe(true);
+  });
+
+  it("a time alone is one left-to-right piece in Arabic", () => {
+    expect(formatDateParts(utc, "ar", "time")).toEqual([{ text: "11:00", ltr: true }]);
+  });
+
+  it.each(["fr", "en"] as const)("%s stays one piece, as formatDate gives it", (locale) => {
+    expect(formatDateParts(utc, locale, "dateTime")).toEqual([
+      { text: formatDate(utc, locale, "dateTime"), ltr: true },
+    ]);
   });
 });
