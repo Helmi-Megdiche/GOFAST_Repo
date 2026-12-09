@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { FIRST_CODE, MORNING, SECOND_CODE } from "./helpers";
+import { FIRST_CODE, MORNING, SECOND_CODE, openForm } from "./helpers";
 
 /**
  * PR #5, group D: a careless or hostile customer on the order flow and the sign-in (mock data,
@@ -115,18 +115,9 @@ async function payAndAccept(page: Page) {
   await page.getByRole("checkbox", { name: /CGV/ }).check();
 }
 
-/** RV-10, GH-171: a click before React is attached submits the plain form and stays on the page. */
-async function openSignIn(page: Page) {
-  await page.goto("/fr/connexion");
-  await page.waitForFunction(() => {
-    const form = document.querySelector("main form");
-    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
-  });
-}
-
 async function signedInReview(page: Page) {
   await page.clock.install({ time: MORNING });
-  await openSignIn(page);
+  await openForm(page, "/fr/connexion");
   await page.getByRole("textbox", { name: "Téléphone ou e-mail" }).fill(KNOWN_PHONE);
   await page.locator('input[name="password"]').fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -146,7 +137,7 @@ const MERCHANT_PHONE = "+216 71 000 001"; // fixture merchant, contract validate
 
 async function merchantReview(page: Page) {
   await page.clock.install({ time: MORNING });
-  await openSignIn(page);
+  await openForm(page, "/fr/connexion");
   await page.getByRole("textbox", { name: "Téléphone ou e-mail" }).fill(MERCHANT_PHONE);
   await page.locator('input[name="password"]').fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
