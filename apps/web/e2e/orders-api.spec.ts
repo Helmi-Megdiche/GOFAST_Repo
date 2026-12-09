@@ -406,29 +406,36 @@ test("S2: a 401 on the list sends the client to sign-in, with the page to come b
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Fcommandes/);
 });
 
-test("S2 (GH-159): the session is gone, cancel on C03 signs in once, with the order page as next", async ({
+test("S2 (GH-159): the guard leaves first, then the cancel answers 401: one next, the order page", async ({
   page,
 }) => {
-  let gone = false;
-  const unauthorized = () => ({ status: 401, body: err("AUTH_REQUIRED") });
-  const api = await fakeApi(page, {
-    [`POST /v1/orders/${ID}/cancel`]: () => {
-      gone = true;
-      return unauthorized();
-    },
-    // The guard and the page read again after the cancel: they get the 401 too, and race to sign-in.
-    [`GET /v1/orders/${ID}`]: () =>
-      gone ? unauthorized() : { status: 200, body: api.state.order },
-    "GET /v1/orders": () =>
-      gone
-        ? unauthorized()
-        : { status: 200, body: { items: [api.state.order], next_cursor: null } },
+  await fakeApi(page);
+  // The cancel answer is held: the account guard sends the page to sign-in before it arrives.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked: () => void = () => {};
+  const cancelAsked = new Promise<void>((resolve) => (asked = resolve));
+  await page.route(`**/v1/orders/${ID}/cancel`, async (route) => {
+    asked();
+    await held;
+    await route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify(err("AUTH_REQUIRED")),
+    });
   });
   await page.goto(`/fr/compte/commandes/${CODE}`);
   await page.getByRole("button", { name: "Annuler la commande" }).click();
   await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
+  await cancelAsked;
+  // The session goes away: the guard redirects (client side, so the cancel call is still pending).
+  await page.evaluate(() => {
+    localStorage.removeItem("fg.mock.session");
+    window.dispatchEvent(new StorageEvent("storage", { key: "fg.mock.session" }));
+  });
   await page.waitForURL(/\/fr\/connexion\?next=/);
-  // Let any second redirect run: the URL must keep one next, the C03 page, never a sign-in URL.
+  release();
+  await page.waitForTimeout(1500);
   await page.waitForLoadState("networkidle");
   const url = new URL(page.url());
   expect(url.pathname).toBe("/fr/connexion");
