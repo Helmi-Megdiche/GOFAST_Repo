@@ -1284,8 +1284,8 @@
       "history": "Historique de la commande",
       "lossReported": "Un colis de cette commande a été déclaré perdu.",
       "route": "Trajet",
-      "from": "De {name}, {address}",
-      "to": "À {name}, {address}",
+      "from": "Expéditeur : {name}, {address}",
+      "to": "Destinataire : {name}, {address}",
       "price": "Prix et règlement",
       "priceLines": {
         "base": "Service et zone",
@@ -1325,8 +1325,8 @@
         "retry": "Réessayer"
       },
       "loading": "Chargement de la commande…",
-      "fromNoAddress": "De {name}",
-      "toNoAddress": "À {name}"
+      "fromNoAddress": "Expéditeur : {name}",
+      "toNoAddress": "Destinataire : {name}"
     },
     "cancel": {
       "button": "Annuler la commande",

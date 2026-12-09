@@ -1138,8 +1138,8 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.error.title` | تعذّر تحميل هذا الطلب. | Impossible de charger cette commande. | [ ] |
 | `orders.detail.eta` | الوصول المتوقع | Arrivée estimée | [ ] |
 | `orders.detail.failureReason` | سبب الإخفاق | Motif de l'échec | [ ] |
-| `orders.detail.from` | من {name}، {address} | De {name}, {address} | [ ] |
-| `orders.detail.fromNoAddress` | من {name} | De {name} | [ ] |
+| `orders.detail.from` | من {name}، {address} | Expéditeur : {name}, {address} | [ ] |
+| `orders.detail.fromNoAddress` | من {name} | Expéditeur : {name} | [ ] |
 | `orders.detail.history` | سجل الطلب | Historique de la commande | [ ] |
 | `orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `orders.detail.lossReported` | تم التبليغ عن فقدان طرد من هذا الطلب. | Un colis de cette commande a été déclaré perdu. | [ ] |
@@ -1167,8 +1167,8 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.timeline.deliveryFailed` | الطرد <n></n>: فشل التسليم، {reason} | Colis <n></n> : remise ratée, {reason} | [ ] |
 | `orders.detail.timeline.deliveryFailedNoReason` | الطرد <n></n>: فشل التسليم | Colis <n></n> : remise ratée | [ ] |
 | `orders.detail.title` | طلبي | Ma commande | [ ] |
-| `orders.detail.to` | إلى {name}، {address} | À {name}, {address} | [ ] |
-| `orders.detail.toNoAddress` | إلى {name} | À {name} | [ ] |
+| `orders.detail.to` | إلى {name}، {address} | Destinataire : {name}, {address} | [ ] |
+| `orders.detail.toNoAddress` | إلى {name} | Destinataire : {name} | [ ] |
 | `orders.detail.total` | المجموع مع احتساب الأداءات | Total TTC | [ ] |
 | `orders.detail.weightDeclared` | الوزن المصرَّح به | Poids déclaré | [ ] |
 | `orders.detail.weightKg` | {kg} كغ | {kg} kg | [ ] |

@@ -434,8 +434,11 @@ test("S2 (GH-159): the guard leaves first, then the cancel answers 401: one next
     window.dispatchEvent(new StorageEvent("storage", { key: "fg.mock.session" }));
   });
   await page.waitForURL(/\/fr\/connexion\?next=/);
+  // The held answer is now a 401: wait for it to reach the page (and the page to go quiet), then
+  // read the URL. No fixed delay.
+  const answered = page.waitForResponse((r) => r.url().includes(`/v1/orders/${ID}/cancel`));
   release();
-  await page.waitForTimeout(1500);
+  await answered;
   await page.waitForLoadState("networkidle");
   const url = new URL(page.url());
   expect(url.pathname).toBe("/fr/connexion");

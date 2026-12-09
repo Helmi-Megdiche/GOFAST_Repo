@@ -7,7 +7,7 @@ import { CancelPlacedOrder } from "./cancel-placed-order";
 
 let claims = true;
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ children }: { children: ReactNode }) => createElement("a", { href: "/claim" }, children),
+  Link: ({ children }: { children: ReactNode }) => createElement("a", { href: "/x" }, children),
 }));
 vi.mock("@/lib/data", () => ({
   ordersPort: () => ({}),
@@ -16,15 +16,9 @@ vi.mock("@/lib/data", () => ({
 
 const render = () =>
   renderToStaticMarkup(
-    createElement(
-      NextIntlClientProvider,
-      { locale: "fr", messages: fr, timeZone: "Africa/Tunis" } as never,
-      createElement(CancelPlacedOrder, {
-        code: "FG-5A1C-0002",
-        offer: { option: "claimOnly" },
-        onChanged: () => {},
-      }),
-    ),
+    <NextIntlClientProvider locale="fr" messages={fr} timeZone="Africa/Tunis">
+      <CancelPlacedOrder code="FG-5A1C-0002" offer={{ option: "claimOnly" }} onChanged={() => {}} />
+    </NextIntlClientProvider>,
   );
 
 describe("N9: the claim link follows the claims feature", () => {

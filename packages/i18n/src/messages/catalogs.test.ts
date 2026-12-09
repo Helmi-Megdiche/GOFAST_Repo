@@ -228,6 +228,13 @@ describe("French wording that was wrong in the #157 run (N4, N5)", () => {
     expect(flat.fr["tracking.route"]).toContain("Départ : {from}");
   });
 
+  it("N5: no French line starts with 'De {name}' (a name may start with a vowel: D'Amel)", () => {
+    expect(flat.fr["orders.detail.from"]).not.toMatch(/^De \{/);
+    expect(flat.fr["orders.detail.fromNoAddress"]).not.toMatch(/^De \{/);
+    expect(flat.fr["orders.detail.from"]).toBe("Expéditeur : {name}, {address}");
+    expect(flat.fr["orders.detail.to"]).toBe("Destinataire : {name}, {address}");
+  });
+
   it("N4: the address delete dialog agrees with 'adresse' (feminine), the recipient one with the masculine", () => {
     expect(flat.fr["addressBook.removeDialog.addressText"]).toMatch(/^Elle sera retirée/);
     expect(flat.fr["addressBook.removeDialog.recipientText"]).toMatch(/^Il sera retiré/);
