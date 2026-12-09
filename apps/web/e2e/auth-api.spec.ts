@@ -240,6 +240,17 @@ test("sign-in: 429 shows one countdown from Retry-After", async ({ page }) => {
   await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
 });
 
+test("sign-in (N3): a 429 of 896 s says 15 min, not seconds", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.on["POST /v1/sessions"] = () => ({
+    status: 429,
+    headers: { "retry-after": "896" },
+    body: { error: { code: "RATE_LIMITED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+  });
+  await signIn(page);
+  await expect(page.getByText("Trop de tentatives. Réessayez dans 15 min.")).toBeVisible();
+});
+
 test("sign-in: a cut connection says the service is unavailable, not a wrong password", async ({
   page,
 }) => {
