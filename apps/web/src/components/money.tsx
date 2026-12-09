@@ -21,11 +21,12 @@ export function DateTime({
 }) {
   const locale = useLocale();
   const parts = formatDateParts(value, locale, style);
+  // One root element: in a flex parent the pieces would otherwise become separate flex items.
   return (
-    <>
+    <span>
       {parts.map((part, index) =>
         part.ltr ? <Ltr key={index}>{part.text}</Ltr> : <span key={index}>{part.text}</span>,
       )}
-    </>
+    </span>
   );
 }

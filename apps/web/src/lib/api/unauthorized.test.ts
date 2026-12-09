@@ -26,6 +26,8 @@ describe("401 redirects to sign-in (#20)", () => {
     ["/connexion?next=%2Fcompte%2Fcommandes%2FFG-5A1C-0002", "/compte/commandes/FG-5A1C-0002"],
     ["/fr/connexion?next=%2Fcompte%2Fcommandes%3Fpage%3D2", "/compte/commandes?page=2"],
     ["/ar/inscription?next=%2Fcompte%2Fprofil", "/compte/profil"],
+    ["/%63onnexion?next=%2Fcompte%2Fprofil", "/compte/profil"],
+    ["/fr/CONNEXION?next=%2Fcompte%2Fprofil", "/compte/profil"],
   ])("a 401 on %s keeps the original page, not the sign-in URL", (current, original) => {
     expect(signInUrl("fr", current)).toBe("/fr/connexion?next=" + encodeURIComponent(original));
   });

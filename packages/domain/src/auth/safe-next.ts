@@ -6,9 +6,18 @@ export const DEFAULT_AFTER_SIGN_IN = "/compte";
 // Placeholder origin: only used to check that a path stays on this site.
 const SELF = "https://fastgo.invalid";
 
-/** Sign-in and sign-up pages, without the locale prefix. A `next` never points at them (S2). */
+/**
+ * Sign-in and sign-up pages, without the locale prefix, in any case and any percent-encoding.
+ * A `next` never points at them (S2).
+ */
 export function isAuthEntryPath(path: string): boolean {
-  return /^\/(connexion|inscription)(\/|$)/.test(path);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return true; // a broken escape is refused by the caller too: never a page we can name
+  }
+  return /^\/(connexion|inscription)(\/|$)/i.test(decoded);
 }
 
 /**
@@ -35,6 +44,14 @@ export function safeNext(value: string | null | undefined): string {
   const path = (locales as readonly string[]).includes(first ?? "")
     ? `/${rest.join("/")}`
     : url.pathname;
+  // Next decodes the path before routing: an encoded slash or backslash, or a broken escape, is
+  // refused ("/compte%2f..", "/%E0%A4%A"), and the sign-in check below reads the decoded path.
+  if (/%2f|%5c/i.test(path)) return DEFAULT_AFTER_SIGN_IN;
+  try {
+    decodeURIComponent(path);
+  } catch {
+    return DEFAULT_AFTER_SIGN_IN;
+  }
   // S2: a next that points at sign-in or sign-up would send a signed-in person back to it.
   if (isAuthEntryPath(path)) return DEFAULT_AFTER_SIGN_IN;
   const result = `${path}${url.search}${url.hash}`;
