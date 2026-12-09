@@ -242,6 +242,23 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     });
   });
 
+  it("GH-161 N2: PATCH /me trims the name, and a blank name is a 400 on the field `name` that changes nothing", async () => {
+    const before = (await call("GET", "/v1/me", { cookie: first })).json().name;
+    const blank = await call("PATCH", "/v1/me", { cookie: first, body: { name: "   " } });
+    expect(blank.statusCode).toBe(400);
+    expect(blank.json().error).toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "name", reason: "required" }],
+    });
+    expect((await call("GET", "/v1/me", { cookie: first })).json().name).toBe(before);
+    const padded = await call("PATCH", "/v1/me", {
+      cookie: first,
+      body: { name: "  Client Rogné \n" },
+    });
+    expect(padded.statusCode).toBe(200);
+    expect(padded.json().name).toBe("Client Rogné");
+  });
+
   it("a write with the cookie and no Origin is refused (CSRF); a read is not", async () => {
     const res = await call("PATCH", "/v1/me", {
       cookie: first,
