@@ -106,7 +106,12 @@ export interface OrdersPort {
   /** #181, R101: what the phone has, read only after the right code: no account, a light one, or a full one. */
   phoneAccount(phone: string): Promise<"none" | "light" | "full">;
   /** #181: the light account of this phone, found or created (0019). A full account (a race) is `accountExists`. */
-  lightAccountFor(phone: string, name: string, locale: Locale, at: Date): Promise<string>;
+  lightAccountFor(
+    phone: string,
+    name: string,
+    locale: Locale,
+    at: Date,
+  ): Promise<{ id: string; created: boolean }>;
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
   list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor">;
@@ -208,8 +213,29 @@ export class OrdersService {
         throw refuse("phone_check_id", "invalid");
     }
 
+    return this.write(actor, body, ctx.scope, at, quote, {
+      verifiedBefore: account.phoneVerified,
+      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
+    });
+  }
+
+  /**
+   * The write of a create, after every refusal: the plan and the insert, with the race of two calls on one key (R202).
+   * `verifiedBefore` is the account's phone_verified_at as it was BEFORE this order (R209): the proof of this order never
+   * confirms this order. Nothing here refuses the body again (RV-22: the guest's proof is already spent when it runs).
+   */
+  private async write(
+    actor: Actor,
+    body: OrderCreate,
+    scope: string | null,
+    at: Date,
+    quote: ReadQuote,
+    phone: { verifiedBefore: boolean; markPhoneVerified: boolean },
+  ): Promise<OrderOut> {
+    const { port } = this.d;
+    const bodyHash = bodyHashOf(this.d.keys, body);
     const plan: OrderPlan = {
-      scope: ctx.scope,
+      scope,
       at,
       actor,
       quote,
@@ -221,14 +247,13 @@ export class OrdersService {
       ),
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
       nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
-      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
-      // R209: the account's own phone_verified_at as it was BEFORE this order (read above). The proof of this order marks the account
-      // verified for the next orders; it does not confirm this one (supervisor, #22).
+      markPhoneVerified: phone.markPhoneVerified,
+      // R209: the proof of this order marks the account verified for the next orders; it does not confirm this one (#22).
       autoConfirm: (f) =>
         canAutoConfirm({
           status: f.status,
-          phoneVerified: account.phoneVerified,
-          accountActive: account.status === "active",
+          phoneVerified: phone.verifiedBefore,
+          accountActive: true,
           addressesPinned: !f.addressUnconfirmed,
           totalMillimes: f.totalMillimes,
           capMillimes: f.settings.autoConfirmMaxMillimes,
@@ -240,9 +265,9 @@ export class OrdersService {
     try {
       return await port.insert(plan);
     } catch (error) {
-      if (!(error instanceof ScopeTaken) || !ctx.scope) throw error;
+      if (!(error instanceof ScopeTaken) || !scope) throw error;
       // The same key created the order in another transaction: answer that order (R202).
-      const done = await port.findByScope(actor, ctx.scope);
+      const done = await port.findByScope(actor, scope);
       if (!done) throw new ApiError("STATE_CONFLICT");
       if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
       return done.order;
@@ -354,7 +379,7 @@ export class OrdersService {
   ): Promise<{ order: OrderOut; accountId: string }> {
     const { port } = this.d;
     const at = this.now();
-    await this.checkBody(null, body, at);
+    const quote = await this.checkBody(null, body, at);
     const proofId = body.phone_check_id ?? null;
     if (!proofId) throw refuse("phone_check_id", "phoneRequired");
     if (!(await this.d.checks.peek(proofId, body.sender.phone, "order")))
@@ -364,14 +389,15 @@ export class OrdersService {
     // RV-22: spent before the first write; a failure after this costs one more SMS, never a second use of the proof.
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
-    const accountId = await port.lightAccountFor(
-      body.sender.phone,
-      body.sender.name,
-      ctx.locale,
-      at,
-    );
-    const actor: Actor = { userId: accountId, accountId, role: "individual" };
-    return { order: await this.create(actor, body, { scope: ctx.scope }), accountId };
+    const light = await port.lightAccountFor(body.sender.phone, body.sender.name, ctx.locale, at);
+    const actor: Actor = { userId: light.id, accountId: light.id, role: "individual" };
+    // The checks above ran with this `at` and this quote: the write does not run them again (RV-22). A light account made
+    // by THIS order was not verified before it (R209: no self-confirmation); one made by an earlier order was.
+    const order = await this.write(actor, body, ctx.scope, at, quote, {
+      verifiedBefore: !light.created,
+      markPhoneVerified: false,
+    });
+    return { order, accountId: light.id };
   }
 
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------

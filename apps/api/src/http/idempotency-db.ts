@@ -33,7 +33,7 @@ export class DbIdempotencyStore extends IdempotencyStore {
       const taken = await tx.execute(sql`
         insert into core.idempotency_keys as k
           (scope, account_id, fingerprint, token, locked_until, expires_at, status)
-        values (${scope}, ${account === "anonymous" ? null : account}, ${fingerprint}, ${token},
+        values (${scope}, ${account === "anonymous" || account?.startsWith("guest:") ? null : account}, ${fingerprint}, ${token},
                 ${lockedUntil}, ${expiresAt}, 'running')
         on conflict (scope) do update set
           account_id = excluded.account_id, fingerprint = excluded.fingerprint, token = excluded.token,
@@ -61,12 +61,18 @@ export class DbIdempotencyStore extends IdempotencyStore {
     });
   }
 
-  override async complete(scope: string, token: string, answer: Answer): Promise<boolean> {
+  override async complete(
+    scope: string,
+    token: string,
+    answer: Answer,
+    owner?: string,
+  ): Promise<boolean> {
     const r = await this.db.withNoActor((tx) =>
       tx.execute(sql`
         update core.idempotency_keys
            set status = 'done', response_status = ${answer.status},
-               body = ${JSON.stringify(answer.body ?? null)}::jsonb
+               body = ${JSON.stringify(answer.body ?? null)}::jsonb,
+               account_id = coalesce(account_id, ${owner ?? null})
          where scope = ${scope} and token = ${token}`),
     );
     const stored = (r.rowCount ?? 0) > 0;

@@ -31,8 +31,11 @@ export type Begin =
  */
 export abstract class IdempotencyStore {
   abstract begin(scope: string, fingerprint: string): Promise<Begin>;
-  /** Stores the answer of the call that got `new`. False when the lease was lost (another call took over). */
-  abstract complete(scope: string, token: string, answer: Answer): Promise<boolean>;
+  /**
+   * Stores the answer of the call that got `new`. False when the lease was lost (another call took over). `owner` is the
+   * account the answer belongs to when the scope does not say it (a guest order, #181), so closing it erases the answer.
+   */
+  abstract complete(scope: string, token: string, answer: Answer, owner?: string): Promise<boolean>;
   /** The call failed: forget the key so the same key can be tried again. */
   abstract abort(scope: string, token: string): Promise<void>;
   /** RV-18: the stored answers of a closed account are erased. Returns how many. */
@@ -79,7 +82,7 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
     });
     return { kind: "new", token };
   }
-  override async complete(scope: string, token: string, answer: Answer) {
+  override async complete(scope: string, token: string, answer: Answer, _owner?: string) {
     const e = this.entries.get(scope);
     if (e?.token !== token) return false;
     e.answer = answer;
@@ -116,8 +119,19 @@ export const scopeOf = (req: FastifyRequest): string | null => {
   const op = req.operation;
   const key = req.headers["idempotency-key"];
   if (op?.replay !== "key" || typeof key !== "string") return null;
-  return `${req.actor?.accountId ?? "anonymous"}|${op.method} ${op.path}|${key}`;
+  return `${req.actor?.accountId ?? guestOf(req) ?? "anonymous"}|${op.method} ${op.path}|${key}`;
 };
+
+/**
+ * #181: a guest has no account yet. Its scope is a print of its own phone proof (a random id only that guest holds), so two
+ * guests who send the same key never meet. No proof: the call is refused before anything is written.
+ */
+function guestOf(req: FastifyRequest): string | null {
+  if (req.actor || !req.operation?.roles.includes("guest")) return null;
+  const proof = (req.body as { phone_check_id?: unknown } | undefined)?.phone_check_id;
+  if (typeof proof !== "string") return null;
+  return `guest:${createHash("sha256").update(proof).digest("base64url")}`;
+}
 
 /** JSON with object keys sorted at every depth: key order in the body does not change the print. */
 export const canonical = (value: unknown): string =>
@@ -179,7 +193,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
         }
         try {
           const body = await lastValueFrom(next.handle(), { defaultValue: undefined });
-          await this.store.complete(scope, found.token, { status: reply.statusCode, body });
+          // a guest order (#181) is signed in by the handler: its answer then belongs to the new account
+          await this.store.complete(
+            scope,
+            found.token,
+            { status: reply.statusCode, body },
+            req.actor?.accountId,
+          );
           return body;
         } catch (error) {
           await this.store.abort(scope, found.token);

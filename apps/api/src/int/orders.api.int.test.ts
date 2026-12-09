@@ -348,6 +348,96 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     expect(listed.json().items.map((o: { id: string }) => o.id)).toEqual([order.json().id]);
   });
 
+  it("R209 (review): a guest's first order waits (received); the next one, on the light account verified by the first, is confirmed by the system", async () => {
+    ip = "10.20.9.8";
+    const phone = guestPhone();
+    const first = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(first.statusCode).toBe(201);
+    expect(first.json().status).toBe("received");
+    const next = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(next.json().status).toBe("confirmed");
+  });
+
+  it("review: a valid proof for phone A cannot order as sender B, and checking it does not spend it", async () => {
+    ip = "10.20.9.9";
+    const a = guestPhone();
+    const b = guestPhone();
+    const check = await proof(a, "order");
+    const wrong = await asGuest(
+      orderBody(await newQuote(), { phone: b }, { phone_check_id: check }),
+    );
+    expect(wrong.statusCode).toBe(422);
+    expect(wrong.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
+    expect(await accountOf(b)).toHaveLength(0);
+    expect(
+      (await asGuest(orderBody(await newQuote(), { phone: a }, { phone_check_id: check })))
+        .statusCode,
+    ).toBe(201);
+  });
+
+  it("review: two guests with the same key and their own proofs get two orders (their scopes never meet)", async () => {
+    ip = "10.20.9.10";
+    const key = randomUUID();
+    const ids = [];
+    for (const phone of [guestPhone(), guestPhone()]) {
+      const r = await asGuest(
+        orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+        key,
+      );
+      expect(r.statusCode, JSON.stringify(r.json())).toBe(201);
+      ids.push(r.json().id);
+    }
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it("review RV-18: the stored answer of a guest order belongs to the light account, so the close's purge erases it", async () => {
+    ip = "10.20.9.11";
+    const phone = guestPhone();
+    const key = randomUUID();
+    const r = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+      key,
+    );
+    expect(r.statusCode).toBe(201);
+    const [light] = await accountOf(phone);
+    const stored = (
+      await q(`select account_id from core.idempotency_keys where scope like $1`, [`%|${key}`])
+    ).rows;
+    expect(stored).toEqual([{ account_id: light.id }]);
+    // closeMe (#23) erases the stored answers by account_id: the store's own purge, as it calls it
+    expect(await new DbIdempotencyStore(appDb).purgeAccount(light.id)).toBe(1);
+    expect(
+      (
+        await q(`select count(*)::int as n from core.idempotency_keys where scope like $1`, [
+          `%|${key}`,
+        ])
+      ).rows[0].n,
+    ).toBe(0);
+  });
+
+  it("review: the Origin check comes before the idempotency replay: a replay from another site is 403, not the order", async () => {
+    ip = "10.20.9.12";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const key = randomUUID();
+    expect((await asGuest(body, key)).statusCode).toBe(201);
+    const elsewhere = await call("POST", "/v1/orders", {
+      body,
+      key,
+      headers: { origin: "https://evil.example" },
+    });
+    expect(elsewhere.statusCode).toBe(403);
+    expect(JSON.stringify(elsewhere.json())).not.toContain(phone);
+  });
+
   it("the way back after a lost 201: the password reset gives the light account a password, then a sign-in sees the order", async () => {
     ip = "10.20.9.7";
     const phone = guestPhone();

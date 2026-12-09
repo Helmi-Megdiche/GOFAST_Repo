@@ -17,8 +17,9 @@ $$;
 -- The light account of this phone: the one that exists, or a new one. A phone with a full account is refused with the
 -- constraint name accounts_phone_full (the service answers accountExists; it already checked with the function above,
 -- so this only fires on a race). Two calls racing on a new phone give one account: the loser of the unique index reads
--- the winner's row.
-create function core.light_account_for_order(p_phone text, p_name text, p_locale text, p_at timestamptz) returns uuid
+-- the winner's row. `created` says whether THIS call made it (R209: an order never confirms itself with its own proof).
+create function core.light_account_for_order(p_phone text, p_name text, p_locale text, p_at timestamptz)
+  returns table (id uuid, created boolean)
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_id uuid;
@@ -28,19 +29,21 @@ begin
     raise exception 'a phone and a time are required' using errcode = 'not_null_violation';
   end if;
   for i in 1..2 loop
-    select a.id, (a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null)
+    select a.id as aid, (a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null)
       into v_id, v_light from core.accounts a where a.phone_e164 = p_phone for update;
     if found then
       if not v_light then
         raise exception 'accountExists' using errcode = 'unique_violation', constraint = 'accounts_phone_full';
       end if;
-      return v_id;
+      return query select v_id, false;
+      return;
     end if;
     begin
       insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at, locale)
         values ('customer', 'individual', p_name, p_phone, p_at, coalesce(p_locale, 'fr'))
-        returning id into v_id;
-      return v_id;
+        returning core.accounts.id into v_id;
+      return query select v_id, true;
+      return;
     exception when unique_violation then
       -- another call created it between the read and the insert: read it again (once)
       null;

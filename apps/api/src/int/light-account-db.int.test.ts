@@ -24,7 +24,7 @@ const lightFor = async (p: string, name = "Invité Test") =>
     (
       await app.withNoActor((tx) =>
         tx.execute(
-          sql`select core.light_account_for_order(${p}, ${name}, 'fr', ${AT}::timestamptz) as id`,
+          sql`select id from core.light_account_for_order(${p}, ${name}, 'fr', ${AT}::timestamptz)`,
         ),
       )
     ).rows[0] as { id: string }

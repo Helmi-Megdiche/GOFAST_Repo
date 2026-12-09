@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Logger,
   Optional,
   Param,
   Post,
@@ -13,6 +14,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sessionCookieOptions } from "../auth/sessions.ts";
+import { describe } from "../http/error.filter.ts";
 import { ApiError } from "../http/errors.ts";
 import { GUEST_SESSIONS, type GuestSessions } from "./guest-sessions.ts";
 import { Operation } from "../http/operation.ts";
@@ -41,6 +43,7 @@ type ListParams = {
 /** The orders of GH-22 (PR 4b-2a). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
 export class OrdersController {
+  private readonly log = new Logger("orders");
   constructor(
     @Inject(OrdersService) private readonly orders: OrdersService,
     @Optional() @Inject(GUEST_SESSIONS) private readonly guests?: GuestSessions,
@@ -55,21 +58,26 @@ export class OrdersController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<OrderOut> {
     if (req.actor) return this.orders.create(req.actor, body, { scope: scopeOf(req) });
-    // #181 (CMD-03): no session. The answer signs the guest in, so it must come from the site itself: an allowed Origin,
-    // as a write with the cookie needs (a page elsewhere cannot sign a visitor into a light account).
+    // #181 (CMD-03): no session; the guard checked the Origin and the JSON body.
     const guests = this.guests;
     if (!guests) throw new ApiError("AUTH_REQUIRED");
-    const origin = req.headers.origin;
-    if (!origin || !guests.allowedOrigins.includes(origin)) throw new ApiError("ACCESS_DENIED");
     const { order, accountId } = await this.orders.createAsGuest(body, {
       scope: scopeOf(req),
       locale: pickLocale(req.headers["accept-language"]),
     });
-    void reply.setCookie(
-      guests.cookieName,
-      await guests.open(accountId),
-      sessionCookieOptions(false),
-    );
+    // The stored answer belongs to the new account from now on (closing it erases it, RV-18).
+    req.actor = { userId: accountId, accountId, role: "individual" };
+    // The order is committed: it is answered 201 whatever happens to the session. Without a cookie the person signs in
+    // later through the password reset (the order's SMS gives the tracking number).
+    try {
+      void reply.setCookie(
+        guests.cookieName,
+        await guests.open(accountId),
+        sessionCookieOptions(false),
+      );
+    } catch (error) {
+      this.log.error(`guest session not opened after order ${order.id}: ${describe(error)}`);
+    }
     return order;
   }
 

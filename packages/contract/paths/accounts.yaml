@@ -7,7 +7,8 @@ post:
     already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason
     `phoneTaken` or `emailTaken` (R101). A refused sign-up uses up its `phone_check_id`, and sign-up
     attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value), so one verified phone cannot
-    probe e-mails.
+    probe e-mails. **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that
+    account: same orders, a password now, its old sessions ended. A merchant sign-up on such a phone is `phoneTaken`.
   tags: [auth]
   x-roles: [public]
   x-replay: none

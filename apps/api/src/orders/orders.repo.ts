@@ -123,14 +123,19 @@ export class OrdersRepo implements OrdersPort {
     return (r.rows[0] as { k: "none" | "light" | "full" }).k;
   }
 
-  async lightAccountFor(phone: string, name: string, locale: string, at: Date): Promise<string> {
+  async lightAccountFor(
+    phone: string,
+    name: string,
+    locale: string,
+    at: Date,
+  ): Promise<{ id: string; created: boolean }> {
     try {
       const r = await this.db.withNoActor((tx) =>
         tx.execute(
-          sql`select core.light_account_for_order(${phone}, ${name}, ${locale}, ${at.toISOString()}::timestamptz) as id`,
+          sql`select id, created from core.light_account_for_order(${phone}, ${name}, ${locale}, ${at.toISOString()}::timestamptz)`,
         ),
       );
-      return (r.rows[0] as { id: string }).id;
+      return r.rows[0] as { id: string; created: boolean };
     } catch (error) {
       // a full account appeared with this phone after the check (a race): the same answer as the check gives
       const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;

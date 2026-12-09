@@ -18,7 +18,7 @@ post:
     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed
     `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED
     `accountExists` on `phone_check_id` and the proof stays usable (R101: nothing before the right code tells whether a phone
-    has an account). Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the
+    has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the
     order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password
     reset, gives that account a password and keeps its orders.
   tags: [orders]

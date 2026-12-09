@@ -59,7 +59,7 @@ export function ordersOptions(deps: {
                 db: deps.db,
                 redis: deps.redis,
                 now: deps.now,
-                ...deps.guest,
+                cookieName: deps.guest.cookieName,
               }),
             },
           ]

@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
+import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
 import { OwnerCheck, SessionResolver, type Actor } from "./session.ts";
@@ -62,6 +63,7 @@ export class ApiGuard implements CanActivate {
     @Inject(SessionResolver) private readonly sessions: SessionResolver,
     @Inject(OwnerCheck) private readonly owners: OwnerCheck,
     @Optional() @Inject(ON_INVALID_INPUT) private readonly onInvalid?: InvalidInputHooks,
+    @Optional() @Inject(CSRF_OPTIONS) private readonly csrf?: CsrfOptions,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -113,6 +115,15 @@ export class ApiGuard implements CanActivate {
     if (fields.length > 0) {
       await this.onInvalid?.[id!]?.(req); // may throw a 429 instead (the tracking counts a malformed number)
       throw new ApiError("VALIDATION_FAILED", fields);
+    }
+    // #181: a guest's answer signs the browser in, so it must come from the site itself, like a write that carries the
+    // cookie (CsrfGuard): an allowed Origin and a JSON body. Here, before the idempotency interceptor, so a replay or a
+    // KEY_REUSED is never answered to another site. No CSRF options (a process without sign-in): no guest.
+    if (req.actor === null && op.roles.includes("guest")) {
+      const origin = req.headers.origin;
+      const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
+      if (!this.csrf || !origin || !this.csrf.allowedOrigins.includes(origin) || !json)
+        throw new ApiError("ACCESS_DENIED");
     }
     return true;
   }

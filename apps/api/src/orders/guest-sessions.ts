@@ -5,13 +5,12 @@ import { SessionStore } from "../auth/sessions.ts";
 
 /**
  * #181: what the order route needs to sign a guest in after the light account is made: open a customer session (the
- * same store and lifetime as a sign-in), the cookie's name, and the origins a guest order may come from. Absent (tests
+ * same store and lifetime as a sign-in), the cookie's name, Absent (tests
  * that do not wire it, or a process without sign-in) means no guest order: no session answers 401 as before.
  */
 export const GUEST_SESSIONS = Symbol("fastgo:guest-sessions");
 export type GuestSessions = {
   cookieName: string;
-  allowedOrigins: string[];
   open(accountId: string): Promise<string>;
 };
 
@@ -19,13 +18,11 @@ export function guestSessions(deps: {
   db: Db;
   redis: Redis;
   cookieName: string;
-  allowedOrigins: string[];
   now?: () => Date;
 }): GuestSessions {
   const store = new SessionStore(deps.redis, deps.now ? () => deps.now!().getTime() : undefined);
   return {
     cookieName: deps.cookieName,
-    allowedOrigins: deps.allowedOrigins,
     async open(accountId) {
       const row = (
         await deps.db.withNoActor((tx) =>

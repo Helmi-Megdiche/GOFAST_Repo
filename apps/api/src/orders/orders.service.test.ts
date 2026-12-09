@@ -106,7 +106,10 @@ function build(
     cancel: vi.fn(),
     confirm: vi.fn(),
     phoneAccount: vi.fn(async () => opts.phoneKind ?? "none"),
-    lightAccountFor: vi.fn(async () => "light-1"),
+    lightAccountFor: vi.fn(async () => ({
+      id: "light-1",
+      created: (opts.phoneKind ?? "none") === "none",
+    })),
   };
   const consume = vi.fn(async () => opts.proofOk ?? true);
   const peek = vi.fn(async () => opts.proofOk ?? true);
@@ -819,4 +822,40 @@ describe("#181 CMD-03: a guest order (no session)", () => {
     ]);
     expect(port.lightAccountFor).not.toHaveBeenCalled();
   });
+});
+
+describe("#181 review: the guest's write after the spend", () => {
+  const ctx = { scope: null, locale: "fr" as const };
+  const guest = (b: OrderCreate) => ({ ...b, phone_check_id: "check-1" }) as OrderCreate;
+  const confirmable = {
+    status: "received",
+    addressUnconfirmed: false,
+    totalMillimes: 1000,
+    settings: { autoConfirmMaxMillimes: 1_000_000 },
+    lines: [],
+  };
+
+  it("RV-22: the body is checked once, before the spend; nothing reads the quote or the clock again after it", async () => {
+    const { service, port } = build();
+    await service.createAsGuest(guest(body()), ctx);
+    expect(port.readQuote).toHaveBeenCalledTimes(1);
+    expect(port.readAccount).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["none", false],
+    ["light", true],
+  ] as const)(
+    "R209: phone %s, verified before this order = %s (a new light account never confirms its own order)",
+    async (phoneKind, verified) => {
+      const { service, inserted } = build({ phoneKind });
+      await service.createAsGuest(guest(body()), ctx);
+      const plan = inserted[0] as {
+        autoConfirm: (f: unknown) => boolean;
+        markPhoneVerified: boolean;
+      };
+      expect(plan.autoConfirm(confirmable)).toBe(verified);
+      expect(plan.markPhoneVerified).toBe(false);
+    },
+  );
 });
