@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefCallback } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Field, Input, Select } from "@fastgo/ui";
+import { useTranslations } from "next-intl";
+import { Alert, Button, Field, Input } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { pricingPort } from "@/lib/data";
 import type { AddressDraft } from "@/lib/order/draft";
-import { delegationGroups, MIN_ADDRESS_TEXT, typedAddress } from "@/lib/order/funnel";
+import { MIN_ADDRESS_TEXT, typedAddress } from "@/lib/order/funnel";
+import { DelegationSelect } from "./delegation-select";
 import { useCatalog } from "./use-catalog";
 
 /**
@@ -20,6 +21,7 @@ export function DelegationAddressField({
   error,
   autoComplete,
   inputRef,
+  required = true,
 }: {
   label: string;
   value: AddressDraft;
@@ -28,14 +30,16 @@ export function DelegationAddressField({
   autoComplete?: string;
   /** react-hook-form's field.ref: given to the first of the two controls that is wrong. */
   inputRef?: RefCallback<HTMLElement>;
+  /** False on the home form, where both addresses may be left empty (GH-164). */
+  required?: boolean;
 }) {
   const t = useTranslations("order.address");
   const s = useTranslations("order.service");
   const message = useErrorMessage();
-  const locale = useLocale();
+  const apiError = useTranslations("apiErrors");
   const { catalog, failed, reload } = useCatalog();
   const [checking, setChecking] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(false);
+  const [checkFailed, setCheckFailed] = useState<"failed" | "limited" | null>(null);
   // The zone check answers after the visitor may have typed again: merge into the latest value.
   const latest = useRef(value);
   useEffect(() => {
@@ -44,7 +48,7 @@ export function DelegationAddressField({
 
   async function check(address: AddressDraft) {
     setChecking(true);
-    setCheckFailed(false);
+    setCheckFailed(null);
     const zone = await pricingPort().checkZone(address);
     // Another délégation was picked meanwhile: its own check answers.
     if (latest.current.zoneId !== address.zoneId) return;
@@ -52,7 +56,7 @@ export function DelegationAddressField({
     if (zone.status === "in-zone" || zone.status === "out-of-zone") {
       onChange({ ...latest.current, zone });
     } else {
-      setCheckFailed(true);
+      setCheckFailed(zone.status === "limited" ? "limited" : "failed");
     }
   }
 
@@ -87,7 +91,7 @@ export function DelegationAddressField({
         label={label}
         hint={t("delegationHint")}
         error={error && textWrong ? message("required") : undefined}
-        required
+        required={required}
       >
         <Input
           ref={textWrong || failed ? inputRef : undefined}
@@ -109,26 +113,14 @@ export function DelegationAddressField({
         <Field
           label={t("delegation")}
           error={error && !value.zoneId ? t("delegationMissing") : undefined}
-          required
+          required={required}
         >
-          <Select
+          <DelegationSelect
+            zones={catalog?.zones ?? []}
             ref={textWrong ? undefined : inputRef}
             value={catalog && value.zoneId ? value.zoneId : ""}
             onChange={(event) => pick(event.target.value)}
-          >
-            <option value="">{t("delegationPlaceholder")}</option>
-            {delegationGroups(catalog?.zones ?? [], locale, (key) => t(`governorates.${key}`)).map(
-              (group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ),
-            )}
-          </Select>
+          />
         </Field>
       )}
       <p
@@ -144,7 +136,9 @@ export function DelegationAddressField({
       {checkFailed && !checking && value.zoneId ? (
         <Alert tone="error">
           <div className="flex flex-col items-start gap-2">
-            <span>{t("checkFailed")}</span>
+            <span>
+              {checkFailed === "limited" ? apiError("TOO_MANY_ATTEMPTS") : t("checkFailed")}
+            </span>
             <Button variant="secondary" size="sm" onClick={() => void check(latest.current)}>
               {s("retry")}
             </Button>

@@ -8,7 +8,7 @@ The images are built from `infra/docker/` (one image for api, ws, worker and mig
 ```
 cd infra/compose
 docker compose --env-file .env.example up -d --build --wait   # db-setup, then migrate, then api, ws, worker, web
-./check.sh                                                    # 66 checks, exit 1 if one fails
+./check.sh                                                    # 70 checks, exit 1 if one fails
 docker compose --env-file .env.example down -v                # stop and erase the data
 ```
 
@@ -22,6 +22,7 @@ from the api image. The API itself uses `fastgo_app` through PgBouncer.
 
 Passwords go into connection URLs: on staging use URL-safe characters (letters, digits, `-`, `_`).
 Only values identical in every environment may be `NEXT_PUBLIC_*`: they are inlined into the web image at build time (`SITE_URL`, `API_DOMAINS`), and one image goes to staging and production. Per-environment values stay runtime variables.
+The web server reads the public catalog (home and services prices) straight from the api container, not through Caddy: `compose.yaml` sets `API_ORIGIN=http://api:4000` on `web`. Staging needs the same and inherits it from the base file.
 The five app containers run read-only (`/tmp` is a tmpfs), without capabilities and with `no-new-privileges`; the code is owned by root.
 
 ## Caddy (the only public door)
@@ -44,7 +45,7 @@ Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal ce
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 44 checks (laptop: 66)
+./check.sh staging                  # 45 checks (laptop: 70)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.

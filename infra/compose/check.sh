@@ -83,6 +83,9 @@ r=$("${DC[@]}" exec -T api printenv TOTP_KEY | wc -c)
 # twin: the same probe on a port nobody serves must fail, so the probe above can fail
 r=$("${DC[@]}" exec -T api node -e "fetch('http://127.0.0.1:4999/v1/health').then(r=>process.exit(0),()=>process.exit(1))" >/dev/null 2>&1; echo $?)
 [ "$r" = 1 ] && ok "twin: the probe fails on a closed port" || bad "twin: the probe did not fail on a closed port ($r)"
+# GH-164: the web server reads the catalog straight from the api container, at API_ORIGIN.
+r=$("${DC[@]}" exec -T web node -e "fetch(process.env.API_ORIGIN+'/v1/services').then(r=>{console.log(r.status);process.exit(r.ok?0:1)},e=>{console.log(String(e));process.exit(1)})" 2>&1 | tail -1)
+[ "$r" = 200 ] && ok "web reads GET /v1/services from the api at API_ORIGIN" || bad "web cannot read the catalog at API_ORIGIN: '$r', expected 200"
 
 
 # ======================= staging override (./check.sh staging) =======================

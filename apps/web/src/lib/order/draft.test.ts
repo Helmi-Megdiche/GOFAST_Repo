@@ -275,6 +275,53 @@ describe("home 'Voir le prix' seeds the draft", () => {
   });
 });
 
+describe("GH-164 the home form hands over the délégation", () => {
+  const ZONE = "11111111-1111-4111-8111-111111111111";
+
+  it("keeps the picked délégation, confirmed with a street, and no zone answer", () => {
+    const draft = seedFromHome(
+      { text: " 12 rue des Orangers ", zoneId: ZONE },
+      { text: "ab", zoneId: ZONE },
+      T0,
+    );
+    expect(draft.sender.address).toEqual({
+      text: "12 rue des Orangers",
+      zoneId: ZONE,
+      confirmed: true,
+      pin: null,
+      zone: null,
+      landmark: "",
+    });
+    // Two characters are no street yet: W12 asks for it, with the délégation already picked.
+    expect(draft.recipient.address).toMatchObject({ zoneId: ZONE, confirmed: false });
+  });
+
+  it("a délégation alone replaces the old street, an empty side keeps the draft's", () => {
+    updateDraft(
+      (draft) => ({
+        ...draft,
+        sender: {
+          ...draft.sender,
+          address: { ...draft.sender.address, text: "Rue Ibn Khaldoun", landmark: "Porte bleue" },
+        },
+        recipient: {
+          ...draft.recipient,
+          address: { ...draft.recipient.address, text: "Rue de Marseille" },
+        },
+      }),
+      T0,
+    );
+    const draft = seedFromHome({ text: "", zoneId: ZONE }, { text: "" }, T0);
+    expect(draft.sender.address).toMatchObject({
+      text: "",
+      zoneId: ZONE,
+      confirmed: false,
+      landmark: "Porte bleue",
+    });
+    expect(draft.recipient.address.text).toBe("Rue de Marseille");
+  });
+});
+
 describe("verified phone", () => {
   it("is cleared when the sender phone changes, kept when it does not", () => {
     const draft = { ...emptyDraft(T0), verifiedPhone: "+21620000000" };

@@ -132,9 +132,11 @@ describe("api pricing: the catalog (GH-158)", () => {
     expect(a).toEqual(b);
     expect(a).toEqual({
       offers: [
-        { code: "express", fromMillimes: 15_000, packagingMillimes: null },
-        { code: "standard", fromMillimes: 10_000, packagingMillimes: 2_000 },
+        { code: "express", fromMillimes: 15_000, packagingMillimes: null, cutoffTime: null },
+        { code: "standard", fromMillimes: 10_000, packagingMillimes: 2_000, cutoffTime: null },
       ],
+      parcelTypes: [{ code: "small", limit: null }],
+      declaredValueFeeMillimes: null,
       fragileFeeMillimes: null,
       retryFeeMillimes: 0,
       returnFeeMillimes: 5_000,
@@ -235,7 +237,14 @@ describe("api pricing: zone check", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it.each([429, 500])("a %i is 'unavailable', never out of zone", async (status) => {
+  it("a 429 is 'limited': the visitor is told to wait", async () => {
+    const { port } = setup(() => json(429, {}));
+    expect(await port.checkZone({ text: "x", pin: null, zoneId: ARRIVAL })).toEqual({
+      status: "limited",
+    });
+  });
+
+  it.each([500, 503])("a %i is 'unavailable', never out of zone", async (status) => {
     const { port } = setup(() => json(status, {}));
     expect(await port.checkZone({ text: "x", pin: null, zoneId: ARRIVAL })).toEqual({
       status: "unavailable",

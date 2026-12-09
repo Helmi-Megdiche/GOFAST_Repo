@@ -1,12 +1,11 @@
 import { PRICE_LINES, type LineAmount, type PriceLine, type ServiceCode } from "@fastgo/domain";
 import type { Catalog, QuoteAnswer } from "../data/ports";
-import type { AddressDraft, DraftQuote, OrderDraft } from "./draft";
+import { MIN_ADDRESS_TEXT, type AddressDraft, type DraftQuote, type OrderDraft } from "./draft";
 import { servicesOffered } from "./steps";
 
 /** GH-158: what W11 to W15 show on the API, from the catalog and the quote. No amount is made here. */
 
-/** The shortest address text that continues with a délégation (the approved plan). */
-export const MIN_ADDRESS_TEXT = 3;
+export { MIN_ADDRESS_TEXT };
 
 /** The address as typed next to its délégation: the text never changes the délégation. */
 export function typedAddress(address: AddressDraft, text: string): AddressDraft {

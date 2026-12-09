@@ -166,7 +166,8 @@
     "home": "Home",
     "loading": "Loading…",
     "from": "From",
-    "notAvailableYet": "This section is not available yet."
+    "notAvailableYet": "This section is not available yet.",
+    "pricesUnavailable": "Prices cannot be shown right now."
   },
   "languageSwitcher": {
     "label": "Language"

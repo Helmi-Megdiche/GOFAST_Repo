@@ -1,0 +1,210 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { axe, LOCALES, noOverflow, shot, VIEWPORTS } from "./helpers";
+import { catalog, funnelReply, ZONES } from "./funnel-api";
+
+/**
+ * GH-164: home, services and zones on the api adapter (playwright.api.config.ts). The server's
+ * catalog read is answered by fake-api.ts, the browser's calls here. Fake data only.
+ */
+
+type Reply = { status: number; body?: unknown };
+
+async function fakeApi(page: Page) {
+  const checks: unknown[] = [];
+  /** The next answers of the zone check, in order; then the default. */
+  const next: (Reply | Promise<Reply>)[] = [];
+  await page.route("**/v1/**", async (route: Route) => {
+    const request = route.request();
+    const key = `${request.method()} ${new URL(request.url()).pathname}`;
+    const raw = request.postData();
+    const body: unknown = raw ? JSON.parse(raw) : null;
+    let planned: Reply | Promise<Reply> | undefined;
+    if (key === "POST /v1/zone-checks") {
+      checks.push(body);
+      planned = next.shift();
+    }
+    const reply = (await planned) ?? funnelReply(key, body) ?? { status: 501 };
+    await route.fulfill({
+      status: reply.status,
+      contentType: "application/json",
+      body: JSON.stringify(reply.body ?? {}),
+    });
+  });
+  return { checks, next };
+}
+
+const main = (page: Page) => page.locator("main");
+const priceRow = (page: Page) =>
+  main(page).getByRole("row").filter({ hasText: "Prix de départ" }).getByRole("cell");
+
+test("GH-164 services shows the API's prices, an unlisted offer and a null fee", async ({
+  page,
+}) => {
+  await page.goto("/fr/services");
+  await expect(priceRow(page)).toHaveText([/15,000/, /10,000/, "Pas encore disponible."]);
+  const extras = main(page).getByRole("listitem");
+  await expect(extras.filter({ hasText: "Colis fragile" })).toContainText("1,100");
+  await expect(extras.filter({ hasText: "Nouvelle tentative" })).toContainText("[TARIF]");
+  await expect(extras.filter({ hasText: "Retour à l'expéditeur" })).toContainText("5,300");
+  await expect(main(page).getByText("Les prix ne peuvent pas être affichés")).toHaveCount(0);
+});
+
+test("GH-164 the home offer cards show the API's prices", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/fr");
+  const card = (name: string) =>
+    main(page)
+      .getByRole("listitem")
+      .filter({ has: page.getByText(name, { exact: true }) });
+  await expect(card("Express")).toContainText(/À partir de\s15,000/);
+  await expect(card("Standard")).toContainText(/À partir de\s10,000/);
+  await expect(card("Programmée")).toContainText("Pas encore disponible.");
+});
+
+for (const path of ["/en", "/en/services"]) {
+  test(`GH-164 ${path}: the page does not wait, then says prices are unavailable`, async ({
+    page,
+  }) => {
+    await fakeApi(page);
+    await page.goto(path, { waitUntil: "commit" });
+    // The fake answers after 1.5 s: the heading and the loading text are there before it.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(main(page).getByText("Loading…").first()).toBeVisible();
+    await expect(main(page).getByText("Prices cannot be shown right now.")).toHaveCount(0);
+    await expect(main(page).getByText("Prices cannot be shown right now.")).toBeVisible();
+    await expect(main(page).getByText("[PRICE] TND")).toHaveCount(3);
+    await expect(main(page).getByText("Loading…")).toHaveCount(0);
+    await expect(main(page).getByText(/1[05]\.000/)).toHaveCount(0);
+  });
+}
+
+async function openZones(page: Page) {
+  const api = await fakeApi(page);
+  await page.goto("/fr/zones");
+  const select = page.getByLabel("Délégation");
+  // The options come with the catalog, after hydration.
+  await expect(select.getByRole("option", { name: "La Marsa" })).toBeAttached();
+  const submit = page.getByRole("button", { name: "Vérifier" });
+  return { ...api, select, submit };
+}
+
+test("GH-164 R201 zones: in zone, out of zone and the limit come from the API", async ({
+  page,
+}) => {
+  const { checks, next, select, submit } = await openZones(page);
+  await expect(main(page).getByRole("textbox")).toHaveCount(0);
+
+  await submit.click();
+  await expect(main(page).getByText("Choisissez la délégation de cette adresse.")).toBeVisible();
+  expect(checks).toEqual([]);
+
+  await select.selectOption(ZONES.tunis);
+  await submit.click();
+  await expect(
+    main(page).getByText("Services disponibles : Express, Standard et Programmée."),
+  ).toBeVisible();
+
+  // A new pick takes the old answer off before the new one is asked.
+  await select.selectOption(ZONES.outside);
+  await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);
+  await submit.click();
+  await expect(main(page).getByText("Nous n'y livrons pas encore.")).toBeVisible();
+
+  next.push({ status: 429 });
+  await submit.click();
+  await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
+
+  next.push({ status: 500 });
+  await submit.click();
+  await expect(main(page).getByText("L'adresse ne peut pas être vérifiée")).toBeVisible();
+
+  expect(checks).toEqual([
+    { zone_id: ZONES.tunis },
+    { zone_id: ZONES.outside },
+    { zone_id: ZONES.outside },
+    { zone_id: ZONES.outside },
+  ]);
+});
+
+test("GH-164 zones: a late answer for another délégation is not shown", async ({ page }) => {
+  const { next, select, submit } = await openZones(page);
+  let answer: (reply: Reply) => void = () => {};
+  next.push(new Promise<Reply>((resolve) => (answer = resolve)));
+  await select.selectOption(ZONES.tunis);
+  await submit.click();
+  await expect(page.getByRole("button", { name: "Vérification…" })).toBeVisible();
+  await select.selectOption(ZONES.outside);
+  const late = page.waitForResponse("**/v1/zone-checks");
+  answer({
+    status: 200,
+    body: {
+      status: "in_zone",
+      reason: null,
+      services: ["express"],
+      zone_id: ZONES.tunis,
+      zone_name: "Bab Bhar",
+    },
+  });
+  await late;
+  await submit.click();
+  await expect(main(page).getByText("Nous n'y livrons pas encore.")).toBeVisible();
+  await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);
+});
+
+test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.goto("/fr");
+  const departure = page.getByRole("group", { name: "Départ" });
+  const arrival = page.getByRole("group", { name: "Arrivée" });
+  await expect(departure.getByRole("option", { name: "La Marsa" })).toBeAttached();
+  await departure.getByRole("textbox").fill("12 rue des Orangers");
+  await departure.getByRole("combobox").selectOption(ZONES.marsa);
+  await expect(departure.getByText("Adresse desservie.")).toBeVisible();
+  await arrival.getByRole("combobox").selectOption(ZONES.outside);
+  await expect(arrival.getByText("Cette adresse n'est pas encore desservie.")).toBeVisible();
+  expect(api.checks).toEqual([{ zone_id: ZONES.marsa }, { zone_id: ZONES.outside }]);
+
+  await page.getByRole("button", { name: "Voir le prix" }).click();
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(page.getByLabel("Délégation")).toHaveValue(ZONES.marsa);
+  await expect(page.getByRole("textbox", { name: "Adresse de collecte" })).toHaveValue(
+    "12 rue des Orangers",
+  );
+  // W11 checks the délégation itself when it opens: no answer is handed over.
+  await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
+  const draft = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("fg.order.draft.v1") ?? "null"),
+  );
+  expect(draft.sender.address).toMatchObject({ zoneId: ZONES.marsa, confirmed: true });
+  expect(draft.recipient.address).toMatchObject({ zoneId: ZONES.outside, text: "", zone: null });
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`GH-164 public pages ${locale.code} ${viewport.width}: no overflow, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await fakeApi(page);
+      for (const [path, name] of [
+        ["", "home"],
+        ["/services", "services"],
+        ["/zones", "zones"],
+      ] as const) {
+        await page.goto(`/${locale.code}${path}`);
+        await expect(page.locator("h1")).toBeVisible();
+        if (path !== "/services") {
+          // The catalog is in the select: hydrated and read.
+          await expect(
+            page.locator(`option[value="${catalog().zones[0]?.id}"]`).first(),
+          ).toBeAttached();
+        }
+        if (path !== "/zones") await expect(main(page).getByText(/15[.,]000/)).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        expect(await noOverflow(page), `${name} overflow`).toBeLessThanOrEqual(0);
+        await shot(page, `GH-164-api-${name}-${locale.code}-${viewport.width}`);
+        expect(await axe(page), `${name} axe`).toEqual([]);
+      }
+    });
+  }
+}

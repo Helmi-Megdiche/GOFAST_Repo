@@ -33,6 +33,9 @@ export const DRAFT_KEY = "fg.order.draft.v1";
 // The storage key keeps its name so a stored v1 draft is found and migrated, never dropped.
 const VERSION = 2;
 
+/** The shortest address text that continues with a délégation (GH-158, the approved plan). */
+export const MIN_ADDRESS_TEXT = 3;
+
 export type AddressDraft = {
   text: string;
   /** True once the visitor picked a suggestion or placed the pin. Free text alone is not enough. */
@@ -485,15 +488,27 @@ export function clearDraft(key?: string, at: number = now()): void {
   removeKey(DRAFT_KEY);
 }
 
+/** A side of the home form: the typed street, and on the API the picked délégation (GH-164). */
+export type HomeSide = string | { text: string; zoneId?: string };
+
 /**
  * "Voir le prix" on the home page (decision 3): a typed address replaces the draft's address and
- * clears its confirmed state and zone result; an empty field keeps what the draft had.
+ * clears its confirmed state and zone result; an empty side keeps what the draft had. A picked
+ * délégation replaces it too, also with no street (the old one may be elsewhere). No zone answer is
+ * handed over: W11 and W12 check it when they open.
  */
-export function seedFromHome(departure: string, arrival: string, at: number = now()): OrderDraft {
-  const replace = (address: AddressDraft, text: string): AddressDraft =>
-    text.trim() === ""
-      ? address
-      : { ...emptyAddress(), text: text.trim(), landmark: address.landmark };
+export function seedFromHome(
+  departure: HomeSide,
+  arrival: HomeSide,
+  at: number = now(),
+): OrderDraft {
+  const replace = (address: AddressDraft, side: HomeSide): AddressDraft => {
+    const { text, zoneId } = typeof side === "string" ? { text: side, zoneId: undefined } : side;
+    const typed = text.trim();
+    if (typed === "" && !zoneId) return address;
+    const next = { ...emptyAddress(), text: typed, landmark: address.landmark };
+    return zoneId ? { ...next, zoneId, confirmed: typed.length >= MIN_ADDRESS_TEXT } : next;
+  };
   return updateDraft(
     (draft) => ({
       ...draft,
