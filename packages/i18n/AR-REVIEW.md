@@ -1267,6 +1267,7 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |
 | `profile.close.title` | إغلاق حسابك؟ | Fermer votre compte ? | [ ] |
+| `profile.close.unknown` | لا نعرف ما إذا كان حسابك قد أُغلق. سجّل الدخول للتحقق. | Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier. | [ ] |
 | `profile.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `profile.error.title` | تعذّر تحميل ملفك الشخصي. | Impossible de charger votre profil. | [ ] |
 | `profile.google.linked` | حساب Google مرتبط. | Un compte Google est lié. | [ ] |
@@ -1296,7 +1297,7 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saveFailed` | فشل الحفظ. أعد المحاولة. | L'enregistrement a échoué. Réessayez. | [ ] |
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
-| `profile.unavailable` | تسجيل الدخول عبر Google وإغلاق الحساب غير متاحين بعد. | Google et la fermeture du compte ne sont pas encore disponibles. | [ ] |
+| `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
 | `services.extras.retry` | محاولة جديدة | Nouvelle tentative | [ ] |

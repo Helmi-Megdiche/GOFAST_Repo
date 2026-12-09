@@ -1754,9 +1754,10 @@
         "seeOrders": "See my orders",
         "seeInvoices": "See my invoices",
         "dismiss": "Close"
-      }
+      },
+      "unknown": "We do not know whether your account was closed. Sign in to check."
     },
-    "unavailable": "Google sign-in and closing the account are not available yet."
+    "unavailable": "Google sign-in is not available yet."
   },
   "emailScreen": {
     "title": "E-mail address",

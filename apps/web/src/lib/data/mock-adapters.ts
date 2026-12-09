@@ -47,6 +47,7 @@ import {
   setNotifications,
   updateName,
 } from "./profile";
+import { closeAccount, closeBlocker } from "./close-account";
 import { getSession, setSession, signOut } from "./session";
 
 export function createMockOrders(): OrdersPort {
@@ -206,6 +207,8 @@ export function createMockProfile(): ProfilePort {
     setNotifications: (session, prefs) => setNotifications(session, prefs),
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
+    closeBlocker,
+    closeAccount,
   };
 }
 

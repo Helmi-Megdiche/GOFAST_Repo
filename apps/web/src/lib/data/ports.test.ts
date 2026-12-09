@@ -53,16 +53,17 @@ describe("profilePort and the account flag (20-d)", () => {
     for (const flag of [
       api.emailAvailable,
       api.googleAvailable,
-      api.closeAvailable,
       api.invoicesAvailable,
       api.claimsAvailable,
     ]) {
       expect(flag).toBe(false);
     }
-    // 20-e: the address book is on the API (8 routes under /v1/me).
+    // 20-e: the address book is on the API (8 routes under /v1/me). GH-160: DELETE /v1/me closes the account.
     expect(api.addressBookAvailable).toBe(true);
+    expect(api.closeAvailable).toBe(true);
     const mock = profilePort("");
     expect(mock.addressBookAvailable && mock.invoicesAvailable && mock.claimsAvailable).toBe(true);
+    expect(mock.closeAvailable).toBe(true);
   });
 });
 

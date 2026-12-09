@@ -1,9 +1,9 @@
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
-import { getSession } from "../data/session";
-import type { PortProfile, ProfilePort, ProfileWrite } from "../data/ports";
+import { clearSessionCopy, getSession, signOut, type Session } from "../data/session";
+import type { CloseOutcome, PortProfile, ProfilePort, ProfileWrite } from "../data/ports";
 import type { createApiClient } from "./client";
-import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
+import { AuthRequiredError, NetworkError, ServerError, asErrorBody, traceIdOf } from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
 type Me = components["schemas"]["Me"];
@@ -37,13 +37,44 @@ async function write(client: Client, body: MeChange): Promise<ProfileWrite> {
   return fail(response.status, error);
 }
 
+/** R105: only an individual customer closes an account here (the same test as the mock's closeBlocker). */
+const isIndividual = (session: Session) =>
+  session.kind === "customer" && session.role === null && session.userId === session.accountId;
+
+/**
+ * The server says the session is gone (401 on DELETE /v1/me). The person has just confirmed erasing
+ * their account, so the order draft is removed outright, not locked for its owner (GH-143): the
+ * account may be closed already, and nobody could ever unlock it. Never reported as "closed".
+ */
+function endedByServer(): CloseOutcome {
+  clearSessionCopy();
+  return { status: "signedOut" };
+}
+
+/**
+ * The DELETE was sent but its answer is lost or unreadable (cut, timeout, 5xx): the account may be
+ * closed. One GET /v1/me tells: 401 is the same as above; 200 means it still exists, so the original
+ * error is thrown and nothing is cleared; a second failure is "unknown", nothing cleared.
+ */
+async function afterUnknownAnswer(client: Client, original: Error): Promise<CloseOutcome> {
+  let status: number | null = null;
+  try {
+    status = (await client.GET("/v1/me")).response.status;
+  } catch {
+    // The check failed too (NetworkError): the answer stays unknown.
+  }
+  if (status === 401) return endedByServer();
+  if (status === 200) throw original;
+  return { status: "unknown" };
+}
+
 export function createApiProfile(client: Client): ProfilePort {
   return {
     kind: "api",
     // No API route yet, or no web adapter yet: hidden, with a notice (the `account` switch plan).
     emailAvailable: false,
     googleAvailable: false,
-    closeAvailable: false,
+    closeAvailable: true,
     addressBookAvailable: true,
     invoicesAvailable: false,
     claimsAvailable: false,
@@ -74,6 +105,45 @@ export function createApiProfile(client: Client): ProfilePort {
 
     // R902 / RV-17: the body is {locale} alone, so the name and the toggles are never rewritten.
     setLocale: (_session, locale) => write(client, { locale }),
+
+    // No route says whether an order is open or an amount is due: DELETE /v1/me decides (409 activeOrder).
+    closeBlocker: (session) => (isIndividual(session) ? null : "notAllowed"),
+
+    /**
+     * R105, DELETE /v1/me. `x-replay: state`: no Idempotency-Key, and a second call answers 401, so this
+     * is called once per confirmation and never retried. Only a 204 clears this device (the session as
+     * a sign-out does, and the order draft, locked or not: it holds the person's names and phones).
+     * Only the individual customer asks: any other session gets `forbidden` and no request leaves.
+     */
+    async closeAccount(session): Promise<CloseOutcome> {
+      if (!isIndividual(session)) return { status: "forbidden" };
+      let status: number;
+      let error: unknown;
+      try {
+        const answer = await client.DELETE("/v1/me");
+        status = answer.response.status;
+        error = answer.error;
+      } catch (lost) {
+        // The request may have reached the server and closed the account: ask before saying "failed".
+        if (lost instanceof NetworkError) return afterUnknownAnswer(client, lost);
+        throw lost;
+      }
+      if (status === 204) {
+        // signOut, not clearSessionCopy: no "storage" event in this tab, so the page guard does not
+        // send the person to sign-in before the dialog takes them home (the same end as the mock).
+        signOut();
+        return { status: "closed" };
+      }
+      if (status === 409) {
+        const fields = asErrorBody(error)?.error.fields ?? [];
+        if (fields.some((f) => f.name === "orders" && f.reason === "activeOrder")) {
+          return { status: "refused", reason: "activeOrder" };
+        }
+      }
+      if (status === 403) return { status: "forbidden" };
+      if (status === 401) return endedByServer();
+      return afterUnknownAnswer(client, new ServerError(traceIdOf(error)));
+    },
 
     async saveLocaleIfSignedIn(locale) {
       if (!getSession()) return;
