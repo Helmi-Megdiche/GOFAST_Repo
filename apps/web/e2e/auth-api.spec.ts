@@ -215,27 +215,27 @@ test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop a
   noUnexpected(api);
 });
 
-test("sign-in: ?next= keeps a path of this site and drops anything else", async ({
-  page,
-  baseURL,
-}) => {
-  const api = await fakeApi(page);
-  api.state.on["POST /v1/sessions"] = () => {
-    api.state.me = me();
-    return { status: 201, body: api.state.me };
-  };
-  for (const [next, expected] of [
-    ["https://evil.example/steal", /\/fr\/compte$/],
-    ["//evil.example", /\/fr\/compte$/],
-    ["/suivi?n=FG-7K4M-2QXP", /\/fr\/suivi\?n=FG-7K4M-2QXP$/],
-  ] as const) {
+// GH-171: one test per value. In one loop, the account page's own refresh after a
+// sign-in could still be running when the next goto started, and aborted it.
+for (const [next, expected] of [
+  ["https://evil.example/steal", /\/fr\/compte$/],
+  ["//evil.example", /\/fr\/compte$/],
+  ["/suivi?n=FG-7K4M-2QXP", /\/fr\/suivi\?n=FG-7K4M-2QXP$/],
+] as const) {
+  test(`sign-in: ?next= keeps a path of this site and drops anything else (${next})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const api = await fakeApi(page);
+    api.state.on["POST /v1/sessions"] = () => {
+      api.state.me = me();
+      return { status: 201, body: api.state.me };
+    };
     await signIn(page, `/fr/connexion?next=${encodeURIComponent(next)}`);
     await expect(page).toHaveURL(expected);
     expect(new URL(page.url()).host).toBe(new URL(baseURL ?? "").host);
-    api.state.me = null;
-    await page.evaluate(() => localStorage.clear());
-  }
-});
+  });
+}
 
 test("sign-in: a refusal shows one message, the same for any reason, and no session", async ({
   page,
