@@ -1,7 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { cancelFeeOf, cancelOption, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
-import type { Db, Tx } from "../db/index.ts";
+import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
@@ -56,7 +56,10 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   const code = e.cause?.code ?? e.code;
   if (code === "P0002") return new ApiError("NOT_FOUND");
   if (code === "42501") return new ApiError("ACCESS_DENIED");
-  if (code === "40001" || code === "40P01") return new ApiError("STATE_CONFLICT");
+  if (code === "40001") return new ApiError("STATE_CONFLICT");
+  // #139: a deadlock after its one retry (Db.withActor), or a lock not given in time: "busy, ask again"
+  if (code === "40P01" || code === "55P03")
+    return new ApiError("STATE_CONFLICT", [{ name: "request", reason: "busy" }]);
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
   if (code === "55000")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
@@ -87,6 +90,11 @@ export class OrdersRepo implements OrdersPort {
 
   private run<T>(actor: Actor | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return actor ? this.db.withActor(actor, fn) : this.db.withNoActor(fn);
+  }
+
+  /** #139: a write of `DEADLOCK_RETRY` (db/retry.ts): a deadlock re-runs `fn` once, on a fresh transaction. */
+  private runRetry<T>(op: DeadlockRetryOp, actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.withActor(actor, fn, op);
   }
 
   async findByScope(
@@ -140,7 +148,7 @@ export class OrdersRepo implements OrdersPort {
       actor.role === "merchant"
         ? { account: null, company: actor.accountId }
         : { account: actor.userId, company: null };
-    return this.run(actor, async (tx) => {
+    return this.runRetry("createOrder", actor, async (tx) => {
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).
@@ -489,7 +497,7 @@ export class OrdersRepo implements OrdersPort {
     now: () => Date,
   ): Promise<CancelResultOut> {
     return this.definer(() =>
-      this.run(actor, async (tx) => {
+      this.runRetry("cancelOrder", actor, async (tx) => {
         const decision = decide(await this.lock(tx, id, "cancel"));
         if (decision.kind === "replay") return { status: "canceled" as const, fee: decision.fee };
         await tx.execute(
@@ -507,7 +515,7 @@ export class OrdersRepo implements OrdersPort {
     now: () => Date,
   ): Promise<OrderOut> {
     return this.definer(() =>
-      this.run(actor, async (tx) => {
+      this.runRetry("confirmOrder", actor, async (tx) => {
         if (decide(await this.lock(tx, id, "confirm")) === "confirm") {
           await tx.execute(
             sql`select core.confirm_order(${id}::uuid, ${now().toISOString()}::timestamptz)`,

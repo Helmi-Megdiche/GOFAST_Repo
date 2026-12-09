@@ -332,6 +332,61 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
     expect(other.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
   });
 
+  // #139: a deadlock forced once in the order's transaction (a trigger raises 40P01 on the first insert only: a sequence
+  // is not rolled back with the transaction). The retry of Db.withActor re-runs the transaction, not the service: the
+  // proof was spent once, before it, so the order is created. A retry around the service would spend the proof again
+  // and answer 422 phone_check_id invalid (the twin).
+  it("#139: a deadlock in the order's transaction is retried once, the order is created once, and the proof is spent once", async () => {
+    ip = "10.20.1.9";
+    await q(`create sequence public.t139_once`);
+    await q(`create function public.t139_deadlock_once() returns trigger language plpgsql security definer as $$
+      begin
+        if nextval('public.t139_once') = 1 then raise exception 'forced deadlock' using errcode = '40P01'; end if;
+        return new;
+      end $$`);
+    await q(
+      `create trigger t139_deadlock before insert on core.orders for each row execute function public.t139_deadlock_once()`,
+    );
+    try {
+      const who = await customer(false);
+      const check = await proof(who.phone, "order");
+      const before = await orders();
+      const res = await place(who, orderBody(await newQuote(), who, { phone_check_id: check }));
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      expect(await orders()).toBe(before + 1);
+      expect(Number((await q(`select last_value from public.t139_once`)).rows[0].last_value)).toBe(
+        2,
+      );
+    } finally {
+      await q(`drop trigger t139_deadlock on core.orders`);
+      await q(`drop function public.t139_deadlock_once()`);
+      await q(`drop sequence public.t139_once`);
+    }
+  });
+
+  it("#139: a lock not given in time (55P03) answers 409 busy and writes nothing", async () => {
+    ip = "10.20.1.10";
+    await q(`create function public.t139_busy() returns trigger language plpgsql security definer as $$
+      begin raise exception 'forced lock timeout' using errcode = '55P03'; end $$`);
+    await q(
+      `create trigger t139_busy before insert on core.orders for each row execute function public.t139_busy()`,
+    );
+    try {
+      const who = await customer();
+      const before = await orders();
+      const res = await place(who, orderBody(await newQuote(), who));
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toMatchObject({
+        code: "STATE_CONFLICT",
+        fields: [{ name: "request", reason: "busy" }],
+      });
+      expect(await orders()).toBe(before);
+    } finally {
+      await q(`drop trigger t139_busy on core.orders`);
+      await q(`drop function public.t139_busy()`);
+    }
+  });
+
   it("R203: a tracking number already used is drawn again, in a savepoint, and the order is still created once", async () => {
     ip = "10.20.1.6";
     const who = await customer();
