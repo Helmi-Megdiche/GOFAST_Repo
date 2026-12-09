@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
+# Tests sms-code.sh (GH-183) with a stub docker: the shapes it lets into SQL, the production refusals, the output.
+# Twin: the same script without its phone check must fail the injection test, or that test proves nothing.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+fail=0
+ok()  { printf 'OK    %s\n' "$1"; }
+bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/compose/smoke"
+cp sms-code.sh "$tmp/compose/smoke/"
+printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\n' > "$tmp/compose/dev.env"
+printf 'APP_ENV=production\n' > "$tmp/compose/prod.env"
+# stub docker: `exec ... printenv APP_ENV` answers $STUB_ENV; `run ... psql` logs its SQL and answers $STUB_CODE
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  *printenv*) printf '%s\n' "${STUB_ENV:-development}" ;;
+  *psql*) printf '%s\n' "${@: -1}" >> "$STUB_LOG"; printf '%s\n' "${STUB_CODE:-}" ;;
+esac
+STUB
+chmod +x "$tmp/bin/docker"
+export PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/sql.log"
+run() { (cd "$tmp/compose" && bash smoke/sms-code.sh "$@" 2>/dev/null); }
+
+check() { # label script
+  local l=$1 s=$2 out rc
+  cp "$s" "$tmp/compose/smoke/sms-code.sh"; : > "$STUB_LOG"
+  out=$(STUB_CODE=123456 run +21621000090 signUp dev.env); rc=$?
+  [ $rc = 0 ] && [ "$out" = 123456 ] && ok "$l: prints the code" || bad "$l: no code printed ($rc)"
+  grep -q "payload->>'purpose'='signUp'" "$STUB_LOG" && ok "$l: filters on the purpose" || bad "$l: purpose not in the query"
+  STUB_CODE='' run +21621000090 "" dev.env >/dev/null; [ $? = 1 ] && ok "$l: exit 1 when no code waits" || bad "$l: no-code exit"
+  : > "$STUB_LOG"; run "+21621000090' or ''='" "" dev.env >/dev/null; rc=$?
+  [ $rc = 2 ] && [ ! -s "$STUB_LOG" ] && ok "$l: a phone with SQL in it never reaches psql" || bad "$l: injected phone reached psql"
+  run +21621000090 "x' or 1=1--" dev.env >/dev/null; [ $? = 2 ] && ok "$l: a purpose with SQL in it is refused" || bad "$l: injected purpose"
+  run +21621000090 "" prod.env >/dev/null; [ $? = 3 ] && ok "$l: refused with APP_ENV=production in the env file" || bad "$l: ran with a production env file"
+  STUB_ENV=production run +21621000090 "" dev.env >/dev/null; [ $? = 3 ] && ok "$l: refused when the running api is production" || bad "$l: ran against a production api"
+}
+
+check sms-code.sh sms-code.sh
+sed '/phone must be +216/d' sms-code.sh > "$tmp/twin.sh"
+out=$(check twin "$tmp/twin.sh")
+printf '%s\n' "$out" | grep -q 'FAIL  twin: injected phone' && ok "twin: without the phone check the injection test fails" || bad "twin: the injection test passed without the check"
+exit $fail
