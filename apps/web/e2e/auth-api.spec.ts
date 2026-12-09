@@ -187,6 +187,34 @@ test("sign-in: sends the identifier and password, keeps only a display copy, ope
   noUnexpected(api);
 });
 
+test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop and in the 360 px menu", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.on["POST /v1/sessions"] = () => {
+    api.state.me = me();
+    return { status: 201, body: api.state.me };
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/compte$/);
+  const header = page.locator("header").first();
+  const account = header.getByRole("link", { name: "Mon compte" });
+  await expect(account).toBeVisible();
+  await expect(account).toHaveAttribute("href", "/fr/compte");
+  await expect(header.getByRole("link", { name: "Connexion" })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  const menu = page.locator("#mobile-menu");
+  await expect(menu.getByRole("link", { name: "Mon compte" })).toHaveAttribute(
+    "href",
+    "/fr/compte",
+  );
+  await expect(menu.getByRole("link", { name: "Connexion" })).toHaveCount(0);
+  noUnexpected(api);
+});
+
 test("sign-in: ?next= keeps a path of this site and drops anything else", async ({
   page,
   baseURL,
@@ -238,6 +266,17 @@ test("sign-in: 429 shows one countdown from Retry-After", async ({ page }) => {
   expect(seconds).toBeGreaterThan(0);
   expect(seconds).toBeLessThanOrEqual(30);
   await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+});
+
+test("sign-in (N3): a 429 of 896 s says 15 min, not seconds", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.on["POST /v1/sessions"] = () => ({
+    status: 429,
+    headers: { "retry-after": "896" },
+    body: { error: { code: "RATE_LIMITED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+  });
+  await signIn(page);
+  await expect(page.getByText("Trop de tentatives. Réessayez dans 15 min.")).toBeVisible();
 });
 
 test("sign-in: a cut connection says the service is unavailable, not a wrong password", async ({

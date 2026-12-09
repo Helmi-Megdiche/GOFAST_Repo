@@ -166,7 +166,8 @@
     "home": "Home",
     "loading": "Loading…",
     "from": "From",
-    "notAvailableYet": "This section is not available yet."
+    "notAvailableYet": "This section is not available yet.",
+    "pricesUnavailable": "Prices cannot be shown right now."
   },
   "languageSwitcher": {
     "label": "Language"
@@ -369,7 +370,8 @@
     "signIn": "Sign in",
     "order": "Order",
     "openMenu": "Open the menu",
-    "closeMenu": "Close the menu"
+    "closeMenu": "Close the menu",
+    "account": "My account"
   },
   "footer": {
     "tagline": "Express delivery of documents and parcels.",
@@ -1121,7 +1123,8 @@
       "retry": "Try again",
       "wait": "Too many attempts. Try again in {seconds} s.",
       "unavailable": "The service is not answering right now. Your details are kept: try again in a moment.",
-      "maybeChanged": "Your password may already be changed. Try signing in with the new one."
+      "maybeChanged": "Your password may already be changed. Try signing in with the new one.",
+      "waitMinutes": "Too many attempts. Try again in {minutes} min."
     },
     "signUp": {
       "title": "Create an account",
@@ -1277,7 +1280,7 @@
       "title": "My order",
       "back": "My orders",
       "slip": "Order slip",
-      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}",
+      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Estimated arrival",
       "history": "Order history",
       "lossReported": "A parcel of this order was reported lost.",
@@ -1685,9 +1688,10 @@
     "removeDialog": {
       "addressTitle": "Remove this address?",
       "recipientTitle": "Remove this recipient?",
-      "text": "It will be removed from your address book. Your orders do not change.",
       "confirm": "Yes, remove",
-      "keep": "No, keep it"
+      "keep": "No, keep it",
+      "addressText": "It will be removed from your address book. Your orders do not change.",
+      "recipientText": "It will be removed from your address book. Your orders do not change."
     }
   },
   "profile": {
@@ -1750,9 +1754,10 @@
         "seeOrders": "See my orders",
         "seeInvoices": "See my invoices",
         "dismiss": "Close"
-      }
+      },
+      "unknown": "We do not know whether your account was closed. Sign in to check."
     },
-    "unavailable": "Google sign-in and closing the account are not available yet."
+    "unavailable": "Google sign-in is not available yet."
   },
   "emailScreen": {
     "title": "E-mail address",

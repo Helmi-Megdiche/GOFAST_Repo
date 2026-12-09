@@ -378,12 +378,72 @@ test("GH-151: the confirmation page shows the API's fee, then the stored amount"
   await expect(page.getByRole("main")).toContainText("8,000");
 });
 
+test("S5 N1 (GH-159): C03 says fragile, and a canceled order does not read 0 parcel", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = order({ fragile: true });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await expect(page.getByText("1 colis, fragile")).toBeVisible();
+
+  const canceled = await fakeApi(page);
+  canceled.state.order = order({
+    status: "canceled",
+    cancel: { at: "2026-11-10T09:00:00Z", fee: "none", fee_millimes: null },
+    cancel_option: { option: "none", fee_millimes: null },
+    parcels: [{ ...order().parcels[0]!, status: "canceled" }],
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await expect(page.getByText(/\b1 colis\b/).first()).toBeVisible();
+  await expect(page.getByText(/\b0 colis\b/)).toHaveCount(0);
+});
+
 test("S2: a 401 on the list sends the client to sign-in, with the page to come back to", async ({
   page,
 }) => {
   await fakeApi(page, { "GET /v1/orders": () => ({ status: 401, body: err("AUTH_REQUIRED") }) });
   await page.goto("/fr/compte/commandes");
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Fcommandes/);
+});
+
+test("S2 (GH-159): the guard leaves first, then the cancel answers 401: one next, the order page", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  // The cancel answer is held: the account guard sends the page to sign-in before it arrives.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked: () => void = () => {};
+  const cancelAsked = new Promise<void>((resolve) => (asked = resolve));
+  await page.route(`**/v1/orders/${ID}/cancel`, async (route) => {
+    asked();
+    await held;
+    await route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify(err("AUTH_REQUIRED")),
+    });
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await page.getByRole("button", { name: "Annuler la commande" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
+  await cancelAsked;
+  // The session goes away: the guard redirects (client side, so the cancel call is still pending).
+  await page.evaluate(() => {
+    localStorage.removeItem("fg.mock.session");
+    window.dispatchEvent(new StorageEvent("storage", { key: "fg.mock.session" }));
+  });
+  await page.waitForURL(/\/fr\/connexion\?next=/);
+  // The held answer is now a 401: wait for it to reach the page (and the page to go quiet), then
+  // read the URL. No fixed delay.
+  const answered = page.waitForResponse((r) => r.url().includes(`/v1/orders/${ID}/cancel`));
+  release();
+  await answered;
+  await page.waitForLoadState("networkidle");
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/fr/connexion");
+  expect(url.searchParams.get("next")).toBe(`/compte/commandes/${CODE}`);
+  expect(url.search.match(/next=/g)).toHaveLength(1);
 });
 
 test("GH-141: a 401 on a filtered list keeps the filters in the page to come back to", async ({

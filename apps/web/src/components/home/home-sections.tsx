@@ -1,5 +1,15 @@
 import { useTranslations } from "next-intl";
-import { Button, Card, Container, Icon, KeyValue, Ltr, Section, type IconName } from "@fastgo/ui";
+import {
+  Alert,
+  Button,
+  Card,
+  Container,
+  Icon,
+  KeyValue,
+  Ltr,
+  Section,
+  type IconName,
+} from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
 import { PriceValue } from "@/components/placeholder-values";
 import { Link } from "@/i18n/navigation";
@@ -35,11 +45,21 @@ export function PromiseStrip() {
   );
 }
 
-/** Express, Standard, Programmée with the starting price (placeholder until GOFAST sets it). */
-export function OffersSection({ offers }: { offers: ServiceCatalog["offers"] }) {
+/**
+ * Express, Standard, Programmée with the starting price (placeholder until GOFAST sets it).
+ * `listed: false` (api): the offer cannot be ordered. "loading" shows no price at all.
+ */
+export function OffersSection({
+  offers,
+  state = "ready",
+}: {
+  offers: (ServiceCatalog["offers"][number] & { listed?: boolean })[];
+  state?: "ready" | "loading" | "unavailable";
+}) {
   const t = useTranslations("home.offers");
   const o = useTranslations("offers");
   const c = useTranslations("common");
+  const s = useTranslations("order.service");
 
   return (
     <Section>
@@ -50,6 +70,7 @@ export function OffersSection({ offers }: { offers: ServiceCatalog["offers"] }) 
             {t("compare")}
           </Button>
         </div>
+        {state === "unavailable" ? <Alert tone="warning">{c("pricesUnavailable")}</Alert> : null}
         <ul className="grid border-t-2 border-navy sm:grid-cols-3">
           {offers.map((offer) => (
             <li
@@ -62,7 +83,15 @@ export function OffersSection({ offers }: { offers: ServiceCatalog["offers"] }) 
               <p className="text-base font-semibold">{o(`${offer.code}.name`)}</p>
               <p className="text-base text-muted">{o(`${offer.code}.tagline`)}</p>
               <p className="mt-3 text-sm font-medium">
-                {c("from")} <PriceValue millimes={offer.fromPriceMillimes} />
+                {state === "loading" ? (
+                  c("loading")
+                ) : offer.listed === false ? (
+                  s("notAvailable")
+                ) : (
+                  <>
+                    {c("from")} <PriceValue millimes={offer.fromPriceMillimes} />
+                  </>
+                )}
               </p>
             </li>
           ))}

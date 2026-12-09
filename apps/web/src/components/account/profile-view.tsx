@@ -107,8 +107,9 @@ function Sections({
         ) : null}
         <LanguageCard port={port} session={session} onSaved={saved} onFailed={failed} />
         {port.closeAvailable ? <AccountCard session={session} /> : null}
-        {!port.googleAvailable || !port.closeAvailable ? (
+        {!port.googleAvailable ? (
           // Hide and say so (20-d): no mock card is shown as a fact while the API has no route.
+          // Since GH-160 only Google is missing: the close card is on the api.
           <p className="text-sm text-muted">{t("unavailable")}</p>
         ) : null}
       </div>

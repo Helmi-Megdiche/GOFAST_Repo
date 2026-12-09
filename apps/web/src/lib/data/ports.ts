@@ -85,7 +85,14 @@ export interface OrdersPort {
 
 /** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */
 export type Catalog = {
-  offers: { code: ServiceCode; fromMillimes: number | null; packagingMillimes: number | null }[];
+  offers: {
+    code: ServiceCode;
+    fromMillimes: number | null;
+    packagingMillimes: number | null;
+    cutoffTime: string | null;
+  }[];
+  parcelTypes: { code: ParcelTypeCode; limit: string | null }[];
+  declaredValueFeeMillimes: number | null;
   fragileFeeMillimes: number | null;
   retryFeeMillimes: number | null;
   returnFeeMillimes: number | null;
@@ -114,7 +121,8 @@ export type QuoteAnswer =
   /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
   | { status: "unavailable" };
 
-export type ZoneAnswer = ZoneResult | { status: "unavailable" };
+/** "limited": 429, the visitor must wait. "unavailable": any other answer with no meaning here. */
+export type ZoneAnswer = ZoneResult | { status: "limited" } | { status: "unavailable" };
 
 export interface PricingPort {
   readonly kind: "mock" | "api";
@@ -251,6 +259,23 @@ export interface AddressBookPort {
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
 export type PortProfile = Profile & { phoneVerified: boolean };
+/** Why the closing is refused (R105). The api knows only `activeOrder`: no route answers an amount due. */
+export type CloseBlocker = "activeOrder" | "amountDue";
+/**
+ * What closing the account came to. `closed`: the account is erased and the session ended here.
+ * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):
+ * this session may not close an account. `signedOut` (api 401): the session was already gone, so
+ * nothing says it was closed now, and the order draft goes with the copy. A network cut or a server
+ * error throws and clears nothing, once GET /v1/me has shown the account still exists. `unknown`
+ * (api): the DELETE got no readable answer and the check failed too; nothing is cleared.
+ */
+export type CloseOutcome =
+  | { status: "closed" }
+  | { status: "refused"; reason: CloseBlocker }
+  | { status: "notAllowed" }
+  | { status: "forbidden" }
+  | { status: "signedOut" }
+  | { status: "unknown" };
 export type ProfileWrite = { status: "ok" } | { status: "notFound" } | { status: "forbidden" };
 
 export interface ProfilePort {
@@ -274,4 +299,8 @@ export interface ProfilePort {
   setLocale(session: Session, locale: Locale): Promise<ProfileWrite>;
   /** The header switcher: silent, never throws. */
   saveLocaleIfSignedIn(locale: Locale): Promise<void>;
+  /** Read when the close dialog opens. The mock reads its tables; the api has none and answers null: the server decides at confirm. */
+  closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
+  /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
+  closeAccount(session: Session): Promise<CloseOutcome>;
 }

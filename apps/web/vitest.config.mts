@@ -3,5 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
-  test: { include: ["src/**/*.test.ts"] },
+  // Component render tests (.test.tsx): the app tsconfig keeps JSX for Next, so ask for the automatic runtime here.
+  oxc: { jsx: { runtime: "automatic" } },
+  test: { include: ["src/**/*.test.ts", "src/**/*.test.tsx"] },
 });

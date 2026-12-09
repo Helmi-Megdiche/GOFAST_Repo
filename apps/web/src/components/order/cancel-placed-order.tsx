@@ -8,7 +8,8 @@ import { Link } from "@/i18n/navigation";
 import type { CancelOffer, CancelRecord, CancellableOffer } from "@/lib/data/cancel-option";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { cancelFeeOf } from "@/lib/data/cancel";
-import { ordersPort } from "@/lib/data";
+import { ordersPort, profilePort } from "@/lib/data";
+import { featureAvailable } from "@/components/account/feature-available";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
 import { NetworkError } from "@/lib/data/orders";
 import { getSession } from "@/lib/data/session";
@@ -48,7 +49,8 @@ export function CancelPlacedOrder({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
-  const claim = (
+  // N9: the claims page says "not available" while the feature is off, so no link to it.
+  const claim = !featureAvailable(profilePort(), "claims") ? null : (
     <Link
       href={{ pathname: "/compte/reclamations/nouvelle", query: { commande: code } }}
       className="font-semibold text-orange-dark underline"
@@ -178,7 +180,8 @@ export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
     <Alert tone="info">
       <span className="flex flex-col gap-1">
         <b>{t("canceled.title")}</b>
-        {line()}
+        {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
+        <span>{line()}</span>
       </span>
     </Alert>
   );

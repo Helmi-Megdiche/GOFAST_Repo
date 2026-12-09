@@ -15,7 +15,10 @@ function toCatalog(data: ApiCatalog): Catalog {
       code: offer.code,
       fromMillimes: offer.from_price_millimes,
       packagingMillimes: offer.packaging_price_millimes,
+      cutoffTime: offer.cutoff_time,
     })),
+    parcelTypes: data.parcel_types.map((type) => ({ code: type.code, limit: type.limit })),
+    declaredValueFeeMillimes: fee("declaredValue"),
     fragileFeeMillimes: fee("fragile"),
     retryFeeMillimes: fee("retry"),
     returnFeeMillimes: fee("return"),
@@ -146,7 +149,8 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
           : null;
       if (!body) return { status: "unknown" };
       try {
-        const { data } = await client.POST("/v1/zone-checks", { body });
+        const { data, response } = await client.POST("/v1/zone-checks", { body });
+        if (response.status === 429) return { status: "limited" };
         if (data?.status === "out_of_zone") return { status: "out-of-zone" };
         if (data?.status === "in_zone" && data.zone_id)
           return { status: "in-zone", services: data.services, zone: data.zone_id };

@@ -46,3 +46,25 @@ export function formatDate(
   // French writes the time "14 h 20" (mockup). en and ar keep "14:20".
   return locale === "fr" ? text.replace(/(\d{2}):(\d{2})/, `$1${NBSP}h${NBSP}$2`) : text;
 }
+
+/** A piece of a formatted date, and whether it is read left-to-right whatever the language. */
+export type DatePart = { text: string; ltr: boolean };
+
+/**
+ * The formatted date as pieces for display (S3). A time ("14:20") is always left-to-right. In
+ * Arabic the rest (day, month name, year, the word between date and time) is not: it reads in
+ * Arabic order, so the day comes before the month and the date before the time. fr and en are
+ * left-to-right text, so they stay one piece.
+ */
+export function formatDateParts(
+  value: Date | string | number,
+  locale: Locale,
+  style: DateStyle = "date",
+): DatePart[] {
+  const text = formatDate(value, locale, style);
+  if (locale !== "ar") return [{ text, ltr: true }];
+  return text
+    .split(/(\d{2}:\d{2})/)
+    .filter((piece) => piece !== "")
+    .map((piece) => ({ text: piece, ltr: /^\d{2}:\d{2}$/.test(piece) }));
+}

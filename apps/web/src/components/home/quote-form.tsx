@@ -3,10 +3,16 @@
 import { useTranslations } from "next-intl";
 import { Button, Field, Input } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
+import { usesApi } from "@/lib/api/domains";
 import { seedFromHome } from "@/lib/order/draft";
+import { ApiQuoteForm } from "./api-quote-form";
 
 /** Departure and arrival, then "Voir le prix": both go into the order draft, then /commander. */
 export function QuoteForm() {
+  return usesApi("pricing") ? <ApiQuoteForm /> : <TextQuoteForm />;
+}
+
+function TextQuoteForm() {
   const t = useTranslations("home.hero");
   const router = useRouter();
 

@@ -120,6 +120,20 @@ const detail = (page: Page) => main(page).getByRole("complementary", { name: "D�
 const quotes = (api: Api) => api.calls("POST /v1/quotes");
 const orders = (api: Api) => api.calls("POST /v1/orders");
 
+test("GH-164 R201 W11: a 429 on the zone check shows the limit text, and a retry checks", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.plan("POST /v1/zone-checks", refused(429, "TOO_MANY_ATTEMPTS"));
+  await start(page);
+  await typeAddress(page, "Adresse de collecte", "Avenue Habib Bourguiba");
+  await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
+  await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
+});
+
 async function toService(page: Page) {
   await start(page);
   await fillSender(page);

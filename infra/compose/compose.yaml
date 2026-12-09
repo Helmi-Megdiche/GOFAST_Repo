@@ -240,6 +240,10 @@ services:
       args:
         NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:13000}
         NEXT_PUBLIC_API_DOMAINS: ${API_DOMAINS:-}
+    environment:
+      # The api seen from this container (not through Caddy): the server renders the public prices
+      # from it (GH-164). A runtime value, the same on the laptop and on staging.
+      API_ORIGIN: http://api:4000
     ports:
       - "127.0.0.1:${WEB_PORT:-13000}:3000"
     healthcheck:

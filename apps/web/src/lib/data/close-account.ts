@@ -8,12 +8,13 @@ import { mockDelay } from "./delay";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, CLOSED_ACCOUNT_NAME, OUTBOX, type AccountOrder } from "./order-model";
 import type { OutboxMessage } from "./outbox";
+import type { CloseBlocker } from "./ports";
 import { signOut, type Session } from "./session";
 import { FINAL_ORDER_STATES } from "./states";
 
 export { CLOSED_ACCOUNT_NAME };
 
-export type CloseBlocker = "activeOrder" | "amountDue";
+export type { CloseBlocker };
 
 /**
  * Why this session cannot close its account right now, or null. Also "notAllowed": only an

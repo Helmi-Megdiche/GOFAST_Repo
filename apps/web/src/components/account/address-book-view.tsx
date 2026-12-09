@@ -302,7 +302,11 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
           </>
         }
       >
-        <p>{t("removeDialog.text")}</p>
+        <p>
+          {removing?.kind === "recipient"
+            ? t("removeDialog.recipientText")
+            : t("removeDialog.addressText")}
+        </p>
       </Dialog>
     </div>
   );
