@@ -65,8 +65,8 @@ async function newOrder(company = ids.companyA, status = "assigned"): Promise<st
   );
   const address = company === ids.companyA ? ids.addressA : ids.addressB;
   await q(
-    `insert into core.orders (id, tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
-     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, $7)`,
+    `insert into core.orders (id, tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, $7, '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z')`,
     [
       id,
       `FG-R${String(seq).padStart(3, "0")}-0000`,
