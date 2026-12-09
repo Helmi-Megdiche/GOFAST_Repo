@@ -1,3 +1,4 @@
+import { usesApi } from "../api/domains";
 import type { SavedRecipient } from "../data/address-book";
 import { checkZone } from "../data/zones";
 import { type ZoneResult } from "@fastgo/domain";
@@ -9,6 +10,8 @@ import { updateDraft, type AddressDraft } from "./draft";
  * confirmed: the person chose it themselves.
  */
 export async function addressDraftFromSaved(text: string, landmark: string): Promise<AddressDraft> {
+  // Api (GH-158): the book stores no délégation, so it is picked by hand, never guessed.
+  if (usesApi("pricing")) return { text, landmark, confirmed: false, pin: null, zone: null };
   return { ...confirmedText(text, await checkZone(text)), landmark };
 }
 

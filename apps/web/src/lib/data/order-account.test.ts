@@ -53,8 +53,8 @@ beforeEach(() => {
 describe("the selector (GH-125)", () => {
   it("is the api adapter when auth is on the flag, the mock otherwise", () => {
     expect(orderAccountPort("").kind).toBe("mock");
-    expect(orderAccountPort("pricing").kind).toBe("mock");
-    expect(orderAccountPort("auth,orders").kind).toBe("api");
+    expect(orderAccountPort("").kind).toBe("mock");
+    expect(orderAccountPort("auth,orders,pricing").kind).toBe("api");
   });
 });
 

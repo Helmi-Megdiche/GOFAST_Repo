@@ -166,7 +166,8 @@
     "home": "Accueil",
     "loading": "Chargement…",
     "from": "À partir de",
-    "notAvailableYet": "Cette section n’est pas encore disponible."
+    "notAvailableYet": "Cette section n’est pas encore disponible.",
+    "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment."
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -369,7 +370,8 @@
     "signIn": "Connexion",
     "order": "Commander",
     "openMenu": "Ouvrir le menu",
-    "closeMenu": "Fermer le menu"
+    "closeMenu": "Fermer le menu",
+    "account": "Mon compte"
   },
   "footer": {
     "tagline": "Livraison express de plis et de colis.",
@@ -494,7 +496,7 @@
       "text": "Saisissez le numéro reçu par SMS ou par e-mail."
     },
     "arrival": "Arrivée estimée",
-    "route": "De {from} vers {to}",
+    "route": "Départ : {from}, arrivée : {to}",
     "historyLabel": "Historique du colis",
     "notFound": {
       "title": "Numéro introuvable",
@@ -842,7 +844,19 @@
       "inZone": "Adresse desservie.",
       "outOfZone": "Cette adresse n'est pas encore desservie.",
       "unknown": "Adresse non reconnue. Choisissez une suggestion ou placez un repère.",
-      "pinPosition": "Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer."
+      "pinPosition": "Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer.",
+      "delegation": "Délégation",
+      "delegationPlaceholder": "Choisir une délégation",
+      "delegationHint": "Écrivez la rue et le numéro, puis choisissez la délégation.",
+      "delegationMissing": "Choisissez la délégation de cette adresse.",
+      "delegationsFailed": "La liste des délégations ne peut pas être chargée.",
+      "checkFailed": "L'adresse ne peut pas être vérifiée pour le moment.",
+      "governorates": {
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "La Manouba",
+        "tunis": "Tunis"
+      }
     },
     "sender": {
       "title": "D'où part le colis ?",
@@ -919,7 +933,12 @@
       "submit": "Vérifier ma commande",
       "pricing": "Calcul du prix…",
       "unavailable": "Pas encore disponible pour ces adresses.",
-      "unavailablePackaging": "Pas encore de prix avec l'emballage GOFAST."
+      "unavailablePackaging": "Pas encore de prix avec l'emballage GOFAST.",
+      "notAvailable": "Pas encore disponible.",
+      "quoteFailed": "Le prix ne peut pas être calculé pour le moment.",
+      "retry": "Réessayer",
+      "parcelsRefused": "Ces colis dépassent la limite (nombre ou poids).",
+      "changeParcels": "Modifier les colis"
     },
     "price": {
       "title": "Votre prix",
@@ -941,7 +960,8 @@
         "discount": "Remise",
         "vat": "TVA",
         "stamp": "Timbre fiscal",
-        "packaging": "Emballage GOFAST"
+        "packaging": "Emballage GOFAST",
+        "noSurcharge": "Majoration"
       },
       "surchargeNames": {
         "rain": "pluie"
@@ -954,7 +974,12 @@
         "text": "La garantie de 15 minutes est passée. Nouveau prix : <next></next>. Avant : <previous></previous>.",
         "accept": "Accepter le nouveau prix",
         "accepted": "Nouveau prix accepté."
-      }
+      },
+      "totalPlain": "Total",
+      "totalHt": "Total HT",
+      "guaranteePlain": "Prix garanti 15 minutes.",
+      "provisionalNoteApi": "Le prix exact s'affiche à l'étape Service.",
+      "changed": "Le prix a changé : <previous></previous> → <next></next>."
     },
     "review": {
       "title": "Vérifiez et validez",
@@ -995,7 +1020,8 @@
         "title": "La connexion a été coupée.",
         "text": "Nous ne savons pas si la commande est arrivée. Réessayez : elle ne sera pas créée deux fois.",
         "retry": "Réessayer",
-        "editBlocked": "Les modifications sont bloquées tant que cette commande n'a pas de réponse."
+        "editBlocked": "Les modifications sont bloquées tant que cette commande n'a pas de réponse.",
+        "serverTitle": "Le service n'a pas répondu."
       },
       "errors": {
         "idempotencyConflict": "Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page.",
@@ -1011,7 +1037,9 @@
         "serviceUnavailable": "Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre.",
         "returnBalanceDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces.",
         "freightPayerNotAccepted": "Acceptez les conditions du paiement à la livraison pour valider.",
-        "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander."
+        "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander.",
+        "orderInvalid": "Certaines informations ne sont pas acceptées. Vérifiez la commande.",
+        "accountNotAllowed": "Ce compte ne peut pas passer de commande."
       },
       "serviceLines": {
         "express": "{service}, en moins de 1 h",
@@ -1095,7 +1123,8 @@
       "retry": "Réessayer",
       "wait": "Trop de tentatives. Réessayez dans {seconds} s.",
       "unavailable": "Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant.",
-      "maybeChanged": "Votre mot de passe a peut-être déjà été changé. Essayez de vous connecter avec le nouveau."
+      "maybeChanged": "Votre mot de passe a peut-être déjà été changé. Essayez de vous connecter avec le nouveau.",
+      "waitMinutes": "Trop de tentatives. Réessayez dans {minutes} min."
     },
     "signUp": {
       "title": "Créer un compte",
@@ -1251,13 +1280,13 @@
       "title": "Ma commande",
       "back": "Mes commandes",
       "slip": "Bon de commande",
-      "summary": "{service}, {count, plural, one {# colis} other {# colis}}",
+      "summary": "{service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Arrivée estimée",
       "history": "Historique de la commande",
       "lossReported": "Un colis de cette commande a été déclaré perdu.",
       "route": "Trajet",
-      "from": "De {name}, {address}",
-      "to": "À {name}, {address}",
+      "from": "Expéditeur : {name}, {address}",
+      "to": "Destinataire : {name}, {address}",
       "price": "Prix et règlement",
       "priceLines": {
         "base": "Service et zone",
@@ -1297,8 +1326,8 @@
         "retry": "Réessayer"
       },
       "loading": "Chargement de la commande…",
-      "fromNoAddress": "De {name}",
-      "toNoAddress": "À {name}"
+      "fromNoAddress": "Expéditeur : {name}",
+      "toNoAddress": "Destinataire : {name}"
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -1319,8 +1348,7 @@
         "none": "Annulation sans frais.",
         "applies": "Frais d'annulation : <fee></fee>.",
         "backOfficeDecides": "Des frais peuvent s'appliquer : GOFAST vous le confirmera."
-      },
-      "freeUnlessArrived": "L'annulation est gratuite tant que le livreur n'est pas arrivé. S'il est déjà là, des frais de <fee></fee> s'appliquent selon les CGV."
+      }
     }
   },
   "parcels": {
@@ -1660,9 +1688,10 @@
     "removeDialog": {
       "addressTitle": "Supprimer cette adresse ?",
       "recipientTitle": "Supprimer ce destinataire ?",
-      "text": "Il sera retiré de votre carnet. Vos commandes ne changent pas.",
       "confirm": "Oui, supprimer",
-      "keep": "Non, garder"
+      "keep": "Non, garder",
+      "addressText": "Elle sera retirée de votre carnet. Vos commandes ne changent pas.",
+      "recipientText": "Il sera retiré de votre carnet. Vos commandes ne changent pas."
     }
   },
   "profile": {
@@ -1725,9 +1754,10 @@
         "seeOrders": "Voir mes commandes",
         "seeInvoices": "Voir mes factures",
         "dismiss": "Fermer"
-      }
+      },
+      "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },
-    "unavailable": "Google et la fermeture du compte ne sont pas encore disponibles."
+    "unavailable": "La connexion avec Google n'est pas encore disponible."
   },
   "emailScreen": {
     "title": "Adresse e-mail",

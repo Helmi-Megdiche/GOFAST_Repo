@@ -1,5 +1,6 @@
 "use client";
 
+import { waitText } from "@/lib/auth/wait";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
@@ -147,9 +148,7 @@ export function CodeVerification({
       </div>
       <div id={noticeId} aria-live="polite" className="w-full">
         {waitUntil != null && waitUntil > current ? (
-          <Alert tone="error">
-            {tNotice("wait", { seconds: Math.ceil((waitUntil - current) / 1000) })}
-          </Alert>
+          <Alert tone="error">{waitText(waitUntil - current, tNotice)}</Alert>
         ) : notice ? (
           <Alert tone={notice.tone}>{notice.text}</Alert>
         ) : null}

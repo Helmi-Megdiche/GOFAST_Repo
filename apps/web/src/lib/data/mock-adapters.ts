@@ -1,4 +1,6 @@
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
+import { getQuote } from "./pricing";
+import { checkPoint, checkZone } from "./zones";
 import {
   claimOrderPhone,
   createAccount,
@@ -11,7 +13,7 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
-import { cancelOption } from "./cancel-option";
+import { cancelOption, mockCancelOffer, mockCancelRecord } from "./cancel-option";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
 import { activePickupMission } from "./states";
@@ -34,6 +36,7 @@ import type {
   OrderAccountPort,
   OrdersPort,
   PricingPort,
+  QuoteAnswer,
   ProfilePort,
   HomePort,
 } from "./ports";
@@ -44,6 +47,7 @@ import {
   setNotifications,
   updateName,
 } from "./profile";
+import { closeAccount, closeBlocker } from "./close-account";
 import { getSession, setSession, signOut } from "./session";
 
 export function createMockOrders(): OrdersPort {
@@ -65,8 +69,8 @@ export function createMockOrders(): OrdersPort {
         ...confirmation,
         slipHref: slip?.href ?? null,
         status: row?.status ?? "received",
-        cancelOption: own ? cancelOption(own, activePickupMission(own.code)) : null,
-        cancel: own?.cancel ?? null,
+        cancelOffer: own ? mockCancelOffer(cancelOption(own, activePickupMission(own.code))) : null,
+        cancel: mockCancelRecord(own?.cancel ?? null),
       };
     },
     getOrderDetail,
@@ -80,6 +84,23 @@ export function createMockPricing(): PricingPort {
     kind: "mock",
     packagingPriced: (service, parcelType) =>
       packagingPriced(EXAMPLE_PRICE_TABLE, service, parcelType),
+    // The mock screens read their example fixtures directly: they have no catalog of délégations.
+    async loadCatalog() {
+      return null;
+    },
+    forgetCatalog() {},
+    checkZone: (address) => (address.pin ? checkPoint(address.pin) : checkZone(address.text)),
+    async quote(ask, at) {
+      const result = await getQuote(ask.input, ask.departure.zone, ask.arrival.zone, at);
+      if (result.status === "ok") return result;
+      const sides: Extract<QuoteAnswer, { status: "zoneRefused" }>["sides"] = {};
+      for (const side of ["departure", "arrival"] as const) {
+        const status = ask[side].zone?.status;
+        if (status !== "in-zone")
+          sides[side] = status === "out-of-zone" ? "outOfZone" : "addressUnconfirmed";
+      }
+      return { status: "zoneRefused", sides };
+    },
   };
 }
 
@@ -186,6 +207,8 @@ export function createMockProfile(): ProfilePort {
     setNotifications: (session, prefs) => setNotifications(session, prefs),
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
+    closeBlocker,
+    closeAccount,
   };
 }
 

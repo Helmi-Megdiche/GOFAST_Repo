@@ -5,46 +5,52 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Dialog } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
-import type { DetailCancelOption } from "@/lib/data/account-orders";
+import type { CancelOffer, CancelRecord, CancellableOffer } from "@/lib/data/cancel-option";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { cancelFeeOf } from "@/lib/data/cancel";
-import { ordersPort } from "@/lib/data";
+import { ordersPort, profilePort } from "@/lib/data";
+import { featureAvailable } from "@/components/account/feature-available";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
 import { NetworkError } from "@/lib/data/orders";
 import { getSession } from "@/lib/data/session";
-import { CANCEL_FEE_MILLIMES } from "@fastgo/domain";
 
-type Shown = "free" | "withFee" | "mayHaveFee" | "freeUnlessArrived";
 type Problem = "claimOnly" | "notCancellable" | "network" | null;
 
 /**
- * CMD-08 (R212, T06): cancel a placed order, on C03 and on W16. `option` is what the page read;
- * the server decides again at confirm time, so a stale page is corrected, never trusted:
+ * CMD-08 (R212, T06): cancel a placed order, on C03 and on W16. `offer` is what the page read,
+ * with the only amount the dialog may name. The server decides again at confirm time, so a stale
+ * page is corrected, never trusted:
  * - the dialog shows the fee line **before** the client confirms, and `acceptedFee` is the fee
  *   that dialog showed (none, applies, backOfficeDecides), so a different fee now is refused;
- * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line;
+ * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line, and the
+ *   button keeps opening with it until the page reads the order again (RV-37);
  * - after the pickup there is no cancel button, only a claim.
  * `onChanged` asks the page to read the order again.
  */
 export function CancelPlacedOrder({
   code,
-  option,
+  offer,
   onChanged,
 }: {
   code: string;
-  option: DetailCancelOption;
+  offer: CancelOffer;
   onChanged: () => void;
 }) {
   const t = useTranslations("orders.cancel");
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<Shown>("free");
+  const [shown, setShown] = useState<CancellableOffer>({ option: "free" });
   const [changed, setChanged] = useState(false);
+  // The last `feeRequired` offer, and the page read it replaced: a newer page read wins over it.
+  const [refused, setRefused] = useState<{ read: CancelOffer; offer: CancellableOffer } | null>(
+    null,
+  );
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
-  const claim = (
+  // N9: the claims page says "not available" while the feature is off, so no link to it.
+  const claim = !featureAvailable(profilePort(), "claims") ? null : (
     <Link
       href={{ pathname: "/compte/reclamations/nouvelle", query: { commande: code } }}
       className="font-semibold text-orange-dark underline"
@@ -53,7 +59,7 @@ export function CancelPlacedOrder({
     </Link>
   );
 
-  if (option === "claimOnly" || problem === "claimOnly") {
+  if (offer.option === "claimOnly" || problem === "claimOnly") {
     return (
       <Alert tone="info" className="max-w-full">
         <span className="flex min-w-0 flex-col gap-1">
@@ -69,7 +75,8 @@ export function CancelPlacedOrder({
         {t("notCancellable")}
       </Alert>
     );
-  if (option === "none") return null;
+  if (offer.option === "none") return null;
+  const cancellable = offer;
 
   async function confirm() {
     if (busyRef.current) return; // a double click sends one cancel (R202)
@@ -80,17 +87,13 @@ export function CancelPlacedOrder({
     setProblem(null);
     try {
       const result = await ordersPort().cancelOrder(session, code, {
-        // `freeUnlessArrived` is a "none" the server may refuse once the driver is there.
-        acceptedFee: shown === "freeUnlessArrived" ? "none" : cancelFeeOf(shown),
+        acceptedFee: cancelFeeOf(shown.option),
       });
       if (result.status === "feeRequired") {
         // The order changed since the page was read: show the fee, ask again.
-        const was = shown;
-        setShown(
-          result.fee === "none" ? "free" : result.fee === "applies" ? "withFee" : "mayHaveFee",
-        );
-        // The "may apply" dialog already said the fee could come: that is not a change.
-        setChanged(was !== "freeUnlessArrived");
+        setShown(result.offer);
+        setRefused({ read: offer, offer: result.offer });
+        setChanged(true);
         setOpen(true);
       } else if (result.status === "claimOnly" || result.status === "notCancellable") {
         setProblem(result.status);
@@ -114,7 +117,14 @@ export function CancelPlacedOrder({
     }
   }
 
-  const fee = () => <Money millimes={CANCEL_FEE_MILLIMES} />;
+  function offerLine() {
+    if (shown.option === "free") return t("free");
+    const { option, feeMillimes } = shown;
+    // No amount to name: say that a fee may apply and who decides (the canceled order's wording).
+    if (feeMillimes === null) return t("canceled.backOfficeDecides");
+    return t.rich(option, { fee: () => <Money millimes={feeMillimes} /> });
+  }
+
   return (
     <>
       <div className="flex flex-col items-start gap-2">
@@ -123,7 +133,7 @@ export function CancelPlacedOrder({
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;
-            setShown(option);
+            setShown(refused?.read === offer ? refused.offer : cancellable);
             setChanged(false);
             setProblem(null);
             setOpen(true);
@@ -150,7 +160,7 @@ export function CancelPlacedOrder({
       >
         <div className="flex flex-col gap-2">
           {changed ? <p className="font-semibold text-ink">{t("changed")}</p> : null}
-          <p>{shown === "free" ? t("free") : t.rich(shown, { fee })}</p>
+          <p>{offerLine()}</p>
         </div>
       </Dialog>
     </>
@@ -158,15 +168,20 @@ export function CancelPlacedOrder({
 }
 
 /** What a canceled order says: the title, and the fee line the cancel recorded (none, applies, backOfficeDecides). */
-export function CanceledNotice({ fee }: { fee: "none" | "applies" | "backOfficeDecides" | null }) {
+export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
   const t = useTranslations("orders.cancel");
+  const line = () => {
+    if (!cancel) return null; // not expected: the server stores the record with every cancel
+    if (cancel.fee !== "applies") return t(`canceled.${cancel.fee}`);
+    const { feeMillimes } = cancel;
+    return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
+  };
   return (
     <Alert tone="info">
       <span className="flex flex-col gap-1">
         <b>{t("canceled.title")}</b>
-        {fee
-          ? t.rich(`canceled.${fee}`, { fee: () => <Money millimes={CANCEL_FEE_MILLIMES} /> })
-          : null}
+        {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
+        <span>{line()}</span>
       </span>
     </Alert>
   );

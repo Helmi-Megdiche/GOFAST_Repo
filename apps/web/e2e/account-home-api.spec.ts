@@ -3,7 +3,7 @@ import type { components } from "@fastgo/contract";
 
 /**
  * C01 on the API adapter (GH-149): GET /v1/me and two filtered GET /v1/orders. Built with
- * NEXT_PUBLIC_API_DOMAINS=auth,orders,account (playwright.api.config.ts). Every /v1 call is answered
+ * NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account (playwright.api.config.ts). Every /v1 call is answered
  * here. Names and tracking numbers are unlike the mock fixtures, so a mock read fails the tests
  * (RV-30): the fixtures greet "Sami" and list FG-5A1…
  */

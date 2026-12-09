@@ -114,6 +114,12 @@ apps/web/
   They format with the shared helpers and wrap the result in `dir="ltr"`. Phone numbers and
   tracking codes: wrap in `<Ltr>` from `@fastgo/ui`.
 
+## Security headers (GH-162)
+
+- `next.config.ts` `headers()` sets on every page (not `/v1`, `/_next`, files with an extension): `Content-Security-Policy-Report-Only`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is report-only on purpose: nothing is blocked, the browser logs violations. Enforcing it later means replacing `'unsafe-inline'` in `script-src` by a nonce (through `proxy.ts`).
+- `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the test shows the violation.
+- Import `z` from `@/lib/zod`, never from `"zod"` (ESLint `no-restricted-imports` fails otherwise): it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
+
 ## Styling rules (enforced by `pnpm lint`)
 
 - Logical classes only: `ms-* me-* ps-* pe-* start-* end-* text-start text-end`. Never `ml-* mr-* left-* right-*`.
@@ -152,13 +158,33 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 ## API layer (#20)
 
 - `lib/api/`: typed client (`openapi-fetch` on `@fastgo/contract`), error mapping, request mapping. `lib/data/ports.ts`: one interface per domain (orders, pricing, auth, profile), `mock-adapters.ts` and `lib/api/*` are the two adapters; `lib/data/index.ts` picks one. Components and `lib/order` use `ordersPort()`, `pricingPort()`, `profilePort()`, `addressBookPort()`, `orderAccountPort()`, `authPort()` and `sharedAuthPort()`, never an adapter.
-- `NEXT_PUBLIC_API_DOMAINS` (comma list: auth, orders, pricing, account). Empty = all mock (CI, e2e). An unknown name throws, and so do `account` without `auth`, `auth` without `orders` and `orders` without `auth` (GH-125).
+- `NEXT_PUBLIC_API_DOMAINS` (comma list: auth, orders, pricing, account). Empty = all mock (CI, e2e). An unknown name throws, and so do `account` without `auth`, and any of `auth`, `orders` and `pricing` without the two others (GH-125, GH-158).
 - Same origin: the browser calls `/v1/...`; `next.config.ts` rewrites it to the server-side `API_ORIGIN`. `proxy.ts` skips `/v1`. No CORS, no `NEXT_PUBLIC_API_URL`.
 - R202 on the api adapter: the draft stores the exact request body next to the key (`pendingSubmit.body`); a retry re-sends those bytes. Over 24 h (key purged) nothing is sent and the "lost" message stays.
-- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens), `account-home-api` (C01), `address-book-api` (C08, saved pickers, sign-out cache), `order-account-api` (order code, guest, return balance).
-- Orders on the api adapter (`lib/api/orders-read.ts`): the API addresses an order by id, the screens by tracking number, so the id comes from `GET /v1/orders?tracking=CODE&limit=1`; the detail timeline comes from `GET /v1/tracking/CODE`. Cancel sends `{accepted_fee}` and no Idempotency-Key (`x-replay: state`). Confirm is staff-only: the web client has no confirm method. Fields the API order lacks (measured weight, failure reason, proof, fragile) stay at their empty value.
+- Api-mode e2e: files named `e2e/*-api.spec.ts` run only with `pnpm --filter @fastgo/web test:e2e:api` (`playwright.api.config.ts`: own build in `.next-api` through `NEXT_DIST_DIR`, port 3200, `NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account`, `/v1` faked with `page.route`). The default config ignores them. CI job `e2e-api`. Specs: `auth-api`, `orders-api` (list, detail, cancel, `/suivi`), `profile-api` (profile, hidden screens), `account-home-api` (C01), `address-book-api` (C08, saved pickers, sign-out cache), `order-account-api` (order code, guest, return balance), `order-funnel-api` (W11 to W15 priced and ordered). `public-api` (GH-164: home, services, zones). `e2e/funnel-api.ts` is the shared fake of the services, zone check and quote routes. `e2e/fake-api.ts` is a real HTTP server for the reads made during the server render (`API_ORIGIN`, port 3201), which `page.route` cannot answer: only `GET /v1/services`, and a request with `Accept-Language: en` gets a 500 after 1.5 s (the outage and loading tests), so no api spec may expect prices on `/en` home or `/en/services`.
+- Orders on the api adapter (`lib/api/orders-read.ts`): the API addresses an order by id, the screens by tracking number, so the id comes from `GET /v1/orders?tracking=CODE&limit=1`; the detail timeline comes from `GET /v1/tracking/CODE`. Cancel sends `{accepted_fee}` and no Idempotency-Key (`x-replay: state`). Confirm is staff-only: the web client has no confirm method. The failure reason is not in the API order and stays empty. The proof stays hidden too (RV-28): the API gives the level required and a capture time with no pickup or delivery stage.
+- Cancel on the api adapter (GH-151): the option and the amount before a cancel come from `order.cancel_option`, the amount after it from `order.cancel.fee_millimes`; `CANCEL_FEE_MILLIMES` is the mock's only. A fee with no amount is a `ServerError`; an unknown option offers no cancel. After a failed pickup the API names no amount, so the dialog names none. A 422 `feeRequired` re-reads the order once and asks again; if it still wants the refused fee, that is an error. The button keeps opening with that new offer until the page reads the order again (RV-37). Gap against RV-05 (#152): `accepted_fee` carries no amount, so a fee setting changed between the read and the click is charged without having been shown.
 - W16 confirmation reads `ordersPort().getConfirmation` once (api: list and order, no tracking). The result carries the status and the cancel data (GH-141); "being checked" is current only for `received`, and a canceled order has no timeline. Gap against the mockup on api: the pickup line is hidden, because the API order carries no pickup window (#140). No slip button either (no route, RV-28).
 - Server text is never shown, only `trace_id` is kept. A 401 goes to `/connexion?next=` with a same-site path only (`signInUrl`). A guest's 401 keeps the order draft. A signed-in person's 401 (`expireSession`) locks it to their `userId` for 30 min (GH-143, `DRAFT_LOCK_MS`): every reader acts as if there is no draft; the same account signing in gets it back with its key and pending body (R202); another account, a staff account, sign-out or 30 min delete it (on the next read at the latest); a new order started meanwhile replaces it. A screen showing it (steps, code step, W17), here or in another tab, takes it off and goes to sign-in as soon as it is locked (`useLeaveWhenLocked`, RV-33). "Annuler" and a stale tab clear only their own unlocked draft (`clearDraft(key)`).
+
+### The order funnel under `pricing` (GH-158)
+
+- Every amount comes from the API: `pricingPort()` reads the catalog once per page load, checks a zone and quotes. No amount is computed in the web. `lib/order/funnel.ts` holds what the screens derive from them.
+- W11, W12: free text and a délégation from the catalog (no suggestion, no map pin, so every order arrives "à confirmer"). Typing never changes the délégation; a saved address fills the text only. A draft left by the mock loses its zones and quote.
+- W13: an option GOFAST has not priced cannot be ticked; one already ticked blocks Continue and is never removed silently. No "from" price: no amount.
+- W14: one quote per offer and key (`lib/order/quotes.ts`), asked again only when a priced field changes or 30 s before expiry. An offer not in the catalog is shown disabled.
+- W15: every price line (R204), `[PRIX]` for a line with no amount, "TTC" only when `tax_basis` says so. A new price (expiry, 404, 410, `quoteChanged`) shows old and new totals and waits for a click, with a new idempotency key.
+- A quote match compares both délégations and the declared value (RV-38). A new key only with proof that no order exists (RV-39): a replay refused with 404, 410 or 422. `KEY_REUSED`, 400 and 403 on a replay keep the key and the "lost" message.
+- Gaps: pickup and delivery slots are still fixtures (the API may answer `slotInvalid`); "15 minutes" is written in the catalogs while the validity is an API setting.
+
+### The public pages under `pricing` (GH-164)
+
+- Home and services read the catalog on the server (`lib/data/public-catalog.ts`), never through `pricingPort()`, which keeps its first read for ever. `connection()` comes before the read, outside it, so nothing is baked at build. Only the price parts wait, behind `Suspense`.
+- A good catalog is kept 60 s per server process and per language sent; a failure is never kept; the read gives up after 3 s. These are technical values.
+- An offer the API does not list says "Pas encore disponible."; a null value shows its placeholder; no answer shows every placeholder and "prices unavailable".
+- Zones: a délégation and `POST /v1/zone-checks`, no street. Home form: street and délégation per side, both optional; `seedFromHome` hands over the délégation and no zone answer, so W11 and W12 check it again.
+- A 429 on a zone check shows `apiErrors.TOO_MANY_ATTEMPTS`, also on W11 and W12.
+- Gaps: with JavaScript off the streamed prices stay on "loading" on the API; the home form drops the route marks of the mockup and is taller.
 
 ### The order flow under `auth` (GH-125)
 
@@ -166,12 +192,6 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - Otherwise the code step uses `/v1/phone-checks` (purpose `order`) and `createOrder` carries `phone_check_id`. The id is held in memory (`lib/order/phone-proof.ts`): a reload before sending asks a new code. A refusal keeps it unless the API refuses the proof itself (RV-31). Its only stored copy is inside the pending request body of the draft, and leaves with it, also on sign-out and account change. A locked draft (GH-143) keeps that body; without a pending request, a new code is asked after signing in again.
 - Gap against CMD-03: the API creates no light account, so a guest signs in before the code step (no SMS, draft kept, `next` back to the order).
 - Gap against R605: no API route gives the unpaid return balance, so the web shows no line and blocks nothing.
-
-### C01 on the API (GH-149)
-
-- `homePort()` (`lib/api/home.ts`, under `account`) reads `/v1/me` for the first name and two filtered lists: every page of the orders in progress (bounded, an error rather than a cut list) and one page of the last 3 that ended, canceled excluded. No full history read.
-- Gap against ESP-03: no API route gives the amount to settle, so the card is not rendered.
-- Gap: the API sends `eta_at: null` today. The ETA line is hidden then and shows when a time is there (the mock keeps its `[HEURE]` placeholder).
 
 ### C01 on the API (GH-149)
 

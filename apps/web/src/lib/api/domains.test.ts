@@ -10,33 +10,34 @@ describe("API domain flag (#20)", () => {
   });
 
   it("switches only the domains listed", () => {
-    expect(usesApi("auth", "auth,orders")).toBe(true);
-    expect(usesApi("orders", "auth,orders")).toBe(true);
-    expect(usesApi("pricing", "auth,orders")).toBe(false);
-    expect(usesApi("account", "auth,orders")).toBe(false);
-    expect(usesApi("pricing", "pricing")).toBe(true);
-    expect(usesApi("auth", "pricing")).toBe(false);
+    for (const name of ["auth", "orders", "pricing"] as const)
+      expect(usesApi(name, "auth,orders,pricing")).toBe(true);
+    expect(usesApi("account", "auth,orders,pricing")).toBe(false);
+    expect(usesApi("account", "auth,orders,pricing,account")).toBe(true);
   });
 
   it("accepts spaces, repeats and several names", () => {
-    expect(apiDomains(" auth, orders ,auth")).toEqual(["auth", "orders"]);
+    expect(apiDomains(" auth, orders ,auth,pricing")).toEqual(["auth", "orders", "pricing"]);
   });
 
   // GH-125: the mock order code would write mock accounts beside a real session, and the api orders
-  // would answer 401 for ever to a mock session.
-  it("refuses auth without orders", () => {
-    expect(() => apiDomains("auth")).toThrow(/auth and orders go together/);
-    expect(() => apiDomains("auth,pricing")).toThrow(/auth and orders go together/);
-  });
-
-  it("refuses orders without auth", () => {
-    expect(() => apiDomains("orders")).toThrow(/auth and orders go together/);
-    expect(() => apiDomains("orders,pricing")).toThrow(/auth and orders go together/);
-  });
+  // would answer 401 for ever to a mock session. GH-158: api orders with mock prices send a quote
+  // the API does not know, and mock orders cannot take an API quote.
+  it.each(["auth", "orders", "pricing", "auth,orders", "auth,pricing", "orders,pricing"])(
+    "refuses %s: auth, orders and pricing go together",
+    (flag) => {
+      expect(() => apiDomains(flag)).toThrow(/auth, orders and pricing go together/);
+    },
+  );
 
   it("refuses account without auth: the profile needs a real session", () => {
     expect(() => apiDomains("account")).toThrow(/account needs auth/);
-    expect(apiDomains("auth,orders,account")).toEqual(["auth", "orders", "account"]);
+    expect(apiDomains("auth,orders,pricing,account")).toEqual([
+      "auth",
+      "orders",
+      "pricing",
+      "account",
+    ]);
   });
 
   it("fails on a name it does not know (a typo must not silently stay on the mock)", () => {

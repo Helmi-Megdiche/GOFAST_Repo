@@ -1,14 +1,184 @@
-import type { PricingPort } from "../data/ports";
+import type { components } from "@fastgo/contract";
+import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
+import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
+import type { createApiClient } from "./client";
+import { asErrorBody } from "./errors";
+
+type ApiCatalog = components["schemas"]["ServiceCatalog"];
+type ApiQuote = components["schemas"]["Quote"];
+
+function toCatalog(data: ApiCatalog): Catalog {
+  const fee = (code: ApiCatalog["extras"][number]["code"]) =>
+    data.extras.find((extra) => extra.code === code)?.fee_millimes ?? null;
+  return {
+    offers: data.offers.map((offer) => ({
+      code: offer.code,
+      fromMillimes: offer.from_price_millimes,
+      packagingMillimes: offer.packaging_price_millimes,
+      cutoffTime: offer.cutoff_time,
+    })),
+    parcelTypes: data.parcel_types.map((type) => ({ code: type.code, limit: type.limit })),
+    declaredValueFeeMillimes: fee("declaredValue"),
+    fragileFeeMillimes: fee("fragile"),
+    retryFeeMillimes: fee("retry"),
+    returnFeeMillimes: fee("return"),
+    zones: data.zones.map((zone) => ({
+      id: zone.id,
+      name: zone.name,
+      nameAr: zone.name_ar,
+      nameEn: zone.name_en,
+      governorate: zone.governorate,
+    })),
+  };
+}
+
+function addressInput(address: QuoteAsk["departure"]) {
+  return {
+    text: address.text,
+    landmark: address.landmark,
+    ...(address.zoneId ? { zone_id: address.zoneId } : address.pin ? { pin: address.pin } : {}),
+  };
+}
 
 /**
- * The contract has no packaging price field yet (decision on #20: no contract change in PR 1), so
- * behind the flag this is not available. Nothing is invented here.
+ * The API quote in the shape the draft keeps. Its validity is counted from this device's time of the
+ * request, so a wrong device clock never reads every new quote as expired (the server answers 410).
  */
-export function createApiPricing(): PricingPort {
+function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
+  const lines: DraftQuote["lines"] = {};
+  const unpricedLines: ApiQuoteInfo["unpricedLines"] = [];
+  for (const line of data.lines) {
+    if (line.millimes === null) unpricedLines.push(line.kind);
+    else {
+      lines[line.kind] = {
+        unitMillimes: line.unit_millimes,
+        count: line.count,
+        totalMillimes: line.millimes,
+      };
+    }
+  }
+  const validity = Date.parse(data.expires_at) - Date.parse(data.quoted_at);
+  return {
+    id: data.id,
+    input: ask.input,
+    lines,
+    totalMillimes: data.total_millimes,
+    surcharge: { code: "rain", ceilingMillimes: data.surcharge?.ceiling_millimes ?? null },
+    quotedAt: new Date(at).toISOString(),
+    expiresAt: new Date(at + validity).toISOString(),
+    api: {
+      departureZoneId: data.departure.zone_id,
+      departureZoneName: data.departure.zone_name,
+      arrivalZoneId: data.arrival.zone_id,
+      arrivalZoneName: data.arrival.zone_name,
+      declaredValueMillimes: ask.declaredValueMillimes,
+      unpricedLines,
+      surcharge: data.surcharge !== null,
+      taxBasis: data.tax_basis,
+    },
+  };
+}
+
+/** The 422 of POST /v1/quotes (contract: one entry per address, or per missing price). */
+function quoteRefusal(value: unknown): QuoteAnswer {
+  const fields = asErrorBody(value)?.error.fields ?? [];
+  const sides: Extract<QuoteAnswer, { status: "zoneRefused" }>["sides"] = {};
+  for (const { name, reason } of fields) {
+    if (
+      (name === "departure" || name === "arrival") &&
+      (reason === "outOfZone" || reason === "addressUnconfirmed")
+    )
+      sides[name] = reason;
+  }
+  if (Object.keys(sides).length > 0) return { status: "zoneRefused", sides };
+  const missing = fields.filter((field) => field.reason === "priceUnavailable");
+  if (missing.length > 0)
+    return { status: "priceUnavailable", fields: missing.map((field) => field.name) };
+  for (const { reason } of fields) {
+    if (reason === "tooManyParcels" || reason === "tooHeavy")
+      return { status: "parcelsRefused", reason };
+  }
+  return { status: "unavailable" };
+}
+
+/** GH-158: services, zone check and quote from the API. No amount is ever computed here. */
+export function createApiPricing(client: ReturnType<typeof createApiClient>): PricingPort {
+  let pending: Promise<Catalog | null> | null = null;
+  let catalog: Catalog | null = null;
+
+  async function read(): Promise<Catalog | null> {
+    try {
+      const { data, response } = await client.GET("/v1/services", { cache: "no-store" });
+      return response.ok && data ? toCatalog(data) : null;
+    } catch {
+      return null;
+    }
+  }
+
   return {
     kind: "api",
-    packagingPriced() {
-      throw new Error("packagingPriced: not available from the API yet");
+    packagingPriced(service) {
+      return catalog?.offers.find((offer) => offer.code === service)?.packagingMillimes != null;
+    },
+
+    loadCatalog() {
+      if (!pending) {
+        const request: Promise<Catalog | null> = read().then((found) => {
+          // A read that was forgotten meanwhile changes nothing; a failed one is not kept.
+          if (pending === request) {
+            catalog = found;
+            if (!found) pending = null;
+          }
+          return found;
+        });
+        pending = request;
+      }
+      return pending;
+    },
+
+    forgetCatalog() {
+      pending = null;
+      catalog = null;
+    },
+
+    async checkZone(address) {
+      const body = address.zoneId
+        ? { zone_id: address.zoneId }
+        : address.pin
+          ? { pin: address.pin }
+          : null;
+      if (!body) return { status: "unknown" };
+      try {
+        const { data, response } = await client.POST("/v1/zone-checks", { body });
+        if (response.status === 429) return { status: "limited" };
+        if (data?.status === "out_of_zone") return { status: "out-of-zone" };
+        if (data?.status === "in_zone" && data.zone_id)
+          return { status: "in-zone", services: data.services, zone: data.zone_id };
+        return { status: "unavailable" };
+      } catch {
+        return { status: "unavailable" };
+      }
+    },
+
+    async quote(ask, at) {
+      try {
+        const { data, error, response } = await client.POST("/v1/quotes", {
+          body: {
+            service: ask.input.service,
+            parcel_type: ask.input.parcelType,
+            parcels: ask.input.parcels.map((parcel) => ({ weight_g: parcel.weightG })),
+            packaging: ask.input.packaging,
+            fragile: ask.input.fragile,
+            declared_value_millimes: ask.declaredValueMillimes,
+            departure: addressInput(ask.departure),
+            arrival: addressInput(ask.arrival),
+          },
+        });
+        if (response.ok && data) return { status: "ok", quote: toDraftQuote(data, ask, at) };
+        return response.status === 422 ? quoteRefusal(error) : { status: "unavailable" };
+      } catch {
+        return { status: "unavailable" };
+      }
     },
   };
 }

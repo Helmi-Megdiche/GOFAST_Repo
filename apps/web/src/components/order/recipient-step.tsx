@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { Button, Card, Checkbox, Field, Icon, Input, Select } from "@fastgo/ui";
 import { getSession } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import type { AddressDraft, OrderDraft } from "@/lib/order/draft";
+import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { recipientFormSchema } from "@/lib/order/schemas";
 import { StepBusy } from "./busy";
 import { PricePending, PriceProvisional } from "./price-aside";
@@ -65,22 +66,31 @@ function RecipientForm({
   // "Enregistrer ce destinataire" is mock only and needs a session (decision 23).
   const signedIn = getSession() != null;
 
-  const { control, register, handleSubmit, setValue, subscribe, formState } = useForm<Values>({
-    resolver: zodResolver(recipientFormSchema),
-    defaultValues: {
-      address: draft.recipient.address,
-      landmark: draft.recipient.address.landmark,
-      name: draft.recipient.name,
-      phone: draft.recipient.phone,
-      instructions: draft.recipient.instructions,
-      smsLanguage: draft.recipient.smsLanguage,
-      save: draft.recipient.save,
-    },
-  });
+  const { control, register, handleSubmit, setValue, setError, subscribe, formState } =
+    useForm<Values>({
+      resolver: zodResolver(recipientFormSchema),
+      defaultValues: {
+        address: draft.recipient.address,
+        landmark: draft.recipient.address.landmark,
+        name: draft.recipient.name,
+        phone: draft.recipient.phone,
+        instructions: draft.recipient.instructions,
+        smsLanguage: draft.recipient.smsLanguage,
+        save: draft.recipient.save,
+      },
+    });
   const { errors } = formState;
   // Registered before the other fields, so on submit the form focuses the address first when it
   // is wrong (react-hook-form focuses the first registered field in error, through field.ref).
   const { field: addressField } = useController({ control, name: "address" });
+
+  // A quote refused this address (GH-158): its field says why.
+  const [refused] = useState(() => peekUnconfirmed() === "recipient");
+  useEffect(() => {
+    if (!refused) return;
+    clearUnconfirmed();
+    setError("address", { message: "addressNotConfirmed" });
+  }, [refused, setError]);
 
   useEffect(() => {
     return subscribe({

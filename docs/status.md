@@ -27,6 +27,7 @@ Snapshot of 20 Nov 2026 (week S2), with #142, #144 and the open follow-ups added
 
 | Issue | What | Who | Left to do |
 |---|---|---|---|
+| #158 | Order funnel on the API (W11 to W15: services, zone check, quote, order) | Helmi | Parts 1 and 2 pushed on `web/GH-158-order-funnel-api`, Report 2 on the issue. No PR yet |
 | #22 | Orders, states, public tracking, cancel | Ala | 4b-2a (#110) and 4b-2b (#116) merged. Read gaps in #120: 120a (the order read carries the cancel option, the fee, fragile, the measured weight and the proof) is final on the code, its PR follows; 120b after it. Issue still open |
 | #20 | Web on the real API | Helmi | 20-d (profile on the API, `account` switch plan) pushed on `web/GH-20-account-profile`, Report 1 on the issue. 20-e (address book and saved recipients on the API) pushed on `web/GH-20-address-book`, Report 1 on the issue |
 | #75 | `packages/domain` | Helmi | PR 3 |

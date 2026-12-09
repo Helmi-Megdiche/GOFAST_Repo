@@ -172,12 +172,11 @@ jobs:
 
       - name: Install Chromium and its system libraries
         working-directory: apps/web
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps chromium
-          else
-            pnpm exec playwright install --with-deps chromium
-          fi
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
       # playwright.config.ts builds apps/web and serves it on port 3100 by itself.
       # With CI=true it writes a blob report, merged by the e2e-report job.
@@ -262,7 +261,7 @@ jobs:
           path: e2e-tree
           retention-days: 7
 
-  # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth,orders,account, every /v1 call faked
+  # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account, every /v1 call faked
   # in the spec. Own config, port and build folder; runs once (not sharded). The "E2E" check below
   # includes its result.
   e2e-api:
@@ -307,12 +306,11 @@ jobs:
 
       - name: Install Chromium and its system libraries
         working-directory: apps/web
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps chromium
-          else
-            pnpm exec playwright install --with-deps chromium
-          fi
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
       # playwright.api.config.ts builds apps/web with the auth flag on and serves it on port 3200.
       - name: Run the api-mode spec
@@ -372,12 +370,11 @@ jobs:
 
       - name: Install Chromium and its system libraries
         working-directory: apps/backoffice
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps chromium
-          else
-            pnpm exec playwright install --with-deps chromium
-          fi
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
       - name: Run the back-office e2e
         run: pnpm --filter @fastgo/backoffice test:e2e
@@ -487,13 +484,17 @@ jobs:
           koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
+          .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
-      - name: CI change filters and e2e verdict tests (with twins)
+      # The Chromium install of the three e2e jobs (#155) is tested the same way.
+      - name: CI change filters, e2e verdict and Chromium install tests (with twins)
         run: |
           bash .github/scripts/changes.test.sh
           bash .github/scripts/e2e-verdict.test.sh
+          bash .github/scripts/install-chromium.test.sh
+          bash infra/compose/check-helpers.test.sh
 
       - name: actionlint (all workflows)
         run: >-

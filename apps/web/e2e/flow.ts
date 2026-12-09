@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { MORNING } from "./helpers";
+import { ZONES } from "./funnel-api";
 
 /** The order flow W11 to W15 on mock data, shared by order-flow.spec.ts and account.spec.ts. Fake names and phones only. */
 
@@ -14,13 +15,29 @@ export async function start(page: Page, locale = "fr") {
   await expect(page).toHaveURL(new RegExp(`/${locale}/commander/expediteur$`));
 }
 
+/** The api build (playwright.api.config.ts): the address is text and a délégation (GH-158). */
+export const onApi = (page: Page) => new URL(page.url()).port === "3200";
+
+/** The address of W11 or W12: a mock suggestion, or on the api the text and its délégation. */
+export async function typeAddress(page: Page, label: string, address: string, zone?: string) {
+  if (onApi(page)) {
+    const outside = address.startsWith("Route de Sousse");
+    await textbox(page, label).fill(address);
+    await page
+      .getByLabel("Délégation")
+      .selectOption(zone ?? (outside ? ZONES.outside : ZONES.tunis));
+  } else {
+    await textbox(page, label).fill(address.slice(0, 6));
+    await page.getByRole("button", { name: address }).click();
+  }
+}
+
 export async function fillSender(
   page: Page,
   phone = SENDER_PHONE,
   address = "Avenue Habib Bourguiba",
 ) {
-  await textbox(page, "Adresse de collecte").fill(address.slice(0, 6));
-  await page.getByRole("button", { name: address }).click();
+  await typeAddress(page, "Adresse de collecte", address);
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill(phone);
@@ -34,8 +51,7 @@ export async function fillRecipient(
   smsLanguage?: "fr" | "ar" | "en",
 ) {
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
-  await textbox(page, "Adresse de livraison").fill(address.slice(0, 6));
-  await page.getByRole("button", { name: address }).click();
+  await typeAddress(page, "Adresse de livraison", address, onApi(page) ? ZONES.marsa : undefined);
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
   await textbox(page, "Nom du destinataire").fill("Amel B.");
   await textbox(page, "Téléphone").fill("+216 50 000 000");

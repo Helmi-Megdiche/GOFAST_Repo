@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Dialog } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
-import { closeAccount, closeBlocker, type CloseBlocker } from "@/lib/data/close-account";
+import { profilePort } from "@/lib/data";
+import type { CloseBlocker } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
 
 /**
@@ -12,6 +13,9 @@ import type { Session } from "@/lib/data/session";
  * opens; with a reason it shows the reason, a link to the orders or the invoices, and no close
  * button. Otherwise it says the identity is erased and the invoices are kept (no retention period:
  * D9). The server decides again at confirm time, so a page that went stale shows the new reason.
+ * On the api (GH-160) there is no reason to read at open: DELETE /v1/me answers at confirm time. The
+ * call is made once per click and never repeated by itself: a second DELETE answers 401, and after a
+ * 204 the confirm stays locked until the page changes.
  */
 export function CloseAccountDialog({
   session,
@@ -23,43 +27,56 @@ export function CloseAccountDialog({
   onClose: () => void;
 }) {
   const t = useTranslations("profile.close");
+  const tErrors = useTranslations("apiErrors");
   const router = useRouter();
   // The reason is read each time the dialog opens, so it is never older than the click.
   const [seen, setSeen] = useState<{ open: boolean; blocker: CloseBlocker | null }>({
     open: false,
     blocker: null,
   });
-  const [network, setNetwork] = useState(false);
+  const [problem, setProblem] = useState<"network" | "forbidden" | "unknown" | null>(null);
   const [busy, setBusy] = useState(false);
+  // A ref, not the state: a double click reaches confirm twice before React renders `busy`. It stays
+  // true after a 204 (the account is closed; a second DELETE would only answer 401).
+  const sending = useRef(false);
 
   if (open !== seen.open) {
-    const found = open ? closeBlocker(session) : null;
+    const found = open ? profilePort().closeBlocker(session) : null;
     setSeen({ open, blocker: found === "notAllowed" ? null : found });
-    setNetwork(false);
+    setProblem(null);
   }
   const blocker = seen.blocker;
 
   async function confirm() {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
-    setNetwork(false);
+    setProblem(null);
+    let closed = false;
     try {
-      const result = await closeAccount(session);
+      const result = await profilePort().closeAccount(session);
       if (result.status === "closed") {
+        closed = true;
         // The session ended with the account: go to the public home page.
         router.push("/");
         return;
       }
       if (result.status === "refused") setSeen({ open: true, blocker: result.reason });
-      // Another tab closed the account first: nothing left to confirm, go to sign-in.
-      if (result.status === "notAllowed") {
+      // The api says this session may not close an account: it stays signed in, with the reason.
+      if (result.status === "forbidden") setProblem("forbidden");
+      // No readable answer and the check failed too: say so, and let the person check by signing in.
+      if (result.status === "unknown") setProblem("unknown");
+      // Another tab closed the account first, or the session was already gone (api 401): nothing
+      // left to confirm, go to sign-in. Never says "closed": only a 204 does.
+      if (result.status === "notAllowed" || result.status === "signedOut") {
         onClose();
         router.push("/connexion");
       }
     } catch {
-      // A network cut or a storage that failed midway: nothing was changed (one write).
-      setNetwork(true);
+      // A network cut or a server error, and GET /v1/me shows the account exists: nothing was cleared.
+      setProblem("network");
     } finally {
+      if (!closed) sending.current = false;
       setBusy(false);
     }
   }
@@ -112,7 +129,9 @@ export function CloseAccountDialog({
     >
       <div className="flex flex-col gap-3">
         <p>{t("text")}</p>
-        {network ? <Alert tone="error">{t("network")}</Alert> : null}
+        {problem === "network" ? <Alert tone="error">{t("network")}</Alert> : null}
+        {problem === "unknown" ? <Alert tone="error">{t("unknown")}</Alert> : null}
+        {problem === "forbidden" ? <Alert tone="error">{tErrors("ACCESS_DENIED")}</Alert> : null}
       </div>
     </Dialog>
   );

@@ -1,7 +1,13 @@
 import { type ProofLevel, exceedsWeightTolerance, normalizeTrackingCode } from "@fastgo/domain";
 import { findById } from "./accounts";
 import { amountDueMillimes } from "./amount-due";
-import { cancelOption, type CancelOption } from "./cancel-option";
+import {
+  cancelOption,
+  mockCancelOffer,
+  mockCancelRecord,
+  type CancelOffer,
+  type CancelRecord,
+} from "./cancel-option";
 import { mockDelay } from "./delay";
 import { seedOrderFixtures } from "./fixtures/orders";
 import { consumeFailNext, readTable } from "./mock-db";
@@ -153,16 +159,14 @@ export type OrderDetail = {
   /** `millimes` is null for a VAT or stamp line the server has not confirmed yet (shown as [PRIX]). */
   priceLines: PriceLineView[];
   paymentMode: AccountOrder["paymentMode"];
-  cancel: AccountOrder["cancel"];
-  /** `freeUnlessArrived`: the API order carries no mission, so the driver's arrival is unknown (RV-28). */
-  cancelOption: DetailCancelOption;
+  cancel: CancelRecord | null;
+  /** What a cancel would do now, with the amount to name. */
+  cancelOffer: CancelOffer;
   parcels: ParcelView[];
   timeline: TimelineEntry[];
   /** Null when the source has no slip (the API path): the button is hidden, never an empty link. */
   slipHref: string | null;
 };
-
-export type DetailCancelOption = CancelOption | "freeUnlessArrived";
 
 export type OrderDetailResult = { status: "found"; order: OrderDetail } | { status: "notFound" };
 
@@ -205,8 +209,8 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
       totalMillimes: order.totalMillimes,
       priceLines: order.priceLines,
       paymentMode: order.paymentMode,
-      cancel: order.cancel,
-      cancelOption: cancelOption(order, activePickupMission(order.code)),
+      cancel: mockCancelRecord(order.cancel),
+      cancelOffer: mockCancelOffer(cancelOption(order, activePickupMission(order.code))),
       parcels: parcels.map((p) => ({
         index: p.index,
         barcode: p.barcode,

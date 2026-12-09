@@ -1,12 +1,13 @@
 import { useTranslations } from "next-intl";
 import { Button, Container, Logo } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { HeaderAccountLink } from "./header-account-link";
 import { HeaderNav } from "./header-nav";
 import { LocaleSwitcher } from "./locale-switcher";
 import { MobileMenu } from "./mobile-menu";
 
 /**
- * Navy header: logo, five links, language choice, "Connexion" and "Commander".
+ * Navy header: logo, five links, language choice, "Connexion" (or "Mon compte" when signed in) and "Commander".
  * Below 1100 px the links and buttons move into the mobile menu. No dark-mode toggle (L2).
  */
 export function SiteHeader() {
@@ -22,15 +23,10 @@ export function SiteHeader() {
         <div className="hidden items-center gap-3 min-[1100px]:flex">
           <LocaleSwitcher variant="on-dark" />
           {/* compact from 1100 px (burger menu below), the mockup size (h-11, 16 px text) from 1200 px */}
-          <Button
-            as={Link}
-            href="/connexion"
-            variant="inverse"
+          <HeaderAccountLink
             size="sm"
             className="text-sm lg:h-11 lg:rounded-md lg:px-[18px] lg:text-md"
-          >
-            {t("signIn")}
-          </Button>
+          />
           <Button
             as={Link}
             href="/commander"

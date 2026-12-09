@@ -3,22 +3,28 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { usesApi } from "@/lib/api/domains";
 import { checkZone } from "@/lib/data/zones";
 import { type ZoneResult } from "@fastgo/domain";
 import { zoneFormSchema, type ZoneFormValues } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
+import { ApiZoneCheckForm } from "./api-zone-check-form";
+import { InZone, OutOfZoneAnswer } from "./zone-answers";
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "done"; result: ZoneResult };
 
-/** Zone check (FE-04): in zone, out of zone, or an address we do not recognise. */
+/** Zone check (FE-04). On the API the délégation is picked (GH-164). */
 export function ZoneCheckForm() {
+  return usesApi("pricing") ? <ApiZoneCheckForm /> : <TextZoneCheckForm />;
+}
+
+/** The mock: in zone, out of zone, or an address we do not recognise. */
+function TextZoneCheckForm() {
   const t = useTranslations("zones");
-  const o = useTranslations("offers");
   const message = useErrorMessage();
-  const format = useFormatter();
   const [state, setState] = useState<State>({ kind: "idle" });
   const {
     register,
@@ -53,35 +59,8 @@ export function ZoneCheckForm() {
       </form>
 
       <div aria-live="polite" className="flex flex-col gap-3">
-        {result?.status === "in-zone" ? (
-          <>
-            <Alert tone="success">
-              <b>{t("inZone.title")}</b>
-              <br />
-              {t("inZone.text", {
-                services: format.list(
-                  result.services.map((code) => o(`${code}.name`)),
-                  { type: "conjunction" },
-                ),
-              })}
-            </Alert>
-            <Button as={Link} href="/commander" fullWidth>
-              {t("inZone.order")}
-            </Button>
-          </>
-        ) : null}
-        {result?.status === "out-of-zone" ? (
-          <>
-            <Alert tone="warning">
-              <b>{t("outOfZone.title")}</b>
-              <br />
-              {t("outOfZone.text")}
-            </Alert>
-            <Button as={Link} href="/contact" variant="ghost">
-              {t("outOfZone.request")}
-            </Button>
-          </>
-        ) : null}
+        {result?.status === "in-zone" ? <InZone services={result.services} /> : null}
+        {result?.status === "out-of-zone" ? <OutOfZoneAnswer /> : null}
         {result?.status === "unknown" ? (
           <>
             <Alert tone="info">

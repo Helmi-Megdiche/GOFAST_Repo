@@ -79,11 +79,12 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.recipients.sendTo` | إرسال طرد إليه | Lui envoyer un colis | [ ] |
 | `addressBook.recipients.sendToLabel` | إرسال طرد إليه: {name} | Lui envoyer un colis : {name} | [ ] |
 | `addressBook.recipients.title` | المستلمون المحفوظون | Destinataires enregistrés | [ ] |
+| `addressBook.removeDialog.addressText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Elle sera retirée de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.addressTitle` | حذف هذا العنوان؟ | Supprimer cette adresse ? | [ ] |
 | `addressBook.removeDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
 | `addressBook.removeDialog.keep` | لا، أبقِه | Non, garder | [ ] |
+| `addressBook.removeDialog.recipientText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
-| `addressBook.removeDialog.text` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
@@ -167,6 +168,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.notices.retry` | أعد المحاولة | Réessayer | [ ] |
 | `auth.notices.unavailable` | الخدمة لا تستجيب حاليًا. بياناتك محفوظة: أعد المحاولة بعد قليل. | Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant. | [ ] |
 | `auth.notices.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop de tentatives. Réessayez dans {seconds} s. | [ ] |
+| `auth.notices.waitMinutes` | محاولات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de tentatives. Réessayez dans {minutes} min. | [ ] |
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
 | `auth.signIn.identifier` | الهاتف أو البريد الإلكتروني | Téléphone ou e-mail | [ ] |
@@ -385,6 +387,7 @@ native-speaker review before release (CLAUDE.md).
 | `common.home` | الرئيسية | Accueil | [ ] |
 | `common.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
+| `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
 | `contact.eyebrow` | اتصل بنا | Contact | [ ] |
 | `contact.form.attach` | إضافة مرفق (5 ميغابايت) | Ajouter une pièce jointe (5 Mo) | [ ] |
@@ -885,6 +888,7 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.zones.description` | تحقق في ثوانٍ مما إذا كان عنوانك ضمن مناطق خدمة GOFAST. | Vérifiez en quelques secondes si votre adresse est desservie par GOFAST. | [ ] |
 | `meta.pages.zones.title` | المناطق المشمولة \| GOFAST | Zones desservies \| GOFAST | [ ] |
 | `meta.title` | GOFAST | GOFAST | [ ] |
+| `nav.account` | حسابي | Mon compte | [ ] |
 | `nav.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `nav.help` | المساعدة | Aide | [ ] |
 | `nav.home` | الرئيسية | Accueil | [ ] |
@@ -911,7 +915,17 @@ native-speaker review before release (CLAUDE.md).
 | `offers.standard.delayCell` | في نفس اليوم | Dans la journée | [ ] |
 | `offers.standard.name` | عادي | Standard | [ ] |
 | `offers.standard.tagline` | يُستلم ويُسلَّم قبل الساعة المحددة. | Récupéré et livré avant l'heure limite. | [ ] |
+| `order.address.checkFailed` | تعذّر التحقق من العنوان حاليًا. | L'adresse ne peut pas être vérifiée pour le moment. | [ ] |
 | `order.address.checking` | جارٍ التحقق من العنوان… | Vérification de l'adresse… | [ ] |
+| `order.address.delegation` | المعتمدية | Délégation | [ ] |
+| `order.address.delegationHint` | اكتب النهج والرقم ثم اختر المعتمدية. | Écrivez la rue et le numéro, puis choisissez la délégation. | [ ] |
+| `order.address.delegationMissing` | اختر معتمدية هذا العنوان. | Choisissez la délégation de cette adresse. | [ ] |
+| `order.address.delegationPlaceholder` | اختر المعتمدية | Choisir une délégation | [ ] |
+| `order.address.delegationsFailed` | تعذّر تحميل قائمة المعتمديات. | La liste des délégations ne peut pas être chargée. | [ ] |
+| `order.address.governorates.ariana` | أريانة | Ariana | [ ] |
+| `order.address.governorates.benArous` | بن عروس | Ben Arous | [ ] |
+| `order.address.governorates.manouba` | منوبة | La Manouba | [ ] |
+| `order.address.governorates.tunis` | تونس | Tunis | [ ] |
 | `order.address.hint` | اختر اقتراحًا أو ضع علامة على الخريطة. | Choisissez une suggestion ou placez un repère sur la carte. | [ ] |
 | `order.address.inZone` | هذا العنوان ضمن مناطق الخدمة. | Adresse desservie. | [ ] |
 | `order.address.mapInstructions` | انقر على الخريطة، أو استخدم الأسهم ثم Enter لوضع العلامة. | Cliquez sur la carte, ou utilisez les flèches puis Entrée pour placer le repère. | [ ] |
@@ -960,6 +974,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.parcel.types.small.name` | طرد صغير | Petit colis | [ ] |
 | `order.parcel.weight` | الوزن التقديري (كغ) | Poids estimé (kg) | [ ] |
 | `order.parcel.weightN` | وزن الطرد {n} (كغ) | Poids du colis {n} (kg) | [ ] |
+| `order.price.changed` | تغيّر السعر من <previous></previous> إلى <next></next>. | Le prix a changé : <previous></previous> → <next></next>. | [ ] |
 | `order.price.detail` | تفاصيل السعر | Détail du prix | [ ] |
 | `order.price.example` | مبالغ على سبيل المثال. | Montants d'exemple. | [ ] |
 | `order.price.expired.accept` | قبول السعر الجديد | Accepter le nouveau prix | [ ] |
@@ -968,9 +983,11 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.expired.title` | أُعيد حساب السعر. | Le prix a été recalculé. | [ ] |
 | `order.price.from` | ابتداءً من <amount></amount> | Dès <amount></amount> | [ ] |
 | `order.price.guarantee` | شامل الضريبة، مضمون لمدة 15 دقيقة. مبالغ على سبيل المثال. | TTC, garanti 15 minutes. Montants d'exemple. | [ ] |
+| `order.price.guaranteePlain` | السعر مضمون لمدة 15 دقيقة. | Prix garanti 15 minutes. | [ ] |
 | `order.price.lines.base` | الخدمة والمنطقة: {service}، المنطقة {zone} | Service et zone : {service}, zone {zone} | [ ] |
 | `order.price.lines.discount` | تخفيض | Remise | [ ] |
 | `order.price.lines.distance` | المسافة | Distance | [ ] |
+| `order.price.lines.noSurcharge` | رسوم إضافية | Majoration | [ ] |
 | `order.price.lines.options` | الخيارات | Options | [ ] |
 | `order.price.lines.packaging` | تغليف GOFAST | Emballage GOFAST | [ ] |
 | `order.price.lines.stamp` | الطابع الجبائي | Timbre fiscal | [ ] |
@@ -981,11 +998,14 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.pending` | سيظهر بمجرد معرفة عنوان التسليم. | Il s'affichera dès que l'adresse de livraison sera connue. | [ ] |
 | `order.price.provisional` | سعر مبدئي | Prix provisoire | [ ] |
 | `order.price.provisionalNote` | مبلغ على سبيل المثال، يُحدَّد حسب الطرد والخدمة. | Montant d'exemple, à préciser selon le colis et l'offre. | [ ] |
+| `order.price.provisionalNoteApi` | يظهر السعر الدقيق في خطوة الخدمة. | Le prix exact s'affiche à l'étape Service. | [ ] |
 | `order.price.surchargeNames.rain` | المطر | pluie | [ ] |
 | `order.price.timeLeft` | السعر مضمون لمدة {time} أخرى. | Prix garanti encore {time}. | [ ] |
 | `order.price.timeLeftShort` | {minutes, plural, zero {لم يبقَ وقت من الضمان.} one {بقيت دقيقة واحدة من الضمان.} two {بقيت دقيقتان من الضمان.} few {بقيت # دقائق من الضمان.} many {بقيت # دقيقة من الضمان.} other {بقيت # دقيقة من الضمان.}} | {minutes, plural, one {Plus que # min de garantie.} other {Plus que # min de garantie.}} | [ ] |
 | `order.price.title` | السعر | Votre prix | [ ] |
 | `order.price.total` | المجموع شامل الضريبة | Total TTC | [ ] |
+| `order.price.totalHt` | المجموع دون الأداءات | Total HT | [ ] |
+| `order.price.totalPlain` | المجموع | Total | [ ] |
 | `order.price.unitTimes` | <unit></unit> × {count} | <unit></unit> × {count} | [ ] |
 | `order.recipient.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `order.recipient.instructions` | تعليمات (اختياري) | Instructions (facultatif) | [ ] |
@@ -1008,10 +1028,12 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.edit` | تعديل | Modifier | [ ] |
 | `order.review.editSection` | تعديل: {section} | Modifier : {section} | [ ] |
 | `order.review.errors.accountClosed` | هذا الحساب مغلق. سجّل الدخول أو أنشئ حسابًا للطلب. | Ce compte est fermé. Connectez-vous ou créez un compte pour commander. | [ ] |
+| `order.review.errors.accountNotAllowed` | لا يمكن لهذا الحساب تقديم طلب. | Ce compte ne peut pas passer de commande. | [ ] |
 | `order.review.errors.draftChanged` | تم تعديل طلبك في علامة تبويب أخرى. راجعه ثم أكّده. | Votre commande a été modifiée dans un autre onglet. Vérifiez-la, puis validez. | [ ] |
 | `order.review.errors.freightPayerNotAccepted` | اقبل شروط الدفع عند التسليم للتأكيد. | Acceptez les conditions du paiement à la livraison pour valider. | [ ] |
 | `order.review.errors.idempotencyConflict` | أُرسل هذا الطلب سابقًا بمعلومات مختلفة. أعد تحميل الصفحة. | Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page. | [ ] |
 | `order.review.errors.network` | انقطع الاتصال. أعد المحاولة. | La connexion a été coupée. Réessayez. | [ ] |
+| `order.review.errors.orderInvalid` | بعض المعلومات غير مقبولة. راجع الطلب. | Certaines informations ne sont pas acceptées. Vérifiez la commande. | [ ] |
 | `order.review.errors.outOfZone` | أحد العنوانين غير مشمول بالخدمة. | Une des adresses n'est pas desservie. | [ ] |
 | `order.review.errors.paymentNotAllowed` | طريقة الدفع هذه غير متاحة لحسابك. | Ce mode de paiement n'est pas disponible pour votre compte. | [ ] |
 | `order.review.errors.phoneNotVerified` | يجب التحقق من هاتفك برسالة نصية. | Votre téléphone doit être vérifié par SMS. | [ ] |
@@ -1024,6 +1046,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.freight.accept` | أقبل أنه إذا رفض المستلم الطرد، يكون الشحن (<freight></freight>) والإرجاع (<fee></fee>) على عاتقي. | J'accepte que, si le destinataire refuse le colis, le port (<freight></freight>) et le retour (<fee></fee>) soient à ma charge. | [ ] |
 | `order.review.lost.editBlocked` | التعديلات معطّلة إلى أن يصل رد على هذا الطلب. | Les modifications sont bloquées tant que cette commande n'a pas de réponse. | [ ] |
 | `order.review.lost.retry` | أعد المحاولة | Réessayer | [ ] |
+| `order.review.lost.serverTitle` | لم ترد الخدمة. | Le service n'a pas répondu. | [ ] |
 | `order.review.lost.text` | لا نعرف إن وصل الطلب. أعد المحاولة: لن يُنشأ مرتين. | Nous ne savons pas si la commande est arrivée. Réessayez : elle ne sera pas créée deux fois. | [ ] |
 | `order.review.lost.title` | انقطع الاتصال. | La connexion a été coupée. | [ ] |
 | `order.review.parcel` | الطرد | Colis | [ ] |
@@ -1062,11 +1085,16 @@ native-speaker review before release (CLAUDE.md).
 | `order.sender.slotExample` | مواعيد على سبيل المثال. | Créneaux d'exemple. | [ ] |
 | `order.sender.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
 | `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
+| `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
 | `order.service.delays.express` | يُسلَّم في أقل من ساعة | Livré en moins de 1 h | [ ] |
 | `order.service.delays.scheduled` | اختر موعدك | Choisissez votre créneau | [ ] |
 | `order.service.delays.standard` | يُسلَّم اليوم قبل {time} | Livré aujourd'hui avant {time} | [ ] |
 | `order.service.legend` | الخدمة | Service | [ ] |
+| `order.service.notAvailable` | غير متاح بعد. | Pas encore disponible. | [ ] |
+| `order.service.parcelsRefused` | تتجاوز هذه الطرود الحد المسموح (العدد أو الوزن). | Ces colis dépassent la limite (nombre ou poids). | [ ] |
 | `order.service.pricing` | جارٍ حساب السعر… | Calcul du prix… | [ ] |
+| `order.service.quoteFailed` | تعذّر حساب السعر حاليًا. | Le prix ne peut pas être calculé pour le moment. | [ ] |
+| `order.service.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.service.slot` | موعد التسليم | Créneau de livraison | [ ] |
 | `order.service.submit` | مراجعة طلبي | Vérifier ma commande | [ ] |
 | `order.service.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. نعرضها الآن حتى لا يتغير السعر في النهاية. | Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. Elle est affichée pour que le prix ne change pas à la fin. | [ ] |
@@ -1087,7 +1115,6 @@ native-speaker review before release (CLAUDE.md).
 | `orders.cancel.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. استخدم شكوى بدلًا من ذلك. | Votre colis est pris en charge : l'annulation n'est plus possible. Passez par une réclamation. | [ ] |
 | `orders.cancel.confirm` | نعم، ألغِ | Oui, annuler | [ ] |
 | `orders.cancel.free` | الإلغاء مجاني: لم يصل السائق بعد. | L'annulation est gratuite : le livreur n'est pas encore arrivé. | [ ] |
-| `orders.cancel.freeUnlessArrived` | الإلغاء مجاني ما لم يكن السائق قد وصل. إذا وصل، تُطبَّق رسوم قدرها <fee></fee> وفق الشروط العامة. | L'annulation est gratuite tant que le livreur n'est pas arrivé. S'il est déjà là, des frais de <fee></fee> s'appliquent selon les CGV. | [ ] |
 | `orders.cancel.keep` | الاحتفاظ بالطلب | Garder la commande | [ ] |
 | `orders.cancel.mayHaveFee` | تعذّر الاستلام. قد تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع: <fee></fee>. وتقرّر GOFAST ذلك. | La collecte n'a pas pu se faire. Des frais d'annulation peuvent s'appliquer selon les CGV : <fee></fee>. C'est GOFAST qui décide. | [ ] |
 | `orders.cancel.network` | انقطع الاتصال. أعد المحاولة. | La connexion a été coupée. Réessayez. | [ ] |
@@ -1112,8 +1139,8 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.error.title` | تعذّر تحميل هذا الطلب. | Impossible de charger cette commande. | [ ] |
 | `orders.detail.eta` | الوصول المتوقع | Arrivée estimée | [ ] |
 | `orders.detail.failureReason` | سبب الإخفاق | Motif de l'échec | [ ] |
-| `orders.detail.from` | من {name}، {address} | De {name}, {address} | [ ] |
-| `orders.detail.fromNoAddress` | من {name} | De {name} | [ ] |
+| `orders.detail.from` | من {name}، {address} | Expéditeur : {name}, {address} | [ ] |
+| `orders.detail.fromNoAddress` | من {name} | Expéditeur : {name} | [ ] |
 | `orders.detail.history` | سجل الطلب | Historique de la commande | [ ] |
 | `orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `orders.detail.lossReported` | تم التبليغ عن فقدان طرد من هذا الطلب. | Un colis de cette commande a été déclaré perdu. | [ ] |
@@ -1137,12 +1164,12 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |
 | `orders.detail.status` | الحالة | État | [ ] |
-| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {service}, {count, plural, one {# colis} other {# colis}} | [ ] |
+| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}} | {service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}} | [ ] |
 | `orders.detail.timeline.deliveryFailed` | الطرد <n></n>: فشل التسليم، {reason} | Colis <n></n> : remise ratée, {reason} | [ ] |
 | `orders.detail.timeline.deliveryFailedNoReason` | الطرد <n></n>: فشل التسليم | Colis <n></n> : remise ratée | [ ] |
 | `orders.detail.title` | طلبي | Ma commande | [ ] |
-| `orders.detail.to` | إلى {name}، {address} | À {name}, {address} | [ ] |
-| `orders.detail.toNoAddress` | إلى {name} | À {name} | [ ] |
+| `orders.detail.to` | إلى {name}، {address} | Destinataire : {name}, {address} | [ ] |
+| `orders.detail.toNoAddress` | إلى {name} | Destinataire : {name} | [ ] |
 | `orders.detail.total` | المجموع مع احتساب الأداءات | Total TTC | [ ] |
 | `orders.detail.weightDeclared` | الوزن المصرَّح به | Poids déclaré | [ ] |
 | `orders.detail.weightKg` | {kg} كغ | {kg} kg | [ ] |
@@ -1240,6 +1267,7 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |
 | `profile.close.title` | إغلاق حسابك؟ | Fermer votre compte ? | [ ] |
+| `profile.close.unknown` | لا نعرف ما إذا كان حسابك قد أُغلق. سجّل الدخول للتحقق. | Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier. | [ ] |
 | `profile.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `profile.error.title` | تعذّر تحميل ملفك الشخصي. | Impossible de charger votre profil. | [ ] |
 | `profile.google.linked` | حساب Google مرتبط. | Un compte Google est lié. | [ ] |
@@ -1269,7 +1297,7 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saveFailed` | فشل الحفظ. أعد المحاولة. | L'enregistrement a échoué. Réessayez. | [ ] |
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
-| `profile.unavailable` | تسجيل الدخول عبر Google وإغلاق الحساب غير متاحين بعد. | Google et la fermeture du compte ne sont pas encore disponibles. | [ ] |
+| `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
 | `services.extras.retry` | محاولة جديدة | Nouvelle tentative | [ ] |
@@ -1302,7 +1330,7 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.parcelLine` | الطرد <n></n>: {status} | Colis <n></n> : {status} | [ ] |
 | `tracking.problem.cta` | تواصل مع GOFAST | Contacter GOFAST | [ ] |
 | `tracking.problem.title` | هل من مشكلة؟ | Un problème ? | [ ] |
-| `tracking.route` | من {from} إلى {to} | De {from} vers {to} | [ ] |
+| `tracking.route` | من {from} إلى {to} | Départ : {from}, arrivée : {to} | [ ] |
 | `tracking.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `tracking.submit` | تتبع | Suivre | [ ] |
 | `tracking.title` | تتبع طرد | Suivre un colis | [ ] |

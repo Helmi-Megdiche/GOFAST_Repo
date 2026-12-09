@@ -1,14 +1,21 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 
 /**
  * The client profile on the API adapter (#20, PR 20-d): GET and PATCH /v1/me behind the `account` flag.
- * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,account (playwright.api.config.ts, port 3200). Every /v1
+ * Built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account (playwright.api.config.ts, port 3200). Every /v1
  * call is answered here with page.route: no API runs. Fake names and phones only.
  * Screens with no API route are hidden and say so: each has a test that fails if mock data shows (RV-28).
  */
 
 type Reply = { status: number; body?: unknown } | "abort";
-type Call = { method: string; path: string; body: Record<string, unknown> | null };
+type Call = {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+  /** The Idempotency-Key header, null when none was sent. */
+  key: string | null;
+};
 type Handler = (call: Call) => Reply | Promise<Reply>;
 
 const meBody = (over: Record<string, unknown> = {}) => ({
@@ -27,7 +34,8 @@ const meBody = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const err = (code: string, fields: { name: string; reason: string }[] = []) => ({
+/** An error body typed on the contract: a code or a field that is not in it does not compile. */
+const err = (code: ErrorCode, fields: components["schemas"]["FieldError"][] = []): ErrorBody => ({
   error: { code, message: "SERVER TEXT, never shown", fields, trace_id: "tr-e2e" },
 });
 
@@ -52,7 +60,12 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
     const path = new URL(request.url()).pathname;
     const key = `${request.method()} ${path}`;
     const raw = request.postData();
-    const call: Call = { method: request.method(), path, body: raw ? JSON.parse(raw) : null };
+    const call: Call = {
+      method: request.method(),
+      path,
+      body: raw ? JSON.parse(raw) : null,
+      key: request.headers()["idempotency-key"] ?? null,
+    };
     state.calls.push(call);
     const handler =
       on[key] ?? (key === "GET /v1/me" ? () => ({ status: 200, body: state.me }) : undefined);
@@ -96,17 +109,17 @@ test("C09: the profile reads GET /v1/me and shows what the API says, nothing def
   expect(api.state.unexpected).toEqual([]);
 });
 
-test("C09: no e-mail link, no Google card, no close card on the API; the page says so", async ({
+test("C09: no e-mail link and no Google card on the API; the page says only Google is missing", async ({
   page,
 }) => {
   await fakeApi(page);
   await openProfile(page);
   await expect(main(page).getByRole("link", { name: "Ajouter un e-mail" })).toHaveCount(0);
   await expect(main(page).getByText("Compte Google")).toHaveCount(0);
-  await expect(main(page).getByRole("button", { name: "Fermer mon compte" })).toHaveCount(0);
-  await expect(
-    main(page).getByText("Google et la fermeture du compte ne sont pas encore disponibles."),
-  ).toBeVisible();
+  await expect(main(page).getByText("Google n'est pas encore disponible.")).toBeVisible();
+  // GH-160: DELETE /v1/me exists, so the notice no longer claims the closing is missing.
+  await expect(main(page).getByText("fermeture du compte")).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: "Fermer mon compte" })).toBeVisible();
 });
 
 test("C09: a verified phone shows the badge", async ({ page }) => {
@@ -261,4 +274,282 @@ test("hidden: the space nav offers no invoices or claims entry", async ({ page }
   }
   await expect(page.locator('nav a[href="/fr/compte/commandes"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/profil"]').first()).toBeVisible();
+});
+
+// GH-160 (C09, R105): closing the account through DELETE /v1/me. Irreversible, so every status has a test
+// that says what is cleared on this device. The session is `fg.mock.session`, the order draft `fg.order.draft.v1`.
+
+const SESSION_KEY = "fg.mock.session";
+const DRAFT_KEY = "fg.order.draft.v1";
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+const CLOSE = "Fermer mon compte";
+const CONFIRM = "Oui, fermer mon compte";
+const noContent = (): Reply => ({ status: 204 });
+
+/** A real order draft (the order form saves one on its first step), so "the draft is removed" can fail. */
+async function seedDraft(page: Page) {
+  await page.goto("/fr/commander/expediteur");
+  await expect.poll(() => stored(page, DRAFT_KEY)).not.toBeNull();
+}
+
+async function openClose(page: Page) {
+  await openProfile(page);
+  await main(page).getByRole("button", { name: CLOSE }).click();
+  await expect(page.getByRole("dialog")).toContainText("Fermer votre compte ?");
+}
+const confirmButton = (page: Page) => page.getByRole("button", { name: CONFIRM });
+
+test("GH-160 R105: confirm sends one DELETE /v1/me without a key, ends the session and the draft, goes home", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { "DELETE /v1/me": noContent });
+  await seedDraft(page);
+  await openClose(page);
+  await confirmButton(page).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  await page.waitForLoadState("networkidle");
+  // Still home: the page guard did not send the closed person to sign-in on the way.
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me")).toEqual([
+    { method: "DELETE", path: "/v1/me", body: null, key: null },
+  ]);
+  expect(await stored(page, SESSION_KEY)).toBeNull();
+  expect(await stored(page, DRAFT_KEY)).toBeNull();
+});
+
+test("GH-160: a locked draft (hidden by an earlier 401) is removed with the account", async ({
+  page,
+}) => {
+  await fakeApi(page, { "DELETE /v1/me": noContent });
+  await seedDraft(page);
+  await page.evaluate((key) => {
+    const draft = JSON.parse(localStorage.getItem(key)!) as object;
+    const lock = { userId: "acc-customer", until: Date.now() + 30 * 60_000 };
+    localStorage.setItem(key, JSON.stringify({ ...draft, lock }));
+  }, DRAFT_KEY);
+  await openClose(page);
+  await confirmButton(page).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(await stored(page, DRAFT_KEY)).toBeNull();
+});
+
+test("GH-160: a double click on confirm sends one DELETE", async ({ page }) => {
+  const api = await fakeApi(page, {
+    "DELETE /v1/me": async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return noContent();
+    },
+  });
+  await openClose(page);
+  await confirmButton(page).dblclick();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+});
+
+test("GH-160: a click after the 204, while the home page loads, sends nothing more", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { "DELETE /v1/me": noContent });
+  // The way home is slow, so the dialog is still open after the answer.
+  await page.route(/\/fr\?_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await openClose(page);
+  await confirmButton(page).click();
+  await expect.poll(() => api.calls("DELETE /v1/me").length).toBe(1);
+  await confirmButton(page).click({ force: true, noWaitAfter: true });
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+  expect(page.url()).not.toContain("connexion");
+});
+
+test("GH-160: 409 activeOrder shows the active-order text and keeps the session and the draft", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "DELETE /v1/me": () => ({
+      status: 409,
+      body: err("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]),
+    }),
+  });
+  await seedDraft(page);
+  await openClose(page);
+  await confirmButton(page).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Vous ne pouvez pas fermer votre compte pour le moment");
+  await expect(dialog).toContainText(
+    "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée.",
+  );
+  await expect(dialog.getByRole("link", { name: "Voir mes commandes" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: CONFIRM })).toHaveCount(0);
+  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+  expect(await stored(page, SESSION_KEY)).not.toBeNull();
+  expect(await stored(page, DRAFT_KEY)).not.toBeNull();
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+  // Dismissed and opened again: a new confirmation is the person's own act, not a retry.
+  await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+  await main(page).getByRole("button", { name: CLOSE }).click();
+  await expect(confirmButton(page)).toBeVisible();
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+});
+
+for (const [name, reply] of [
+  ["500", (): Reply => ({ status: 500, body: err("INTERNAL_ERROR") })],
+  ["a network cut", (): Reply | "abort" => "abort"],
+] as const) {
+  test(`GH-160: ${name} says it failed, clears nothing, and a new confirmation tries again`, async ({
+    page,
+  }) => {
+    let answer: () => Reply | "abort" = reply;
+    const api = await fakeApi(page, { "DELETE /v1/me": () => answer() });
+    await seedDraft(page);
+    await openClose(page);
+    await confirmButton(page).click();
+    await expect(page.getByRole("dialog")).toContainText("La fermeture a échoué. Réessayez.");
+    await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+    expect(await stored(page, SESSION_KEY)).not.toBeNull();
+    expect(await stored(page, DRAFT_KEY)).not.toBeNull();
+    await expect(page).toHaveURL(/\/fr\/compte\/profil$/);
+    // No automatic retry: one request so far.
+    expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+    answer = noContent;
+    await confirmButton(page).click();
+    await expect(page).toHaveURL(/\/fr$/);
+    expect(api.calls("DELETE /v1/me")).toHaveLength(2);
+    expect(await stored(page, SESSION_KEY)).toBeNull();
+    expect(await stored(page, DRAFT_KEY)).toBeNull();
+  });
+}
+
+test("GH-160: 401 goes to sign-in, never says the account is closed, and the draft is removed", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "DELETE /v1/me": () => ({ status: 401, body: err("AUTH_REQUIRED") }),
+  });
+  await seedDraft(page);
+  await openClose(page);
+  await confirmButton(page).click();
+  await page.waitForURL(/\/fr\/connexion/);
+  expect(await stored(page, SESSION_KEY)).toBeNull();
+  // B1: removed, not locked. The person just confirmed erasing the account, and a lock would stay
+  // on the device for good if the account is closed (nobody can unlock it).
+  expect(await stored(page, DRAFT_KEY)).toBeNull();
+  await expect(page.getByText("fermé")).toHaveCount(0);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+});
+
+test("GH-160: 403 says the action is not allowed and keeps the session and the draft", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "DELETE /v1/me": () => ({ status: 403, body: err("ACCESS_DENIED") }),
+  });
+  await seedDraft(page);
+  await openClose(page);
+  await confirmButton(page).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Vous n'avez pas le droit d'effectuer cette action.",
+  );
+  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+  expect(await stored(page, SESSION_KEY)).not.toBeNull();
+  expect(await stored(page, DRAFT_KEY)).not.toBeNull();
+  await expect(page).toHaveURL(/\/fr\/compte\/profil$/);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+});
+
+test("GH-160 RV-30: no mock table answers for the close (nothing seeded, DELETE reaches the API)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { "DELETE /v1/me": noContent });
+  await openClose(page);
+  const seeded = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k.startsWith("fg.mock.") && k !== "fg.mock.session"),
+  );
+  expect(seeded).toEqual([]);
+  await confirmButton(page).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+});
+
+test("GH-160 N3: keeping the account (Garder) sends no DELETE and clears nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { "DELETE /v1/me": noContent });
+  await seedDraft(page);
+  await openClose(page);
+  await page.getByRole("button", { name: "Non, garder mon compte" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(0);
+  expect(await stored(page, SESSION_KEY)).not.toBeNull();
+  expect(await stored(page, DRAFT_KEY)).not.toBeNull();
+});
+
+// S1: the DELETE was sent but its answer is lost. GET /v1/me tells whether the account is still there.
+for (const [name, lost] of [
+  ["a 500", (): Reply => ({ status: 500, body: err("INTERNAL_ERROR") })],
+  ["a network cut", (): Reply | "abort" => "abort"],
+] as const) {
+  test(`GH-160 S1: ${name}, then GET /v1/me answers 401: signed out, draft removed, never "closed"`, async ({
+    page,
+  }) => {
+    let accountGone = false;
+    const api = await fakeApi(page, {
+      "DELETE /v1/me": () => {
+        accountGone = true;
+        return lost();
+      },
+      "GET /v1/me": () =>
+        accountGone ? { status: 401, body: err("AUTH_REQUIRED") } : { status: 200, body: meBody() },
+    });
+    await seedDraft(page);
+    await openClose(page);
+    await confirmButton(page).click();
+    await page.waitForURL(/\/fr\/connexion/);
+    expect(await stored(page, SESSION_KEY)).toBeNull();
+    expect(await stored(page, DRAFT_KEY)).toBeNull();
+    await expect(page.getByText("fermé")).toHaveCount(0);
+    expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+  });
+
+  test(`GH-160 S1: ${name}, then GET /v1/me also fails: says the result is unknown, clears nothing`, async ({
+    page,
+  }) => {
+    let sent = false;
+    const api = await fakeApi(page, {
+      "DELETE /v1/me": () => {
+        sent = true;
+        return lost();
+      },
+      "GET /v1/me": () => (sent ? "abort" : { status: 200, body: meBody() }),
+    });
+    await seedDraft(page);
+    await openClose(page);
+    await confirmButton(page).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier.",
+    );
+    await expect(page.getByRole("dialog")).not.toContainText("La fermeture a échoué");
+    expect(await stored(page, SESSION_KEY)).not.toBeNull();
+    expect(await stored(page, DRAFT_KEY)).not.toBeNull();
+    await expect(page).toHaveURL(/\/fr\/compte\/profil$/);
+    expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+  });
+}
+
+test("GH-160 S1: a 500 then GET /v1/me answers 200: the account exists, failure text, new confirm allowed", async ({
+  page,
+}) => {
+  let answer: () => Reply = () => ({ status: 500, body: err("INTERNAL_ERROR") });
+  const api = await fakeApi(page, { "DELETE /v1/me": () => answer() });
+  await openClose(page);
+  const before = api.calls("GET /v1/me").length;
+  await confirmButton(page).click();
+  await expect(page.getByRole("dialog")).toContainText("La fermeture a échoué. Réessayez.");
+  expect(api.calls("GET /v1/me").length).toBe(before + 1);
+  answer = noContent;
+  await confirmButton(page).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me")).toHaveLength(2);
 });

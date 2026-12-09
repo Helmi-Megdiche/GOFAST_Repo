@@ -166,7 +166,8 @@
     "home": "Home",
     "loading": "Loading…",
     "from": "From",
-    "notAvailableYet": "This section is not available yet."
+    "notAvailableYet": "This section is not available yet.",
+    "pricesUnavailable": "Prices cannot be shown right now."
   },
   "languageSwitcher": {
     "label": "Language"
@@ -369,7 +370,8 @@
     "signIn": "Sign in",
     "order": "Order",
     "openMenu": "Open the menu",
-    "closeMenu": "Close the menu"
+    "closeMenu": "Close the menu",
+    "account": "My account"
   },
   "footer": {
     "tagline": "Express delivery of documents and parcels.",
@@ -842,7 +844,19 @@
       "inZone": "This address is served.",
       "outOfZone": "This address is not served yet.",
       "unknown": "Address not recognised. Pick a suggestion or place a pin.",
-      "pinPosition": "Pin at {x}% from the left and {y}% from the top. Press Enter to place it."
+      "pinPosition": "Pin at {x}% from the left and {y}% from the top. Press Enter to place it.",
+      "delegation": "Delegation",
+      "delegationPlaceholder": "Choose a delegation",
+      "delegationHint": "Type the street and number, then choose the delegation.",
+      "delegationMissing": "Choose the delegation of this address.",
+      "delegationsFailed": "The list of delegations cannot be loaded.",
+      "checkFailed": "The address cannot be checked right now.",
+      "governorates": {
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "Manouba",
+        "tunis": "Tunis"
+      }
     },
     "sender": {
       "title": "Where does the parcel leave from?",
@@ -919,7 +933,12 @@
       "submit": "Review my order",
       "pricing": "Calculating the price…",
       "unavailable": "Not available yet for these addresses.",
-      "unavailablePackaging": "No price yet with GOFAST packaging."
+      "unavailablePackaging": "No price yet with GOFAST packaging.",
+      "notAvailable": "Not available yet.",
+      "quoteFailed": "The price cannot be calculated right now.",
+      "retry": "Try again",
+      "parcelsRefused": "These parcels are over the limit (number or weight).",
+      "changeParcels": "Change the parcels"
     },
     "price": {
       "title": "Your price",
@@ -941,7 +960,8 @@
         "discount": "Discount",
         "vat": "VAT",
         "stamp": "Fiscal stamp",
-        "packaging": "GOFAST packaging"
+        "packaging": "GOFAST packaging",
+        "noSurcharge": "Surcharge"
       },
       "surchargeNames": {
         "rain": "Rain"
@@ -954,7 +974,12 @@
         "text": "The 15-minute guarantee has passed. New price: <next></next>. Before: <previous></previous>.",
         "accept": "Accept the new price",
         "accepted": "New price accepted."
-      }
+      },
+      "totalPlain": "Total",
+      "totalHt": "Total excl. VAT",
+      "guaranteePlain": "Price guaranteed for 15 minutes.",
+      "provisionalNoteApi": "The exact price shows at the Service step.",
+      "changed": "The price changed from <previous></previous> to <next></next>."
     },
     "review": {
       "title": "Check and confirm",
@@ -995,7 +1020,8 @@
         "title": "The connection was lost.",
         "text": "We don't know whether the order arrived. Try again: it will not be created twice.",
         "retry": "Try again",
-        "editBlocked": "Changes are blocked until this order gets an answer."
+        "editBlocked": "Changes are blocked until this order gets an answer.",
+        "serverTitle": "The service did not answer."
       },
       "errors": {
         "idempotencyConflict": "This order was already sent with different details. Reload the page.",
@@ -1011,7 +1037,9 @@
         "serviceUnavailable": "This service is no longer available for these addresses. Choose another one.",
         "returnBalanceDue": "A return fee balance must be settled before a new cash order.",
         "freightPayerNotAccepted": "Accept the pay-on-delivery terms to confirm.",
-        "accountClosed": "This account is closed. Sign in or create an account to order."
+        "accountClosed": "This account is closed. Sign in or create an account to order.",
+        "orderInvalid": "Some details are not accepted. Check the order.",
+        "accountNotAllowed": "This account cannot place orders."
       },
       "serviceLines": {
         "express": "{service}, in under 1 hour",
@@ -1095,7 +1123,8 @@
       "retry": "Try again",
       "wait": "Too many attempts. Try again in {seconds} s.",
       "unavailable": "The service is not answering right now. Your details are kept: try again in a moment.",
-      "maybeChanged": "Your password may already be changed. Try signing in with the new one."
+      "maybeChanged": "Your password may already be changed. Try signing in with the new one.",
+      "waitMinutes": "Too many attempts. Try again in {minutes} min."
     },
     "signUp": {
       "title": "Create an account",
@@ -1251,7 +1280,7 @@
       "title": "My order",
       "back": "My orders",
       "slip": "Order slip",
-      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}",
+      "summary": "{service}, {count, plural, one {# parcel} other {# parcels}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Estimated arrival",
       "history": "Order history",
       "lossReported": "A parcel of this order was reported lost.",
@@ -1319,8 +1348,7 @@
         "none": "Cancelled at no cost.",
         "applies": "Cancellation fee: <fee></fee>.",
         "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you."
-      },
-      "freeUnlessArrived": "Canceling is free unless the driver has already arrived. If they have, a fee of <fee></fee> applies under the terms."
+      }
     }
   },
   "parcels": {
@@ -1660,9 +1688,10 @@
     "removeDialog": {
       "addressTitle": "Remove this address?",
       "recipientTitle": "Remove this recipient?",
-      "text": "It will be removed from your address book. Your orders do not change.",
       "confirm": "Yes, remove",
-      "keep": "No, keep it"
+      "keep": "No, keep it",
+      "addressText": "It will be removed from your address book. Your orders do not change.",
+      "recipientText": "It will be removed from your address book. Your orders do not change."
     }
   },
   "profile": {
@@ -1725,9 +1754,10 @@
         "seeOrders": "See my orders",
         "seeInvoices": "See my invoices",
         "dismiss": "Close"
-      }
+      },
+      "unknown": "We do not know whether your account was closed. Sign in to check."
     },
-    "unavailable": "Google sign-in and closing the account are not available yet."
+    "unavailable": "Google sign-in is not available yet."
   },
   "emailScreen": {
     "title": "E-mail address",

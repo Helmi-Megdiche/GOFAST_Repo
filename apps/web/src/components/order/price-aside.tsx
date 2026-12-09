@@ -1,13 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Card, KeyValue } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { EXAMPLE_PRICE_ROWS } from "@/lib/data/fixtures/pricing";
-import { type LineAmount, type PriceLine, type Quote } from "@fastgo/domain";
+import { type LineAmount, type PriceLine } from "@fastgo/domain";
 import { exampleMakeQuote } from "@/lib/order/example-data";
-import { presentPriceLines } from "@/lib/order/price-lines";
+import type { DraftQuote } from "@/lib/order/draft";
+import { priceRows, zoneName } from "@/lib/order/funnel";
+import { lowestFromPrice } from "@/lib/order/quotes";
+import { useCatalog } from "./use-catalog";
 
 /** Lowest example total, shown as "Dès …" once the delivery address is known (W12, W13). */
 function lowestExample(zone: string): number {
@@ -48,6 +51,9 @@ export function PricePending() {
 
 export function PriceProvisional({ zone }: { zone: string }) {
   const t = useTranslations("order.price");
+  const { api, catalog } = useCatalog();
+  // Api: the catalog's lowest "from" price, and no amount at all when it names none.
+  const from = api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample(zone);
   return (
     <Card
       as="aside"
@@ -55,15 +61,17 @@ export function PriceProvisional({ zone }: { zone: string }) {
       className="flex flex-col gap-2 md:sticky md:top-4"
     >
       <h2 className="text-h4">{t("provisional")}</h2>
-      <p className="font-display text-[30px] leading-tight font-bold">
-        {t.rich("from", { amount: () => <Money millimes={lowestExample(zone)} /> })}
-      </p>
-      <p className="text-2xs text-muted">{t("provisionalNote")}</p>
+      {from != null ? (
+        <p className="font-display text-[30px] leading-tight font-bold">
+          {t.rich("from", { amount: () => <Money millimes={from} /> })}
+        </p>
+      ) : null}
+      <p className="text-2xs text-muted">{t(api ? "provisionalNoteApi" : "provisionalNote")}</p>
     </Card>
   );
 }
 
-export function PriceTotal({ quote }: { quote: Quote }) {
+export function PriceTotal({ quote }: { quote: DraftQuote }) {
   const t = useTranslations("order.price");
   return (
     <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
@@ -71,7 +79,7 @@ export function PriceTotal({ quote }: { quote: Quote }) {
       <p className="font-display text-[30px] leading-tight font-bold">
         <Money millimes={quote.totalMillimes} />
       </p>
-      <p className="text-2xs text-muted">{t("guarantee")}</p>
+      <p className="text-2xs text-muted">{t(quote.api ? "guaranteePlain" : "guarantee")}</p>
     </Card>
   );
 }
@@ -96,9 +104,16 @@ function PriceLineCount({ line }: { line: LineAmount }) {
 }
 
 /** R204: every line, even at 0,000, then the total. R207: surcharge name and ceiling. */
-export function PriceLines({ quote, serviceName }: { quote: Quote; serviceName: string }) {
+export function PriceLines({ quote, serviceName }: { quote: DraftQuote; serviceName: string }) {
   const t = useTranslations("order.price");
   const p = useTranslations("placeholders");
+  const locale = useLocale();
+  const { catalog } = useCatalog();
+  const api = quote.api;
+  // The mock's zone is a letter; the API's is the délégation of the quote.
+  const zone = api
+    ? zoneName(catalog, api.arrivalZoneId, locale, api.arrivalZoneName)
+    : quote.input.zone;
   const name = t(`surchargeNames.${quote.surcharge.code}`);
   const ceiling: ReactNode =
     quote.surcharge.ceilingMillimes == null ? (
@@ -108,12 +123,15 @@ export function PriceLines({ quote, serviceName }: { quote: Quote; serviceName: 
     );
 
   const terms: Record<PriceLine, ReactNode> = {
-    base: t("lines.base", { service: serviceName, zone: quote.input.zone }),
+    base: t("lines.base", { service: serviceName, zone }),
     distance: t("lines.distance"),
     weight: t("lines.weight"),
     options: t("lines.options"),
     packaging: t("lines.packaging"),
-    surcharge: t.rich("lines.surcharge", { name, ceiling: () => ceiling }),
+    surcharge:
+      api && !api.surcharge
+        ? t("lines.noSurcharge")
+        : t.rich("lines.surcharge", { name, ceiling: () => ceiling }),
     discount: t("lines.discount"),
     vat: t("lines.vat"),
     stamp: t("lines.stamp"),
@@ -121,14 +139,14 @@ export function PriceLines({ quote, serviceName }: { quote: Quote; serviceName: 
 
   return (
     <KeyValue
-      items={presentPriceLines(quote).map(([line, found]) => ({
+      items={priceRows(quote).map(({ kind, amount }) => ({
         term: (
           <>
-            {terms[line]}
-            <PriceLineCount line={found} />
+            {terms[kind]}
+            {amount ? <PriceLineCount line={amount} /> : null}
           </>
         ),
-        value: <Money millimes={found.totalMillimes} />,
+        value: amount ? <Money millimes={amount.totalMillimes} /> : p("price"),
       }))}
     />
   );

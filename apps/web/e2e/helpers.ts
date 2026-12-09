@@ -70,3 +70,16 @@ export async function formHydrated(page: Page) {
     return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
   });
 }
+
+/**
+ * Content-Security-Policy-Report-Only violations (GH-162). The browser logs each one to the console
+ * ("[Report Only] Refused to ..."); returns the live list, to read after the page work is done.
+ */
+export function watchCspViolations(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (/report only|content security policy/i.test(text)) seen.push(text);
+  });
+  return seen;
+}

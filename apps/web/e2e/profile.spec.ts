@@ -126,8 +126,7 @@ test.describe("C09: closing the account (R105)", () => {
     expect(row).toMatchObject({ status: "closed", name: null, phone: null, email: null });
 
     // Sign-in with the old phone fails (same message as an unknown account).
-    await page.goto("/fr/connexion");
-    await page.waitForLoadState("networkidle");
+    await openForm(page, "/fr/connexion");
     await page.locator('main input[name="identifier"]').fill(EMPTY_CUSTOMER);
     await page.locator('main input[name="password"]').fill(PASSWORD);
     await page.locator('main button[type="submit"]').last().click();

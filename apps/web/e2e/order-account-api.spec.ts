@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
+import { funnelReply } from "./funnel-api";
 import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 /**
@@ -9,6 +11,7 @@ import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
  */
 
 type Row = Record<string, unknown>;
+type Order = components["schemas"]["Order"];
 type Call = { method: string; path: string; body: Row | null };
 type Reply = { status: number; body?: unknown };
 
@@ -73,12 +76,24 @@ const apiOrder: Row = {
       barcode: "BC-1",
       type: "medium",
       weight_declared_g: 2000,
+      weight_measured_g: null,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
       status: "to_collect",
       attempts: 0,
     },
   ],
   loss_reported: false,
   cancel: null,
+  cancel_option: { option: "free", fee_millimes: null },
+  fragile: false,
+};
+
+/** What the API says once an order is over: the stored record, and nothing left to cancel. */
+const NO_CANCEL: Order["cancel_option"] = { option: "none", fee_millimes: null };
+const CANCELED: Pick<Order, "cancel" | "cancel_option"> = {
+  cancel: { at: MORNING.toISOString(), fee: "none", fee_millimes: null },
+  cancel_option: NO_CANCEL,
 };
 
 /** A fake /v1. `account: null` is a guest (GET /v1/me answers 401, no session copy). */
@@ -138,7 +153,10 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       body: raw ? (JSON.parse(raw) as Row) : null,
     });
     let reply: Reply;
-    if (key === "GET /v1/me") {
+    const funnel = funnelReply(key, raw ? JSON.parse(raw) : null);
+    if (funnel) {
+      reply = funnel;
+    } else if (key === "GET /v1/me") {
       if (state.meGate) await state.meGate;
       reply = state.meStatus
         ? { status: state.meStatus, body: { error: { code: "INTERNAL" } } }
@@ -563,7 +581,7 @@ test("GH-141 CMD-06: W16 reads the order once: list and order, no tracking", asy
 
 test("GH-141: a canceled order shows the notice and no step", async ({ page }) => {
   const api = await fakeApi(page);
-  api.state.order = { ...apiOrder, status: "canceled", cancel: { fee: "none" } } as never;
+  api.state.order = { ...apiOrder, status: "canceled", ...CANCELED };
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await expect(card(page).getByText("Commande annulée")).toBeVisible();
   await expect(checkingStep(page)).toHaveCount(0);
@@ -575,7 +593,7 @@ test("GH-141 CMD-08: a cancel on W16 reads the order again and drops the timelin
 }) => {
   const api = await fakeApi(page);
   api.state.order = { ...apiOrder, status: "received" };
-  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", ...CANCELED };
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await cancelOnW16(page);
   await expect(card(page).getByText("Commande annulée")).toBeVisible();
@@ -588,7 +606,7 @@ test("GH-141: a refused cancel keeps its warning while W16 reads the order again
   const api = await fakeApi(page);
   api.state.order = { ...apiOrder, status: "received" };
   api.state.cancelStatus = 409;
-  api.state.afterCancel = { ...apiOrder, status: "delivered" };
+  api.state.afterCancel = { ...apiOrder, status: "delivered", cancel_option: NO_CANCEL };
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await cancelOnW16(page);
   // The new status is on screen: the re-read is done.
@@ -601,7 +619,7 @@ test("GH-141: a failed re-read after a cancel offers retry, not the old order", 
 }) => {
   const api = await fakeApi(page);
   api.state.order = { ...apiOrder, status: "received" };
-  api.state.afterCancel = { ...apiOrder, status: "canceled", cancel: { fee: "none" } };
+  api.state.afterCancel = { ...apiOrder, status: "canceled", ...CANCELED };
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await expect(checkingStep(page)).toHaveAttribute("aria-current", "step");
   api.state.failReadsAfterCancel = true;

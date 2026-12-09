@@ -393,7 +393,7 @@ test("Google: a second tab cannot skip the e-mail code of a known e-mail (R103, 
   await expect(page).toHaveURL(/\/fr\/code$/);
   // Tab 2: the known Google e-mail replaces the sign-in in progress, e-mail not confirmed.
   const other = await page.context().newPage();
-  await other.goto("/fr/connexion");
+  await openForm(other, "/fr/connexion");
   await other.locator("main button").filter({ hasText: "Google" }).first().click();
   await other.getByRole("button", { name: /Sami T\./ }).click();
   await expect(other).toHaveURL(/\/fr\/google-telephone$/);
@@ -447,4 +447,32 @@ test("a password reset right after a sign-up code gets its own code and works (i
   await expect(
     page.getByText("Mot de passe enregistré. Vous pouvez vous connecter."),
   ).toBeVisible();
+});
+
+test("N8 (GH-159): the header offers the account, not Connexion, while a session exists", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const header = page.locator("header");
+  await expect(header.getByRole("link", { name: "Connexion" })).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "fg.mock.session",
+      JSON.stringify({
+        accountId: "acc-customer",
+        userId: "acc-customer",
+        role: null,
+        kind: "customer",
+        contract: null,
+        phoneVerified: true,
+        maskedPhone: "+216 98 ••• 001",
+      }),
+    ),
+  );
+  await page.reload();
+  const account = header.getByRole("link", { name: "Mon compte" });
+  await expect(account).toBeVisible();
+  await expect(account).toHaveAttribute("href", "/fr/compte");
+  await expect(header.getByRole("link", { name: "Connexion" })).toHaveCount(0);
 });

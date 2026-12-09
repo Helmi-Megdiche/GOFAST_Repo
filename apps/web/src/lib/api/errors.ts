@@ -38,7 +38,11 @@ export type OrderFailure =
         | "quoteExpired"
         | "outOfZone"
         | "phoneNotVerified"
-        | "quoteNotAccepted";
+        | "paymentNotAllowed"
+        | "freightPayerNotAccepted"
+        | "slotPast"
+        | "orderInvalid"
+        | "accountNotAllowed";
     }
   | { kind: "signIn" }
   | { kind: "tooManyAttempts" }
@@ -62,30 +66,47 @@ export function fieldNamesOf(value: unknown): string[] {
   return [...new Set(fields.map((field) => field.name))];
 }
 
-const RULE_REASONS: Record<string, Extract<OrderFailure, { kind: "refused" }>["error"]> = {
+type Refusal = Extract<OrderFailure, { kind: "refused" }>["error"];
+
+/** The 422 reasons of POST /v1/orders. A reason about the price asks for a new quote. */
+const RULE_REASONS: Record<string, Refusal> = {
   outOfZone: "outOfZone",
   phoneRequired: "phoneNotVerified",
-  quoteChanged: "quoteNotAccepted",
+  quoteChanged: "quoteExpired",
+  addressMismatch: "quoteExpired",
+  priceUnavailable: "quoteExpired",
+  contractRequired: "paymentNotAllowed",
+  freightPayerRequired: "freightPayerNotAccepted",
+  slotInvalid: "slotPast",
 };
 
-/** ErrorBody of POST /v1/orders to the UI errors that already exist. Server text is never shown. */
+const refused = (error: Refusal): OrderFailure => ({ kind: "refused", error });
+
+/**
+ * ErrorBody of POST /v1/orders to the UI errors. Server text is never shown. "refused" means no
+ * order exists; "server" and "tooManyAttempts" may hide one, so the same key and bytes are kept.
+ */
 export function mapOrderFailure(status: number, value: unknown): OrderFailure {
   const body = asErrorBody(value);
   const traceId = traceIdOf(value);
   const code = body?.error.code;
   if (status === 401 || code === "AUTH_REQUIRED") return { kind: "signIn" };
   if (status === 429 || code === "TOO_MANY_ATTEMPTS") return { kind: "tooManyAttempts" };
-  if (code === "KEY_REUSED") return { kind: "refused", error: "idempotencyConflict" };
-  if (code === "QUOTE_EXPIRED") return { kind: "refused", error: "quoteExpired" };
+  if (code === "KEY_REUSED") return refused("idempotencyConflict");
+  // 404: the quote is unknown (purged), 410: it expired. Both are priced again (R205).
+  if (code === "NOT_FOUND" || code === "QUOTE_EXPIRED") return refused("quoteExpired");
+  if (code === "VALIDATION_FAILED") return refused("orderInvalid");
+  if (code === "ACCESS_DENIED") return refused("accountNotAllowed");
   if (code === "RULE_REFUSED") {
     for (const field of body?.error.fields ?? []) {
       // The server no longer takes this proof (used, expired or for another phone): a new code.
       if (field.name === "phone_check_id" && field.reason === "invalid") {
-        return { kind: "refused", error: "phoneNotVerified" };
+        return refused("phoneNotVerified");
       }
       const mapped = RULE_REASONS[field.reason];
-      if (mapped) return { kind: "refused", error: mapped };
+      if (mapped) return refused(mapped);
     }
+    return refused("orderInvalid");
   }
   return { kind: "server", traceId };
 }

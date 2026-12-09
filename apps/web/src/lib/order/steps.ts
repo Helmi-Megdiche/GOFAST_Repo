@@ -6,12 +6,12 @@ import {
   isQuoteValid,
   priceKey,
   type PriceInput,
-  type Quote,
   normalizePhone,
   type ServiceCode,
   type ZoneResult,
 } from "@fastgo/domain";
-import type { AddressDraft, OrderDraft } from "./draft";
+import type { QuoteAsk } from "../data/ports";
+import type { AddressDraft, DraftQuote, OrderDraft } from "./draft";
 import { phoneProofFor } from "./phone-proof";
 import { pricingPort } from "../data";
 import { parcelWeightsG, personSchema, requiredText } from "./schemas";
@@ -97,8 +97,12 @@ export function lacksPackagingPrice(draft: OrderDraft, service: ServiceCode): bo
 function serviceDone(draft: OrderDraft, at: number): boolean {
   // A priced field changed since the quote (e.g. the weight on W13): W14 prices it again (R205).
   if (draft.service.code == null || !quoteMatches(draft)) return false;
-  // An address changed since W14 to a zone without this service (e.g. Programmée).
-  if (!offeredServices(draft).includes(draft.service.code)) return false;
+  // An address changed since W14 to a zone without this service (e.g. Programmée). An API quote
+  // already proves its packaging price, also before the catalog is read again (GH-158).
+  const offered = draft.quote?.api
+    ? servicesOffered(draft.sender.address.zone, draft.recipient.address.zone)
+    : offeredServices(draft);
+  if (!offered.includes(draft.service.code)) return false;
   if (draft.service.code === "scheduled" && !isSlotInFuture(draft.service.slot, at)) return false;
   return true;
 }
@@ -126,9 +130,9 @@ export function priceInputOf(draft: OrderDraft): PriceInput | null {
  * A recalculated quote (R205), waiting for the customer to accept it. The total of the accepted
  * quote it replaces is kept in the draft, so "Avant : …" survives a reload.
  */
-export function withNewQuote(draft: OrderDraft, quote: Quote): OrderDraft {
+export function withNewQuote(draft: OrderDraft, quote: DraftQuote): OrderDraft {
   const replacedAccepted = draft.quote != null && draft.acceptedQuoteId === draft.quote.id;
-  return {
+  return newAttempt({
     ...draft,
     quote,
     // R607: the box names the freight amount, which is the old quote's: it has to be ticked again.
@@ -136,12 +140,43 @@ export function withNewQuote(draft: OrderDraft, quote: Quote): OrderDraft {
     previousTotalMillimes: replacedAccepted
       ? (draft.quote?.totalMillimes ?? null)
       : draft.previousTotalMillimes,
+  });
+}
+
+/**
+ * GH-158: an order was sent with this key and refused, so a new price is a new attempt with a new
+ * key. Never while an answer is awaited (R202). The mock keeps one key per draft, as before.
+ */
+function newAttempt(draft: OrderDraft): OrderDraft {
+  if (draft.submitAttemptedAt == null || draft.pendingSubmit || !usesApi("pricing")) return draft;
+  return { ...draft, idempotencyKey: crypto.randomUUID(), submitAttemptedAt: null };
+}
+
+/** The quote request of the draft, for its service or for the one given (the W14 cards). */
+export function quoteAskOf(draft: OrderDraft, service = draft.service.code): QuoteAsk | null {
+  const input = priceInputOf({ ...draft, service: { ...draft.service, code: service } });
+  if (!input) return null;
+  return {
+    input,
+    departure: draft.sender.address,
+    arrival: draft.recipient.address,
+    declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
   };
 }
 
 export function quoteMatches(draft: OrderDraft): boolean {
   const input = priceInputOf(draft);
-  return input != null && draft.quote != null && priceKey(input) === priceKey(draft.quote.input);
+  if (!input || !draft.quote || priceKey(input) !== priceKey(draft.quote.input)) return false;
+  const api = draft.quote.api;
+  if (!api && usesApi("pricing")) return false;
+  // The domain key has none of these, and the server takes them from the quote, not from the order
+  // body (RV-05, RV-38): a moved delivery délégation would be delivered to the old one.
+  return (
+    !api ||
+    (api.departureZoneId === draft.sender.address.zoneId &&
+      api.arrivalZoneId === draft.recipient.address.zoneId &&
+      api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null))
+  );
 }
 
 /**

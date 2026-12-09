@@ -1,8 +1,9 @@
-import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
+import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
+import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
-import type { DetailCancelOption, OrderDetailResult } from "./account-orders";
-import type { AccountOrder } from "./order-model";
+import type { OrderDetailResult } from "./account-orders";
+import type { CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
@@ -15,8 +16,8 @@ import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
 
 /**
- * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOption` and
- * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOption` is null when
+ * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOffer` and
+ * `cancel` are what the cancel block needs, so W16 reads the order once; `cancelOffer` is null when
  * there is no cancel block (mock: a guest, or another account's order).
  */
 export type OrderConfirmation = {
@@ -25,8 +26,8 @@ export type OrderConfirmation = {
   pickup: { startUtc: string; endUtc: string } | null;
   slipHref: string | null;
   status: OrderStatus;
-  cancelOption: DetailCancelOption | null;
-  cancel: AccountOrder["cancel"];
+  cancelOffer: CancelOffer | null;
+  cancel: CancelRecord | null;
 };
 
 /** C01 (ESP-03). Codes, millimes and ISO dates only. */
@@ -82,9 +83,57 @@ export interface OrdersPort {
   lookupTracking(code: string): Promise<TrackingResult>;
 }
 
+/** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */
+export type Catalog = {
+  offers: {
+    code: ServiceCode;
+    fromMillimes: number | null;
+    packagingMillimes: number | null;
+    cutoffTime: string | null;
+  }[];
+  parcelTypes: { code: ParcelTypeCode; limit: string | null }[];
+  declaredValueFeeMillimes: number | null;
+  fragileFeeMillimes: number | null;
+  retryFeeMillimes: number | null;
+  returnFeeMillimes: number | null;
+  /** The délégations of the picker (api). */
+  zones: { id: string; name: string; nameAr: string; nameEn: string; governorate: string }[];
+};
+
+export type QuoteAsk = {
+  input: PriceInput;
+  departure: AddressDraft;
+  arrival: AddressDraft;
+  declaredValueMillimes: number | null;
+};
+
+export type ZoneSide = "departure" | "arrival";
+
+export type QuoteAnswer =
+  | { status: "ok"; quote: DraftQuote }
+  | {
+      status: "zoneRefused";
+      sides: Partial<Record<ZoneSide, "outOfZone" | "addressUnconfirmed">>;
+    }
+  /** `fields`: service, fragile, packaging or surcharge. */
+  | { status: "priceUnavailable"; fields: string[] }
+  | { status: "parcelsRefused"; reason: "tooManyParcels" | "tooHeavy" }
+  /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
+  | { status: "unavailable" };
+
+/** "limited": 429, the visitor must wait. "unavailable": any other answer with no meaning here. */
+export type ZoneAnswer = ZoneResult | { status: "limited" } | { status: "unavailable" };
+
 export interface PricingPort {
   readonly kind: "mock" | "api";
+  /** Api: false until the catalog is read, so nothing is offered without a known price. */
   packagingPriced(service: ServiceCode, parcelType: ParcelTypeCode): boolean;
+  /** Read once and kept; null when it cannot be read (the next call tries again). */
+  loadCatalog(): Promise<Catalog | null>;
+  forgetCatalog(): void;
+  checkZone(address: Pick<AddressDraft, "text" | "pin" | "zoneId">): Promise<ZoneAnswer>;
+  /** `at` is this device's time of the request (R205). */
+  quote(ask: QuoteAsk, at: number): Promise<QuoteAnswer>;
 }
 
 /** The code purposes of the auth port: sign-up, password reset and the order code. */
@@ -210,6 +259,23 @@ export interface AddressBookPort {
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
 export type PortProfile = Profile & { phoneVerified: boolean };
+/** Why the closing is refused (R105). The api knows only `activeOrder`: no route answers an amount due. */
+export type CloseBlocker = "activeOrder" | "amountDue";
+/**
+ * What closing the account came to. `closed`: the account is erased and the session ended here.
+ * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):
+ * this session may not close an account. `signedOut` (api 401): the session was already gone, so
+ * nothing says it was closed now, and the order draft goes with the copy. A network cut or a server
+ * error throws and clears nothing, once GET /v1/me has shown the account still exists. `unknown`
+ * (api): the DELETE got no readable answer and the check failed too; nothing is cleared.
+ */
+export type CloseOutcome =
+  | { status: "closed" }
+  | { status: "refused"; reason: CloseBlocker }
+  | { status: "notAllowed" }
+  | { status: "forbidden" }
+  | { status: "signedOut" }
+  | { status: "unknown" };
 export type ProfileWrite = { status: "ok" } | { status: "notFound" } | { status: "forbidden" };
 
 export interface ProfilePort {
@@ -233,4 +299,8 @@ export interface ProfilePort {
   setLocale(session: Session, locale: Locale): Promise<ProfileWrite>;
   /** The header switcher: silent, never throws. */
   saveLocaleIfSignedIn(locale: Locale): Promise<void>;
+  /** Read when the close dialog opens. The mock reads its tables; the api has none and answers null: the server decides at confirm. */
+  closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
+  /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
+  closeAccount(session: Session): Promise<CloseOutcome>;
 }
