@@ -364,6 +364,37 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
     }
   });
 
+  it("#139: a lock not given in time on cancel (a definer route) answers 409 busy AND writes the db_busy line with the operation", async () => {
+    ip = "10.20.1.11";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await q(`create function public.t139_busy_upd() returns trigger language plpgsql security definer as $$
+      begin raise exception 'forced lock timeout' using errcode = '55P03'; end $$`);
+    await q(
+      `create trigger t139_busy_upd before update on core.orders for each row execute function public.t139_busy_upd()`,
+    );
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    try {
+      const r = await call("POST", `/v1/orders/${order.id}/cancel`, {
+        body: { accepted_fee: "none" },
+        cookie: who.cookie,
+      });
+      expect(r.statusCode).toBe(409);
+      expect(r.json().error).toMatchObject({
+        code: "STATE_CONFLICT",
+        fields: [{ name: "request", reason: "busy" }],
+      });
+      const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("db_busy"));
+      expect(lines.map((l) => JSON.parse(l))).toEqual([
+        expect.objectContaining({ event: "db_busy", code: "55P03", operation: "cancelOrder" }),
+      ]);
+    } finally {
+      warn.mockRestore();
+      await q(`drop trigger t139_busy_upd on core.orders`);
+      await q(`drop function public.t139_busy_upd()`);
+    }
+  });
+
   it("#139: a lock not given in time (55P03) answers 409 busy and writes nothing", async () => {
     ip = "10.20.1.10";
     await q(`create function public.t139_busy() returns trigger language plpgsql security definer as $$

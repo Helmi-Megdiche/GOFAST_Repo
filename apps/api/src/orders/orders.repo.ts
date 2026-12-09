@@ -57,9 +57,8 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   if (code === "P0002") return new ApiError("NOT_FOUND");
   if (code === "42501") return new ApiError("ACCESS_DENIED");
   if (code === "40001") return new ApiError("STATE_CONFLICT");
-  // #139: a deadlock after its one retry (Db.withActor), or a lock not given in time: "busy, ask again"
-  if (code === "40P01" || code === "55P03")
-    return new ApiError("STATE_CONFLICT", [{ name: "request", reason: "busy" }]);
+  // #139: 40P01 (a deadlock after its one retry) and 55P03 (a lock not given in time) are NOT mapped here: they reach the
+  // error filter as they are, which answers 409 `busy` AND writes the `db_busy` line with the operation (change 3).
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
   if (code === "55000")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);

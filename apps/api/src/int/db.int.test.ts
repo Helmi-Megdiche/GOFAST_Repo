@@ -322,7 +322,20 @@ describe("#139: lock and statement limits per transaction, and the one deadlock 
     }
   });
 
-  it("a statement longer than statement_timeout fails with 57014; 0 means no limit", async () => {
+  it("0 leaves the role's own value: a DBA's ALTER ROLE limit is kept, not overwritten with 0 (review #139)", async () => {
+    await db.superClient.query("alter role fastgo_app set lock_timeout = '777ms'");
+    try {
+      const inside = await timed(0, 0).withActor(
+        me(),
+        async (tx) => (await tx.execute(sql`select current_setting('lock_timeout') as l`)).rows[0],
+      );
+      expect(inside).toEqual({ l: "777ms" });
+    } finally {
+      await db.superClient.query("alter role fastgo_app reset lock_timeout");
+    }
+  });
+
+  it("a statement longer than statement_timeout fails with 57014; 0 means no limit set by the API", async () => {
     const err = await timed(0, 200)
       .withActor(me(), (tx) => tx.execute(sql`select pg_sleep(0.6)`))
       .catch((e: unknown) => e);

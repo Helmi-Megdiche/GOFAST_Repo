@@ -20,7 +20,8 @@ export type CloseTimeoutEntry = { event: "db_close_timeout"; open: number };
 export type DbLogEntry = PoolErrorEntry | CloseTimeoutEntry;
 
 /**
- * #139 (PROVISIONAL values, settings DB_LOCK_TIMEOUT_MS and DB_STATEMENT_TIMEOUT_MS; 0 = off). Set per transaction, in the
+ * #139 (PROVISIONAL values, settings DB_LOCK_TIMEOUT_MS and DB_STATEMENT_TIMEOUT_MS; 0 = not set here, the role's or
+ * the database's own value stays). Set per transaction, in the
  * same `set_config(..., true)` statement as the identity: they die with the transaction (PgBouncer in transaction mode).
  * A lock not given in time is 55P03, a statement too long is 57014; the error filter answers them.
  */
@@ -187,7 +188,9 @@ export class Db {
       await client.query("begin");
       await client.query(
         "select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.role', $3, true), " +
-          "set_config('lock_timeout', $4, true), set_config('statement_timeout', $5, true)",
+          // 0 = this setting is off here: the value of the role or the database (set by a DBA) stays as it is
+          "set_config('lock_timeout', coalesce(nullif($4, '0'), current_setting('lock_timeout')), true), " +
+          "set_config('statement_timeout', coalesce(nullif($5, '0'), current_setting('statement_timeout')), true)",
         [...identity, ms(this.timeouts.lockTimeoutMs), ms(this.timeouts.statementTimeoutMs)],
       );
       const result = await fn(drizzle({ client, schema }));

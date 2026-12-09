@@ -21,7 +21,7 @@ const Env = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1).optional(),
   /** Key of the HMACs (codes, phones and identifiers in Redis). At least 32 characters. */
-  /** #139, PROVISIONAL technical defaults (not business values): per transaction, 0 = off. */
+  /** #139, PROVISIONAL technical defaults (not business values): per transaction, 0 = not set by the API (the role or database value stays). */
   DB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(0).default(2000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(10000),
   /** The worker's statement limit: its purges work in batches and may run longer than one request. */
@@ -52,7 +52,7 @@ export type Config = {
   totpKey?: Buffer;
   publicWebUrl?: string;
   smsProvider: "fake";
-  /** #139: the API's lock and statement limits, per transaction (ms, 0 = off). */
+  /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
   /** #139: the worker's (a longer statement limit). */
   dbWorkerTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };

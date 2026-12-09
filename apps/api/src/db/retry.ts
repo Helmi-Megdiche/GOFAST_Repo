@@ -6,9 +6,12 @@
  *
  * A call is listed only if (a test checks the first point):
  * - its operation has replay `key` or `state` in the contract, so a second try gives the same result as one;
- * - its transaction sends nothing outside the database. A deadlock rolls the whole transaction back, savepoints
- *   included (createOrder's tracking-number retry is one), so the second try starts clean. Today no listed call has a
- *   definer or a step that writes outside the database inside its transaction: one that ever does must leave this list.
+ * - its transaction writes nothing outside the database (no Redis, no SMS, no HTTP call). Its definers (cancel_order,
+ *   confirm_order, close_account, ...) only write tables, so a deadlock rolls all of it back, savepoints included
+ *   (createOrder's tracking-number retry is one), and the second try starts clean. A call whose transaction ever writes
+ *   outside the database must leave this list.
+ * - The retry also follows a failure caught inside the transaction (a 23505 rolled back to its savepoint, then a
+ *   deadlock): safe for the same reason, the whole transaction is rolled back.
  */
 export const DEADLOCK_RETRY = [
   "createOrder",
