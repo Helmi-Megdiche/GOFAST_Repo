@@ -77,10 +77,14 @@ export class ApiGuard implements CanActivate {
       req.actor = await this.sessions.resolve(
         (req.cookies ?? {}) as Record<string, string | undefined>,
       );
-      if (!req.actor) throw new ApiError("AUTH_REQUIRED");
-      if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
-      const params = (req.params ?? {}) as Record<string, unknown>;
-      if (!(await this.owners.allows(req.actor, op, params))) throw new ApiError("NOT_FOUND");
+      // #181: a route open to a guest takes a request with no live session; the handler sees `actor` null.
+      if (!req.actor && op.roles.includes("guest")) req.actor = null;
+      else if (!req.actor) throw new ApiError("AUTH_REQUIRED");
+      else {
+        if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
+        const params = (req.params ?? {}) as Record<string, unknown>;
+        if (!(await this.owners.allows(req.actor, op, params))) throw new ApiError("NOT_FOUND");
+      }
     }
 
     const fields: FieldError[] = [];

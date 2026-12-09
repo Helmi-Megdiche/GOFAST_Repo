@@ -121,8 +121,8 @@ describe("own-only seam", () => {
     const { OwnerCheck, SessionResolver } = await import("./http/session.ts");
     @Controller("v1")
     class Me {
-      @Post("orders")
-      @Operation("createOrder")
+      @Post("orders/:id/cancel")
+      @Operation("cancelOrder")
       create() {
         return { ok: true };
       }
@@ -145,7 +145,7 @@ describe("own-only seam", () => {
       const post = (cookie?: string) =>
         app.inject({
           method: "POST",
-          url: "/v1/orders",
+          url: "/v1/orders/2b1f4c1e-8f2a-4c56-9a43-6f0e2a7d1b10/cancel",
           payload: {},
           headers: cookie ? { cookie } : {},
         });

@@ -6,6 +6,8 @@ import { parse } from "yaml";
 
 export type Role =
   | "public"
+  /** #181: no session is allowed too; the handler then acts for a guest (only createOrder). */
+  | "guest"
   | "individual"
   | "merchant"
   | "agent"
