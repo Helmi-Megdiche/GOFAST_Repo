@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
-import { setSession, type Session } from "../data/session";
+import { getSession, setSession, type Session } from "../data/session";
+import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
+import { apiReadyDraft } from "../order/test-draft";
+import { readJson } from "../storage";
 import { AuthRequiredError, NetworkError, ServerError } from "./errors";
 import { createApiClient } from "./client";
 import { createApiProfile } from "./profile";
@@ -243,6 +247,139 @@ describe("api profile adapter, header switcher (R902 / RV-17)", () => {
     expect(profile.kind).toBe("api");
     expect(profile.emailAvailable).toBe(false);
     expect(profile.googleAvailable).toBe(false);
-    expect(profile.closeAvailable).toBe(false);
+    expect(profile.closeAvailable).toBe(true);
+  });
+});
+
+/**
+ * GH-160 (C09): DELETE /v1/me, R105. Irreversible, so every status of the contract has a case and each
+ * says what stays and what goes on this device. The route is `x-replay: state`: no Idempotency-Key, and
+ * a second call answers 401, so nothing here ever sends the call twice by itself.
+ */
+describe("api profile adapter, close the account (DELETE /v1/me)", () => {
+  const T0 = Date.parse("2026-11-04T08:30:00Z");
+  const OWNER: Session = {
+    accountId: "acc-1",
+    userId: "acc-1",
+    role: null,
+    kind: "customer",
+    contract: null,
+    phoneVerified: true,
+    maskedPhone: "+216 55 *** 456",
+  };
+
+  type Seen = Call & { key: string | null };
+
+  // The draft's windows (24 h, the GH-143 lock) run on the app clock.
+  beforeEach(() => setClock(() => T0));
+  afterEach(() => setClock());
+
+  /** Signed in with a saved draft (the draft holds names and phones), then the answer is `respond`. */
+  function closing(respond: () => Response) {
+    setSession(OWNER);
+    saveDraft(apiReadyDraft(T0), T0);
+    const seen: Seen[] = [];
+    const profile = createApiProfile(
+      createApiClient({
+        baseUrl: "http://web.test",
+        fetch: async (request) => {
+          seen.push({
+            method: request.method,
+            path: new URL(request.url).pathname,
+            body: await request.text(),
+            key: request.headers.get("idempotency-key"),
+          });
+          return respond();
+        },
+      }),
+    );
+    return { profile, seen };
+  }
+  const keptEverything = () => {
+    expect(getSession()).toEqual(OWNER);
+    expect(loadDraft(T0)).not.toBeNull();
+  };
+
+  it("204: DELETE /v1/me once, no body, no Idempotency-Key; the session and the draft go", async () => {
+    const { profile, seen } = closing(() => new Response(null, { status: 204 }));
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "closed" });
+    expect(seen).toEqual([{ method: "DELETE", path: "/v1/me", body: "", key: null }]);
+    expect(getSession()).toBeNull();
+    expect(readJson(DRAFT_KEY)).toBeNull();
+  });
+
+  it("204: a draft hidden by an earlier 401 (GH-143 lock) goes too", async () => {
+    const { profile } = closing(() => new Response(null, { status: 204 }));
+    const { lockDraft } = await import("../order/draft");
+    lockDraft(OWNER.userId, T0);
+    expect(isDraftLocked(undefined, T0)).toBe(true);
+    await profile.closeAccount(OWNER);
+    expect(readJson(DRAFT_KEY)).toBeNull();
+  });
+
+  it("409 activeOrder: refused, the session and the draft stay", async () => {
+    const { profile, seen } = closing(() =>
+      json(409, err("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }])),
+    );
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "activeOrder" });
+    expect(seen).toHaveLength(1);
+    keptEverything();
+  });
+
+  it.each([
+    ["no field", []],
+    ["another field", [{ name: "orders", reason: "other" }]],
+    ["another name", [{ name: "invoices", reason: "activeOrder" }]],
+  ])(
+    "409 with %s is not an activeOrder refusal: a server error, nothing cleared",
+    async (_n, f) => {
+      const { profile } = closing(() => json(409, err("STATE_CONFLICT", f)));
+      await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
+      keptEverything();
+    },
+  );
+
+  it("401: signed out, never closed; the copy goes and the draft is hidden for its owner (GH-143)", async () => {
+    const { profile } = closing(() => json(401, err("AUTH_REQUIRED")));
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+    expect(getSession()).toBeNull();
+    expect(loadDraft(T0)).toBeNull();
+    expect(isDraftLocked(undefined, T0)).toBe(true);
+  });
+
+  it("403: forbidden, the session and the draft stay", async () => {
+    const { profile, seen } = closing(() => json(403, err("ACCESS_DENIED")));
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "forbidden" });
+    expect(seen).toHaveLength(1);
+    keptEverything();
+  });
+
+  it("500: a server error with the trace id, nothing cleared, the call is not repeated", async () => {
+    const { profile, seen } = closing(() => json(500, err("INTERNAL_ERROR")));
+    await expect(profile.closeAccount(OWNER)).rejects.toMatchObject({ traceId: "tr-7" });
+    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
+    // Two calls by the caller, two requests: the adapter never retries on its own.
+    expect(seen).toHaveLength(2);
+    keptEverything();
+  });
+
+  it("a cut or a timeout: NetworkError, nothing cleared", async () => {
+    setSession(OWNER);
+    saveDraft(apiReadyDraft(T0), T0);
+    const profile = createApiProfile(
+      createApiClient({
+        baseUrl: "http://web.test",
+        fetch: async () => {
+          throw new TypeError("network");
+        },
+      }),
+    );
+    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(NetworkError);
+    keptEverything();
+  });
+
+  it("the api decides: no local blocker, whatever the stored copy says", () => {
+    const { profile } = closing(() => new Response(null, { status: 204 }));
+    expect(profile.closeBlocker(OWNER)).toBeNull();
   });
 });

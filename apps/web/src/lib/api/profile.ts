@@ -1,7 +1,7 @@
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
-import { getSession } from "../data/session";
-import type { PortProfile, ProfilePort, ProfileWrite } from "../data/ports";
+import { expireSession, getSession, hasSessionCopy, signOut } from "../data/session";
+import type { CloseOutcome, PortProfile, ProfilePort, ProfileWrite } from "../data/ports";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
 
@@ -43,7 +43,7 @@ export function createApiProfile(client: Client): ProfilePort {
     // No API route yet, or no web adapter yet: hidden, with a notice (the `account` switch plan).
     emailAvailable: false,
     googleAvailable: false,
-    closeAvailable: false,
+    closeAvailable: true,
     addressBookAvailable: true,
     invoicesAvailable: false,
     claimsAvailable: false,
@@ -74,6 +74,38 @@ export function createApiProfile(client: Client): ProfilePort {
 
     // R902 / RV-17: the body is {locale} alone, so the name and the toggles are never rewritten.
     setLocale: (_session, locale) => write(client, { locale }),
+
+    // No route says whether an order is open or an amount is due: DELETE /v1/me decides (409 activeOrder).
+    closeBlocker: () => null,
+
+    /**
+     * R105, DELETE /v1/me. `x-replay: state`: no Idempotency-Key, and a second call answers 401, so this
+     * is called once per confirmation and never retried. Only a 204 clears this device (the session as
+     * a sign-out does, and the order draft, locked or not: it holds the person's names and phones).
+     */
+    async closeAccount(): Promise<CloseOutcome> {
+      const { error, response } = await client.DELETE("/v1/me");
+      if (response.status === 204) {
+        // signOut, not clearSessionCopy: no "storage" event in this tab, so the page guard does not
+        // send the person to sign-in before the dialog takes them home (the same end as the mock).
+        signOut();
+        return { status: "closed" };
+      }
+      if (response.status === 409) {
+        const fields = asErrorBody(error)?.error.fields ?? [];
+        if (fields.some((f) => f.name === "orders" && f.reason === "activeOrder")) {
+          return { status: "refused", reason: "activeOrder" };
+        }
+      }
+      if (response.status === 403) return { status: "forbidden" };
+      if (response.status === 401) {
+        // Never "closed": the cookie is gone, which a second call after a close also looks like. The
+        // client already dropped the copy when auth is on the api; this covers the other flags.
+        if (hasSessionCopy()) expireSession();
+        return { status: "signedOut" };
+      }
+      return fail(response.status, error);
+    },
 
     async saveLocaleIfSignedIn(locale) {
       if (!getSession()) return;

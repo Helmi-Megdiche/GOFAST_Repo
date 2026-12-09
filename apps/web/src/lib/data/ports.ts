@@ -251,6 +251,20 @@ export interface AddressBookPort {
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
 export type PortProfile = Profile & { phoneVerified: boolean };
+/** Why the closing is refused (R105). The api knows only `activeOrder`: no route answers an amount due. */
+export type CloseBlocker = "activeOrder" | "amountDue";
+/**
+ * What closing the account came to. `closed`: the account is erased and the session ended here.
+ * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):
+ * this session may not close an account. `signedOut` (api 401): the session was already gone, so
+ * nothing says it was closed now. A network cut or a server error throws and clears nothing.
+ */
+export type CloseOutcome =
+  | { status: "closed" }
+  | { status: "refused"; reason: CloseBlocker }
+  | { status: "notAllowed" }
+  | { status: "forbidden" }
+  | { status: "signedOut" };
 export type ProfileWrite = { status: "ok" } | { status: "notFound" } | { status: "forbidden" };
 
 export interface ProfilePort {
@@ -274,4 +288,8 @@ export interface ProfilePort {
   setLocale(session: Session, locale: Locale): Promise<ProfileWrite>;
   /** The header switcher: silent, never throws. */
   saveLocaleIfSignedIn(locale: Locale): Promise<void>;
+  /** Read when the close dialog opens. The mock reads its tables; the api has none and answers null: the server decides at confirm. */
+  closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
+  /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
+  closeAccount(session: Session): Promise<CloseOutcome>;
 }
