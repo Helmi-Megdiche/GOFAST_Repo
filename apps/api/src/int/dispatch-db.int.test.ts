@@ -1147,13 +1147,15 @@ describe("GH-26 B2 R7 DR10: reschedule a failed pickup (database)", () => {
       const lock = open().withActor(as(role), (tx) =>
         tx.execute(sql`select core.lock_reschedule(${order}::uuid)`),
       );
-      const write = resched(as(role), order, iso(1), iso(3));
+      // The write starts only once the lock call is settled: a promise that rejects before anyone awaits it is an
+      // unhandled rejection, and Vitest then fails the whole run (exit 1) even with every test green.
+      const write = () => resched(as(role), order, iso(1), iso(3));
       if (allowed) {
         await lock;
-        expect([role, (await write).status]).toEqual([role, "confirmed"]);
+        expect([role, (await write()).status]).toEqual([role, "confirmed"]);
       } else {
         await expectDbError(lock, /order not found/);
-        await expectDbError(write, /order not found/);
+        await expectDbError(write(), /order not found/);
         expect((await rowOf(order)).status).toBe("pickup_failed");
       }
     }
