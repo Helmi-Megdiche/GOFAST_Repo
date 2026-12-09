@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import {
   checkLossValidation,
+  checkOrderSlots,
   checkParcelMove,
   checkUnassign,
   checkStaffParcelMove,
@@ -18,6 +19,19 @@ export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
 export type ParcelMoveIn = components["schemas"]["ParcelMove"];
 export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
+export type RescheduleIn = components["schemas"]["OrderReschedule"];
+export type RescheduleOut = components["schemas"]["OrderRescheduled"];
+type Window = { start_at: string; end_at: string };
+/** `core.lock_reschedule`: the state of the order, its service and the windows it stores (B2, R7). */
+export type LockedReschedule = {
+  orderStatus: OrderStatus;
+  service: string;
+  pickupSlot: Window | null;
+  deliverySlot: Window | null;
+};
+export type RescheduleDecision =
+  | { kind: "replay"; result: RescheduleOut }
+  | { kind: "reschedule"; from: "pickup_failed"; start: string; end: string };
 export type AssignmentIn = components["schemas"]["AssignmentCreate"];
 export type AssignmentOut = components["schemas"]["Assignment"];
 export type AssignmentEndOut = components["schemas"]["AssignmentEnd"];
@@ -120,6 +134,13 @@ export interface DispatchPort {
     decide: (f: LockedMission) => UnassignMissionDecision,
     now: () => Date,
   ): Promise<AssignmentEndOut>;
+  /** B2: lock the order, decide, give a `pickup_failed` order its new pickup window and put it back to `confirmed`. */
+  rescheduleOrder(
+    actor: Actor,
+    orderId: string,
+    decide: (f: LockedReschedule) => RescheduleDecision,
+    now: () => Date,
+  ): Promise<RescheduleOut>;
   /** A staff move on a parcel (retry, found): lock, decide, write. */
   moveParcel(
     actor: Actor,
@@ -206,6 +227,41 @@ export class DispatchService {
   /** DR10 (depot work): a parcel declared lost that turns up is back at the depot; a final order stays final (H4). */
   found(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
     return this.staffMove(actor, id, "found", body, null);
+  }
+
+  /**
+   * B2, R7, DR10. Replay by state: an order already `confirmed` with this window answers again. The window goes through the one rule of the
+   * slots (checkOrderSlots, the same as create) with the delivery slot stored on the order and the API clock, before any write.
+   */
+  reschedule(actor: Actor, id: string, body: RescheduleIn): Promise<RescheduleOut> {
+    return this.d.port.rescheduleOrder(
+      actor,
+      id,
+      (f) => {
+        const same = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+        if (
+          f.orderStatus === "confirmed" &&
+          f.pickupSlot &&
+          same(f.pickupSlot.start_at, body.slot.start_at) &&
+          same(f.pickupSlot.end_at, body.slot.end_at)
+        )
+          return { kind: "replay", result: { id, status: "confirmed", pickup_slot: body.slot } };
+        if (body.from !== f.orderStatus) throw conflict("from", "staleFrom");
+        const wrong = checkOrderSlots(
+          { serviceCode: f.service, serviceSlot: f.deliverySlot, pickupSlot: body.slot },
+          this.now().getTime(),
+        );
+        if (wrong.some((w) => w.name === "sender.slot"))
+          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
+        return {
+          kind: "reschedule",
+          from: "pickup_failed",
+          start: body.slot.start_at,
+          end: body.slot.end_at,
+        };
+      },
+      this.now,
+    );
   }
 
   /** DR08, R4, B1. The checks in this order: an active mission, the state of the order, the driver. The second assign never reaches a write. */

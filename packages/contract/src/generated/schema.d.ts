@@ -296,6 +296,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a failed pickup a new window
+         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`; 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+         */
+        post: operations["rescheduleOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcels/{id}/found": {
         parameters: {
             query?: never;
@@ -962,6 +982,19 @@ export interface components {
             save: boolean;
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
+        };
+        /** @description B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup window, two UTC instants. */
+        OrderReschedule: {
+            /** @enum {string} */
+            from: "pickup_failed";
+            slot: components["schemas"]["TimeWindow"];
+        };
+        OrderRescheduled: {
+            /** Format: uuid */
+            id: string;
+            pickup_slot: components["schemas"]["TimeWindow"];
+            /** @enum {string} */
+            status: "confirmed";
         };
         /** @description The pickup. `slot` is the window the driver comes in. */
         OrderSenderInput: {
@@ -2022,6 +2055,39 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rescheduleOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReschedule"];
+            };
+        };
+        responses: {
+            /** @description The order is `confirmed` with the new window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRescheduled"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

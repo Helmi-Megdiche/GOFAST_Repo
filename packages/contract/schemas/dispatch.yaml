@@ -101,3 +101,21 @@ AssignmentEnd:
     status: { type: string, enum: [finished] }
     end_reason: { type: string, enum: [withdrawn, driverRemoved] }
     order_status: { type: string, enum: [confirmed] }
+OrderReschedule:
+  type: object
+  description: >-
+    B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup
+    window, two UTC instants.
+  required: [from, slot]
+  additionalProperties: false
+  properties:
+    from: { type: string, enum: [pickup_failed] }
+    slot: { $ref: "common.yaml#/TimeWindow" }
+OrderRescheduled:
+  type: object
+  required: [id, status, pickup_slot]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    status: { type: string, enum: [confirmed] }
+    pickup_slot: { $ref: "common.yaml#/TimeWindow" }

@@ -900,3 +900,132 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
     expect(rows.every((r) => r.status === "finished" && r.end_reason === "withdrawn")).toBe(true);
   });
 });
+
+describe("GH-26 B2 R7 DR10: reschedule a failed pickup (HTTP)", () => {
+  const resched = (cookie: string | undefined, order: string, body: unknown) =>
+    post(`/v1/orders/${order}/reschedule`, body, cookie);
+  const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const slot = (a: number, b: number) => ({ start_at: hours(a), end_at: hours(b) });
+  const FAILED = "pickup_failed";
+  async function failedPickup(delivery?: { start_at: string; end_at: string }): Promise<string> {
+    const { order } = await onTheRoad();
+    await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+    await q(
+      "update core.orders set status = 'pickup_failed', service = $2, pickup_slot_start = $3, pickup_slot_end = $4, delivery_slot_start = $5, delivery_slot_end = $6 where id = $1",
+      [
+        order,
+        delivery ? "scheduled" : "standard",
+        hours(-5),
+        hours(-3),
+        delivery?.start_at ?? null,
+        delivery?.end_at ?? null,
+      ],
+    );
+    return order;
+  }
+  const row = async (order: string) =>
+    one(
+      "select status, pickup_slot_start, pickup_slot_end, (select count(*)::int from core.status_events where order_id = $1) as events from core.orders where id = $1",
+      [order],
+    );
+
+  it("DR10: Ops, Agt, Log and Adm get 200 `confirmed` with the new window and one event; SC, Dir, Cpt, Cai, the driver and a customer get 403; no cookie 401; nothing written for the refused", async () => {
+    for (const role of ["operations", "agent", "logistics", "admin"]) {
+      const order = await failedPickup();
+      const who = await person(role);
+      const body = { from: FAILED, slot: slot(24, 26) };
+      const res = await resched(who.cookie, order, body);
+      expect([role, res.statusCode]).toEqual([role, 200]);
+      expect(res.json()).toEqual({ id: order, status: "confirmed", pickup_slot: body.slot });
+      expect(await row(order)).toMatchObject({ status: "confirmed", events: 1 });
+      expect(
+        (
+          await one(
+            "select count(*)::int as n from core.status_events where order_id = $1 and actor_id = $2 and from_status = 'pickup_failed' and to_status = 'confirmed'",
+            [order, who.id],
+          )
+        ).n,
+      ).toBe(1);
+    }
+    const order = await failedPickup();
+    const before = await row(order);
+    for (const role of [
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+      "individual",
+    ])
+      expect([
+        role,
+        (await resched((await person(role)).cookie, order, { from: FAILED, slot: slot(24, 26) }))
+          .statusCode,
+      ]).toEqual([role, 403]);
+    expect((await resched(undefined, order, { from: FAILED, slot: slot(24, 26) })).statusCode).toBe(
+      401,
+    );
+    expect(await row(order)).toEqual(before);
+  });
+
+  it("R7: a window already over, empty or reversed is 422 slotInvalid on `slot`, zero rows changed; a scheduled order whose pickup starts where the delivery slot ends too; one minute before the end is 200", async () => {
+    const delivery = slot(48, 50);
+    const scheduled = await failedPickup(delivery);
+    const plain = await failedPickup();
+    const ops = await person("operations");
+    const refused: [string, ReturnType<typeof slot>][] = [
+      [plain, slot(-2, -1)],
+      [plain, slot(24, 24)],
+      [plain, slot(26, 24)],
+      [scheduled, { start_at: delivery.end_at, end_at: hours(52) }],
+      [scheduled, slot(51, 52)],
+    ];
+    for (const [order, w] of refused) {
+      const before = await row(order);
+      const res = await resched(ops.cookie, order, { from: FAILED, slot: w });
+      expect([res.statusCode, res.json().error.code, res.json().error.fields]).toEqual([
+        422,
+        "RULE_REFUSED",
+        [{ name: "slot", reason: "slotInvalid" }],
+      ]);
+      expect(await row(order)).toEqual(before);
+    }
+    const edge = {
+      start_at: new Date(Date.parse(delivery.end_at) - 60_000).toISOString(),
+      end_at: hours(52),
+    };
+    expect((await resched(ops.cookie, scheduled, { from: FAILED, slot: edge })).statusCode).toBe(
+      200,
+    );
+  });
+
+  it("validation and state: no `slot`, a `from` other than pickup_failed or an extra field is 400; an unknown order 404; an order that is not pickup_failed 409 staleFrom, nothing written; a second call with the same window is a replay: 200, no second event; another window is 409", async () => {
+    const order = await failedPickup();
+    const ops = await person("operations");
+    for (const body of [
+      { from: FAILED },
+      { slot: slot(24, 26) },
+      { from: "confirmed", slot: slot(24, 26) },
+      { from: FAILED, slot: slot(24, 26), x: 1 },
+    ])
+      expect([
+        JSON.stringify(body).slice(0, 30),
+        (await resched(ops.cookie, order, body)).statusCode,
+      ]).toEqual([JSON.stringify(body).slice(0, 30), 400]);
+    expect(
+      (await resched(ops.cookie, randomUUID(), { from: FAILED, slot: slot(24, 26) })).statusCode,
+    ).toBe(404);
+    const body = { from: FAILED, slot: slot(24, 26) };
+    const first = await resched(ops.cookie, order, body);
+    expect(first.statusCode).toBe(200);
+    const events = (await row(order)).events;
+    const again = await resched(ops.cookie, order, body);
+    expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
+    expect((await row(order)).events).toBe(events);
+    const other = await resched(ops.cookie, order, { from: FAILED, slot: slot(30, 32) });
+    expect([other.statusCode, other.json().error.fields[0].reason]).toEqual([409, "staleFrom"]);
+    const received = await failedPickup();
+    await q("update core.orders set status = 'received' where id = $1", [received]);
+    expect((await resched(ops.cookie, received, body)).statusCode).toBe(409);
+  });
+});

@@ -44,6 +44,7 @@ const DISPATCH = new Set([
   "returnParcel",
   "assignMission",
   "unassignMission",
+  "rescheduleOrder",
 ]);
 
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */

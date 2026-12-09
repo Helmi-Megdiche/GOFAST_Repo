@@ -1108,3 +1108,113 @@ describe("GH-26 R5 R501: attempts count the moves to delivery_failed, nothing el
     );
   });
 });
+
+describe("GH-26 B2 R7 DR10: reschedule a failed pickup (database)", () => {
+  const T0 = Date.parse(AT);
+  const iso = (hours: number) => new Date(T0 + hours * 3_600_000).toISOString();
+  /** An order whose pickup failed, with its stored pickup window (in the past) and, for `scheduled`, its delivery slot. */
+  async function failedPickup(delivery?: { start: number; end: number }): Promise<string> {
+    const order = await newOrder(delivery ? { service: "scheduled" } : {});
+    await q(
+      "update core.orders set status = 'pickup_failed', pickup_slot_start = $2, pickup_slot_end = $3, delivery_slot_start = $4, delivery_slot_end = $5 where id = $1",
+      [
+        order,
+        iso(-5),
+        iso(-3),
+        delivery ? iso(delivery.start) : null,
+        delivery ? iso(delivery.end) : null,
+      ],
+    );
+    return order;
+  }
+  const resched = (a: Actor, order: string, start: string, end: string, from = "pickup_failed") =>
+    open().withActor(a, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.reschedule_order(${order}::uuid, ${from}, ${start}::timestamptz, ${end}::timestamptz, ${AT}::timestamptz) as r`,
+      );
+      return (r.rows as { r: Record<string, string> }[])[0]!.r;
+    });
+  const rowOf = async (order: string) =>
+    await one(
+      "select status, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end from core.orders where id = $1",
+      [order],
+    );
+
+  it("DR10: Ops, Agt, Log and Adm may reschedule; the other roles are answered `order not found`, in lock_reschedule and in reschedule_order; nothing is written", async () => {
+    for (const role of BACKOFFICE_ROLES) {
+      const order = await failedPickup();
+      const allowed = rightOf(role, "DR10") !== "–";
+      const lock = open().withActor(as(role), (tx) =>
+        tx.execute(sql`select core.lock_reschedule(${order}::uuid)`),
+      );
+      const write = resched(as(role), order, iso(1), iso(3));
+      if (allowed) {
+        await lock;
+        expect([role, (await write).status]).toEqual([role, "confirmed"]);
+      } else {
+        await expectDbError(lock, /order not found/);
+        await expectDbError(write, /order not found/);
+        expect((await rowOf(order)).status).toBe("pickup_failed");
+      }
+    }
+  });
+
+  it("lock_reschedule says the state, the service, the stored pickup window and the stored delivery slot", async () => {
+    const order = await failedPickup({ start: 48, end: 50 });
+    const f = await open().withActor(as("agent"), async (tx) => {
+      const r = await tx.execute(sql`select core.lock_reschedule(${order}::uuid) as r`);
+      return (r.rows as { r: Record<string, unknown> }[])[0]!.r;
+    });
+    expect(f).toMatchObject({ status: "pickup_failed", service: "scheduled" });
+    expect(new Date(f.delivery_slot_end as string).toISOString()).toBe(iso(50));
+    expect(new Date(f.delivery_slot_start as string).toISOString()).toBe(iso(48));
+    expect(new Date(f.pickup_slot_end as string).toISOString()).toBe(iso(-3));
+  });
+
+  it("reschedule: the order goes `confirmed` with the new pickup window and one event with the staff id; nothing else changes", async () => {
+    const order = await failedPickup({ start: 48, end: 50 });
+    const before = await rowOf(order);
+    const r = await resched(as("logistics"), order, iso(24), iso(26));
+    expect(r).toMatchObject({ id: order, status: "confirmed" });
+    const after = await rowOf(order);
+    expect(after.status).toBe("confirmed");
+    expect(after.pickup_slot_start).toEqual(new Date(iso(24)));
+    expect(after.pickup_slot_end).toEqual(new Date(iso(26)));
+    expect(after.delivery_slot_start).toEqual(before.delivery_slot_start);
+    expect(after.delivery_slot_end).toEqual(before.delivery_slot_end);
+    expect(
+      await q(
+        "select from_status, to_status, actor_id from core.status_events where order_id = $1",
+        [order],
+      ),
+    ).toHaveProperty("rows", [
+      { from_status: "pickup_failed", to_status: "confirmed", actor_id: staffIds.logistics },
+    ]);
+  });
+
+  it("refused, zero rows changed: another state of the order or of `from`, a window that does not end after it starts, a window already over, a pickup that starts at or after the end of the delivery slot (R7)", async () => {
+    const order = await failedPickup({ start: 48, end: 50 });
+    const before = await counts(order);
+    const row = await rowOf(order);
+    const bad: [string, string, string, RegExp][] = [
+      [iso(24), iso(24), "pickup_failed", /window/i],
+      [iso(26), iso(24), "pickup_failed", /window/i],
+      [iso(-2), iso(0), "pickup_failed", /window/i], // ends at `p_at`: already over
+      [iso(-3), iso(-1), "pickup_failed", /window/i],
+      [iso(50), iso(52), "pickup_failed", /delivery slot/i], // starts where the delivery slot ends
+      [iso(51), iso(52), "pickup_failed", /delivery slot/i],
+      [iso(24), iso(26), "assigned", /state conflict|move refused/],
+      [iso(24), iso(26), "confirmed", /state conflict|move refused/],
+    ];
+    for (const [s, e, from, re] of bad)
+      await expectDbError(resched(as("operations"), order, s, e, from), re);
+    expect(await counts(order)).toEqual(before);
+    expect(await rowOf(order)).toEqual(row);
+    // one minute before the end of the delivery slot is accepted
+    const start = new Date(T0 + 50 * 3_600_000 - 60_000).toISOString();
+    await resched(as("operations"), order, start, iso(52));
+    expect((await rowOf(order)).status).toBe("confirmed");
+    // an order that is not `pickup_failed` any more is a state conflict
+    await expectDbError(resched(as("operations"), order, iso(24), iso(26)), /state conflict/);
+  });
+});

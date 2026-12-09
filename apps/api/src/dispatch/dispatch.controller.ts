@@ -24,6 +24,8 @@ import {
   type ParcelMoveIn,
   type ParcelMoveOut,
   type ParcelReturnIn,
+  type RescheduleIn,
+  type RescheduleOut,
 } from "./dispatch.service.ts";
 
 /** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
@@ -102,5 +104,16 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<AssignmentEndOut> {
     return this.dispatch.unassign(req.actor!, query);
+  }
+
+  @Post("orders/:id/reschedule")
+  @HttpCode(200)
+  @Operation("rescheduleOrder")
+  rescheduleOrder(
+    @Param("id") id: string,
+    @Body() body: RescheduleIn,
+    @Req() req: FastifyRequest,
+  ): Promise<RescheduleOut> {
+    return this.dispatch.reschedule(req.actor!, id, body);
   }
 }

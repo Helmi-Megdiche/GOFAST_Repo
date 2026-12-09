@@ -298,8 +298,6 @@ create trigger parcels_count_attempts before update of status on core.parcels
 -- ---- missions: R4, B1, DR08 --------------------------------------------------------------------------------------------------
 -- Assign and unassign a pickup mission (staff: Ops, Log, Adm). A mission is `proposed` to a driver; the driver's accept is the driver app's
 -- (#49, #50), not here. expires_at stays NULL: GOFAST gave no delay ("à mesurer au pilote", reponses-gofast.md), see RV-07.
--- TODO R7 (not built, waits for the supervisor's answer to the note of comment 7520169208): the pickup of a rescheduled order against the
--- delivery slot. Nothing here reads a slot.
 -- `withdrawn`: a proposal taken back by staff before the driver answered (the order did not move, so it is not `driverRemoved`).
 alter table core.missions drop constraint missions_end_reason_check;
 alter table core.missions add constraint missions_end_reason_check
@@ -430,6 +428,57 @@ grant execute on function core.lock_mission(uuid) to fastgo_app;
 grant execute on function core.assign_mission(uuid, uuid, text, timestamptz) to fastgo_app;
 grant execute on function core.unassign_mission(uuid, text, text, text, text, timestamptz) to fastgo_app;
 
+-- ---- orders: B2 reschedule, R7 ----------------------------------------------------------------------------------------------------
+-- `pickup_failed` -> `confirmed` with a new pickup window (DR10: Ops, Agt, Log, Adm). The pickup mission of the failed pickup already ended
+-- (pickupFailed), so the order simply waits for a new assignment. R7 (answer A of the supervisor, comment on #26, 8 Dec 19:43Z): a scheduled
+-- order's pickup starts before its delivery slot ends. The rule is packages/domain checkOrderSlots, decided by the API; here the net.
+grant select (service, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end) on core.orders to fastgo_order_writer;
+grant update (pickup_slot_start, pickup_slot_end) on core.orders to fastgo_order_writer;
+
+create function core.lock_reschedule(p_order uuid) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v jsonb;
+begin
+  v := core.lock_order(p_order, 'incident');
+  return v || (select jsonb_build_object('service', o.service, 'pickup_slot_start', o.pickup_slot_start, 'pickup_slot_end', o.pickup_slot_end,
+                                         'delivery_slot_start', o.delivery_slot_start, 'delivery_slot_end', o.delivery_slot_end)
+                 from core.orders o where o.id = p_order);
+end $$;
+
+create function core.reschedule_order(p_order uuid, p_from text, p_start timestamptz, p_end timestamptz, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_status text;
+  v_delivery_end timestamptz;
+  v_at timestamptz;
+begin
+  perform core.assert_order_actor(p_order, 'incident');
+  select o.status, o.delivery_slot_end into v_status, v_delivery_end from core.orders o where o.id = p_order for no key update;
+  perform 1 from core.missions m where m.order_id = p_order and m.kind = 'pickup' for no key update;
+  if v_status is distinct from p_from or v_status <> 'pickup_failed' then
+    raise exception 'state conflict: order %', v_status using errcode = 'serialization_failure';
+  end if;
+  if p_start is null or p_end is null or p_end <= p_start or p_end <= p_at then
+    raise exception 'pickup window invalid or already over' using errcode = 'invalid_parameter_value';
+  end if;
+  if v_delivery_end is not null and p_start >= v_delivery_end then
+    raise exception 'pickup starts at or after the end of the delivery slot' using errcode = 'invalid_parameter_value';
+  end if;
+  v_at := core.history_time(p_order, p_at);
+  perform set_config('app.at', v_at::text, true);
+  update core.orders set status = 'confirmed', pickup_slot_start = p_start, pickup_slot_end = p_end where id = p_order;
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
+    values (p_order, 'order', p_order, 'pickup_failed', 'confirmed', v_actor, v_at);
+  return jsonb_build_object('id', p_order, 'status', 'confirmed', 'pickup_slot_start', p_start, 'pickup_slot_end', p_end);
+end $$;
+
+revoke execute on function core.lock_reschedule(uuid) from public;
+revoke execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) from public;
+grant execute on function core.lock_reschedule(uuid) to fastgo_app;
+grant execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) to fastgo_app;
+
 -- ---- ownership of the definers (kept at the end of the file; each ruling adds its functions here) ----------------------------------
 revoke execute on function core.order_mode_allows(text, text) from public;
 revoke execute on function core.assert_order_actor(uuid, text) from public;
@@ -446,4 +495,6 @@ alter function core.lock_assign(uuid, uuid) owner to fastgo_order_writer;
 alter function core.lock_mission(uuid) owner to fastgo_order_writer;
 alter function core.assign_mission(uuid, uuid, text, timestamptz) owner to fastgo_order_writer;
 alter function core.unassign_mission(uuid, text, text, text, text, timestamptz) owner to fastgo_order_writer;
+alter function core.lock_reschedule(uuid) owner to fastgo_order_writer;
+alter function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;

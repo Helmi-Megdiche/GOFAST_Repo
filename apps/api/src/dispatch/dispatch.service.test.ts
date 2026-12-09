@@ -5,6 +5,7 @@ import {
   DispatchService,
   type DispatchPort,
   type LockedAssign,
+  type LockedReschedule,
   type LockedLoss,
   type LockedMission,
   type LockedParcel,
@@ -64,6 +65,9 @@ function port(facts: LockedParcel | LockedLoss) {
       throw new Error("not under test");
     },
     async unassignMission() {
+      throw new Error("not under test");
+    },
+    async rescheduleOrder() {
       throw new Error("not under test");
     },
   };
@@ -379,6 +383,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
   function adPort(a: LockedAssign, m: LockedMission) {
     const writes: unknown[] = [];
     const p: DispatchPort = {
+      async rescheduleOrder() {
+        throw new Error("not under test");
+      },
       async declareLoss() {
         throw new Error("not under test");
       },
@@ -526,5 +533,103 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
       });
       expect(t.writes).toEqual([]);
     }
+  });
+});
+
+describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
+  const NOW = new Date("2026-12-30T10:00:00.000Z");
+  const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString();
+  const win = (a: number, b: number) => ({ start_at: hours(a), end_at: hours(b) });
+  const lockedOrder = (over: Partial<LockedReschedule> = {}): LockedReschedule => ({
+    orderStatus: "pickup_failed",
+    service: "standard",
+    pickupSlot: win(-5, -3),
+    deliverySlot: null,
+    ...over,
+  });
+  function rPort(f: LockedReschedule) {
+    const writes: unknown[] = [];
+    const p: DispatchPort = {
+      async declareLoss() {
+        throw new Error("not under test");
+      },
+      async validateLoss() {
+        throw new Error("not under test");
+      },
+      async moveParcel() {
+        throw new Error("not under test");
+      },
+      async assignMission() {
+        throw new Error("not under test");
+      },
+      async unassignMission() {
+        throw new Error("not under test");
+      },
+      async rescheduleOrder(_actor, id, decide) {
+        const d = decide(f);
+        if (d.kind === "replay") return d.result;
+        writes.push(d);
+        return { id, status: "confirmed", pickup_slot: { start_at: d.start, end_at: d.end } };
+      },
+    };
+    return { service: new DispatchService({ port: p, now: () => NOW }), writes };
+  }
+  const run = (f: LockedReschedule, slot: { start_at: string; end_at: string }) => {
+    const t = rPort(f);
+    return reasonOf(t.service.reschedule(ops("u1"), "o1", { from: "pickup_failed", slot })).then(
+      (r) => [r, t.writes],
+    );
+  };
+
+  it("a future window on a pickup_failed order is written with the state it was decided on", async () => {
+    const t = rPort(lockedOrder());
+    const r = await t.service.reschedule(ops("u1"), "o1", {
+      from: "pickup_failed",
+      slot: win(24, 26),
+    });
+    expect(r).toEqual({ id: "o1", status: "confirmed", pickup_slot: win(24, 26) });
+    expect(t.writes).toEqual([
+      { kind: "reschedule", from: "pickup_failed", start: hours(24), end: hours(26) },
+    ]);
+  });
+
+  it("R7, with the stored delivery slot and the API clock: a window already over, empty or reversed is 422 slotInvalid on `slot`; a pickup that starts where a scheduled delivery slot ends is too; one minute before is written; nothing written for the refused", async () => {
+    const scheduled = lockedOrder({ service: "scheduled", deliverySlot: win(48, 50) });
+    const refused = [
+      [lockedOrder(), win(-2, -1)],
+      [lockedOrder(), win(-1, 0)], // ends at the clock
+      [lockedOrder(), win(26, 26)],
+      [lockedOrder(), win(26, 24)],
+      [scheduled, win(50, 52)],
+      [scheduled, win(51, 52)],
+    ] as const;
+    for (const [f, slot] of refused)
+      expect(await run(f, slot)).toEqual([["RULE_REFUSED", "slot", "slotInvalid"], []]);
+    const edge = {
+      start_at: new Date(NOW.getTime() + 50 * 3_600_000 - 60_000).toISOString(),
+      end_at: hours(52),
+    };
+    const ok = rPort(scheduled);
+    await ok.service.reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: edge });
+    expect(ok.writes).toHaveLength(1);
+  });
+
+  it("an order that is not pickup_failed is 409 staleFrom, nothing written; an order already `confirmed` with this window is a replay: 200, nothing written", async () => {
+    for (const orderStatus of [
+      "received",
+      "confirmed",
+      "assigned",
+      "in_transit",
+      "canceled",
+    ] as const)
+      expect(await run(lockedOrder({ orderStatus }), win(24, 26))).toEqual([
+        ["STATE_CONFLICT", "from", "staleFrom"],
+        [],
+      ]);
+    const done = rPort(lockedOrder({ orderStatus: "confirmed", pickupSlot: win(24, 26) }));
+    expect(
+      await done.service.reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: win(24, 26) }),
+    ).toEqual({ id: "o1", status: "confirmed", pickup_slot: win(24, 26) });
+    expect(done.writes).toEqual([]);
   });
 });

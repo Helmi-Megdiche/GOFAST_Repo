@@ -14,9 +14,12 @@ import type {
   LockedLoss,
   LockedMission,
   LockedParcel,
+  LockedReschedule,
   LossDeclarationOut,
   ParcelMoveDecision,
   ParcelMoveOut,
+  RescheduleDecision,
+  RescheduleOut,
   UnassignMissionDecision,
   ValidateDecision,
 } from "./dispatch.service.ts";
@@ -81,6 +84,8 @@ const lockedMissionOf = (j: Json): LockedMission => {
     },
   };
 };
+const windowOf = (start: unknown, end: unknown) =>
+  start == null || end == null ? null : { start_at: iso(start)!, end_at: iso(end)! };
 const first = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Json> =>
   ((await tx.execute(query)).rows as { r: Json }[])[0]!.r;
 
@@ -209,6 +214,33 @@ export class DispatchRepo implements DispatchPort {
         status: "finished",
         end_reason: done.end_reason as AssignmentEndOut["end_reason"],
         order_status: "confirmed",
+      };
+    });
+  }
+
+  rescheduleOrder(
+    actor: Actor,
+    orderId: string,
+    decide: (f: LockedReschedule) => RescheduleDecision,
+    now: () => Date,
+  ): Promise<RescheduleOut> {
+    return this.definer(actor, async (tx) => {
+      const j = await first(tx, sql`select core.lock_reschedule(${orderId}::uuid) as r`);
+      const decision = decide({
+        orderStatus: j.status as OrderStatus,
+        service: j.service as string,
+        pickupSlot: windowOf(j.pickup_slot_start, j.pickup_slot_end),
+        deliverySlot: windowOf(j.delivery_slot_start, j.delivery_slot_end),
+      });
+      if (decision.kind === "replay") return decision.result;
+      const done = await first(
+        tx,
+        sql`select core.reschedule_order(${orderId}::uuid, ${decision.from}, ${decision.start}::timestamptz, ${decision.end}::timestamptz, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        id: done.id as string,
+        status: "confirmed",
+        pickup_slot: { start_at: iso(done.pickup_slot_start)!, end_at: iso(done.pickup_slot_end)! },
       };
     });
   }
