@@ -978,6 +978,46 @@ describe("GH-22 RV-22: every database check the input can reach is answered firs
 });
 
 describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
+  it("GH-120 120b: GET /v1/orders/{id} carries the order's own events, oldest first, status and time only; the list carries none", async () => {
+    ip = "10.20.3.4";
+    const a = await customer();
+    const b = await customer();
+    const order = (await place(a, orderBody(await newQuote(), a))).json();
+    const canceled = await call("POST", `/v1/orders/${order.id}/cancel`, {
+      body: { accepted_fee: "none" },
+      cookie: a.cookie,
+    });
+    expect(canceled.statusCode, JSON.stringify(canceled.json())).toBe(200);
+    // an event of another subject (a parcel) must not show among the order's events
+    await q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at)
+       select o.id, 'parcel', p.id, 'received', 'canceled', now() from core.orders o join core.parcels p on p.order_id = o.id where o.id = $1 limit 1`,
+      [order.id],
+    );
+    const stored = (
+      await q(
+        `select to_status, occurred_at from core.status_events where order_id = $1 and subject_type = 'order' order by occurred_at, seq`,
+        [order.id],
+      )
+    ).rows;
+    expect(stored.length).toBeGreaterThanOrEqual(2);
+    const read = await call("GET", `/v1/orders/${order.id}`, { cookie: a.cookie });
+    expect(read.statusCode).toBe(200);
+    const detail = read.json();
+    expect(detail.events).toEqual(
+      stored.map((e) => ({ status: e.to_status, at: new Date(e.occurred_at).toISOString() })),
+    );
+    expect(detail.events[0].status).toBe("received");
+    expect(detail.events.at(-1).status).toBe("canceled");
+    // RV-18: never who made a change, or where
+    expect(JSON.stringify(detail)).not.toMatch(/actor_id|location|subject_id/);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === order.id)).not.toHaveProperty("events");
+    expect((await call("GET", `/v1/orders/${order.id}`, { cookie: b.cookie })).statusCode).toBe(
+      404,
+    );
+  });
+
   it("each customer lists and reads only their own orders, newest first, with a cursor; another's order is 404", async () => {
     ip = "10.20.3.1";
     const a = await customer();

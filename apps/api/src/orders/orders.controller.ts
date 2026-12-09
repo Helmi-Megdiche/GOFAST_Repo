@@ -9,6 +9,7 @@ import {
   type CancelResultOut,
   type OrderCreate,
   type OrderListOut,
+  type OrderDetailOut,
   type OrderOut,
   OrdersService,
   type TrackingOut,
@@ -56,7 +57,7 @@ export class OrdersController {
   @Get("orders/:id")
   @HttpCode(200)
   @Operation("getOrder")
-  getOrder(@Param("id") id: string, @Req() req: FastifyRequest): Promise<OrderOut> {
+  getOrder(@Param("id") id: string, @Req() req: FastifyRequest): Promise<OrderDetailOut> {
     return this.orders.get(req.actor!, id);
   }
 

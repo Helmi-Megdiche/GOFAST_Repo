@@ -13,6 +13,7 @@ import {
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
+  type OrderDetailOut,
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
@@ -408,10 +409,26 @@ export class OrdersRepo implements OrdersPort {
     return { items, more };
   }
 
-  async get(actor: Actor, id: string): Promise<OrderOut | null> {
+  async get(actor: Actor, id: string): Promise<OrderDetailOut | null> {
     return this.run(actor, async (tx) => {
       const order = (await this.read(tx, sql`o.id = ${id}::uuid`))[0];
-      return order ? stripCursor(order) : null;
+      if (!order) return null;
+      // 120b: the order's own events (not those of its parcels or missions), oldest first. Only the status and the
+      // time are named: never `actor_id` or `location` (the app may select every column, RV-18).
+      const events = (
+        await tx.execute(
+          sql`select e.to_status, e.occurred_at from core.status_events e
+               where e.order_id = ${id}::uuid and e.subject_type = 'order'
+               order by e.occurred_at, e.seq`,
+        )
+      ).rows as Raw[];
+      return {
+        ...stripCursor(order),
+        events: events.map((e) => ({
+          status: e.to_status as OrderDetailOut["events"][number]["status"],
+          at: iso(e.occurred_at),
+        })),
+      };
     });
   }
 
