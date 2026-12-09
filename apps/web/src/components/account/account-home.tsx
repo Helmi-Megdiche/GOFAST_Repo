@@ -7,12 +7,13 @@ import { Link } from "@/i18n/navigation";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { homePort } from "@/lib/data";
 import type { HomeDashboard } from "@/lib/data/ports";
+import { InstallBanner } from "./install-banner";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
 /**
  * C01 (ESP-03): the greeting, the orders in progress, the last deliveries and the amount to settle.
- * The two slots of parts B (frequent recipients) and G (install banner) keep their named sections.
+ * Part B (frequent recipients) is still an empty named section; part G is the install banner (FE-13).
  */
 export function AccountHomeView() {
   const t = useTranslations("account.home");
@@ -189,7 +190,9 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
           </Card>
         ) : null}
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
-        <section data-slot="installBanner" aria-label={t("slots.installBanner")} />
+        <section data-slot="installBanner" aria-label={t("slots.installBanner")}>
+          <InstallBanner />
+        </section>
       </div>
     </div>
   );
