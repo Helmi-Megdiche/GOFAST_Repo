@@ -10,7 +10,7 @@ Vite 8, React 19, react-router 8 (`BrowserRouter`, SPA), use-intl 4 (the same ca
 Tailwind CSS v4 with the `@fastgo/ui` theme and components, TypeScript strict, vitest (happy-dom), Playwright + axe-core.
 Everything runs on mock data: there is no driver route in `packages/contract` yet, so no API call and no contract change.
 
-Not in D0 (later PRs): missions, alert, scan, proof, cash, offline queue, location, permission screens (AL02, IP03 to IP06),
+Not in D0 (later PRs; missions and the alert came with D1): scan, proof, cash, offline queue, location, permission screens (AL02, IP03 to IP06),
 earnings and planning (LIV-11 is L2: no "Gains" tab), dark mode (L2: no "Apparence" screen), the native `android/` folder
 (`npx cap add android` comes with D5), the service worker and the web manifest (D5).
 
@@ -21,15 +21,15 @@ apps/driver/
 ├─ capacitor.config.ts        appId, appName, webDir "dist". No android/ folder.
 ├─ index.html                 <html lang dir> are set by the app on every navigation (components/locale-layout.tsx)
 ├─ public/brand/              logo-dark.png (navy), logo-light.png (copied from apps/web/public/brand)
-├─ e2e/                       Playwright: helpers.ts, screens.spec.ts, sign-in.spec.ts, session.spec.ts
+├─ e2e/                       Playwright: helpers.ts, screens.spec.ts, sign-in.spec.ts, session.spec.ts, missions.spec.ts, alert.spec.ts
 ├─ playwright.config.ts       builds with VITE_FG_DEV=1, serves `vite preview` on :3110, projects phone-360 and phone-412
 └─ src/
    ├─ main.tsx, app.tsx       router and the route table (French slugs in every language)
    ├─ globals.css             Tailwind + the @fastgo/ui theme; the four font variables are system stacks (see Fonts)
    ├─ components/             locale-layout (lang, dir, IntlProvider), shell (top bar + tabs), require-session (guard), skip-link
-   ├─ screens/                sign-in (AL01 + unknown device), home (AL03), profile (AL20), language (AL22), not-yet, not-found, dev
+   ├─ screens/                sign-in (AL01 + unknown device), home (AL03 and AL04), profile (AL20), language (AL22), not-yet, not-found, dev
    └─ lib/
-      ├─ data/                ports.ts (DriverAuthPort, DutyPort), index.ts (picks the adapter), mock/*, fixtures/drivers.ts
+      ├─ data/                ports.ts (DriverAuthPort, DutyPort, MissionPort), index.ts (picks the adapter), mock/*, fixtures/drivers.ts
       ├─ guard.ts             where an unsigned visit goes, and which ?next= is followed
       ├─ locale.ts            last chosen language, locale from a path
       ├─ storage.ts, clock.ts
@@ -72,8 +72,8 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 
 ## Mock data rules
 
-- Ports in `lib/data/ports.ts` (`DriverAuthPort`, `DutyPort`); the mock adapters in `lib/data/mock/*` are the only ones; `lib/data/index.ts`
-  picks the adapter. Screens use `driverAuthPort()` and `dutyPort()`, never an adapter.
+- Ports in `lib/data/ports.ts` (`DriverAuthPort`, `DutyPort`, `MissionPort`); the mock adapters in `lib/data/mock/*` are the only ones; `lib/data/index.ts`
+  picks the adapter. Screens use `driverAuthPort()`, `dutyPort()` and `missionPort()`, never an adapter.
 - Ports return codes, ids, epoch ms and ISO UTC dates. Never display text.
 - Mock tables live in localStorage. Anything damaged reads as missing and never throws. A write that fails is an error, never
   "it worked". Fail closed: if the PIN count cannot be stored, nobody signs in. **Limit of a client-only mock:** a missing row is "no row",
@@ -105,7 +105,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
   keeps the device id).
 - LIV-02: AL03 duty switch (hors service / en service), mock only: **no location, no permission prompt**. Off duty the screen shows the
   mockup's line "Votre position sera alors partagée"; on duty it shows no line about the position, because nothing is shared in D0.
-- The Missions tab is AL03 (the duty screen); when on duty it says the list is not available yet. Caisse is a "not available yet" screen
+- The Missions tab is AL03 (the duty screen); when on duty it is AL04 since D1. Caisse is a "not available yet" screen
   until D4. There is no Gains tab.
 
 ## Dev-only enrolment
@@ -133,6 +133,46 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 - The dev-only enrolment screen is kept out of production bundles by the inline flag condition in `app.tsx`; `pnpm --filter @fastgo/driver check:dist` fails a
   bundle that holds it (CI runs it after the build). The e2e build goes to `dist-e2e/`, never to `dist/` (the Capacitor `webDir`).
 
+## What D1 covers (GH-49 part 2: LIV-03, LIV-04)
+
+- Domain (`packages/domain/src/driver`): `MISSION_ACCEPT_DELAY_S` (120, from the AL05 timer), `REFUSAL_REASON_MIN_LENGTH` and `MAX_LENGTH`
+  (3 and 200): all unsourced, `unsourced, ask GOFAST`. `cleanRefusalReason` trims and counts characters. Mission states and guards are
+  `MissionStatus`, `MISSION_NEXT` and `checkMissionMove` (origin `public`); the cahier's "proposée" is `proposed`.
+- `MissionPort` (`lib/data/ports.ts`): `list`, `offers`, `accept(missionId, event)`, `refuse(missionId, reason, event)`, `expireDue(now)` (mock only).
+  Every write takes a `DriverEvent {eventId, occurredAt}` made on the phone at the click (`lib/event.ts`, R402). The mock keeps the events it
+  applied: the same id with the same body gets the first answer and changes nothing; the same id with another body is `eventReused`.
+  A refused move writes nothing. Accept or refuse after `expires_at` is `expired` (even if the screen still shows the alert); accept while
+  off duty is `offDuty`; a move the state table does not allow is `illegalMove`. `offers` is empty while off duty.
+- Which state is where (RV-14, `lib/missions.ts`): `proposed` is the alert, `accepted` and `arrived` are the list ("En cours" is the first,
+  an `arrived` mission first, then by offer time; the others are "Ensuite (n)"), `refused`, `expired` and `finished` are history (no screen in D1).
+- AL04 (`components/missions-list.tsx`, `screens/home.tsx`): header "En service", the "En cours" card (name, street and délégation, note,
+  cash with the shared money helper, window "Avant 13 h 00" with the shared date helper), "Ensuite (n)", an empty state. "Itinéraire" links:
+  Google Maps `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>` and Waze `https://waze.com/ul?ll=<lat>,<lng>&navigate=yes`
+  (`lib/navigation.ts`), `target="_blank" rel="noopener noreferrer"`, coordinates only (no name, phone or address text). No coordinates: no
+  button and a line says so. Off duty it is AL03 as in D0. Left out on purpose: "Pause", "Position partagée", "9 courses aujourd'hui", distances, "Gain",
+  the chevrons (no mission detail screen before D2), "Dernière synchronisation" (D5).
+- AL05 (`components/offer-alert.tsx`): `MissionsProvider` (`components/missions-provider.tsx`) holds the duty state, the missions and the offers
+  and reads the port again every 5 s, on focus, when the tab shows again and when another tab writes the storage. An offer opens a full-screen
+  `<dialog role="alertdialog">` (modal: the page behind is inert, the focus stays inside; Escape does nothing): offer, tracking code, pickup and
+  delivery, parcels, cash, proof level, a countdown to the server's `expires_at` (`lib/countdown.ts`), Accepter, Refuser. Refuser opens the reason
+  step (required text, counter, Envoyer, Retour). One alert at a time, oldest first. At 0 it says "Mission expirée" and OK closes it. Going off duty,
+  or the port no longer listing the offer, closes it without accepting (RV-33). One event per action, kept for a retry; a double click sends one.
+- Sound (`lib/alert-sound.ts`): a repeating Web Audio tone (no file) and `navigator.vibrate`, started when the alert opens, stopped on accept,
+  refuse step, expiry or close. It never throws without `AudioContext` or `vibrate`. A browser that blocks audio until a tap: the alert shows a
+  line "Le son est désactivé" and the button "Activer le son" (AL03 and AL04) unlocks audio for the session.
+- Dev screen: the button "Envoyer une nouvelle offre" creates a `proposed` mission for the signed-in driver with `expires_at = now + accept delay`;
+  while off duty it creates nothing and says so. It is inside the gated dev screen, so `check:dist` covers it. The e2e sends it from a second tab.
+- E2E port: 3110 in CI; a local run can set `DRIVER_E2E_PORT` (for example 3112).
+
+## Open questions added by D1 (for GOFAST)
+
+7. The list of refusal reasons ("refus motivé"): D1 asks for a free text of 3 to 200 characters (both unsourced). A fixed list would be a catalogue.
+8. The accept delay (120 s is the AL05 mockup) and what happens to an expired offer (re-offered to another driver? the cahier does not say).
+9. Can a driver refuse while off duty? D1 allows the refusal and refuses only the acceptance.
+10. What is "En cours" when two missions are accepted: D1 shows an `arrived` mission first, then the oldest offer. Is there a route order set by dispatch?
+11. Offer sound and vibration: no spec; D1 uses a short repeating tone.
+12. The proof level shown on the alert is the order's `proof_level` of the cahier (three levels), not the three words "code, signature, photo" of the plan.
+
 ## What comes next
 
-D1 missions and alert, D2 pickup and scan, D3 proof and location, D4 cash, D5 offline queue, service worker, manifest and the Capacitor android project.
+D2 pickup and scan, D3 proof and location, D4 cash, D5 offline queue, service worker, manifest and the Capacitor android project.

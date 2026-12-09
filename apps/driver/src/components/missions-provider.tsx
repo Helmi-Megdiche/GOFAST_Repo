@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSession } from "@/components/require-session";
+import { now } from "@/lib/clock";
 import { dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
 
 /** How often the app asks the port again (mock: every 5 s), besides on focus and when another tab changes the storage. */
@@ -19,6 +20,8 @@ type MissionsState = {
   duty: DutyState | null;
   /** Every mission of the driver (the list groups them); empty while off duty. */
   missions: Mission[];
+  /** Missions offered to the driver and not yet answered or expired, oldest first. Empty while off duty. */
+  offers: Mission[];
   failed: boolean;
   busy: boolean;
   setOnDuty(onDuty: boolean): Promise<void>;
@@ -43,6 +46,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   const { driverId } = useSession();
   const [duty, setDuty] = useState<DutyState | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
+  const [offers, setOffers] = useState<Mission[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   // A read that was asked earlier must not overwrite a newer one.
@@ -52,10 +56,22 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     const mine = ++latest.current;
     try {
       const state = await dutyPort().get(driverId);
-      const list = state.onDuty ? await missionPort().list(driverId) : [];
+      let list: Mission[] = [];
+      let offered: Mission[] = [];
+      if (state.onDuty) {
+        // Mock only: the real server expires an offer by itself. Not being able to say so must not hide the missions.
+        await missionPort()
+          .expireDue(now())
+          .catch(() => []);
+        [list, offered] = await Promise.all([
+          missionPort().list(driverId),
+          missionPort().offers(driverId),
+        ]);
+      }
       if (mine !== latest.current) return;
       setDuty(state);
       setMissions(list);
+      setOffers(offered);
       setFailed(false);
     } catch {
       if (mine === latest.current) setFailed(true);
@@ -89,19 +105,24 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         const state = await dutyPort().set(driverId, onDuty);
         latest.current += 1;
         setDuty(state);
-        setMissions(state.onDuty ? await missionPort().list(driverId) : []);
+        // The read below fills in the missions and the offers; going off duty empties both at once.
+        if (!state.onDuty) {
+          setMissions([]);
+          setOffers([]);
+        }
+        await refresh();
       } catch {
         setFailed(true);
       } finally {
         setBusy(false);
       }
     },
-    [driverId],
+    [driverId, refresh],
   );
 
   const value = useMemo(
-    () => ({ duty, missions, failed, busy, setOnDuty, refresh }),
-    [duty, missions, failed, busy, setOnDuty, refresh],
+    () => ({ duty, missions, offers, failed, busy, setOnDuty, refresh }),
+    [duty, missions, offers, failed, busy, setOnDuty, refresh],
   );
   return <MissionsContext value={value}>{children}</MissionsContext>;
 }

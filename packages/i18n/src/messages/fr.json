@@ -1993,6 +1993,40 @@
       "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
       "emptyTitle": "Aucune mission pour le moment",
       "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées."
+    },
+    "alert": {
+      "title": "Nouvelle mission",
+      "timeLeft": "Temps restant : {time}",
+      "pickup": "Collecte",
+      "delivery": "Livraison",
+      "parcels": "Colis",
+      "parcelsValue": "{type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, {weight} kg",
+      "cash": "À encaisser",
+      "proof": "Preuve",
+      "accept": "Accepter",
+      "refuse": "Refuser",
+      "soundOff": "Le son est désactivé sur cet appareil.",
+      "refuseTitle": "Refuser la mission",
+      "reasonLabel": "Motif du refus",
+      "reasonCount": "{count} / {max}",
+      "reasonError": "Indiquez un motif de {min} à {max} caractères.",
+      "send": "Envoyer",
+      "back": "Retour",
+      "ok": "OK",
+      "expiredTitle": "Mission expirée",
+      "expiredBody": "Le délai d'acceptation est écoulé.",
+      "goneTitle": "Mission indisponible",
+      "goneBody": "Cette mission n'est plus disponible.",
+      "offDutyTitle": "Vous êtes hors service",
+      "offDutyBody": "La mission n'a pas été acceptée."
+    },
+    "sound": {
+      "enable": "Activer le son"
+    },
+    "proof": {
+      "codeOrPhotoWithPosition": "Code ou photo avec position",
+      "codeOrSignatureAndPhoto": "Code, ou signature et photo",
+      "codeOrAgentPhoneWithSignatureAndPhoto": "Code obligatoire ; à défaut, validation par téléphone avec signature et photo"
     }
   }
 }

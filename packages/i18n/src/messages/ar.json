@@ -1993,6 +1993,40 @@
       "noCoords": "لا توجد إحداثيات لهذه المهمة: لا يوجد مسار.",
       "emptyTitle": "لا توجد مهام حالياً",
       "emptyBody": "تظهر المهام الجديدة هنا بمجرد عرضها عليك."
+    },
+    "alert": {
+      "title": "مهمة جديدة",
+      "timeLeft": "الوقت المتبقي: {time}",
+      "pickup": "الاستلام",
+      "delivery": "التسليم",
+      "parcels": "الطرود",
+      "parcelsValue": "{type, select, document {{count, plural, zero {# مستندات} one {مستند واحد} two {مستندان} few {# مستندات} many {# مستندًا} other {# مستند}}} small {{count, plural, zero {# طرود صغيرة} one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, zero {# طرود متوسطة} one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, zero {# طرود كبيرة} one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, zero {# طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، {weight} كغ",
+      "cash": "المبلغ المطلوب تحصيله",
+      "proof": "الإثبات",
+      "accept": "قبول",
+      "refuse": "رفض",
+      "soundOff": "الصوت متوقف على هذا الجهاز.",
+      "refuseTitle": "رفض المهمة",
+      "reasonLabel": "سبب الرفض",
+      "reasonCount": "{count} / {max}",
+      "reasonError": "اكتب سببًا من {min} إلى {max} حرفًا.",
+      "send": "إرسال",
+      "back": "رجوع",
+      "ok": "حسنًا",
+      "expiredTitle": "انتهت صلاحية المهمة",
+      "expiredBody": "انتهت مهلة القبول.",
+      "goneTitle": "المهمة غير متاحة",
+      "goneBody": "لم تعد هذه المهمة متاحة.",
+      "offDutyTitle": "أنت خارج الخدمة",
+      "offDutyBody": "لم يتم قبول المهمة."
+    },
+    "sound": {
+      "enable": "تفعيل الصوت"
+    },
+    "proof": {
+      "codeOrPhotoWithPosition": "رمز أو صورة مع الموقع",
+      "codeOrSignatureAndPhoto": "رمز، أو توقيع وصورة",
+      "codeOrAgentPhoneWithSignatureAndPhoto": "الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة"
     }
   }
 }

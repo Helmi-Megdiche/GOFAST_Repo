@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
+import { EnableSound } from "@/components/enable-sound";
 import { MissionsList } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { useSession } from "@/components/require-session";
@@ -57,7 +58,8 @@ export function HomeScreen() {
           </div>
         )}
       </section>
-      <div className="flex-none border-t border-line bg-surface px-4 pt-3 pb-4">
+      <div className="flex flex-none flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
+        <EnableSound />
         <Button
           size="lg"
           fullWidth

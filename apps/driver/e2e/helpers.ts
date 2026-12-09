@@ -120,3 +120,112 @@ export async function putMissions(page: Page, table: Record<string, unknown>) {
     ["fg.driver.mock.missions", JSON.stringify(table)],
   );
 }
+
+/**
+ * Replaces the Web Audio API of the page with a fake that counts beeps in `window.__beeps` (an oscillator that was started).
+ * "blocked": the context starts suspended and `resume()` waits until the test calls `window.__allowAudio()`, like a browser that wants a tap.
+ * "running": the context is running at once. Run before the page loads.
+ */
+export async function stubAudio(page: Page, mode: "blocked" | "running") {
+  await page.addInitScript((initial) => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__beeps = 0;
+    const contexts: { state: string; onstatechange: (() => void) | null }[] = [];
+    w.__allowAudio = () => {
+      for (const c of contexts) {
+        c.state = "running";
+        c.onstatechange?.();
+      }
+    };
+    class FakeAudioContext {
+      state = initial === "running" ? "running" : "suspended";
+      onstatechange: (() => void) | null = null;
+      destination = {};
+      currentTime = 0;
+      constructor() {
+        contexts.push(this);
+      }
+      resume() {
+        if (initial === "running") return Promise.resolve();
+        // A browser that wants a user gesture: it only resumes when the user's tap makes the test allow it.
+        return new Promise<void>((resolve) => {
+          const timer = setInterval(() => {
+            if (this.state === "running") {
+              clearInterval(timer);
+              resolve();
+            }
+          }, 20);
+        });
+      }
+      createOscillator() {
+        return {
+          type: "",
+          frequency: { value: 0 },
+          connect() {},
+          start() {
+            (w.__beeps as number) += 1;
+          },
+          stop() {},
+        };
+      }
+      createGain() {
+        return { gain: { value: 0 }, connect() {} };
+      }
+    }
+    w.AudioContext = FakeAudioContext;
+  }, mode);
+}
+
+export const beeps = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __beeps: number }).__beeps);
+
+/** Another tab of the same browser: it makes a new offer through the dev screen. The driver's page finds it through the storage event or its poll. */
+export async function sendOffer(page: Page, locale: Locale = "fr") {
+  const other = await page.context().newPage();
+  await other.goto(`/${locale}/dev`);
+  await other.getByRole("button", { name: text(locale).dev.sendOffer }).click();
+  const result = other.getByTestId("offer-result");
+  await expect(result).not.toBeEmpty();
+  const message = (await result.innerText()).trim();
+  await other.close();
+  return message;
+}
+
+type StoredMission = { id: string; status: string; trackingCode: string };
+export const missionRows = (page: Page) =>
+  page.evaluate(() =>
+    Object.values(
+      JSON.parse(localStorage.getItem("fg.driver.mock.missions") ?? "{}") as Record<
+        string,
+        unknown
+      >,
+    ),
+  ) as Promise<StoredMission[]>;
+export const eventRows = (page: Page) =>
+  page.evaluate(() =>
+    Object.values(
+      JSON.parse(localStorage.getItem("fg.driver.mock.missionEvents") ?? "{}") as Record<
+        string,
+        unknown
+      >,
+    ),
+  ) as Promise<{ action: string; reason: string | null; missionId: string }[]>;
+
+/** The missions of Sami in one state (the fixtures also hold one mission of Amine, who is accepted too). */
+export async function samiRows(page: Page, status: string) {
+  return (await missionRows(page)).filter((m) => m.status === status && m.id !== "mis-amine");
+}
+
+/** The catalog name of an offer (Express, Standard, Programmée), read from the shared `offers` namespace. */
+export function offerName(locale: Locale, code: "express" | "standard" | "scheduled"): string {
+  const file = path.resolve(
+    import.meta.dirname,
+    "../../../packages/i18n/src/messages",
+    `${locale}.json`,
+  );
+  return (
+    (JSON.parse(readFileSync(file, "utf8")) as { offers: Record<string, { name: string }> }).offers[
+      code
+    ]?.name ?? code
+  );
+}

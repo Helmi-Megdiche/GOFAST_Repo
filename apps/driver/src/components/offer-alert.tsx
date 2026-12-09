@@ -1,0 +1,422 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { useLocale, useTranslations } from "use-intl";
+import {
+  REFUSAL_REASON_MAX_LENGTH,
+  REFUSAL_REASON_MIN_LENGTH,
+  cleanRefusalReason,
+  formatKg,
+} from "@fastgo/domain";
+import { Badge, Button, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
+import { Money } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
+import { alertSound } from "@/lib/alert-sound";
+import { now } from "@/lib/clock";
+import { countdownFraction, formatCountdown, remainingSeconds } from "@/lib/countdown";
+import { missionPort, type DriverEvent, type Mission, type MissionRefusal } from "@/lib/data";
+import { newDriverEvent } from "@/lib/event";
+
+/** What a refused answer means for the screen. */
+type Outcome = "expired" | "gone" | "offDuty";
+
+function outcomeOf(reason: MissionRefusal): Outcome | null {
+  switch (reason) {
+    case "expired":
+      return "expired";
+    case "offDuty":
+      return "offDuty";
+    case "illegalMove":
+    case "notFound":
+    case "eventReused":
+    case "invalidEvent":
+      return "gone";
+    // The reason is checked on the screen first; a storage problem is retried with the same event.
+    case "invalidReason":
+    case "unavailable":
+      return null;
+  }
+}
+
+function Stop({
+  label,
+  mission,
+  kind,
+}: {
+  label: string;
+  mission: Mission;
+  kind: "pickup" | "delivery";
+}) {
+  const t = useTranslations("driverApp.missions");
+  const stop = kind === "pickup" ? mission.pickup : mission.delivery;
+  return (
+    <li className="flex flex-col gap-0.5">
+      <span className="text-sm text-muted">{label}</span>
+      <span className="font-display text-lg font-semibold">{stop.name}</span>
+      <span className="text-muted">
+        {t("address", { street: stop.street, delegation: stop.delegation })}
+      </span>
+      {stop.note === null ? null : <span className="text-sm text-muted">{stop.note}</span>}
+    </li>
+  );
+}
+
+/** The alert for one offer. It is keyed by the offer id, so its state starts fresh for each offer. */
+function OfferDialog({
+  offer,
+  stillOffered,
+  onClose,
+}: {
+  offer: Mission;
+  /** False once the port no longer lists the offer (expired, answered elsewhere, off duty). */
+  stillOffered: boolean;
+  onClose: () => void;
+}) {
+  const t = useTranslations("driverApp");
+  const offers = useTranslations("offers");
+  const locale = useLocale();
+  const { duty, refresh } = useMissions();
+  const sound = alertSound();
+  const { status: soundStatus } = useSyncExternalStore(sound.subscribe, sound.getSnapshot);
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const bodyId = useId();
+
+  const [step, setStep] = useState<"offer" | "refuse">("offer");
+  const [reason, setReason] = useState("");
+  const [reasonInvalid, setReasonInvalid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [nowMs, setNowMs] = useState(now);
+  // One event per action, made at the click and kept for a retry (R402). `inFlight` is read before the state has re-rendered.
+  const events = useRef(new Map<string, DriverEvent>());
+  const inFlight = useRef(false);
+
+  // The countdown runs to the server's expires_at.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = remainingSeconds(offer.expiresAt, nowMs);
+  const expired = seconds === 0;
+  const shown: Outcome | null = outcome ?? (expired ? "expired" : null);
+  const answerable = shown === null;
+
+  // The dialog is modal: the page behind is inert and the focus stays inside (native <dialog>).
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  // The focus goes to the safe next action of each view: Accept, the reason field, or OK.
+  const view = shown ?? step;
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+  }, [view]);
+
+  // The sound plays while the offer is shown and can be answered; it stops on refuse, accept, expiry and close (unmount).
+  const ringing = answerable && step === "offer";
+  useEffect(() => {
+    if (!ringing) return;
+    sound.start();
+    return () => sound.stop();
+  }, [ringing, sound]);
+
+  // At 0 the mock server marks the mission expired (the real server does it by itself); then the list is read again.
+  useEffect(() => {
+    if (!expired) return;
+    void missionPort()
+      .expireDue(now())
+      .catch(() => [])
+      .then(() => refresh());
+  }, [expired, refresh]);
+
+  // The port no longer lists this offer and it did not run out: off duty, or answered somewhere else. Close without accepting (RV-33).
+  const offDuty = duty !== null && !duty.onDuty;
+  useEffect(() => {
+    if (answerable && (offDuty || !stillOffered) && remainingSeconds(offer.expiresAt, now()) > 0)
+      onClose();
+  }, [answerable, offDuty, stillOffered, offer.expiresAt, onClose]);
+
+  const answer = useCallback(
+    async (action: "accept" | "refuse") => {
+      if (inFlight.current) return;
+      let cleaned: string | null = null;
+      if (action === "refuse") {
+        cleaned = cleanRefusalReason(reason);
+        if (cleaned === null) {
+          setReasonInvalid(true);
+          return;
+        }
+      }
+      inFlight.current = true;
+      setBusy(true);
+      setFailed(false);
+      const key = action === "accept" ? "accept" : `refuse:${cleaned}`;
+      const event = events.current.get(key) ?? newDriverEvent();
+      events.current.set(key, event);
+      try {
+        const result =
+          action === "accept"
+            ? await missionPort().accept(offer.id, event)
+            : await missionPort().refuse(offer.id, cleaned ?? "", event);
+        if (result.ok) {
+          void refresh();
+          onClose();
+          return;
+        }
+        const next = outcomeOf(result.reason);
+        if (next === null) {
+          if (result.reason === "invalidReason") setReasonInvalid(true);
+          else setFailed(true);
+        } else {
+          setOutcome(next);
+          void refresh();
+        }
+      } catch {
+        setFailed(true);
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+    [offer.id, onClose, reason, refresh],
+  );
+
+  const title =
+    shown === "expired"
+      ? t("alert.expiredTitle")
+      : shown === "gone"
+        ? t("alert.goneTitle")
+        : shown === "offDuty"
+          ? t("alert.offDutyTitle")
+          : step === "refuse"
+            ? t("alert.refuseTitle")
+            : t("alert.title");
+  const message: ReactNode =
+    shown === "expired"
+      ? t("alert.expiredBody")
+      : shown === "gone"
+        ? t("alert.goneBody")
+        : shown === "offDuty"
+          ? t("alert.offDutyBody")
+          : null;
+
+  return (
+    <dialog
+      ref={ref}
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={message === null ? undefined : bodyId}
+      // An alert is answered, not dismissed: Escape does nothing here.
+      onCancel={(event) => event.preventDefault()}
+      data-inverse
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-navy p-0 text-on-inverse"
+    >
+      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 id={titleId} className="font-display text-2xl font-bold">
+            {title}
+          </h1>
+          {answerable && step === "offer" ? (
+            <p
+              role="timer"
+              aria-label={t("alert.timeLeft", { time: formatCountdown(seconds) })}
+              className="rounded-lg bg-surface px-3 py-2 font-display text-xl font-bold text-ink"
+            >
+              <Ltr>{formatCountdown(seconds)}</Ltr>
+            </p>
+          ) : null}
+        </div>
+
+        {message !== null ? (
+          <>
+            <p id={bodyId} className="rounded-xl bg-surface p-4 text-ink">
+              {message}
+            </p>
+            <Button data-initial-focus size="lg" fullWidth onClick={onClose}>
+              {t("alert.ok")}
+            </Button>
+          </>
+        ) : step === "offer" ? (
+          <>
+            <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-navy-deep">
+              <div
+                className="h-full rounded-full bg-orange"
+                style={{
+                  inlineSize: `${Math.round(countdownFraction(offer.offeredAt, offer.expiresAt, nowMs) * 100)}%`,
+                }}
+              />
+            </div>
+            <section className="flex flex-col gap-5 rounded-2xl bg-surface p-4 text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone="orange">
+                  <Icon name="bolt" size="sm" />
+                  {offers(`${offer.offer}.name`)}
+                </Badge>
+                <Ltr mono>{offer.trackingCode}</Ltr>
+              </div>
+              <ul className="flex flex-col gap-4">
+                <Stop label={t("alert.pickup")} mission={offer} kind="pickup" />
+                <Stop label={t("alert.delivery")} mission={offer} kind="delivery" />
+              </ul>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm">
+                <div>
+                  <dt className="text-muted">{t("alert.parcels")}</dt>
+                  <dd className="font-semibold">
+                    {t("alert.parcelsValue", {
+                      type: offer.parcels.size,
+                      count: offer.parcels.count,
+                      weight: formatKg(offer.parcels.weightGrams, locale),
+                    })}
+                  </dd>
+                </div>
+                {offer.cashMillimes === null ? null : (
+                  <div>
+                    <dt className="text-muted">{t("alert.cash")}</dt>
+                    <dd className="font-semibold">
+                      <Money millimes={offer.cashMillimes} />
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-muted">{t("alert.proof")}</dt>
+                  <dd className="font-semibold">{t(`proof.${offer.proofLevel}`)}</dd>
+                </div>
+              </dl>
+            </section>
+            {soundStatus === "blocked" || soundStatus === "unsupported" ? (
+              <p className="flex items-center gap-2 text-sm">
+                <Icon name="bell" size="sm" />
+                {t("alert.soundOff")}
+              </p>
+            ) : null}
+            {failed ? (
+              <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
+                {t("genericError")}
+              </p>
+            ) : null}
+            <div className="mt-auto flex flex-col gap-2">
+              <Button
+                data-initial-focus
+                size="lg"
+                fullWidth
+                disabled={busy}
+                onClick={() => void answer("accept")}
+              >
+                {t("alert.accept")}
+              </Button>
+              <Button
+                size="lg"
+                fullWidth
+                variant="inverse"
+                disabled={busy}
+                onClick={() => setStep("refuse")}
+              >
+                {t("alert.refuse")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <form
+            className="flex flex-1 flex-col gap-4"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void answer("refuse");
+            }}
+          >
+            <div className="rounded-2xl bg-surface p-4 text-ink">
+              <Field
+                label={t("alert.reasonLabel")}
+                required
+                hint={t("alert.reasonCount", {
+                  count: Array.from(reason).length,
+                  max: REFUSAL_REASON_MAX_LENGTH,
+                })}
+                error={
+                  reasonInvalid
+                    ? t("alert.reasonError", {
+                        min: REFUSAL_REASON_MIN_LENGTH,
+                        max: REFUSAL_REASON_MAX_LENGTH,
+                      })
+                    : undefined
+                }
+              >
+                <Textarea
+                  data-initial-focus
+                  value={reason}
+                  maxLength={REFUSAL_REASON_MAX_LENGTH}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setReasonInvalid(false);
+                  }}
+                />
+              </Field>
+            </div>
+            {failed ? (
+              <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
+                {t("genericError")}
+              </p>
+            ) : null}
+            <div className="mt-auto flex flex-col gap-2">
+              <Button type="submit" size="lg" fullWidth disabled={busy}>
+                {t("alert.send")}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                fullWidth
+                variant="inverse"
+                disabled={busy}
+                onClick={() => {
+                  setStep("offer");
+                  setReasonInvalid(false);
+                }}
+              >
+                {t("alert.back")}
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * AL05 (LIV-03): one alert at a time, the oldest offer first. It shows while the driver is on duty and the app is open; the offers
+ * come from the provider's polling (every 5 s and on focus). Offers the driver closed (answered, or read the expiry) are not shown again.
+ */
+export function OfferAlerts() {
+  const { offers } = useMissions();
+  // The offer on screen is kept by value: when the port stops listing it (expiry), the dialog still has it to say so.
+  const [held, setHeld] = useState<Mission | null>(null);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+
+  const next = offers.find((offer) => !closed.has(offer.id)) ?? null;
+  if (held === null && next !== null) setHeld(next);
+
+  const close = useCallback(() => {
+    setClosed((previous) => (held === null ? previous : new Set(previous).add(held.id)));
+    setHeld(null);
+  }, [held]);
+
+  if (held === null) return null;
+  return (
+    <OfferDialog
+      key={held.id}
+      offer={held}
+      stillOffered={offers.some((offer) => offer.id === held.id)}
+      onClose={close}
+    />
+  );
+}

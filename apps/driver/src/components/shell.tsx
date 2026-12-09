@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
 import { MissionsProvider } from "@/components/missions-provider";
+import { OfferAlerts } from "@/components/offer-alert";
 
 const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
   { to: "missions", icon: "list", label: "missions" },
@@ -14,6 +15,7 @@ export function Shell() {
   return (
     <MissionsProvider>
       <ShellFrame />
+      <OfferAlerts />
     </MissionsProvider>
   );
 }

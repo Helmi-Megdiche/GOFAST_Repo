@@ -50,7 +50,7 @@ export function DevScreen() {
       <Button variant="secondary" onClick={() => void sendOffer().catch(() => setOffer("failed"))}>
         {t("dev.sendOffer")}
       </Button>
-      <div role="status" className="flex flex-col gap-2 empty:hidden">
+      <div data-testid="offer-result" className="flex flex-col gap-2 empty:hidden">
         {offer === "sent" ? <Alert tone="success">{t("dev.offerSent")}</Alert> : null}
         {offer === "offDuty" ? <Alert tone="warning">{t("dev.offerOffDuty")}</Alert> : null}
         {offer === "noSession" ? <Alert tone="warning">{t("dev.offerNoSession")}</Alert> : null}

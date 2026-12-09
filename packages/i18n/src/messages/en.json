@@ -1993,6 +1993,40 @@
       "noCoords": "No coordinates for this mission: no directions.",
       "emptyTitle": "No missions right now",
       "emptyBody": "New missions appear here as soon as they are offered to you."
+    },
+    "alert": {
+      "title": "New mission",
+      "timeLeft": "Time left: {time}",
+      "pickup": "Pickup",
+      "delivery": "Delivery",
+      "parcels": "Parcels",
+      "parcelsValue": "{type, select, document {{count, plural, one {# document} other {# documents}}} small {{count, plural, one {# small parcel} other {# small parcels}}} medium {{count, plural, one {# medium parcel} other {# medium parcels}}} large {{count, plural, one {# large parcel} other {# large parcels}}} other {{count, plural, one {# parcel} other {# parcels}}}}, {weight} kg",
+      "cash": "To collect",
+      "proof": "Proof",
+      "accept": "Accept",
+      "refuse": "Refuse",
+      "soundOff": "Sound is off on this device.",
+      "refuseTitle": "Refuse the mission",
+      "reasonLabel": "Reason for refusing",
+      "reasonCount": "{count} / {max}",
+      "reasonError": "Give a reason of {min} to {max} characters.",
+      "send": "Send",
+      "back": "Back",
+      "ok": "OK",
+      "expiredTitle": "Mission expired",
+      "expiredBody": "The acceptance time has run out.",
+      "goneTitle": "Mission unavailable",
+      "goneBody": "This mission is no longer available.",
+      "offDutyTitle": "You are off duty",
+      "offDutyBody": "The mission was not accepted."
+    },
+    "sound": {
+      "enable": "Turn on sound"
+    },
+    "proof": {
+      "codeOrPhotoWithPosition": "Code, or photo with position",
+      "codeOrSignatureAndPhoto": "Code, or signature and photo",
+      "codeOrAgentPhoneWithSignatureAndPhoto": "Code required; failing that, phone validation with signature and photo"
     }
   }
 }
