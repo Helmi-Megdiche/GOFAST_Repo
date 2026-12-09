@@ -241,3 +241,7 @@ Source: GH-122, commit `06a4636`, a raw NUL byte made git see `me.service.ts` an
 **RV-41. An e2e test signs in once per page.**
 A loop over values that signs in each time opens a new page (or a new test per value), because the last page's own requests can abort the next `goto`.
 Source: #173, the `?next=` loop in `auth-api.spec.ts` reused one page, and the account page's refresh after sign-in aborted the next `goto` (4 of 30 runs failed).
+
+**RV-42. An element with an accessible name exists only while it has content.**
+A component that can render nothing also owns its labelled wrapper (`section` with `aria-label`, region, landmark). Test the hidden case with `toHaveCount(0)` on the wrapper, not `toBeEmpty()`.
+Source: #178 round 1, the C01 install banner returned null inside the installed app and left an empty named region announced on every visit.
