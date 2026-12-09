@@ -134,6 +134,46 @@ describe("checkOrderSlots: the pickup window and the delivery slot of an order",
     expect(checkOrderSlots(input({ pickupSlot: win(-1, 1) }), AT)).toEqual([]);
   });
 
+  // GH-26 R7 (answer A of the supervisor, comment on #26, 8 Dec 19:43Z): a scheduled order is picked up before its delivery slot ends.
+  it("R7: a scheduled order whose pickup starts at or after the end of its delivery slot is refused on sender.slot; one minute before the end is accepted", () => {
+    const delivery = win(48, 50); // ends at +50 h
+    const pickupStartingAt = (ms: number) => ({
+      start_at: iso(ms),
+      end_at: iso(ms + 3_600_000),
+    });
+    const end = AT + 50 * 3_600_000;
+    const scheduled = (pickupSlot: ReturnType<typeof pickupStartingAt>) =>
+      checkOrderSlots(input({ serviceCode: "scheduled", serviceSlot: delivery, pickupSlot }), AT);
+    expect(scheduled(pickupStartingAt(end))).toEqual([
+      { name: "sender.slot", reason: "slotInvalid" },
+    ]);
+    expect(scheduled(pickupStartingAt(end + 60_000))).toEqual([
+      { name: "sender.slot", reason: "slotInvalid" },
+    ]);
+    expect(scheduled(pickupStartingAt(end - 60_000))).toEqual([]);
+    // a pickup that starts before the delivery slot even starts is fine; the other services have no delivery slot to compare with
+    expect(scheduled(win(24, 26))).toEqual([]);
+    expect(checkOrderSlots(input({ pickupSlot: pickupStartingAt(end + 3_600_000) }), AT)).toEqual(
+      [],
+    );
+  });
+
+  it("R7: the pickup is reported once on sender.slot when it is wrong for two reasons, and not at all when the delivery slot itself is wrong", () => {
+    const delivery = win(48, 50);
+    expect(
+      checkOrderSlots(
+        input({ serviceCode: "scheduled", serviceSlot: delivery, pickupSlot: win(60, 58) }),
+        AT,
+      ),
+    ).toEqual([{ name: "sender.slot", reason: "slotInvalid" }]);
+    expect(
+      checkOrderSlots(
+        input({ serviceCode: "scheduled", serviceSlot: win(50, 48), pickupSlot: win(60, 62) }),
+        AT,
+      ),
+    ).toEqual([{ name: "service.slot", reason: "slotInvalid" }]);
+  });
+
   it("says every wrong slot at once, and a date that does not parse is wrong", () => {
     expect(
       checkOrderSlots(input({ serviceSlot: win(48, 50), pickupSlot: win(26, 24) }), AT),
