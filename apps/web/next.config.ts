@@ -4,6 +4,31 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+/**
+ * Content-Security-Policy, REPORT-ONLY (GH-162). Nothing is blocked: the browser only logs what the
+ * policy would block, so the policy can be proven right before it is enforced.
+ * - script-src 'unsafe-inline': the App Router writes inline scripts (the flight data, `self.__next_f.push`)
+ *   into every page. A nonce would need a per-request header and would make every page dynamic
+ *   (no static rendering), so it is not used. Enforcing later means a nonce through proxy.ts.
+ * - style-src 'unsafe-inline': React `style={}` attributes and the inline <style> of next/font.
+ * - font-src 'self': next/font self-hosts the fonts under /_next/static/media.
+ * - connect-src 'self': the browser only calls this origin; /v1 is rewritten to the API server-side.
+ * - 'unsafe-eval' only in `next dev` (React refresh), never in the production build.
+ * No report-uri / report-to: there is no report endpoint; the violations show in the browser console.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -16,6 +41,22 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const origin = process.env.API_ORIGIN?.replace(/\/+$/, "");
     return origin ? [{ source: "/v1/:path*", destination: origin + "/v1/:path*" }] : [];
+  },
+  // Security headers on pages (GH-162). Not on /v1 (the API sets its own with Helmet), /_next nor
+  // files with an extension (logos, PDFs). Caddy also sets nosniff and Referrer-Policy with the same
+  // values (`header` replaces, so no duplicate); here they make a direct hit on the web port answer alike.
+  async headers() {
+    return [
+      {
+        source: "/((?!v1/|_next/|.*\\..*).*)",
+        headers: [
+          { key: "Content-Security-Policy-Report-Only", value: csp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },
   // Only the Docker build (infra/docker/web.Dockerfile) sets this: a self-contained server in

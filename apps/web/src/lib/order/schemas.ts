@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../zod";
 import type { Locale } from "@fastgo/i18n";
 import {
   toLatinDigits,

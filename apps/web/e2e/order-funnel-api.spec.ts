@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
-import { axe, MORNING, noOverflow, shot } from "./helpers";
+import { axe, MORNING, noOverflow, shot, watchCspViolations } from "./helpers";
 import {
   chooseStandard,
   fillParcel,
@@ -491,3 +491,16 @@ for (const locale of ["fr", "ar"] as const) {
     await check("w15");
   });
 }
+
+test("GH-162: the api-mode order funnel logs no CSP report-only violation", async ({ page }) => {
+  const violations = watchCspViolations(page);
+  const api = await fakeApi(page);
+  await start(page);
+  await toReview(page);
+  await payAndAccept(page);
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation\?n=FG-/);
+  await page.waitForLoadState("networkidle");
+  expect(orders(api)).toHaveLength(1);
+  expect(violations).toEqual([]);
+});
