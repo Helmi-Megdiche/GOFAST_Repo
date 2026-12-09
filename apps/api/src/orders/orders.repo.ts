@@ -539,8 +539,13 @@ const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string 
   order;
 
 function pickupSlot(r: Raw): OrderOut["pickup_slot"] {
-  if (r.pickup_slot_start == null || r.pickup_slot_end == null)
-    throw new Error(`order ${String(r.id)} has no pickup window (made before 0011)`);
+  if (r.pickup_slot_start == null || r.pickup_slot_end == null) {
+    // RV-28: a row from before 0011 has no window. The read fails with the standard body and says which order (the id only), as F1 of 120a does.
+    new Logger("orders").error(
+      `the order ${String(r.id)} has no pickup window (made before 0011): the read cannot answer for it`,
+    );
+    throw new ApiError("INTERNAL_ERROR");
+  }
   return { start_at: iso(r.pickup_slot_start), end_at: iso(r.pickup_slot_end) };
 }
 
