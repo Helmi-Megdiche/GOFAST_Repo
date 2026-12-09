@@ -245,3 +245,7 @@ Source: #173, the `?next=` loop in `auth-api.spec.ts` reused one page, and the a
 **RV-42. An element with an accessible name exists only while it has content.**
 A component that can render nothing also owns its labelled wrapper (`section` with `aria-label`, region, landmark). Test the hidden case with `toHaveCount(0)` on the wrapper, not `toBeEmpty()`.
 Source: #178 round 1, the C01 install banner returned null inside the installed app and left an empty named region announced on every visit.
+
+**RV-43. A dev-only or test-only build never writes where the shipped build is read, and a check proves the shipped build lacks it.**
+Give the test build its own output folder, then build for production and search its files for the dev-only code or text. Make that check fail once by breaking the gate.
+Source: driver D0 round 1 (#49), the Playwright build with the device enrolment screen wrote to `dist/`, the folder Capacitor ships, and no test ran with the flag off.
