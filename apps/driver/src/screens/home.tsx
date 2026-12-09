@@ -1,86 +1,60 @@
-import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
+import { MissionsList } from "@/components/missions-list";
+import { useMissions } from "@/components/missions-provider";
 import { useSession } from "@/components/require-session";
-import { dutyPort, type DutyState } from "@/lib/data";
 
-/** AL03 (LIV-02), the Missions tab: greeting, duty state, the switch. No location and no permission prompt in D0. */
+/**
+ * The Missions tab. Off duty: AL03 (greeting, "hors service", the switch). On duty: AL04 (LIV-04), the missions list under the
+ * "En service" header. The duty state and the missions come from the provider, so the alert (AL05) sees the same state.
+ * No location and no permission prompt before D6.
+ */
 export function HomeScreen() {
   const t = useTranslations("driverApp");
-  const { driverId, firstName } = useSession();
-  const [duty, setDuty] = useState<DutyState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    dutyPort()
-      .get(driverId)
-      .then((state) => {
-        if (current) setDuty(state);
-      })
-      .catch(() => {
-        if (current) setFailed(true);
-      });
-    return () => {
-      current = false;
-    };
-  }, [driverId]);
-
-  const toggle = useCallback(async () => {
-    if (duty === null) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      setDuty(await dutyPort().set(driverId, !duty.onDuty));
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }, [duty, driverId]);
-
+  const { firstName } = useSession();
+  const { duty, failed, busy, missions, setOnDuty } = useMissions();
   const onDuty = duty?.onDuty === true;
 
   return (
     <div className="flex flex-1 flex-col">
       <h1 className="bg-surface px-4 py-4 text-xl font-semibold">
-        {t("home.greeting", { name: firstName })}
+        {onDuty ? t("missions.header") : t("home.greeting", { name: firstName })}
       </h1>
-      <section
-        aria-busy={duty === null && !failed}
-        className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center"
-      >
+      <section aria-busy={duty === null && !failed} className="flex flex-1 flex-col justify-start">
         {duty === null ? (
-          failed ? (
-            <Alert tone="error" className="w-full text-start">
-              {t("genericError")}
-            </Alert>
-          ) : (
-            <p role="status" className="text-muted">
-              {t("loading")}
-            </p>
-          )
-        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+            {failed ? (
+              <Alert tone="error" className="w-full text-start">
+                {t("genericError")}
+              </Alert>
+            ) : (
+              <p role="status" className="text-muted">
+                {t("loading")}
+              </p>
+            )}
+          </div>
+        ) : onDuty ? (
           <>
+            {failed ? (
+              <Alert tone="error" className="mx-4 mt-4 text-start">
+                {t("genericError")}
+              </Alert>
+            ) : null}
+            <MissionsList missions={missions} />
+          </>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
             <span className="flex size-24 items-center justify-center rounded-full bg-fill">
               <Icon name="bike" size="xl" />
             </span>
-            <h2 className="font-display text-xl font-semibold">
-              {onDuty ? t("home.onTitle") : t("home.offTitle")}
-            </h2>
-            {onDuty ? null : <p className="text-muted">{t("home.offBody")}</p>}
-            {onDuty ? (
-              <p className="w-full rounded-lg bg-surface px-4 py-3 text-sm text-muted">
-                {t("home.missionsSoon")}
-              </p>
-            ) : null}
+            <h2 className="font-display text-xl font-semibold">{t("home.offTitle")}</h2>
+            <p className="text-muted">{t("home.offBody")}</p>
             {failed ? (
               <Alert tone="error" className="w-full text-start">
                 {t("genericError")}
               </Alert>
             ) : null}
-          </>
+          </div>
         )}
       </section>
       <div className="flex-none border-t border-line bg-surface px-4 pt-3 pb-4">
@@ -89,7 +63,7 @@ export function HomeScreen() {
           fullWidth
           variant={onDuty ? "secondary" : "primary"}
           disabled={duty === null || busy}
-          onClick={() => void toggle()}
+          onClick={() => void setOnDuty(!onDuty)}
         >
           {onDuty ? t("home.goOff") : t("home.goOn")}
         </Button>

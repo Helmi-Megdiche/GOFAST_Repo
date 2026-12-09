@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 3110;
+// 3110 in CI. A local run can use another port: DRIVER_E2E_PORT=3112 pnpm test:e2e
+const PORT = Number(process.env.DRIVER_E2E_PORT ?? 3110);
 
 /**
  * The driver app e2e (GH-49 D0): a production build with VITE_FG_DEV=1 (it has the dev enrolment screen) served by `vite preview` on its

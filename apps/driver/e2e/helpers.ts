@@ -106,3 +106,17 @@ export async function signIn(page: Page, locale: Locale = "fr") {
   await expect(page).toHaveURL(new RegExp(`/${locale}/missions$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(SAMI.firstName);
 }
+
+/** Goes on duty from the Missions tab and waits for the AL04 header. */
+export async function goOnDuty(page: Page, locale: Locale = "fr") {
+  await page.getByRole("button", { name: text(locale).home.goOn }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(text(locale).missions.header);
+}
+
+/** Replaces the mock missions table (a stored `{}` is an empty table, the fixtures are not brought back). Run it after sign-in. */
+export async function putMissions(page: Page, table: Record<string, unknown>) {
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key as string, value as string),
+    ["fg.driver.mock.missions", JSON.stringify(table)],
+  );
+}

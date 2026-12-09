@@ -1955,8 +1955,6 @@
       "greeting": "Bonjour {name}",
       "offTitle": "Vous êtes hors service",
       "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
-      "onTitle": "Vous êtes en service",
-      "missionsSoon": "Les missions s'afficheront ici dans une prochaine version.",
       "goOn": "Passer en service",
       "goOff": "Passer hors service"
     },
@@ -1973,6 +1971,28 @@
       "offerSent": "Offre envoyée. Elle expire à la fin du délai d'acceptation.",
       "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
       "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté."
+    },
+    "missions": {
+      "header": "En service",
+      "current": "En cours",
+      "stepPickup": "Prochaine étape : collecte",
+      "stepDelivery": "Prochaine étape : livraison",
+      "address": "{street}, {delegation}",
+      "cash": "À encaisser <amount></amount>",
+      "before": "Avant <time></time>",
+      "nextTitle": "Ensuite ({count})",
+      "itemPickup": "Collecte, {street}",
+      "itemDelivery": "Livraison, {street}",
+      "itemCash": "{name}, à encaisser <amount></amount>",
+      "itemNoCash": "{name}, sans encaissement",
+      "route": "Itinéraire",
+      "routeGoogle": "Google Maps",
+      "routeWaze": "Waze",
+      "routeGoogleLabel": "Itinéraire Google Maps : {street}",
+      "routeWazeLabel": "Itinéraire Waze : {street}",
+      "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
+      "emptyTitle": "Aucune mission pour le moment",
+      "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées."
     }
   }
 }

@@ -10,13 +10,12 @@ test.describe("LIV-02 duty switch", () => {
     await expect(page.getByText(t.home.offBody)).toBeVisible();
 
     await page.getByRole("button", { name: t.home.goOn }).click();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.onTitle);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
     // D0 shares no position, so on duty no line says it is shared (GH-49 S4)
     await expect(page.getByText(t.home.offBody)).toHaveCount(0);
-    await expect(page.getByText(t.home.missionsSoon)).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.onTitle);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
 
     await page.getByRole("button", { name: t.home.goOff }).click();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.offTitle);
@@ -39,7 +38,7 @@ test.describe("LIV-02 duty switch", () => {
     });
     await signIn(page, "fr");
     await page.getByRole("button", { name: t.home.goOn }).click();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.onTitle);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
     expect(
       await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls),
     ).toBe(0);

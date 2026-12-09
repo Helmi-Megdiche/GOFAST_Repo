@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
+import { MissionsProvider } from "@/components/missions-provider";
 
 const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
   { to: "missions", icon: "list", label: "missions" },
@@ -10,6 +11,14 @@ const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile"
 
 /** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar. No Gains tab (LIV-11 is L2). */
 export function Shell() {
+  return (
+    <MissionsProvider>
+      <ShellFrame />
+    </MissionsProvider>
+  );
+}
+
+function ShellFrame() {
   const t = useTranslations("driverApp");
   const locale = useLocale();
   return (

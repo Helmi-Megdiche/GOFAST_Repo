@@ -588,10 +588,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
 | `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
-| `driverApp.home.missionsSoon` | ستظهر المهام هنا في إصدار قادم. | Les missions s'afficheront ici dans une prochaine version. | [ ] |
 | `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
 | `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
-| `driverApp.home.onTitle` | أنت في الخدمة | Vous êtes en service | [ ] |
 | `driverApp.language.back` | رجوع | Retour | [ ] |
 | `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
 | `driverApp.language.options.ar` | العربية | العربية | [ ] |
@@ -602,6 +600,26 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.language.title` | اللغة | Langue | [ ] |
 | `driverApp.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
+| `driverApp.missions.address` | {street}، {delegation} | {street}, {delegation} | [ ] |
+| `driverApp.missions.before` | قبل <time></time> | Avant <time></time> | [ ] |
+| `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
+| `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
+| `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |
+| `driverApp.missions.emptyTitle` | لا توجد مهام حالياً | Aucune mission pour le moment | [ ] |
+| `driverApp.missions.header` | في الخدمة | En service | [ ] |
+| `driverApp.missions.itemCash` | {name}، المبلغ المطلوب تحصيله <amount></amount> | {name}, à encaisser <amount></amount> | [ ] |
+| `driverApp.missions.itemDelivery` | تسليم، {street} | Livraison, {street} | [ ] |
+| `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
+| `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
+| `driverApp.missions.nextTitle` | التالي ({count}) | Ensuite ({count}) | [ ] |
+| `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
+| `driverApp.missions.route` | المسار | Itinéraire | [ ] |
+| `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
+| `driverApp.missions.routeGoogleLabel` | مسار Google Maps: {street} | Itinéraire Google Maps : {street} | [ ] |
+| `driverApp.missions.routeWaze` | Waze | Waze | [ ] |
+| `driverApp.missions.routeWazeLabel` | مسار Waze: {street} | Itinéraire Waze : {street} | [ ] |
+| `driverApp.missions.stepDelivery` | الخطوة التالية: التسليم | Prochaine étape : livraison | [ ] |
+| `driverApp.missions.stepPickup` | الخطوة التالية: الاستلام | Prochaine étape : collecte | [ ] |
 | `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |

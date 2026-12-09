@@ -1955,8 +1955,6 @@
       "greeting": "مرحبًا {name}",
       "offTitle": "أنت خارج الخدمة",
       "offBody": "انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك.",
-      "onTitle": "أنت في الخدمة",
-      "missionsSoon": "ستظهر المهام هنا في إصدار قادم.",
       "goOn": "الانتقال إلى الخدمة",
       "goOff": "الانتقال إلى خارج الخدمة"
     },
@@ -1973,6 +1971,28 @@
       "offerSent": "تم إرسال العرض. ينتهي عند انتهاء مهلة القبول.",
       "offerOffDuty": "أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً.",
       "offerNoSession": "سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل."
+    },
+    "missions": {
+      "header": "في الخدمة",
+      "current": "قيد التنفيذ",
+      "stepPickup": "الخطوة التالية: الاستلام",
+      "stepDelivery": "الخطوة التالية: التسليم",
+      "address": "{street}، {delegation}",
+      "cash": "المبلغ المطلوب تحصيله <amount></amount>",
+      "before": "قبل <time></time>",
+      "nextTitle": "التالي ({count})",
+      "itemPickup": "استلام، {street}",
+      "itemDelivery": "تسليم، {street}",
+      "itemCash": "{name}، المبلغ المطلوب تحصيله <amount></amount>",
+      "itemNoCash": "{name}، بدون تحصيل",
+      "route": "المسار",
+      "routeGoogle": "Google Maps",
+      "routeWaze": "Waze",
+      "routeGoogleLabel": "مسار Google Maps: {street}",
+      "routeWazeLabel": "مسار Waze: {street}",
+      "noCoords": "لا توجد إحداثيات لهذه المهمة: لا يوجد مسار.",
+      "emptyTitle": "لا توجد مهام حالياً",
+      "emptyBody": "تظهر المهام الجديدة هنا بمجرد عرضها عليك."
     }
   }
 }

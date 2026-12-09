@@ -1955,8 +1955,6 @@
       "greeting": "Hello {name}",
       "offTitle": "You are off duty",
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
-      "onTitle": "You are on duty",
-      "missionsSoon": "Missions will appear here in a later version.",
       "goOn": "Go on duty",
       "goOff": "Go off duty"
     },
@@ -1973,6 +1971,28 @@
       "offerSent": "Offer sent. It expires at the end of the acceptance delay.",
       "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
       "offerNoSession": "Sign in first: the offer is made for the signed-in driver."
+    },
+    "missions": {
+      "header": "On duty",
+      "current": "In progress",
+      "stepPickup": "Next step: pickup",
+      "stepDelivery": "Next step: delivery",
+      "address": "{street}, {delegation}",
+      "cash": "To collect <amount></amount>",
+      "before": "Before <time></time>",
+      "nextTitle": "Next ({count})",
+      "itemPickup": "Pickup, {street}",
+      "itemDelivery": "Delivery, {street}",
+      "itemCash": "{name}, to collect <amount></amount>",
+      "itemNoCash": "{name}, no cash to collect",
+      "route": "Directions",
+      "routeGoogle": "Google Maps",
+      "routeWaze": "Waze",
+      "routeGoogleLabel": "Google Maps directions: {street}",
+      "routeWazeLabel": "Waze directions: {street}",
+      "noCoords": "No coordinates for this mission: no directions.",
+      "emptyTitle": "No missions right now",
+      "emptyBody": "New missions appear here as soon as they are offered to you."
     }
   }
 }
