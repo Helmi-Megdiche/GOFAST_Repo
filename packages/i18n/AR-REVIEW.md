@@ -704,7 +704,7 @@ native-speaker review before release (CLAUDE.md).
 | `install.android.install` | اختر «تثبيت التطبيق» | Choisissez « Installer l'application » | [ ] |
 | `install.android.installHint` | في بعض الهواتف: «إضافة إلى الشاشة الرئيسية». | Sur certains téléphones : « Ajouter à l'écran d'accueil ». | [ ] |
 | `install.android.menu` | المس قائمة الخيارات ⋮ | Touchez le menu ⋮ | [ ] |
-| `install.android.menuHint` | في أعلى الشاشة، داخل Chrome. | En haut à droite de l'écran, dans Chrome. | [ ] |
+| `install.android.menuHint` | داخل Chrome. | Dans Chrome. | [ ] |
 | `install.android.title` | أندرويد (Chrome) | Android (Chrome) | [ ] |
 | `install.continue` | المتابعة دون التثبيت | Continuer sans installer | [ ] |
 | `install.iphone.add` | المس «إضافة» | Touchez Ajouter | [ ] |
@@ -712,7 +712,7 @@ native-speaker review before release (CLAUDE.md).
 | `install.iphone.home` | اختر «إضافة إلى الشاشة الرئيسية» | Choisissez « Sur l'écran d'accueil » | [ ] |
 | `install.iphone.homeHint` | مرّر القائمة إلى الأسفل عند الحاجة. | Faites défiler la liste si besoin. | [ ] |
 | `install.iphone.share` | المس زر المشاركة | Touchez Partager | [ ] |
-| `install.iphone.shareHint` | في أسفل الشاشة، داخل Safari. | En bas de l'écran, dans Safari. | [ ] |
+| `install.iphone.shareHint` | في شريط Safari. | Dans la barre de Safari. | [ ] |
 | `install.iphone.title` | آيفون (Safari) | iPhone (Safari) | [ ] |
 | `install.lead` | ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات. | Vous l'ouvrez ensuite comme une application, sans passer par un magasin d'applications. | [ ] |
 | `install.smsNote` | حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
@@ -1321,7 +1321,6 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
 | `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
-| `pwa.description` | توصيل سريع للمستندات والطرود. | Livraison express de plis et de colis. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |

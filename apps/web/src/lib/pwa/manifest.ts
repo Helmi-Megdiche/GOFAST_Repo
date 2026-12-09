@@ -36,10 +36,10 @@ const ICONS: ManifestIcon[] = [
   { src: "/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
-/** Names and description of the manifest in one language, read from the catalog (`pwa.*`). */
+/** Names (`pwa.*`) and description (the site's `meta.description`) of the manifest in one language. */
 export function manifestStrings(locale: Locale): ManifestStrings {
-  const { name, shortName, description } = messages[locale].pwa;
-  return { name, shortName, description };
+  const { name, shortName } = messages[locale].pwa;
+  return { name, shortName, description: messages[locale].meta.description };
 }
 
 /**

@@ -189,13 +189,17 @@ test("FE-13 T02: C01 invites to install, and says nothing inside the installed a
     const original = window.matchMedia.bind(window);
     window.matchMedia = (query: string) =>
       query === "(display-mode: standalone)"
-        ? ({ ...original(query), matches: true, media: query } as MediaQueryList)
+        ? ({
+            matches: true,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          } as unknown as MediaQueryList)
         : original(query);
   });
   await openAccountHome(page);
-  await expect(banner).toBeAttached();
-  await expect(banner.getByRole("link")).toHaveCount(0);
-  await expect(banner).toBeEmpty();
+  // openAccountHome waited for the loaded dashboard, so the banner had its chance to show.
+  await expect(banner).toHaveCount(0);
 });
 
 test("FE-13 T02: C01 shows no banner on the iPhone home screen (navigator.standalone)", async ({
@@ -206,5 +210,5 @@ test("FE-13 T02: C01 shows no banner on the iPhone home screen (navigator.standa
     Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
   });
   await openAccountHome(page);
-  await expect(page.locator('[data-slot="installBanner"]')).toBeEmpty();
+  await expect(page.locator('[data-slot="installBanner"]')).toHaveCount(0);
 });

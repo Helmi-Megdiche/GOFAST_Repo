@@ -135,6 +135,7 @@ apps/web/
 - Each language is its own app: `/[locale]/manifest.webmanifest` (`lib/pwa/manifest.ts`, pure, catalog keys `pwa.*`) has `id` and `scope` `/<locale>/`, `start_url` `/<locale>/compte`, `lang`, `dir`. `theme_color` and `background_color` are `PWA_THEME_COLOR` and `PWA_BACKGROUND_COLOR` from `packages/ui` (a unit test keeps them equal to the tokens). `proxy.ts` does not touch the manifest (its matcher skips paths with a dot); `/manifest.webmanifest` and an unknown language are 404.
 - The head links come from `generateMetadata` and `generateViewport` of `[locale]/layout.tsx` (manifest, `appleWebApp`, apple-touch-icon, theme-color).
 - `/[locale]/installer` (IP01) shows the iPhone (Safari) and Android (Chrome) steps, both always, server rendered, no detection. C01 shows a banner linking to it (`components/account/install-banner.tsx`), hidden when the page runs installed (`display-mode: standalone` or `navigator.standalone`).
+- The scope is per language: switching language inside the installed app leaves the scope (Chrome shows its bar). `/installer` is linked only from the C01 banner for now.
 - No service worker, on purpose: Chrome on Android 108+ installs from the menu without one. An in-page "Install" button (`beforeinstallprompt`) would need one, so it is not built. Offline mode and Web Push (IP02 notifications) are not built either; important messages still arrive by SMS (R102).
 - The app icons in `public/brand/` are TEMP, made from the logo mark, until Helmi sends the real icon. Replace the four files with the same names and sizes.
 

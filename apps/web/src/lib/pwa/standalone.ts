@@ -13,3 +13,17 @@ export const STANDALONE_QUERY = "(display-mode: standalone)";
 export function isInstalledApp(env: InstallEnv): boolean {
   return env.matchMedia?.(STANDALONE_QUERY).matches === true || env.navigator.standalone === true;
 }
+
+/**
+ * The install environment of a window. `matchMedia` is optional (some WebViews lack it) and is only
+ * wrapped when present; `navigator.standalone` is Safari's, missing from the DOM typings.
+ */
+export function installEnv(win: {
+  matchMedia?: (query: string) => { matches: boolean };
+  navigator: object;
+}): InstallEnv {
+  return {
+    matchMedia: win.matchMedia ? (query) => win.matchMedia!(query) : undefined,
+    navigator: win.navigator as InstallEnv["navigator"],
+  };
+}

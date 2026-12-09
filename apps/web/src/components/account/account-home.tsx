@@ -190,9 +190,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
           </Card>
         ) : null}
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
-        <section data-slot="installBanner" aria-label={t("slots.installBanner")}>
-          <InstallBanner />
-        </section>
+        <InstallBanner />
       </div>
     </div>
   );

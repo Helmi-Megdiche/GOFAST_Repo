@@ -1915,8 +1915,7 @@
   },
   "pwa": {
     "name": "GOFAST",
-    "shortName": "GOFAST",
-    "description": "Livraison express de plis et de colis."
+    "shortName": "GOFAST"
   },
   "install": {
     "title": "Ajoutez GOFAST à votre téléphone",
@@ -1924,7 +1923,7 @@
     "iphone": {
       "title": "iPhone (Safari)",
       "share": "Touchez Partager",
-      "shareHint": "En bas de l'écran, dans Safari.",
+      "shareHint": "Dans la barre de Safari.",
       "home": "Choisissez « Sur l'écran d'accueil »",
       "homeHint": "Faites défiler la liste si besoin.",
       "add": "Touchez Ajouter",
@@ -1933,7 +1932,7 @@
     "android": {
       "title": "Android (Chrome)",
       "menu": "Touchez le menu ⋮",
-      "menuHint": "En haut à droite de l'écran, dans Chrome.",
+      "menuHint": "Dans Chrome.",
       "install": "Choisissez « Installer l'application »",
       "installHint": "Sur certains téléphones : « Ajouter à l'écran d'accueil ».",
       "confirm": "Touchez Installer",

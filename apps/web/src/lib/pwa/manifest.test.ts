@@ -23,7 +23,7 @@ describe.each(locales)("FE-13 manifest (%s)", (locale) => {
     const catalog = messages[locale].pwa;
     expect(manifest.name).toBe(catalog.name);
     expect(manifest.short_name).toBe(catalog.shortName);
-    expect(manifest.description).toBe(catalog.description);
+    expect(manifest.description).toBe(messages[locale].meta.description);
     for (const text of [manifest.name, manifest.short_name, manifest.description]) {
       expect(text.trim()).not.toBe("");
     }

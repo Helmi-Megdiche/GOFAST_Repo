@@ -5,10 +5,14 @@ import { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "./pwa-colors";
 
 const tokens = readFileSync(path.join(import.meta.dirname, "styles/tokens.css"), "utf8");
 
-/** Value of a variable in the light `:root` block, the first declaration in the file. */
+/** The light `:root { ... }` block: from `:root` to its closing brace (the dark theme comes after). */
+const rootStart = tokens.search(/:root\s*\{/);
+const root = tokens.slice(rootStart, tokens.indexOf("}", rootStart));
+
+/** Value of a variable declared in that block. */
 function lightToken(name: string): string {
-  const value = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(tokens)?.[1];
-  if (!value) throw new Error(`${name} not found in tokens.css`);
+  const value = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(root)?.[1];
+  if (!value) throw new Error(`${name} not found in the :root block of tokens.css`);
   return value.toLowerCase();
 }
 

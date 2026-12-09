@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInstalledApp, type InstallEnv } from "./standalone";
+import { installEnv, isInstalledApp, type InstallEnv } from "./standalone";
 
 const env = (
   over: Partial<{ standaloneMedia: boolean; navigatorStandalone: boolean }>,
@@ -38,5 +38,22 @@ describe("FE-13 isInstalledApp", () => {
 
   it("is false when matchMedia is missing", () => {
     expect(isInstalledApp({ navigator: {} })).toBe(false);
+  });
+});
+
+describe("FE-13 installEnv (what the banner reads from window)", () => {
+  it("does not throw without matchMedia, and the banner shows (not installed)", () => {
+    const win = { navigator: { standalone: false } };
+    expect(() => isInstalledApp(installEnv(win))).not.toThrow();
+    expect(isInstalledApp(installEnv(win))).toBe(false);
+  });
+
+  it("without matchMedia, navigator.standalone still means installed", () => {
+    expect(isInstalledApp(installEnv({ navigator: { standalone: true } }))).toBe(true);
+  });
+
+  it("with matchMedia, asks the window", () => {
+    const win = { matchMedia: () => ({ matches: true }), navigator: {} };
+    expect(isInstalledApp(installEnv(win))).toBe(true);
   });
 });

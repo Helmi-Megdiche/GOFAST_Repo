@@ -1915,8 +1915,7 @@
   },
   "pwa": {
     "name": "GOFAST",
-    "shortName": "GOFAST",
-    "description": "Express delivery of documents and parcels."
+    "shortName": "GOFAST"
   },
   "install": {
     "title": "Add GOFAST to your phone",
@@ -1924,7 +1923,7 @@
     "iphone": {
       "title": "iPhone (Safari)",
       "share": "Tap Share",
-      "shareHint": "At the bottom of the screen, in Safari.",
+      "shareHint": "In the Safari toolbar.",
       "home": "Choose “Add to Home Screen”",
       "homeHint": "Scroll down the list if needed.",
       "add": "Tap Add",
@@ -1933,7 +1932,7 @@
     "android": {
       "title": "Android (Chrome)",
       "menu": "Tap the menu ⋮",
-      "menuHint": "At the top right of the screen, in Chrome.",
+      "menuHint": "In Chrome.",
       "install": "Choose “Install app”",
       "installHint": "On some phones: “Add to Home screen”.",
       "confirm": "Tap Install",

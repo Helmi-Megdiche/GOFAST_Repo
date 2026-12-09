@@ -1915,8 +1915,7 @@
   },
   "pwa": {
     "name": "GOFAST",
-    "shortName": "GOFAST",
-    "description": "توصيل سريع للمستندات والطرود."
+    "shortName": "GOFAST"
   },
   "install": {
     "title": "أضف GOFAST إلى هاتفك",
@@ -1924,7 +1923,7 @@
     "iphone": {
       "title": "آيفون (Safari)",
       "share": "المس زر المشاركة",
-      "shareHint": "في أسفل الشاشة، داخل Safari.",
+      "shareHint": "في شريط Safari.",
       "home": "اختر «إضافة إلى الشاشة الرئيسية»",
       "homeHint": "مرّر القائمة إلى الأسفل عند الحاجة.",
       "add": "المس «إضافة»",
@@ -1933,7 +1932,7 @@
     "android": {
       "title": "أندرويد (Chrome)",
       "menu": "المس قائمة الخيارات ⋮",
-      "menuHint": "في أعلى الشاشة، داخل Chrome.",
+      "menuHint": "داخل Chrome.",
       "install": "اختر «تثبيت التطبيق»",
       "installHint": "في بعض الهواتف: «إضافة إلى الشاشة الرئيسية».",
       "confirm": "المس «تثبيت»",

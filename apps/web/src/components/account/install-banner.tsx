@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Card } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
-import { isInstalledApp, STANDALONE_QUERY } from "@/lib/pwa/standalone";
+import { installEnv, isInstalledApp, STANDALONE_QUERY } from "@/lib/pwa/standalone";
 
 function subscribe(onChange: () => void) {
   const query = window.matchMedia?.(STANDALONE_QUERY);
@@ -12,12 +12,7 @@ function subscribe(onChange: () => void) {
   return () => query?.removeEventListener?.("change", onChange);
 }
 
-// Safari on iPhone adds `navigator.standalone`; it is not in the DOM typings.
-const shouldShow = () =>
-  !isInstalledApp({
-    matchMedia: (query) => window.matchMedia(query),
-    navigator: window.navigator as { standalone?: boolean },
-  });
+const shouldShow = () => !isInstalledApp(installEnv(window));
 
 /**
  * C01 part G (FE-13): invites to add GOFAST to the home screen. Hidden inside the installed app.
@@ -29,13 +24,16 @@ export function InstallBanner() {
   const show = useSyncExternalStore(subscribe, shouldShow, () => false);
   if (!show) return null;
 
+  // The named region exists only while the banner does: no empty landmark inside the installed app.
   return (
-    <Card as="div" className="flex flex-col gap-1">
-      <h3 className="text-h4">{t("install.title")}</h3>
-      <p className="text-sm text-muted">{t("install.text")}</p>
-      <Link href="/installer" className="text-sm font-semibold text-orange-dark">
-        {t("install.link")}
-      </Link>
-    </Card>
+    <section data-slot="installBanner" aria-label={t("slots.installBanner")}>
+      <Card as="div" className="flex flex-col gap-1">
+        <h3 className="text-h4">{t("install.title")}</h3>
+        <p className="text-sm text-muted">{t("install.text")}</p>
+        <Link href="/installer" className="py-1 text-sm font-semibold text-orange-dark">
+          {t("install.link")}
+        </Link>
+      </Card>
+    </section>
   );
 }
