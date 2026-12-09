@@ -53,3 +53,19 @@ describe("safeNext (decision 17)", () => {
     },
   );
 });
+
+describe("safeNext refuses sign-in and sign-up pages (S2)", () => {
+  it.each([
+    "/connexion",
+    "/connexion?next=%2Fcompte",
+    "/fr/connexion?next=%2Fcompte",
+    "/ar/inscription",
+    "/inscription?next=%2Fcompte",
+  ])("refuses %s and falls back to /compte", (input) => {
+    expect(safeNext(input)).toBe(DEFAULT_AFTER_SIGN_IN);
+  });
+
+  it("keeps other pages whose name starts the same", () => {
+    expect(safeNext("/connexion-aide")).toBe("/connexion-aide");
+  });
+});

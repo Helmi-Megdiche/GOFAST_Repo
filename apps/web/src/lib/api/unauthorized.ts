@@ -1,6 +1,36 @@
-import { safeNext } from "@fastgo/domain";
+import { isAuthEntryPath, safeNext } from "@fastgo/domain";
+import { locales } from "@fastgo/i18n/locales";
 
-/** Sign-in URL after a 401. `?next=` only ever holds a path on this site (no open redirect). */
+// Placeholder origin: only used to read a path and its query.
+const SELF = "https://fastgo.invalid";
+
+/** The path without its locale prefix, and its query, as `safeNext` would keep them. */
+function split(path: string): { pathname: string; next: string | null } | null {
+  try {
+    const url = new URL(path, SELF);
+    const [, first, ...rest] = url.pathname.split("/");
+    const pathname = (locales as readonly string[]).includes(first ?? "")
+      ? `/${rest.join("/")}`
+      : url.pathname;
+    return { pathname, next: url.searchParams.get("next") };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sign-in URL after a 401. `?next=` only ever holds a path on this site (no open redirect), and
+ * never a sign-in or sign-up page (S2): when the page is already leaving to sign-in (the account
+ * guard got there first), the page the person came from is kept, not the sign-in URL.
+ */
 export function signInUrl(locale: string, currentPath: string): string {
-  return `/${locale}/connexion?next=${encodeURIComponent(safeNext(currentPath))}`;
+  let target = currentPath;
+  // A nested sign-in URL (`/connexion?next=/connexion?next=…`) unwraps one level at a time.
+  for (let depth = 0; depth < 5; depth += 1) {
+    const parts = split(target);
+    if (!parts || !isAuthEntryPath(parts.pathname)) break;
+    target = parts.next ?? "";
+  }
+  const next = safeNext(target);
+  return `/${locale}/connexion?next=${encodeURIComponent(next)}`;
 }

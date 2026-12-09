@@ -386,6 +386,36 @@ test("S2: a 401 on the list sends the client to sign-in, with the page to come b
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Fcommandes/);
 });
 
+test("S2 (GH-159): the session is gone, cancel on C03 signs in once, with the order page as next", async ({
+  page,
+}) => {
+  let gone = false;
+  const unauthorized = () => ({ status: 401, body: err("AUTH_REQUIRED") });
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: () => {
+      gone = true;
+      return unauthorized();
+    },
+    // The guard and the page read again after the cancel: they get the 401 too, and race to sign-in.
+    [`GET /v1/orders/${ID}`]: () =>
+      gone ? unauthorized() : { status: 200, body: api.state.order },
+    "GET /v1/orders": () =>
+      gone
+        ? unauthorized()
+        : { status: 200, body: { items: [api.state.order], next_cursor: null } },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await page.getByRole("button", { name: "Annuler la commande" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
+  await page.waitForURL(/\/fr\/connexion\?next=/);
+  // Let any second redirect run: the URL must keep one next, the C03 page, never a sign-in URL.
+  await page.waitForLoadState("networkidle");
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/fr/connexion");
+  expect(url.searchParams.get("next")).toBe(`/compte/commandes/${CODE}`);
+  expect(url.search.match(/next=/g)).toHaveLength(1);
+});
+
 test("GH-141: a 401 on a filtered list keeps the filters in the page to come back to", async ({
   page,
 }) => {

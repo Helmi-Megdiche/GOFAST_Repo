@@ -6,6 +6,11 @@ export const DEFAULT_AFTER_SIGN_IN = "/compte";
 // Placeholder origin: only used to check that a path stays on this site.
 const SELF = "https://fastgo.invalid";
 
+/** Sign-in and sign-up pages, without the locale prefix. A `next` never points at them (S2). */
+export function isAuthEntryPath(path: string): boolean {
+  return /^\/(connexion|inscription)(\/|$)/.test(path);
+}
+
 /**
  * Returns ?next= only if it is a path on this site, without the locale prefix (the i18n router adds
  * it back). Refuses absolute URLs, "//host", backslashes, control characters and schemes. The check
@@ -30,6 +35,8 @@ export function safeNext(value: string | null | undefined): string {
   const path = (locales as readonly string[]).includes(first ?? "")
     ? `/${rest.join("/")}`
     : url.pathname;
+  // S2: a next that points at sign-in or sign-up would send a signed-in person back to it.
+  if (isAuthEntryPath(path)) return DEFAULT_AFTER_SIGN_IN;
   const result = `${path}${url.search}${url.hash}`;
   if (!result.startsWith("/") || result.startsWith("//")) return DEFAULT_AFTER_SIGN_IN;
   try {
