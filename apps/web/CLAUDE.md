@@ -118,7 +118,7 @@ apps/web/
 
 - `next.config.ts` `headers()` sets on every page (not `/v1`, `/_next`, files with an extension): `Content-Security-Policy-Report-Only`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is report-only on purpose: nothing is blocked, the browser logs violations. Enforcing it later means replacing `'unsafe-inline'` in `script-src` by a nonce (through `proxy.ts`).
 - `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the test shows the violation.
-- Import `z` from `lib/zod.ts`, never from `"zod"`: it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
+- Import `z` from `@/lib/zod`, never from `"zod"` (ESLint `no-restricted-imports` fails otherwise): it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
 
 ## Styling rules (enforced by `pnpm lint`)
 
