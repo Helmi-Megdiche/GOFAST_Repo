@@ -494,6 +494,7 @@ jobs:
           bash .github/scripts/changes.test.sh
           bash .github/scripts/e2e-verdict.test.sh
           bash .github/scripts/install-chromium.test.sh
+          bash infra/compose/check-helpers.test.sh
 
       - name: actionlint (all workflows)
         run: >-

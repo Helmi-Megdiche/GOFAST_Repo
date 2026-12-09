@@ -22,8 +22,7 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 # --- helpers for the Caddy checks (PR 3) ------------------------------------------------------------
 BASE="https://localhost:${HTTPS_PORT}"
 code() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
-hdrs() { curl -sk -o /dev/null -D - "$@" | tr -d '
-'; }            # response headers
+hdrs() { curl -sk -o /dev/null -D - "$@" | tr -d '\r'; }            # response headers
 has_hdr() { local h=$1; shift; hdrs "$@" | grep -qi "^$h:"; }
 # a "header must be absent" check needs an answer first: no answer proves nothing
 no_hdr() { local h=$1; shift; local out; out=$(hdrs "$@"); [ -n "$out" ] && ! printf '%s\n' "$out" | grep -qi "^$h:"; }
