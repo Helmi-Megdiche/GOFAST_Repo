@@ -8,7 +8,7 @@ The images are built from `infra/docker/` (one image for api, ws, worker and mig
 ```
 cd infra/compose
 docker compose --env-file .env.example up -d --build --wait   # db-setup, then migrate, then api, ws, worker, web
-./check.sh                                                    # 66 checks, exit 1 if one fails
+./check.sh                                                    # 72 checks, exit 1 if one fails
 docker compose --env-file .env.example down -v                # stop and erase the data
 ```
 
@@ -22,6 +22,7 @@ from the api image. The API itself uses `fastgo_app` through PgBouncer.
 
 Passwords go into connection URLs: on staging use URL-safe characters (letters, digits, `-`, `_`).
 Only values identical in every environment may be `NEXT_PUBLIC_*`: they are inlined into the web image at build time (`SITE_URL`, `API_DOMAINS`), and one image goes to staging and production. Per-environment values stay runtime variables.
+`SITE_URL` (default `http://localhost:13000`) is the public origin of the site: the web image's canonical links (`NEXT_PUBLIC_SITE_URL`) and, as `PUBLIC_WEB_URL`, the link of the tracking SMS in `api` and `worker`. An origin: scheme, host and port, no trailing slash. The api refuses any other shape and, with `APP_ENV=production`, refuses to start without it; the worker sends no tracking SMS without it (the `sms.tracking` rows stay pending). Staging sets `PUBLIC_WEB_URL` to `https://${STAGING_DOMAIN}` in `compose.staging.yaml`, like `ALLOWED_ORIGINS`, because the server's env file carries no `SITE_URL` (CI inlines it into the image). `check.sh` reads the value inside the `api` and `worker` containers.
 The five app containers run read-only (`/tmp` is a tmpfs), without capabilities and with `no-new-privileges`; the code is owned by root.
 
 ## Caddy (the only public door)
@@ -34,6 +35,8 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 | `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
 | everything else | `web:3000` |
 
+Web pages carry their own security headers (`apps/web/next.config.ts`): a **report-only** `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; Caddy does not set the CSP (the policy follows the app's scripts, so it lives with the app).
+
 Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`header_up ... {remote_host}`) and drops client values, removes `Server`, and adds HSTS on staging and production. The api counts sign-ins per IP, so a forged `X-Forwarded-For` must not change the counted address: `check.sh` proves it with the per-IP limit.
 
 **`TRUST_PROXY`**: the laptop stack runs through Caddy, so `.env.example` sets `TRUST_PROXY=1` (one hop). Staging fixes it at `1` in `compose.staging.yaml`. Without Caddy in front, keep `0`. The api (14000) and web (13000) host ports stay on 127.0.0.1 on the laptop only, for tools; there the forwarded header is client-written, so test limits through Caddy. **Staging publishes no api, ws or web host port** (`ports: !reset []` in `compose.staging.yaml`): with `TRUST_PROXY=1` anyone reaching 14000 directly could forge the client address. `check.sh staging` reads the config and tries the connection.
@@ -44,7 +47,7 @@ Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal ce
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 44 checks (laptop: 66)
+./check.sh staging                  # 51 checks (laptop: 72)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.

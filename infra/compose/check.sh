@@ -22,7 +22,8 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 # --- helpers for the Caddy checks (PR 3) ------------------------------------------------------------
 BASE="https://localhost:${HTTPS_PORT}"
 code() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
-hdrs() { curl -sk -o /dev/null -D - "$@" | tr -d ''; }            # response headers
+hdrs() { curl -sk -o /dev/null -D - "$@" | tr -d '
+'; }            # response headers
 has_hdr() { local h=$1; shift; hdrs "$@" | grep -qi "^$h:"; }
 # a "header must be absent" check needs an answer first: no answer proves nothing
 no_hdr() { local h=$1; shift; local out; out=$(hdrs "$@"); [ -n "$out" ] && ! printf '%s\n' "$out" | grep -qi "^$h:"; }
@@ -80,6 +81,14 @@ r=$("${DC[@]}" exec -T api node -e "fetch('http://127.0.0.1:4000/v1/health').the
 [ "$r" = 200 ] && ok "api answers GET /v1/health with 200 inside its container" || bad "api /v1/health inside the container: '$r', expected 200"
 r=$("${DC[@]}" exec -T api printenv TOTP_KEY | wc -c)
 [ "${r:-0}" -gt 1 ] && ok "api has TOTP_KEY in its environment" || bad "api has no TOTP_KEY"
+# PUBLIC_WEB_URL must reach api and worker as an origin (GH-162). Without it the worker leaves sms.tracking rows
+# pending; with a trailing slash the api refuses to boot (config.ts: new URL(v).origin must equal v).
+is_origin() { node -e 'let u;try{u=new URL(process.argv[1])}catch{process.exit(1)};process.exit(u.origin===process.argv[1]?0:1)' "$1"; }
+for s in api worker; do
+  r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
+  is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
+done
+is_origin "http://localhost:13000/" && bad "twin: a trailing slash passed the origin check" || ok "twin: the origin check refuses a trailing slash"
 # twin: the same probe on a port nobody serves must fail, so the probe above can fail
 r=$("${DC[@]}" exec -T api node -e "fetch('http://127.0.0.1:4999/v1/health').then(r=>process.exit(0),()=>process.exit(1))" >/dev/null 2>&1; echo $?)
 [ "$r" = 1 ] && ok "twin: the probe fails on a closed port" || bad "twin: the probe did not fail on a closed port ($r)"
@@ -139,6 +148,7 @@ if [ "$MODE" = staging ]; then
   # the browser only opens its login box when the 401 asks for it: handle_errors must not drop WWW-Authenticate
   sh_ "$SB/fr" | grep -qi '^www-authenticate: *basic' && ok "staging 401 carries WWW-Authenticate: Basic (the browser opens the login box)" || bad "staging 401 has no WWW-Authenticate: Basic"
   sh_ "${AUTH[@]}" "$SB/fr" | grep -qi '^www-authenticate:' && bad "staging 200 carries WWW-Authenticate" || ok "twin: the 200 with credentials has no WWW-Authenticate (header check can tell the two apart)"
+  r=$("${DC[@]}" exec -T api printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging api: PUBLIC_WEB_URL is the staging origin" || bad "staging api PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
   r=$("${DC[@]}" exec -T api printenv TRUST_PROXY); [ "$r" = 1 ] && ok "staging api: TRUST_PROXY=1 (one hop: Caddy)" || bad "staging api TRUST_PROXY is '$r', expected 1"
   r=$("${DC[@]}" ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep '^migrate '); [ "$r" = "migrate exited 0" ] && ok "staging: migrate exited 0" || bad "staging migrate: $r"
   exit $fail
