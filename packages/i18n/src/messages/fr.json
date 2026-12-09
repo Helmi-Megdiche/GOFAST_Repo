@@ -495,7 +495,7 @@
       "text": "Saisissez le numéro reçu par SMS ou par e-mail."
     },
     "arrival": "Arrivée estimée",
-    "route": "De {from} vers {to}",
+    "route": "Départ : {from}, arrivée : {to}",
     "historyLabel": "Historique du colis",
     "notFound": {
       "title": "Numéro introuvable",
@@ -1687,9 +1687,10 @@
     "removeDialog": {
       "addressTitle": "Supprimer cette adresse ?",
       "recipientTitle": "Supprimer ce destinataire ?",
-      "text": "Il sera retiré de votre carnet. Vos commandes ne changent pas.",
       "confirm": "Oui, supprimer",
-      "keep": "Non, garder"
+      "keep": "Non, garder",
+      "addressText": "Elle sera retirée de votre carnet. Vos commandes ne changent pas.",
+      "recipientText": "Il sera retiré de votre carnet. Vos commandes ne changent pas."
     }
   },
   "profile": {

@@ -1687,9 +1687,10 @@
     "removeDialog": {
       "addressTitle": "Remove this address?",
       "recipientTitle": "Remove this recipient?",
-      "text": "It will be removed from your address book. Your orders do not change.",
       "confirm": "Yes, remove",
-      "keep": "No, keep it"
+      "keep": "No, keep it",
+      "addressText": "It will be removed from your address book. Your orders do not change.",
+      "recipientText": "It will be removed from your address book. Your orders do not change."
     }
   },
   "profile": {

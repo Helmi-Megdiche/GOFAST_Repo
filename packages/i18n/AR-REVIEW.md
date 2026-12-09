@@ -79,11 +79,12 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.recipients.sendTo` | إرسال طرد إليه | Lui envoyer un colis | [ ] |
 | `addressBook.recipients.sendToLabel` | إرسال طرد إليه: {name} | Lui envoyer un colis : {name} | [ ] |
 | `addressBook.recipients.title` | المستلمون المحفوظون | Destinataires enregistrés | [ ] |
+| `addressBook.removeDialog.addressText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Elle sera retirée de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.addressTitle` | حذف هذا العنوان؟ | Supprimer cette adresse ? | [ ] |
 | `addressBook.removeDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
 | `addressBook.removeDialog.keep` | لا، أبقِه | Non, garder | [ ] |
+| `addressBook.removeDialog.recipientText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
-| `addressBook.removeDialog.text` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
@@ -1327,7 +1328,7 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.parcelLine` | الطرد <n></n>: {status} | Colis <n></n> : {status} | [ ] |
 | `tracking.problem.cta` | تواصل مع GOFAST | Contacter GOFAST | [ ] |
 | `tracking.problem.title` | هل من مشكلة؟ | Un problème ? | [ ] |
-| `tracking.route` | من {from} إلى {to} | De {from} vers {to} | [ ] |
+| `tracking.route` | من {from} إلى {to} | Départ : {from}, arrivée : {to} | [ ] |
 | `tracking.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `tracking.submit` | تتبع | Suivre | [ ] |
 | `tracking.title` | تتبع طرد | Suivre un colis | [ ] |

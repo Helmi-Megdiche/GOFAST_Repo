@@ -221,3 +221,16 @@ describe("AR-REVIEW.md", () => {
     expect(file).toBe(renderArReview(ar as Catalog, fr as Catalog, file));
   });
 });
+
+describe("French wording that was wrong in the #157 run (N4, N5)", () => {
+  it("N5: the tracking route never elides 'De' before a city (De Ariana, D'Ariana)", () => {
+    expect(flat.fr["tracking.route"]).not.toMatch(/\bDe \{from\}/);
+    expect(flat.fr["tracking.route"]).toContain("Départ : {from}");
+  });
+
+  it("N4: the address delete dialog agrees with 'adresse' (feminine), the recipient one with the masculine", () => {
+    expect(flat.fr["addressBook.removeDialog.addressText"]).toMatch(/^Elle sera retirée/);
+    expect(flat.fr["addressBook.removeDialog.recipientText"]).toMatch(/^Il sera retiré/);
+    expect(flat.fr["addressBook.removeDialog.text"]).toBeUndefined();
+  });
+});
