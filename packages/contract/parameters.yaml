@@ -63,7 +63,9 @@ DriverDeviceId:
   name: device_id
   in: path
   required: true
-  description: The UUID the phone made at its first launch.
+  description: >-
+    The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup
+    acceptable: it cannot be guessed. The server does not write it to its logs.
   schema:
     type: string
     format: uuid

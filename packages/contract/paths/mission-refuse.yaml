@@ -3,8 +3,8 @@ post:
   summary: Refuse a mission with a reason
   description: >-
     LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again
-    with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the server's
-    time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on
+    with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in
+    status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on
     `reason` (empty, or outside the length settings, G-33).
     Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
   tags: [missions]

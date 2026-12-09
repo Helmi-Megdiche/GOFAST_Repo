@@ -3,7 +3,7 @@ get:
   summary: Read the signed-in driver
   description: >-
     LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds.
-    Answers 401 AUTH_REQUIRED when there is no valid session. It carries no phone, no e-mail and no earnings. The sign-out is
+    Answers 401 AUTH_REQUIRED when there is no valid session, and also once the device of the session was removed (`DELETE /v1/devices/{id}` ends every session of that device). It carries no phone, no e-mail and no earnings. The sign-out is
     `DELETE /v1/sessions` (its roles already include `driver`).
   tags: [driver]
   x-roles: [driver]

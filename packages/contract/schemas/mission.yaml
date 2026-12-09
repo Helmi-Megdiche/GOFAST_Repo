@@ -6,8 +6,10 @@ MissionStop:
   additionalProperties: false
   properties:
     name:
-      type: string
-      description: Who to ask for at this stop.
+      type: [string, "null"]
+      description: >-
+        Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from
+        `accepted` on (AL05 shows no recipient name in an offer).
     street: { type: string }
     zone_id: { $ref: "common.yaml#/ResourceId" }
     zone_name:
@@ -36,8 +38,13 @@ MissionParcels:
   additionalProperties: false
   properties:
     count: { type: integer, minimum: 1 }
-    size: { $ref: "common.yaml#/ParcelTypeCode" }
-    weight_grams: { type: integer, minimum: 0 }
+    size:
+      description: The order's parcel size; the mission takes the order's, not one per parcel.
+      $ref: "common.yaml#/ParcelTypeCode"
+    weight_grams:
+      type: integer
+      minimum: 0
+      description: The declared weight (`weight_declared_g` of the parcels), in grams.
 Mission:
   type: object
   description: >-
@@ -73,7 +80,10 @@ Mission:
         setting of GOFAST, not a value of the contract.
       $ref: "common.yaml#/UtcTimestamp"
     arrived_at:
-      description: When the driver arrived (R402 event). Null until then. The reference for the cancel fee and the wait (regles.md line 57).
+      description: >-
+        The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's
+        reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md
+        line 57).
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     finished_at:
       description: Null until the mission is finished.
@@ -92,7 +102,7 @@ Mission:
       description: The cash the driver collects on this mission, in millimes. Null when there is none.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:
-      description: The proof the delivery needs (the order's, see `OrderParcel.proof_level`).
+      description: The proof the delivery needs. The mission takes the order's (see `OrderParcel.proof_level`; it is per parcel in the data model).
       $ref: "common.yaml#/ProofLevel"
 MissionList:
   type: object

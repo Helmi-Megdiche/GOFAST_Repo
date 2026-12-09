@@ -2,9 +2,10 @@ get:
   operationId: listMissions
   summary: List the driver's missions
   description: >-
-    LIV-03, LIV-04. Only the signed-in driver's own missions (another driver's mission is never listed). Oldest `offered_at` first,
-    cursor pagination. Without `status` every state is returned. The answer carries `server_time` so the phone reads the countdown
-    to `expires_at` on the server's clock.
+    LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No
+    refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor
+    pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` on the server's clock (every
+    driver route also answers with the standard `Date` header, the same clock, failures included).
   tags: [missions]
   x-roles: [driver]
   x-replay: none
@@ -12,12 +13,14 @@ get:
   parameters:
     - name: status
       in: query
-      description: Repeatable. Keeps the missions in any of these states.
+      description: Repeatable. Keeps the missions in any of these states; only the three live ones are accepted. Without it, all three are returned.
       style: form
       explode: true
       schema:
         type: array
-        items: { $ref: "../schemas/common.yaml#/MissionStatus" }
+        items:
+          type: string
+          enum: [proposed, accepted, arrived]
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

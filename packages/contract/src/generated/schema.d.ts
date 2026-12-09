@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * List the enrolled devices
-         * @description LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not listed. Enrolment is not part of this contract (G-30).
+         * @description LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not listed. Enrolment is not part of this contract (G-30). A device is listed by its server-made `id`; the phone's `device_id` is never returned.
          */
         get: operations["listDevices"];
         put?: never;
@@ -56,7 +56,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a device
-         * @description LIV-01. The device stops being known: `GET /v1/driver/devices/{device_id}` and `POST /v1/driver/sessions` answer 404 for it afterwards. A driver removes their own devices; Logistique and Admin remove any. Replay by state: a device that is already removed answers 204 again, like the first call, and writes nothing. A device that never existed, or that belongs to another driver (for a driver), answers 404.
+         * @description LIV-01. The device stops being known: `GET /v1/driver/devices/{device_id}` and `POST /v1/driver/sessions` answer 404 for it afterwards. A driver session is bound to its device: removing it ends every session of that device, and every driver route, `GET /v1/driver/session` included, then answers 401. `{id}` is the server's id of the device (`Device.id`), never the phone's `device_id`. A driver removes their own devices; Logistique and Admin remove any. Replay by state, after the "own" check: a device that is already removed answers 204 again, like the first call, and writes nothing; a driver who deletes another driver's removed device gets 404, not 204. A device that never existed, or that belongs to another driver (for a driver), answers 404.
          */
         delete: operations["deleteDevice"];
         options?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Read the first name behind a device
-         * @description LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device" screen when the device is not known. Answers only `device_id` and `first_name`. An unknown device and a revoked one give the same 404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP (429 with `Retry-After`; server setting). `device_id` is a UUID made by the phone at its first launch. How a phone becomes a known device (who enrols it, with what proof, how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment route exists yet.
+         * @description LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device" screen when the device is not known. Answers only `first_name` and `locked_until` (null when the driver is not locked); the `device_id` is never echoed. An unknown device and a revoked one give the same 404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP and per device (429 with `Retry-After`; server settings). The lookup is acceptable as a public route only because `device_id` is a random v4 UUID held by the phone alone. `device_id` is a UUID made by the phone at its first launch. How a phone becomes a known device (who enrols it, with what proof, how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment route exists yet.
          */
         get: operations["getDriverDevice"];
         put?: never;
@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * Read the signed-in driver
-         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session. It carries no phone, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
+         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session, and also once the device of the session was removed (`DELETE /v1/devices/{id}` ends every session of that device). It carries no phone, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
          */
         get: operations["getDriverSession"];
         put?: never;
@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in as a driver with a known device and a PIN
-         * @description LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the driver is locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. The number of wrong PINs before the lock and the length of the lock are server settings (G-31, unsourced, setting). The sign-out is `DELETE /v1/sessions`.
+         * @description LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). The app runs in Capacitor on another origin, so the cookie and CSRF rule is decided with the API: either `SameSite=None; Secure` with a CSRF rule, or a bearer header; a contract choice open for the API owner. The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
          */
         post: operations["createDriverSession"];
         delete?: never;
@@ -301,7 +301,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own missions (another driver's mission is never listed). Oldest `offered_at` first, cursor pagination. Without `status` every state is returned. The answer carries `server_time` so the phone reads the countdown to `expires_at` on the server's clock.
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -323,7 +323,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a mission
-         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
+         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
          */
         post: operations["acceptMission"];
         delete?: never;
@@ -343,7 +343,7 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` and sets `arrived_at` (pickup or delivery). Replay by event: an `event_id` the server already received from this driver (event ids are scoped per driver) answers 200 with the same result as the first reception and changes nothing. The server records its own reception time besides `occurred_at`. A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written. Another driver's mission answers 404.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` is refused with nothing written: the status and code of that refusal are open (the tests of this contract cannot pair KEY_REUSED with STATE_CONFLICT on the one 409; see the report). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
          */
         post: operations["createMissionEvent"];
         delete?: never;
@@ -363,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a mission with a reason
-         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
+         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
          */
         post: operations["refuseMission"];
         delete?: never;
@@ -734,11 +734,11 @@ export interface components {
             /** @enum {string} */
             status: "canceled";
         };
-        /** @description A phone enrolled for a driver (LIV-01). The PIN and its attempt count are never part of it. */
+        /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
             enrolled_at: components["schemas"]["UtcTimestamp"];
-            /** @description The device's id, the `device_id` of the driver routes (the UUID the phone made at its first launch). A contract choice to confirm, with G-30. */
+            /** @description An id made by the server (a UUID). It is never the phone's `device_id`, which is a secret: the server stores only a hash of that one and no route, staff list included, ever returns it. This id is the `{id}` of `DELETE /v1/devices/{id}`. */
             id: components["schemas"]["ResourceId"];
             /** @description A name for the phone (for example its model). Null when none was given. */
             label: string | null;
@@ -763,10 +763,11 @@ export interface components {
          * @example -1500
          */
         DiscountMillimes: number;
-        /** @description What the sign-in screen needs before the PIN: the first name of the driver this phone belongs to (AL01). Nothing else about the driver is public. */
+        /** @description What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it. */
         DriverDeviceHint: {
-            device_id: components["schemas"]["ResourceId"];
             first_name: string;
+            /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
+            locked_until: components["schemas"]["UtcTimestamp"] | null;
         };
         /** @description The signed-in driver. The answer of the driver sign-in. It carries no phone, no e-mail and no earnings. */
         DriverMe: {
@@ -777,7 +778,7 @@ export interface components {
         };
         /** @description The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN. */
         DriverSignInRequest: {
-            /** @description The UUID the phone made at its first launch. */
+            /** @description The random (v4) UUID the phone made at its first launch. It is a secret held only by the phone: no route returns it, the server keeps only a hash of it, and it is not written to the logs. */
             device_id: components["schemas"]["ResourceId"];
             /**
              * Format: password
@@ -888,7 +889,7 @@ export interface components {
         };
         /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at`. */
         Mission: {
-            /** @description When the driver arrived (R402 event). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
+            /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The cash the driver collects on this mission, in millimes. Null when there is none. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
@@ -905,7 +906,7 @@ export interface components {
             parcels: components["schemas"]["MissionParcels"];
             /** @description The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05); `kind` says which leg this mission is, and the driver acts on that one. */
             pickup: components["schemas"]["MissionStop"];
-            /** @description The proof the delivery needs (the order's, see `OrderParcel.proof_level`). */
+            /** @description The proof the delivery needs. The mission takes the order's (see `OrderParcel.proof_level`; it is per parcel in the data model). */
             proof_level: components["schemas"]["ProofLevel"];
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
@@ -939,7 +940,9 @@ export interface components {
         /** @description What the driver carries on this mission, in total. */
         MissionParcels: {
             count: number;
+            /** @description The order's parcel size; the mission takes the order's, not one per parcel. */
             size: components["schemas"]["ParcelTypeCode"];
+            /** @description The declared weight (`weight_declared_g` of the parcels), in grams. */
             weight_grams: number;
         };
         /** @description LIV-03, the motivated refusal. */
@@ -958,8 +961,8 @@ export interface components {
             latitude: number | null;
             /** @description WGS84. Null when the address has no pin (R201). */
             longitude: number | null;
-            /** @description Who to ask for at this stop. */
-            name: string;
+            /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
+            name: string | null;
             /** @description The landmark or instruction of the address. Null when there is none. */
             note: string | null;
             street: string;
@@ -1529,7 +1532,7 @@ export interface components {
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
-        /** @description The UUID the phone made at its first launch. */
+        /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
         IdempotencyKey: string;
@@ -1635,7 +1638,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The UUID the phone made at its first launch. */
+                /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
                 device_id: components["parameters"]["DriverDeviceId"];
             };
             cookie?: never;
@@ -2078,8 +2081,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Repeatable. Keeps the missions in any of these states. */
-                status?: components["schemas"]["MissionStatus"][];
+                /** @description Repeatable. Keeps the missions in any of these states; only the three live ones are accepted. Without it, all three are returned. */
+                status?: ("proposed" | "accepted" | "arrived")[];
             };
             header?: never;
             path?: never;

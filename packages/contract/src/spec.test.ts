@@ -345,7 +345,7 @@ describe("GH-49 driver routes", () => {
     );
     expect(description("getDriverDevice")).toContain("G-30");
     expect(description("getDriverDevice")).toMatch(/NOT in this contract/);
-    expect(required("DriverDeviceHint")).toEqual(["device_id", "first_name"]);
+    expect(required("DriverDeviceHint")).toEqual(["first_name", "locked_until"]);
     // No route of the contract enrols a device.
     for (const { path, op: o } of operations)
       expect(`${path} ${String(o.operationId)}`, path).not.toMatch(/enrol/i);
@@ -360,7 +360,7 @@ describe("GH-49 driver routes", () => {
     expect(required("DriverMe")).toEqual(["driver_id", "first_name", "on_duty"]);
     const text = description("createDriverSession");
     expect(text).toContain("invalidCredentials");
-    expect(text).toMatch(/per driver, never by the phone/);
+    expect(text).toMatch(/never by the phone/);
     expect(text).toContain("Retry-After");
     expect(Object.keys(op("createDriverSession")?.op.responses as Json)).toEqual(
       expect.arrayContaining(["201", "400", "401", "404", "429", "500"]),
@@ -401,7 +401,10 @@ describe("GH-49 driver routes", () => {
     expect(params.map((p) => p.name)).toEqual(["status", "cursor", "limit"]);
     const status = params[0] as Json;
     expect(status).toMatchObject({ in: "query", explode: true });
-    expect(JSON.stringify(status.schema)).toContain(schemaRef("MissionStatus"));
+    // Only the three live states can be asked for (S3), not the whole MissionStatus.
+    expect((status.schema as Json).items).toMatchObject({
+      enum: ["proposed", "accepted", "arrived"],
+    });
     expect(answerRef("listMissions", "200")).toBe(schemaRef("MissionList"));
     expect(required("MissionList")).toEqual(expect.arrayContaining(["items", "server_time"]));
     expect(props("MissionList").server_time).toMatchObject({ $ref: schemaRef("UtcTimestamp") });
@@ -487,7 +490,6 @@ describe("GH-49 driver routes", () => {
 
   it("cash_to_collect_millimes is Money or null (and so is covered by the Money convention test)", () => {
     expect(Object.keys(props("Mission"))).not.toContain("cash_to_collect");
-    expect(/millimes$/.test("cash_to_collect_millimes")).toBe(true);
     expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain(schemaRef("Money"));
     expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain('"null"');
   });
@@ -503,6 +505,112 @@ describe("GH-49 driver routes", () => {
   it("a wrong PIN does not send the attempts left, and refusing is allowed off duty", () => {
     expect(description("createDriverSession")).toMatch(/number of attempts left is not sent/);
     expect(description("refuseMission")).toMatch(/allowed while the driver is off duty/);
+  });
+
+  it("B1: no route returns the phone's device_id, and Device.id is described as server-made", () => {
+    // Every property name reachable from the success answers, following $ref.
+    const reach = (node: unknown, seen = new Set<string>()): string[] => {
+      if (Array.isArray(node)) return node.flatMap((n) => reach(n, seen));
+      if (!node || typeof node !== "object") return [];
+      const o = node as Json;
+      if (typeof o.$ref === "string") {
+        if (seen.has(o.$ref)) return [];
+        seen.add(o.$ref);
+        return reach(schemas[refName(o.$ref)], seen);
+      }
+      return [
+        ...Object.keys((o.properties as Json | undefined) ?? {}),
+        ...Object.values(o).flatMap((v) => reach(v, seen)),
+      ];
+    };
+    let walked = 0;
+    for (const { method, path, op: o } of operations) {
+      for (const [status, r] of Object.entries(o.responses as Record<string, Json>)) {
+        if (Number(status) >= 400) continue;
+        walked += 1;
+        expect(reach(r.content), `${method} ${path} ${status}`).not.toContain("device_id");
+      }
+    }
+    expect(walked).toBeGreaterThan(20);
+    expect(reach({ $ref: schemaRef("Device") })).toEqual(
+      expect.arrayContaining(["id", "driver_id"]),
+    );
+    expect(JSON.stringify(props("Device").id)).toMatch(/made by the server/);
+    expect(JSON.stringify(props("Device").id)).toMatch(/never the phone's `device_id`/);
+    expect(JSON.stringify(props("DriverSignInRequest").device_id)).toMatch(
+      /server keeps only a hash/,
+    );
+    expect(JSON.stringify(components.parameters)).toMatch(/random \(v4\) UUID/);
+  });
+
+  it("B1: sign-in is limited per driver, per device and per IP", () => {
+    expect(description("createDriverSession")).toMatch(/per driver .*per device and\s+per IP/s);
+  });
+
+  it("B2: removing a device ends its sessions, and the routes say every driver route then answers 401", () => {
+    for (const id of ["deleteDevice", "getDriverSession", "createDriverSession"])
+      expect(description(id), id).toMatch(/ends every session|ends it/);
+    expect(description("deleteDevice")).toMatch(
+      /GET \/v1\/driver\/session` included, then\s+answers 401/,
+    );
+  });
+
+  it("B4: arrived_at is the event's occurred_at within bounds, else 400 on occurred_at; an old one is valid offline", () => {
+    const text = description("createMissionEvent");
+    expect(text).toMatch(/`arrived_at` is the event's `occurred_at`/);
+    expect(text).toMatch(/400 VALIDATION_FAILED on `occurred_at`/);
+    expect(text).toMatch(/offline, LIV-10/);
+    expect(JSON.stringify(props("Mission").arrived_at)).toMatch(
+      /`occurred_at` of the `arrived` event/,
+    );
+    expect(Object.keys(op("createMissionEvent")?.op.responses as Json)).toContain("400");
+  });
+
+  it("B3 (c) and S6: a refused first try records nothing, and the position is for D6", () => {
+    const text = description("createMissionEvent");
+    expect(text).toMatch(/records nothing: the same `event_id` can be sent again/);
+    expect(text).toMatch(/position .*D6/s);
+  });
+
+  it("S1: every driver route answers with the Date header, said in the conventions and on the list", () => {
+    expect(String((spec.info as Json).description)).toMatch(
+      /Every driver route answers with the standard `Date` header/,
+    );
+    expect(description("listMissions")).toMatch(/`Date` header/);
+  });
+
+  it("S2: the driver session text covers hashing, a new session id, the lifetime and the Capacitor cookie rule", () => {
+    const text = description("createDriverSession");
+    for (const part of [
+      /Argon2id/,
+      /never logged/,
+      /new session id/,
+      /lifetime is a server\s+setting/,
+      /SameSite=None; Secure/,
+      /bearer header/,
+    ])
+      expect(text).toMatch(part);
+  });
+
+  it("S3: the list holds live missions only, and the delivery name is nullable", () => {
+    expect(description("listMissions")).toMatch(
+      /No\s+refused, expired or finished mission is listed/,
+    );
+    expect(JSON.stringify(props("MissionStop").name)).toContain('"null"');
+    expect(JSON.stringify(props("MissionStop").name)).toMatch(/from\s+`accepted` on/);
+  });
+
+  it("S4: a mission in status expired answers `expired` on accept and refuse", () => {
+    for (const id of ["acceptMission", "refuseMission"])
+      expect(description(id), id).toMatch(
+        /status `expired`, or the server's time is after `expires_at`/,
+      );
+  });
+
+  it("S5: the device lookup answers locked_until, nullable", () => {
+    expect(required("DriverDeviceHint")).toContain("locked_until");
+    expect(JSON.stringify(props("DriverDeviceHint").locked_until)).toContain('"null"');
+    expect(description("getDriverDevice")).toContain("locked_until");
   });
 
   it("accept, refuse and events answer the Mission and list their 409 and 422 reasons", () => {
@@ -551,7 +659,7 @@ describe("GH-49 driver routes", () => {
     expect(schemas.MissionEventType?.enum).toEqual(["arrived"]);
     const text = description("createMissionEvent");
     expect(text).toMatch(/scoped per driver/);
-    expect(text).toMatch(/answers 200 with the same result/);
+    expect(text).toMatch(/answers 200 with the current mission/);
     expect(text).toMatch(/reception time/);
   });
 });

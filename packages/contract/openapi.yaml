@@ -14,6 +14,7 @@ info:
 
     **Conventions.**
     - JSON uses snake_case. Money is an integer number of millimes. Times are UTC.
+    - Every driver route answers with the standard `Date` header, the server clock the phone reads (errors included).
     - Every error has the same body (`ErrorBody`). The message follows `Accept-Language` (fr, ar,
       en; fr when missing or unsupported); the code never changes.
     - `x-roles` lists the roles allowed on an operation: `public`, `individual`, `merchant`,

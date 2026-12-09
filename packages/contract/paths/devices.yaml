@@ -4,7 +4,7 @@ get:
   description: >-
     LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another
     driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not
-    listed. Enrolment is not part of this contract (G-30).
+    listed. Enrolment is not part of this contract (G-30). A device is listed by its server-made `id`; the phone's `device_id` is never returned.
   tags: [driver]
   x-roles: [driver, logistics, admin]
   x-replay: none

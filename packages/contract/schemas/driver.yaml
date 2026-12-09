@@ -1,13 +1,17 @@
 DriverDeviceHint:
   type: object
   description: >-
-    What the sign-in screen needs before the PIN: the first name of the driver this phone belongs to (AL01). Nothing else about the
-    driver is public.
-  required: [device_id, first_name]
+    What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver
+    is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it.
+  required: [first_name, locked_until]
   additionalProperties: false
   properties:
-    device_id: { $ref: "common.yaml#/ResourceId" }
     first_name: { type: string }
+    locked_until:
+      description: >-
+        When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not
+        locked. The phone shows the lock before the PIN is typed.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
 DriverSignInRequest:
   type: object
   description: The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN.
@@ -15,7 +19,9 @@ DriverSignInRequest:
   additionalProperties: false
   properties:
     device_id:
-      description: The UUID the phone made at its first launch.
+      description: >-
+        The random (v4) UUID the phone made at its first launch. It is a secret held only by the phone: no route returns it, the
+        server keeps only a hash of it, and it is not written to the logs.
       $ref: "common.yaml#/ResourceId"
     pin:
       type: string
@@ -37,14 +43,15 @@ DriverMe:
       description: LIV-02. True while the driver is available.
 Device:
   type: object
-  description: A phone enrolled for a driver (LIV-01). The PIN and its attempt count are never part of it.
+  description: >-
+    A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it.
   required: [id, driver_id, label, enrolled_at, last_seen_at]
   additionalProperties: false
   properties:
     id:
       description: >-
-        The device's id, the `device_id` of the driver routes (the UUID the phone made at its first launch). A contract choice to
-        confirm, with G-30.
+        An id made by the server (a UUID). It is never the phone's `device_id`, which is a secret: the server stores only a hash of
+        that one and no route, staff list included, ever returns it. This id is the `{id}` of `DELETE /v1/devices/{id}`.
       $ref: "common.yaml#/ResourceId"
     driver_id: { $ref: "common.yaml#/ResourceId" }
     label:
