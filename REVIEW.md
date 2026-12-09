@@ -249,3 +249,7 @@ Source: #178 round 1, the C01 install banner returned null inside the installed 
 **RV-43. A dev-only or test-only build never writes where the shipped build is read, and a check proves the shipped build lacks it.**
 Give the test build its own output folder, then build for production and search its files for the dev-only code or text. Make that check fail once by breaking the gate.
 Source: driver D0 round 1 (#49), the Playwright build with the device enrolment screen wrote to `dist/`, the folder Capacitor ships, and no test ran with the flag off.
+
+**RV-44. An item hidden for a reason comes back when the reason ends.**
+For every "do not show again" set or flag, list why an item enters it. Only a final answer (done, read) keeps it out; a pause (off duty, tab hidden, no network) does not. Test: hide it for the pause, end the pause, and check it shows again.
+Source: driver D1 round 1 (#49), an offer closed by going off duty stayed in the closed set, so after going back on duty the driver never saw it and it expired.
