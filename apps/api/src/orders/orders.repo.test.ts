@@ -92,7 +92,8 @@ describe("GH-22 RV-01: what the definers raise becomes the API's own answer", ()
     expect([e?.code, e?.status]).toEqual(["STATE_CONFLICT", 409]);
   });
   it("#139: 40P01 and 55P03 are left to the error filter (409 busy plus the db_busy line), not mapped here", () => {
-    for (const code of ["40P01", "55P03"]) expect(definerErrorOf(raised(code)), code).toBeUndefined();
+    for (const code of ["40P01", "55P03"])
+      expect(definerErrorOf(raised(code)), code).toBeUndefined();
   });
   it("the definer's refusal of a final state (55000) is the 409 notCancellable on the field status", () => {
     const e = definerErrorOf(raised("55000"));
