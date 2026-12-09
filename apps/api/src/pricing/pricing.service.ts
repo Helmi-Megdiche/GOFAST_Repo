@@ -13,6 +13,8 @@ import {
   type PriceTable,
   type ServiceCode,
 } from "@fastgo/domain";
+import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
+import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
@@ -38,6 +40,28 @@ export type CatalogOut = Schemas["ServiceCatalog"];
 export type ZoneCheckRequest = Schemas["ZoneCheckRequest"];
 export type ZoneCheckOut = Schemas["ZoneCheck"];
 type LineOut = QuoteOut["lines"][number];
+
+// The four governorates of the zones (migration 0008 CHECK), named as packages/i18n names them (order.address.governorates, approved in #165).
+const GOVERNORATE_KEYS = {
+  Tunis: "tunis",
+  Ariana: "ariana",
+  "Ben Arous": "benArous",
+  Manouba: "manouba",
+} as const;
+
+/** `governorate_ar` and `governorate_en` for a zone; a governorate outside the four keeps its stored name (nothing is invented). */
+export function governorateNames(governorate: string | null): {
+  governorate_ar: string;
+  governorate_en: string;
+} {
+  const key =
+    governorate === null ? undefined : (GOVERNORATE_KEYS as Record<string, string>)[governorate];
+  if (key === undefined)
+    return { governorate_ar: governorate ?? "", governorate_en: governorate ?? "" };
+  const names = (m: typeof en) =>
+    (m.order.address.governorates as Record<string, string>)[key] ?? "";
+  return { governorate_ar: names(ar), governorate_en: names(en) };
+}
 
 /** PROVISIONAL (not in the cahier): the limit of the two public routes that cost a lookup, per IP. */
 export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
@@ -205,6 +229,7 @@ export class PricingService {
           name_ar: z.nameAr,
           name_en: z.nameEn,
           governorate: z.governorate ?? "",
+          ...governorateNames(z.governorate),
         })),
       };
     });

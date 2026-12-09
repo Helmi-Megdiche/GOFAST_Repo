@@ -509,8 +509,24 @@ describe("the catalog and the zone check", () => {
       },
     ]);
     expect(c.zones).toEqual([
-      { id: ALPHA.id, name: "Alpha", name_ar: "ألفا", name_en: "Alpha", governorate: "Tunis" },
-      { id: BRAVO.id, name: "Bravo", name_ar: "برافو", name_en: "Bravo", governorate: "Ariana" },
+      {
+        id: ALPHA.id,
+        name: "Alpha",
+        name_ar: "ألفا",
+        name_en: "Alpha",
+        governorate: "Tunis",
+        governorate_ar: "تونس",
+        governorate_en: "Tunis",
+      },
+      {
+        id: BRAVO.id,
+        name: "Bravo",
+        name_ar: "برافو",
+        name_en: "Bravo",
+        governorate: "Ariana",
+        governorate_ar: "أريانة",
+        governorate_en: "Ariana",
+      },
     ]);
     expect(c.extras).toEqual([
       { code: "fragile", fee_millimes: null },
@@ -519,6 +535,21 @@ describe("the catalog and the zone check", () => {
       { code: "return", fee_millimes: 5000 },
     ]);
     expect(c.parcel_types.map((p) => p.code)).toEqual(["document", "small", "medium", "large"]);
+  });
+  it("names each of the four governorates in Arabic and English, as packages/i18n does (GH-161 point 4)", async () => {
+    store.zonesList = [
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a1", governorate: "Tunis" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a2", governorate: "Ariana" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a3", governorate: "Ben Arous" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a4", governorate: "Manouba" },
+    ];
+    const c = await service().listServices();
+    expect(c.zones.map((z) => [z.governorate, z.governorate_ar, z.governorate_en])).toEqual([
+      ["Tunis", "تونس", "Tunis"],
+      ["Ariana", "أريانة", "Ariana"],
+      ["Ben Arous", "بن عروس", "Ben Arous"],
+      ["Manouba", "منوبة", "Manouba"],
+    ]);
   });
   it("a price that starts later is not offered yet", async () => {
     store.grid = GRID.map((r) =>
