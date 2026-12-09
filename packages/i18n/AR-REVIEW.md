@@ -886,6 +886,7 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.zones.description` | تحقق في ثوانٍ مما إذا كان عنوانك ضمن مناطق خدمة GOFAST. | Vérifiez en quelques secondes si votre adresse est desservie par GOFAST. | [ ] |
 | `meta.pages.zones.title` | المناطق المشمولة \| GOFAST | Zones desservies \| GOFAST | [ ] |
 | `meta.title` | GOFAST | GOFAST | [ ] |
+| `nav.account` | حسابي | Mon compte | [ ] |
 | `nav.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `nav.help` | المساعدة | Aide | [ ] |
 | `nav.home` | الرئيسية | Accueil | [ ] |

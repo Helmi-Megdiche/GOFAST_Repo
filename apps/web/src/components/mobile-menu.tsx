@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Container, Icon } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { HeaderAccountLink } from "./header-account-link";
 import { HeaderNav } from "./header-nav";
 import { LocaleSwitcher } from "./locale-switcher";
 
@@ -55,9 +56,7 @@ export function MobileMenu() {
               <LocaleSwitcher variant="on-dark" />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Button as={Link} href="/connexion" variant="inverse" onClick={close}>
-                {t("signIn")}
-              </Button>
+              <HeaderAccountLink onClick={close} />
               <Button as={Link} href="/commander" onClick={close}>
                 {t("order")}
               </Button>

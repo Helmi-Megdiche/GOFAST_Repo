@@ -369,7 +369,8 @@
     "signIn": "Sign in",
     "order": "Order",
     "openMenu": "Open the menu",
-    "closeMenu": "Close the menu"
+    "closeMenu": "Close the menu",
+    "account": "My account"
   },
   "footer": {
     "tagline": "Express delivery of documents and parcels.",
