@@ -343,7 +343,7 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` is refused with nothing written: the status and code of that refusal are open (the tests of this contract cannot pair KEY_REUSED with STATE_CONFLICT on the one 409; see the report). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
          */
         post: operations["createMissionEvent"];
         delete?: never;
@@ -944,6 +944,12 @@ export interface components {
             size: components["schemas"]["ParcelTypeCode"];
             /** @description The declared weight (`weight_declared_g` of the parcels), in grams. */
             weight_grams: number;
+        };
+        /** @description The answer of a refusal, the mission id and its new status only, with no place and no parcel. */
+        MissionRefused: {
+            id: components["schemas"]["ResourceId"];
+            /** @constant */
+            status: "refused";
         };
         /** @description LIV-03, the motivated refusal. */
         MissionRefuseRequest: {
@@ -2181,13 +2187,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The mission is refused. */
+            /** @description The mission is refused. A replay answers the same body. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Mission"];
+                    "application/json": components["schemas"]["MissionRefused"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

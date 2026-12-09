@@ -613,8 +613,32 @@ describe("GH-49 driver routes", () => {
     expect(description("getDriverDevice")).toContain("locked_until");
   });
 
+  it("B3 (b): the same event_id with other content answers 409 STATE_CONFLICT on event_id, reason eventReused", () => {
+    const text = description("createMissionEvent");
+    expect(text).toMatch(
+      /409 STATE_CONFLICT with the field `event_id` and the\s+reason `eventReused`/,
+    );
+    expect(text).toMatch(/not by key/);
+    expect(text).not.toMatch(/are open/);
+    expect(Object.keys(op("createMissionEvent")?.op.responses as Json)).toContain("409");
+  });
+
+  it("a refusal answers the minimal {id, status}, with no place and no parcel, and a replay answers the same body", () => {
+    expect(answerRef("refuseMission", "200")).toBe(schemaRef("MissionRefused"));
+    expect(required("MissionRefused")).toEqual(["id", "status"]);
+    expect(Object.keys(props("MissionRefused"))).toEqual(["id", "status"]);
+    expect(props("MissionRefused").status).toMatchObject({ const: "refused" });
+    expect(
+      String(
+        (op("refuseMission")?.op.responses as Json)["200"]
+          ? JSON.stringify((op("refuseMission")?.op.responses as Json)["200"])
+          : "",
+      ),
+    ).toMatch(/replay answers the same body/);
+  });
+
   it("accept, refuse and events answer the Mission and list their 409 and 422 reasons", () => {
-    for (const id of ["acceptMission", "refuseMission", "createMissionEvent"])
+    for (const id of ["acceptMission", "createMissionEvent"])
       expect(answerRef(id, "200"), id).toBe(schemaRef("Mission"));
     for (const reason of ["expired", "notOffered", "offDuty"])
       expect(description("acceptMission"), reason).toContain(reason);

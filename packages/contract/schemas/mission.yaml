@@ -104,6 +104,16 @@ Mission:
     proof_level:
       description: The proof the delivery needs. The mission takes the order's (see `OrderParcel.proof_level`; it is per parcel in the data model).
       $ref: "common.yaml#/ProofLevel"
+MissionRefused:
+  type: object
+  description: The answer of a refusal, the mission id and its new status only, with no place and no parcel.
+  required: [id, status]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    status:
+      type: string
+      const: refused
 MissionList:
   type: object
   required: [items, next_cursor, server_time]
