@@ -575,6 +575,25 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.language.back` | رجوع | Retour | [ ] |
+| `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
+| `driverApp.language.options.ar` | العربية | العربية | [ ] |
+| `driverApp.language.options.en` | English | English | [ ] |
+| `driverApp.language.options.fr` | Français | Français | [ ] |
+| `driverApp.language.rtlHint` | عند اختيار العربية، تُعرض الشاشة من اليمين إلى اليسار. أزرارك وإعداداتك لا تتغير. | En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas. | [ ] |
+| `driverApp.language.save` | حفظ | Enregistrer | [ ] |
+| `driverApp.language.title` | اللغة | Langue | [ ] |
+| `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
+| `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
+| `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
+| `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
+| `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
+| `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
+| `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
+| `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
+| `driverApp.tabs.missions` | المهام | Missions | [ ] |
+| `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |

@@ -1,0 +1,47 @@
+import { NavLink, Outlet } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
+import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
+
+const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
+  { to: "missions", icon: "list", label: "missions" },
+  { to: "caisse", icon: "cash", label: "cash" },
+  { to: "profil", icon: "user", label: "profile" },
+];
+
+/** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar. No Gains tab (LIV-11 is L2). */
+export function Shell() {
+  const t = useTranslations("driverApp");
+  const locale = useLocale();
+  return (
+    <div className="flex min-h-dvh flex-col bg-page">
+      <header className="flex h-14 flex-none items-center bg-navy px-4">
+        <Logo variant="on-dark" alt={t("logoAlt")} className="h-8" />
+      </header>
+      <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
+        <Outlet />
+      </main>
+      <nav
+        aria-label={t("tabs.label")}
+        className="grid flex-none grid-cols-3 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+      >
+        {TABS.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={`/${locale}/${tab.to}`}
+            className="group flex h-20 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          >
+            <span
+              className={cn(
+                "flex h-8 w-16 items-center justify-center rounded-full",
+                "group-aria-[current=page]:bg-orange-light",
+              )}
+            >
+              <Icon name={tab.icon} />
+            </span>
+            {t(`tabs.${tab.label}`)}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}

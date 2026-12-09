@@ -1903,5 +1903,36 @@
       "navLabel": "Back-office",
       "user": "Account"
     }
+  },
+  "driverApp": {
+    "skip": "Skip to content",
+    "logoAlt": "GOFAST",
+    "tabs": {
+      "label": "Main navigation",
+      "missions": "Missions",
+      "cash": "Cash",
+      "profile": "Profile"
+    },
+    "notYet": {
+      "title": "Not available yet",
+      "body": "This screen will be added in a later version."
+    },
+    "language": {
+      "title": "Language",
+      "back": "Back",
+      "intro": "Mission screens and GOFAST messages will use this language.",
+      "rtlHint": "In Arabic, the screen reads right to left. Your controls and settings do not change.",
+      "save": "Save",
+      "options": {
+        "fr": "Français",
+        "en": "English",
+        "ar": "العربية"
+      }
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or has been moved.",
+      "home": "Back to the home screen"
+    }
   }
 }

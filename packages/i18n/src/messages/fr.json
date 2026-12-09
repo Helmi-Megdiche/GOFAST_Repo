@@ -1903,5 +1903,36 @@
       "navLabel": "Back-office",
       "user": "Compte"
     }
+  },
+  "driverApp": {
+    "skip": "Aller au contenu",
+    "logoAlt": "GOFAST",
+    "tabs": {
+      "label": "Navigation principale",
+      "missions": "Missions",
+      "cash": "Caisse",
+      "profile": "Profil"
+    },
+    "notYet": {
+      "title": "Pas encore disponible",
+      "body": "Cet écran sera ajouté dans une prochaine version."
+    },
+    "language": {
+      "title": "Langue",
+      "back": "Retour",
+      "intro": "Les écrans de mission et les messages de GOFAST utiliseront cette langue.",
+      "rtlHint": "En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas.",
+      "save": "Enregistrer",
+      "options": {
+        "fr": "Français",
+        "en": "English",
+        "ar": "العربية"
+      }
+    },
+    "notFound": {
+      "title": "Page introuvable",
+      "body": "Cette page n'existe pas ou a été déplacée.",
+      "home": "Retour à l'accueil"
+    }
   }
 }
