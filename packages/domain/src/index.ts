@@ -4,6 +4,8 @@ export * from "./attachments";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./digits";
+export * from "./driver/constants";
+export * from "./driver/pin";
 export * from "./hash";
 export * from "./limits";
 export * from "./order/cancel";

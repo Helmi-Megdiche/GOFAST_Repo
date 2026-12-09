@@ -389,14 +389,78 @@ jobs:
             apps/backoffice/playwright-report
           retention-days: 14
 
+  # GH-49 D0: the driver app e2e. Same shape as e2e-backoffice: its own config (playwright.config.ts of apps/driver builds the Vite app with
+  # VITE_FG_DEV=1 and serves it with `vite preview` on port 3110), phone widths only, no API (the app is mock-first), runs once.
+  # The "E2E" check below includes its result.
+  e2e-driver:
+    name: E2E driver app
+    needs: [checks, changes, e2e-prior]
+    if: >-
+      ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
+      && needs.e2e-prior.outputs.passed != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Playwright version
+        id: pw
+        working-directory: apps/driver
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium and its system libraries
+        working-directory: apps/driver
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+
+      - name: Run the driver app e2e
+        run: pnpm --filter @fastgo/driver test:e2e
+
+      - name: Upload traces and screenshots of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-driver-failures
+          path: |
+            apps/driver/test-results
+            apps/driver/playwright-report
+          retention-days: 14
+
   # The check name seen on a PR. The decision is .github/scripts/e2e-verdict.sh (tested, #114): green when the
-  # shards, the api-mode e2e and the back-office e2e passed, or were skipped on purpose (only docs, Markdown, infra or deploy.yml
+  # shards, the api-mode e2e, the back-office e2e and the driver app e2e passed, or were skipped on purpose (only docs, Markdown, infra or deploy.yml
   # changed; or only apps/api changed, which skips the web shards but not api mode; or, push to main, the same
   # tree already passed e2e on its PR). Red on a failed or cancelled job, and also when a job did not run
   # although it should have (a failed `checks` or `changes` job).
   e2e:
     name: E2E (Playwright, axe-core)
-    needs: [changes, e2e-shard, e2e-api, e2e-backoffice, e2e-prior]
+    needs: [changes, e2e-shard, e2e-api, e2e-backoffice, e2e-driver, e2e-prior]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -413,6 +477,7 @@ jobs:
           SHARDS: ${{ needs.e2e-shard.result }}
           API: ${{ needs.e2e-api.result }}
           BACKOFFICE: ${{ needs.e2e-backoffice.result }}
+          DRIVER: ${{ needs.e2e-driver.result }}
           PRIOR: ${{ needs.e2e-prior.outputs.passed }}
         run: bash .github/scripts/e2e-verdict.sh
 

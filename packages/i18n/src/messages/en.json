@@ -1933,6 +1933,43 @@
       "title": "Page not found",
       "body": "This page does not exist or has been moved.",
       "home": "Back to the home screen"
+    },
+    "loading": "Loading…",
+    "genericError": "Something went wrong. Please try again.",
+    "signIn": {
+      "greeting": "Hello {name}, enter your code",
+      "pinLabel": "{length}-digit PIN",
+      "progress": "Digits entered: {count} of {length}",
+      "keypad": "Numeric keypad",
+      "erase": "Erase",
+      "submit": "Confirm",
+      "wrong": "Wrong code. Attempts left: {count}.",
+      "locked": "Too many attempts. Sign-in is locked until <at></at>.",
+      "footer": "Device recognised. Forgot your code? Call your manager."
+    },
+    "unknownDevice": {
+      "title": "This device is not recognised.",
+      "body": "Call your manager: <phone></phone>."
+    },
+    "home": {
+      "greeting": "Hello {name}",
+      "offTitle": "You are off duty",
+      "offBody": "Go on duty to receive missions. Your position will then be shared.",
+      "onTitle": "You are on duty",
+      "onBody": "Your position will be shared while you are on duty.",
+      "missionsSoon": "Missions will appear here in a later version.",
+      "goOn": "Go on duty",
+      "goOff": "Go off duty"
+    },
+    "profile": {
+      "signOut": "Sign out"
+    },
+    "dev": {
+      "title": "Development tool",
+      "body": "Marks this device as recognised with a fake driver. Only available in development and in the test build.",
+      "enrol": "Mark this device as known",
+      "done": "This device is now recognised.",
+      "toSignIn": "Go to sign-in"
     }
   }
 }

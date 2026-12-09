@@ -1933,6 +1933,43 @@
       "title": "Page introuvable",
       "body": "Cette page n'existe pas ou a été déplacée.",
       "home": "Retour à l'accueil"
+    },
+    "loading": "Chargement…",
+    "genericError": "Une erreur est survenue. Réessayez.",
+    "signIn": {
+      "greeting": "Bonjour {name}, saisissez votre code",
+      "pinLabel": "Code PIN à {length} chiffres",
+      "progress": "Chiffres saisis : {count} sur {length}",
+      "keypad": "Clavier numérique",
+      "erase": "Effacer",
+      "submit": "Valider",
+      "wrong": "Code incorrect. Essais restants : {count}.",
+      "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
+      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable."
+    },
+    "unknownDevice": {
+      "title": "Cet appareil n'est pas reconnu.",
+      "body": "Appelez votre responsable : <phone></phone>."
+    },
+    "home": {
+      "greeting": "Bonjour {name}",
+      "offTitle": "Vous êtes hors service",
+      "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
+      "onTitle": "Vous êtes en service",
+      "onBody": "Votre position sera partagée pendant votre service.",
+      "missionsSoon": "Les missions s'afficheront ici dans une prochaine version.",
+      "goOn": "Passer en service",
+      "goOff": "Passer hors service"
+    },
+    "profile": {
+      "signOut": "Se déconnecter"
+    },
+    "dev": {
+      "title": "Outil de développement",
+      "body": "Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test.",
+      "enrol": "Marquer cet appareil comme connu",
+      "done": "Cet appareil est maintenant reconnu.",
+      "toSignIn": "Aller à la connexion"
     }
   }
 }

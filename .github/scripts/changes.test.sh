@@ -66,7 +66,9 @@ suite() { # script -> sets pass/fail
   expect "$s" "apps/backoffice"                               "$T $F $F" "apps/backoffice/src/x.ts$nl"
   expect "$s" "apps/backoffice + apps/web: web too"           "$T $F $T" "apps/backoffice/src/x.ts${nl}apps/web/src/a.ts$nl"
   expect "$s" "Markdown inside apps/backoffice follows its rule" "$T $F $F" "apps/backoffice/README.md$nl"
-  expect "$s" "apps/driver"                                   "$T $F $T" "apps/driver/src/x.ts$nl"
+  expect "$s" "apps/driver"                                   "$T $F $F" "apps/driver/src/x.ts$nl"
+  expect "$s" "apps/driver + apps/web: web too"               "$T $F $T" "apps/driver/src/x.ts${nl}apps/web/src/a.ts$nl"
+  expect "$s" "Markdown inside apps/driver follows its rule"  "$T $F $F" "apps/driver/CLAUDE.md$nl"
   expect "$s" "unknown root file"                             "$T $F $T" "something.txt$nl"
 
   # --- OR across files (the strongest result per output wins, nothing is lost).
@@ -169,6 +171,7 @@ twin no-infra         drop infra
 twin no-md            drop md
 twin no-api           drop api
 twin no-backoffice    drop backoffice
+twin no-driver        drop driver
 twin no-packages      drop packages
 twin no-turbo         drop turbo
 twin no-package-json  drop pkgjson
@@ -209,4 +212,4 @@ if ci_has_no_renames "$TMP/ci-twin.yml"; then echo "  FAIL twin ci-without-no-re
 else echo "  ok   twin ci-without-no-renames fails"; fi
 
 if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail"; exit 1; fi
-echo "all good: $real_pass cases, 24 twins failed as required"
+echo "all good: $real_pass cases, 25 twins failed as required"

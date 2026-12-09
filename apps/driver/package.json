@@ -9,8 +9,9 @@
     "preview": "vite preview --host 127.0.0.1 --strictPort --port",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "vitest run && node scripts/test-shifted.mjs",
+    "test:e2e": "playwright test",
+    "test:shifted": "node scripts/test-shifted.mjs"
   },
   "dependencies": {
     "@capacitor/core": "9.1.1",

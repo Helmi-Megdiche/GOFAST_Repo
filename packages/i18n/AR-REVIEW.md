@@ -575,6 +575,20 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
+| `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
+| `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
+| `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
+| `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
+| `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
+| `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
+| `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `driverApp.home.missionsSoon` | ستظهر المهام هنا في إصدار قادم. | Les missions s'afficheront ici dans une prochaine version. | [ ] |
+| `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
+| `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.home.onBody` | سيتم مشاركة موقعك أثناء الخدمة. | Votre position sera partagée pendant votre service. | [ ] |
+| `driverApp.home.onTitle` | أنت في الخدمة | Vous êtes en service | [ ] |
 | `driverApp.language.back` | رجوع | Retour | [ ] |
 | `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
 | `driverApp.language.options.ar` | العربية | العربية | [ ] |
@@ -583,17 +597,30 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.language.rtlHint` | عند اختيار العربية، تُعرض الشاشة من اليمين إلى اليسار. أزرارك وإعداداتك لا تتغير. | En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas. | [ ] |
 | `driverApp.language.save` | حفظ | Enregistrer | [ ] |
 | `driverApp.language.title` | اللغة | Langue | [ ] |
+| `driverApp.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
 | `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
 | `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
 | `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `driverApp.signIn.erase` | مسح | Effacer | [ ] |
+| `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
+| `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
+| `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
+| `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
+| `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
+| `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
+| `driverApp.signIn.submit` | تأكيد | Valider | [ ] |
+| `driverApp.signIn.wrong` | الرمز غير صحيح. المحاولات المتبقية: {count}. | Code incorrect. Essais restants : {count}. | [ ] |
 | `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
 | `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
 | `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
 | `driverApp.tabs.missions` | المهام | Missions | [ ] |
 | `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
+| `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
+| `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |
