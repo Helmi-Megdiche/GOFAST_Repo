@@ -257,14 +257,17 @@ export type CloseBlocker = "activeOrder" | "amountDue";
  * What closing the account came to. `closed`: the account is erased and the session ended here.
  * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):
  * this session may not close an account. `signedOut` (api 401): the session was already gone, so
- * nothing says it was closed now. A network cut or a server error throws and clears nothing.
+ * nothing says it was closed now, and the order draft goes with the copy. A network cut or a server
+ * error throws and clears nothing, once GET /v1/me has shown the account still exists. `unknown`
+ * (api): the DELETE got no readable answer and the check failed too; nothing is cleared.
  */
 export type CloseOutcome =
   | { status: "closed" }
   | { status: "refused"; reason: CloseBlocker }
   | { status: "notAllowed" }
   | { status: "forbidden" }
-  | { status: "signedOut" };
+  | { status: "signedOut" }
+  | { status: "unknown" };
 export type ProfileWrite = { status: "ok" } | { status: "notFound" } | { status: "forbidden" };
 
 export interface ProfilePort {

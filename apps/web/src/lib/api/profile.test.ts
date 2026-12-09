@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
 import { getSession, setSession, type Session } from "../data/session";
@@ -17,7 +18,8 @@ import { createApiProfile } from "./profile";
 
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
-const err = (code: string, fields: { name: string; reason: string }[] = []) => ({
+/** An error body typed on the contract: a code or a field that is not in it does not compile. */
+const err = (code: ErrorCode, fields: components["schemas"]["FieldError"][] = []): ErrorBody => ({
   error: { code, message: "x", fields, trace_id: "tr-7" },
 });
 
@@ -103,7 +105,7 @@ describe("api profile adapter, read (GET /v1/me)", () => {
 
   it("any other status (404, 502) throws ServerError", async () => {
     for (const status of [404, 502]) {
-      const { profile } = setup(() => json(status, err("OTHER")));
+      const { profile } = setup(() => json(status, err("PROVIDER_UNAVAILABLE")));
       await expect(profile.get(SESSION)).rejects.toBeInstanceOf(ServerError);
     }
   });
@@ -333,18 +335,64 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
   ])(
     "409 with %s is not an activeOrder refusal: a server error, nothing cleared",
     async (_n, f) => {
-      const { profile } = closing(() => json(409, err("STATE_CONFLICT", f)));
+      const { profile } = twoCalls(
+        () => json(409, err("STATE_CONFLICT", f)),
+        () => json(200, me()),
+      );
       await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
       keptEverything();
     },
   );
 
-  it("401: signed out, never closed; the copy goes and the draft is hidden for its owner (GH-143)", async () => {
+  /** Per-method answers, so the check after a lost DELETE can answer differently (GET /v1/me). */
+  function twoCalls(del: () => Response | "cut", get: () => Response | "cut") {
+    setSession(OWNER);
+    saveDraft(apiReadyDraft(T0), T0);
+    const seen: Seen[] = [];
+    const profile = createApiProfile(
+      createApiClient({
+        baseUrl: "http://web.test",
+        fetch: async (request) => {
+          seen.push({
+            method: request.method,
+            path: new URL(request.url).pathname,
+            body: await request.text(),
+            key: request.headers.get("idempotency-key"),
+          });
+          const reply = request.method === "DELETE" ? del() : get();
+          if (reply === "cut") throw new TypeError("network");
+          return reply;
+        },
+      }),
+    );
+    return { profile, seen };
+  }
+  const gone = () => {
+    expect(getSession()).toBeNull();
+    // B1: removed, not locked: the person has just confirmed erasing their account.
+    expect(readJson(DRAFT_KEY)).toBeNull();
+  };
+  const methods = (seen: Seen[]) => seen.map((c) => `${c.method} ${c.path}`);
+
+  it("401: signed out, never closed; the copy and the draft are removed, not locked (B1)", async () => {
     const { profile } = closing(() => json(401, err("AUTH_REQUIRED")));
     expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
-    expect(getSession()).toBeNull();
-    expect(loadDraft(T0)).toBeNull();
-    expect(isDraftLocked(undefined, T0)).toBe(true);
+    gone();
+    expect(isDraftLocked(undefined, T0)).toBe(false);
+  });
+
+  it("401 with auth on the api (the client already locked the draft): still removed", async () => {
+    setSession(OWNER);
+    saveDraft(apiReadyDraft(T0), T0);
+    const profile = createApiProfile(
+      createApiClient({
+        baseUrl: "http://web.test",
+        clearSessionOn401: true,
+        fetch: async () => json(401, err("AUTH_REQUIRED")),
+      }),
+    );
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+    gone();
   });
 
   it("403: forbidden, the session and the draft stay", async () => {
@@ -354,28 +402,78 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     keptEverything();
   });
 
-  it("500: a server error with the trace id, nothing cleared, the call is not repeated", async () => {
-    const { profile, seen } = closing(() => json(500, err("INTERNAL_ERROR")));
-    await expect(profile.closeAccount(OWNER)).rejects.toMatchObject({ traceId: "tr-7" });
-    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
-    // Two calls by the caller, two requests: the adapter never retries on its own.
-    expect(seen).toHaveLength(2);
-    keptEverything();
+  describe("S1: the DELETE was sent but its answer is not known (500, 502, cut, timeout)", () => {
+    const lost: [string, () => Response | "cut"][] = [
+      ["500", () => json(500, err("INTERNAL_ERROR"))],
+      ["502 without a body", () => new Response(null, { status: 502 })],
+      ["a cut", () => "cut"],
+    ];
+
+    it.each(lost)(
+      "%s then GET 200: the account exists, original error, nothing cleared",
+      async (_n, del) => {
+        const { profile, seen } = twoCalls(del, () => json(200, me()));
+        await expect(profile.closeAccount(OWNER)).rejects.toSatisfy(
+          (e) => e instanceof ServerError || e instanceof NetworkError,
+        );
+        expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
+        keptEverything();
+      },
+    );
+
+    it.each(lost)(
+      "%s then GET 401: the account is gone, signed out, draft removed, never closed",
+      async (_n, del) => {
+        const { profile, seen } = twoCalls(del, () => json(401, err("AUTH_REQUIRED")));
+        expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+        expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
+        gone();
+      },
+    );
+
+    it.each(lost)("%s then the check fails too: unknown, nothing cleared", async (_n, del) => {
+      for (const get of [() => "cut" as const, () => json(500, err("INTERNAL_ERROR"))]) {
+        const { profile, seen } = twoCalls(del, get);
+        expect(await profile.closeAccount(OWNER)).toEqual({ status: "unknown" });
+        expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
+        keptEverything();
+      }
+    });
+
+    it("500 carries the trace id, and the DELETE is never repeated by the adapter", async () => {
+      const { profile, seen } = twoCalls(
+        () => json(500, err("INTERNAL_ERROR")),
+        () => json(200, me()),
+      );
+      await expect(profile.closeAccount(OWNER)).rejects.toMatchObject({ traceId: "tr-7" });
+      expect(seen.filter((c) => c.method === "DELETE")).toHaveLength(1);
+    });
+
+    it("409 with no activeOrder field is also an unknown answer: checked, then kept", async () => {
+      const { profile, seen } = twoCalls(
+        () => json(409, err("STATE_CONFLICT")),
+        () => json(200, me()),
+      );
+      await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
+      expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
+      keptEverything();
+    });
   });
 
-  it("a cut or a timeout: NetworkError, nothing cleared", async () => {
-    setSession(OWNER);
-    saveDraft(apiReadyDraft(T0), T0);
-    const profile = createApiProfile(
-      createApiClient({
-        baseUrl: "http://web.test",
-        fetch: async () => {
-          throw new TypeError("network");
-        },
-      }),
-    );
-    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(NetworkError);
-    keptEverything();
+  it("S2: a merchant, a team member or another user sends no request at all", async () => {
+    const others: Session[] = [
+      { ...OWNER, kind: "merchant", role: "admin", contract: "validated" },
+      { ...OWNER, kind: "merchant", role: "user", userId: "usr-9" },
+      { ...OWNER, role: "admin" },
+      { ...OWNER, userId: "usr-9" },
+    ];
+    for (const session of others) {
+      const { profile, seen } = closing(() => new Response(null, { status: 204 }));
+      expect(await profile.closeAccount(session)).toEqual({ status: "forbidden" });
+      expect(profile.closeBlocker(session)).toBe("notAllowed");
+      expect(seen).toEqual([]);
+      keptEverything();
+    }
   });
 
   it("the api decides: no local blocker, whatever the stored copy says", () => {

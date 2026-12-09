@@ -1750,9 +1750,10 @@
         "seeOrders": "Voir mes commandes",
         "seeInvoices": "Voir mes factures",
         "dismiss": "Fermer"
-      }
+      },
+      "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },
-    "unavailable": "Google n'est pas encore disponible."
+    "unavailable": "La connexion avec Google n'est pas encore disponible."
   },
   "emailScreen": {
     "title": "Adresse e-mail",

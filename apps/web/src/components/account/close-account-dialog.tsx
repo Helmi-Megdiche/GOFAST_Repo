@@ -34,7 +34,7 @@ export function CloseAccountDialog({
     open: false,
     blocker: null,
   });
-  const [problem, setProblem] = useState<"network" | "forbidden" | null>(null);
+  const [problem, setProblem] = useState<"network" | "forbidden" | "unknown" | null>(null);
   const [busy, setBusy] = useState(false);
   // A ref, not the state: a double click reaches confirm twice before React renders `busy`. It stays
   // true after a 204 (the account is closed; a second DELETE would only answer 401).
@@ -64,6 +64,8 @@ export function CloseAccountDialog({
       if (result.status === "refused") setSeen({ open: true, blocker: result.reason });
       // The api says this session may not close an account: it stays signed in, with the reason.
       if (result.status === "forbidden") setProblem("forbidden");
+      // No readable answer and the check failed too: say so, and let the person check by signing in.
+      if (result.status === "unknown") setProblem("unknown");
       // Another tab closed the account first, or the session was already gone (api 401): nothing
       // left to confirm, go to sign-in. Never says "closed": only a 204 does.
       if (result.status === "notAllowed" || result.status === "signedOut") {
@@ -71,7 +73,7 @@ export function CloseAccountDialog({
         router.push("/connexion");
       }
     } catch {
-      // A network cut or a server error: nothing was cleared, the person may confirm again.
+      // A network cut or a server error, and GET /v1/me shows the account exists: nothing was cleared.
       setProblem("network");
     } finally {
       if (!closed) sending.current = false;
@@ -128,6 +130,7 @@ export function CloseAccountDialog({
       <div className="flex flex-col gap-3">
         <p>{t("text")}</p>
         {problem === "network" ? <Alert tone="error">{t("network")}</Alert> : null}
+        {problem === "unknown" ? <Alert tone="error">{t("unknown")}</Alert> : null}
         {problem === "forbidden" ? <Alert tone="error">{tErrors("ACCESS_DENIED")}</Alert> : null}
       </div>
     </Dialog>
