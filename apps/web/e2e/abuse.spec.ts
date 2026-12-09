@@ -197,7 +197,18 @@ test.describe("abuse", () => {
     expect(new URL(other.url()).searchParams.get("n")).toBe(
       new URL(page.url()).searchParams.get("n"),
     );
-    expect(await orders(page)).toBe(1);
+    // GH-171: exactly one order is stored, the one both tabs show (polled: another tab's
+    // localStorage write can arrive a little later), and each tab shows it, not "not found".
+    const code = new URL(page.url()).searchParams.get("n") ?? "";
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(JSON.parse(localStorage.getItem("fg.mock.orders") ?? "{}")),
+        ),
+      )
+      .toEqual([code]);
+    await expect(page.getByText(code)).toBeVisible();
+    await expect(other.getByText(code)).toBeVisible();
     expect(await draft(page)).toBeNull();
   });
 

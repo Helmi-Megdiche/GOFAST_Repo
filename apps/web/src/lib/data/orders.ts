@@ -297,9 +297,15 @@ function writeEvent(
   });
 }
 
+type KeyRow = { fingerprint: string; code: string };
+
 /** The answer for a key already stored: the same order again, or a conflict if the request differs. */
-function replayOf(idempotencyKey: string, print: string): CreateOrderResult | null {
-  const known = readTable<{ fingerprint: string; code: string }>(KEYS)[idempotencyKey];
+function replayOf(
+  idempotencyKey: string,
+  print: string,
+  marked: KeyRow | null,
+): CreateOrderResult | null {
+  const known = readTable<KeyRow>(KEYS)[idempotencyKey] ?? marked;
   if (!known) return null;
   if (known.fingerprint !== print) return { status: "refused", error: "idempotencyConflict" };
   return { status: "created", code: known.code, replay: true };
@@ -314,22 +320,86 @@ export async function createOrder(
   if (consumeFailNextWithAlias("createOrder.request", FAIL_NEXT_ORDER_REQUEST_KEY)) {
     throw new NetworkError();
   }
-  return withOrderLock(() => createOrderNow(request, idempotencyKey, randomBytes));
+  return withOrderLock(async () => {
+    const marked = await markedOrder(idempotencyKey);
+    let mark: Promise<void> | undefined;
+    try {
+      return createOrderNow(request, idempotencyKey, marked, randomBytes, (row) => {
+        mark = markOrder(idempotencyKey, row);
+      });
+    } finally {
+      // The next tab may take the lock only once this order can be seen from every tab.
+      await mark;
+    }
+  });
+}
+
+function lockManager(): LockManager | undefined {
+  return typeof window === "undefined" ? undefined : window.navigator.locks;
 }
 
 /**
  * The real server serialises two requests with the same key in its database. The mock does it with
- * a Web Lock shared by every tab of the browser, so two tabs pressing Valider at once give one order.
+ * a Web Lock shared by every tab of the browser, so two tabs sending the same key at once give one
+ * order.
+ *
+ * GH-171: the lock alone is not enough. Chrome may run two tabs in two processes, and a
+ * localStorage write from one tab can reach the other a little later, so the tab that comes
+ * second could still read no order for the key, create a second one and write over the first.
+ * The lock manager, unlike localStorage, gives every tab the same answer at once: the tab that
+ * creates an order also holds a marker lock named after the key until its page is unloaded, and
+ * the next tab checks those markers before localStorage. Limit (mock only): two tabs creating
+ * orders with different keys within that short delay can still write over each other's rows.
  */
-async function withOrderLock<T>(work: () => T): Promise<T> {
-  const locks = typeof window === "undefined" ? undefined : window.navigator.locks;
-  return locks ? locks.request("fg.mock.createOrder", () => work()) : work();
+async function withOrderLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks = lockManager();
+  return locks ? locks.request("fg.mock.createOrder", work) : work();
+}
+
+const MARK = "fg.mock.orderKey|";
+
+/**
+ * Holds the marker of a new order until the page is unloaded. Resolves once it is held: from then
+ * on every tab sees it. Never waits: a name already held, or a refused request, resolves at once
+ * (the order is still in localStorage), so the order lock is never kept forever.
+ */
+function markOrder(idempotencyKey: string, row: KeyRow): Promise<void> {
+  const locks = lockManager();
+  if (!locks) return Promise.resolve();
+  return new Promise((held) => {
+    locks
+      .request(
+        `${MARK}${idempotencyKey}|${row.fingerprint}|${row.code}`,
+        { ifAvailable: true },
+        (lock) => {
+          held();
+          return lock ? new Promise<never>(() => {}) : undefined;
+        },
+      )
+      .catch(() => held());
+  });
+}
+
+/** The order an open tab created for this key, even if this tab's localStorage does not show it yet. */
+async function markedOrder(idempotencyKey: string): Promise<KeyRow | null> {
+  const locks = lockManager();
+  if (!locks) return null;
+  const prefix = `${MARK}${idempotencyKey}|`;
+  const { held = [] } = await locks.query();
+  for (const lock of held) {
+    if (!lock.name?.startsWith(prefix)) continue;
+    const [fingerprint, code] = lock.name.slice(prefix.length).split("|");
+    if (fingerprint && code) return { fingerprint, code };
+  }
+  return null;
 }
 
 function createOrderNow(
   request: OrderRequest,
   idempotencyKey: string,
-  randomBytes?: RandomBytes,
+  marked: KeyRow | null,
+  randomBytes: RandomBytes | undefined,
+  created: (row: KeyRow) => void,
 ): CreateOrderResult {
   const at = now();
   // A closed account's stale session never creates an order (R105).
@@ -337,7 +407,7 @@ function createOrderNow(
   // Only the digest is stored: a request's text holds the sender's name and phone (R105).
   const print = digest(fingerprint(request));
 
-  const known = replayOf(idempotencyKey, print);
+  const known = replayOf(idempotencyKey, print, marked);
   if (known) return known;
 
   const error = check(request, at);
@@ -355,6 +425,7 @@ function createOrderNow(
   writeRow(ORDERS, code, order);
   writeRow(KEYS, idempotencyKey, { fingerprint: print, code });
   writeAccountOrder(code, request, at);
+  created({ fingerprint: print, code });
 
   if (consumeFailNextWithAlias("createOrder.response", FAIL_NEXT_ORDER_RESPONSE_KEY)) {
     throw new NetworkError();
@@ -368,7 +439,11 @@ function createOrderNow(
  */
 export async function findOrderByKey(idempotencyKey: string): Promise<string | null> {
   await mockDelay();
-  return readTable<{ code: string }>(KEYS)[idempotencyKey]?.code ?? null;
+  return (
+    readTable<KeyRow>(KEYS)[idempotencyKey]?.code ??
+    (await markedOrder(idempotencyKey))?.code ??
+    null
+  );
 }
 
 /** W16 details for an order created on this device, or null (unknown or invalid ?n=). */
