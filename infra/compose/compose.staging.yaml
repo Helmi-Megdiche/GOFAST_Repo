@@ -14,10 +14,16 @@ services:
       # Exactly one hop between the internet and the api: Caddy. Fixed here, not read from the env file.
       TRUST_PROXY: "1"
       ALLOWED_ORIGINS: https://${STAGING_DOMAIN}
+      PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
     # With TRUST_PROXY=1 the api believes the address in X-Forwarded-For from whoever connects. On staging
     # Caddy must be the only way in, so no host port at all for api, ws and web (the data ports stay on
     # 127.0.0.1, reached by SSH tunnel only: infra/servers/README.md).
     ports: !reset []
+  # The tracking SMS link (GH-162): the staging origin, like ALLOWED_ORIGINS. The server's env file does not
+  # carry SITE_URL (CI inlines it into the web image), so the base file's default would be the laptop's.
+  worker:
+    environment:
+      PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
   ws:
     ports: !reset []
   web:

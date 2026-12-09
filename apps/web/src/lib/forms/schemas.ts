@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { fileError, MAX_ATTACHMENT_BYTES, isValidTrackingCode } from "@fastgo/domain";
 import { DRIVER_DOCUMENTS, DRIVER_VEHICLES } from "../data/driver";
 
