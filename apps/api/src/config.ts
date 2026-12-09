@@ -21,6 +21,11 @@ const Env = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1).optional(),
   /** Key of the HMACs (codes, phones and identifiers in Redis). At least 32 characters. */
+  /** #139, PROVISIONAL technical defaults (not business values): per transaction, 0 = off. */
+  DB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(0).default(2000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(10000),
+  /** The worker's statement limit: its purges work in batches and may run longer than one request. */
+  DB_WORKER_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(60000),
   AUTH_SECRET: z.string().min(32).optional(),
   /** Origins that may write with a session cookie (CSRF). Comma separated, e.g. https://gofast.tn. */
   ALLOWED_ORIGINS: z.string().default(""),
@@ -47,6 +52,10 @@ export type Config = {
   totpKey?: Buffer;
   publicWebUrl?: string;
   smsProvider: "fake";
+  /** #139: the API's lock and statement limits, per transaction (ms, 0 = off). */
+  dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
+  /** #139: the worker's (a longer statement limit). */
+  dbWorkerTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
 };
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
@@ -132,6 +141,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
     smsProvider: e.SMS_PROVIDER,
+    dbTimeouts: {
+      lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,
+      statementTimeoutMs: e.DB_STATEMENT_TIMEOUT_MS,
+    },
+    dbWorkerTimeouts: {
+      lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,
+      statementTimeoutMs: e.DB_WORKER_STATEMENT_TIMEOUT_MS,
+    },
   };
 }
 
