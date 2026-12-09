@@ -85,6 +85,8 @@ paths:
     $ref: paths/driver-device.yaml
   /v1/driver/sessions:
     $ref: paths/driver-sessions.yaml
+  /v1/driver/session:
+    $ref: paths/driver-session.yaml
   /v1/driver/duty:
     $ref: paths/driver-duty.yaml
   /v1/devices:

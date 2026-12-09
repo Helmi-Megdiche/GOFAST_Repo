@@ -1,7 +1,7 @@
 MissionStop:
   type: object
   description: >-
-    The place of this mission: the sender's address for a `pickup`, the recipient's for a `delivery`. It carries no phone number.
+    One end of a mission: the sender's address (`Mission.pickup`) or the recipient's (`Mission.delivery`). It carries no phone number.
   required: [name, street, zone_id, zone_name, note, latitude, longitude, window]
   additionalProperties: false
   properties:
@@ -54,9 +54,10 @@ Mission:
     - arrived_at
     - finished_at
     - service
-    - stop
+    - pickup
+    - delivery
     - parcels
-    - cash_to_collect
+    - cash_to_collect_millimes
     - proof_level
   additionalProperties: false
   properties:
@@ -78,9 +79,16 @@ Mission:
       description: Null until the mission is finished.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     service: { $ref: "common.yaml#/ServiceCode" }
-    stop: { $ref: "#/MissionStop" }
+    pickup:
+      description: >-
+        The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05);
+        `kind` says which leg this mission is, and the driver acts on that one.
+      $ref: "#/MissionStop"
+    delivery:
+      description: The delivery place (the recipient's address). Same shape as `pickup`; see `kind`.
+      $ref: "#/MissionStop"
     parcels: { $ref: "#/MissionParcels" }
-    cash_to_collect:
+    cash_to_collect_millimes:
       description: The cash the driver collects on this mission, in millimes. Null when there is none.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:

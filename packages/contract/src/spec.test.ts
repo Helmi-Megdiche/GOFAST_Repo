@@ -277,6 +277,7 @@ describe("GH-49 driver routes", () => {
       "state",
       "cahier",
     ],
+    ["getDriverSession", "GET", "/v1/driver/session", ["driver"], "none", "addition"],
     ["getDriverDuty", "GET", "/v1/driver/duty", ["driver"], "none", "addition"],
     ["setDriverDuty", "PUT", "/v1/driver/duty", ["driver"], "state", "addition"],
     ["listMissions", "GET", "/v1/missions", ["driver"], "none", "cahier"],
@@ -434,9 +435,10 @@ describe("GH-49 driver routes", () => {
       "arrived_at",
       "finished_at",
       "service",
-      "stop",
+      "pickup",
+      "delivery",
       "parcels",
-      "cash_to_collect",
+      "cash_to_collect_millimes",
       "proof_level",
     ];
     expect(required("Mission")).toEqual(fields);
@@ -447,9 +449,9 @@ describe("GH-49 driver routes", () => {
     expect(mission.service).toMatchObject({ $ref: schemaRef("ServiceCode") });
     expect(mission.proof_level).toMatchObject({ $ref: schemaRef("ProofLevel") });
     expect(mission.tracking_number).toMatchObject({ $ref: schemaRef("TrackingNumber") });
-    for (const key of ["arrived_at", "finished_at", "cash_to_collect"])
+    for (const key of ["arrived_at", "finished_at", "cash_to_collect_millimes"])
       expect(JSON.stringify(mission[key]), key).toContain('"null"');
-    expect(JSON.stringify(mission.cash_to_collect)).toContain(schemaRef("Money"));
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).toContain(schemaRef("Money"));
     const everything = JSON.stringify(
       ["Mission", "MissionStop", "MissionParcels"].map((name) => Object.keys(props(name))),
     );
@@ -474,6 +476,33 @@ describe("GH-49 driver routes", () => {
     expect(stop.zone_id).toMatchObject({ $ref: schemaRef("ResourceId") });
     expect(required("MissionParcels")).toEqual(["count", "size", "weight_grams"]);
     expect(props("MissionParcels").size).toMatchObject({ $ref: schemaRef("ParcelTypeCode") });
+  });
+
+  it("a Mission carries both legs, pickup and delivery, with the MissionStop shape, and `kind` says which one it is", () => {
+    for (const leg of ["pickup", "delivery"])
+      expect(props("Mission")[leg], leg).toMatchObject({ $ref: schemaRef("MissionStop") });
+    expect(Object.keys(props("Mission"))).not.toContain("stop");
+    expect(JSON.stringify(props("Mission").pickup)).toMatch(/`kind` says which leg/);
+  });
+
+  it("cash_to_collect_millimes is Money or null (and so is covered by the Money convention test)", () => {
+    expect(Object.keys(props("Mission"))).not.toContain("cash_to_collect");
+    expect(/millimes$/.test("cash_to_collect_millimes")).toBe(true);
+    expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain(schemaRef("Money"));
+    expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain('"null"');
+  });
+
+  it("GET /v1/driver/session answers DriverMe, 401 without a session, and sign-out stays open to drivers", () => {
+    expect(answerRef("getDriverSession", "200")).toBe(schemaRef("DriverMe"));
+    expect(Object.keys(op("getDriverSession")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "401", "500"]),
+    );
+    expect(op("deleteSession")?.op["x-roles"]).toContain("driver");
+  });
+
+  it("a wrong PIN does not send the attempts left, and refusing is allowed off duty", () => {
+    expect(description("createDriverSession")).toMatch(/number of attempts left is not sent/);
+    expect(description("refuseMission")).toMatch(/allowed while the driver is off duty/);
   });
 
   it("accept, refuse and events answer the Mission and list their 409 and 422 reasons", () => {

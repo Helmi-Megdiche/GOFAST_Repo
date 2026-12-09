@@ -108,6 +108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in driver
+         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session. It carries no phone, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
+         */
+        get: operations["getDriverSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/sessions": {
         parameters: {
             query?: never;
@@ -119,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in as a driver with a known device and a PIN
-         * @description LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the driver is locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. The number of wrong PINs before the lock and the length of the lock are server settings (G-31, unsourced, setting). The sign-out is `DELETE /v1/sessions`.
+         * @description LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the driver is locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. The number of wrong PINs before the lock and the length of the lock are server settings (G-31, unsourced, setting). The sign-out is `DELETE /v1/sessions`.
          */
         post: operations["createDriverSession"];
         delete?: never;
@@ -343,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a mission with a reason
-         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Another driver's mission answers 404.
+         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
          */
         post: operations["refuseMission"];
         delete?: never;
@@ -871,7 +891,9 @@ export interface components {
             /** @description When the driver arrived (R402 event). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The cash the driver collects on this mission, in millimes. Null when there is none. */
-            cash_to_collect: components["schemas"]["Money"] | null;
+            cash_to_collect_millimes: components["schemas"]["Money"] | null;
+            /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
+            delivery: components["schemas"]["MissionStop"];
             /** @description The end of the acceptance delay. After it the mission can no longer be accepted or refused. The length of the delay is a setting of GOFAST, not a value of the contract. */
             expires_at: components["schemas"]["UtcTimestamp"];
             /** @description Null until the mission is finished. */
@@ -881,11 +903,12 @@ export interface components {
             offered_at: components["schemas"]["UtcTimestamp"];
             order_id: components["schemas"]["ResourceId"];
             parcels: components["schemas"]["MissionParcels"];
+            /** @description The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05); `kind` says which leg this mission is, and the driver acts on that one. */
+            pickup: components["schemas"]["MissionStop"];
             /** @description The proof the delivery needs (the order's, see `OrderParcel.proof_level`). */
             proof_level: components["schemas"]["ProofLevel"];
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
-            stop: components["schemas"]["MissionStop"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
         /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. */
@@ -929,7 +952,7 @@ export interface components {
          * @enum {string}
          */
         MissionStatus: "proposed" | "accepted" | "refused" | "expired" | "arrived" | "finished";
-        /** @description The place of this mission: the sender's address for a `pickup`, the recipient's for a `delivery`. It carries no phone number. */
+        /** @description One end of a mission: the sender's address (`Mission.pickup`) or the recipient's (`Mission.delivery`). It carries no phone number. */
         MissionStop: {
             /** @description WGS84. Null when the address has no pin (R201). The only thing a navigation link carries. */
             latitude: number | null;
@@ -1683,6 +1706,29 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in driver. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverMe"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

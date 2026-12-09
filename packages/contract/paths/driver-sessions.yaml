@@ -5,7 +5,8 @@ post:
     LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the
     device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the lock (429), then the PIN. A wrong
     PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like
-    `POST /v1/sessions`). The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the
+    `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a
+    generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. The count of wrong PINs and the lock are kept by the server, per driver, never by the phone; while the
     driver is locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. The number of wrong PINs
     before the lock and the length of the lock are server settings (G-31, unsourced, setting). The sign-out is `DELETE /v1/sessions`.
   tags: [driver]
