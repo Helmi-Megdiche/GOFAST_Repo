@@ -70,7 +70,11 @@ beforeAll(async () => {
 async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions({ ...deps, webUrl: WEB }));
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }),
+  );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
   return createApp(
@@ -206,6 +210,174 @@ const orderBody = (quote: any, who: { phone: string }, over: Record<string, unkn
 const place = (who: { cookie: string }, body: unknown, key: string = randomUUID()) =>
   call("POST", "/v1/orders", { body, cookie: who.cookie, key });
 const orders = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
+
+describe("#181 CMD-03: a guest order makes a light account and signs it in", () => {
+  let gSeq = 0;
+  const guestPhone = () => `+2162066${String(1000 + ++gSeq)}`;
+  const asGuest = (body: unknown, key: string = randomUUID()) =>
+    call("POST", "/v1/orders", { body, key, headers: { origin: ORIGIN } });
+  const accountOf = async (phone: string) =>
+    (
+      await q(
+        `select id, role, status, password_hash, google_sub, phone_verified_at from core.accounts where phone_e164 = $1`,
+        [phone],
+      )
+    ).rows;
+
+  it("a new phone: 201, one light account (no password), the cookie signs it in and it lists its order", async () => {
+    ip = "10.20.9.1";
+    const phone = guestPhone();
+    const res = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const rows = await accountOf(phone);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      role: "individual",
+      status: "active",
+      password_hash: null,
+      google_sub: null,
+    });
+    expect(rows[0].phone_verified_at).not.toBeNull();
+    const cookie = sessionOf(res);
+    const listed = await call("GET", "/v1/orders", { cookie });
+    expect(listed.json().items.map((o: { id: string }) => o.id)).toEqual([res.json().id]);
+    // R103/R101: the light account has no password, so a password sign-in is the same 401 as a wrong one
+    expect(
+      (await call("POST", "/v1/sessions", { body: { identifier: phone, password: PASSWORD } }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it("R101, RV-31: a phone with a full account answers 422 accountExists and the proof stays usable (mutation: spend first)", async () => {
+    ip = "10.20.9.2";
+    const who = await customer();
+    const check = await proof(who.phone, "order");
+    const body = orderBody(await newQuote(), who, { phone_check_id: check });
+    const before = await orders();
+    for (let i = 0; i < 2; i += 1) {
+      const r = await asGuest(body);
+      expect(r.statusCode).toBe(422);
+      expect(r.json().error.fields).toEqual([{ name: "phone_check_id", reason: "accountExists" }]);
+      expect(r.headers["set-cookie"]).toBeUndefined();
+    }
+    expect(await orders()).toBe(before);
+    // the same proof still works for the signed-in owner of that phone
+    const own = await place(who, body);
+    expect(own.statusCode, JSON.stringify(own.json())).toBe(201);
+  });
+
+  it("R101: before the right code a known phone and an unknown one get the same answer", async () => {
+    ip = "10.20.9.3";
+    const who = await customer();
+    const unknown = guestPhone();
+    const quote = await newQuote();
+    const answers = [];
+    for (const phone of [who.phone, unknown]) {
+      const r = await asGuest(orderBody(quote, { phone }, { phone_check_id: randomUUID() }));
+      answers.push([r.statusCode, r.json().error.fields]);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]).toEqual([422, [{ name: "phone_check_id", reason: "invalid" }]]);
+    expect(await accountOf(unknown)).toHaveLength(0);
+  });
+
+  it("a second guest order with the same phone reuses the light account", async () => {
+    ip = "10.20.9.4";
+    const phone = guestPhone();
+    for (let i = 0; i < 2; i += 1) {
+      const r = await asGuest(
+        orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+      );
+      expect(r.statusCode).toBe(201);
+    }
+    const rows = await accountOf(phone);
+    expect(rows).toHaveLength(1);
+    expect(
+      Number(
+        (await q(`select count(*) as n from core.orders where owner_account_id = $1`, [rows[0].id]))
+          .rows[0].n,
+      ),
+    ).toBe(2);
+  });
+
+  it("R202: the same key and body again answer the same order, with no second account and no second proof", async () => {
+    ip = "10.20.9.5";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const key = randomUUID();
+    const first = await asGuest(body, key);
+    const again = await asGuest(body, key);
+    expect(first.statusCode).toBe(201);
+    expect(again.statusCode).toBe(201);
+    expect(again.json().id).toBe(first.json().id);
+    expect(await accountOf(phone)).toHaveLength(1);
+  });
+
+  it("sign-up with that phone makes the light account a full one: same id, its orders kept, the guest session ended", async () => {
+    ip = "10.20.9.6";
+    const phone = guestPhone();
+    const order = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    const guestCookie = sessionOf(order);
+    const [light] = await accountOf(phone);
+    const signUp = await call("POST", "/v1/accounts", {
+      body: {
+        kind: "customer",
+        name: "Client Revenu",
+        phone,
+        phone_check_id: await proof(phone, "signUp"),
+        password: PASSWORD,
+        locale: "fr",
+        terms_accepted: true,
+      },
+    });
+    expect(signUp.statusCode, JSON.stringify(signUp.json())).toBe(201);
+    const rows = await accountOf(phone);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(light.id);
+    expect(rows[0].password_hash).not.toBeNull();
+    expect((await call("GET", "/v1/orders", { cookie: guestCookie })).statusCode).toBe(401);
+    const listed = await call("GET", "/v1/orders", { cookie: sessionOf(signUp) });
+    expect(listed.json().items.map((o: { id: string }) => o.id)).toEqual([order.json().id]);
+  });
+
+  it("the way back after a lost 201: the password reset gives the light account a password, then a sign-in sees the order", async () => {
+    ip = "10.20.9.7";
+    const phone = guestPhone();
+    const order = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(order.statusCode).toBe(201);
+    expect(
+      (await call("POST", "/v1/phone-checks", { body: { phone, purpose: "reset" } })).statusCode,
+    ).toBe(202);
+    for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
+    const verified = await call("POST", "/v1/phone-checks/verify", {
+      body: { phone, purpose: "reset", code: sms.codeFor(phone) },
+    });
+    expect(verified.statusCode).toBe(200);
+    expect(
+      (
+        await call("POST", "/v1/password-resets", {
+          body: { phone, phone_check_id: verified.json().phone_check_id, new_password: PASSWORD },
+        })
+      ).statusCode,
+    ).toBe(204);
+    const signIn = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: PASSWORD },
+    });
+    expect(signIn.statusCode).toBe(201);
+    const listed = await call("GET", "/v1/orders", { cookie: sessionOf(signIn) });
+    expect(listed.json().items.map((o: { id: string }) => o.id)).toEqual([order.json().id]);
+  });
+});
 
 describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote", () => {
   it("answers 201 with the order of the contract, and writes the parcels, the history and one SMS row without a phone", async () => {
@@ -574,17 +746,22 @@ describe("GH-22 RV-05 R206 R607: the refusals, each with nothing written", () =>
     expect((await place(who, orderBody(await newQuote(), who))).statusCode).toBe(201);
   });
 
-  it("no session: 401; the quote of someone else is still a quote anyone may order from, but only as themselves", async () => {
+  it("#181: no session is a guest: with no Origin 403, with the site's Origin and no proof 422 phoneRequired; nothing written", async () => {
     ip = "10.20.2.7";
     const quote = await newQuote();
-    expect(
-      (
-        await call("POST", "/v1/orders", {
-          body: orderBody(quote, { phone: "+21620000000" }),
-          key: randomUUID(),
-        })
-      ).statusCode,
-    ).toBe(401);
+    const before = await orders();
+    const body = orderBody(quote, { phone: "+21620000000" });
+    expect((await call("POST", "/v1/orders", { body, key: randomUUID() })).statusCode).toBe(403);
+    const noProof = await call("POST", "/v1/orders", {
+      body,
+      key: randomUUID(),
+      headers: { origin: ORIGIN },
+    });
+    expect(noProof.statusCode).toBe(422);
+    expect(noProof.json().error.fields).toEqual([
+      { name: "phone_check_id", reason: "phoneRequired" },
+    ]);
+    expect(await orders()).toBe(before);
   });
 });
 

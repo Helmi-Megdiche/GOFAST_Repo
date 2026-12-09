@@ -18,7 +18,7 @@ const db = new Db(databaseUrl);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
 const pricing = pricingOptions({ db, redis, authSecret });
-const orders = ordersOptions({ db, redis, authSecret });
+const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf });
 const me = meOptions({ db, redis });
 const merged = mergeOptions(auth, pricing, orders, me);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.

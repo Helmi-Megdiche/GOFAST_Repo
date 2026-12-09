@@ -108,12 +108,36 @@ export class OrdersRepo implements OrdersPort {
     });
   }
 
-  async readQuote(actor: Actor, id: string): Promise<ReadQuote | null> {
+  async readQuote(actor: Actor | null, id: string): Promise<ReadQuote | null> {
     return this.run(actor, (tx) => this.pricing.readQuote(tx, id));
   }
 
-  async settings(actor: Actor): Promise<Settings> {
+  async settings(actor: Actor | null): Promise<Settings> {
     return this.run(actor, (tx) => this.pricing.settingsRow(tx));
+  }
+
+  async phoneAccount(phone: string): Promise<"none" | "light" | "full"> {
+    const r = await this.db.withNoActor((tx) =>
+      tx.execute(sql`select core.order_phone_account(${phone}) as k`),
+    );
+    return (r.rows[0] as { k: "none" | "light" | "full" }).k;
+  }
+
+  async lightAccountFor(phone: string, name: string, locale: string, at: Date): Promise<string> {
+    try {
+      const r = await this.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.light_account_for_order(${phone}, ${name}, ${locale}, ${at.toISOString()}::timestamptz) as id`,
+        ),
+      );
+      return (r.rows[0] as { id: string }).id;
+    } catch (error) {
+      // a full account appeared with this phone after the check (a race): the same answer as the check gives
+      const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
+      if (cause?.code === "23505" && cause.constraint === "accounts_phone_full")
+        throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "accountExists" }]);
+      throw error;
+    }
   }
 
   async readAccount(actor: Actor): Promise<AccountRow | null> {

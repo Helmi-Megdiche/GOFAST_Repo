@@ -1,5 +1,20 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { sessionCookieOptions } from "../auth/sessions.ts";
+import { ApiError } from "../http/errors.ts";
+import { GUEST_SESSIONS, type GuestSessions } from "./guest-sessions.ts";
 import { Operation } from "../http/operation.ts";
 import { pickLocale } from "../http/messages.ts";
 import { scopeOf } from "../http/idempotency.ts";
@@ -26,13 +41,36 @@ type ListParams = {
 /** The orders of GH-22 (PR 4b-2a). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
 export class OrdersController {
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  constructor(
+    @Inject(OrdersService) private readonly orders: OrdersService,
+    @Optional() @Inject(GUEST_SESSIONS) private readonly guests?: GuestSessions,
+  ) {}
 
   @Post("orders")
   @HttpCode(201)
   @Operation("createOrder")
-  createOrder(@Body() body: OrderCreate, @Req() req: FastifyRequest): Promise<OrderOut> {
-    return this.orders.create(req.actor!, body, { scope: scopeOf(req) });
+  async createOrder(
+    @Body() body: OrderCreate,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<OrderOut> {
+    if (req.actor) return this.orders.create(req.actor, body, { scope: scopeOf(req) });
+    // #181 (CMD-03): no session. The answer signs the guest in, so it must come from the site itself: an allowed Origin,
+    // as a write with the cookie needs (a page elsewhere cannot sign a visitor into a light account).
+    const guests = this.guests;
+    if (!guests) throw new ApiError("AUTH_REQUIRED");
+    const origin = req.headers.origin;
+    if (!origin || !guests.allowedOrigins.includes(origin)) throw new ApiError("ACCESS_DENIED");
+    const { order, accountId } = await this.orders.createAsGuest(body, {
+      scope: scopeOf(req),
+      locale: pickLocale(req.headers["accept-language"]),
+    });
+    void reply.setCookie(
+      guests.cookieName,
+      await guests.open(accountId),
+      sessionCookieOptions(false),
+    );
+    return order;
   }
 
   @Get("orders")

@@ -7,6 +7,7 @@ import type { Db } from "../db/index.ts";
 import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
+import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
 import { OrdersController } from "./orders.controller.ts";
 import { OrdersRepo } from "./orders.repo.ts";
 import { OrdersService } from "./orders.service.ts";
@@ -21,6 +22,8 @@ export function ordersOptions(deps: {
   now?: () => Date;
   /** Tests force a collision of the tracking number (R203). */
   newTrackingNumber?: () => string;
+  /** #181: the cookie name and the allowed origins (the auth's CSRF options). Absent: no guest order. */
+  guest?: { cookieName: string; allowedOrigins: string[] };
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
   const limiter = new RateLimiter(deps.redis);
@@ -48,6 +51,19 @@ export function ordersOptions(deps: {
     providers: [
       { provide: OrdersService, useValue: service },
       { provide: ON_INVALID_INPUT, useValue: hooks },
+      ...(deps.guest
+        ? [
+            {
+              provide: GUEST_SESSIONS,
+              useValue: guestSessions({
+                db: deps.db,
+                redis: deps.redis,
+                now: deps.now,
+                ...deps.guest,
+              }),
+            },
+          ]
+        : []),
     ],
   };
 }
