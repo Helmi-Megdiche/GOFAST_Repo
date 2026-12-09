@@ -165,7 +165,7 @@ Source: PR 0, 530 passing was reported in the morning, and 529 of 530 passed on 
 
 **RV-10. E2e tests wait for the state they read.**
 Never read a computed value without waiting for it. Repeat each new or changed spec, up to 20 times for one that was flaky.
-Source: PR #5, a test read the W14 price without waiting and failed 7 times out of 10. PR B round 1: the contact 5 MB test chose a file on a client form before hydration and went red once the header bundle grew. Every e2e action on a client form waits for hydration first.
+Source: PR #5, a test read the W14 price without waiting and failed 7 times out of 10. PR B round 1: the contact 5 MB test chose a file on a client form before hydration and went red once the header bundle grew. Every e2e action on a client form waits for hydration first. #173: `abuse.spec.ts` clicked sign-in before React was attached, so under load the plain form was submitted. Open a form with `openForm` (or wait for `formHydrated`) from `e2e/helpers.ts`, never with a local copy.
 
 ### Code and documents
 
@@ -233,3 +233,11 @@ Source: #158 round 1, the delivery délégation was not compared, and the API de
 **RV-39. A new idempotency key only after proof that no order exists for the old one.**
 Where no lookup route exists, the only proof is a replay of the same key and bytes, refused after the server has looked the key up. Test `KEY_REUSED`, a local mismatch and a refusal answered before the key (400, 403): each keeps the key.
 Source: #158 round 1, on the API any refusal after a lost answer made a new key, and `findOrderByKey` always answers null there.
+
+**RV-40. An edit made with a shell command changes only the bytes it means to change.**
+After `sed`, `printf`, `echo` or a script writes a file, check the invisible bytes it touched (`cat -A`, `git diff --stat` shows `Bin` for a file git now sees as binary). Write control characters as escapes (`\r`, `\u0000`), never as raw bytes.
+Source: GH-122, commit `06a4636`, a raw NUL byte made git see `me.service.ts` and its test as binary.
+
+**RV-41. An e2e test signs in once per page.**
+A loop over values that signs in each time opens a new page (or a new test per value), because the last page's own requests can abort the next `goto`.
+Source: #173, the `?next=` loop in `auth-api.spec.ts` reused one page, and the account page's refresh after sign-in aborted the next `goto` (4 of 30 runs failed).
