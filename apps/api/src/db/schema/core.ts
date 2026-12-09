@@ -304,6 +304,9 @@ export const statusEvents = core.table("status_events", {
   location: geography("location", "Point"),
   /** Orders events that share an instant (0011). */
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  /** GH-26 R3 (0017): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */
+  reasonCode: text("reason_code"),
+  reasonNote: text("reason_note"),
 });
 
 export const proofs = core.table("proofs", {
