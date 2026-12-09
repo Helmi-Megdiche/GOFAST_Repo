@@ -1,5 +1,6 @@
 "use client";
 
+import { waitText } from "@/lib/auth/wait";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -98,9 +99,7 @@ export function NewPasswordForm({ next }: { next: string | null }) {
           </Field>
           <div aria-live="polite">
             {waitUntil != null && waitUntil > now ? (
-              <Alert tone="error">
-                {n("wait", { seconds: Math.ceil((waitUntil - now) / 1000) })}
-              </Alert>
+              <Alert tone="error">{waitText(waitUntil - now, n)}</Alert>
             ) : notice ? (
               <Alert tone="error">{n(notice)}</Alert>
             ) : null}

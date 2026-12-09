@@ -1,5 +1,6 @@
 "use client";
 
+import { waitText } from "@/lib/auth/wait";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -92,7 +93,7 @@ export function SignInForm({ next }: { next: string | null }) {
           <div ref={alertRef} tabIndex={-1} className="outline-none">
             <Alert tone="error">
               {outcome?.kind === "wait"
-                ? n("wait", { seconds: Math.max(0, Math.ceil((outcome.until - now) / 1000)) })
+                ? waitText(outcome.until - now, n)
                 : outcome?.kind === "unavailable"
                   ? n("unavailable")
                   : t("invalid")}

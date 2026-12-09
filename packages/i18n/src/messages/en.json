@@ -1121,7 +1121,8 @@
       "retry": "Try again",
       "wait": "Too many attempts. Try again in {seconds} s.",
       "unavailable": "The service is not answering right now. Your details are kept: try again in a moment.",
-      "maybeChanged": "Your password may already be changed. Try signing in with the new one."
+      "maybeChanged": "Your password may already be changed. Try signing in with the new one.",
+      "waitMinutes": "Too many attempts. Try again in {minutes} min."
     },
     "signUp": {
       "title": "Create an account",
