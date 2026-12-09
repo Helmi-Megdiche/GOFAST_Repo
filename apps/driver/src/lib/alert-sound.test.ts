@@ -182,6 +182,32 @@ describe("alert sound: blocked until the user taps", () => {
     expect(ctx().started).toBe(0);
   });
 
+  it("blocked audio still vibrates, repeatedly, and stops vibrating on stop (S3)", () => {
+    const vibrate = vi.fn(() => true);
+    const sound = createAlertSound(env({ vibrate }));
+    sound.start();
+    expect(sound.getSnapshot().status).toBe("blocked");
+    expect(ctx().started).toBe(0);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3000);
+    expect(vibrate).toHaveBeenCalledTimes(3);
+    sound.stop();
+    expect(vibrate).toHaveBeenLastCalledWith(0);
+    const calls = vibrate.mock.calls.length;
+    vi.advanceTimersByTime(10_000);
+    expect(vibrate).toHaveBeenCalledTimes(calls);
+  });
+
+  it("no AudioContext: the vibration repeats too, and a second start does not double it (S3)", () => {
+    const vibrate = vi.fn(() => true);
+    const sound = createAlertSound({ AudioContextCtor: undefined, vibrate });
+    sound.start();
+    sound.start();
+    vi.advanceTimersByTime(3000);
+    expect(vibrate).toHaveBeenCalledTimes(3);
+    sound.stop();
+  });
+
   it("a resume() that rejects: still blocked, no throw", async () => {
     FakeContext.resumeMode = "reject";
     const sound = createAlertSound(env());

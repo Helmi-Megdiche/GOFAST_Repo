@@ -18,10 +18,12 @@ import { Badge, Button, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { alertSound } from "@/lib/alert-sound";
-import { now } from "@/lib/clock";
 import { countdownFraction, formatCountdown, remainingSeconds } from "@/lib/countdown";
 import { missionPort, type DriverEvent, type Mission, type MissionRefusal } from "@/lib/data";
 import { newDriverEvent } from "@/lib/event";
+
+/** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in <ltr>. */
+const ltr = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
 
 /** What a refused answer means for the screen. */
 type Outcome = "expired" | "gone" | "offDuty";
@@ -76,17 +78,19 @@ function OfferDialog({
   offer: Mission;
   /** False once the port no longer lists the offer (expired, answered elsewhere, off duty). */
   stillOffered: boolean;
-  onClose: () => void;
+  /** `remember` is true when the driver answered, or read the expiry (or "gone") view: the offer is not shown again. */
+  onClose: (remember: boolean) => void;
 }) {
   const t = useTranslations("driverApp");
   const offers = useTranslations("offers");
   const locale = useLocale();
-  const { duty, refresh } = useMissions();
+  const { duty, refresh, serverNowMs, noteServerTime } = useMissions();
   const sound = alertSound();
   const { status: soundStatus } = useSyncExternalStore(sound.subscribe, sound.getSnapshot);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const bodyId = useId();
+  const offerId = useId();
 
   const [step, setStep] = useState<"offer" | "refuse">("offer");
   const [reason, setReason] = useState("");
@@ -94,16 +98,16 @@ function OfferDialog({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [nowMs, setNowMs] = useState(now);
+  const [nowMs, setNowMs] = useState(serverNowMs);
   // One event per action, made at the click and kept for a retry (R402). `inFlight` is read before the state has re-rendered.
   const events = useRef(new Map<string, DriverEvent>());
   const inFlight = useRef(false);
 
-  // The countdown runs to the server's expires_at.
+  // The countdown runs to the server's expires_at, read on the server's time (the phone clock can be wrong).
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(now()), 250);
+    const timer = window.setInterval(() => setNowMs(serverNowMs()), 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [serverNowMs]);
   const seconds = remainingSeconds(offer.expiresAt, nowMs);
   const expired = seconds === 0;
   const shown: Outcome | null = outcome ?? (expired ? "expired" : null);
@@ -134,17 +138,22 @@ function OfferDialog({
   useEffect(() => {
     if (!expired) return;
     void missionPort()
-      .expireDue(now())
+      .expireDue(serverNowMs())
       .catch(() => [])
       .then(() => refresh());
-  }, [expired, refresh]);
+  }, [expired, refresh, serverNowMs]);
 
-  // The port no longer lists this offer and it did not run out: off duty, or answered somewhere else. Close without accepting (RV-33).
+  // The port no longer lists this offer and it did not run out: off duty, or answered somewhere else. Close without accepting
+  // (RV-33). The offer is not remembered as closed: if the driver is on duty again before it expires, it is offered again.
   const offDuty = duty !== null && !duty.onDuty;
   useEffect(() => {
-    if (answerable && (offDuty || !stillOffered) && remainingSeconds(offer.expiresAt, now()) > 0)
-      onClose();
-  }, [answerable, offDuty, stillOffered, offer.expiresAt, onClose]);
+    if (
+      answerable &&
+      (offDuty || !stillOffered) &&
+      remainingSeconds(offer.expiresAt, serverNowMs()) > 0
+    )
+      onClose(false);
+  }, [answerable, offDuty, stillOffered, offer.expiresAt, onClose, serverNowMs]);
 
   const answer = useCallback(
     async (action: "accept" | "refuse") => {
@@ -168,9 +177,10 @@ function OfferDialog({
           action === "accept"
             ? await missionPort().accept(offer.id, event)
             : await missionPort().refuse(offer.id, cleaned ?? "", event);
+        noteServerTime(result.serverNow);
         if (result.ok) {
           void refresh();
-          onClose();
+          onClose(true);
           return;
         }
         const next = outcomeOf(result.reason);
@@ -188,7 +198,7 @@ function OfferDialog({
         setBusy(false);
       }
     },
-    [offer.id, onClose, reason, refresh],
+    [offer.id, onClose, reason, refresh, noteServerTime],
   );
 
   const title =
@@ -215,7 +225,7 @@ function OfferDialog({
       ref={ref}
       role="alertdialog"
       aria-labelledby={titleId}
-      aria-describedby={message === null ? undefined : bodyId}
+      aria-describedby={message === null ? offerId : bodyId}
       // An alert is answered, not dismissed: Escape does nothing here.
       onCancel={(event) => event.preventDefault()}
       data-inverse
@@ -242,7 +252,7 @@ function OfferDialog({
             <p id={bodyId} className="rounded-xl bg-surface p-4 text-ink">
               {message}
             </p>
-            <Button data-initial-focus size="lg" fullWidth onClick={onClose}>
+            <Button data-initial-focus size="lg" fullWidth onClick={() => onClose(true)}>
               {t("alert.ok")}
             </Button>
           </>
@@ -256,10 +266,13 @@ function OfferDialog({
                 }}
               />
             </div>
-            <section className="flex flex-col gap-5 rounded-2xl bg-surface p-4 text-ink">
+            <section
+              id={offerId}
+              className="flex flex-col gap-5 rounded-2xl bg-surface p-4 text-ink"
+            >
               <div className="flex items-center justify-between gap-2">
                 <Badge tone="orange">
-                  <Icon name="bolt" size="sm" />
+                  {offer.offer === "express" ? <Icon name="bolt" size="sm" /> : null}
                   {offers(`${offer.offer}.name`)}
                 </Badge>
                 <Ltr mono>{offer.trackingCode}</Ltr>
@@ -338,15 +351,17 @@ function OfferDialog({
               <Field
                 label={t("alert.reasonLabel")}
                 required
-                hint={t("alert.reasonCount", {
+                hint={t.rich("alert.reasonCount", {
                   count: Array.from(reason).length,
                   max: REFUSAL_REASON_MAX_LENGTH,
+                  ltr,
                 })}
                 error={
                   reasonInvalid
-                    ? t("alert.reasonError", {
+                    ? t.rich("alert.reasonError", {
                         min: REFUSAL_REASON_MIN_LENGTH,
                         max: REFUSAL_REASON_MAX_LENGTH,
+                        ltr,
                       })
                     : undefined
                 }
@@ -394,7 +409,7 @@ function OfferDialog({
 
 /**
  * AL05 (LIV-03): one alert at a time, the oldest offer first. It shows while the driver is on duty and the app is open; the offers
- * come from the provider's polling (every 5 s and on focus). Offers the driver closed (answered, or read the expiry) are not shown again.
+ * come from the provider's polling (every 5 s and on focus). An offer the driver answered, or whose expiry view was read, is not shown again; one closed because the driver went off duty is shown again if still offered.
  */
 export function OfferAlerts() {
   const { offers } = useMissions();
@@ -405,10 +420,15 @@ export function OfferAlerts() {
   const next = offers.find((offer) => !closed.has(offer.id)) ?? null;
   if (held === null && next !== null) setHeld(next);
 
-  const close = useCallback(() => {
-    setClosed((previous) => (held === null ? previous : new Set(previous).add(held.id)));
-    setHeld(null);
-  }, [held]);
+  const close = useCallback(
+    (remember: boolean) => {
+      setClosed((previous) =>
+        remember && held !== null ? new Set(previous).add(held.id) : previous,
+      );
+      setHeld(null);
+    },
+    [held],
+  );
 
   if (held === null) return null;
   return (

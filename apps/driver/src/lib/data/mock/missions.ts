@@ -1,13 +1,11 @@
 import {
-  MISSION_ACCEPT_DELAY_S,
   MISSION_NEXT,
   checkMissionMove,
   cleanRefusalReason,
-  randomTrackingCode,
   type MissionStatus,
 } from "@fastgo/domain";
 import { now } from "../../clock";
-import { FIXTURE_MISSIONS, OFFER_STOPS, type FixtureMission } from "../fixtures/missions";
+import { FIXTURE_MISSIONS, type FixtureMission } from "../fixtures/missions";
 import type {
   DriverAuthPort,
   DriverEvent,
@@ -20,7 +18,7 @@ import type {
 import { MISSIONS_KEY, MISSION_EVENTS_KEY, readTable, writeTable } from "./tables";
 import { readItem } from "../../storage";
 
-type Row = FixtureMission;
+export type Row = FixtureMission;
 type EventRow = {
   driverId: string;
   missionId: string;
@@ -60,7 +58,7 @@ const isEventRow = (value: unknown): value is EventRow =>
   typeof value.driverId === "string" &&
   isObject(value.answer);
 
-function toMission(row: Row): Mission {
+export function toMission(row: Row): Mission {
   const mission: Partial<Row> = { ...row };
   delete mission.driverId;
   return mission as Mission;
@@ -69,13 +67,19 @@ function toMission(row: Row): Mission {
 /** Past `expiresAt` (or an unreadable date): fail closed, the mission can no longer be answered. */
 const isPastExpiry = (row: Row, at: number): boolean => !(Date.parse(row.expiresAt) > at);
 
-const refused = (reason: MissionRefusal): MissionResult => ({ ok: false, reason });
+/** The mock server's clock is the app clock: no skew. */
+const serverNow = () => new Date(now()).toISOString();
+const refused = (reason: MissionRefusal): MissionResult => ({
+  ok: false,
+  reason,
+  serverNow: serverNow(),
+});
 
 /**
  * The missions table seeds itself with the fixtures when it was never stored (key absent). Storing `{}` makes an empty
  * table (the empty state), and removing the key brings the fixtures back: a limit of a client-only mock.
  */
-function loadMissions(): Map<string, Row> {
+export function loadMissions(): Map<string, Row> {
   if (readItem(MISSIONS_KEY) === null) {
     const seeded = new Map(FIXTURE_MISSIONS.map((m) => [m.id, m] as const));
     writeTable(MISSIONS_KEY, seeded);
@@ -87,18 +91,10 @@ function loadMissions(): Map<string, Row> {
 const byOldestOffer = (a: Row, b: Row) =>
   Date.parse(a.offeredAt) - Date.parse(b.offeredAt) || a.id.localeCompare(b.id);
 
-export type SendTestOfferResult =
-  { ok: true; mission: Mission } | { ok: false; reason: "notFound" | "offDuty" | "unavailable" };
-
-export type MockMissionPort = MissionPort & {
-  /** Dev only (the "send a new offer" button): offers a new mission to this driver. Nothing is offered while off duty. */
-  sendTestOffer(driverId: string): Promise<SendTestOfferResult>;
-};
-
 export function createMockMissionPort(
   auth: Pick<DriverAuthPort, "currentSession">,
   duty: Pick<DutyPort, "get">,
-): MockMissionPort {
+): MissionPort {
   // RV-19: only the signed-in driver reads or changes anything. The mission's owner is read from the stored row.
   const signedIn = () => auth.currentSession()?.driverId ?? null;
 
@@ -139,7 +135,7 @@ export function createMockMissionPort(
     // R402: an event id already received changes nothing and gets the first answer; another body with that id is refused.
     if (seen !== undefined)
       return seen.fingerprint === fingerprint
-        ? { ok: true, mission: seen.answer }
+        ? { ok: true, mission: seen.answer, serverNow: serverNow() }
         : refused("eventReused");
 
     const missions = loadMissions();
@@ -171,27 +167,29 @@ export function createMockMissionPort(
       answer: toMission(next),
     });
     if (!commit(nextMissions, missions, nextEvents)) return refused("unavailable");
-    return { ok: true, mission: toMission(next) };
+    return { ok: true, mission: toMission(next), serverNow: serverNow() };
   }
 
   return {
     async list(driverId) {
       if (signedIn() !== driverId) throw new Error("not signed in as this driver");
-      return [...loadMissions().values()]
+      const missions = [...loadMissions().values()]
         .filter((m) => m.driverId === driverId)
         .sort(byOldestOffer)
         .map(toMission);
+      return { missions, serverNow: serverNow() };
     },
 
     async offers(driverId) {
       if (signedIn() !== driverId) throw new Error("not signed in as this driver");
       // LIV-02: no offer is shown while off duty.
-      if (!(await duty.get(driverId)).onDuty) return [];
+      if (!(await duty.get(driverId)).onDuty) return { missions: [], serverNow: serverNow() };
       const at = now();
-      return [...loadMissions().values()]
+      const missions = [...loadMissions().values()]
         .filter((m) => m.driverId === driverId && m.status === "proposed" && !isPastExpiry(m, at))
         .sort(byOldestOffer)
         .map(toMission);
+      return { missions, serverNow: serverNow() };
     },
 
     accept: (missionId, event) => answer("accept", missionId, event, null),
@@ -226,31 +224,6 @@ export function createMockMissionPort(
       if (expired.length === 0) return [];
       if (!commit(nextMissions, missions, nextEvents)) throw new Error("storage refused the write");
       return expired;
-    },
-
-    async sendTestOffer(driverId) {
-      if (signedIn() !== driverId) return { ok: false, reason: "notFound" };
-      if (!(await duty.get(driverId)).onDuty) return { ok: false, reason: "offDuty" };
-      const at = now();
-      const row: Row = {
-        id: `mis-${crypto.randomUUID()}`,
-        driverId,
-        kind: "pickup",
-        status: "proposed",
-        trackingCode: randomTrackingCode(),
-        offer: "express",
-        pickup: OFFER_STOPS.pickup,
-        delivery: OFFER_STOPS.delivery,
-        parcels: { count: 1, size: "small", weightGrams: 2000 },
-        cashMillimes: 48_500,
-        proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
-        offeredAt: new Date(at).toISOString(),
-        expiresAt: new Date(at + MISSION_ACCEPT_DELAY_S * 1000).toISOString(),
-      };
-      const missions = loadMissions();
-      if (!writeTable(MISSIONS_KEY, new Map(missions).set(row.id, row)))
-        return { ok: false, reason: "unavailable" };
-      return { ok: true, mission: toMission(row) };
     },
   };
 }

@@ -5,16 +5,16 @@ import { LOCALES, SAMI, checkScreen, fill, goOnDuty, putMissions, signIn, text }
 /** Hrefs written out here on purpose: a test that built them with the app's own helper would agree with any bug in it. */
 const ROUTES = {
   "FG-7K4M-2QXP": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.8008,10.18",
-    waze: "https://waze.com/ul?ll=36.8008,10.18&navigate=yes",
+    google: "https://www.google.com/maps/dir/?api=1&destination=36.800800,10.180000",
+    waze: "https://waze.com/ul?ll=36.800800,10.180000&navigate=yes",
   },
   "FG-3H9D-8WLN": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.8065,10.1815",
-    waze: "https://waze.com/ul?ll=36.8065,10.1815&navigate=yes",
+    google: "https://www.google.com/maps/dir/?api=1&destination=36.806500,10.181500",
+    waze: "https://waze.com/ul?ll=36.806500,10.181500&navigate=yes",
   },
   "FG-5R2T-6BVC": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.832,10.24",
-    waze: "https://waze.com/ul?ll=36.832,10.24&navigate=yes",
+    google: "https://www.google.com/maps/dir/?api=1&destination=36.832000,10.240000",
+    waze: "https://waze.com/ul?ll=36.832000,10.240000&navigate=yes",
   },
 };
 
@@ -44,7 +44,7 @@ for (const locale of LOCALES) {
 
       const next = page.getByRole("region");
       await expect(next.getByRole("heading", { level: 2 })).toHaveText(
-        t.missions.nextTitle.replace("{count}", "2"),
+        fill(t.missions.nextTitle, { count: "2" }),
       );
       await expect(next.getByRole("listitem")).toHaveCount(2);
       await expect(next.getByRole("listitem").nth(0)).toContainText("Amel B.");

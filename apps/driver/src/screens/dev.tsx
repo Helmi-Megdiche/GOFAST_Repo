@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button } from "@fastgo/ui";
-import { driverAuthPort, mockMissionTools } from "@/lib/data";
+import { driverAuthPort, dutyPort } from "@/lib/data";
+import { createDevOfferTool } from "@/lib/data/mock/dev-offers";
 import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
 
@@ -26,7 +27,9 @@ export function DevScreen() {
   async function sendOffer() {
     const session = driverAuthPort().currentSession();
     if (session === null) return setOffer("noSession");
-    const result = await mockMissionTools().sendTestOffer(session.driverId);
+    const result = await createDevOfferTool(driverAuthPort(), dutyPort()).sendTestOffer(
+      session.driverId,
+    );
     setOffer(result.ok ? "sent" : result.reason === "offDuty" ? "offDuty" : "failed");
   }
 

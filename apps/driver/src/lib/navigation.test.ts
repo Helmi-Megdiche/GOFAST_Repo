@@ -6,17 +6,27 @@ const TUNIS = { latitude: 36.8008, longitude: 10.18 };
 describe("navigation links (LIV-04)", () => {
   it("Google Maps: exact URL, coordinates only", () => {
     expect(googleMapsUrl(TUNIS)).toBe(
-      "https://www.google.com/maps/dir/?api=1&destination=36.8008,10.18",
+      "https://www.google.com/maps/dir/?api=1&destination=36.800800,10.180000",
     );
   });
 
   it("Waze: exact URL, coordinates only", () => {
-    expect(wazeUrl(TUNIS)).toBe("https://waze.com/ul?ll=36.8008,10.18&navigate=yes");
+    expect(wazeUrl(TUNIS)).toBe("https://waze.com/ul?ll=36.800800,10.180000&navigate=yes");
   });
 
   it("keeps negative and zero coordinates", () => {
-    expect(googleMapsUrl({ latitude: -33.5, longitude: 0 })).toContain("destination=-33.5,0");
-    expect(wazeUrl({ latitude: 0, longitude: -70.25 })).toContain("ll=0,-70.25&");
+    expect(googleMapsUrl({ latitude: -33.5, longitude: 0 })).toContain(
+      "destination=-33.500000,0.000000",
+    );
+    expect(wazeUrl({ latitude: 0, longitude: -70.25 })).toContain("ll=0.000000,-70.250000&");
+  });
+
+  it("a tiny value is not written with an exponent (1e-7), and -0 is 0", () => {
+    expect(googleMapsUrl({ latitude: 1e-7, longitude: 10 })).toContain(
+      "destination=0.000000,10.000000",
+    );
+    expect(wazeUrl({ latitude: -1e-7, longitude: -0 })).toContain("ll=0.000000,0.000000&");
+    expect(googleMapsUrl({ latitude: -0, longitude: 10 })).toContain("destination=0.000000,");
   });
 
   it.each([

@@ -127,7 +127,7 @@ export function MissionsList({ missions }: { missions: readonly Mission[] }) {
       {next.length === 0 ? null : (
         <section aria-labelledby="next-missions" className="flex flex-col gap-3">
           <h2 id="next-missions" className="text-sm font-semibold text-muted">
-            {t("nextTitle", { count: next.length })}
+            {t.rich("nextTitle", { count: next.length, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
           </h2>
           <ul className="flex flex-col gap-3">
             {next.map((mission) => (

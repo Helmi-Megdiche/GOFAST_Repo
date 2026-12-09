@@ -47,9 +47,11 @@ export function phonePlaceholder(locale: Locale): string {
     .placeholders.phone;
 }
 
-/** Fills the {name} placeholders of a catalog message (simple messages only). */
+/** The text a message shows: its `{name}` filled in and its rich tags (`<ltr>`, `<amount>`) removed. */
 export function fill(message: string, params: Record<string, string>): string {
-  return message.replace(/\{(\w+)\}/g, (_match, key: string) => params[key] ?? `{${key}}`);
+  return message
+    .replace(/\{(\w+)\}/g, (_match, key: string) => params[key] ?? `{${key}}`)
+    .replace(/<\/?\w+>/g, "");
 }
 
 export const noOverflow = (page: Page) =>

@@ -9,11 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { useSession } from "@/components/require-session";
-import { now } from "@/lib/clock";
+import { createServerClock } from "@/lib/server-clock";
 import { dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
 
-/** How often the app asks the port again (mock: every 5 s), besides on focus and when another tab changes the storage. */
-export const POLL_MS = 5000;
+import { POLL_MS } from "@/lib/poll";
 
 type MissionsState = {
   /** null until the first read. */
@@ -27,6 +26,10 @@ type MissionsState = {
   setOnDuty(onDuty: boolean): Promise<void>;
   /** Reads the duty state and the missions again now. */
   refresh(): Promise<void>;
+  /** The server's time now (epoch ms): the phone clock plus the offset of the last answer. The countdown and the expiry read this. */
+  serverNowMs(): number;
+  /** Keeps the server time of an answer (`serverNow`) for `serverNowMs`. */
+  noteServerTime(serverNowIso: string): void;
 };
 
 const MissionsContext = createContext<MissionsState | null>(null);
@@ -51,6 +54,9 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   // A read that was asked earlier must not overwrite a newer one.
   const latest = useRef(0);
+  const [clock] = useState(() => createServerClock());
+  const serverNowMs = useCallback(() => clock.nowMs(), [clock]);
+  const noteServerTime = useCallback((iso: string) => clock.observe(iso), [clock]);
 
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
@@ -61,12 +67,17 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       if (state.onDuty) {
         // Mock only: the real server expires an offer by itself. Not being able to say so must not hide the missions.
         await missionPort()
-          .expireDue(now())
+          .expireDue(clock.nowMs())
           .catch(() => []);
-        [list, offered] = await Promise.all([
+        const [all, open] = await Promise.all([
           missionPort().list(driverId),
           missionPort().offers(driverId),
         ]);
+        // Both answers carry the server time; the later one is the closest to now.
+        clock.observe(all.serverNow);
+        clock.observe(open.serverNow);
+        list = all.missions;
+        offered = open.missions;
       }
       if (mine !== latest.current) return;
       setDuty(state);
@@ -76,7 +87,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     } catch {
       if (mine === latest.current) setFailed(true);
     }
-  }, [driverId]);
+  }, [driverId, clock]);
 
   useEffect(() => {
     const again = () => void refresh();
@@ -121,8 +132,18 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ duty, missions, offers, failed, busy, setOnDuty, refresh }),
-    [duty, missions, offers, failed, busy, setOnDuty, refresh],
+    () => ({
+      duty,
+      missions,
+      offers,
+      failed,
+      busy,
+      setOnDuty,
+      refresh,
+      serverNowMs,
+      noteServerTime,
+    }),
+    [duty, missions, offers, failed, busy, setOnDuty, refresh, serverNowMs, noteServerTime],
   );
   return <MissionsContext value={value}>{children}</MissionsContext>;
 }

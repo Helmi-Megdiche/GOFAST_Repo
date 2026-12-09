@@ -90,16 +90,24 @@ export type MissionRefusal =
   /** Storage refused the write: nothing changed. */
   | "unavailable";
 
-export type MissionResult = { ok: true; mission: Mission } | { ok: false; reason: MissionRefusal };
+/**
+ * Every answer carries the server's time (`serverNow`, ISO UTC). The phone's clock can be wrong: the countdown and the expiry
+ * are read against `expires_at` on the server's time, so the app keeps the offset of the last answer (`lib/server-clock.ts`).
+ */
+export type MissionResult =
+  | { ok: true; mission: Mission; serverNow: string }
+  | { ok: false; reason: MissionRefusal; serverNow: string };
+
+export type MissionRead = { missions: Mission[]; serverNow: string };
 
 /** LIV-03 and LIV-04. Both writes refuse a driver who is not the signed-in one. */
 export interface MissionPort {
   /** Every mission of the driver, whatever its state, oldest offer first. The screens group them. */
-  list(driverId: string): Promise<Mission[]>;
+  list(driverId: string): Promise<MissionRead>;
   /** Missions in the `proposed` state for this driver whose `expiresAt` has not passed, oldest first. Empty while off duty. */
-  offers(driverId: string): Promise<Mission[]>;
+  offers(driverId: string): Promise<MissionRead>;
   accept(missionId: string, event: DriverEvent): Promise<MissionResult>;
   refuse(missionId: string, reason: string, event: DriverEvent): Promise<MissionResult>;
-  /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is at or before `now` to `expired`. Returns their ids. */
+  /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is at or before `now` (server time) to `expired`. Returns their ids. */
   expireDue(now: number): Promise<string[]>;
 }

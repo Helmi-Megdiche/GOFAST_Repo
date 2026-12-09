@@ -46,7 +46,7 @@ From the repo root: `pnpm --filter @fastgo/driver <script>`.
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `dev`               | Vite dev server on http://127.0.0.1:3010 (the dev-only enrolment screen is on)                                                 |
 | `build`             | `vite build` into `dist/` (Turborepo caches `dist/**`). `dist/` is the production and Capacitor folder only                    |
-| `check:dist`        | fails if `dist/` holds the dev enrolment screen (run after `build`; CI does)                                                   |
+| `check:dist`        | fails if `dist/` holds the dev enrolment screen or the dev offer tool (run after `build`; CI does)                                                   |
 | `preview <port>`    | serves `dist/` on that port, for example `pnpm --filter @fastgo/driver preview 3110`                                           |
 | `lint`              | ESLint, shared React base of `@fastgo/config` (logical CSS only, no hex colors, hooks and a11y rules)                          |
 | `typecheck`, `test` | `tsc --noEmit`, vitest                                                                                                         |
@@ -161,7 +161,14 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
   refuse step, expiry or close. It never throws without `AudioContext` or `vibrate`. A browser that blocks audio until a tap: the alert shows a
   line "Le son est désactivé" and the button "Activer le son" (AL03 and AL04) unlocks audio for the session.
 - Dev screen: the button "Envoyer une nouvelle offre" creates a `proposed` mission for the signed-in driver with `expires_at = now + accept delay`;
-  while off duty it creates nothing and says so. It is inside the gated dev screen, so `check:dist` covers it. The e2e sends it from a second tab.
+  while off duty it creates nothing and says so. The tool is `lib/data/mock/dev-offers.ts` (`createDevOfferTool`), built from the gated dev screen only and
+  not from the production mock port; it carries its own marker (`fg-driver-dev-offer-tool`), and `check:dist` fails if the bundle holds that marker or the
+  dev screen's. The e2e sends it from a second tab.
+- Server time (S2): every port answer carries `serverNow` (ISO). `lib/server-clock.ts` keeps the offset (server minus phone) of the last answer; the
+  countdown, the expiry view and the provider's `expireDue` use `now() + offset`, so a phone clock that is 40 s off does not change when an offer ends.
+- An offer closed because the driver went off duty (or the port stopped listing it) is not remembered: if the driver is on duty again before it expires,
+  it is offered again. Only an answered offer, or one whose expiry view was read, is not shown again.
+- The mock keys its events by `eventId` alone. The real server scopes event ids per driver, so the API adapter must not assume an id is unique across drivers.
 - E2E port: 3110 in CI; a local run can set `DRIVER_E2E_PORT` (for example 3112).
 
 ## Open questions added by D1 (for GOFAST)
@@ -172,6 +179,8 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 10. What is "En cours" when two missions are accepted: D1 shows an `arrived` mission first, then the oldest offer. Is there a route order set by dispatch?
 11. Offer sound and vibration: no spec; D1 uses a short repeating tone.
 12. The proof level shown on the alert is the order's `proof_level` of the cahier (three levels), not the three words "code, signature, photo" of the plan.
+13. Does the API give its own time? The countdown reads the server clock through `serverNow` on every answer (the mock's is the app clock). The real
+    API needs a `Date` header or a field for it, or the countdown falls back to the phone clock (a wrong phone clock then moves the end of an offer).
 
 ## What comes next
 

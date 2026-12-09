@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { POLL_MS } from "../src/lib/poll";
 import {
   LOCALES,
   beeps,
@@ -8,6 +9,7 @@ import {
   goOnDuty,
   missionRows,
   offerName,
+  putMissions,
   samiRows,
   sendOffer,
   signIn,
@@ -17,6 +19,13 @@ import {
 
 const START = new Date("2026-12-09T10:00:00Z");
 const REASON = "Trop loin pour moi";
+
+/**
+ * Negative waits ("nothing happens") run on the fake clock of the context: `runFor` fires the app's polling and sound timers
+ * deterministically, instead of sleeping and hoping a poll came. The context clock also moves the tab that sends the offers.
+ */
+const useClock = (page: Page) => page.context().clock.install({ time: START });
+const afterAPoll = (page: Page) => page.clock.runFor(POLL_MS + 100);
 
 for (const locale of LOCALES) {
   const t = text(locale.code);
@@ -57,6 +66,7 @@ for (const locale of LOCALES) {
     test("Accepter: one event even with a double click, the mission goes to the list, the alert closes", async ({
       page,
     }) => {
+      await useClock(page);
       await signIn(page, locale.code);
       await goOnDuty(page, locale.code);
       await sendOffer(page, locale.code);
@@ -74,7 +84,7 @@ for (const locale of LOCALES) {
       expect(await samiRows(page, "accepted")).toHaveLength(4);
       // the alert does not come back
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await page.waitForTimeout(300);
+      await afterAPoll(page);
       await expect(alert).toHaveCount(0);
     });
 
@@ -211,12 +221,13 @@ for (const locale of LOCALES) {
     });
 
     test("off duty: no alert and the dev button refuses to create an offer", async ({ page }) => {
+      await useClock(page);
       await signIn(page, locale.code);
       const before = (await missionRows(page)).length;
       const message = await sendOffer(page, locale.code);
       expect(message).toBe(t.dev.offerOffDuty);
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await page.waitForTimeout(300);
+      await afterAPoll(page);
       await expect(dialog(page)).toHaveCount(0);
       expect((await missionRows(page)).length).toBe(before);
     });
@@ -251,37 +262,85 @@ for (const locale of LOCALES) {
       expect(await eventRows(page)).toHaveLength(0);
     });
 
-    test("two offers at once: one alert at a time, the oldest first", async ({ page }) => {
+    test("two offers at once: one alert at a time, the oldest first (by offered_at, not by id)", async ({
+      page,
+    }) => {
+      await useClock(page);
       await signIn(page, locale.code);
       await goOnDuty(page, locale.code);
-      await sendOffer(page, locale.code);
-      await page.waitForTimeout(20);
-      await sendOffer(page, locale.code);
-      const alert = dialog(page);
-      await expect(alert).toBeVisible();
-      await expect(alert).toHaveCount(1);
-
-      const proposed = (await missionRows(page)).filter((m) => m.status === "proposed");
-      expect(proposed).toHaveLength(2);
-      const oldest = proposed.find(
-        (m) =>
-          (m as unknown as { offeredAt: string }).offeredAt ===
-          proposed.map((p) => (p as unknown as { offeredAt: string }).offeredAt).sort()[0],
+      // Written through the test helper with explicit times. Ids sort the other way round: the offer order is offered_at.
+      const [first] = await missionRows(page);
+      const at = await page.evaluate(() => Date.now());
+      const offered = (id: string, trackingCode: string, ago: number) => [
+        id,
+        {
+          ...first,
+          id,
+          trackingCode,
+          status: "proposed",
+          offeredAt: new Date(at - ago).toISOString(),
+          expiresAt: new Date(at - ago + 120_000).toISOString(),
+        },
+      ];
+      await putMissions(
+        page,
+        Object.fromEntries([
+          offered("a-newer", "FG-NEW1-BBBB", 10_000),
+          offered("z-older", "FG-OLD1-AAAA", 20_000),
+        ]),
       );
-      const code = (await alert.locator("bdi").filter({ hasText: /^FG-/ }).innerText()).trim();
-      expect(code).toBe(oldest?.trackingCode);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      const alert = dialog(page);
+      const code = alert.locator("bdi").filter({ hasText: /^FG-/ });
+      await expect(alert).toHaveCount(1);
+      await expect(code).toHaveText("FG-OLD1-AAAA");
 
       await alert.getByRole("button", { name: t.alert.accept }).click();
       // the second offer opens its own alert
-      await expect(alert.locator("bdi").filter({ hasText: /^FG-/ })).not.toHaveText(code);
+      await expect(code).toHaveText("FG-NEW1-BBBB");
       await expect(alert).toHaveCount(1);
       await alert.getByRole("button", { name: t.alert.accept }).click();
       await expect(alert).toHaveCount(0);
+    });
+
+    test("an alert closed by going off duty comes back when the driver is on duty again before it expires (S1)", async ({
+      page,
+    }) => {
+      await useClock(page);
+      await signIn(page, locale.code);
+      await goOnDuty(page, locale.code);
+      await sendOffer(page, locale.code);
+      const alert = dialog(page);
+      await expect(alert).toBeVisible();
+      const code = (await alert.locator("bdi").filter({ hasText: /^FG-/ }).innerText()).trim();
+
+      const setDuty = async (onDuty: boolean) => {
+        // Another tab (or the server) changes the duty: the storage event brings it to this tab.
+        const other = await page.context().newPage();
+        await other.goto(`/${locale.code}/dev`);
+        await other.evaluate((on) => {
+          const table = JSON.parse(localStorage.getItem("fg.driver.mock.duty") ?? "{}") as Record<
+            string,
+            unknown
+          >;
+          for (const id of Object.keys(table)) table[id] = { onDuty: on, since: null };
+          localStorage.setItem("fg.driver.mock.duty", JSON.stringify(table));
+        }, onDuty);
+        await other.close();
+      };
+      await setDuty(false);
+      await expect(alert).toHaveCount(0);
+      await setDuty(true);
+      await expect(alert).toBeVisible();
+      await expect(alert.locator("bdi").filter({ hasText: /^FG-/ })).toHaveText(code);
+      // nothing was answered on the way
+      expect(await eventRows(page)).toHaveLength(0);
     });
   });
 
   test.describe(`LIV-03 alert sound (${locale.code})`, () => {
     test("a tone repeats while the alert is open and stops on accept", async ({ page }) => {
+      await useClock(page);
       await stubAudio(page, "running");
       await signIn(page, locale.code);
       await goOnDuty(page, locale.code);
@@ -296,13 +355,14 @@ for (const locale of LOCALES) {
       await dialog(page).getByRole("button", { name: t.alert.accept }).click();
       await expect(dialog(page)).toHaveCount(0);
       const atClose = await beeps(page);
-      await page.waitForTimeout(1800);
+      await afterAPoll(page);
       expect(await beeps(page)).toBe(atClose);
     });
 
     test("the tone stops when the reason step opens, and starts again on Retour", async ({
       page,
     }) => {
+      await useClock(page);
       await stubAudio(page, "running");
       await signIn(page, locale.code);
       await goOnDuty(page, locale.code);
@@ -310,7 +370,7 @@ for (const locale of LOCALES) {
       await expect.poll(() => beeps(page)).toBeGreaterThanOrEqual(1);
       await dialog(page).getByRole("button", { name: t.alert.refuse }).click();
       const atRefuse = await beeps(page);
-      await page.waitForTimeout(1800);
+      await afterAPoll(page);
       expect(await beeps(page)).toBe(atRefuse);
       await dialog(page).getByRole("button", { name: t.alert.back }).click();
       await expect.poll(() => beeps(page)).toBeGreaterThan(atRefuse);

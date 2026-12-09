@@ -590,8 +590,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.parcelsValue` | {type, select, document {{count, plural, zero {# مستندات} one {مستند واحد} two {مستندان} few {# مستندات} many {# مستندًا} other {# مستند}}} small {{count, plural, zero {# طرود صغيرة} one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, zero {# طرود متوسطة} one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, zero {# طرود كبيرة} one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, zero {# طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، {weight} كغ | {type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, {weight} kg | [ ] |
 | `driverApp.alert.pickup` | الاستلام | Collecte | [ ] |
 | `driverApp.alert.proof` | الإثبات | Preuve | [ ] |
-| `driverApp.alert.reasonCount` | {count} / {max} | {count} / {max} | [ ] |
-| `driverApp.alert.reasonError` | اكتب سببًا من {min} إلى {max} حرفًا. | Indiquez un motif de {min} à {max} caractères. | [ ] |
+| `driverApp.alert.reasonCount` | <ltr>{count} / {max}</ltr> | <ltr>{count} / {max}</ltr> | [ ] |
+| `driverApp.alert.reasonError` | اكتب سببًا من <ltr>{min}</ltr> إلى <ltr>{max}</ltr> حرفًا. | Indiquez un motif de <ltr>{min}</ltr> à <ltr>{max}</ltr> caractères. | [ ] |
 | `driverApp.alert.reasonLabel` | سبب الرفض | Motif du refus | [ ] |
 | `driverApp.alert.refuse` | رفض | Refuser | [ ] |
 | `driverApp.alert.refuseTitle` | رفض المهمة | Refuser la mission | [ ] |
@@ -635,7 +635,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.itemDelivery` | تسليم، {street} | Livraison, {street} | [ ] |
 | `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
 | `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
-| `driverApp.missions.nextTitle` | التالي ({count}) | Ensuite ({count}) | [ ] |
+| `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
 | `driverApp.missions.route` | المسار | Itinéraire | [ ] |
 | `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |

@@ -44,6 +44,7 @@ export function createAlertSound(env: AlertSoundEnv) {
   let broken = env.AudioContextCtor === undefined;
   let wanted = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let vibrationTimer: ReturnType<typeof setInterval> | null = null;
   let snapshot: SoundSnapshot = { status: broken ? "unsupported" : "idle", unlocked: false };
   const listeners = new Set<() => void>();
 
@@ -71,7 +72,6 @@ export function createAlertSound(env: AlertSoundEnv) {
   }
 
   function beep() {
-    vibrate(VIBRATION_MS);
     if (context === null) return;
     try {
       const oscillator = context.createOscillator();
@@ -92,6 +92,19 @@ export function createAlertSound(env: AlertSoundEnv) {
     if (timer !== null) return;
     beep();
     timer = setInterval(beep, REPEAT_MS);
+  }
+
+  /** The vibration does not depend on the audio state: blocked or missing audio still vibrates. */
+  function beginVibration() {
+    if (vibrationTimer !== null) return;
+    vibrate(VIBRATION_MS);
+    vibrationTimer = setInterval(() => vibrate(VIBRATION_MS), REPEAT_MS);
+  }
+
+  function endVibration() {
+    if (vibrationTimer !== null) clearInterval(vibrationTimer);
+    vibrationTimer = null;
+    vibrate(0);
   }
 
   function end() {
@@ -121,10 +134,10 @@ export function createAlertSound(env: AlertSoundEnv) {
     /** An alert opened: play until `stop`. Blocked audio is not an error: the status says so. */
     start() {
       wanted = true;
+      beginVibration();
       const audio = ensureContext();
       if (audio === null) {
         // No audio: the vibration alone.
-        vibrate(VIBRATION_MS);
         sync();
         return;
       }
@@ -141,7 +154,7 @@ export function createAlertSound(env: AlertSoundEnv) {
     /** The alert closed (accepted, refused, expired, closed): silence and no vibration. */
     stop() {
       wanted = false;
-      vibrate(0);
+      endVibration();
       sync();
     },
 
