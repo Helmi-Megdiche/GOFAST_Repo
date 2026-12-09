@@ -196,6 +196,11 @@ begin
   if not found then raise exception 'declaration not found' using errcode = 'no_data_found'; end if;
   perform core.lock_parcel(v_d.parcel_id, 'lostValidate');
   perform 1 from core.loss_declarations d where d.id = p_declaration for no key update;
+  -- The order outcome is the domain's (nextOrderOutcome), but the app login chooses what it sends: only what a loss can produce passes. The order's own
+  -- state (no change), or an outcome that a parcel turning `lost` can give; never `delivered` (a lost parcel is not handed over) or a state of the front of the line.
+  if p_order_to is distinct from p_order_from and p_order_to not in ('picked_up', 'in_transit', 'partially_delivered', 'returned', 'lost') then
+    raise exception 'order outcome not producible by a loss: %', p_order_to using errcode = 'invalid_parameter_value';
+  end if;
   v_at := core.history_time(v_d.order_id, p_at);
   perform set_config('app.at', v_at::text, true);
   update core.loss_declarations set validated_by = v_actor, validated_at = v_at where id = p_declaration and validated_by is null;
@@ -256,6 +261,10 @@ begin
   -- R3, B5: a return carries a reason (free text, code NULL); retry and found need none.
   if p_to = 'returning' and coalesce(p_reason_note, '') = '' then
     raise exception 'reason required for a return' using errcode = 'invalid_parameter_value';
+  end if;
+  -- A retry, a found and a return leave the parcel on the way (`at_depot`, `returning`), so the order never finishes by them: its own state, or `in_transit`.
+  if p_order_to is distinct from p_order_from and p_order_to is distinct from 'in_transit' then
+    raise exception 'order outcome not producible by this move: %', p_order_to using errcode = 'invalid_parameter_value';
   end if;
   select p.status, p.attempts into v_status, v_attempts from core.parcels p where p.id = p_parcel;
   select o.status into v_order_status from core.orders o where o.id = v_order;

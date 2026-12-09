@@ -592,22 +592,22 @@ describe("GH-26 R2 R501 (DR10): staff retry goes to at_depot only; found brings 
     }
   });
 
-  it("a move that changes the order outcome writes the order event with the staff id", async () => {
+  it("a move that changes the order outcome writes the order event with the staff id (a `picked_up` order whose parcel leaves the road goes `in_transit`: the only change these moves produce)", async () => {
     const { order, parcels } = await failedOnce();
-    await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+    await q("update core.orders set status = 'picked_up' where id = $1", [order]);
     await move(
       as("operations"),
       parcels[0]!,
       "delivery_failed",
       "at_depot",
-      "in_transit",
       "picked_up",
+      "in_transit",
     );
-    expect(await statusOf("orders", order)).toBe("picked_up");
+    expect(await statusOf("orders", order)).toBe("in_transit");
     expect(
       (
         await one(
-          "select count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'order' and to_status = 'picked_up' and actor_id = $2",
+          "select count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'order' and to_status = 'in_transit' and actor_id = $2",
           [order, staffIds.operations],
         )
       ).n,
@@ -1216,5 +1216,73 @@ describe("GH-26 B2 R7 DR10: reschedule a failed pickup (database)", () => {
     expect((await rowOf(order)).status).toBe("confirmed");
     // an order that is not `pickup_failed` any more is a state conflict
     await expectDbError(resched(as("operations"), order, iso(24), iso(26)), /state conflict/);
+  });
+});
+
+describe("GH-26 lead review: the definers accept only the order outcomes their move can produce", () => {
+  const mv = (
+    parcel: string,
+    from: string,
+    to: string,
+    orderFrom: string,
+    orderTo: string,
+    reason: string | null = null,
+  ) =>
+    open().withActor(as("operations"), (tx) =>
+      tx.execute(
+        sql`select core.move_parcel(${parcel}::uuid, ${from}, ${to}, ${orderFrom}, ${orderTo}, ${reason}, ${AT}::timestamptz)`,
+      ),
+    );
+
+  it("move_parcel: p_order_to is the order's own state or `in_transit` (a retry, a found and a return never finish an order); `delivered`, `returned`, `lost`, `canceled`... are refused, zero rows changed", async () => {
+    for (const bad of [
+      "delivered",
+      "partially_delivered",
+      "returned",
+      "lost",
+      "canceled",
+      "confirmed",
+      "assigned",
+      "weird",
+    ]) {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);
+      const before = await counts(order);
+      await expectDbError(
+        mv(parcels[0]!, "delivery_failed", "at_depot", "in_transit", bad),
+        /order outcome/,
+      );
+      await expectDbError(
+        mv(parcels[0]!, "delivery_failed", "returning", "in_transit", bad, "x"),
+        /order outcome/,
+      );
+      expect(await counts(order)).toEqual(before);
+      expect(await statusOf("parcels", parcels[0]!)).toBe("delivery_failed");
+      expect(await statusOf("orders", order)).toBe("in_transit");
+    }
+    // what a move can produce still passes: `in_transit` from a `picked_up` order
+    const { order, parcels } = await onTheRoad();
+    await q("update core.orders set status = 'picked_up' where id = $1", [order]);
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);
+    await mv(parcels[0]!, "delivery_failed", "at_depot", "picked_up", "in_transit");
+    expect(await statusOf("orders", order)).toBe("in_transit");
+  });
+
+  it("validate_loss: p_order_to is the order's own state or an outcome a lost parcel can give; `delivered`, `canceled`, `confirmed`... are refused, zero rows changed, the declaration stays open", async () => {
+    for (const bad of ["delivered", "canceled", "confirmed", "assigned", "received", "weird"]) {
+      const { order, parcels } = await onTheRoad();
+      const id = await declare(as("agent"), parcels[0]!, "in_transit", "colis écrasé");
+      const before = await counts(order);
+      await expectDbError(
+        validate(asSecondOps(), id, "in_transit", "in_transit", bad),
+        /order outcome/,
+      );
+      expect(await counts(order)).toEqual(before);
+      expect(await statusOf("parcels", parcels[0]!)).toBe("in_transit");
+      expect(
+        (await one("select validated_by from core.loss_declarations where id = $1", [id]))
+          .validated_by,
+      ).toBeNull();
+    }
   });
 });
