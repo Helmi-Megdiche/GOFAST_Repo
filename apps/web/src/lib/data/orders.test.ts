@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClock } from "../order/clock";
 import { CODE_VERIFIED_WINDOW_MS, isValidTrackingCode } from "@fastgo/domain";
 import { exampleMakeQuote, exampleAvailableSlots } from "@/lib/order/example-data";
@@ -103,6 +103,108 @@ describe("createOrder: idempotency (R202)", () => {
 
   it("no order exists for a key that was never used", async () => {
     expect(await findOrderByKey("never")).toBeNull();
+  });
+});
+
+/**
+ * The browser's lock manager: one per browser, the same answer for every tab at once. Like a
+ * browser, it grants a lock one task later, so a lock asked for is not yet held when the call
+ * returns.
+ */
+function fakeLockManager() {
+  const held = new Map<string, number>();
+  const queues = new Map<string, Promise<unknown>>();
+  const later = () => new Promise((granted) => setTimeout(granted, 0));
+  type Work = (lock: { name: string } | null) => unknown;
+  function request(
+    name: string,
+    first: Work | { ifAvailable?: boolean },
+    second?: Work,
+  ): Promise<unknown> {
+    const options = typeof first === "function" ? {} : first;
+    const work = typeof first === "function" ? first : second;
+    if (!work) throw new Error("no callback");
+    if (options.ifAvailable && held.has(name)) return later().then(() => work(null));
+    const run = (queues.get(name) ?? Promise.resolve()).then(later).then(async () => {
+      held.set(name, (held.get(name) ?? 0) + 1);
+      try {
+        return await work({ name });
+      } finally {
+        const left = (held.get(name) ?? 1) - 1;
+        if (left) held.set(name, left);
+        else held.delete(name);
+      }
+    });
+    queues.set(
+      name,
+      run.catch(() => undefined),
+    );
+    return run;
+  }
+  return {
+    request,
+    query: async () => ({ held: [...held.keys()].map((name) => ({ name })) }),
+    heldNames: () => [...held.keys()],
+  };
+}
+
+// GH-171: a second tab can still read an older localStorage than the tab that just created the
+// order. The lock manager is what every tab sees at once, so the second tab finds the order there.
+describe("createOrder: two tabs, one of them reading an older localStorage (GH-171)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Creates an order in "tab A", then makes the storage look like "tab B" saw nothing yet. */
+  async function stale(map: Map<string, string>, failResponse = false) {
+    const locks = fakeLockManager();
+    vi.stubGlobal("window", { navigator: { locks } });
+    await verifyPhone();
+    const before = new Map(map);
+    const req = request();
+    let code: string | null;
+    if (failResponse) {
+      writeJson(FAIL_NEXT_ORDER_RESPONSE_KEY, true);
+      await expect(createOrder(req, "k-tabs")).rejects.toBeInstanceOf(NetworkError);
+      code = await findOrderByKey("k-tabs");
+    } else {
+      const first = await createOrder(req, "k-tabs");
+      code = first.status === "created" ? first.code : null;
+    }
+    if (!code) throw new Error("first order not created");
+    // The order lock is released only once the marker is held: no later task is needed.
+    expect(locks.heldNames()).toContain(
+      `fg.mock.orderKey|k-tabs|${readTable<{ fingerprint: string }>("fg.mock.idempotency")["k-tabs"]!.fingerprint}|${code}`,
+    );
+    map.clear();
+    for (const [key, value] of before) map.set(key, value);
+    return { map, req, code };
+  }
+
+  it("the second tab gets the same order and writes nothing over the first", async () => {
+    const { map, req, code } = await stale(useMemoryStorage());
+    const set = vi.spyOn(map, "set");
+    const remove = vi.spyOn(map, "delete");
+    expect(await createOrder(req, "k-tabs")).toEqual({ status: "created", code, replay: true });
+    expect(await findOrderByKey("k-tabs")).toBe(code);
+    expect(set).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("after a lost answer in the first tab, the second tab still finds that order", async () => {
+    const { map, req, code } = await stale(useMemoryStorage(), true);
+    const set = vi.spyOn(map, "set");
+    expect(await findOrderByKey("k-tabs")).toBe(code);
+    expect(await createOrder(req, "k-tabs")).toEqual({ status: "created", code, replay: true });
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("another payload with that key is still a conflict, not a second order", async () => {
+    const { req } = await stale(useMemoryStorage());
+    const other = structuredClone(req);
+    other.parcel.content = "Livres";
+    expect(await createOrder(other, "k-tabs")).toEqual({
+      status: "refused",
+      error: "idempotencyConflict",
+    });
   });
 });
 

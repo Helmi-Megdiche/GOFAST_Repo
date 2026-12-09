@@ -115,9 +115,18 @@ async function payAndAccept(page: Page) {
   await page.getByRole("checkbox", { name: /CGV/ }).check();
 }
 
+/** RV-10, GH-171: a click before React is attached submits the plain form and stays on the page. */
+async function openSignIn(page: Page) {
+  await page.goto("/fr/connexion");
+  await page.waitForFunction(() => {
+    const form = document.querySelector("main form");
+    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
+  });
+}
+
 async function signedInReview(page: Page) {
   await page.clock.install({ time: MORNING });
-  await page.goto("/fr/connexion");
+  await openSignIn(page);
   await page.getByRole("textbox", { name: "Téléphone ou e-mail" }).fill(KNOWN_PHONE);
   await page.locator('input[name="password"]').fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -137,7 +146,7 @@ const MERCHANT_PHONE = "+216 71 000 001"; // fixture merchant, contract validate
 
 async function merchantReview(page: Page) {
   await page.clock.install({ time: MORNING });
-  await page.goto("/fr/connexion");
+  await openSignIn(page);
   await page.getByRole("textbox", { name: "Téléphone ou e-mail" }).fill(MERCHANT_PHONE);
   await page.locator('input[name="password"]').fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -197,7 +206,18 @@ test.describe("abuse", () => {
     expect(new URL(other.url()).searchParams.get("n")).toBe(
       new URL(page.url()).searchParams.get("n"),
     );
-    expect(await orders(page)).toBe(1);
+    // GH-171: exactly one order is stored, the one both tabs show (polled: another tab's
+    // localStorage write can arrive a little later), and each tab shows it, not "not found".
+    const code = new URL(page.url()).searchParams.get("n") ?? "";
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(JSON.parse(localStorage.getItem("fg.mock.orders") ?? "{}")),
+        ),
+      )
+      .toEqual([code]);
+    await expect(page.getByText(code)).toBeVisible();
+    await expect(other.getByText(code)).toBeVisible();
     expect(await draft(page)).toBeNull();
   });
 
