@@ -624,6 +624,24 @@ describe("GH-22 R503: a bad slot is a 422 before the proof is spent, never a 500
       (b) => ({ sender: { ...b.sender, slot: window(-3, -1) } }),
       "sender.slot",
     ],
+    // GH-26 R7 (answer A, comment on #26, 8 Dec 19:43Z): the pickup starts where the delivery slot ends (built from one clock read)
+    [
+      "a pickup that starts where the delivery slot ends",
+      (b) => {
+        const delivery = window(48, 50);
+        return {
+          service: { code: "scheduled", slot: delivery },
+          sender: {
+            ...b.sender,
+            slot: {
+              start_at: delivery.end_at,
+              end_at: new Date(Date.parse(delivery.end_at) + 3_600_000).toISOString(),
+            },
+          },
+        };
+      },
+      "sender.slot",
+    ],
   ];
   for (const [index, [name, over, field]] of cases.entries()) {
     it(`${name}: 422 slotInvalid on ${field}, nothing written, and the same proof still works`, async () => {

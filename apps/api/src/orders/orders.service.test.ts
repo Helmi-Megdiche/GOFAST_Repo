@@ -450,6 +450,15 @@ describe("GH-22 R503 R504: the slots are checked before the proof is spent and b
       { sender: { ...body().sender, slot: win(-3, -1) } },
       "sender.slot",
     ],
+    // GH-26 R7 (answer A, comment on #26, 8 Dec 19:43Z): the pickup starts before the delivery slot ends
+    [
+      "a pickup that starts where the delivery slot ends",
+      {
+        service: { code: "scheduled", slot: win(48, 50) },
+        sender: { ...body().sender, slot: win(50, 52) },
+      },
+      "sender.slot",
+    ],
   ];
   for (const [name, over, field] of cases) {
     it(`${name}: 422 slotInvalid on ${field}, no proof spent, nothing written`, async () => {
@@ -474,6 +483,25 @@ describe("GH-22 R503 R504: the slots are checked before the proof is spent and b
     await t.service.create(actor, body({ service: { code: "scheduled", slot: win(48, 50) } }), {
       scope: null,
     });
+    expect(t.inserted).toHaveLength(1);
+  });
+  it("R7: a pickup that starts one minute before the delivery slot ends goes through", async () => {
+    const t = build({
+      q: quote({ service: "scheduled" }),
+      account: { status: "active", phone: "+21620000001", phoneVerified: true },
+    });
+    const start = new Date(win(50, 51).start_at).getTime() - 60_000;
+    await t.service.create(
+      actor,
+      body({
+        service: { code: "scheduled", slot: win(48, 50) },
+        sender: {
+          ...body().sender,
+          slot: { start_at: new Date(start).toISOString(), end_at: win(51, 51).end_at },
+        },
+      }),
+      { scope: null },
+    );
     expect(t.inserted).toHaveLength(1);
   });
 });
