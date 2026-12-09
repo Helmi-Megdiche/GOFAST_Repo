@@ -25,6 +25,40 @@ Only values identical in every environment may be `NEXT_PUBLIC_*`: they are inli
 The web server reads the public catalog (home and services prices) straight from the api container, not through Caddy: `compose.yaml` sets `API_ORIGIN=http://api:4000` on `web`. Staging needs the same and inherits it from the base file.
 The five app containers run read-only (`/tmp` is a tmpfs), without capabilities and with `no-new-privileges`; the code is owned by root.
 
+## Web against the real API (laptop)
+
+The web image uses mock data unless it is built with the API domains. Copy `.env.example` to `.env.local` (git-ignored) and add:
+
+```
+API_DOMAINS=auth,orders,pricing,account
+SITE_URL=https://localhost:18443
+ALLOWED_ORIGINS=https://localhost:18443
+```
+
+`ALLOWED_ORIGINS` must be the address you open: without it the API refuses every write that carries the session cookie.
+
+```
+docker compose --env-file .env.local up -d --build --wait
+./check.sh                                       # reads .env.example itself; it does not rebuild web
+```
+
+Then open `https://localhost:18443/fr`.
+
+### Reading the SMS code
+
+**Laptop only, fake data. Never on staging or production.** The fake SMS sender sends nothing and logs no code. The code waits in `core.outbox` until the worker's next pass (every 2 s), so stop the worker first:
+
+```
+docker compose --env-file .env.local stop worker
+# ask for the code in the browser, then (phone in +216XXXXXXXX form):
+docker compose --env-file .env.local run --rm -T --no-deps -e PGPASSWORD=fake-worker --entrypoint psql db-setup \
+  -h pgbouncer -p 5432 -U fastgo_worker -d fastgo -Atc \
+  "select payload->>'code' from core.outbox where topic='sms.code' and processed_at is null and payload->>'phone'='+21621000001' order by created_at desc limit 1"
+docker compose --env-file .env.local start worker   # it closes the row and empties it
+```
+
+A code lasts 5 minutes. Sign-in, sign-up and code sending are rate limited per address (`LIMITS` in `apps/api/src/auth/auth.service.ts`).
+
 ## Caddy (the only public door)
 
 Caddy is the only service with public ports (80 and 443). Every other port is on 127.0.0.1. Routes, in `Caddyfile`:
