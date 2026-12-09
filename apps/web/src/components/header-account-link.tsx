@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Button, cn } from "@fastgo/ui";
+import { Button } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { headerEntry } from "@/lib/auth/header-entry";
 import { useSession } from "@/lib/data/use-session";
@@ -18,17 +18,24 @@ export function HeaderAccountLink({
 }) {
   const t = useTranslations("nav");
   const entry = headerEntry(useSession());
+  const other = entry.label === "signIn" ? "account" : "signIn";
   return (
     <Button
       as={Link}
       href={entry.href}
       variant="inverse"
       size={size}
-      // A min width wide enough for both words: "Connexion" becoming "Mon compte" does not move the row.
-      className={cn("min-w-32 justify-center", className)}
+      className={className}
       onClick={onClick}
     >
-      {t(entry.label)}
+      {/* Both words share one grid cell, the other one invisible: the button is always as wide as
+          the longer word, so "Connexion" becoming "Mon compte" does not move the row. */}
+      <span className="grid justify-items-center">
+        <span className="col-start-1 row-start-1">{t(entry.label)}</span>
+        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+          {t(other)}
+        </span>
+      </span>
     </Button>
   );
 }
