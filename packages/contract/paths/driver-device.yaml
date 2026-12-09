@@ -5,7 +5,7 @@ get:
     LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device"
     screen when the device is not known. Answers only `first_name` and `locked_until` (null when the driver is not locked); the `device_id` is never echoed. An unknown device and a revoked one give the same
     404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP and per device (429 with `Retry-After`; server settings). The lookup is acceptable as a public route only because `device_id` is a random v4 UUID held by the phone alone.
-    `device_id` is a UUID made by the phone at its first launch. How a phone becomes a known device (who enrols it, with what proof,
+    How a phone becomes a known device (who enrols it, with what proof,
     how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment
     route exists yet.
   tags: [driver]
