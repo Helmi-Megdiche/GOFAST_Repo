@@ -370,7 +370,8 @@
     "signIn": "Connexion",
     "order": "Commander",
     "openMenu": "Ouvrir le menu",
-    "closeMenu": "Fermer le menu"
+    "closeMenu": "Fermer le menu",
+    "account": "Mon compte"
   },
   "footer": {
     "tagline": "Livraison express de plis et de colis.",
@@ -495,7 +496,7 @@
       "text": "Saisissez le numéro reçu par SMS ou par e-mail."
     },
     "arrival": "Arrivée estimée",
-    "route": "De {from} vers {to}",
+    "route": "Départ : {from}, arrivée : {to}",
     "historyLabel": "Historique du colis",
     "notFound": {
       "title": "Numéro introuvable",
@@ -1122,7 +1123,8 @@
       "retry": "Réessayer",
       "wait": "Trop de tentatives. Réessayez dans {seconds} s.",
       "unavailable": "Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant.",
-      "maybeChanged": "Votre mot de passe a peut-être déjà été changé. Essayez de vous connecter avec le nouveau."
+      "maybeChanged": "Votre mot de passe a peut-être déjà été changé. Essayez de vous connecter avec le nouveau.",
+      "waitMinutes": "Trop de tentatives. Réessayez dans {minutes} min."
     },
     "signUp": {
       "title": "Créer un compte",
@@ -1278,13 +1280,13 @@
       "title": "Ma commande",
       "back": "Mes commandes",
       "slip": "Bon de commande",
-      "summary": "{service}, {count, plural, one {# colis} other {# colis}}",
+      "summary": "{service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}}",
       "eta": "Arrivée estimée",
       "history": "Historique de la commande",
       "lossReported": "Un colis de cette commande a été déclaré perdu.",
       "route": "Trajet",
-      "from": "De {name}, {address}",
-      "to": "À {name}, {address}",
+      "from": "Expéditeur : {name}, {address}",
+      "to": "Destinataire : {name}, {address}",
       "price": "Prix et règlement",
       "priceLines": {
         "base": "Service et zone",
@@ -1324,8 +1326,8 @@
         "retry": "Réessayer"
       },
       "loading": "Chargement de la commande…",
-      "fromNoAddress": "De {name}",
-      "toNoAddress": "À {name}"
+      "fromNoAddress": "Expéditeur : {name}",
+      "toNoAddress": "Destinataire : {name}"
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -1686,9 +1688,10 @@
     "removeDialog": {
       "addressTitle": "Supprimer cette adresse ?",
       "recipientTitle": "Supprimer ce destinataire ?",
-      "text": "Il sera retiré de votre carnet. Vos commandes ne changent pas.",
       "confirm": "Oui, supprimer",
-      "keep": "Non, garder"
+      "keep": "Non, garder",
+      "addressText": "Elle sera retirée de votre carnet. Vos commandes ne changent pas.",
+      "recipientText": "Il sera retiré de votre carnet. Vos commandes ne changent pas."
     }
   },
   "profile": {

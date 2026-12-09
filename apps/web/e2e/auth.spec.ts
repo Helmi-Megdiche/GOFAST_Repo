@@ -448,3 +448,31 @@ test("a password reset right after a sign-up code gets its own code and works (i
     page.getByText("Mot de passe enregistré. Vous pouvez vous connecter."),
   ).toBeVisible();
 });
+
+test("N8 (GH-159): the header offers the account, not Connexion, while a session exists", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const header = page.locator("header");
+  await expect(header.getByRole("link", { name: "Connexion" })).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "fg.mock.session",
+      JSON.stringify({
+        accountId: "acc-customer",
+        userId: "acc-customer",
+        role: null,
+        kind: "customer",
+        contract: null,
+        phoneVerified: true,
+        maskedPhone: "+216 98 ••• 001",
+      }),
+    ),
+  );
+  await page.reload();
+  const account = header.getByRole("link", { name: "Mon compte" });
+  await expect(account).toBeVisible();
+  await expect(account).toHaveAttribute("href", "/fr/compte");
+  await expect(header.getByRole("link", { name: "Connexion" })).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { waitText } from "@/lib/auth/wait";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button } from "@fastgo/ui";
@@ -203,9 +204,7 @@ function SignUpRetry({
   const waiting = wait != null && wait > now;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      <Alert tone="error">
-        {waiting ? n("wait", { seconds: Math.ceil((wait - now) / 1000) }) : n("unavailable")}
-      </Alert>
+      <Alert tone="error">{waiting ? waitText(wait - now, n) : n("unavailable")}</Alert>
       <Button
         aria-disabled={busy || waiting || undefined}
         onClick={() => {

@@ -79,11 +79,12 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.recipients.sendTo` | إرسال طرد إليه | Lui envoyer un colis | [ ] |
 | `addressBook.recipients.sendToLabel` | إرسال طرد إليه: {name} | Lui envoyer un colis : {name} | [ ] |
 | `addressBook.recipients.title` | المستلمون المحفوظون | Destinataires enregistrés | [ ] |
+| `addressBook.removeDialog.addressText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Elle sera retirée de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.addressTitle` | حذف هذا العنوان؟ | Supprimer cette adresse ? | [ ] |
 | `addressBook.removeDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
 | `addressBook.removeDialog.keep` | لا، أبقِه | Non, garder | [ ] |
+| `addressBook.removeDialog.recipientText` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
-| `addressBook.removeDialog.text` | سيُحذف من دفتر عناوينك. لن تتغير طلباتك. | Il sera retiré de votre carnet. Vos commandes ne changent pas. | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
@@ -167,6 +168,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.notices.retry` | أعد المحاولة | Réessayer | [ ] |
 | `auth.notices.unavailable` | الخدمة لا تستجيب حاليًا. بياناتك محفوظة: أعد المحاولة بعد قليل. | Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant. | [ ] |
 | `auth.notices.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop de tentatives. Réessayez dans {seconds} s. | [ ] |
+| `auth.notices.waitMinutes` | محاولات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de tentatives. Réessayez dans {minutes} min. | [ ] |
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
 | `auth.signIn.identifier` | الهاتف أو البريد الإلكتروني | Téléphone ou e-mail | [ ] |
@@ -886,6 +888,7 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.zones.description` | تحقق في ثوانٍ مما إذا كان عنوانك ضمن مناطق خدمة GOFAST. | Vérifiez en quelques secondes si votre adresse est desservie par GOFAST. | [ ] |
 | `meta.pages.zones.title` | المناطق المشمولة \| GOFAST | Zones desservies \| GOFAST | [ ] |
 | `meta.title` | GOFAST | GOFAST | [ ] |
+| `nav.account` | حسابي | Mon compte | [ ] |
 | `nav.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `nav.help` | المساعدة | Aide | [ ] |
 | `nav.home` | الرئيسية | Accueil | [ ] |
@@ -1136,8 +1139,8 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.error.title` | تعذّر تحميل هذا الطلب. | Impossible de charger cette commande. | [ ] |
 | `orders.detail.eta` | الوصول المتوقع | Arrivée estimée | [ ] |
 | `orders.detail.failureReason` | سبب الإخفاق | Motif de l'échec | [ ] |
-| `orders.detail.from` | من {name}، {address} | De {name}, {address} | [ ] |
-| `orders.detail.fromNoAddress` | من {name} | De {name} | [ ] |
+| `orders.detail.from` | من {name}، {address} | Expéditeur : {name}, {address} | [ ] |
+| `orders.detail.fromNoAddress` | من {name} | Expéditeur : {name} | [ ] |
 | `orders.detail.history` | سجل الطلب | Historique de la commande | [ ] |
 | `orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `orders.detail.lossReported` | تم التبليغ عن فقدان طرد من هذا الطلب. | Un colis de cette commande a été déclaré perdu. | [ ] |
@@ -1161,12 +1164,12 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |
 | `orders.detail.status` | الحالة | État | [ ] |
-| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {service}, {count, plural, one {# colis} other {# colis}} | [ ] |
+| `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}} | {service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}} | [ ] |
 | `orders.detail.timeline.deliveryFailed` | الطرد <n></n>: فشل التسليم، {reason} | Colis <n></n> : remise ratée, {reason} | [ ] |
 | `orders.detail.timeline.deliveryFailedNoReason` | الطرد <n></n>: فشل التسليم | Colis <n></n> : remise ratée | [ ] |
 | `orders.detail.title` | طلبي | Ma commande | [ ] |
-| `orders.detail.to` | إلى {name}، {address} | À {name}, {address} | [ ] |
-| `orders.detail.toNoAddress` | إلى {name} | À {name} | [ ] |
+| `orders.detail.to` | إلى {name}، {address} | Destinataire : {name}, {address} | [ ] |
+| `orders.detail.toNoAddress` | إلى {name} | Destinataire : {name} | [ ] |
 | `orders.detail.total` | المجموع مع احتساب الأداءات | Total TTC | [ ] |
 | `orders.detail.weightDeclared` | الوزن المصرَّح به | Poids déclaré | [ ] |
 | `orders.detail.weightKg` | {kg} كغ | {kg} kg | [ ] |
@@ -1326,7 +1329,7 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.parcelLine` | الطرد <n></n>: {status} | Colis <n></n> : {status} | [ ] |
 | `tracking.problem.cta` | تواصل مع GOFAST | Contacter GOFAST | [ ] |
 | `tracking.problem.title` | هل من مشكلة؟ | Un problème ? | [ ] |
-| `tracking.route` | من {from} إلى {to} | De {from} vers {to} | [ ] |
+| `tracking.route` | من {from} إلى {to} | Départ : {from}, arrivée : {to} | [ ] |
 | `tracking.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `tracking.submit` | تتبع | Suivre | [ ] |
 | `tracking.title` | تتبع طرد | Suivre un colis | [ ] |
