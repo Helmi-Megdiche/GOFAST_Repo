@@ -6,6 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { BUSY_CODES, pgCode } from "../db/retry.ts";
 import { ApiError, type ErrorCode, type FieldError, STATUS_OF } from "./errors.ts";
 import { errorMessage } from "./messages.ts";
 
@@ -73,8 +74,25 @@ export class ErrorFilter implements ExceptionFilter {
         status = 400;
         fields = [{ name: "body", reason: "invalidBody" }];
       } else status = STATUS_OF[code];
+    } else if (BUSY_CODES.has(pgCode(error) ?? "")) {
+      // #139: a lock not given in time (55P03), or a deadlock left after its one retry (40P01): "busy, ask again".
+      // Logged with the operation, the code and the trace id only (no SQL, no value): staging shows how often a person sees it.
+      code = "STATE_CONFLICT";
+      status = STATUS_OF[code];
+      fields = [{ name: "request", reason: "busy" }];
+      this.log.warn(
+        JSON.stringify({
+          event: "db_busy",
+          code: pgCode(error),
+          operation: req.operation?.operationId ?? "(none)",
+          trace_id: String(req.id),
+        }),
+      );
     } else {
-      this.log.error(`${req.method} ${req.url.split("?")[0]} ${req.id} ${describe(error)}`);
+      // 57014 (a statement over its limit) lands here too: a 500, logged with its code and the operation.
+      this.log.error(
+        `${req.method} ${req.url.split("?")[0]} ${req.id} op=${req.operation?.operationId ?? "-"} ${describe(error)}`,
+      );
     }
 
     if (retryAfter !== undefined) void reply.header("Retry-After", String(retryAfter));

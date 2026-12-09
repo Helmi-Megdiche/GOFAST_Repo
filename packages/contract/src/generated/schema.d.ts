@@ -1160,7 +1160,7 @@ export interface components {
                 "application/json": components["schemas"]["RuleRefusedBody"];
             };
         };
-        /** @description 409 STATE_CONFLICT. The state change is not allowed. */
+        /** @description 409 STATE_CONFLICT. The state change is not allowed. With `fields: [{ name: request, reason: busy }]` the database was busy (a lock not given in time, or a deadlock after one retry, #139): nothing was written, ask again. */
         StateConflict: {
             headers: {
                 [name: string]: unknown;
