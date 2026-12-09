@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from "react-router";
 import { LocaleLayout } from "@/components/locale-layout";
 import { RequireSession } from "@/components/require-session";
 import { Shell } from "@/components/shell";
-import { isDevEnabled } from "@/lib/dev";
 import { readStoredLocale } from "@/lib/locale";
 import { DevScreen } from "@/screens/dev";
 import { HomeScreen } from "@/screens/home";
@@ -24,7 +23,14 @@ export function App() {
       <Route path="/:locale" element={<LocaleLayout />}>
         <Route path="connexion" element={<SignInScreen />} />
         <Route path="langue" element={<LanguageScreen />} />
-        {isDevEnabled() ? <Route path="dev" element={<DevScreen />} /> : null}
+        {/*
+          Dev-only enrolment (the real flow is an open question): on in `vite dev` and in a build made with VITE_FG_DEV=1 (the e2e build).
+          The condition is written inline on purpose: the bundler folds `import.meta.env` here and drops the screen from a production
+          build, which a call to a helper function would not allow. `pnpm check:dist` fails a bundle that still holds it.
+        */}
+        {import.meta.env.DEV || import.meta.env.VITE_FG_DEV === "1" ? (
+          <Route path="dev" element={<DevScreen />} />
+        ) : null}
         <Route element={<RequireSession />}>
           <Route element={<Shell />}>
             <Route index element={<Navigate to="missions" replace />} />

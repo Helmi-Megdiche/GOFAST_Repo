@@ -1956,7 +1956,6 @@
       "offTitle": "You are off duty",
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "onTitle": "You are on duty",
-      "onBody": "Your position will be shared while you are on duty.",
       "missionsSoon": "Missions will appear here in a later version.",
       "goOn": "Go on duty",
       "goOff": "Go off duty"

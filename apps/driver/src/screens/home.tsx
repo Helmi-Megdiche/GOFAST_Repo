@@ -69,7 +69,7 @@ export function HomeScreen() {
             <h2 className="font-display text-xl font-semibold">
               {onDuty ? t("home.onTitle") : t("home.offTitle")}
             </h2>
-            <p className="text-muted">{onDuty ? t("home.onBody") : t("home.offBody")}</p>
+            {onDuty ? null : <p className="text-muted">{t("home.offBody")}</p>}
             {onDuty ? (
               <p className="w-full rounded-lg bg-surface px-4 py-3 text-sm text-muted">
                 {t("home.missionsSoon")}

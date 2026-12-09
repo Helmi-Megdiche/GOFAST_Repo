@@ -32,7 +32,7 @@ apps/driver/
       ├─ data/                ports.ts (DriverAuthPort, DutyPort), index.ts (picks the adapter), mock/*, fixtures/drivers.ts
       ├─ guard.ts             where an unsigned visit goes, and which ?next= is followed
       ├─ locale.ts            last chosen language, locale from a path
-      ├─ storage.ts, clock.ts, dev.ts
+      ├─ storage.ts, clock.ts
 ```
 
 The pure rules are in `packages/domain/src/driver/` (`@fastgo/domain`): `constants.ts` (PIN length, attempts, lock time: all
@@ -42,14 +42,15 @@ unsourced) and `pin.ts` (format, wrong-attempt count, lock and unlock, with the 
 
 From the repo root: `pnpm --filter @fastgo/driver <script>`.
 
-| Script | What it does |
-|---|---|
-| `dev` | Vite dev server on http://127.0.0.1:3010 (the dev-only enrolment screen is on) |
-| `build` | `vite build` into `dist/` (Turborepo caches `dist/**`) |
-| `preview <port>` | serves `dist/` on that port, for example `pnpm --filter @fastgo/driver preview 3110` |
-| `lint` | ESLint, shared React base of `@fastgo/config` (logical CSS only, no hex colors, hooks and a11y rules) |
-| `typecheck`, `test` | `tsc --noEmit`, vitest |
-| `test:e2e` | Playwright: build with `VITE_FG_DEV=1`, preview on **3110**, phone widths 360 and 412 px, fr and ar, axe-core |
+| Script              | What it does                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `dev`               | Vite dev server on http://127.0.0.1:3010 (the dev-only enrolment screen is on)                                                 |
+| `build`             | `vite build` into `dist/` (Turborepo caches `dist/**`). `dist/` is the production and Capacitor folder only                    |
+| `check:dist`        | fails if `dist/` holds the dev enrolment screen (run after `build`; CI does)                                                   |
+| `preview <port>`    | serves `dist/` on that port, for example `pnpm --filter @fastgo/driver preview 3110`                                           |
+| `lint`              | ESLint, shared React base of `@fastgo/config` (logical CSS only, no hex colors, hooks and a11y rules)                          |
+| `typecheck`, `test` | `tsc --noEmit`, vitest                                                                                                         |
+| `test:e2e`          | Playwright: build with `VITE_FG_DEV=1` into `dist-e2e/`, preview on **3110**, phone widths 360 and 412 px, fr and ar, axe-core |
 
 Local e2e in the lead's cloud workspace: `export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright`. The app has no web fonts, so
 no font server is needed. CI job: `e2e-driver` in `.github/workflows/ci.yml`; `apps/driver/*` is "code only" in
@@ -74,21 +75,24 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 - Ports in `lib/data/ports.ts` (`DriverAuthPort`, `DutyPort`); the mock adapters in `lib/data/mock/*` are the only ones; `lib/data/index.ts`
   picks the adapter. Screens use `driverAuthPort()` and `dutyPort()`, never an adapter.
 - Ports return codes, ids, epoch ms and ISO UTC dates. Never display text.
-- Mock tables live in localStorage. Anything damaged reads as missing (no throw, nothing granted). A write that fails is an error, never
-  "it worked". Fail closed: if the PIN count cannot be stored, nobody signs in.
+- Mock tables live in localStorage. Anything damaged reads as missing and never throws. A write that fails is an error, never
+  "it worked". Fail closed: if the PIN count cannot be stored, nobody signs in. **Limit of a client-only mock:** a missing row is "no row",
+  so removing the `fg.driver.mock.pinState` row lifts the PIN lock (and removing `fg.driver.mock.devices` makes the device unknown).
+  The client lock is display only: the API adapter must keep the real count and lock on the server (see Open questions).
 - **Storage keys (all of them):**
 
-| Key | Content |
-|---|---|
-| `fg.driver.locale` | `fr`, `ar` or `en`: the language chosen last (AL22) |
-| `fg.driver.deviceId` | UUID of this device, created on first launch (`crypto.randomUUID`); kept at sign-out |
-| `fg.driver.session` | `{driverId, firstName, deviceId}`. No PIN. Read again against the tables on every use (the device must be enrolled for that driver, and the first name is read from the driver record) |
-| `fg.driver.mock.devices` | `{deviceId: driverId}`: the devices known to the mock "server" |
-| `fg.driver.mock.pinState` | `{driverId: {failedAttempts, lockedUntil}}`: the PIN count and lock, per driver. No PIN |
-| `fg.driver.mock.duty` | `{driverId: {onDuty, since}}`: per driver (LIV-02) |
+| Key                       | Content                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fg.driver.locale`        | `fr`, `ar` or `en`: the language chosen last (AL22)                                                                                                                                  |
+| `fg.driver.deviceId`      | UUID of this device, created on first launch (`crypto.randomUUID`); kept at sign-out                                                                                                 |
+| `fg.driver.session`       | `{driverId, deviceId}`. No PIN, no name. Read again against the tables on every use (the device must be enrolled for that driver, and the first name is read from the driver record) |
+| `fg.driver.mock.devices`  | `{deviceId: driverId}`: the devices known to the mock "server"                                                                                                                       |
+| `fg.driver.mock.pinState` | `{driverId: {failedAttempts, lockedUntil}}`: the PIN count and lock, per driver. No PIN                                                                                              |
+| `fg.driver.mock.duty`     | `{driverId: {onDuty, since}}`: per driver (LIV-02)                                                                                                                                   |
 
 - Fixtures (`lib/data/fixtures/drivers.ts`, fake): Sami (the driver of the mockups) and Amine (a second driver, for the tests that two drivers
-  never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged.
+  never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged. **They ship in every build** while the mock is the only adapter (the
+  fixture PIN is in the production bundle); the API adapter PR must keep the fixtures out of the bundle.
 - Unsourced values (PIN length 4, 5 wrong PINs, 15 minutes lock) are in `packages/domain/src/driver/constants.ts`, marked `unsourced, ask GOFAST`.
 
 ## What D0 covers (GH-49 part 1)
@@ -97,8 +101,8 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
   Africa/Tunis, unlock by time), the unknown-device message, the session guard (every screen except AL01, AL22 and not-found; the target is kept
   in `?next=`, same-site paths only), AL22 language (from the profile and from AL01), AL20 profile (first name, language row, sign out; sign-out
   keeps the device id).
-- LIV-02: AL03 duty switch (hors service / en service), mock only: **no location, no permission prompt**. The text "Votre position sera
-  partagée" is the mockup's; nothing is shared in D0.
+- LIV-02: AL03 duty switch (hors service / en service), mock only: **no location, no permission prompt**. Off duty the screen shows the
+  mockup's line "Votre position sera alors partagée"; on duty it shows no line about the position, because nothing is shared in D0.
 - The Missions tab is AL03 (the duty screen); when on duty it says the list is not available yet. Caisse is a "not available yet" screen
   until D4. There is no Gains tab.
 
@@ -106,7 +110,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 
 The real way a device becomes "known" is not in the cahier (open question below). Until it is, `/:locale/dev` has one button that marks
 this device as known for the fake driver Sami. It exists only in `vite dev` and in a build made with `VITE_FG_DEV=1` (the Playwright
-build); `lib/dev.ts` decides, and a unit test checks the flag values.
+build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag values.
 
 ## Open questions (for GOFAST)
 
@@ -116,6 +120,16 @@ build); `lib/dev.ts` decides, and a unit test checks the flag values.
 3. The manager's phone number: `[TÉLÉPHONE]` is shown on the unknown-device screen.
 4. The app name of the store listing (`GOFAST Livreur` is a working name).
 5. Is an automatic sign-out after a time wanted?
+6. AL22 says "Les écrans de mission et les messages de GOFAST utiliseront cette langue" (the mockup's text). In D0 the choice is only in
+   localStorage: no server sees it, so no message is sent in that language yet. Which API field carries the driver's language?
+
+## For the API adapter PR
+
+- The PIN count and the lock must live on the server. The client lock (`pinState` in localStorage) is display only: clearing it lifts the
+  mock lock, and a real client could do the same.
+- The fixtures (Sami, Amine and their PINs) must not be in the production bundle once the mock is no longer the only adapter.
+- The dev-only enrolment screen is kept out of production bundles by the inline flag condition in `app.tsx`; `pnpm --filter @fastgo/driver check:dist` fails a
+  bundle that holds it (CI runs it after the build). The e2e build goes to `dist-e2e/`, never to `dist/` (the Capacitor `webDir`).
 
 ## What comes next
 

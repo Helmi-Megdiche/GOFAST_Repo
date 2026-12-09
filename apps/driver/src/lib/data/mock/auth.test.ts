@@ -93,9 +93,9 @@ describe("signIn", () => {
       ok: true,
       session: { driverId: SAMI.id, firstName: SAMI.firstName, deviceId: DEVICE_A },
     });
+    // the session holds the two ids only: the first name is read from the driver record each time (M4)
     expect(JSON.parse(localStorage.getItem("fg.driver.session") ?? "null")).toEqual({
       driverId: SAMI.id,
-      firstName: SAMI.firstName,
       deviceId: DEVICE_A,
     });
     for (const pin of [SAMI.pin, WRONG]) expect(dump()).not.toContain(pin);

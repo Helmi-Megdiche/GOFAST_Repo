@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages, locales } from "@fastgo/i18n";
 import { App } from "./app";
 
@@ -76,6 +76,43 @@ describe("routing and <html lang dir> (GH-49 D0)", () => {
       expect(document.documentElement.lang).toBe(known ? "fr" : "en");
     },
   );
+});
+
+describe("dev-only enrolment screen is gated (GH-49 S2)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("/fr/dev is the not-found screen when the dev flag is off (a production build)", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "");
+    await renderAt("/fr/dev");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.notFound.title);
+    expect(host.querySelector("[data-dev-screen]")).toBeNull();
+  });
+
+  it.each([["0"], ["true"], ["yes"], [" 1"]])(
+    "/fr/dev stays not-found for the flag value %j",
+    async (value) => {
+      vi.stubEnv("DEV", false);
+      vi.stubEnv("VITE_FG_DEV", value);
+      await renderAt("/fr/dev");
+      expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.notFound.title);
+    },
+  );
+
+  it("/fr/dev is the enrolment screen in the dev server", async () => {
+    vi.stubEnv("DEV", true);
+    vi.stubEnv("VITE_FG_DEV", "");
+    await renderAt("/fr/dev");
+    expect(host.querySelector("[data-dev-screen]")).not.toBeNull();
+  });
+
+  it("/fr/dev is the enrolment screen when the flag is on (the e2e build)", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "1");
+    await renderAt("/fr/dev");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.dev.title);
+    expect(host.querySelector("[data-dev-screen]")).not.toBeNull();
+  });
 });
 
 describe("session guard on the routes (LIV-01)", () => {

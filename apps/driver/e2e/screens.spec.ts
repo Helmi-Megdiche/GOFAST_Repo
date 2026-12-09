@@ -86,6 +86,20 @@ for (const locale of LOCALES) {
   });
 }
 
+test("LIV-02 AL03 on duty: axe, lang, dir, no horizontal scroll", async ({ page }) => {
+  await signIn(page, "fr");
+  await page.getByRole("button", { name: text("fr").home.goOn }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(text("fr").home.onTitle);
+  await checkScreen(page, LOCALES[0], "al03-on-duty");
+});
+
+test("LIV-02 AL03 on duty in ar: axe, lang, dir, no horizontal scroll", async ({ page }) => {
+  await signIn(page, "ar");
+  await page.getByRole("button", { name: text("ar").home.goOn }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(text("ar").home.onTitle);
+  await checkScreen(page, LOCALES[1], "al03-on-duty");
+});
+
 test("LIV-01 no Gains tab and no Apparence screen (L2)", async ({ page }) => {
   await signIn(page, "fr");
   await expect(

@@ -587,7 +587,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.home.missionsSoon` | ستظهر المهام هنا في إصدار قادم. | Les missions s'afficheront ici dans une prochaine version. | [ ] |
 | `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
 | `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
-| `driverApp.home.onBody` | سيتم مشاركة موقعك أثناء الخدمة. | Votre position sera partagée pendant votre service. | [ ] |
 | `driverApp.home.onTitle` | أنت في الخدمة | Vous êtes en service | [ ] |
 | `driverApp.language.back` | رجوع | Retour | [ ] |
 | `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |

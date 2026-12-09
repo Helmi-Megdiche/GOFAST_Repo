@@ -58,7 +58,7 @@ test.describe("LIV-01 sign-in", () => {
     const session = await page.evaluate(
       () => JSON.parse(localStorage.getItem("fg.driver.session") ?? "null") as unknown,
     );
-    expect(Object.keys(session as object).sort()).toEqual(["deviceId", "driverId", "firstName"]);
+    expect(Object.keys(session as object).sort()).toEqual(["deviceId", "driverId"]);
   });
 
   test("keyboard: digits, Backspace, and the sign-in happens when the PIN is complete", async ({
@@ -85,9 +85,13 @@ test.describe("LIV-01 sign-in", () => {
     );
     await progress(page, 0);
     await expect(page).toHaveURL(/\/fr\/connexion$/);
-    // typing again removes the message, and a right PIN still works
+    // typing again removes the message, and the right PIN then signs in
     await page.getByRole("button", { name: GOOD_PIN[0]!, exact: true }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
+    for (const digit of GOOD_PIN.slice(1)) {
+      await page.getByRole("button", { name: digit, exact: true }).click();
+    }
+    await expect(page).toHaveURL(/\/fr\/missions$/);
   });
 
   test("wrong PIN until the lock (fake clock), still locked after a reload, unlocked after the lock time", async ({
@@ -135,9 +139,32 @@ test.describe("LIV-01 sign-in", () => {
     await expect(lockedMessage).toContainText(until);
     await expect(page.getByRole("button", { name: "1", exact: true })).toBeDisabled();
 
-    // a minute short of the end: still locked (the exact millisecond is in the unit tests)
+    // M2: the lock end kept by the mock is one lock time after the last wrong PIN (what a reload and the timer both read).
+    // The fake clock keeps ticking after install, so the last wrong PIN is between the start and the page clock now.
+    const { lockedUntilStored, pageNow } = await page.evaluate(() => {
+      const table = JSON.parse(localStorage.getItem("fg.driver.mock.pinState") ?? "{}") as Record<
+        string,
+        { lockedUntil: number | null }
+      >;
+      return { lockedUntilStored: table["drv-sami"]?.lockedUntil ?? null, pageNow: Date.now() };
+    });
+    expect(lockedUntilStored).not.toBeNull();
+    expect(lockedUntilStored).toBeGreaterThanOrEqual(start.getTime() + DRIVER_PIN_LOCK_MS);
+    expect(lockedUntilStored).toBeLessThanOrEqual(pageNow + DRIVER_PIN_LOCK_MS);
+
+    // a minute short of the end: still locked. A real macrotask is awaited after the jump, so a timer that fired early
+    // has had its re-render before these checks read the screen (the exact millisecond is in the unit tests).
     await page.clock.fastForward(DRIVER_PIN_LOCK_MS - 60_000 - 1_000);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => resolve();
+          channel.port2.postMessage(0);
+        }),
+    );
     await expect(lockedMessage).toContainText(until);
+    await expect(page.getByRole("button", { name: "1", exact: true })).toBeDisabled();
     await page.clock.fastForward(61_000);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "1", exact: true })).toBeEnabled();

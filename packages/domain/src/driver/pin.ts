@@ -19,9 +19,15 @@ export function isPinFormat(pin: string): boolean {
   return PIN_PATTERN.test(pin);
 }
 
-/** A lock that has ended is a clean state: the count starts again. */
+/**
+ * A lock that has ended is a clean state: the count starts again. A stored lock end further than one lock time away (a clock
+ * that was set back, or a damaged value) is cut to `at` + the lock time, so a wrong clock can never lock for longer.
+ */
 function current(state: PinState, at: number): PinState {
-  return state.lockedUntil !== null && at >= state.lockedUntil ? INITIAL_PIN_STATE : state;
+  if (state.lockedUntil === null) return state;
+  if (at >= state.lockedUntil) return INITIAL_PIN_STATE;
+  const latest = at + DRIVER_PIN_LOCK_MS;
+  return state.lockedUntil > latest ? { ...state, lockedUntil: latest } : state;
 }
 
 export function pinLock(

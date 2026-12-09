@@ -110,3 +110,19 @@ describe("unlock after the lock time", () => {
     expect(afterPinAttempt(locked, true, until)).toEqual(INITIAL_PIN_STATE);
   });
 });
+
+describe("a lock end that is too far away (clock set back, damaged value)", () => {
+  const far: PinState = {
+    failedAttempts: DRIVER_PIN_MAX_ATTEMPTS,
+    lockedUntil: T0 + 40 * 24 * 3_600_000,
+  };
+
+  it("is cut to one lock time from now", () => {
+    expect(pinLock(far, T0)).toEqual({ locked: true, until: T0 + DRIVER_PIN_LOCK_MS });
+  });
+
+  it("does not change a lock end that is already within one lock time", () => {
+    const near: PinState = { failedAttempts: DRIVER_PIN_MAX_ATTEMPTS, lockedUntil: T0 + 1000 };
+    expect(pinLock(near, T0)).toEqual({ locked: true, until: T0 + 1000 });
+  });
+});

@@ -106,12 +106,7 @@ export function createMockAuthPort(): DriverAuthPort {
       if (!writeTable(PIN_STATE_KEY, states)) return { ok: false, reason: "unavailable" };
 
       if (correct) {
-        if (
-          !writeItem(
-            SESSION_KEY,
-            JSON.stringify({ driverId: driver.id, firstName: driver.firstName, deviceId }),
-          )
-        ) {
+        if (!writeItem(SESSION_KEY, JSON.stringify({ driverId: driver.id, deviceId }))) {
           return { ok: false, reason: "unavailable" };
         }
         return {

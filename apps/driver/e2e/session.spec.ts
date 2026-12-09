@@ -11,7 +11,8 @@ test.describe("LIV-02 duty switch", () => {
 
     await page.getByRole("button", { name: t.home.goOn }).click();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.onTitle);
-    await expect(page.getByText(t.home.onBody)).toBeVisible();
+    // D0 shares no position, so on duty no line says it is shared (GH-49 S4)
+    await expect(page.getByText(t.home.offBody)).toHaveCount(0);
     await expect(page.getByText(t.home.missionsSoon)).toBeVisible();
 
     await page.reload();

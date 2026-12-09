@@ -23,7 +23,8 @@ export function SignInScreen() {
   const { search } = useLocation();
 
   const [device, setDevice] = useState<DeviceStatus | null>(null);
-  const [pin, setPin] = useState("");
+  // Only the number of digits is state (the boxes show dots); the digits themselves stay in pinRef until they are submitted.
+  const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
@@ -79,7 +80,7 @@ export function SignInScreen() {
         setProblem({ kind: "error" });
       } finally {
         pinRef.current = "";
-        setPin("");
+        setCount(0);
         busyRef.current = false;
         setBusy(false);
       }
@@ -94,7 +95,7 @@ export function SignInScreen() {
       setProblem(null);
       const next = pinRef.current + digit;
       pinRef.current = next;
-      setPin(next);
+      setCount(next.length);
       if (next.length === DRIVER_PIN_LENGTH) void submit(next);
     },
     [submit],
@@ -103,7 +104,7 @@ export function SignInScreen() {
   const erase = useCallback(() => {
     if (busyRef.current || lockedRef.current) return;
     pinRef.current = pinRef.current.slice(0, -1);
-    setPin(pinRef.current);
+    setCount(pinRef.current.length);
   }, []);
 
   const confirm = useCallback(() => {
@@ -163,17 +164,17 @@ export function SignInScreen() {
             key={index}
             aria-hidden="true"
             className={`flex h-16 w-14 items-center justify-center rounded-lg bg-white font-mono text-2xl text-navy ${
-              index === pin.length && !locked
+              index === count && !locked
                 ? "border-2 border-orange"
                 : "border-[1.5px] border-field-border"
             }`}
           >
-            {index < pin.length ? "•" : ""}
+            {index < count ? "•" : ""}
           </span>
         ))}
       </div>
       <p role="status" className="sr-only">
-        {t("signIn.progress", { count: String(pin.length), length: String(DRIVER_PIN_LENGTH) })}
+        {t("signIn.progress", { count: String(count), length: String(DRIVER_PIN_LENGTH) })}
       </p>
       {locked ? (
         <Alert tone="error">
@@ -218,7 +219,7 @@ export function SignInScreen() {
         <button
           type="button"
           className="flex h-15 cursor-pointer items-center justify-center rounded-lg border-0 bg-orange text-navy-deep disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={busy || locked || pin.length !== DRIVER_PIN_LENGTH}
+          disabled={busy || locked || count !== DRIVER_PIN_LENGTH}
           aria-label={t("signIn.submit")}
           onClick={confirm}
         >

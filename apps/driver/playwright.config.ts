@@ -3,7 +3,8 @@ import { defineConfig } from "@playwright/test";
 const PORT = 3110;
 
 /**
- * The driver app e2e (GH-49 D0): a production build with VITE_FG_DEV=1 served by `vite preview` on its own port.
+ * The driver app e2e (GH-49 D0): a production build with VITE_FG_DEV=1 (it has the dev enrolment screen) served by `vite preview` on its
+ * own port. It goes to dist-e2e, never to dist/, which is the folder Capacitor ships (webDir).
  * Phone only: 360 and 412 px wide. No API: the app is mock-first.
  */
 const phone = (width: number) => ({
@@ -27,7 +28,7 @@ export default defineConfig({
     { name: "phone-412", use: { browserName: "chromium", ...phone(412) } },
   ],
   webServer: {
-    command: `pnpm exec vite build && pnpm exec vite preview --host 127.0.0.1 --strictPort --port ${PORT}`,
+    command: `pnpm exec vite build --outDir dist-e2e && pnpm exec vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
     env: { VITE_FG_DEV: "1" },
     reuseExistingServer: false,

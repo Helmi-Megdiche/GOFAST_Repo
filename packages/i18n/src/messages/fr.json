@@ -1956,7 +1956,6 @@
       "offTitle": "Vous êtes hors service",
       "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
       "onTitle": "Vous êtes en service",
-      "onBody": "Votre position sera partagée pendant votre service.",
       "missionsSoon": "Les missions s'afficheront ici dans une prochaine version.",
       "goOn": "Passer en service",
       "goOff": "Passer hors service"

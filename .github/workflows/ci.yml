@@ -77,6 +77,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # GH-49: the production bundle of the driver app must not hold the dev-only enrolment screen.
+      - run: pnpm --filter @fastgo/driver check:dist
 
   # On a push to main, the merge commit usually has the same git tree as the merge commit
   # that already passed e2e on its PR (main did not move in between). Same tree = same code,
@@ -553,7 +555,7 @@ jobs:
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
-      # The Chromium install of the three e2e jobs (#155) is tested the same way.
+      # The Chromium install of the four e2e jobs (shards, api mode, back-office, driver app) (#155) is tested the same way.
       - name: CI change filters, e2e verdict and Chromium install tests (with twins)
         run: |
           bash .github/scripts/changes.test.sh

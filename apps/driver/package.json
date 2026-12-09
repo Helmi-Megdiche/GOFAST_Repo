@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && node scripts/test-shifted.mjs",
     "test:e2e": "playwright test",
-    "test:shifted": "node scripts/test-shifted.mjs"
+    "test:shifted": "node scripts/test-shifted.mjs",
+    "check:dist": "node scripts/check-dist-no-dev.mjs"
   },
   "dependencies": {
     "@capacitor/core": "9.1.1",

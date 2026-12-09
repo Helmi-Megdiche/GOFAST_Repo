@@ -6,7 +6,13 @@ import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
 
 /**
- * Dev-only (see lib/dev.ts): marks this device as known for the fake driver Sami. The real enrolment is an open question.
+ * A string that exists only in this screen's code (the catalogs are bundled whole, so a catalog text proves nothing).
+ * `scripts/check-dist-no-dev.mjs` fails the build check if it is found in a production bundle.
+ */
+export const DEV_SCREEN_MARKER = "fg-driver-dev-enrolment-screen";
+
+/**
+ * Dev-only (see the route in app.tsx): marks this device as known for the fake driver Sami. The real enrolment is an open question.
  * It shows and stores no PIN.
  */
 export function DevScreen() {
@@ -18,6 +24,7 @@ export function DevScreen() {
   return (
     <main
       id="main"
+      data-dev-screen={DEV_SCREEN_MARKER}
       className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 bg-surface px-4 py-8"
     >
       <h1 className="text-xl font-semibold">{t("dev.title")}</h1>

@@ -3,8 +3,11 @@ import { readItem, writeItem } from "../../storage";
 /**
  * The mock tables of the driver app, kept in localStorage on this device (`fg.driver.mock.*`). A table is a JSON object
  * of rows by key. Anything that is not an object, and any row that does not have the right shape, reads as missing:
- * a damaged storage never throws and never grants anything. A Map is used so a key such as "__proto__" or "constructor" is
- * just a key.
+ * a damaged storage never throws. A Map is used so a key such as "__proto__" or "constructor" is just a key.
+ *
+ * Limit of a client-only mock (GH-49 S3): a missing row is "no row", so removing the `pinState` row lifts the PIN lock, and a
+ * missing `devices` row only makes the device unknown. The real PIN count and lock must live on the server; the lock the
+ * client shows is display only.
  */
 export const DEVICES_KEY = "fg.driver.mock.devices";
 export const PIN_STATE_KEY = "fg.driver.mock.pinState";
