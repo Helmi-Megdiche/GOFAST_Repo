@@ -301,10 +301,21 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
   "core.recipient_links": { t: ["SELECT"] },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
-  // mark_phone_verified, set_password and rehash_password change only these four columns.
+  // mark_phone_verified, set_password and rehash_password change only these four columns; #181 claim_light_account also
+  // writes the name, the e-mail and the locale of a light account at sign-up.
   "core.accounts": {
     t: ["INSERT", "SELECT"],
-    c: { UPDATE: ["password_hash", "phone_verified_at", "sessions_valid_from", "updated_at"] },
+    c: {
+      UPDATE: [
+        "email",
+        "full_name",
+        "locale",
+        "password_hash",
+        "phone_verified_at",
+        "sessions_valid_from",
+        "updated_at",
+      ],
+    },
   },
   "core.companies": { t: ["INSERT"] },
   "core.company_members": { t: ["INSERT", "SELECT"] },
