@@ -63,7 +63,7 @@ export function governorateNames(governorate: string | null): {
   return { governorate_ar: names(ar), governorate_en: names(en) };
 }
 
-/** PROVISIONAL (not in the cahier): the limit of the two public routes that cost a lookup, per IP. */
+/** PROVISIONAL (not in the cahier): the default limit of the two public routes that cost a lookup, per caller (account if signed in, else IP). The setting is PRICING_LIMIT_PER_MINUTE. */
 export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
 
 export type ZoneRow = {
@@ -145,11 +145,14 @@ export type Deps = {
   store: PricingStore;
   keys: Keys;
   limiter: RateLimiter;
+  /** The limit of the two lookup routes; defaults to `PRICING_LIMITS.perIp` (120 per minute). */
+  limit?: { limit: number; windowMs: number };
   /** The clock: the only source of time of the module. */
   now?: () => Date;
   newId?: () => string;
 };
-export type Ctx = { ip: string; requestId: string };
+/** `accountId` is set when the caller is signed in: it is then counted by account, not by address (GH-161 point 5). */
+export type Ctx = { ip: string; requestId: string; accountId?: string };
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
@@ -178,12 +181,10 @@ export class PricingService {
   }
 
   private async limit(scope: string, ctx: Ctx): Promise<void> {
-    const key = `rl:${scope}:${this.d.keys.mac(scope, ipKey(ctx.ip))}`;
-    const r = await this.d.limiter.hit(
-      key,
-      PRICING_LIMITS.perIp.limit,
-      PRICING_LIMITS.perIp.windowMs,
-    );
+    const subject = ctx.accountId ? `account:${ctx.accountId}` : ipKey(ctx.ip);
+    const key = `rl:${scope}:${this.d.keys.mac(scope, subject)}`;
+    const { limit, windowMs } = this.d.limit ?? PRICING_LIMITS.perIp;
+    const r = await this.d.limiter.hit(key, limit, windowMs);
     if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
   }
 
