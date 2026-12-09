@@ -168,7 +168,7 @@ OrderCancelOption:
     fee_millimes:
       description: The fee of a `withFee` cancel. Null for every other option.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
-Order:
+OrderFields:
   type: object
   required:
     [
@@ -193,7 +193,7 @@ Order:
       departure,
       arrival,
     ]
-  additionalProperties: false
+  description: The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either).
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     tracking_number: { $ref: "common.yaml#/TrackingNumber" }
@@ -234,6 +234,33 @@ Order:
       type: boolean
       description: The sender declared the parcels fragile.
       x-cahier: addition
+Order:
+  description: An order as the list, the create and the confirm return it.
+  allOf:
+    - $ref: "#/OrderFields"
+  unevaluatedProperties: false
+OrderDetail:
+  description: >-
+    One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light.
+  allOf:
+    - $ref: "#/OrderFields"
+    - type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          x-cahier: addition
+          description: >-
+            The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time:
+            never who made the change or where.
+          items:
+            type: object
+            required: [status, at]
+            additionalProperties: false
+            properties:
+              status: { $ref: "common.yaml#/OrderStatus" }
+              at: { $ref: "common.yaml#/UtcTimestamp" }
+  unevaluatedProperties: false
 OrderList:
   type: object
   required: [items, next_cursor]
