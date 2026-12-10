@@ -1,0 +1,172 @@
+MissionStop:
+  type: object
+  description: >-
+    One end of a mission: the sender's address (`Mission.pickup`) or the recipient's (`Mission.delivery`). It carries no phone number.
+  required: [name, street, zone_id, zone_name, note, latitude, longitude, window]
+  additionalProperties: false
+  properties:
+    name:
+      type: [string, "null"]
+      description: >-
+        Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from
+        `accepted` on (AL05 shows no recipient name in an offer).
+    street: { type: string }
+    zone_id: { $ref: "common.yaml#/ResourceId" }
+    zone_name:
+      type: string
+      description: The délégation, in French, as `QuoteZone.zone_name`.
+    note:
+      type: [string, "null"]
+      description: The landmark or instruction of the address. Null when there is none.
+    latitude:
+      type: [number, "null"]
+      minimum: -90
+      maximum: 90
+      description: WGS84. Null when the address has no pin (R201). The only thing a navigation link carries.
+    longitude:
+      type: [number, "null"]
+      minimum: -180
+      maximum: 180
+      description: WGS84. Null when the address has no pin (R201).
+    window:
+      description: The time window of this stop (the pickup slot, R503). Null when there is none.
+      oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
+MissionParcels:
+  type: object
+  description: What the driver carries on this mission, in total.
+  required: [count, size, weight_grams]
+  additionalProperties: false
+  properties:
+    count: { type: integer, minimum: 1 }
+    size:
+      description: The order's parcel size; the mission takes the order's, not one per parcel.
+      $ref: "common.yaml#/ParcelTypeCode"
+    weight_grams:
+      type: integer
+      minimum: 0
+      description: The declared weight (`weight_declared_g` of the parcels), in grams.
+Mission:
+  type: object
+  description: >-
+    A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
+    The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
+  required:
+    - id
+    - order_id
+    - tracking_number
+    - kind
+    - status
+    - offered_at
+    - expires_at
+    - arrived_at
+    - finished_at
+    - service
+    - pickup
+    - delivery
+    - parcels
+    - cash_to_collect_millimes
+    - proof_level
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status: { $ref: "common.yaml#/MissionStatus" }
+    offered_at: { $ref: "common.yaml#/UtcTimestamp" }
+    expires_at:
+      description: >-
+        The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the
+        delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so
+        it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer
+        does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    arrived_at:
+      description: >-
+        The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's
+        reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md
+        line 57).
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    finished_at:
+      description: Null until the mission is finished.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    service: { $ref: "common.yaml#/ServiceCode" }
+    pickup:
+      description: >-
+        The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05);
+        `kind` says which leg this mission is, and the driver acts on that one.
+      $ref: "#/MissionStop"
+    delivery:
+      description: The delivery place (the recipient's address). Same shape as `pickup`; see `kind`.
+      $ref: "#/MissionStop"
+    parcels: { $ref: "#/MissionParcels" }
+    cash_to_collect_millimes:
+      description: >-
+        The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the
+        order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg
+        collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    proof_level:
+      description: >-
+        The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
+        strongest level among its parcels.
+      $ref: "common.yaml#/ProofLevel"
+MissionRefused:
+  type: object
+  description: The answer of a refusal, the mission id and its new status only, with no place and no parcel.
+  required: [id, status]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    status:
+      type: string
+      const: refused
+MissionList:
+  type: object
+  required: [items, next_cursor, server_time]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Mission" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    server_time:
+      description: >-
+        The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the
+        countdown against `expires_at` (when it is set) with it.
+      $ref: "common.yaml#/UtcTimestamp"
+MissionRefuseRequest:
+  type: object
+  description: LIV-03, the motivated refusal.
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      description: >-
+        Free text, required. Its minimum and maximum length are server settings (G-33, unsourced, setting): the contract only
+        refuses an empty one. A text that breaks the settings answers 400 VALIDATION_FAILED on `reason`.
+MissionEventType:
+  type: string
+  description: >-
+    The kind of event the phone reports. `arrived`: the driver is at the pickup or the delivery address; it sets `arrived_at`.
+    Other types join with their features, each with its own plan (#183).
+  enum: [arrived]
+MissionEventRequest:
+  type: object
+  description: >-
+    The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of
+    the action and reuses `event_id` on a retry.
+  required: [event_id, occurred_at, type]
+  additionalProperties: false
+  properties:
+    event_id:
+      description: Made by the phone. Scoped per driver, so the same id sent by two drivers is two events.
+      $ref: "common.yaml#/ResourceId"
+    occurred_at:
+      description: When the driver did it, by the phone's clock. The server records its own reception time besides.
+      $ref: "common.yaml#/UtcTimestamp"
+    type: { $ref: "#/MissionEventType" }
