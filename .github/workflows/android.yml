@@ -65,9 +65,18 @@ jobs:
       - name: Build the web app and sync Capacitor
         run: pnpm --filter @fastgo/driver android:devapk
 
+      # Caches the Gradle and Maven downloads between runs: Maven Central answered 429 (too many requests) on 2 of the first 3 runs.
+      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+
+      # Up to 3 tries, 60 s apart, for the same reason. A real build error fails 3 times and the job stays red.
       - name: Build the debug APK
         working-directory: apps/driver/android
-        run: ./gradlew assembleDebug
+        run: |
+          for try in 1 2 3; do
+            if ./gradlew assembleDebug; then exit 0; fi
+            if [ "$try" -lt 3 ]; then echo "Gradle failed (try $try of 3), waiting 60 s"; sleep 60; fi
+          done
+          exit 1
 
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
