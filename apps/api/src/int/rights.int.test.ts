@@ -201,6 +201,23 @@ const EXPECTED: Record<string, Expect> = {
     ro: "none",
     rls: false,
   },
+  // GH-182 RV-21: the app reads its own return fees, never `settled_by`, and writes none (the return flow will, through a definer).
+  "core.return_charges": {
+    app: [],
+    appCols: {
+      SELECT: [
+        "account_id",
+        "amount_millimes",
+        "created_at",
+        "id",
+        "order_id",
+        "parcel_id",
+        "settled_at",
+      ],
+    },
+    ro: "none",
+    rls: true,
+  },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
@@ -273,6 +290,8 @@ const ERASER: Record<string, Rights> = {
     c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
   },
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
+  // GH-182: close_account reads the amount due (core.amount_due), its own rows only.
+  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {

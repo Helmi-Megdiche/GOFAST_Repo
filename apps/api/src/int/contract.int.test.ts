@@ -299,6 +299,16 @@ describe("Schemathesis against the contract", () => {
     });
   }
 
+  // GH-182: the return balance of the signed-in private customer (200, 0 here). `negative_data_rejection` is off as for the other
+  // signed-in runs (the fixed Cookie header is always sent).
+  it("finds no difference on getMyBalance, signed in as a private customer", async () => {
+    await schemathesis(
+      ["getMyBalance"],
+      ["unsupported_method", "negative_data_rejection"],
+      [`Cookie: session=${holderCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {

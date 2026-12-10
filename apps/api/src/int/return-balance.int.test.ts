@@ -1,0 +1,476 @@
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { runSmsOutbox } from "../auth/outbox-worker.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SmsSender } from "../auth/sms.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { Db } from "../db/index.ts";
+import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { meOptions } from "../me/wiring.ts";
+import { ordersOptions } from "../orders/wiring.ts";
+import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import pg from "pg";
+import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// GH-182 (R605): the return balance over HTTP and in the database: the table and its rights (RV-21), the one reader (RV-15), the route,
+// the cash-order refusal read twice (B1 of the supervisor), and the close that the amount due blocks.
+
+const ORIGIN = "https://gofast.example";
+const PASSWORD = "correct horse battery";
+const WEB = "https://app.gofast.example";
+
+class CaptureSms extends SmsSender {
+  sent: { phone: string; text: string }[] = [];
+  override async send(phone: string, text: string): Promise<void> {
+    this.sent.push({ phone, text });
+  }
+  codeFor(phone: string): string {
+    const m = [...this.sent]
+      .reverse()
+      .find((s) => s.phone === phone)
+      ?.text.match(/\d{6}/);
+    if (!m) throw new Error("no code sent");
+    return m[0];
+  }
+}
+
+let testDb: TestDb;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let appDb: Db;
+let workerDb: Db;
+let app: NestFastifyApplication;
+const sms = new CaptureSms();
+const square = (lon: number, lat: number) =>
+  `ST_Multi(ST_GeomFromText('POLYGON((${lon} ${lat}, ${lon + 0.1} ${lat}, ${lon + 0.1} ${lat + 0.1}, ${lon} ${lat + 0.1}, ${lon} ${lat}))', 4326))::geography`;
+const ZONES = { alpha: randomUUID(), bravo: randomUUID() };
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redis = createRedis(r.url);
+  appDb = new Db(testDb.url("fastgo_app"), 6);
+  workerDb = new Db(testDb.url("fastgo_worker"), 2);
+  await q(
+    `insert into core.zones (id, name, name_ar, name_en, governorate, area, active) values
+       ($1, 'Alpha', 'ألفا', 'Alpha town', 'Tunis', ${square(10, 36)}, true),
+       ($2, 'Bravo', 'برافو', 'Bravo town', 'Ariana', ${square(10.1, 36)}, true)`,
+    [ZONES.alpha, ZONES.bravo],
+  );
+  app = await buildApp();
+  target = app;
+}, 240_000);
+/** The API with every clock it has (sessions, proofs, prices, orders) given by `now`; the real one when omitted. */
+async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
+  // `totpKey` and `staffSignIn` belong to the staff sign-in of 25a (#25): variables, not literals, so this file compiles with the
+  // switch (main) and without it (after 25a), and neither side needs an edit when the two meet.
+  const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), now };
+  const config = { nodeEnv: "test" as const, allowedOrigins: [ORIGIN], staffSignIn: false };
+  const auth = authOptions(config, deps);
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions({ ...deps, webUrl: WEB }),
+    meOptions(deps),
+  );
+  // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
+  const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
+  return createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers, idempotency },
+  );
+}
+afterAll(async () => {
+  await app?.close();
+  await appDb?.close();
+  await workerDb?.close();
+  redis?.disconnect();
+  await stopRedis?.();
+  await testDb?.stop();
+});
+
+/** The app the helpers call: the real-clock one, or the one of the RV-08 block. */
+let target: NestFastifyApplication;
+let ip = "10.20.0.1";
+type Res = { statusCode: number; headers: Record<string, unknown>; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+const call = (
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  url: string,
+  opts: { body?: unknown; cookie?: string; key?: string; headers?: Record<string, string> } = {},
+): Promise<Res> =>
+  target.inject({
+    method,
+    url,
+    remoteAddress: ip,
+    payload: opts.body as object | undefined,
+    headers: {
+      ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}),
+      ...(opts.key ? { "idempotency-key": opts.key } : {}),
+      ...opts.headers,
+    },
+  }) as unknown as Promise<Res>;
+
+const sessionOf = (res: Res): string => {
+  const m = [res.headers["set-cookie"]]
+    .flat()
+    .join(";")
+    .match(/session=([^;]+)/);
+  if (!m?.[1]) throw new Error("no session cookie");
+  return m[1];
+};
+async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
+  expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
+    202,
+  );
+  for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
+  const ok = await call("POST", "/v1/phone-checks/verify", {
+    body: { phone, purpose, code: sms.codeFor(phone) },
+  });
+  expect(ok.statusCode).toBe(200);
+  return ok.json().phone_check_id as string;
+}
+let phoneSeq = 0;
+/** A signed-in customer. `verified: false` clears phone_verified_at so the order asks for a proof. */
+async function customer(
+  verified = true,
+  kind: "customer" | "merchant" = "customer",
+  name = "Client Test",
+): Promise<{ cookie: string; phone: string; id: string }> {
+  phoneSeq += 1;
+  const phone = `+2162055${String(1000 + phoneSeq)}`;
+  const res = await call("POST", "/v1/accounts", {
+    body: {
+      kind,
+      name,
+      phone,
+      phone_check_id: await proof(phone, "signUp"),
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    },
+  });
+  expect(res.statusCode).toBe(201);
+  const id = (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows[0]
+    .id as string;
+  if (!verified) await q("update core.accounts set phone_verified_at = null where id = $1", [id]);
+  return { cookie: sessionOf(res), phone, id };
+}
+
+const quoteBody = (over: Record<string, unknown> = {}) => ({
+  service: "standard",
+  parcel_type: "small",
+  parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+  departure: { text: "12 Rue Secrète du Test", pin: { x: 10.05, y: 36.05 } },
+  arrival: { text: "34 Avenue Confidentielle", pin: { x: 10.15, y: 36.05 } },
+  ...over,
+});
+const newQuote = async (over: Record<string, unknown> = {}) => {
+  const res = await call("POST", "/v1/quotes", { body: quoteBody(over) });
+  expect(res.statusCode).toBe(201);
+  return res.json();
+};
+/** A pickup window is always relative to the clock (R503, RV-08): no date is written as a literal. */
+const hoursAhead = (h: number, now = Date.now()) => new Date(now + h * 3_600_000).toISOString();
+/** Both ends come from ONE read of the clock: window(26, 26) is empty, never a millisecond long. */
+const window = (fromH: number, toH: number) => {
+  const now = Date.now();
+  return { start_at: hoursAhead(fromH, now), end_at: hoursAhead(toH, now) };
+};
+/** The order body for a quote, as the form sends it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const orderBody = (quote: any, who: { phone: string }, over: Record<string, unknown> = {}) => ({
+  quote_id: quote.id,
+  accepted_total_millimes: quote.total_millimes,
+  sender: {
+    name: "Expéditeur Test",
+    phone: who.phone,
+    address: { text: "12 Rue Secrète du Test", pin: { x: 10.05, y: 36.05 } },
+    slot: window(24, 26),
+  },
+  recipient: {
+    name: "Destinataire Test",
+    phone: "+21620999001",
+    address: { text: "34 Avenue Confidentielle", pin: { x: 10.15, y: 36.05 } },
+    instructions: "Sonner deux fois",
+    sms_locale: "ar",
+    save: false,
+  },
+  parcel: {
+    type: "small",
+    parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+    content: "Documents",
+    fragile: false,
+    packaging: false,
+  },
+  service: { code: "standard" },
+  payment_mode: "cashPickup",
+  terms_accepted: true,
+  ...over,
+});
+const place = (who: { cookie: string }, body: unknown, key: string = randomUUID()) =>
+  call("POST", "/v1/orders", { body, cookie: who.cookie, key });
+
+const rows = async (text: string, values: unknown[] = []) =>
+  (await q(text, values)).rows as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** An order of `who` that came back (final, so close is not blocked by it), and its parcels. */
+async function returnedOrder(who: {
+  cookie: string;
+  phone: string;
+}): Promise<{ order: string; parcels: string[] }> {
+  const res = await place(who, orderBody(await newQuote(), who));
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  const order = res.json().id as string;
+  await q("update core.orders set status = 'returned' where id = $1", [order]);
+  const parcels = (
+    await q("select id from core.parcels where order_id = $1 order by position", [order])
+  ).rows.map((r) => r.id as string);
+  return { order, parcels };
+}
+/** A fee the return flow would write (it has no writer yet: the superuser stands in for it). */
+async function charge(
+  who: { id: string },
+  order: string,
+  parcel: string,
+  amount = 5000,
+): Promise<string> {
+  return (
+    await q(
+      "insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) values ($1, $2, $3, $4) returning id",
+      [parcel, order, who.id, amount],
+    )
+  ).rows[0].id as string;
+}
+const settle = (id: string, by: string) =>
+  q("update core.return_charges set settled_at = now(), settled_by = $2 where id = $1", [id, by]);
+const balanceOf = async (who: { cookie: string }) => {
+  const r = await call("GET", "/v1/me/balance", { cookie: who.cookie });
+  expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+  return r.json().return_balance_millimes as number;
+};
+const orders = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
+/** The app login, as the API runs: identity set for one transaction. */
+const asApp = async (userId: string, sql: string, values: unknown[] = []) => {
+  const c = new pg.Client({ connectionString: testDb.url("fastgo_app") });
+  await c.connect();
+  try {
+    await c.query("begin");
+    await c.query(
+      "select set_config('app.user_id', $1, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)",
+      [userId],
+    );
+    const r = await c.query(sql, values);
+    await c.query("commit");
+    return r;
+  } catch (e) {
+    await c.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    await c.end();
+  }
+};
+
+describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", () => {
+  it("the app login reads its own rows only, never settled_by, and cannot insert, update or delete (42501); a read-back shows nothing changed", async () => {
+    ip = "10.82.0.1";
+    const a = await customer();
+    const b = await customer();
+    const ra = await returnedOrder(a);
+    const rb = await returnedOrder(b);
+    const ca = await charge(a, ra.order, ra.parcels[0]!);
+    await charge(b, rb.order, rb.parcels[0]!);
+    expect((await asApp(a.id, "select id from core.return_charges")).rows).toEqual([{ id: ca }]);
+    await expect(asApp(a.id, "select settled_by from core.return_charges")).rejects.toMatchObject({
+      code: "42501",
+    });
+    for (const sql of [
+      `insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) values ('${ra.parcels[1]}', '${ra.order}', '${a.id}', 1)`,
+      `update core.return_charges set settled_at = now(), settled_by = '${a.id}' where id = '${ca}'`,
+      `update core.return_charges set amount_millimes = 1 where id = '${ca}'`,
+      `delete from core.return_charges where id = '${ca}'`,
+    ])
+      await expect(asApp(a.id, sql), sql.slice(0, 30)).rejects.toMatchObject({ code: "42501" });
+    expect(
+      await rows(
+        "select amount_millimes, settled_at from core.return_charges where account_id = $1",
+        [a.id],
+      ),
+    ).toEqual([{ amount_millimes: "5000", settled_at: null }]);
+  });
+
+  it("CHECKs: an amount of 0, a half-settled row, a settlement before the charge, the parcel of another order, an account that is not the owner, a company order: all refused", async () => {
+    ip = "10.82.0.2";
+    const a = await customer();
+    const b = await customer();
+    const r = await returnedOrder(a);
+    const other = await returnedOrder(b);
+    const ins = (parcel: string, order: string, account: string, amount = 5000) =>
+      q(
+        "insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) values ($1, $2, $3, $4)",
+        [parcel, order, account, amount],
+      );
+    await expect(ins(r.parcels[0]!, r.order, a.id, 0)).rejects.toMatchObject({ code: "23514" });
+    await expect(ins(other.parcels[0]!, r.order, a.id)).rejects.toThrow(/not of this order/);
+    await expect(ins(r.parcels[0]!, r.order, b.id)).rejects.toThrow(/not the owner/);
+    const id = await charge(a, r.order, r.parcels[0]!);
+    await expect(
+      q("update core.return_charges set settled_at = now() where id = $1", [id]),
+    ).rejects.toMatchObject({
+      code: "23514",
+    });
+    await expect(
+      q(
+        "update core.return_charges set settled_at = created_at - interval '1 second', settled_by = $2 where id = $1",
+        [id, a.id],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+    // a company order has no owner account: no charge can be written for it (R605 names the private customer)
+    const m = await customer(true, "merchant");
+    const mr = await returnedOrder(m);
+    await expect(ins(mr.parcels[0]!, mr.order, m.id)).rejects.toThrow(/not the owner/);
+  });
+
+  it("RV-15: close_account reads the amount due through core.amount_due, which reads the one return balance", async () => {
+    const def = (await q("select pg_get_functiondef('core.close_account()'::regprocedure) as d"))
+      .rows[0].d as string;
+    expect(def).toMatch(/core\.amount_due\(v_actor\)/);
+    const due = (await q("select pg_get_functiondef('core.amount_due(uuid)'::regprocedure) as d"))
+      .rows[0].d as string;
+    expect(due).toMatch(/core\.return_balance\(p_account\)/);
+  });
+});
+
+describe("GH-182 R605: GET /v1/me/balance", () => {
+  it("0 with no charge; the open charges of the caller only, settled ones not counted, another account's never; a merchant member is 403, no session 401", async () => {
+    ip = "10.82.1.1";
+    const a = await customer();
+    const b = await customer();
+    expect(await balanceOf(a)).toBe(0);
+    const r = await returnedOrder(a);
+    const c1 = await charge(a, r.order, r.parcels[0]!, 5000);
+    await charge(a, r.order, r.parcels[1]!, 3000);
+    const rb = await returnedOrder(b);
+    await charge(b, rb.order, rb.parcels[0]!, 9000);
+    expect(await balanceOf(a)).toBe(8000);
+    await settle(c1, a.id);
+    expect(await balanceOf(a)).toBe(3000);
+    const m = await customer(true, "merchant");
+    expect((await call("GET", "/v1/me/balance", { cookie: m.cookie })).statusCode).toBe(403);
+    expect((await call("GET", "/v1/me/balance")).statusCode).toBe(401);
+  });
+});
+
+describe("GH-182 R605 B1: a cash order is refused while a return fee is owed, read before the proof and again under the lock", () => {
+  it("cashPickup and cashDelivery: 422 returnFeeDue on payment_mode, no order, the proof NOT spent, no SMS; settled, the same proof places the order", async () => {
+    ip = "10.82.2.1";
+    const a = await customer(false);
+    await q("update core.accounts set phone_verified_at = now() where id = $1", [a.id]);
+    const r = await returnedOrder(a);
+    await q("update core.accounts set phone_verified_at = null where id = $1", [a.id]);
+    const id = await charge(a, r.order, r.parcels[0]!);
+    const check = await proof(a.phone, "order");
+    const quote = await newQuote();
+    const before = await orders();
+    const tracking = async () =>
+      Number(
+        (await q("select count(*) as n from core.outbox where topic = 'sms.tracking'")).rows[0].n,
+      );
+    const sent = await tracking();
+    for (const over of [{}, { payment_mode: "cashDelivery", freight_payer_accepted: true }]) {
+      const res = await place(a, orderBody(quote, a, { phone_check_id: check, ...over }));
+      expect([res.statusCode, res.json().error.fields]).toEqual([
+        422,
+        [{ name: "payment_mode", reason: "returnFeeDue" }],
+      ]);
+    }
+    expect(await orders()).toBe(before);
+    expect(await tracking()).toBe(sent);
+    await settle(id, a.id);
+    const ok = await place(a, orderBody(quote, a, { phone_check_id: check }));
+    expect(ok.statusCode, JSON.stringify(ok.json())).toBe(201);
+  });
+
+  it("a payment on account is refused for what it is today (contractRequired), not for the balance", async () => {
+    ip = "10.82.2.2";
+    const a = await customer();
+    const r = await returnedOrder(a);
+    await charge(a, r.order, r.parcels[0]!);
+    const res = await place(a, orderBody(await newQuote(), a, { payment_mode: "account" }));
+    expect(res.json().error.fields).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("R202: the same key and body after a charge appeared answer the first order (201), no second order", async () => {
+    ip = "10.82.2.3";
+    const a = await customer();
+    const r = await returnedOrder(a);
+    const body = orderBody(await newQuote(), a);
+    const key = randomUUID();
+    const first = await place(a, body, key);
+    expect(first.statusCode).toBe(201);
+    await charge(a, r.order, r.parcels[0]!);
+    const before = await orders();
+    const again = await place(a, body, key);
+    expect([again.statusCode, again.json().id]).toEqual([201, first.json().id]);
+    expect(await orders()).toBe(before);
+  });
+
+  it("twin of the race: a charge that appears after the service's read is refused by the read under the lock (422, no order row)", async () => {
+    ip = "10.82.2.4";
+    const a = await customer();
+    const r = await returnedOrder(a);
+    await charge(a, r.order, r.parcels[0]!);
+    // The first read of the request (the service's) sees 0, every later read the real balance: the charge "appears" in between.
+    await q("create sequence core.test_balance_reads");
+    await q("grant usage on sequence core.test_balance_reads to fastgo_app");
+    const real = (
+      await q("select pg_get_functiondef('core.return_balance(uuid)'::regprocedure) as d")
+    ).rows[0].d as string;
+    await q(`create or replace function core.return_balance(p_account uuid) returns bigint
+      language sql volatile set search_path = pg_catalog, core, pg_temp as $$
+      select case when nextval('core.test_balance_reads') = 1 then 0::bigint
+             else (select coalesce(sum(c.amount_millimes), 0)::bigint from core.return_charges c
+                    where c.account_id = p_account and c.settled_at is null) end
+    $$`);
+    try {
+      const before = await orders();
+      const res = await place(a, orderBody(await newQuote(), a));
+      expect([res.statusCode, res.json().error?.fields]).toEqual([
+        422,
+        [{ name: "payment_mode", reason: "returnFeeDue" }],
+      ]);
+      expect(await orders()).toBe(before);
+    } finally {
+      await q(real);
+      await q("drop sequence core.test_balance_reads");
+    }
+    expect(
+      (
+        await q(
+          "select provolatile from pg_proc where oid = 'core.return_balance(uuid)'::regprocedure",
+        )
+      ).rows[0].provolatile,
+    ).toBe("s");
+  });
+});
+
+describe("GH-182 R105 R605: the amount due blocks the close", () => {
+  it("409 amount_due amountDue while a fee is owed, nothing erased; settled, the close goes through (204)", async () => {
+    ip = "10.82.3.1";
+    const a = await customer();
+    const r = await returnedOrder(a);
+    const id = await charge(a, r.order, r.parcels[0]!);
+    const res = await call("DELETE", "/v1/me", { cookie: a.cookie });
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      409,
+      [{ name: "amount_due", reason: "amountDue" }],
+    ]);
+    expect(
+      await rows("select status, phone_e164 from core.accounts where id = $1", [a.id]),
+    ).toEqual([{ status: "active", phone_e164: a.phone }]);
+    await settle(id, a.id);
+    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
+  });
+});
