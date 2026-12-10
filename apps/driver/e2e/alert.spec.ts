@@ -4,7 +4,6 @@ import {
   LOCALES,
   beeps,
   checkScreen,
-  eventRows,
   fill,
   goOnDuty,
   missionRows,
@@ -48,7 +47,8 @@ for (const locale of LOCALES) {
       await expect(alert).toContainText(offerName(locale.code, "express"));
       await expect(alert).toContainText("Boutique Yasmine");
       await expect(alert).toContainText("Avenue Habib Bourguiba");
-      await expect(alert).toContainText("Amel B.");
+      // AL05 shows no recipient name: the server sends it only once the mission is accepted
+      await expect(alert).not.toContainText("Amel B.");
       await expect(alert).toContainText(/48[.,]500[\s\u00a0]TND/);
       await expect(alert).toContainText(t.proof.codeOrAgentPhoneWithSignatureAndPhoto);
       await expect(
@@ -63,7 +63,7 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al05");
     });
 
-    test("Accepter: one event even with a double click, the mission goes to the list, the alert closes", async ({
+    test("Accepter, even with a double click: the mission goes to the list, the alert closes", async ({
       page,
     }) => {
       await useClock(page);
@@ -80,7 +80,6 @@ for (const locale of LOCALES) {
       ).toBeVisible();
       // the new mission is the last of the list
       await expect(main.getByRole("listitem").last()).toContainText("Boutique Yasmine");
-      expect(await eventRows(page)).toHaveLength(1);
       expect(await samiRows(page, "accepted")).toHaveLength(4);
       // the alert does not come back
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -111,7 +110,6 @@ for (const locale of LOCALES) {
         await alert.getByRole("button", { name: t.alert.send }).click();
         await expect(alert.getByText(error)).toBeVisible();
         await expect(field).toHaveAttribute("aria-invalid", "true");
-        expect(await eventRows(page)).toHaveLength(0);
         expect((await missionRows(page)).filter((m) => m.status === "proposed")).toHaveLength(1);
       }
       await checkScreen(page, locale, "al05-refuse");
@@ -128,9 +126,7 @@ for (const locale of LOCALES) {
       const rows = await missionRows(page);
       expect(rows.filter((m) => m.status === "refused")).toHaveLength(1);
       expect(rows.filter((m) => m.status === "proposed")).toHaveLength(0);
-      const events = await eventRows(page);
-      expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({ action: "refuse", reason: REASON });
+      expect(rows.find((m) => m.status === "refused")).toMatchObject({ refusalReason: REASON });
       // gone: not in the list (still the three of AL04)
       await expect(
         page
@@ -214,10 +210,31 @@ for (const locale of LOCALES) {
       await page.clock.setFixedTime(new Date(expiresAt + 5000));
       await alert.getByRole("button", { name: t.alert.accept }).click();
       await expect(alert).toHaveAccessibleName(t.alert.expiredTitle);
-      // No accept event was applied (the only event is the server's own expiry), and nothing was accepted.
-      expect((await eventRows(page)).filter((e) => e.action === "accept")).toHaveLength(0);
+      // Nothing was accepted.
       expect(await samiRows(page, "accepted")).toHaveLength(3);
       await expect.poll(async () => (await samiRows(page, "expired")).length).toBe(1);
+    });
+
+    test("an offer with no delay (expires_at null) shows no countdown and no expiry, and is answered as usual", async ({
+      page,
+    }) => {
+      await useClock(page);
+      await signIn(page, locale.code);
+      await goOnDuty(page, locale.code);
+      await sendOffer(page, locale.code, "noDelay");
+      const alert = dialog(page);
+      await expect(alert).toBeVisible();
+      await expect(alert.getByRole("timer")).toHaveCount(0);
+      expect((await missionRows(page)).find((m) => m.status === "proposed")?.expiresAt).toBeNull();
+      // a long time later (fake clock) it is still there, still not expired
+      await page.clock.runFor(10 * 60_000);
+      await expect(alert).toBeVisible();
+      await expect(alert).toHaveAccessibleName(t.alert.title);
+      await expect(alert.getByRole("timer")).toHaveCount(0);
+      await checkScreen(page, locale, "al05-nodelay");
+      await alert.getByRole("button", { name: t.alert.accept }).click();
+      await expect(alert).toHaveCount(0);
+      expect(await samiRows(page, "accepted")).toHaveLength(4);
     });
 
     test("off duty: no alert and the dev button refuses to create an offer", async ({ page }) => {
@@ -259,7 +276,6 @@ for (const locale of LOCALES) {
       const rows = await missionRows(page);
       expect(rows.filter((m) => m.status === "proposed")).toHaveLength(1);
       expect(await samiRows(page, "accepted")).toHaveLength(3);
-      expect(await eventRows(page)).toHaveLength(0);
     });
 
     test("two offers at once: one alert at a time, the oldest first (by offered_at, not by id)", async ({
@@ -334,7 +350,8 @@ for (const locale of LOCALES) {
       await expect(alert).toBeVisible();
       await expect(alert.locator("bdi").filter({ hasText: /^FG-/ })).toHaveText(code);
       // nothing was answered on the way
-      expect(await eventRows(page)).toHaveLength(0);
+      expect(await samiRows(page, "proposed")).toHaveLength(1);
+      expect(await samiRows(page, "accepted")).toHaveLength(3);
     });
   });
 

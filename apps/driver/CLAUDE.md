@@ -8,7 +8,7 @@ App id `tn.gofast.driver`, app name `GOFAST Livreur` (a working name, see `capac
 
 Vite 8, React 19, react-router 8 (`BrowserRouter`, SPA), use-intl 4 (the same catalogs as the web, namespace `driverApp`),
 Tailwind CSS v4 with the `@fastgo/ui` theme and components, TypeScript strict, vitest (happy-dom), Playwright + axe-core.
-Everything runs on mock data: there is no driver route in `packages/contract` yet, so no API call and no contract change.
+Everything runs on mock data: no API call and no adapter yet. The driver routes are in `packages/contract` (merged, #186) and the mock answers like them.
 
 Not in D0 (later PRs; missions and the alert came with D1): scan, proof, cash, offline queue, location, permission screens (AL02, IP03 to IP06),
 earnings and planning (LIV-11 is L2: no "Gains" tab), dark mode (L2: no "Apparence" screen), the native `android/` folder
@@ -89,8 +89,8 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 | `fg.driver.mock.devices`  | `{deviceId: driverId}`: the devices known to the mock "server"                                                                                                                       |
 | `fg.driver.mock.pinState` | `{driverId: {failedAttempts, lockedUntil}}`: the PIN count and lock, per driver. No PIN                                                                                              |
 | `fg.driver.mock.duty`     | `{driverId: {onDuty, since}}`: per driver (LIV-02)                                                                                                                                   |
-| `fg.driver.mock.missions` | `{missionId: mission + driverId}` (LIV-03, LIV-04). Seeded with the fixtures when the key is absent; `{}` is an empty table (the empty state). Removing the key brings the fixtures back (limit of a client-only mock) |
-| `fg.driver.mock.missionEvents` | `{eventId: {driverId, missionId, action accept/refuse/expire, fingerprint, from, to, reason, occurredAt, receivedAt, answer}}`: the events the mock "server" applied (R402). A repeat of an `eventId` with the same body gets the first answer; with another body it is refused (`eventReused`). Refused moves write nothing |
+| `fg.driver.mock.missions` | `{missionId: mission + driverId}` (LIV-03, LIV-04); a refused row also keeps `refusalReason`. `expiresAt` is a date or `null` (no delay: the offer never expires). The row keeps the delivery name, the answer hides it while the mission is `proposed`. Seeded with the fixtures when the key is absent; `{}` is an empty table (the empty state). Removing the key brings the fixtures back (limit of a client-only mock) |
+| _(removed)_ `fg.driver.mock.missionEvents` | No longer written: accept and refuse replay by state, so there is no event id and no event table. An old value in a phone's storage is ignored |
 
 - Fixtures (`lib/data/fixtures/drivers.ts`, fake): Sami (the driver of the mockups) and Amine (a second driver, for the tests that two drivers
   never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged. **They ship in every build** while the mock is the only adapter (the
@@ -138,13 +138,21 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 - Domain (`packages/domain/src/driver`): `MISSION_ACCEPT_DELAY_S` (120, from the AL05 timer), `REFUSAL_REASON_MIN_LENGTH` and `MAX_LENGTH`
   (3 and 200): all unsourced, `unsourced, ask GOFAST`. `cleanRefusalReason` trims and counts characters. Mission states and guards are
   `MissionStatus`, `MISSION_NEXT` and `checkMissionMove` (origin `public`); the cahier's "proposée" is `proposed`.
-- `MissionPort` (`lib/data/ports.ts`): `list`, `offers`, `accept(missionId, event)`, `refuse(missionId, reason, event)`, `expireDue(now)` (mock only).
-  Every write takes a `DriverEvent {eventId, occurredAt}` made on the phone at the click (`lib/event.ts`, R402). The mock keeps the events it
-  applied: the same id with the same body gets the first answer and changes nothing; the same id with another body is `eventReused`.
-  A refused move writes nothing. Accept or refuse after `expires_at` is `expired` (even if the screen still shows the alert); accept while
-  off duty is `offDuty`; a move the state table does not allow is `illegalMove`. `offers` is empty while off duty.
+- `MissionPort` (`lib/data/ports.ts`): `list`, `offers`, `accept(missionId)`, `refuse(missionId, reason)`, `expireDue(now)` (mock only). The mock answers
+  like the driver contract (`mission-accept.yaml`, `mission-refuse.yaml`, `missions.yaml`): **replay by state, no event id**. A mission already
+  `accepted` by this driver answers ok again and writes nothing (even after `expires_at`, even off duty); the same for `refused` and refuse. Otherwise
+  the refusals, in order: `expired` (status `expired`, or a set `expires_at` has passed), `notOffered` (any other state than `proposed`), then
+  `offDuty` (accept only); `invalidReason` and `notFound` (unknown id, another driver's mission, nobody signed in); `unavailable` (storage refused,
+  nothing changed). Refuse answers `{id, status: "refused"}` only (`MissionRefused`). A refused move writes nothing. `list` holds live missions only
+  (`proposed` not expired, `accepted`, `arrived`); `offers` is its `proposed` ones, empty off duty. `MissionStop.name` is `null` on the `delivery` stop
+  while the mission is `proposed` (the alert shows no recipient name); the name comes from `accepted`. `expiresAt` is `string | null`: null means no
+  delay is set, the offer never expires (no countdown, no expiry view).
+- Sign-in: a wrong PIN answers `wrong` with no count of attempts left (the server still counts and locks, the screen shows "Code incorrect." and then the
+  lock). `lib/platform.ts` `signInTransport()` is `bearer` in the Android app (`Capacitor.isNativePlatform()`) and `cookie` in the iPhone PWA and the
+  browser. Nothing calls it yet; the API adapter sends it as `transport` and keeps a bearer `session_token` only in the Android Keystore (never
+  localStorage), see the comment on `signIn` in `ports.ts`.
 - Which state is where (RV-14, `lib/missions.ts`): `proposed` is the alert, `accepted` and `arrived` are the list ("En cours" is the first,
-  an `arrived` mission first, then by offer time; the others are "Ensuite (n)"), `refused`, `expired` and `finished` are history (no screen in D1).
+  an `arrived` mission first, then by offer time; the others are "Ensuite (n)"), `refused`, `expired` and `finished` are not listed by the port at all.
 - AL04 (`components/missions-list.tsx`, `screens/home.tsx`): header "En service", the "En cours" card (name, street and délégation, note,
   cash with the shared money helper, window "Avant 13 h 00" with the shared date helper), "Ensuite (n)", an empty state. "Itinéraire" links:
   Google Maps `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>` and Waze `https://waze.com/ul?ll=<lat>,<lng>&navigate=yes`
@@ -154,21 +162,20 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 - AL05 (`components/offer-alert.tsx`): `MissionsProvider` (`components/missions-provider.tsx`) holds the duty state, the missions and the offers
   and reads the port again every 5 s, on focus, when the tab shows again and when another tab writes the storage. An offer opens a full-screen
   `<dialog role="alertdialog">` (modal: the page behind is inert, the focus stays inside; Escape does nothing): offer, tracking code, pickup and
-  delivery, parcels, cash, proof level, a countdown to the server's `expires_at` (`lib/countdown.ts`), Accepter, Refuser. Refuser opens the reason
+  delivery, parcels, cash, proof level, a countdown to the server's `expires_at` (`lib/countdown.ts`; no countdown and no progress bar when it is null), Accepter, Refuser. Refuser opens the reason
   step (required text, counter, Envoyer, Retour). One alert at a time, oldest first. At 0 it says "Mission expirée" and OK closes it. Going off duty,
-  or the port no longer listing the offer, closes it without accepting (RV-33). One event per action, kept for a retry; a double click sends one.
+  or the port no longer listing the offer, closes it without accepting (RV-33). A double click sends one request (in-flight guard).
 - Sound (`lib/alert-sound.ts`): a repeating Web Audio tone (no file) and `navigator.vibrate`, started when the alert opens, stopped on accept,
   refuse step, expiry or close. It never throws without `AudioContext` or `vibrate`. A browser that blocks audio until a tap: the alert shows a
   line "Le son est désactivé" and the button "Activer le son" (AL03 and AL04) unlocks audio for the session.
-- Dev screen: the button "Envoyer une nouvelle offre" creates a `proposed` mission for the signed-in driver with `expires_at = now + accept delay`;
-  while off duty it creates nothing and says so. The tool is `lib/data/mock/dev-offers.ts` (`createDevOfferTool`), built from the gated dev screen only and
+- Dev screen: the buttons "Envoyer une nouvelle offre" (`expires_at = now + accept delay`) and "Envoyer une offre sans délai" (`expires_at: null`) create a `proposed`
+  mission for the signed-in driver; while off duty they create nothing and say so. The tool is `lib/data/mock/dev-offers.ts` (`createDevOfferTool`), built from the gated dev screen only and
   not from the production mock port; it carries its own marker (`fg-driver-dev-offer-tool`), and `check:dist` fails if the bundle holds that marker or the
   dev screen's. The e2e sends it from a second tab.
 - Server time (S2): every port answer carries `serverNow` (ISO). `lib/server-clock.ts` keeps the offset (server minus phone) of the last answer; the
   countdown, the expiry view and the provider's `expireDue` use `now() + offset`, so a phone clock that is 40 s off does not change when an offer ends.
 - An offer closed because the driver went off duty (or the port stopped listing it) is not remembered: if the driver is on duty again before it expires,
   it is offered again. Only an answered offer, or one whose expiry view was read, is not shown again.
-- The mock keys its events by `eventId` alone. The real server scopes event ids per driver, so the API adapter must not assume an id is unique across drivers.
 - E2E port: 3110 in CI; a local run can set `DRIVER_E2E_PORT` (for example 3112).
 
 ## Open questions added by D1 (for GOFAST)
@@ -179,8 +186,8 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 10. What is "En cours" when two missions are accepted: D1 shows an `arrived` mission first, then the oldest offer. Is there a route order set by dispatch?
 11. Offer sound and vibration: no spec; D1 uses a short repeating tone.
 12. The proof level shown on the alert is the order's `proof_level` of the cahier (three levels), not the three words "code, signature, photo" of the plan.
-13. Does the API give its own time? The countdown reads the server clock through `serverNow` on every answer (the mock's is the app clock). The real
-    API needs a `Date` header or a field for it, or the countdown falls back to the phone clock (a wrong phone clock then moves the end of an offer).
+13. Answered by the contract: every driver route answers the standard `Date` header (failures included) and `GET /v1/missions` carries `server_time`.
+    The API adapter feeds `serverNow` from them; the countdown keeps reading the server clock.
 
 ## What comes next
 

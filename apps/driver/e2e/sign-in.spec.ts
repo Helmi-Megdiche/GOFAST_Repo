@@ -77,12 +77,12 @@ test.describe("LIV-01 sign-in", () => {
     await expect(page).toHaveURL(/\/fr\/missions$/);
   });
 
-  test("a wrong PIN shows the attempts left and clears the boxes", async ({ page }) => {
+  test("a wrong PIN shows a message with no count and clears the boxes", async ({ page }) => {
     await openSignIn(page);
     await typePin(page, BAD_PIN);
-    await expect(page.getByRole("alert")).toHaveText(
-      fill(t.signIn.wrong, { count: String(DRIVER_PIN_MAX_ATTEMPTS - 1) }),
-    );
+    await expect(page.getByRole("alert")).toHaveText(t.signIn.wrong);
+    // the contract gives no count of attempts left: no digit in the message
+    await expect(page.getByRole("alert")).not.toContainText(/\d/);
     await progress(page, 0);
     await expect(page).toHaveURL(/\/fr\/connexion$/);
     // typing again removes the message, and the right PIN then signs in
@@ -103,9 +103,7 @@ test.describe("LIV-01 sign-in", () => {
 
     for (let n = 1; n < DRIVER_PIN_MAX_ATTEMPTS; n++) {
       await typePin(page, BAD_PIN);
-      await expect(page.getByRole("alert")).toHaveText(
-        fill(t.signIn.wrong, { count: String(DRIVER_PIN_MAX_ATTEMPTS - n) }),
-      );
+      await expect(page.getByRole("alert")).toHaveText(t.signIn.wrong);
     }
     await typePin(page, BAD_PIN);
     // the lock ends one lock time after the last wrong PIN, shown in Africa/Tunis (UTC+1)
@@ -171,9 +169,7 @@ test.describe("LIV-01 sign-in", () => {
 
     // a clean count: one wrong PIN leaves max - 1 attempts, then the right PIN signs in
     await typePin(page, BAD_PIN);
-    await expect(page.getByRole("alert")).toHaveText(
-      fill(t.signIn.wrong, { count: String(DRIVER_PIN_MAX_ATTEMPTS - 1) }),
-    );
+    await expect(page.getByRole("alert")).toHaveText(t.signIn.wrong);
     await typePin(page, GOOD_PIN);
     await expect(page).toHaveURL(/\/fr\/missions$/);
   });

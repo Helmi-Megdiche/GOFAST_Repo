@@ -9,7 +9,7 @@ import { driverAuthPort, type DeviceStatus } from "@/lib/data";
 import { nextAfterSignIn } from "@/lib/guard";
 import { DarkFrame } from "./dark-frame";
 
-type Problem = { kind: "wrong"; attemptsLeft: number } | { kind: "error" } | null;
+type Problem = { kind: "wrong" } | { kind: "error" } | null;
 
 const KEY =
   "flex h-15 items-center justify-center rounded-lg border-0 bg-neutral-light text-2xl font-medium text-navy " +
@@ -72,7 +72,7 @@ export function SignInScreen() {
           setProblem(null);
           setLockedUntil(result.lockedUntil);
         } else if (result.reason === "wrong") {
-          setProblem({ kind: "wrong", attemptsLeft: result.attemptsLeft });
+          setProblem({ kind: "wrong" });
         } else {
           setProblem({ kind: "error" });
         }
@@ -183,7 +183,7 @@ export function SignInScreen() {
           })}
         </Alert>
       ) : problem?.kind === "wrong" ? (
-        <Alert tone="error">{t("signIn.wrong", { count: String(problem.attemptsLeft) })}</Alert>
+        <Alert tone="error">{t("signIn.wrong")}</Alert>
       ) : problem?.kind === "error" ? (
         <Alert tone="error">{t("genericError")}</Alert>
       ) : null}
