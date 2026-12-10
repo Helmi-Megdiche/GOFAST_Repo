@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@fastgo/config": "workspace:*",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "^10.14.0",

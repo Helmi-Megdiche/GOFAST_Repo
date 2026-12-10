@@ -158,6 +158,10 @@
       "accountEmail": {
         "title": "E-mail address | GOFAST",
         "description": "Add or change the e-mail of your GOFAST account."
+      },
+      "installer": {
+        "title": "Install GOFAST on your phone | GOFAST",
+        "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
       }
     }
   },
@@ -1410,7 +1414,12 @@
       },
       "loading": "Loading your orders…",
       "orderLine": "{count, plural, one {# parcel} other {# parcels}} · {service}",
-      "seeDetailOf": "See the details of order {code}"
+      "seeDetailOf": "See the details of order {code}",
+      "install": {
+        "title": "Add GOFAST to your phone",
+        "text": "Open it like an app from your home screen.",
+        "link": "See how"
+      }
     },
     "pro": {
       "title": "Merchant space",
@@ -1903,5 +1912,33 @@
       "navLabel": "Back-office",
       "user": "Account"
     }
+  },
+  "pwa": {
+    "name": "GOFAST",
+    "shortName": "GOFAST"
+  },
+  "install": {
+    "title": "Add GOFAST to your phone",
+    "lead": "You then open it like an app, without going through an app store.",
+    "iphone": {
+      "title": "iPhone (Safari)",
+      "share": "Tap Share",
+      "shareHint": "In the Safari toolbar.",
+      "home": "Choose “Add to Home Screen”",
+      "homeHint": "Scroll down the list if needed.",
+      "add": "Tap Add",
+      "addHint": "The GOFAST icon appears on your screen."
+    },
+    "android": {
+      "title": "Android (Chrome)",
+      "menu": "Tap the menu ⋮",
+      "menuHint": "In Chrome.",
+      "install": "Choose “Install app”",
+      "installHint": "On some phones: “Add to Home screen”.",
+      "confirm": "Tap Install",
+      "confirmHint": "The GOFAST icon appears on your screen."
+    },
+    "smsNote": "Without notifications, you still receive important messages by SMS.",
+    "continue": "Continue without installing"
   }
 }

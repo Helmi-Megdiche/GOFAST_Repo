@@ -12,7 +12,7 @@ Playwright + axe-core for end-to-end checks. Everything runs on mock data for no
 
 ```
 apps/web/
-├─ public/brand/            logo-dark.png (navy backgrounds), logo-light.png (light backgrounds)
+├─ public/brand/            logo-dark.png (navy backgrounds), logo-light.png (light backgrounds), TEMP app icons (icon-192, icon-512, icon-maskable-512, apple-touch-icon)
 ├─ public/examples/         bon-de-commande-exemple.pdf (W16 sample slip, marked EXEMPLE, fake data)
 ├─ e2e/                     Playwright tests (ui, routing, public-site, order-flow, auth) + helpers.ts
 ├─ playwright.config.ts     builds and serves the app on :3100 with FG_DEV_UI=1
@@ -30,9 +30,10 @@ apps/web/
    │     ├─ layout.tsx      <html lang dir> (the only place), fonts, intl provider, skip link. No chrome.
    │     ├─ (site)/         route group (not in the URL): layout.tsx = header, <main id="main">, footer
    │     │  ├─ page.tsx (home), not-found.tsx, [...rest]/page.tsx (unknown path -> localized 404)
-   │     │  ├─ services, commercants, suivi, zones, aide, contact, livreur, legal/[doc]   public site (French slugs in every language)
+   │     │  ├─ services, commercants, suivi, zones, aide, contact, livreur, installer (IP01), legal/[doc]   public site (French slugs in every language)
    │     │  ├─ connexion, inscription, code, mot-de-passe(/nouveau), google-telephone   W18 to W22, noindex
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
+   │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
    │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
    │     ├─ (pro)/          merchant space chrome, same parts: pro (P01 skeleton), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
@@ -40,6 +41,7 @@ apps/web/
    │                        verification, code, confirmation, hors-zone (W11 to W17), all noindex
    ├─ components/           app-level components (site-header/footer, mobile-menu, money, page-hero...)
    │  ├─ home/, tracking/, zones/, help/, contact/, driver/   one folder per page that has client forms
+   │  ├─ install/           numbered install steps of /installer
    │  ├─ account/           C01 to C09 views (orders, invoices, claims, address book, profile, close-account dialog, e-mail screen), use-loader (loading/error/retry), order status badge, guard, nav
    │  ├─ order/             cmd header, cancel-placed-order (CMD-08, on C03 and W16), step frame, one component per step, price aside, address field
    │  ├─ auth/              W18 to W22 forms, the shared code step (W20), mock Google chooser
@@ -51,6 +53,7 @@ apps/web/
       ├─ order/             draft (the one localStorage module), clock, example-data, schemas, steps (guard),
       │                     request, submit (idempotency). Unsourced values: packages/domain/src/order/constants.ts
       ├─ auth/              route guard, in-memory auth flow (safeNext is in packages/domain)
+      ├─ pwa/               manifest builder (pure), standalone detection (installed app or not)
       ├─ seo.ts, page.ts    title/description/canonical/hreflang helper, locale + metadata helpers
       ├─ storage.ts         safe localStorage access (missing, full or broken storage never breaks a page)
       └─ the pure rules (phone, digits, tracking code, limits, constants, pricing, slots, proof, split,
@@ -126,6 +129,15 @@ apps/web/
 - No hex values here. Use the token classes (`bg-orange`, `text-ink`, `border-line`...). The Tailwind
   palette is replaced by the GOFAST tokens, so default colors such as `bg-blue-500` do not exist.
 - Dark mode is L2: tokens are ready (`[data-theme="dark"]`), there is no toggle.
+
+## Installable app (GH-37, FE-13)
+
+- Each language is its own app: `/[locale]/manifest.webmanifest` (`lib/pwa/manifest.ts`, pure, catalog keys `pwa.*`) has `id` and `scope` `/<locale>/`, `start_url` `/<locale>/compte`, `lang`, `dir`. `theme_color` and `background_color` are `PWA_THEME_COLOR` and `PWA_BACKGROUND_COLOR` from `packages/ui` (a unit test keeps them equal to the tokens). `proxy.ts` does not touch the manifest (its matcher skips paths with a dot); `/manifest.webmanifest` and an unknown language are 404.
+- The head links come from `generateMetadata` and `generateViewport` of `[locale]/layout.tsx` (manifest, `appleWebApp`, apple-touch-icon, theme-color).
+- `/[locale]/installer` (IP01) shows the iPhone (Safari) and Android (Chrome) steps, both always, server rendered, no detection. C01 shows a banner linking to it (`components/account/install-banner.tsx`), hidden when the page runs installed (`display-mode: standalone` or `navigator.standalone`).
+- The scope is per language: switching language inside the installed app leaves the scope (Chrome shows its bar). `/installer` is linked only from the C01 banner for now.
+- No service worker, on purpose: Chrome on Android 108+ installs from the menu without one. An in-page "Install" button (`beforeinstallprompt`) would need one, so it is not built. Offline mode and Web Push (IP02 notifications) are not built either; important messages still arrive by SMS (R102).
+- The app icons in `public/brand/` are TEMP, made from the logo mark, until Helmi sends the real icon. Replace the four files with the same names and sizes.
 
 ## /dev/ui
 
