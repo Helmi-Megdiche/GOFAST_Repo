@@ -10,6 +10,7 @@ import {
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
+  type GuestPlan,
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
@@ -123,26 +124,44 @@ export class OrdersRepo implements OrdersPort {
     return (r.rows[0] as { k: "none" | "light" | "full" }).k;
   }
 
-  async lightAccountFor(
-    phone: string,
-    name: string,
-    locale: string,
-    at: Date,
-  ): Promise<{ id: string; created: boolean }> {
-    try {
-      const r = await this.db.withNoActor((tx) =>
-        tx.execute(
-          sql`select id, created from core.light_account_for_order(${phone}, ${name}, ${locale}, ${at.toISOString()}::timestamptz)`,
-        ),
+  async guestOrderOwner(scope: string): Promise<string | null> {
+    if (!scope.startsWith("guest:")) return null;
+    const r = await this.db.withNoActor((tx) =>
+      tx.execute(sql`select core.guest_order_owner(${scope}) as owner`),
+    );
+    return ((r.rows as Raw[])[0]?.owner as string | null | undefined) ?? null;
+  }
+
+  async insertGuest(plan: GuestPlan): Promise<{ order: OrderOut; accountId: string }> {
+    const { guest, autoConfirmFor, ...base } = plan;
+    return this.db.withNoActor(async (tx) => {
+      let light: { id: string; created: boolean };
+      try {
+        light = (
+          await tx.execute(
+            sql`select id, created from core.light_account_for_order(${guest.phone}, ${guest.name}, ${guest.locale}, ${base.at.toISOString()}::timestamptz)`,
+          )
+        ).rows[0] as { id: string; created: boolean };
+      } catch (error) {
+        // a full account appeared with this phone after the check (a race): the same answer as the check gives
+        const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
+        if (cause?.code === "23505" && cause.constraint === "accounts_phone_full")
+          throw new ApiError("RULE_REFUSED", [{ name: "sender.phone", reason: "accountExists" }]);
+        throw error;
+      }
+      // B2: from here the transaction acts as the light account (transaction-local, as Db.withActor sets it).
+      await tx.execute(
+        sql`select set_config('app.user_id', ${light.id}, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)`,
       );
-      return r.rows[0] as { id: string; created: boolean };
-    } catch (error) {
-      // a full account appeared with this phone after the check (a race): the same answer as the check gives
-      const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
-      if (cause?.code === "23505" && cause.constraint === "accounts_phone_full")
-        throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "accountExists" }]);
-      throw error;
-    }
+      const actor: Actor = { userId: light.id, accountId: light.id, role: "individual" };
+      const order = await this.insertIn(tx, {
+        ...base,
+        actor,
+        markPhoneVerified: false,
+        autoConfirm: autoConfirmFor(light.created),
+      });
+      return { order, accountId: light.id };
+    });
   }
 
   async readAccount(actor: Actor): Promise<AccountRow | null> {
@@ -164,12 +183,17 @@ export class OrdersRepo implements OrdersPort {
   // ---- create -----------------------------------------------------------------------------------------------
 
   async insert(plan: OrderPlan): Promise<OrderOut> {
+    return this.run(plan.actor, (tx) => this.insertIn(tx, plan));
+  }
+
+  /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
+  private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
     const owner =
       actor.role === "merchant"
         ? { account: null, company: actor.accountId }
         : { account: actor.userId, company: null };
-    return this.run(actor, async (tx) => {
+    {
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).
@@ -259,7 +283,7 @@ export class OrdersRepo implements OrdersPort {
         );
       }
       return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
-    });
+    }
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */

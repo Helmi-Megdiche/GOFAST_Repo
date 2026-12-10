@@ -11,16 +11,18 @@ post:
     quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field
     `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a
     pickup window already over; checked before the phone proof is spent),
-    and `invalid` on `phone_check_id` for a spent or wrong proof (`accountExists` there for a guest, below). A proof for `sender.phone` lets the order
+    and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
     also names staff; creating an order on behalf of a customer is not in this version.
     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed
     `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED
-    `accountExists` on `phone_check_id` and the proof stays usable (R101: nothing before the right code tells whether a phone
+    `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone
     has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the
     order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password
-    reset, gives that account a password and keeps its orders.
+    reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is
+    idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and
+    body) answers the first order again, with no session set.
   tags: [orders]
   x-roles: [individual, merchant, guest]
   security:

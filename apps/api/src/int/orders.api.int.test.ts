@@ -259,7 +259,7 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     for (let i = 0; i < 2; i += 1) {
       const r = await asGuest(body);
       expect(r.statusCode).toBe(422);
-      expect(r.json().error.fields).toEqual([{ name: "phone_check_id", reason: "accountExists" }]);
+      expect(r.json().error.fields).toEqual([{ name: "sender.phone", reason: "accountExists" }]);
       expect(r.headers["set-cookie"]).toBeUndefined();
     }
     expect(await orders()).toBe(before);
@@ -317,6 +317,87 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     expect(again.statusCode).toBe(201);
     expect(again.json().id).toBe(first.json().id);
     expect(await accountOf(phone)).toHaveLength(1);
+  });
+
+  it("B1 R202: the 201 sets the cookie but its body is lost; the same key and bytes again, now signed in, answer the SAME order (one order, one account, no session set)", async () => {
+    ip = "10.20.9.7";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const key = randomUUID();
+    const before = await orders();
+    const first = await asGuest(body, key);
+    expect(first.statusCode).toBe(201);
+    const cookie = sessionOf(first);
+    const again = await call("POST", "/v1/orders", { body, key, cookie });
+    expect([again.statusCode, again.json().id]).toEqual([201, first.json().id]);
+    expect(again.headers["set-cookie"]).toBeUndefined();
+    expect(await orders()).toBe(before + 1);
+    expect(await accountOf(phone)).toHaveLength(1);
+  });
+
+  it("B1 R202: the stored answer is gone (purged, or the lease was lost): the guest's retry still answers its order through the owner definer, no proof needed", async () => {
+    ip = "10.20.9.8";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const key = randomUUID();
+    const first = await asGuest(body, key);
+    expect(first.statusCode).toBe(201);
+    // the interceptor's row is removed: only the order's own scope is left (the service-level replay)
+    await q("delete from core.idempotency_keys where scope like 'guest:%'");
+    const before = await orders();
+    const again = await asGuest(body, key);
+    expect([again.statusCode, again.json().id]).toEqual([201, first.json().id]);
+    expect(again.headers["set-cookie"]).toBeUndefined();
+    expect(await orders()).toBe(before);
+    expect(await accountOf(phone)).toHaveLength(1);
+  });
+
+  it("B1 R202: two guest calls at once with one key and body: one order and one account, never a 500", async () => {
+    ip = "10.20.9.9";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const key = randomUUID();
+    const before = await orders();
+    const res = await Promise.all([asGuest(body, key), asGuest(body, key)]);
+    for (const r of res) expect(r.statusCode, JSON.stringify(r.json())).toBeLessThan(500);
+    expect(res.some((r) => r.statusCode === 201)).toBe(true);
+    expect(await orders()).toBe(before + 1);
+    expect(await accountOf(phone)).toHaveLength(1);
+  });
+
+  it("B2 (RV-22): the light account and the order are one transaction: an insert that fails after the account leaves no account", async () => {
+    ip = "10.20.9.10";
+    const phone = guestPhone();
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const before = await orders();
+    // the last write of the order transaction (the tracking SMS row) is made to fail
+    await q(
+      "alter table core.outbox add constraint test_fail_tracking check (topic <> 'sms.tracking') not valid",
+    );
+    try {
+      const r = await asGuest(body);
+      expect(r.statusCode).toBe(500);
+    } finally {
+      await q("alter table core.outbox drop constraint test_fail_tracking");
+    }
+    expect(await accountOf(phone)).toHaveLength(0);
+    expect(await orders()).toBe(before);
   });
 
   it("sign-up with that phone makes the light account a full one: same id, its orders kept, the guest session ended", async () => {

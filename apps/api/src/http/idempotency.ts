@@ -119,15 +119,34 @@ export const scopeOf = (req: FastifyRequest): string | null => {
   const op = req.operation;
   const key = req.headers["idempotency-key"];
   if (op?.replay !== "key" || typeof key !== "string") return null;
-  return `${req.actor?.accountId ?? guestOf(req) ?? "anonymous"}|${op.method} ${op.path}|${key}`;
+  return `${req.actor?.accountId ?? guestScopeOf(req) ?? "anonymous"}|${op.method} ${op.path}|${key}`;
 };
 
 /**
  * #181: a guest has no account yet. Its scope is a print of its own phone proof (a random id only that guest holds), so two
  * guests who send the same key never meet. No proof: the call is refused before anything is written.
  */
-function guestOf(req: FastifyRequest): string | null {
-  if (req.actor || !req.operation?.roles.includes("guest")) return null;
+function guestScopeOf(req: FastifyRequest): string | null {
+  if (req.actor) return null;
+  return proofPrintOf(req);
+}
+
+/**
+ * #181 R202 (supervisor B1): the scope this same call would have had as a guest, signed in or not, or null (no proof, or
+ * a route closed to guests). A signed-in create looks it up too, after its own scope: the retry of a guest order made
+ * after its 201 set the cookie (RV-39: the same key and bytes, now signed in as the light account) finds the first order
+ * instead of making a second one. A signed-in call keeps its account's scope for everything else (KEY_REUSED included).
+ */
+export function guestScopeFor(req: FastifyRequest): string | null {
+  const op = req.operation;
+  const key = req.headers["idempotency-key"];
+  if (op?.replay !== "key" || typeof key !== "string") return null;
+  const print = proofPrintOf(req);
+  return print ? `${print}|${op.method} ${op.path}|${key}` : null;
+}
+
+function proofPrintOf(req: FastifyRequest): string | null {
+  if (!req.operation?.roles.includes("guest")) return null;
   const proof = (req.body as { phone_check_id?: unknown } | undefined)?.phone_check_id;
   if (typeof proof !== "string") return null;
   return `guest:${createHash("sha256").update(proof).digest("base64url")}`;

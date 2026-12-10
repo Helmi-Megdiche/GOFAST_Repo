@@ -287,6 +287,7 @@ describe("definer functions", () => {
       "close_account",
       "confirm_order",
       "create_account",
+      "guest_order_owner",
       "light_account_for_order",
       "lock_order",
       "login_account",

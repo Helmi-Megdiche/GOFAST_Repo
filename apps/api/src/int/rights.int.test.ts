@@ -283,6 +283,8 @@ const PUBLIC_READER: Record<string, Rights> = {
         "departure_zone_id",
         "ended_at",
         "id",
+        "idempotency_scope", // #181 R202: core.guest_order_owner (guest scopes only)
+        "owner_account_id", // #181 R202: core.guest_order_owner answers the owner id, nothing else
         "pickup_address_id",
         "recipient_id",
         "status",

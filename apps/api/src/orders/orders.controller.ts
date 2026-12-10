@@ -19,7 +19,7 @@ import { ApiError } from "../http/errors.ts";
 import { GUEST_SESSIONS, type GuestSessions } from "./guest-sessions.ts";
 import { Operation } from "../http/operation.ts";
 import { pickLocale } from "../http/messages.ts";
-import { scopeOf } from "../http/idempotency.ts";
+import { guestScopeFor, scopeOf } from "../http/idempotency.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import {
   type CancelRequestIn,
@@ -57,16 +57,23 @@ export class OrdersController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<OrderOut> {
-    if (req.actor) return this.orders.create(req.actor, body, { scope: scopeOf(req) });
+    if (req.actor)
+      return this.orders.create(req.actor, body, {
+        scope: scopeOf(req),
+        guestScope: guestScopeFor(req),
+      });
     // #181 (CMD-03): no session; the guard checked the Origin and the JSON body.
     const guests = this.guests;
     if (!guests) throw new ApiError("AUTH_REQUIRED");
-    const { order, accountId } = await this.orders.createAsGuest(body, {
+    const { order, accountId, replay } = await this.orders.createAsGuest(body, {
       scope: scopeOf(req),
       locale: pickLocale(req.headers["accept-language"]),
     });
     // The stored answer belongs to the new account from now on (closing it erases it, RV-18).
     req.actor = { userId: accountId, accountId, role: "individual" };
+    // R202: a replay answers the order again and opens no session, like the interceptor's stored answer (the contract:
+    // "A replay sets none"). The way back is the password reset.
+    if (replay) return order;
     // The order is committed: it is answered 201 whatever happens to the session. Without a cookie the person signs in
     // later through the password reset (the order's SMS gives the tracking number).
     try {

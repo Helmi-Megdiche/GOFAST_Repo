@@ -72,13 +72,25 @@ grant update (full_name, email, locale) on core.accounts to fastgo_public_reader
 
 -- EXECUTE first, while the migrator still owns the functions (0005).
 revoke all on function core.order_phone_account(text) from public;
+-- R202 (supervisor B1): the owner of the order made under a guest scope. A guest call has no actor, and RLS shows nothing
+-- to nobody, so the retry of a guest order whose first answer was lost reads the owner here, then the order as that
+-- owner. Only `guest:` scopes (a print of a phone proof only its holder knows); the answer is an account id, nothing else.
+grant select (idempotency_scope, owner_account_id) on core.orders to fastgo_public_reader;
+create function core.guest_order_owner(p_scope text) returns uuid
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select o.owner_account_id from core.orders o where p_scope like 'guest:%' and o.idempotency_scope = p_scope
+$$;
+
+revoke all on function core.guest_order_owner(text) from public;
 revoke all on function core.light_account_for_order(text, text, text, timestamptz) from public;
 revoke all on function core.claim_light_account(text, text, text, text, text, timestamptz) from public;
 grant execute on function core.order_phone_account(text) to fastgo_app;
+grant execute on function core.guest_order_owner(text) to fastgo_app;
 grant execute on function core.light_account_for_order(text, text, text, timestamptz) to fastgo_app;
 grant execute on function core.claim_light_account(text, text, text, text, text, timestamptz) to fastgo_app;
 grant create on schema core to fastgo_public_reader;
 alter function core.order_phone_account(text) owner to fastgo_public_reader;
+alter function core.guest_order_owner(text) owner to fastgo_public_reader;
 alter function core.light_account_for_order(text, text, text, timestamptz) owner to fastgo_public_reader;
 alter function core.claim_light_account(text, text, text, text, text, timestamptz) owner to fastgo_public_reader;
 revoke create on schema core from fastgo_public_reader;

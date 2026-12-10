@@ -90,6 +90,15 @@ export type ListQuery = {
   limit: number;
 };
 
+/**
+ * #181: a guest order's plan: no actor yet (the light account is found or made inside the transaction). `autoConfirmFor`
+ * gets whether THIS order made the account (R209: a new light account is not verified before its own order).
+ */
+export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
+  guest: { phone: string; name: string; locale: Locale };
+  autoConfirmFor: (created: boolean) => (facts: LockedOrder) => boolean;
+};
+
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
 export class ScopeTaken extends Error {}
 
@@ -105,15 +114,19 @@ export interface OrdersPort {
   settings(actor: Actor | null): Promise<Settings>;
   /** #181, R101: what the phone has, read only after the right code: no account, a light one, or a full one. */
   phoneAccount(phone: string): Promise<"none" | "light" | "full">;
-  /** #181: the light account of this phone, found or created (0019). A full account (a race) is `accountExists`. */
-  lightAccountFor(
-    phone: string,
-    name: string,
-    locale: Locale,
-    at: Date,
-  ): Promise<{ id: string; created: boolean }>;
+  /**
+   * #181 R202: the owner of the order made under a guest scope (`guest:` only), read through a definer: a guest has no
+   * actor, and RLS shows nothing to nobody. Null when no order holds that scope.
+   */
+  guestOrderOwner(scope: string): Promise<string | null>;
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
+  /**
+   * #181 B2 (RV-22): ONE transaction: the light account of the sender phone (found or made, 0019), the identity of that
+   * account set for the rest of the transaction, then the same insert as `insert`. A failure leaves no account. A full
+   * account (a race) is `accountExists` on `sender.phone`.
+   */
+  insertGuest(plan: GuestPlan): Promise<{ order: OrderOut; accountId: string }>;
   list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor">;
   get(actor: Actor, id: string): Promise<OrderOut | null>;
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
@@ -166,6 +179,8 @@ export function fieldsWithNul(body: OrderCreate): FieldError[] {
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const refuse = (name: string, reason: string) => new ApiError("RULE_REFUSED", [{ name, reason }]);
+/** The actor of a light account (#181): an individual, the account is its own user. */
+const lightActor = (id: string): Actor => ({ userId: id, accountId: id, role: "individual" });
 const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The orders of GH-22 (PR 4b-2a): create, list, get and the public tracking. Cancel and confirm come in 4b-2b. */
@@ -181,7 +196,11 @@ export class OrdersService {
    * R202, R204, R206, RV-05. Every refusal comes before the first write, and the phone proof (a write to Redis that
    * cannot be undone) is spent after all of them.
    */
-  async create(actor: Actor, body: OrderCreate, ctx: { scope: string | null }): Promise<OrderOut> {
+  async create(
+    actor: Actor,
+    body: OrderCreate,
+    ctx: { scope: string | null; guestScope?: string | null },
+  ): Promise<OrderOut> {
     const { port } = this.d;
     const bodyHash = bodyHashOf(this.d.keys, body);
     // A call that finds the order of its own key (a second call whose first one finished, or lost its lease) answers it again: no
@@ -189,6 +208,15 @@ export class OrdersService {
     // another body with that key is KEY_REUSED, never the old order.
     if (ctx.scope) {
       const done = await port.findByScope(actor, ctx.scope);
+      if (done) {
+        if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+        return done.order;
+      }
+    }
+    // #181 B1 (R202): the same call made as a guest, before its cookie arrived. Only an order this actor owns is found (RLS:
+    // the light account it became); then the same body answers it again, before any check and with no proof spent.
+    if (ctx.guestScope) {
+      const done = await port.findByScope(actor, ctx.guestScope);
       if (done) {
         if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
         return done.order;
@@ -233,11 +261,35 @@ export class OrdersService {
     phone: { verifiedBefore: boolean; markPhoneVerified: boolean },
   ): Promise<OrderOut> {
     const { port } = this.d;
-    const bodyHash = bodyHashOf(this.d.keys, body);
+    const base = this.basePlan(body, scope, at, quote);
     const plan: OrderPlan = {
+      ...base,
+      actor,
+      markPhoneVerified: phone.markPhoneVerified,
+      autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
+    };
+    try {
+      return await port.insert(plan);
+    } catch (error) {
+      if (!(error instanceof ScopeTaken) || !scope) throw error;
+      // The same key created the order in another transaction: answer that order (R202).
+      const done = await port.findByScope(actor, scope);
+      if (!done) throw new ApiError("STATE_CONFLICT");
+      if (done.bodyHash !== base.bodyHash) throw new ApiError("KEY_REUSED");
+      return done.order;
+    }
+  }
+
+  /** What every create writes, whoever the actor is (a signed-in person or the light account of a guest). */
+  private basePlan(
+    body: OrderCreate,
+    scope: string | null,
+    at: Date,
+    quote: ReadQuote,
+  ): Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> {
+    return {
       scope,
       at,
-      actor,
       quote,
       body,
       freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",
@@ -247,31 +299,23 @@ export class OrdersService {
       ),
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
       nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
-      markPhoneVerified: phone.markPhoneVerified,
-      // R209: the proof of this order marks the account verified for the next orders; it does not confirm this one (#22).
-      autoConfirm: (f) =>
-        canAutoConfirm({
-          status: f.status,
-          phoneVerified: phone.verifiedBefore,
-          accountActive: true,
-          addressesPinned: !f.addressUnconfirmed,
-          totalMillimes: f.totalMillimes,
-          capMillimes: f.settings.autoConfirmMaxMillimes,
-          lines: f.lines,
-        }),
       newTrackingNumber: this.d.newTrackingNumber ?? randomTrackingCode,
-      bodyHash,
+      bodyHash: bodyHashOf(this.d.keys, body),
     };
-    try {
-      return await port.insert(plan);
-    } catch (error) {
-      if (!(error instanceof ScopeTaken) || !scope) throw error;
-      // The same key created the order in another transaction: answer that order (R202).
-      const done = await port.findByScope(actor, scope);
-      if (!done) throw new ApiError("STATE_CONFLICT");
-      if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
-      return done.order;
-    }
+  }
+
+  /** R209: the proof of this order marks the account verified for the next orders; it does not confirm this one (#22). */
+  private autoConfirmWith(verifiedBefore: boolean): (f: LockedOrder) => boolean {
+    return (f) =>
+      canAutoConfirm({
+        status: f.status,
+        phoneVerified: verifiedBefore,
+        accountActive: true,
+        addressesPinned: !f.addressUnconfirmed,
+        totalMillimes: f.totalMillimes,
+        capMillimes: f.settings.autoConfirmMaxMillimes,
+        lines: f.lines,
+      });
   }
 
   /**
@@ -376,28 +420,54 @@ export class OrdersService {
   async createAsGuest(
     body: OrderCreate,
     ctx: { scope: string | null; locale: Locale },
-  ): Promise<{ order: OrderOut; accountId: string }> {
+  ): Promise<{ order: OrderOut; accountId: string; replay: boolean }> {
     const { port } = this.d;
+    const bodyHash = bodyHashOf(this.d.keys, body);
+    // R202 first (B1): an order already made with this scope (a retry whose first answer was lost, after the interceptor's
+    // lease) is answered again, before the proof is read: it was spent by the first call. Its owner comes from a definer
+    // (a guest has no actor); the order is then read as that owner. No new session for a replay.
+    if (ctx.scope) {
+      const owner = await port.guestOrderOwner(ctx.scope);
+      if (owner) {
+        const done = await port.findByScope(lightActor(owner), ctx.scope);
+        if (done) {
+          if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+          return { order: done.order, accountId: owner, replay: true };
+        }
+      }
+    }
     const at = this.now();
     const quote = await this.checkBody(null, body, at);
     const proofId = body.phone_check_id ?? null;
     if (!proofId) throw refuse("phone_check_id", "phoneRequired");
     if (!(await this.d.checks.peek(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
+    // R101 (supervisor, #181 choice A): the phone is the problem, not the proof: 422 on `sender.phone`, the proof kept.
     if ((await port.phoneAccount(body.sender.phone)) === "full")
-      throw refuse("phone_check_id", "accountExists");
+      throw refuse("sender.phone", "accountExists");
     // RV-22: spent before the first write; a failure after this costs one more SMS, never a second use of the proof.
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
-    const light = await port.lightAccountFor(body.sender.phone, body.sender.name, ctx.locale, at);
-    const actor: Actor = { userId: light.id, accountId: light.id, role: "individual" };
-    // The checks above ran with this `at` and this quote: the write does not run them again (RV-22). A light account made
-    // by THIS order was not verified before it (R209: no self-confirmation); one made by an earlier order was.
-    const order = await this.write(actor, body, ctx.scope, at, quote, {
-      verifiedBefore: !light.created,
-      markPhoneVerified: false,
-    });
-    return { order, accountId: light.id };
+    // B2: the light account and the order in ONE transaction. The checks above ran with this `at` and this quote: the write
+    // does not run them again (RV-22). A light account made by THIS order was not verified before it (R209: no
+    // self-confirmation); one made by an earlier order was.
+    const plan: GuestPlan = {
+      ...this.basePlan(body, ctx.scope, at, quote),
+      guest: { phone: body.sender.phone, name: body.sender.name, locale: ctx.locale },
+      autoConfirmFor: (created) => this.autoConfirmWith(!created),
+    };
+    try {
+      const done = await port.insertGuest(plan);
+      return { ...done, replay: false };
+    } catch (error) {
+      if (!(error instanceof ScopeTaken) || !ctx.scope) throw error;
+      // Another call of the same key made the order (the account of this one rolled back with it): answer that order.
+      const owner = await port.guestOrderOwner(ctx.scope);
+      const found = owner ? await port.findByScope(lightActor(owner), ctx.scope) : null;
+      if (!owner || !found) throw new ApiError("STATE_CONFLICT");
+      if (found.bodyHash !== plan.bodyHash) throw new ApiError("KEY_REUSED");
+      return { order: found.order, accountId: owner, replay: true };
+    }
   }
 
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------
