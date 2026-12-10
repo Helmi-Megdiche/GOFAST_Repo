@@ -49,3 +49,4 @@ export { NavGroup } from "./components/nav-group";
 export { Sidebar, type SidebarProps } from "./components/sidebar";
 export { PageHeader } from "./components/page-header";
 export { UserMenu } from "./components/user-menu";
+export { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "./pwa-colors";

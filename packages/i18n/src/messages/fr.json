@@ -158,6 +158,10 @@
       "accountEmail": {
         "title": "Adresse e-mail | GOFAST",
         "description": "Ajouter ou changer l'e-mail de votre compte GOFAST."
+      },
+      "installer": {
+        "title": "Installer GOFAST sur votre téléphone | GOFAST",
+        "description": "Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches."
       }
     }
   },
@@ -1410,7 +1414,12 @@
       },
       "loading": "Chargement de vos commandes…",
       "orderLine": "{count, plural, one {# colis} other {# colis}} · {service}",
-      "seeDetailOf": "Voir le détail de la commande {code}"
+      "seeDetailOf": "Voir le détail de la commande {code}",
+      "install": {
+        "title": "Ajoutez GOFAST à votre téléphone",
+        "text": "Ouvrez-le comme une application depuis votre écran d'accueil.",
+        "link": "Voir comment faire"
+      }
     },
     "pro": {
       "title": "Espace commerçant",
@@ -2028,5 +2037,33 @@
       "codeOrSignatureAndPhoto": "Code, ou signature et photo",
       "codeOrAgentPhoneWithSignatureAndPhoto": "Code obligatoire ; à défaut, validation par téléphone avec signature et photo"
     }
+  },
+  "pwa": {
+    "name": "GOFAST",
+    "shortName": "GOFAST"
+  },
+  "install": {
+    "title": "Ajoutez GOFAST à votre téléphone",
+    "lead": "Vous l'ouvrez ensuite comme une application, sans passer par un magasin d'applications.",
+    "iphone": {
+      "title": "iPhone (Safari)",
+      "share": "Touchez Partager",
+      "shareHint": "Dans la barre de Safari.",
+      "home": "Choisissez « Sur l'écran d'accueil »",
+      "homeHint": "Faites défiler la liste si besoin.",
+      "add": "Touchez Ajouter",
+      "addHint": "L'icône GOFAST apparaît sur votre écran."
+    },
+    "android": {
+      "title": "Android (Chrome)",
+      "menu": "Touchez le menu ⋮",
+      "menuHint": "Dans Chrome.",
+      "install": "Choisissez « Installer l'application »",
+      "installHint": "Sur certains téléphones : « Ajouter à l'écran d'accueil ».",
+      "confirm": "Touchez Installer",
+      "confirmHint": "L'icône GOFAST apparaît sur votre écran."
+    },
+    "smsNote": "Sans notifications, vous recevez quand même les messages importants par SMS.",
+    "continue": "Continuer sans installer"
   }
 }

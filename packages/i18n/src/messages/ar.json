@@ -158,6 +158,10 @@
       "accountEmail": {
         "title": "البريد الإلكتروني | GOFAST",
         "description": "إضافة أو تغيير البريد الإلكتروني لحسابك في GOFAST."
+      },
+      "installer": {
+        "title": "تثبيت GOFAST على هاتفك | GOFAST",
+        "description": "أضف GOFAST إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات."
       }
     }
   },
@@ -1410,7 +1414,12 @@
       },
       "loading": "جارٍ تحميل طلباتك…",
       "orderLine": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} · {service}",
-      "seeDetailOf": "عرض تفاصيل الطلب {code}"
+      "seeDetailOf": "عرض تفاصيل الطلب {code}",
+      "install": {
+        "title": "أضف GOFAST إلى هاتفك",
+        "text": "افتحه مثل أي تطبيق من شاشتك الرئيسية.",
+        "link": "اطّلع على الطريقة"
+      }
     },
     "pro": {
       "title": "مساحة التاجر",
@@ -2028,5 +2037,33 @@
       "codeOrSignatureAndPhoto": "رمز، أو توقيع وصورة",
       "codeOrAgentPhoneWithSignatureAndPhoto": "الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة"
     }
+  },
+  "pwa": {
+    "name": "GOFAST",
+    "shortName": "GOFAST"
+  },
+  "install": {
+    "title": "أضف GOFAST إلى هاتفك",
+    "lead": "ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات.",
+    "iphone": {
+      "title": "آيفون (Safari)",
+      "share": "المس زر المشاركة",
+      "shareHint": "في شريط Safari.",
+      "home": "اختر «إضافة إلى الشاشة الرئيسية»",
+      "homeHint": "مرّر القائمة إلى الأسفل عند الحاجة.",
+      "add": "المس «إضافة»",
+      "addHint": "تظهر أيقونة GOFAST على شاشتك."
+    },
+    "android": {
+      "title": "أندرويد (Chrome)",
+      "menu": "المس قائمة الخيارات ⋮",
+      "menuHint": "داخل Chrome.",
+      "install": "اختر «تثبيت التطبيق»",
+      "installHint": "في بعض الهواتف: «إضافة إلى الشاشة الرئيسية».",
+      "confirm": "المس «تثبيت»",
+      "confirmHint": "تظهر أيقونة GOFAST على شاشتك."
+    },
+    "smsNote": "حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS.",
+    "continue": "المتابعة دون التثبيت"
   }
 }

@@ -575,6 +575,8 @@ jobs:
           bash /s/test/deploy.test.sh
 
       - name: setup.sh deploy-user tests (with twins)
+        # apt inside has its own time limits and a fallback mirror; this is the last guard, far below the job's 15 min.
+        timeout-minutes: 8
         run: >-
           docker run --rm -v "$PWD/infra/servers:/s:ro"
           -e APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
