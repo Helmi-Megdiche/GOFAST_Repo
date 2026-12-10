@@ -223,7 +223,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel an order
-         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now; 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
+         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -523,6 +523,8 @@ export interface components {
         CancelRequest: {
             /** @description The fee the customer saw before cancelling (RV-05). The server compares it with the fee that applies now; a different one gives RULE_REFUSED `feeRequired` with nothing written. For staff (agent, operations, logistics, admin) it is the fee they choose to record: `none` (the default, free) or the fee that applies now; any other value gives `feeRequired`. The choice is recorded with the staff member's id. */
             accepted_fee: components["schemas"]["CancelFee"];
+            /** @description The fee amount the customer saw (`cancel_option.fee_millimes`), required with `accepted_fee` `applies`, also for staff, and refused with `none`. If it is missing, sent with `none`, or not the amount that applies now, the answer is RULE_REFUSED on this field, reason `feeRequired`, with nothing written: read the order again and ask again. The server charges its own amount; this number is only compared with it. */
+            accepted_fee_millimes?: components["schemas"]["Money"];
         };
         /** @description Replay by state (R212). Cancelling an order that is already canceled answers the same, with no new event. */
         CancelResult: {
@@ -679,7 +681,7 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
-        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
+        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
