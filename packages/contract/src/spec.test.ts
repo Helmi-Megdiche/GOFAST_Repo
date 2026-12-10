@@ -551,6 +551,12 @@ describe("GH-49 driver routes", () => {
       "on_duty",
       "session_token",
     ]);
+    // Ala's review: DriverSignedIn is DriverMe plus session_token, field for field, so the two cannot drift.
+    const signedIn = Object.entries(props("DriverSignedIn")).filter(
+      ([key]) => key !== "session_token",
+    );
+    expect(Object.fromEntries(signedIn)).toEqual(props("DriverMe"));
+    expect(required("DriverSignedIn")).toEqual([...required("DriverMe"), "session_token"]);
     expect(props("DriverSignedIn").session_token).toMatchObject({ type: ["string", "null"] });
     const scheme = components.securitySchemes as Json;
     expect(scheme.driverBearer).toMatchObject({ type: "http", scheme: "bearer" });
