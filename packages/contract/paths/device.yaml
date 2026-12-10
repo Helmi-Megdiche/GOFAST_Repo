@@ -13,6 +13,7 @@ delete:
   x-roles: [driver, logistics, admin]
   x-replay: state
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/DeviceId"
   responses:

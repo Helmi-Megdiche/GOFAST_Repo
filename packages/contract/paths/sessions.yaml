@@ -51,6 +51,7 @@ delete:
     ]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   responses:
     "204":
       description: Signed out. The session is removed from Redis.

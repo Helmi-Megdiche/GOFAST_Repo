@@ -49,7 +49,7 @@ Mission:
   type: object
   description: >-
     A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
-    The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at`.
+    The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
   required:
     - id
     - order_id
@@ -76,9 +76,11 @@ Mission:
     offered_at: { $ref: "common.yaml#/UtcTimestamp" }
     expires_at:
       description: >-
-        The end of the acceptance delay. After it the mission can no longer be accepted or refused. The length of the delay is a
-        setting of GOFAST, not a value of the contract.
-      $ref: "common.yaml#/UtcTimestamp"
+        The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the
+        delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so
+        it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer
+        does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     arrived_at:
       description: >-
         The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's
@@ -99,10 +101,15 @@ Mission:
       $ref: "#/MissionStop"
     parcels: { $ref: "#/MissionParcels" }
     cash_to_collect_millimes:
-      description: The cash the driver collects on this mission, in millimes. Null when there is none.
+      description: >-
+        The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the
+        order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg
+        collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187).
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:
-      description: The proof the delivery needs. The mission takes the order's (see `OrderParcel.proof_level`; it is per parcel in the data model).
+      description: >-
+        The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
+        strongest level among its parcels.
       $ref: "common.yaml#/ProofLevel"
 MissionRefused:
   type: object
@@ -128,7 +135,7 @@ MissionList:
     server_time:
       description: >-
         The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the
-        countdown against `expires_at` with it.
+        countdown against `expires_at` (when it is set) with it.
       $ref: "common.yaml#/UtcTimestamp"
 MissionRefuseRequest:
   type: object

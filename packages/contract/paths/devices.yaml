@@ -9,6 +9,7 @@ get:
   x-roles: [driver, logistics, admin]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"

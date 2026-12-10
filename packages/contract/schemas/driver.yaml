@@ -30,9 +30,34 @@ DriverSignInRequest:
       description: >-
         Digits only. The number of digits is a server setting (G-31, unsourced, setting): the contract does not fix it. A PIN of
         another length is a wrong PIN (401), not a validation error, so the answer does not tell the length.
+    transport:
+      type: string
+      enum: [cookie, bearer]
+      default: cookie
+      description: >-
+        How the session comes back. `bearer` is for the Android app only: the answer carries `session_token` and no cookie is set.
+        `cookie` (the default, the iPhone PWA) sets the session cookie and `session_token` is null.
+DriverSignedIn:
+  type: object
+  description: >-
+    The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the
+    session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty, session_token]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    first_name: { type: string }
+    on_duty:
+      type: boolean
+      description: LIV-02. True while the driver is available.
+    session_token:
+      type: [string, "null"]
+      description: >-
+        The opaque Redis session id, only for `transport: bearer` (null with the cookie). Kept in the Android Keystore, never logged,
+        never in `localStorage`. Not a JWT.
 DriverMe:
   type: object
-  description: The signed-in driver. The answer of the driver sign-in. It carries no phone, no e-mail and no earnings.
+  description: The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings.
   required: [driver_id, first_name, on_duty]
   additionalProperties: false
   properties:

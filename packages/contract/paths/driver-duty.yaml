@@ -6,6 +6,7 @@ get:
   x-roles: [driver]
   x-replay: none
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   responses:
     "200":
       description: The current state.
@@ -28,6 +29,7 @@ put:
   x-roles: [driver]
   x-replay: state
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   requestBody:
     required: true
     content:

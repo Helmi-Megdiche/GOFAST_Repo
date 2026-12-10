@@ -4,12 +4,13 @@ get:
   description: >-
     LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No
     refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor
-    pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` on the server's clock (every
+    pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every
     driver route also answers with the standard `Date` header, the same clock, failures included).
   tags: [missions]
   x-roles: [driver]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   parameters:
     - name: status
       in: query

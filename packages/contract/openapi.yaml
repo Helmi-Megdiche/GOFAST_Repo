@@ -122,3 +122,14 @@ components:
         The session lives in Redis and the cookie carries its id. The cookie name, the CSRF
         protection and the lifetime (customer 30 days sliding, staff 12 h) are provisional, set from
         the settings and listed in the PR.
+    driverBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The driver app on Android (Capacitor) only: `Authorization: Bearer <session id>`. The value is the same opaque Redis session
+        id as the cookie, never a JWT, so sign-out and device removal end it at once. The app keeps it in the phone's secure storage
+        (Android Keystore through a secure-storage plugin), never in `localStorage` or Preferences. It is issued only by
+        `POST /v1/driver/sessions` with `transport: bearer`, it carries only a driver session, and only the routes that list it
+        accept it; a staff member on such a route uses the cookie. The installable web app on iPhone (PWA, our own origin) uses the
+        `sessionCookie` instead (httpOnly, Secure, SameSite=Strict, same CSRF rule as the website). A customer or staff session is
+        never accepted on a driver-only route. Decided by Helmi on Ala's review of #186 (10 Dec 2026).

@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in as a driver with a known device and a PIN
-         * @description LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). The app runs in Capacitor on another origin, so the cookie and CSRF rule is decided with the API: either `SameSite=None; Secure` with a CSRF rule, or a bearer header; a contract choice open for the API owner. The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
+         * @description LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly, Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
          */
         post: operations["createDriverSession"];
         delete?: never;
@@ -301,7 +301,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -323,7 +323,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a mission
-         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
+         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
          */
         post: operations["acceptMission"];
         delete?: never;
@@ -363,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a mission with a reason
-         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
+         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
          */
         post: operations["refuseMission"];
         delete?: never;
@@ -769,12 +769,21 @@ export interface components {
             /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
             locked_until: components["schemas"]["UtcTimestamp"] | null;
         };
-        /** @description The signed-in driver. The answer of the driver sign-in. It carries no phone, no e-mail and no earnings. */
+        /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
         DriverMe: {
             driver_id: components["schemas"]["ResourceId"];
             first_name: string;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+        };
+        /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings. */
+        DriverSignedIn: {
+            driver_id: components["schemas"]["ResourceId"];
+            first_name: string;
+            /** @description LIV-02. True while the driver is available. */
+            on_duty: boolean;
+            /** @description The opaque Redis session id, only for `transport: bearer` (null with the cookie). Kept in the Android Keystore, never logged, never in `localStorage`. Not a JWT. */
+            session_token: string | null;
         };
         /** @description The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN. */
         DriverSignInRequest: {
@@ -785,6 +794,12 @@ export interface components {
              * @description Digits only. The number of digits is a server setting (G-31, unsourced, setting): the contract does not fix it. A PIN of another length is a wrong PIN (401), not a validation error, so the answer does not tell the length.
              */
             pin: string;
+            /**
+             * @description How the session comes back. `bearer` is for the Android app only: the answer carries `session_token` and no cookie is set. `cookie` (the default, the iPhone PWA) sets the session cookie and `session_token` is null.
+             * @default cookie
+             * @enum {string}
+             */
+            transport: "cookie" | "bearer";
         };
         DutyChange: {
             on_duty: boolean;
@@ -887,16 +902,16 @@ export interface components {
             name?: string;
             notifications?: components["schemas"]["NotificationPrefs"];
         };
-        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at`. */
+        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187). */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
-            /** @description The end of the acceptance delay. After it the mission can no longer be accepted or refused. The length of the delay is a setting of GOFAST, not a value of the contract. */
-            expires_at: components["schemas"]["UtcTimestamp"];
+            /** @description The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists. */
+            expires_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description Null until the mission is finished. */
             finished_at: components["schemas"]["UtcTimestamp"] | null;
             id: components["schemas"]["ResourceId"];
@@ -906,7 +921,7 @@ export interface components {
             parcels: components["schemas"]["MissionParcels"];
             /** @description The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05); `kind` says which leg this mission is, and the driver acts on that one. */
             pickup: components["schemas"]["MissionStop"];
-            /** @description The proof the delivery needs. The mission takes the order's (see `OrderParcel.proof_level`; it is per parcel in the data model). */
+            /** @description The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the strongest level among its parcels. */
             proof_level: components["schemas"]["ProofLevel"];
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
@@ -934,7 +949,7 @@ export interface components {
             items: components["schemas"]["Mission"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
-            /** @description The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the countdown against `expires_at` with it. */
+            /** @description The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the countdown against `expires_at` (when it is set) with it. */
             server_time: components["schemas"]["UtcTimestamp"];
         };
         /** @description What the driver carries on this mission, in total. */
@@ -1760,7 +1775,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DriverMe"];
+                    "application/json": components["schemas"]["DriverSignedIn"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

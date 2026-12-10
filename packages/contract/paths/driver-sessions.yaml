@@ -2,7 +2,7 @@ post:
   operationId: createDriverSession
   summary: Sign in as a driver with a known device and a PIN
   description: >-
-    LIV-01, cahier p.54. Sets the session cookie and answers the signed-in driver. The checks run in this order: the body (400), the
+    LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), the
     device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then
     the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this
     contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the
@@ -13,9 +13,10 @@ post:
     lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and
     never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and
     every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server
-    setting (the cahier does not give it). The app runs in Capacitor on another origin, so the cookie and CSRF rule is decided with
-    the API: either `SameSite=None; Secure` with a CSRF rule, or a bearer header; a contract choice open for the API owner. The
-    sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
+    setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android
+    app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly,
+    Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis
+    session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
   tags: [driver]
   x-roles: [public]
   x-replay: none
@@ -31,7 +32,7 @@ post:
       description: Signed in.
       content:
         application/json:
-          schema: { $ref: "../schemas/driver.yaml#/DriverMe" }
+          schema: { $ref: "../schemas/driver.yaml#/DriverSignedIn" }
     "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }

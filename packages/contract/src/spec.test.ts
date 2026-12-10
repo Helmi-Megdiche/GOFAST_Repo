@@ -149,12 +149,16 @@ describe("operations", () => {
   );
 
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
-    "%s: a public route has no security, any other route keeps the cookie",
+    "%s: a public route has no security, a driver route takes the cookie or the driver bearer, any other keeps the cookie",
     (_name, { op }) => {
       const roles = op["x-roles"] as string[];
       if (roles.includes("public")) {
         expect(roles).toEqual(["public"]);
         expect(op.security).toEqual([]);
+      } else if (op.security !== undefined) {
+        // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
+        expect(roles).toContain("driver");
+        expect(op.security).toEqual([{ sessionCookie: [] }, { driverBearer: [] }]);
       } else {
         expect(op.security).toBeUndefined();
       }
@@ -296,8 +300,10 @@ describe("GH-49 driver routes", () => {
       expect(found?.op["x-roles"]).toEqual(roles);
       expect(found?.op["x-replay"]).toBe(replay);
       expect(found?.op["x-cahier"]).toBe(origin);
-      // A public route has no security (also checked for every route above); the others keep the cookie.
+      // A public route has no security (also checked for every route above); a driver route takes the cookie or the bearer.
       if (roles[0] === "public") expect(found?.op.security).toEqual([]);
+      else if ((roles as readonly string[]).includes("driver"))
+        expect(found?.op.security).toEqual([{ sessionCookie: [] }, { driverBearer: [] }]);
       else expect(found?.op.security).toBeUndefined();
     },
   );
@@ -351,12 +357,12 @@ describe("GH-49 driver routes", () => {
       expect(`${path} ${String(o.operationId)}`, path).not.toMatch(/enrol/i);
   });
 
-  it("POST /v1/driver/sessions: body device_id + digits-only PIN, 201 answers DriverMe, 401 for a wrong PIN, lock on the server", () => {
+  it("POST /v1/driver/sessions: body device_id + digits-only PIN, 201 answers DriverSignedIn, 401 for a wrong PIN, lock on the server", () => {
     expect(bodyRef("createDriverSession")).toBe(schemaRef("DriverSignInRequest"));
     expect(required("DriverSignInRequest")).toEqual(["device_id", "pin"]);
     expect(props("DriverSignInRequest").pin).toMatchObject({ type: "string", pattern: "^[0-9]+$" });
     expect(JSON.stringify(props("DriverSignInRequest").pin)).toContain("G-31");
-    expect(answerRef("createDriverSession", "201")).toBe(schemaRef("DriverMe"));
+    expect(answerRef("createDriverSession", "201")).toBe(schemaRef("DriverSignedIn"));
     expect(required("DriverMe")).toEqual(["driver_id", "first_name", "on_duty"]);
     const text = description("createDriverSession");
     expect(text).toContain("invalidCredentials");
@@ -452,7 +458,7 @@ describe("GH-49 driver routes", () => {
     expect(mission.service).toMatchObject({ $ref: schemaRef("ServiceCode") });
     expect(mission.proof_level).toMatchObject({ $ref: schemaRef("ProofLevel") });
     expect(mission.tracking_number).toMatchObject({ $ref: schemaRef("TrackingNumber") });
-    for (const key of ["arrived_at", "finished_at", "cash_to_collect_millimes"])
+    for (const key of ["expires_at", "arrived_at", "finished_at", "cash_to_collect_millimes"])
       expect(JSON.stringify(mission[key]), key).toContain('"null"');
     expect(JSON.stringify(mission.cash_to_collect_millimes)).toContain(schemaRef("Money"));
     const everything = JSON.stringify(
@@ -492,6 +498,68 @@ describe("GH-49 driver routes", () => {
     expect(Object.keys(props("Mission"))).not.toContain("cash_to_collect");
     expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain(schemaRef("Money"));
     expect(JSON.stringify(props("Mission").cash_to_collect_millimes)).toContain('"null"');
+  });
+
+  it("#186 decisions: expires_at null means no delay, the cash leg follows the payment, the strongest proof level", () => {
+    const mission = props("Mission");
+    expect(JSON.stringify(mission.expires_at)).toMatch(/does not expire/);
+    expect(JSON.stringify(mission.expires_at)).toContain("G-32");
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).toMatch(/cashPickup[^"]*pickup leg/);
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).toMatch(
+      /cashDelivery[^"]*delivery leg/,
+    );
+    expect(JSON.stringify(mission.proof_level)).toContain("strongest");
+    for (const id of ["acceptMission", "refuseMission"])
+      expect(description(id), id).toContain(
+        "`expires_at` is set and the server's time is after it",
+      );
+  });
+
+  it("#186 decisions: the driver bearer is accepted on the driver routes, devices and sign-out only", () => {
+    const bearer = operations
+      .filter((o) => JSON.stringify(o.op.security ?? []).includes("driverBearer"))
+      .map((o) => o.id)
+      .sort();
+    expect(bearer).toEqual(
+      [
+        "acceptMission",
+        "createMissionEvent",
+        "deleteDevice",
+        "deleteSession",
+        "getDriverDuty",
+        "getDriverSession",
+        "listDevices",
+        "listMissions",
+        "refuseMission",
+        "setDriverDuty",
+      ].sort(),
+    );
+    expect(op("getMe")?.op.security).toBeUndefined();
+  });
+
+  it("#186 decisions: Android signs in for a bearer, the iPhone PWA keeps the cookie, both one Redis session", () => {
+    const signIn = props("DriverSignInRequest");
+    expect(signIn.transport).toMatchObject({
+      type: "string",
+      enum: ["cookie", "bearer"],
+      default: "cookie",
+    });
+    expect(required("DriverSignInRequest")).not.toContain("transport");
+    expect(required("DriverSignedIn")).toEqual([
+      "driver_id",
+      "first_name",
+      "on_duty",
+      "session_token",
+    ]);
+    expect(props("DriverSignedIn").session_token).toMatchObject({ type: ["string", "null"] });
+    const scheme = components.securitySchemes as Json;
+    expect(scheme.driverBearer).toMatchObject({ type: "http", scheme: "bearer" });
+    const text = JSON.stringify(scheme.driverBearer);
+    expect(text).toMatch(/never a JWT/);
+    expect(text).toMatch(/Keystore/);
+    expect(text).toMatch(/SameSite=Strict/);
+    expect(description("createDriverSession")).toMatch(/transport: bearer/);
+    expect(description("createDriverSession")).not.toMatch(/open for the API owner/);
   });
 
   it("GET /v1/driver/session answers DriverMe, 401 without a session, and sign-out stays open to drivers", () => {
@@ -579,15 +647,15 @@ describe("GH-49 driver routes", () => {
     expect(description("listMissions")).toMatch(/`Date` header/);
   });
 
-  it("S2: the driver session text covers hashing, a new session id, the lifetime and the Capacitor cookie rule", () => {
+  it("S2: the driver session text covers hashing, a new session id, the lifetime and the transport rule", () => {
     const text = description("createDriverSession");
     for (const part of [
       /Argon2id/,
       /never logged/,
       /new session id/,
       /lifetime is a server\s+setting/,
-      /SameSite=None; Secure/,
-      /bearer header/,
+      /SameSite=Strict/,
+      /transport: bearer/,
     ])
       expect(text).toMatch(part);
   });
@@ -603,7 +671,7 @@ describe("GH-49 driver routes", () => {
   it("S4: a mission in status expired answers `expired` on accept and refuse", () => {
     for (const id of ["acceptMission", "refuseMission"])
       expect(description(id), id).toMatch(
-        /status `expired`, or the server's time is after `expires_at`/,
+        /status `expired`, or `expires_at` is set and the server's time is after it/,
       );
   });
 

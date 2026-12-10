@@ -5,12 +5,13 @@ post:
     LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no
     new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with
     nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in
-    status `expired`, or the server's time is after `expires_at`) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver
+    status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver
     is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
   tags: [missions]
   x-roles: [driver]
   x-replay: state
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/MissionId"
   responses:

@@ -18,6 +18,7 @@ post:
   x-roles: [driver]
   x-replay: event
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/MissionId"
   requestBody:
