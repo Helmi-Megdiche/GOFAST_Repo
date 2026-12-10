@@ -1535,7 +1535,7 @@ export interface components {
         TicketInput: {
             /** @description PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`. */
             category: string;
-            /** @description Trimmed first. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The cap of 2 000 characters is a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
+            /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000 characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
             message: string;
             /** @description The order the claim is about: any order of the caller (or of the caller's company), in any state, canceled included; several claims per order are allowed. An unknown order and another account's answer the same 422 (`orderNotFound`). */
             order_code: components["schemas"]["TrackingNumber"];

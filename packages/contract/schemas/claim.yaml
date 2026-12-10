@@ -32,8 +32,8 @@ TicketInput:
       minLength: 1
       maxLength: 2000
       description: >-
-        Trimmed first. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The cap of 2 000 characters is a technical
-        limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS).
+        Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000
+        characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS).
 TicketCreated:
   type: object
   required: [ref]

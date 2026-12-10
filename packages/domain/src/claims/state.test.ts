@@ -72,7 +72,7 @@ describe("GH-24 B4 RV-22: the message, checked trimmed, smallest breaking input 
     for (const blank of ["", " ", "\n\t "]) expect(claimMessageProblem(blank)).toBe("minLength");
     expect(claimMessageProblem("x".repeat(CLAIM_MESSAGE_MAX_CHARS))).toBeNull();
     expect(claimMessageProblem("x".repeat(CLAIM_MESSAGE_MAX_CHARS + 1))).toBe("maxLength");
-    // trimmed first: spaces around a full message do not count
+    // the domain rule trims first (the contract caps the text as sent: the guard answers that case before the service)
     expect(claimMessageProblem(`  ${"x".repeat(CLAIM_MESSAGE_MAX_CHARS)}  `)).toBeNull();
     // code points, not UTF-16 units: 2 000 emoji pass (JavaScript length 4 000), 2 001 do not
     expect(claimMessageProblem("😀".repeat(CLAIM_MESSAGE_MAX_CHARS))).toBeNull();
