@@ -382,6 +382,9 @@ export const tickets = core.table("tickets", {
   closedAt: tstz("closed_at"),
   archivedAt: tstz("archived_at"),
   createdAt: createdAt(),
+  // GH-24 (0021): `T-` and at least 4 digits, set by the database (default core.ticket_ref(nextval(...))); the app never writes it.
+  ref: text("ref").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const ticketMessages = core.table("ticket_messages", {
@@ -395,4 +398,6 @@ export const ticketMessages = core.table("ticket_messages", {
   body: text("body").notNull(),
   isInternal: boolean("is_internal").notNull().default(false),
   createdAt: createdAt(),
+  // GH-24 (0021): who wrote it, `client` or `staff`; an answer never carries a staff id or name.
+  authorKind: text("author_kind").notNull().default("client"),
 });
