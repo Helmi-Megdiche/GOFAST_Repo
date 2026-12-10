@@ -1,0 +1,115 @@
+DriverDeviceHint:
+  type: object
+  description: >-
+    What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver
+    is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it.
+  required: [first_name, locked_until]
+  additionalProperties: false
+  properties:
+    first_name: { type: string }
+    locked_until:
+      description: >-
+        When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not
+        locked. The phone shows the lock before the PIN is typed.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DriverSignInRequest:
+  type: object
+  description: The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN.
+  required: [device_id, pin]
+  additionalProperties: false
+  properties:
+    device_id:
+      description: >-
+        The random (v4) UUID the phone made at its first launch. It is a secret held only by the phone: no route returns it, the
+        server keeps only a hash of it, and it is not written to the logs.
+      $ref: "common.yaml#/ResourceId"
+    pin:
+      type: string
+      pattern: "^[0-9]+$"
+      format: password
+      description: >-
+        Digits only. The number of digits is a server setting (G-31, unsourced, setting): the contract does not fix it. A PIN of
+        another length is a wrong PIN (401), not a validation error, so the answer does not tell the length.
+    transport:
+      type: string
+      enum: [cookie, bearer]
+      default: cookie
+      description: >-
+        How the session comes back. `bearer` is for the Android app only: the answer carries `session_token` and no cookie is set.
+        `cookie` (the default, the iPhone PWA) sets the session cookie and `session_token` is null.
+DriverSignedIn:
+  type: object
+  description: >-
+    The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the
+    session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty, session_token]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    first_name: { type: string }
+    on_duty:
+      type: boolean
+      description: LIV-02. True while the driver is available.
+    session_token:
+      type: [string, "null"]
+      description: >-
+        The opaque Redis session id, only for `transport: bearer` (null with the cookie). Kept in the Android Keystore, never logged,
+        never in `localStorage`. Not a JWT.
+DriverMe:
+  type: object
+  description: The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    first_name: { type: string }
+    on_duty:
+      type: boolean
+      description: LIV-02. True while the driver is available.
+Device:
+  type: object
+  description: >-
+    A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it.
+  required: [id, driver_id, label, enrolled_at, last_seen_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: >-
+        An id made by the server (a UUID). It is never the phone's `device_id`, which is a secret: the server stores only a hash of
+        that one and no route, staff list included, ever returns it. This id is the `{id}` of `DELETE /v1/devices/{id}`.
+      $ref: "common.yaml#/ResourceId"
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    label:
+      type: [string, "null"]
+      description: A name for the phone (for example its model). Null when none was given.
+    enrolled_at: { $ref: "common.yaml#/UtcTimestamp" }
+    last_seen_at:
+      description: The last request this device made. Null until it made one.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DeviceList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Device" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+DutyState:
+  type: object
+  description: LIV-02. Whether the driver is available for missions.
+  required: [on_duty, since]
+  additionalProperties: false
+  properties:
+    on_duty: { type: boolean }
+    since:
+      description: When `on_duty` took its current value. Null when the driver never set it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DutyChange:
+  type: object
+  required: [on_duty]
+  additionalProperties: false
+  properties:
+    on_duty: { type: boolean }

@@ -24,6 +24,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the enrolled devices
+         * @description LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not listed. Enrolment is not part of this contract (G-30). A device is listed by its server-made `id`; the phone's `device_id` is never returned.
+         */
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a device
+         * @description LIV-01. The device stops being known: `GET /v1/driver/devices/{device_id}` and `POST /v1/driver/sessions` answer 404 for it afterwards. A driver session is bound to its device: removing it ends every session of that device, and every driver route, `GET /v1/driver/session` included, then answers 401. `{id}` is the server's id of the device (`Device.id`), never the phone's `device_id`. A driver removes their own devices; Logistique and Admin remove any. Replay by state, after the "own" check: a device that is already removed answers 204 again, like the first call, and writes nothing; a driver who deletes another driver's removed device gets 404, not 204. A device that never existed, or that belongs to another driver (for a driver), answers 404.
+         */
+        delete: operations["deleteDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the first name behind a device
+         * @description LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device" screen when the device is not known. Answers only `first_name` and `locked_until` (null when the driver is not locked); the `device_id` is never echoed. An unknown device and a revoked one give the same 404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP and per device (429 with `Retry-After`; server settings). The lookup is acceptable as a public route only because `device_id` is a random v4 UUID held by the phone alone. How a phone becomes a known device (who enrols it, with what proof, how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment route exists yet.
+         */
+        get: operations["getDriverDevice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/duty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the driver's availability
+         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own.
+         */
+        get: operations["getDriverDuty"];
+        /**
+         * Go on or off duty
+         * @description Addition to the cahier (LIV-02). Replay by state: setting the value the driver already has changes nothing, keeps `since` and answers 200. Going off duty while the driver has a mission in `accepted` or `arrived` is refused with nothing written: 409 STATE_CONFLICT with the field `on_duty` and the reason `activeMission`. The cahier does not say what happens then; this is a contract choice to confirm with GOFAST. Missions that are only `proposed` do not block it. Sending the position is not part of this route (`POST /v1/positions` joins later).
+         */
+        put: operations["setDriverDuty"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in driver
+         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session, and also once the device of the session was removed (`DELETE /v1/devices/{id}` ends every session of that device). It carries no phone, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
+         */
+        get: operations["getDriverSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as a driver with a known device and a PIN
+         * @description LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly, Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
+         */
+        post: operations["createDriverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -166,6 +290,86 @@ export interface paths {
          * @description Addition to the cahier. Another account's recipient answers 404.
          */
         patch: operations["updateRecipient"];
+        trace?: never;
+    };
+    "/v1/missions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the driver's missions
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         */
+        get: operations["listMissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a mission
+         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
+         */
+        post: operations["acceptMission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report an event of a mission
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
+         */
+        post: operations["createMissionEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a mission with a reason
+         * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
+         */
+        post: operations["refuseMission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orders": {
@@ -383,7 +587,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a phone or an e-mail and a password
-         * @description Sets the session cookie and answers with the signed-in person. A wrong password and an unknown account give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer does not tell whether an account exists (a choice of this contract, not a rule of the cahier). Attempts are limited per account and per IP. A staff account (any role of the back-office) is refused here, whatever its password: it signs in with a second factor on `POST /v1/staff/sessions` and gets the same 401 `invalidCredentials` here (T60). A driver is refused here too, and on the staff route as well: the driver sign-in (a recognised phone and a PIN, cahier p.54) does not exist yet; it is ticket #49.
+         * @description Sets the session cookie and answers with the signed-in person. A wrong password and an unknown account give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer does not tell whether an account exists (a choice of this contract, not a rule of the cahier). Attempts are limited per account and per IP. A staff account (any role of the back-office) is refused here, whatever its password: it signs in with a second factor on `POST /v1/staff/sessions` and gets the same 401 `invalidCredentials` here (T60). A driver is refused here too, and on the staff route as well: the driver signs in with a recognised device and a PIN on `POST /v1/driver/sessions` (cahier p.54, ticket #49).
          */
         post: operations["createSession"];
         /** Sign out */
@@ -530,6 +734,22 @@ export interface components {
             /** @enum {string} */
             status: "canceled";
         };
+        /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
+        Device: {
+            driver_id: components["schemas"]["ResourceId"];
+            enrolled_at: components["schemas"]["UtcTimestamp"];
+            /** @description An id made by the server (a UUID). It is never the phone's `device_id`, which is a secret: the server stores only a hash of that one and no route, staff list included, ever returns it. This id is the `{id}` of `DELETE /v1/devices/{id}`. */
+            id: components["schemas"]["ResourceId"];
+            /** @description A name for the phone (for example its model). Null when none was given. */
+            label: string | null;
+            /** @description The last request this device made. Null until it made one. */
+            last_seen_at: components["schemas"]["UtcTimestamp"] | null;
+        };
+        DeviceList: {
+            items: components["schemas"]["Device"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
         /** @description A discount line. Its amounts are negative or zero, the only ones that may be. */
         DiscountLine: {
             count: number;
@@ -543,6 +763,53 @@ export interface components {
          * @example -1500
          */
         DiscountMillimes: number;
+        /** @description What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it. */
+        DriverDeviceHint: {
+            first_name: string;
+            /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
+            locked_until: components["schemas"]["UtcTimestamp"] | null;
+        };
+        /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
+        DriverMe: {
+            driver_id: components["schemas"]["ResourceId"];
+            first_name: string;
+            /** @description LIV-02. True while the driver is available. */
+            on_duty: boolean;
+        };
+        /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings. */
+        DriverSignedIn: {
+            driver_id: components["schemas"]["ResourceId"];
+            first_name: string;
+            /** @description LIV-02. True while the driver is available. */
+            on_duty: boolean;
+            /** @description The opaque Redis session id, only for `transport: bearer` (null with the cookie). Kept in the Android Keystore, never logged, never in `localStorage`. Not a JWT. */
+            session_token: string | null;
+        };
+        /** @description The driver sign-in (LIV-01, cahier p.54), a recognised phone and a PIN. */
+        DriverSignInRequest: {
+            /** @description The random (v4) UUID the phone made at its first launch. It is a secret held only by the phone: no route returns it, the server keeps only a hash of it, and it is not written to the logs. */
+            device_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: password
+             * @description Digits only. The number of digits is a server setting (G-31, unsourced, setting): the contract does not fix it. A PIN of another length is a wrong PIN (401), not a validation error, so the answer does not tell the length.
+             */
+            pin: string;
+            /**
+             * @description How the session comes back. `bearer` is for the Android app only: the answer carries `session_token` and no cookie is set. `cookie` (the default, the iPhone PWA) sets the session cookie and `session_token` is null.
+             * @default cookie
+             * @enum {string}
+             */
+            transport: "cookie" | "bearer";
+        };
+        DutyChange: {
+            on_duty: boolean;
+        };
+        /** @description LIV-02. Whether the driver is available for missions. */
+        DutyState: {
+            on_duty: boolean;
+            /** @description When `on_duty` took its current value. Null when the driver never set it. */
+            since: components["schemas"]["UtcTimestamp"] | null;
+        };
         /**
          * @description The code never changes; the message follows Accept-Language. The first eleven are the cahier's table. INTERNAL_ERROR (500) is an addition, accepted on 14 Nov 2026.
          * @enum {string}
@@ -634,6 +901,97 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             name?: string;
             notifications?: components["schemas"]["NotificationPrefs"];
+        };
+        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
+        Mission: {
+            /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
+            arrived_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187). */
+            cash_to_collect_millimes: components["schemas"]["Money"] | null;
+            /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
+            delivery: components["schemas"]["MissionStop"];
+            /** @description The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists. */
+            expires_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Null until the mission is finished. */
+            finished_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["MissionKind"];
+            offered_at: components["schemas"]["UtcTimestamp"];
+            order_id: components["schemas"]["ResourceId"];
+            parcels: components["schemas"]["MissionParcels"];
+            /** @description The pickup place (the sender's address). A mission always carries both legs, because the offer shows both (AL05); `kind` says which leg this mission is, and the driver acts on that one. */
+            pickup: components["schemas"]["MissionStop"];
+            /** @description The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the strongest level among its parcels. */
+            proof_level: components["schemas"]["ProofLevel"];
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["MissionStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. */
+        MissionEventRequest: {
+            /** @description Made by the phone. Scoped per driver, so the same id sent by two drivers is two events. */
+            event_id: components["schemas"]["ResourceId"];
+            /** @description When the driver did it, by the phone's clock. The server records its own reception time besides. */
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            type: components["schemas"]["MissionEventType"];
+        };
+        /**
+         * @description The kind of event the phone reports. `arrived`: the driver is at the pickup or the delivery address; it sets `arrived_at`. Other types join with their features, each with its own plan (#183).
+         * @enum {string}
+         */
+        MissionEventType: "arrived";
+        /**
+         * @description The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient.
+         * @enum {string}
+         */
+        MissionKind: "pickup" | "delivery";
+        MissionList: {
+            items: components["schemas"]["Mission"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the countdown against `expires_at` (when it is set) with it. */
+            server_time: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description What the driver carries on this mission, in total. */
+        MissionParcels: {
+            count: number;
+            /** @description The order's parcel size; the mission takes the order's, not one per parcel. */
+            size: components["schemas"]["ParcelTypeCode"];
+            /** @description The declared weight (`weight_declared_g` of the parcels), in grams. */
+            weight_grams: number;
+        };
+        /** @description The answer of a refusal, the mission id and its new status only, with no place and no parcel. */
+        MissionRefused: {
+            id: components["schemas"]["ResourceId"];
+            /** @constant */
+            status: "refused";
+        };
+        /** @description LIV-03, the motivated refusal. */
+        MissionRefuseRequest: {
+            /** @description Free text, required. Its minimum and maximum length are server settings (G-33, unsourced, setting): the contract only refuses an empty one. A text that breaks the settings answers 400 VALIDATION_FAILED on `reason`. */
+            reason: string;
+        };
+        /**
+         * @description The thread of a mission (docs/spec/regles.md line 57, the domain's `MissionStatus`, same values as the `missions.status` column): proposed, accepted, refused, expired, driver arrived, finished.
+         * @enum {string}
+         */
+        MissionStatus: "proposed" | "accepted" | "refused" | "expired" | "arrived" | "finished";
+        /** @description One end of a mission: the sender's address (`Mission.pickup`) or the recipient's (`Mission.delivery`). It carries no phone number. */
+        MissionStop: {
+            /** @description WGS84. Null when the address has no pin (R201). The only thing a navigation link carries. */
+            latitude: number | null;
+            /** @description WGS84. Null when the address has no pin (R201). */
+            longitude: number | null;
+            /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
+            name: string | null;
+            /** @description The landmark or instruction of the address. Null when there is none. */
+            note: string | null;
+            street: string;
+            /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
+            window: components["schemas"]["TimeWindow"] | null;
+            zone_id: components["schemas"]["ResourceId"];
+            /** @description The délégation, in French, as `QuoteZone.zone_name`. */
+            zone_name: string;
         };
         /**
          * @description An amount in millimes (48500 = 48,500 TND). Never a float.
@@ -1205,10 +1563,14 @@ export interface components {
         AddressId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
+        DeviceId: string;
+        /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
+        DriverDeviceId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
         IdempotencyKey: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
+        MissionId: string;
         OrderId: string;
         QuoteId: string;
         RecipientId: string;
@@ -1245,6 +1607,191 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDevices: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DeviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is removed (or was already). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
+                device_id: components["parameters"]["DriverDeviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is known. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDeviceHint"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverDuty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyState"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setDriverDuty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DutyChange"];
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyState"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in driver. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverMe"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createDriverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverSignedIn"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
@@ -1556,6 +2103,130 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMissions: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the missions in any of these states; only the three live ones are accepted. Without it, all three are returned. */
+                status?: ("proposed" | "accepted" | "arrived")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    acceptMission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mission is accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mission"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMissionEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionEventRequest"];
+            };
+        };
+        responses: {
+            /** @description The event is recorded (or was already). The mission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mission"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refuseMission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionRefuseRequest"];
+            };
+        };
+        responses: {
+            /** @description The mission is refused. A replay answers the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionRefused"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
