@@ -165,7 +165,7 @@ Source: PR 0, 530 passing was reported in the morning, and 529 of 530 passed on 
 
 **RV-10. E2e tests wait for the state they read.**
 Never read a computed value without waiting for it. Repeat each new or changed spec, up to 20 times for one that was flaky.
-Source: PR #5, a test read the W14 price without waiting and failed 7 times out of 10. PR B round 1: the contact 5 MB test chose a file on a client form before hydration and went red once the header bundle grew. Every e2e action on a client form waits for hydration first.
+Source: PR #5, a test read the W14 price without waiting and failed 7 times out of 10. PR B round 1: the contact 5 MB test chose a file on a client form before hydration and went red once the header bundle grew. Every e2e action on a client form waits for hydration first. #173: `abuse.spec.ts` clicked sign-in before React was attached, so under load the plain form was submitted. Open a form with `openForm` (or wait for `formHydrated`) from `e2e/helpers.ts`, never with a local copy.
 
 ### Code and documents
 
@@ -233,3 +233,27 @@ Source: #158 round 1, the delivery délégation was not compared, and the API de
 **RV-39. A new idempotency key only after proof that no order exists for the old one.**
 Where no lookup route exists, the only proof is a replay of the same key and bytes, refused after the server has looked the key up. Test `KEY_REUSED`, a local mismatch and a refusal answered before the key (400, 403): each keeps the key.
 Source: #158 round 1, on the API any refusal after a lost answer made a new key, and `findOrderByKey` always answers null there.
+
+**RV-40. An edit made with a shell command changes only the bytes it means to change.**
+After `sed`, `printf`, `echo` or a script writes a file, check the invisible bytes it touched (`cat -A`, `git diff --stat` shows `Bin` for a file git now sees as binary). Write control characters as escapes (`\r`, `\u0000`), never as raw bytes.
+Source: GH-122, commit `06a4636`, a raw NUL byte made git see `me.service.ts` and its test as binary.
+
+**RV-41. An e2e test signs in once per page.**
+A loop over values that signs in each time opens a new page (or a new test per value), because the last page's own requests can abort the next `goto`.
+Source: #173, the `?next=` loop in `auth-api.spec.ts` reused one page, and the account page's refresh after sign-in aborted the next `goto` (4 of 30 runs failed).
+
+**RV-42. An element with an accessible name exists only while it has content.**
+A component that can render nothing also owns its labelled wrapper (`section` with `aria-label`, region, landmark). Test the hidden case with `toHaveCount(0)` on the wrapper, not `toBeEmpty()`.
+Source: #178 round 1, the C01 install banner returned null inside the installed app and left an empty named region announced on every visit.
+
+**RV-43. A dev-only or test-only build never writes where the shipped build is read, and a check proves the shipped build lacks it.**
+Give the test build its own output folder, then build for production and search its files for the dev-only code or text. Make that check fail once by breaking the gate.
+Source: driver D0 round 1 (#49), the Playwright build with the device enrolment screen wrote to `dist/`, the folder Capacitor ships, and no test ran with the flag off.
+
+**RV-44. An item hidden for a reason comes back when the reason ends.**
+For every "do not show again" set or flag, list why an item enters it. Only a final answer (done, read) keeps it out; a pause (off duty, tab hidden, no network) does not. Test: hide it for the pause, end the pause, and check it shows again.
+Source: driver D1 round 1 (#49), an offer closed by going off duty stayed in the closed set, so after going back on duty the driver never saw it and it expired.
+
+**RV-45. A secret the client holds is never an id anyone else sees.**
+A device id, a token or a link code that proves possession is not the resource id, not in a staff list, not in a URL that gets logged, and is stored only as a hash. Limits on a guess (PIN, code) count per account, per device and per IP, so one value tried across many accounts is caught.
+Source: driver contract round 1 (#49), `Device.id` was the phone's own `device_id`, listed to staff, while wrong PINs were limited per driver only.
