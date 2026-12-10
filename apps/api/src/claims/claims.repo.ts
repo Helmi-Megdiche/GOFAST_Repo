@@ -28,7 +28,7 @@ async function definer<T, N>(run: () => Promise<T>, notFound: N): Promise<T | N>
 
 /**
  * The caller's claims, written in the query as well as in the RLS (S4): the order's CURRENT owner, or the company the session names for a
- * merchant. The policy ends in `or core.staff_reads_customers()`, which no index serves; the explicit owner lets the planner use the order's
+ * merchant. The policy's `core.staff_reads_customers()` arm is one no index serves; the explicit owner lets the planner use the order's
  * owner index.
  */
 const ownOrder = (actor: Actor) =>
@@ -47,8 +47,8 @@ const claimOut = (r: Raw): ClaimRow => ({
   updatedAt: new Date(r.updated_at as string),
 });
 
-/** The list statement, exported so that a plan test can explain exactly what the route runs. */
-export const listClaimsQuery = (actor: Actor) =>
+/** The list statement: the caller's claims, newest change first. */
+const listClaimsQuery = (actor: Actor) =>
   sql`select ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
       where ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
 
