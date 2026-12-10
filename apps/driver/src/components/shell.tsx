@@ -10,7 +10,7 @@ const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile"
   { to: "profil", icon: "user", label: "profile" },
 ];
 
-/** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar. No Gains tab (LIV-11 is L2). */
+/** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar. Both bars stick, so the navy top bar (inset included) always covers the transparent Android status bar. No Gains tab (LIV-11 is L2). */
 export function Shell() {
   return (
     <MissionsProvider>
@@ -25,7 +25,7 @@ function ShellFrame() {
   const locale = useLocale();
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">
+      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">
         <Logo variant="on-dark" alt={t("logoAlt")} className="h-8" />
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
@@ -33,7 +33,7 @@ function ShellFrame() {
       </main>
       <nav
         aria-label={t("tabs.label")}
-        className="grid flex-none grid-cols-3 border-t border-line bg-surface pb-[var(--inset-bottom)]"
+        className="sticky bottom-0 z-30 grid flex-none grid-cols-3 border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
         {TABS.map((tab) => (
           <NavLink

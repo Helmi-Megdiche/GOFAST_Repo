@@ -66,7 +66,11 @@ jobs:
         run: pnpm --filter @fastgo/driver android:devapk
 
       # Caches the Gradle and Maven downloads between runs: Maven Central answered 429 (too many requests) on 2 of the first 3 runs.
+      # cache-provider: basic is the open-source (MIT) cache on the GitHub Actions cache. The default "enhanced" provider is proprietary
+      # code under Gradle's terms of use, and GOFAST is a commercial project.
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        with:
+          cache-provider: basic
 
       # Up to 3 tries, 60 s apart, for the same reason. A real build error fails 3 times and the job stays red.
       - name: Build the debug APK

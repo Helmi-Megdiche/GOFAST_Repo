@@ -22,7 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // One fixed key for the DEV APK, so that Android installs a new CI build over the previous one.
+        // These passwords are Android's public debug defaults ("android"), not secrets.
+        // This key signs DEV APKs only; Play rejects debug-signed apps; never use it for a release.
+        debug {
+            storeFile file('gofast-dev-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
