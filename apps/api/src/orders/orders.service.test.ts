@@ -557,6 +557,8 @@ async function decideCancel(
   f: LockedOrder,
   accepted: "none" | "applies" | "backOfficeDecides",
   who: Actor = actor,
+  // RV-05 (GH-152): `applies` carries the amount shown; by default the amount the facts charge. null sends none.
+  amount: number | null = accepted === "applies" ? f.settings.cancelFeeMillimes : null,
 ) {
   const t = build();
   let decision: CancelDecision | undefined;
@@ -567,7 +569,10 @@ async function decideCancel(
     },
   );
   const res = await t.service
-    .cancel(who, "o1", { accepted_fee: accepted })
+    .cancel(who, "o1", {
+      accepted_fee: accepted,
+      ...(amount === null ? {} : { accepted_fee_millimes: amount }),
+    })
     .then((r) => ({ ok: r }))
     .catch((e) => ({ err: e as ApiError }));
   return { res, decision };
@@ -659,6 +664,80 @@ describe("GH-22 R212 RV-05: cancelOrder decides from the domain rule, under the 
     expect(
       ((await decideCancel(facts(), "applies", staffActor)).res as { err: ApiError }).err.code,
     ).toBe("RULE_REFUSED");
+  });
+});
+
+describe("GH-152 RV-05: a cancel with a fee carries the amount the client saw", () => {
+  const arrivedFacts = (cancelFeeMillimes = 5000) =>
+    facts({
+      status: "assigned",
+      pickupArrivedAt: "2026-11-20T09:00:00.000Z",
+      settings: { cancelFeeMillimes, autoConfirmMaxMillimes: 100_000 },
+    });
+  const amountRefused = [{ name: "accepted_fee_millimes", reason: "feeRequired" }];
+  const errOf = (res: unknown) => (res as { err: ApiError }).err;
+
+  it("the amount shown equals the amount that applies under the lock: canceled, charged the server's amount", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(5000), "applies", actor, 5000);
+    expect(res).toHaveProperty("ok");
+    expect(decision).toMatchObject({ kind: "cancel", fee: "applies", feeMillimes: 5000 });
+  });
+
+  it("the setting changed between the read and the cancel: 422 on accepted_fee_millimes, nothing decided", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(7000), "applies", actor, 5000);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+    expect(decision).toBeUndefined();
+  });
+
+  it("applies without an amount: 422 feeRequired on accepted_fee_millimes", async () => {
+    const { res } = await decideCancel(arrivedFacts(), "applies", actor, null);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+  });
+
+  it("none with an amount: 422 feeRequired on accepted_fee_millimes, for a customer and for staff", async () => {
+    for (const who of [actor, staffActor]) {
+      const { res } = await decideCancel(facts(), "none", who, 0);
+      expect(errOf(res).code).toBe("RULE_REFUSED");
+      expect(errOf(res).fields).toEqual(amountRefused);
+    }
+    const { res } = await decideCancel(arrivedFacts(), "none", staffActor, 5000);
+    expect(errOf(res).fields).toEqual(amountRefused);
+  });
+
+  it("Q10 staff recording the fee send its amount too; without it or with another one: 422", async () => {
+    expect(
+      (await decideCancel(arrivedFacts(), "applies", staffActor, 5000)).decision,
+    ).toMatchObject({
+      fee: "applies",
+      feeMillimes: 5000,
+    });
+    for (const amount of [null, 4999]) {
+      const { res } = await decideCancel(arrivedFacts(), "applies", staffActor, amount);
+      expect(errOf(res).fields).toEqual(amountRefused);
+    }
+  });
+
+  it("a wrong fee is still refused on accepted_fee first, whatever the amount", async () => {
+    const { res } = await decideCancel(facts({ status: "received" }), "applies", actor, 5000);
+    expect(errOf(res).fields).toEqual([{ name: "accepted_fee", reason: "feeRequired" }]);
+  });
+
+  it("R202 replay by state ignores the amount: the stored fee, no new decision", async () => {
+    const { res, decision } = await decideCancel(
+      facts({
+        status: "canceled",
+        cancelFee: "applies",
+        cancelFeeMillimes: 5000,
+        canceledAt: "2026-11-20T09:30:00.000Z",
+      }),
+      "applies",
+      actor,
+      1,
+    );
+    expect(decision).toEqual({ kind: "replay", fee: "applies" });
+    expect(res).toEqual({ ok: { status: "canceled", fee: "applies" } });
   });
 });
 
