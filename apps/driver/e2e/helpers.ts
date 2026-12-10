@@ -182,10 +182,15 @@ export const beeps = (page: Page) =>
   page.evaluate(() => (window as unknown as { __beeps: number }).__beeps);
 
 /** Another tab of the same browser: it makes a new offer through the dev screen. The driver's page finds it through the storage event or its poll. */
-export async function sendOffer(page: Page, locale: Locale = "fr") {
+export async function sendOffer(
+  page: Page,
+  locale: Locale = "fr",
+  kind: "delay" | "noDelay" = "delay",
+) {
   const other = await page.context().newPage();
   await other.goto(`/${locale}/dev`);
-  await other.getByRole("button", { name: text(locale).dev.sendOffer }).click();
+  const label = kind === "noDelay" ? text(locale).dev.sendOfferNoDelay : text(locale).dev.sendOffer;
+  await other.getByRole("button", { name: label }).click();
   const result = other.getByTestId("offer-result");
   await expect(result).not.toBeEmpty();
   const message = (await result.innerText()).trim();
@@ -193,7 +198,13 @@ export async function sendOffer(page: Page, locale: Locale = "fr") {
   return message;
 }
 
-type StoredMission = { id: string; status: string; trackingCode: string };
+type StoredMission = {
+  id: string;
+  status: string;
+  trackingCode: string;
+  refusalReason?: string;
+  expiresAt: string | null;
+};
 export const missionRows = (page: Page) =>
   page.evaluate(() =>
     Object.values(
@@ -203,16 +214,6 @@ export const missionRows = (page: Page) =>
       >,
     ),
   ) as Promise<StoredMission[]>;
-export const eventRows = (page: Page) =>
-  page.evaluate(() =>
-    Object.values(
-      JSON.parse(localStorage.getItem("fg.driver.mock.missionEvents") ?? "{}") as Record<
-        string,
-        unknown
-      >,
-    ),
-  ) as Promise<{ action: string; reason: string | null; missionId: string }[]>;
-
 /** The missions of Sami in one state (the fixtures also hold one mission of Amine, who is accepted too). */
 export async function samiRows(page: Page, status: string) {
   return (await missionRows(page)).filter((m) => m.status === status && m.id !== "mis-amine");

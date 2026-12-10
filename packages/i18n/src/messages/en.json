@@ -1952,7 +1952,7 @@
       "keypad": "Numeric keypad",
       "erase": "Erase",
       "submit": "Confirm",
-      "wrong": "Wrong code. Attempts left: {count}.",
+      "wrong": "Wrong code.",
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager."
     },
@@ -1979,7 +1979,9 @@
       "sendOffer": "Send a new offer",
       "offerSent": "Offer sent. It expires at the end of the acceptance delay.",
       "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
-      "offerNoSession": "Sign in first: the offer is made for the signed-in driver."
+      "offerNoSession": "Sign in first: the offer is made for the signed-in driver.",
+      "sendOfferNoDelay": "Send an offer with no delay",
+      "offerSentNoDelay": "Offer sent. It does not expire: no countdown."
     },
     "missions": {
       "header": "On duty",
@@ -2001,7 +2003,8 @@
       "routeWazeLabel": "Waze directions: {street}",
       "noCoords": "No coordinates for this mission: no directions.",
       "emptyTitle": "No missions right now",
-      "emptyBody": "New missions appear here as soon as they are offered to you."
+      "emptyBody": "New missions appear here as soon as they are offered to you.",
+      "noCash": "No cash to collect"
     },
     "alert": {
       "title": "New mission",

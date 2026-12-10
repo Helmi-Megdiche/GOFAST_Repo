@@ -3,6 +3,7 @@ node_modules/
 .turbo/
 dist/
 dist-e2e/
+dist-devapk/
 .env
 .env.local
 .env.*.local

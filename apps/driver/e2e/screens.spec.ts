@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   LOCALES,
   checkScreen,
@@ -38,6 +38,15 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("main")).toContainText(phonePlaceholder(locale.code));
       await expect(page.getByRole("button")).toHaveCount(0); // no keypad: nothing to type on an unknown device
       await checkScreen(page, locale, "unknown-device");
+    });
+
+    test("unknown device in a dev build (this e2e build): a link goes to the dev enrolment screen", async ({
+      page,
+    }) => {
+      await page.goto(`/${locale.code}/connexion`);
+      await page.getByRole("link", { name: t.dev.title }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/dev$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.dev.title);
     });
 
     test("AL22 language", async ({ page }) => {
@@ -105,4 +114,65 @@ test("LIV-01 no Gains tab and no Apparence screen (L2)", async ({ page }) => {
   await expect(
     page.getByRole("navigation", { name: text("fr").tabs.label }).getByRole("link"),
   ).toHaveText([text("fr").tabs.missions, text("fr").tabs.cash, text("fr").tabs.profile]);
+});
+
+test("GH-49 dev build: the profile (AL20) links to the dev tools, so the test-offer buttons are reachable once signed in", async ({
+  page,
+}) => {
+  await signIn(page, "fr");
+  await page
+    .getByRole("navigation", { name: text("fr").tabs.label })
+    .getByRole("link", { name: text("fr").tabs.profile })
+    .click();
+  await page.getByRole("link", { name: text("fr").dev.title }).click();
+  await expect(page).toHaveURL(/\/fr\/dev$/);
+  await expect(page.getByRole("button", { name: text("fr").dev.sendOffer })).toBeVisible();
+});
+
+// The Android app draws edge to edge: Capacitor sets --safe-area-inset-* on <html> (the browser's env() is 0 here), and the top of
+// every screen and the bottom tab bar must clear the system bars. With no inset nothing moves.
+test.describe("system bars: safe-area insets", () => {
+  const TOP = 30;
+  const BOTTOM = 20;
+  const inset = (page: Page, top: number, bottom: number) =>
+    page.evaluate(
+      ([t, b]) => {
+        document.documentElement.style.setProperty("--safe-area-inset-top", `${t}px`);
+        document.documentElement.style.setProperty("--safe-area-inset-bottom", `${b}px`);
+      },
+      [top, bottom],
+    );
+  const top = (page: Page, locator: Locator) =>
+    locator.evaluate((el) => el.getBoundingClientRect().top);
+
+  test("AL01 and the language screen: the first control starts below the status bar", async ({
+    page,
+  }) => {
+    await knowDevice(page, "fr");
+    await page.goto("/fr/connexion");
+    const link = page.getByRole("link", { name: text("fr").language.title });
+    const before = await top(page, link);
+    await inset(page, TOP, BOTTOM);
+    await expect.poll(() => top(page, link)).toBe(before + TOP);
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(text("fr").language.title);
+    expect(await top(page, page.getByRole("heading", { level: 1 }))).toBeGreaterThanOrEqual(TOP);
+  });
+
+  test("the shell: the top bar grows by the inset, the tab bar clears the gesture bar", async ({
+    page,
+  }) => {
+    await signIn(page, "fr");
+    const header = page.locator("header").first();
+    const nav = page.getByRole("navigation", { name: text("fr").tabs.label });
+    const h0 = (await header.boundingBox())?.height ?? 0;
+    const n0 = (await nav.boundingBox())?.height ?? 0;
+    expect(h0).toBe(56);
+    await inset(page, TOP, BOTTOM);
+    await expect.poll(async () => (await header.boundingBox())?.height).toBe(h0 + TOP);
+    await expect.poll(async () => (await nav.boundingBox())?.height).toBe(n0 + BOTTOM);
+    await expect
+      .poll(() => top(page, page.getByRole("img", { name: text("fr").logoAlt })))
+      .toBeGreaterThanOrEqual(TOP);
+  });
 });

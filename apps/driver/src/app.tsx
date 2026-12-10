@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { AndroidBack } from "@/components/android-back";
 import { LocaleLayout } from "@/components/locale-layout";
 import { RequireSession } from "@/components/require-session";
 import { Shell } from "@/components/shell";
@@ -18,30 +19,33 @@ import { SignInScreen } from "@/screens/sign-in";
  */
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to={`/${readStoredLocale()}`} replace />} />
-      <Route path="/:locale" element={<LocaleLayout />}>
-        <Route path="connexion" element={<SignInScreen />} />
-        <Route path="langue" element={<LanguageScreen />} />
-        {/*
+    <>
+      <AndroidBack />
+      <Routes>
+        <Route path="/" element={<Navigate to={`/${readStoredLocale()}`} replace />} />
+        <Route path="/:locale" element={<LocaleLayout />}>
+          <Route path="connexion" element={<SignInScreen />} />
+          <Route path="langue" element={<LanguageScreen />} />
+          {/*
           Dev-only enrolment (the real flow is an open question): on in `vite dev` and in a build made with VITE_FG_DEV=1 (the e2e build).
           The condition is written inline on purpose: the bundler folds `import.meta.env` here and drops the screen from a production
           build, which a call to a helper function would not allow. `pnpm check:dist` fails a bundle that still holds it.
         */}
-        {import.meta.env.DEV || import.meta.env.VITE_FG_DEV === "1" ? (
-          <Route path="dev" element={<DevScreen />} />
-        ) : null}
-        <Route element={<RequireSession />}>
-          <Route element={<Shell />}>
-            <Route index element={<Navigate to="missions" replace />} />
-            <Route path="missions" element={<HomeScreen />} />
-            <Route path="caisse" element={<NotYetScreen />} />
-            <Route path="profil" element={<ProfileScreen />} />
+          {import.meta.env.DEV || import.meta.env.VITE_FG_DEV === "1" ? (
+            <Route path="dev" element={<DevScreen />} />
+          ) : null}
+          <Route element={<RequireSession />}>
+            <Route element={<Shell />}>
+              <Route index element={<Navigate to="missions" replace />} />
+              <Route path="missions" element={<HomeScreen />} />
+              <Route path="caisse" element={<NotYetScreen />} />
+              <Route path="profil" element={<ProfileScreen />} />
+            </Route>
           </Route>
+          <Route path="*" element={<NotFoundScreen />} />
         </Route>
-        <Route path="*" element={<NotFoundScreen />} />
-      </Route>
-      <Route path="*" element={<LocaleLayout />} />
-    </Routes>
+        <Route path="*" element={<LocaleLayout />} />
+      </Routes>
+    </>
   );
 }

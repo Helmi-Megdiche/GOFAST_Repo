@@ -16,8 +16,11 @@ export type SendTestOfferResult =
 
 export type DevOfferTool = {
   readonly marker: typeof DEV_OFFER_TOOL_MARKER;
-  /** Offers a new mission to this driver. Nothing is offered while off duty. */
-  sendTestOffer(driverId: string): Promise<SendTestOfferResult>;
+  /**
+   * Offers a new mission to this driver. Nothing is offered while off duty. `delay` (default) expires after the accept delay;
+   * `noDelay` has `expiresAt: null`: no countdown, no expiry (the contract's "no delay set").
+   */
+  sendTestOffer(driverId: string, kind?: "delay" | "noDelay"): Promise<SendTestOfferResult>;
 };
 
 export function createDevOfferTool(
@@ -26,7 +29,7 @@ export function createDevOfferTool(
 ): DevOfferTool {
   return {
     marker: DEV_OFFER_TOOL_MARKER,
-    async sendTestOffer(driverId) {
+    async sendTestOffer(driverId, kind = "delay") {
       if (auth.currentSession()?.driverId !== driverId) return { ok: false, reason: "notFound" };
       if (!(await duty.get(driverId)).onDuty) return { ok: false, reason: "offDuty" };
       const at = now();
@@ -43,7 +46,8 @@ export function createDevOfferTool(
         cashMillimes: 48_500,
         proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
         offeredAt: new Date(at).toISOString(),
-        expiresAt: new Date(at + MISSION_ACCEPT_DELAY_S * 1000).toISOString(),
+        expiresAt:
+          kind === "noDelay" ? null : new Date(at + MISSION_ACCEPT_DELAY_S * 1000).toISOString(),
       };
       const missions = loadMissions();
       if (!writeTable(MISSIONS_KEY, new Map(missions).set(row.id, row)))

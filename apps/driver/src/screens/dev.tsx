@@ -22,22 +22,33 @@ export function DevScreen() {
   const locale = useLocale();
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [offer, setOffer] = useState<"sent" | "offDuty" | "noSession" | "failed" | null>(null);
+  const [offer, setOffer] = useState<
+    "sent" | "sentNoDelay" | "offDuty" | "noSession" | "failed" | null
+  >(null);
 
-  async function sendOffer() {
+  async function sendOffer(kind: "delay" | "noDelay") {
     const session = driverAuthPort().currentSession();
     if (session === null) return setOffer("noSession");
     const result = await createDevOfferTool(driverAuthPort(), dutyPort()).sendTestOffer(
       session.driverId,
+      kind,
     );
-    setOffer(result.ok ? "sent" : result.reason === "offDuty" ? "offDuty" : "failed");
+    setOffer(
+      result.ok
+        ? kind === "noDelay"
+          ? "sentNoDelay"
+          : "sent"
+        : result.reason === "offDuty"
+          ? "offDuty"
+          : "failed",
+    );
   }
 
   return (
     <main
       id="main"
       data-dev-screen={DEV_SCREEN_MARKER}
-      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 bg-surface px-4 py-8"
+      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 bg-surface px-4 pt-[calc(2rem+var(--inset-top))] pb-[calc(2rem+var(--inset-bottom))]"
     >
       <h1 className="text-xl font-semibold">{t("dev.title")}</h1>
       <p className="text-muted">{t("dev.body")}</p>
@@ -50,11 +61,21 @@ export function DevScreen() {
       >
         {t("dev.enrol")}
       </Button>
-      <Button variant="secondary" onClick={() => void sendOffer().catch(() => setOffer("failed"))}>
+      <Button
+        variant="secondary"
+        onClick={() => void sendOffer("delay").catch(() => setOffer("failed"))}
+      >
         {t("dev.sendOffer")}
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={() => void sendOffer("noDelay").catch(() => setOffer("failed"))}
+      >
+        {t("dev.sendOfferNoDelay")}
       </Button>
       <div data-testid="offer-result" className="flex flex-col gap-2 empty:hidden">
         {offer === "sent" ? <Alert tone="success">{t("dev.offerSent")}</Alert> : null}
+        {offer === "sentNoDelay" ? <Alert tone="success">{t("dev.offerSentNoDelay")}</Alert> : null}
         {offer === "offDuty" ? <Alert tone="warning">{t("dev.offerOffDuty")}</Alert> : null}
         {offer === "noSession" ? <Alert tone="warning">{t("dev.offerNoSession")}</Alert> : null}
         {offer === "failed" ? <Alert tone="error">{t("genericError")}</Alert> : null}

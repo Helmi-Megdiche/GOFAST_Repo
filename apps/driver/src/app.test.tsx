@@ -4,6 +4,9 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages, locales } from "@fastgo/i18n";
 import { App } from "./app";
+import { driverAuthPort } from "./lib/data";
+import { enrollDevice, getDeviceId } from "./lib/data/mock/auth";
+import { SAMI } from "./lib/data/fixtures/drivers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -112,6 +115,54 @@ describe("dev-only enrolment screen is gated (GH-49 S2)", () => {
     await renderAt("/fr/dev");
     expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.dev.title);
     expect(host.querySelector("[data-dev-screen]")).not.toBeNull();
+  });
+});
+
+describe("unknown-device screen: the way to the dev enrolment (GH-49 Android debug APK)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const link = () => host.querySelector('a[href="/fr/dev"]');
+
+  it("has a link to /fr/dev in a dev build, so the APK can enrol a phone", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "1");
+    await renderAt("/fr/connexion");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.unknownDevice.title);
+    expect(link()?.textContent).toBe(messages.fr.driverApp.dev.title);
+  });
+
+  it("has no such link in a production build, and shows the message as before", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "");
+    await renderAt("/fr/connexion");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.unknownDevice.title);
+    expect(link()).toBeNull();
+  });
+});
+
+describe("profile screen: the way to the dev tools once signed in (the test-offer buttons)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const link = () => host.querySelector('a[href="/fr/dev"]');
+  async function signedIn() {
+    enrollDevice(getDeviceId(), SAMI.id);
+    expect((await driverAuthPort().signIn(SAMI.pin)).ok).toBe(true);
+  }
+
+  it("has a link to /fr/dev in a dev build", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "1");
+    await signedIn();
+    await renderAt("/fr/profil");
+    expect(host.querySelector("h1")?.textContent).toBe(SAMI.firstName);
+    expect(link()?.textContent).toBe(messages.fr.driverApp.dev.title);
+  });
+
+  it("has none in a production build, and the profile still shows", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "");
+    await signedIn();
+    await renderAt("/fr/profil");
+    expect(host.querySelector("h1")?.textContent).toBe(SAMI.firstName);
+    expect(link()).toBeNull();
   });
 });
 

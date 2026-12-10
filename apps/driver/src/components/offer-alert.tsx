@@ -19,8 +19,7 @@ import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { alertSound } from "@/lib/alert-sound";
 import { countdownFraction, formatCountdown, remainingSeconds } from "@/lib/countdown";
-import { missionPort, type DriverEvent, type Mission, type MissionRefusal } from "@/lib/data";
-import { newDriverEvent } from "@/lib/event";
+import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in <ltr>. */
 const ltr = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
@@ -34,12 +33,10 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
       return "expired";
     case "offDuty":
       return "offDuty";
-    case "illegalMove":
+    case "notOffered":
     case "notFound":
-    case "eventReused":
-    case "invalidEvent":
       return "gone";
-    // The reason is checked on the screen first; a storage problem is retried with the same event.
+    // The reason is checked on the screen first; a storage problem can simply be sent again (the server replays by state).
     case "invalidReason":
     case "unavailable":
       return null;
@@ -60,7 +57,9 @@ function Stop({
   return (
     <li className="flex flex-col gap-0.5">
       <span className="text-sm text-muted">{label}</span>
-      <span className="font-display text-lg font-semibold">{stop.name}</span>
+      {stop.name === null ? null : (
+        <span className="font-display text-lg font-semibold">{stop.name}</span>
+      )}
       <span className="text-muted">
         {t("address", { street: stop.street, delegation: stop.delegation })}
       </span>
@@ -99,8 +98,7 @@ function OfferDialog({
   const [failed, setFailed] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [nowMs, setNowMs] = useState(serverNowMs);
-  // One event per action, made at the click and kept for a retry (R402). `inFlight` is read before the state has re-rendered.
-  const events = useRef(new Map<string, DriverEvent>());
+  // `inFlight` is read before the state has re-rendered: a double click sends one request.
   const inFlight = useRef(false);
 
   // The countdown runs to the server's expires_at, read on the server's time (the phone clock can be wrong).
@@ -108,7 +106,8 @@ function OfferDialog({
     const timer = window.setInterval(() => setNowMs(serverNowMs()), 250);
     return () => window.clearInterval(timer);
   }, [serverNowMs]);
-  const seconds = remainingSeconds(offer.expiresAt, nowMs);
+  // expiresAt null: no delay is set, the offer does not expire (no countdown, no expiry view).
+  const seconds = offer.expiresAt === null ? null : remainingSeconds(offer.expiresAt, nowMs);
   const expired = seconds === 0;
   const shown: Outcome | null = outcome ?? (expired ? "expired" : null);
   const answerable = shown === null;
@@ -150,7 +149,7 @@ function OfferDialog({
     if (
       answerable &&
       (offDuty || !stillOffered) &&
-      remainingSeconds(offer.expiresAt, serverNowMs()) > 0
+      (offer.expiresAt === null || remainingSeconds(offer.expiresAt, serverNowMs()) > 0)
     )
       onClose(false);
   }, [answerable, offDuty, stillOffered, offer.expiresAt, onClose, serverNowMs]);
@@ -169,14 +168,11 @@ function OfferDialog({
       inFlight.current = true;
       setBusy(true);
       setFailed(false);
-      const key = action === "accept" ? "accept" : `refuse:${cleaned}`;
-      const event = events.current.get(key) ?? newDriverEvent();
-      events.current.set(key, event);
       try {
         const result =
           action === "accept"
-            ? await missionPort().accept(offer.id, event)
-            : await missionPort().refuse(offer.id, cleaned ?? "", event);
+            ? await missionPort().accept(offer.id)
+            : await missionPort().refuse(offer.id, cleaned ?? "");
         noteServerTime(result.serverNow);
         if (result.ok) {
           void refresh();
@@ -231,12 +227,12 @@ function OfferDialog({
       data-inverse
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-navy p-0 text-on-inverse"
     >
-      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-6">
+      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-[calc(1rem+var(--inset-top))] pb-[calc(1.5rem+var(--inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
           <h1 id={titleId} className="font-display text-2xl font-bold">
             {title}
           </h1>
-          {answerable && step === "offer" ? (
+          {answerable && step === "offer" && seconds !== null ? (
             <p
               role="timer"
               aria-label={t("alert.timeLeft", { time: formatCountdown(seconds) })}
@@ -258,14 +254,16 @@ function OfferDialog({
           </>
         ) : step === "offer" ? (
           <>
-            <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-navy-deep">
-              <div
-                className="h-full rounded-full bg-orange"
-                style={{
-                  inlineSize: `${Math.round(countdownFraction(offer.offeredAt, offer.expiresAt, nowMs) * 100)}%`,
-                }}
-              />
-            </div>
+            {offer.expiresAt === null ? null : (
+              <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-navy-deep">
+                <div
+                  className="h-full rounded-full bg-orange"
+                  style={{
+                    inlineSize: `${Math.round(countdownFraction(offer.offeredAt, offer.expiresAt, nowMs) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
             <section
               id={offerId}
               className="flex flex-col gap-5 rounded-2xl bg-surface p-4 text-ink"
