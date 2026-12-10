@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_REOPEN_WINDOW_MS } from "@fastgo/domain";
+import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ClaimsRepo } from "../claims/claims.repo.ts";
+import { Db } from "../db/index.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
 // GH-24 (0021): the claims in the database. B1 (RV-21): the app writes neither table, the three definers do. B2 (RV-20): each reads the
@@ -383,6 +386,51 @@ describe("GH-24 S4: who reads a claim (RLS), internal notes never", () => {
     await q("delete from core.company_members where account_id = $1", [a]);
     expect(await read({ user: a, company: "", role: "merchant" })).toEqual([]);
     expect(await bodies({ user: a, role: "merchant" })).toEqual([]);
+  });
+});
+
+describe("GH-24 S4 T30: the repo filters internal notes in its own query too", () => {
+  it("run as a staff actor, whom the RLS lets read every note, the repo still returns none (the second line, testable alone)", async () => {
+    const staff = await account("customer_service");
+    // an order owned by that account, so the repo's owner filter matches; the RLS gives staff every message, internal ones included
+    // a staff account cannot open a claim (42501, tested above): the superuser writes the row
+    const code = await order({ account: staff }, staff);
+    const orderId = (
+      await rows("select id from core.orders where tracking_number = $1", [code])
+    )[0]!.id;
+    const ref = (
+      await rows(
+        `insert into core.tickets (order_id, opened_by, category) values ($1, $2, 'other') returning ref`,
+        [orderId, staff],
+      )
+    )[0]!.ref as string;
+    const t = (await ticket(ref)).id;
+    await q(
+      `insert into core.ticket_messages (ticket_id, author_id, body, is_internal, author_kind) values ($1, $2, 'Note interne', true, 'staff')`,
+      [t, staff],
+    );
+    await q(
+      `insert into core.ticket_messages (ticket_id, author_id, body, author_kind) values ($1, $2, 'Réponse', 'staff')`,
+      [t, staff],
+    );
+    const app = new Db(db.url("fastgo_app"), 1);
+    try {
+      const actor = { userId: staff, accountId: staff, role: "customer_service" as const };
+      // CONTROL: the RLS alone shows the note to this actor
+      const visible = await app.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select body from core.ticket_messages where ticket_id = ${t}::uuid order by body`,
+        ),
+      );
+      expect(visible.rows.map((r) => (r as { body: string }).body)).toEqual([
+        "Note interne",
+        "Réponse",
+      ]);
+      const got = await new ClaimsRepo(app).get(actor, ref);
+      expect(got?.messages.map((m) => m.body)).toEqual(["Réponse"]);
+    } finally {
+      await app.close();
+    }
   });
 });
 
