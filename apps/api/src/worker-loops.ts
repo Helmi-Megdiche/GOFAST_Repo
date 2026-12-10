@@ -26,7 +26,9 @@ export type WorkerLoops = {
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
  * 24 h, with the scope of the order, R202). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
- * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The jobs' own code is not here.
+ * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
+ * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
+ * own code is not here.
  */
 export function startWorkerLoops(
   db: Db,
