@@ -1,0 +1,26 @@
+delete:
+  operationId: deleteDevice
+  summary: Remove a device
+  description: >-
+    LIV-01. The device stops being known: `GET /v1/driver/devices/{device_id}` and `POST /v1/driver/sessions` answer 404 for it
+    afterwards. A driver session is bound to its device: removing it ends every session of that device, and every driver route,
+    `GET /v1/driver/session` included, then answers 401. `{id}` is the server's id of the device (`Device.id`), never the phone's
+    `device_id`. A driver removes their own devices; Logistique and Admin remove any. Replay by state, after the "own" check: a device that is already
+    removed answers 204 again, like the first call, and writes nothing; a driver who deletes another driver's removed device gets
+    404, not 204. A device that never existed, or that belongs to another
+    driver (for a driver), answers 404.
+  tags: [driver]
+  x-roles: [driver, logistics, admin]
+  x-replay: state
+  x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/DeviceId"
+  responses:
+    "204":
+      description: The device is removed (or was already).
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
