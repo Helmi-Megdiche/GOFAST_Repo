@@ -1,7 +1,11 @@
 import {
   attachmentError,
   type AttachmentError,
-  CLAIM_REOPEN_WINDOW_MS,
+  canReopen,
+  canReply,
+  claimStateOf,
+  type ClaimState,
+  reopenableUntilMs,
   type ServiceCode,
 } from "@fastgo/domain";
 import { now } from "../order/clock";
@@ -32,24 +36,17 @@ import type { Session } from "./session";
  * réclamation"). Replay by key (ADR-6). No refund is ever computed here (R802, R803).
  */
 
-/** What the client sees: the three mockup statuses (H13) plus "archived" (R804), which is derived. */
-export type ClaimState = "open" | "toComplete" | "resolved" | "archived";
-
-/** R804: archived once the reopen window after the closing has passed, or when `archivedAt` is set.
- * A `resolved` ticket must have `closedAt` (the back-office sets both in one write): without it the window never starts and the claim would stay reopenable forever. */
-export function claimStateOf(ticket: Ticket, atMs: number): ClaimState {
-  if (ticket.archivedAt) return "archived";
-  if (ticket.status === "resolved" && ticket.closedAt) {
-    if (atMs >= Date.parse(ticket.closedAt) + CLAIM_REOPEN_WINDOW_MS) return "archived";
-  }
-  return ticket.status;
-}
+/**
+ * What the client sees: the three mockup statuses (H13) plus "archived" (R804), which is derived. GH-24 S1: the rule is the one of the API
+ * (packages/domain/src/claims/state.ts): archived from exactly `closedAt` + 30 days, or when `archivedAt` is set.
+ */
+export { claimStateOf, type ClaimState } from "@fastgo/domain";
 
 /** Until when a closed claim can be reopened; null when it is not closed. */
-const reopenableUntil = (ticket: Ticket): string | null =>
-  ticket.status === "resolved" && ticket.closedAt
-    ? new Date(Date.parse(ticket.closedAt) + CLAIM_REOPEN_WINDOW_MS).toISOString()
-    : null;
+const reopenableUntil = (ticket: Ticket): string | null => {
+  const until = reopenableUntilMs(ticket);
+  return until === null ? null : new Date(until).toISOString();
+};
 
 function ownTicket(session: Session, ref: string): Ticket | null {
   seedBillingFixtures();
@@ -174,8 +171,8 @@ export async function getClaim(session: Session, ref: string): Promise<ClaimResu
           attachments: m.attachments,
         })),
       reopenableUntil: state === "resolved" ? reopenableUntil(ticket) : null,
-      canReply: state === "open" || state === "toComplete",
-      canReopen: state === "resolved",
+      canReply: canReply(state),
+      canReopen: canReopen(state),
     },
   };
 }
