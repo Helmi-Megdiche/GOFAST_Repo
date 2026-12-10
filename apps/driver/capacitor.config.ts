@@ -19,6 +19,12 @@ const config: CapacitorConfig = {
   appId: "tn.gofast.driver",
   appName: "GOFAST Livreur",
   webDir: resolveWebDir(process.env.FG_CAP_WEBDIR),
+  plugins: {
+    // Android draws edge to edge. "css" makes Capacitor's SystemBars plugin write the real insets into `--safe-area-inset-*` on <html>
+    // (globals.css reads them). With the default ("native") it writes nothing, and on the lead's test phone (Redmi 15C, Android 16)
+    // `env(safe-area-inset-top)` read 0, so the top bar sat under the status bar.
+    SystemBars: { insetsHandling: "css" },
+  },
 };
 
 export default config;

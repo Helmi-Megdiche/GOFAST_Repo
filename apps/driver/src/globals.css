@@ -6,9 +6,9 @@
 
 /*
  * Room for the system bars (status bar, gesture bar, camera cutout) now that the Android app draws edge to edge (viewport-fit=cover).
- * Each value is the larger of the browser's `env()` and the variable Capacitor's SystemBars plugin injects on Android (the WebView
- * hands over real insets from version 140; before that Capacitor pads the view itself and both are 0). In the browser and the iPhone
- * PWA both are 0, so nothing moves. Use `pt-[calc(1rem+var(--inset-top))]`: the screen's own padding plus the inset.
+ * Each value is the larger of the browser's `env()` and the `--safe-area-inset-*` variable that Capacitor's SystemBars plugin writes on
+ * Android because `capacitor.config.ts` sets `insetsHandling: "css"` (without it nothing is written, and on a Redmi 15C, Android 16,
+ * `env()` read 0). In the browser and the iPhone PWA the variable is unset (0), so only `env()` counts. Use `pt-[calc(1rem+var(--inset-top))]`: the screen's own padding plus the inset.
  */
 :root {
   --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));

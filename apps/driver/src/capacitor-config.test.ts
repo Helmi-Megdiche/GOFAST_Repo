@@ -10,6 +10,10 @@ describe("capacitor.config (GH-49: app id of the driver app)", () => {
     expect(config.server).toBeUndefined();
   });
 
+  it("SystemBars writes the Android insets into CSS variables (phone test, 10 Dec: the default left the top bar under the status bar)", () => {
+    expect(config.plugins?.SystemBars).toEqual({ insetsHandling: "css" });
+  });
+
   it("the web dir is dist when FG_CAP_WEBDIR is not set, or empty (RV-43)", () => {
     expect(resolveWebDir(undefined)).toBe("dist");
     expect(resolveWebDir("")).toBe("dist");
