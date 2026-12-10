@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
+import { PWA_THEME_COLOR } from "@fastgo/ui";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 import { fontVariables } from "../fonts";
@@ -22,7 +23,20 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "meta" });
-  return { metadataBase: new URL(SITE_URL), title: t("title"), description: t("description") };
+  const pwa = await getTranslations({ locale, namespace: "pwa" });
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t("title"),
+    description: t("description"),
+    // Installable app (FE-13): one manifest per language, and the iPhone home screen icon and title.
+    manifest: `/${locale}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: pwa("shortName"), statusBarStyle: "default" },
+    icons: { apple: "/brand/apple-touch-icon.png" },
+  };
+}
+
+export function generateViewport(): Viewport {
+  return { themeColor: PWA_THEME_COLOR };
 }
 
 export default async function LocaleLayout({ children, params }: Props) {
