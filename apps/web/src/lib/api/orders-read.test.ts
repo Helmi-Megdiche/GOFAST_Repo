@@ -622,6 +622,38 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it.each([
+    ["mayHaveFee", "backOfficeDecides"],
+    ["free", "none"],
+  ] as [Option, Fee][])(
+    "GH-152: a 422 on the amount whose one re-read shows %s asks again, then sends no amount",
+    async (option, fee) => {
+      let posts = 0;
+      const { calls, orders } = setup((call) => {
+        if (call.method !== "POST") return happy(apiOrder({ cancel_option: quote(option) }))(call);
+        posts += 1;
+        return posts === 1 ? AMOUNT_REFUSED() : json(200, { status: "canceled", fee });
+      });
+      const result = await orders.cancelOrder(SESSION, CODE, accept("applies", 7500));
+      expect(result).toEqual({
+        status: "feeRequired",
+        offer: option === "free" ? { option: "free" } : { option, feeMillimes: null },
+      });
+      expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(
+        1,
+      );
+      if (result.status !== "feeRequired") throw new Error();
+      expect(await orders.cancelOrder(SESSION, CODE, acceptanceOf(result.offer))).toEqual({
+        status: "canceled",
+        fee,
+      });
+      expect(calls.filter((c) => c.method === "POST").map((c) => JSON.parse(c.body))).toEqual([
+        { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+        { accepted_fee: fee },
+      ]);
+    },
+  );
+
   it("B2, RV-01, RV-12: every option x every accepted fee ends in at most two POSTs against a strict server", async () => {
     const options: Option[] = ["free", "withFee", "mayHaveFee", "claimOnly", "none"];
     const fees: Fee[] = ["none", "applies", "backOfficeDecides"];

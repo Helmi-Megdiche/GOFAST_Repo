@@ -140,7 +140,7 @@ describe("cancelOrder", () => {
     expect("cancel" in order && order.cancel).toMatchObject({ fee: "none" });
   });
 
-  it("GH-152 RV-05 RV-29: a fee accepted with another amount is feeRequired with nothing written, as on the API", async () => {
+  it("GH-152 RV-05: a fee accepted with another amount is feeRequired with nothing written, as on the API", async () => {
     const other = { acceptedFee: "applies", acceptedFeeMillimes: CANCEL_FEE_MILLIMES + 1 } as const;
     expect(await cancelOrder(customer, ARRIVED, other)).toEqual({
       status: "feeRequired",
@@ -181,13 +181,6 @@ describe("cancelOrder", () => {
     });
     const order = getAccountOrder(customer, PICKUP_FAILED);
     expect("cancel" in order && order.cancel).toMatchObject({ fee: "backOfficeDecides" });
-  });
-
-  it("accepting a fee that does not apply is harmless: a free cancel records none", async () => {
-    expect(await cancelOrder(customer, RECEIVED, APPLIES)).toEqual({
-      status: "canceled",
-      fee: "none",
-    });
   });
 
   it("from pickup on it is a claim, and a finished order cannot be canceled", async () => {
@@ -355,8 +348,14 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
     expect(statusOf(ARRIVED)).toBe("pickup_failed");
   });
 
-  it("a free cancel needs no consent whatever the client sends", async () => {
+  it("GH-152: a free cancel takes only `none`, whatever else the client sends", async () => {
     expect(await cancelOrder(customer, RECEIVED, APPLIES)).toEqual({
+      status: "feeRequired",
+      offer: { option: "free" },
+    });
+    expect(statusOf(RECEIVED)).toBe("received");
+    expect(orderEvents(RECEIVED, "canceled")).toHaveLength(0);
+    expect(await cancelOrder(customer, RECEIVED, { acceptedFee: "none" })).toEqual({
       status: "canceled",
       fee: "none",
     });

@@ -59,9 +59,10 @@ export async function cancelOrder(
   const fee = cancelFeeOf(option);
   // The client accepts the fee line the dialog showed: a different fee now (a "may apply" that
   // became a certain fee, or the other way round) needs a new consent (RV-05). A fee that applies
-  // also needs the amount the dialog named, as the API asks (#152, RV-29).
+  // also needs the amount the dialog named. A free order takes only `none`: any other acceptance,
+  // `applies` included, is refused as the API does (#152).
   const offer = mockCancellableOffer(option);
-  if (fee !== "none" && !sameAcceptance(acceptance, acceptanceOf(offer))) {
+  if (!sameAcceptance(acceptance, acceptanceOf(offer))) {
     return { status: "feeRequired", offer };
   }
   const result = cancelOrderWithFee(order.code, fee, session.userId);
