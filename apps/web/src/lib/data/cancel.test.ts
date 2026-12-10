@@ -36,6 +36,9 @@ const DELIVERED = "FG-5A1D-0008";
 const CANCELED = "FG-5A1X-0009";
 const OTHER_ACCOUNT = "FG-5B2A-0001";
 
+/** The fee line the mock dialog shows after the driver arrived, with its amount (RV-05, #152). */
+const APPLIES = { acceptedFee: "applies", acceptedFeeMillimes: CANCEL_FEE_MILLIMES } as const;
+
 beforeEach(() => {
   useMemoryStorage();
   setClock(() => T0);
@@ -137,6 +140,20 @@ describe("cancelOrder", () => {
     expect("cancel" in order && order.cancel).toMatchObject({ fee: "none" });
   });
 
+  it("GH-152 RV-05 RV-29: a fee accepted with another amount is feeRequired with nothing written, as on the API", async () => {
+    const other = { acceptedFee: "applies", acceptedFeeMillimes: CANCEL_FEE_MILLIMES + 1 } as const;
+    expect(await cancelOrder(customer, ARRIVED, other)).toEqual({
+      status: "feeRequired",
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
+    });
+    expect(statusOf(ARRIVED)).toBe("assigned");
+    expect(orderEvents(ARRIVED, "canceled")).toHaveLength(0);
+    expect(await cancelOrder(customer, ARRIVED, APPLIES)).toEqual({
+      status: "canceled",
+      fee: "applies",
+    });
+  });
+
   it("after arrival: feeRequired, nothing written, then canceled with the fee once accepted", async () => {
     expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
@@ -144,7 +161,7 @@ describe("cancelOrder", () => {
     });
     expect(statusOf(ARRIVED)).toBe("assigned");
     expect(orderEvents(ARRIVED, "canceled")).toHaveLength(0);
-    expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, ARRIVED, APPLIES)).toEqual({
       status: "canceled",
       fee: "applies",
     });
@@ -167,7 +184,7 @@ describe("cancelOrder", () => {
   });
 
   it("accepting a fee that does not apply is harmless: a free cancel records none", async () => {
-    expect(await cancelOrder(customer, RECEIVED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, RECEIVED, APPLIES)).toEqual({
       status: "canceled",
       fee: "none",
     });
@@ -175,11 +192,11 @@ describe("cancelOrder", () => {
 
   it("from pickup on it is a claim, and a finished order cannot be canceled", async () => {
     for (const code of [PICKED_UP, IN_TRANSIT]) {
-      expect(await cancelOrder(customer, code, { acceptedFee: "applies" })).toEqual({
+      expect(await cancelOrder(customer, code, APPLIES)).toEqual({
         status: "claimOnly",
       });
     }
-    expect(await cancelOrder(customer, DELIVERED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, DELIVERED, APPLIES)).toEqual({
       status: "notCancellable",
     });
     expect(statusOf(PICKED_UP)).toBe("picked_up");
@@ -187,7 +204,7 @@ describe("cancelOrder", () => {
   });
 
   it("cascades in one call: parcels canceled, pickup mission finished with orderCanceled, one event", async () => {
-    await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" });
+    await cancelOrder(customer, ARRIVED, APPLIES);
     expect(parcelsOf(ARRIVED).map((p) => p.status)).toEqual(["canceled"]);
     const missions = Object.values(readTable<Mission>(MISSIONS)).filter(
       (m) => m.orderCode === ARRIVED,
@@ -202,7 +219,7 @@ describe("cancelOrder", () => {
   });
 
   it("replays by state: a canceled order answers canceled again, with no new event", async () => {
-    await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" });
+    await cancelOrder(customer, ARRIVED, APPLIES);
     const before = Object.keys(readTable<StatusEvent>(STATUS_EVENTS)).length;
     expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "none" })).toEqual({
       status: "canceled",
@@ -226,10 +243,10 @@ describe("cancelOrder", () => {
   });
 
   it("another account's order is not found, and nothing changes", async () => {
-    expect(await cancelOrder(customer, OTHER_ACCOUNT, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, OTHER_ACCOUNT, APPLIES)).toEqual({
       status: "notFound",
     });
-    expect(await cancelOrder(customer, "FG-NOPE-0000", { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, "FG-NOPE-0000", APPLIES)).toEqual({
       status: "notFound",
     });
     expect(orderEvents(OTHER_ACCOUNT, "canceled")).toHaveLength(0);
@@ -320,7 +337,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
     });
     expect(statusOf(PICKUP_FAILED)).toBe("assigned");
     expect(orderEvents(PICKUP_FAILED, "canceled")).toHaveLength(0);
-    expect(await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, PICKUP_FAILED, APPLIES)).toEqual({
       status: "canceled",
       fee: "applies",
     });
@@ -331,7 +348,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
     expect(transition({ type: "order", id: ARRIVED }, "pickup_failed", "bo", { at: T0 })).toEqual({
       ok: true,
     });
-    expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, ARRIVED, APPLIES)).toEqual({
       status: "feeRequired",
       offer: { option: "mayHaveFee", feeMillimes: CANCEL_FEE_MILLIMES },
     });
@@ -339,7 +356,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
   });
 
   it("a free cancel needs no consent whatever the client sends", async () => {
-    expect(await cancelOrder(customer, RECEIVED, { acceptedFee: "applies" })).toEqual({
+    expect(await cancelOrder(customer, RECEIVED, APPLIES)).toEqual({
       status: "canceled",
       fee: "none",
     });
@@ -354,7 +371,7 @@ describe("GH-151: the mock offer and record carry the amount the mock screens al
       option: "withFee",
       feeMillimes: CANCEL_FEE_MILLIMES,
     });
-    await cancelOrder(customer, ARRIVED, { acceptedFee: "applies" });
+    await cancelOrder(customer, ARRIVED, APPLIES);
     const after = await getOrderDetail(customer, ARRIVED);
     if (after.status !== "found") throw new Error();
     expect(after.order.cancel).toMatchObject({

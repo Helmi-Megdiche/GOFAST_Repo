@@ -1,7 +1,10 @@
 import { cancelFeeOf as domainFeeOf } from "@fastgo/domain";
 import {
+  acceptanceOf,
   cancelOption,
   mockCancellableOffer,
+  sameAcceptance,
+  type CancelAcceptance,
   type CancelOption,
   type CancellableOffer,
 } from "./cancel-option";
@@ -41,7 +44,7 @@ export type CancelResult =
 export async function cancelOrder(
   session: Session,
   code: string,
-  { acceptedFee }: { acceptedFee: CancelFee },
+  acceptance: CancelAcceptance,
 ): Promise<CancelResult> {
   await mockDelay();
   if (consumeFailNext("cancelOrder")) throw new NetworkError();
@@ -55,9 +58,11 @@ export async function cancelOrder(
   if (option === "none") return { status: "notCancellable" };
   const fee = cancelFeeOf(option);
   // The client accepts the fee line the dialog showed: a different fee now (a "may apply" that
-  // became a certain fee, or the other way round) needs a new consent (RV-05).
-  if (fee !== "none" && acceptedFee !== fee) {
-    return { status: "feeRequired", offer: mockCancellableOffer(option) };
+  // became a certain fee, or the other way round) needs a new consent (RV-05). A fee that applies
+  // also needs the amount the dialog named, as the API asks (#152, RV-29).
+  const offer = mockCancellableOffer(option);
+  if (fee !== "none" && !sameAcceptance(acceptance, acceptanceOf(offer))) {
+    return { status: "feeRequired", offer };
   }
   const result = cancelOrderWithFee(order.code, fee, session.userId);
   return "ok" in result ? { status: "canceled", fee } : { status: "notCancellable" };

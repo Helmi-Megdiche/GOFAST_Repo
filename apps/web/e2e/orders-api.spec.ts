@@ -271,7 +271,7 @@ test("GH-151: the dialog shows the API's fee, posts applies, then shows the stor
   await confirmCancel(page);
   await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s8,000\sTND/);
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
   ]);
 });
 
@@ -299,7 +299,7 @@ test("GH-151: a 422 feeRequired shows the new fee from one re-read, and waits fo
   await expect(page.getByRole("main")).toContainText("8,000");
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
     { accepted_fee: "none" },
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
   ]);
 });
 
@@ -329,7 +329,45 @@ test("GH-151: after a 422, Garder then reopening shows the new fee and posts app
   await expect(page.getByRole("main")).toContainText("8,000");
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
     { accepted_fee: "none" },
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+  ]);
+});
+
+test("GH-152 RV-05: the fee setting changed since the read: the dialog shows the new amount and posts it after a click", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      const body = call.body as { accepted_fee: string; accepted_fee_millimes?: number };
+      if (body.accepted_fee_millimes !== 9000) {
+        // The setting went from 7500 to 9000 after the page read the order.
+        api.state.order = order({
+          status: "assigned",
+          cancel_option: { option: "withFee", fee_millimes: 9000 },
+        });
+        return {
+          status: 422,
+          body: err("RULE_REFUSED", [{ name: "accepted_fee_millimes", reason: "feeRequired" }]),
+        };
+      }
+      api.state.order = canceledWithFee();
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("La situation de votre commande a changé");
+  await expect(dialog(page)).toContainText("9,000");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
+  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("Commande annulée");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+    { accepted_fee: "applies", accepted_fee_millimes: 9000 },
   ]);
 });
 

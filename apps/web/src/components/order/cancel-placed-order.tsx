@@ -5,9 +5,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Dialog } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
-import type { CancelOffer, CancelRecord, CancellableOffer } from "@/lib/data/cancel-option";
+import {
+  acceptanceOf,
+  type CancelOffer,
+  type CancelRecord,
+  type CancellableOffer,
+} from "@/lib/data/cancel-option";
 import { signInUrl } from "@/lib/api/unauthorized";
-import { cancelFeeOf } from "@/lib/data/cancel";
 import { ordersPort, profilePort } from "@/lib/data";
 import { featureAvailable } from "@/components/account/feature-available";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
@@ -20,8 +24,9 @@ type Problem = "claimOnly" | "notCancellable" | "network" | null;
  * CMD-08 (R212, T06): cancel a placed order, on C03 and on W16. `offer` is what the page read,
  * with the only amount the dialog may name. The server decides again at confirm time, so a stale
  * page is corrected, never trusted:
- * - the dialog shows the fee line **before** the client confirms, and `acceptedFee` is the fee
- *   that dialog showed (none, applies, backOfficeDecides), so a different fee now is refused;
+ * - the dialog shows the fee line **before** the client confirms, and the cancel sends the fee
+ *   that dialog showed (none, applies, backOfficeDecides) with, for `applies`, the amount it
+ *   named, so a different fee or amount now is refused (RV-05, #152);
  * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line, and the
  *   button keeps opening with it until the page reads the order again (RV-37);
  * - after the pickup there is no cancel button, only a claim.
@@ -86,9 +91,7 @@ export function CancelPlacedOrder({
     setBusy(true);
     setProblem(null);
     try {
-      const result = await ordersPort().cancelOrder(session, code, {
-        acceptedFee: cancelFeeOf(shown.option),
-      });
+      const result = await ordersPort().cancelOrder(session, code, acceptanceOf(shown));
       if (result.status === "feeRequired") {
         // The order changed since the page was read: show the fee, ask again.
         setShown(result.offer);
