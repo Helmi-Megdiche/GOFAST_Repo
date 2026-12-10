@@ -1,0 +1,97 @@
+# GH-24 (ESP-06, R801-R804): the client's claims. No attachments and no invoice number yet (Part of #24: file storage and invoices come
+# later). Internal notes (T30) and staff names or ids are never in an answer.
+TicketRef:
+  type: string
+  pattern: "^T-[0-9]{4,}$"
+  description: The claim's reference, `T-` and at least 4 digits, set by the database. Not a secret; another account's answers 404.
+  examples: ["T-2041"]
+ClaimState:
+  type: string
+  description: >-
+    H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain
+    claimStateOf), and is then read-only.
+  enum: [open, to_complete, resolved, archived]
+TicketInput:
+  type: object
+  required: [order_code, category, message]
+  additionalProperties: false
+  properties:
+    order_code:
+      description: >-
+        The order the claim is about: any order of the caller (or of the caller's company), in any state, canceled included; several
+        claims per order are allowed. An unknown order and another account's answer the same 422 (`orderNotFound`).
+      $ref: "common.yaml#/TrackingNumber"
+    category:
+      type: string
+      minLength: 1
+      description: >-
+        PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain
+        string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`.
+    message:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: >-
+        Trimmed first. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The cap of 2 000 characters is a technical
+        limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS).
+TicketCreated:
+  type: object
+  required: [ref]
+  additionalProperties: false
+  properties:
+    ref: { $ref: "#/TicketRef" }
+TicketSummary:
+  type: object
+  required: [ref, order_code, category, state, created_at, updated_at]
+  additionalProperties: false
+  properties:
+    ref: { $ref: "#/TicketRef" }
+    order_code: { $ref: "common.yaml#/TrackingNumber" }
+    category: { type: string }
+    state: { $ref: "#/ClaimState" }
+    created_at: { type: string, format: date-time }
+    updated_at:
+      type: string
+      format: date-time
+      description: The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
+TicketMessage:
+  type: object
+  required: [id, author, body, created_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    author:
+      type: string
+      enum: [client, staff]
+      description: Who wrote it. Never a name or an id of a GOFAST staff member.
+    body: { type: string }
+    created_at: { type: string, format: date-time }
+TicketDetail:
+  type: object
+  required: [ref, order_code, category, state, created_at, updated_at, messages, reopenable_until]
+  additionalProperties: false
+  properties:
+    ref: { $ref: "#/TicketRef" }
+    order_code: { $ref: "common.yaml#/TrackingNumber" }
+    category: { type: string }
+    state: { $ref: "#/ClaimState" }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+    messages:
+      type: array
+      description: Oldest first. Internal notes are never included (T30).
+      items: { $ref: "#/TicketMessage" }
+    reopenable_until:
+      description: R804. While the claim is resolved, the end of the 30 days in which it can be reopened; otherwise null.
+      type: [string, "null"]
+      format: date-time
+TicketMessageInput:
+  type: object
+  required: [message]
+  additionalProperties: false
+  properties:
+    message:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: As in TicketInput.

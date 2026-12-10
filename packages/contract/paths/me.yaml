@@ -63,7 +63,8 @@ delete:
     changed: they are company records. The stored responses of the person's own idempotent calls are
     purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order
     this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an
-    amount (today only the return balance, R605, GH-182). After it every writer scoped by the account refuses it and the
+    amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim
+    this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept). After it every writer scoped by the account refuses it and the
     sessions end. A second call answers 401.
   tags: [account]
   x-roles: [individual, merchant]
