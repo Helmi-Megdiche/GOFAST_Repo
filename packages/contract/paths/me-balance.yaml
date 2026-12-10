@@ -1,0 +1,22 @@
+get:
+  operationId: getMyBalance
+  summary: The return balance of the signed-in private customer
+  description: >-
+    Addition to the cahier (R605, GH-182). The return fees the customer still owes, in millimes: one per returned parcel
+    whose fee was not paid when it came back (PROVISIONAL: per parcel, G-35). While it is above 0, a new order paid in cash
+    (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue`, and closing the account with 409
+    `amountDue`. Paying it online is not offered (L3); it is settled at the depot. Today it is always 0: the return flow
+    that writes the fees comes with the driver work.
+  tags: [account]
+  x-roles: [individual]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The balance.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/account.yaml#/ReturnBalance" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

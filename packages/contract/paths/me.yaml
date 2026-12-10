@@ -62,7 +62,8 @@ delete:
     records stay. Orders created for a company and the company's saved addresses and recipients are not
     changed: they are company records. The stored responses of the person's own idempotent calls are
     purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order
-    this person created is not final. After it every writer scoped by the account refuses it and the
+    this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an
+    amount (today only the return balance, R605, GH-182). After it every writer scoped by the account refuses it and the
     sessions end. A second call answers 401.
   tags: [account]
   x-roles: [individual, merchant]

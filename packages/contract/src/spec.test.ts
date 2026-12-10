@@ -996,8 +996,20 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       "addressMismatch",
       "tooManyParcels",
       "freightPayerRequired",
+      "returnFeeDue",
     ])
       expect(String(op.description), reason).toContain(reason);
+  });
+
+  it("GH-182 R605: getMyBalance is for the private customer only, answers Money, and closeMe names its amountDue refusal", () => {
+    const op = operations.find((o) => o.id === "getMyBalance")?.op as Json;
+    expect(op["x-roles"]).toEqual(["individual"]);
+    expect(op["x-cahier"]).toBe("addition");
+    expect(
+      (schemas.ReturnBalance?.properties as Record<string, Json>).return_balance_millimes,
+    ).toEqual({ $ref: "#/components/schemas/Money" });
+    const close = operations.find((o) => o.id === "closeMe")?.op as Json;
+    expect(String(close.description)).toContain("amountDue");
   });
 
   it("GH-22 R209 R212: confirmOrder names its 409 reason, and CancelRequest says what accepted_fee means for staff", () => {

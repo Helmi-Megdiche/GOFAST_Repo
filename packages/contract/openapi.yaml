@@ -104,6 +104,8 @@ paths:
     $ref: paths/mission-events.yaml
   /v1/me:
     $ref: paths/me.yaml
+  /v1/me/balance:
+    $ref: paths/me-balance.yaml
   /v1/me/addresses:
     $ref: paths/me-addresses.yaml
   /v1/me/addresses/{id}:
