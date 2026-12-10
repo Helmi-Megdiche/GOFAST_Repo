@@ -116,8 +116,9 @@ export class Db {
          case when exists (
            select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
             where m.member = r.oid
-              and g.rolname in ('fastgo_migrator', 'fastgo_public_reader', 'fastgo_staff_auth', 'fastgo_order_writer', 'fastgo_account_eraser')
-         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer or fastgo_account_eraser' end
+              and g.rolname in ('fastgo_migrator', 'fastgo_public_reader', 'fastgo_staff_auth', 'fastgo_order_writer', 'fastgo_account_eraser',
+                                'fastgo_claim_writer')
+         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer, fastgo_account_eraser or fastgo_claim_writer' end
        ], null) as problems
        from pg_roles r where r.rolname = current_user`,
     );

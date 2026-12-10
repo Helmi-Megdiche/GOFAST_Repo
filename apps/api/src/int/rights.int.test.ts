@@ -194,8 +194,10 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_codes": { app: ["INSERT"], ro: "none", rls: true },
   "core.recipient_links": { app: ["INSERT"], ro: "none", rls: true },
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
-  "core.tickets": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
-  "core.ticket_messages": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // GH-24 B1 (RV-21, 0021): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
+  // fastgo_claim_writer.
+  "core.tickets": { app: ["SELECT"], ro: "none", rls: true },
+  "core.ticket_messages": { app: ["SELECT"], ro: "none", rls: true },
   "core.idempotency_keys": {
     app: ["DELETE", "INSERT", "SELECT", "UPDATE"],
     ro: "none",
@@ -292,6 +294,8 @@ const ERASER: Record<string, Rights> = {
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
   // GH-182: close_account reads the amount due (core.amount_due), its own rows only.
   "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+  // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
+  "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
@@ -395,6 +399,38 @@ const ORDER_WRITER: Record<string, Rights> = {
         "subject_type",
         "to_status",
       ],
+    },
+  },
+};
+
+// GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `author_kind`, `archived_at`, the category after
+// the creation, or another column of the account than the lock column.
+const CLAIM_WRITER: Record<string, Rights> = {
+  "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
+  "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
+  "core.orders": {
+    c: { SELECT: ["id", "owner_account_id", "owner_company_id", "tracking_number"] },
+  },
+  "core.tickets": {
+    c: {
+      SELECT: [
+        "closed_at",
+        "created_at",
+        "id",
+        "opened_by",
+        "order_id",
+        "ref",
+        "status",
+        "updated_at",
+      ],
+      INSERT: ["category", "created_at", "opened_by", "order_id", "updated_at"],
+      UPDATE: ["closed_at", "status", "updated_at"],
+    },
+  },
+  "core.ticket_messages": {
+    c: {
+      SELECT: ["author_id", "created_at", "id", "ticket_id"],
+      INSERT: ["author_id", "body", "created_at", "ticket_id"],
     },
   },
 };
@@ -570,6 +606,18 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(ORDER_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-24: fastgo_claim_writer (owner of the claim definers) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_claim_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = CLAIM_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_claim_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(CLAIM_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
   it("app, worker and readonly belong to no role; no login has a dangerous attribute", async () => {
     const members = await roleList(["fastgo_app", "fastgo_worker", "fastgo_readonly"]);
     expect(members).toEqual([
@@ -593,6 +641,7 @@ describe("grant test: every table, as it is in the database", () => {
     expect(attrs).toEqual([
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
+      { rolname: "fastgo_claim_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
       { rolname: "fastgo_order_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_public_reader", rolcanlogin: false, ...safe },
@@ -622,6 +671,14 @@ describe("grant test: every table, as it is in the database", () => {
     const r = await db.superClient.query(
       `select pg_has_role('fastgo_migrator', 'fastgo_staff_auth', 'SET') as can_set,
               pg_has_role('fastgo_migrator', 'fastgo_staff_auth', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
+  it("GH-24: the migrator may SET ROLE to the claim writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_claim_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_claim_writer', 'USAGE') as inherits`,
     );
     expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
   });
