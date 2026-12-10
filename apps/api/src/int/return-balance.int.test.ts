@@ -322,6 +322,16 @@ describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", (
       code: "23514",
     });
     await expect(
+      q("update core.return_charges set settled_by = $2 where id = $1", [id, a.id]),
+    ).rejects.toMatchObject({ code: "23514" });
+    // the trigger guards an UPDATE too: a charge cannot move to another account, or to another order's parcel
+    await expect(
+      q("update core.return_charges set account_id = $2 where id = $1", [id, b.id]),
+    ).rejects.toThrow(/not the owner/);
+    await expect(
+      q("update core.return_charges set parcel_id = $2 where id = $1", [id, other.parcels[0]]),
+    ).rejects.toThrow(/not of this order/);
+    await expect(
       q(
         "update core.return_charges set settled_at = created_at - interval '1 second', settled_by = $2 where id = $1",
         [id, a.id],
@@ -331,6 +341,36 @@ describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", (
     const m = await customer(true, "merchant");
     const mr = await returnedOrder(m);
     await expect(ins(mr.parcels[0]!, mr.order, m.id)).rejects.toThrow(/not the owner/);
+  });
+
+  it("the two readers: invoker rights (not definers), pinned search_path, EXECUTE for the app and the eraser only (PUBLIC revoked)", async () => {
+    for (const fn of ["core.return_balance(uuid)", "core.amount_due(uuid)"]) {
+      const f = (
+        await q(
+          `select p.prosecdef, p.proconfig, p.provolatile,
+                  has_function_privilege('fastgo_app', p.oid, 'execute') as app,
+                  has_function_privilege('fastgo_account_eraser', p.oid, 'execute') as eraser,
+                  has_function_privilege('fastgo_worker', p.oid, 'execute') as worker,
+                  has_function_privilege('fastgo_readonly', p.oid, 'execute') as readonly,
+                  has_function_privilege('public', p.oid, 'execute') as public
+             from pg_proc p where p.oid = $1::regprocedure`,
+          [fn],
+        )
+      ).rows[0];
+      expect([fn, f]).toEqual([
+        fn,
+        {
+          prosecdef: false,
+          proconfig: ["search_path=pg_catalog, core, pg_temp"],
+          provolatile: "s",
+          app: true,
+          eraser: true,
+          worker: false,
+          readonly: false,
+          public: false,
+        },
+      ]);
+    }
   });
 
   it("RV-15: close_account reads the amount due through core.amount_due, which reads the one return balance", async () => {
@@ -423,18 +463,25 @@ describe("GH-182 R605 B1: a cash order is refused while a return fee is owed, re
     const r = await returnedOrder(a);
     await charge(a, r.order, r.parcels[0]!);
     // The first read of the request (the service's) sees 0, every later read the real balance: the charge "appears" in between.
-    await q("create sequence core.test_balance_reads");
-    await q("grant usage on sequence core.test_balance_reads to fastgo_app");
+    const snapshot = async () =>
+      (
+        await q(
+          "select prosrc, proconfig, pg_get_userbyid(proowner) as owner, proacl::text as acl, provolatile from pg_proc where oid = 'core.return_balance(uuid)'::regprocedure",
+        )
+      ).rows[0];
+    const saved = await snapshot();
     const real = (
       await q("select pg_get_functiondef('core.return_balance(uuid)'::regprocedure) as d")
     ).rows[0].d as string;
-    await q(`create or replace function core.return_balance(p_account uuid) returns bigint
-      language sql volatile set search_path = pg_catalog, core, pg_temp as $$
-      select case when nextval('core.test_balance_reads') = 1 then 0::bigint
-             else (select coalesce(sum(c.amount_millimes), 0)::bigint from core.return_charges c
-                    where c.account_id = p_account and c.settled_at is null) end
-    $$`);
     try {
+      await q("create sequence core.test_balance_reads");
+      await q("grant usage on sequence core.test_balance_reads to fastgo_app");
+      await q(`create or replace function core.return_balance(p_account uuid) returns bigint
+        language sql volatile set search_path = pg_catalog, core, pg_temp as $$
+        select case when nextval('core.test_balance_reads') = 1 then 0::bigint
+               else (select coalesce(sum(c.amount_millimes), 0)::bigint from core.return_charges c
+                      where c.account_id = p_account and c.settled_at is null) end
+      $$`);
       const before = await orders();
       const res = await place(a, orderBody(await newQuote(), a));
       expect([res.statusCode, res.json().error?.fields]).toEqual([
@@ -444,15 +491,10 @@ describe("GH-182 R605 B1: a cash order is refused while a return fee is owed, re
       expect(await orders()).toBe(before);
     } finally {
       await q(real);
-      await q("drop sequence core.test_balance_reads");
+      await q("drop sequence if exists core.test_balance_reads");
     }
-    expect(
-      (
-        await q(
-          "select provolatile from pg_proc where oid = 'core.return_balance(uuid)'::regprocedure",
-        )
-      ).rows[0].provolatile,
-    ).toBe("s");
+    // restored exactly: body, settings, owner, grants and volatility
+    expect(await snapshot()).toEqual(saved);
   });
 });
 

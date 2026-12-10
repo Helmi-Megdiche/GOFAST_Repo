@@ -172,16 +172,16 @@ export class MeService {
       throw new ApiError("NOT_FOUND");
   }
 
-  /**
-   * DELETE /v1/me (R105). The definer decides and writes in one transaction. The sessions end AFTER the commit; if Redis fails then the
-   * answer is still 204: the stored account is closed and `sessions_valid_from` moved, so every session is refused at its next request
-   * (RedisSessions.resolve). A second call never gets here (401: its session is already refused); `alreadyClosed` is answered the same way.
-   */
   /** GET /v1/me/balance (R605, GH-182). The contract lets individuals only; the reader sees the caller's own rows only. */
   async balance(actor: Actor): Promise<{ return_balance_millimes: number }> {
     return { return_balance_millimes: await this.d.port.returnBalance(actor) };
   }
 
+  /**
+   * DELETE /v1/me (R105). The definer decides and writes in one transaction. The sessions end AFTER the commit; if Redis fails then the
+   * answer is still 204: the stored account is closed and `sessions_valid_from` moved, so every session is refused at its next request
+   * (RedisSessions.resolve). A second call never gets here (401: its session is already refused); `alreadyClosed` is answered the same way.
+   */
   async closeMe(actor: Actor): Promise<void> {
     const outcome = await this.d.port.closeAccount(actor);
     if (outcome === "activeOrder")

@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * The return balance of the signed-in private customer
-         * @description Addition to the cahier (R605, GH-182). The return fees the customer still owes, in millimes: one per returned parcel whose fee was not paid when it came back (PROVISIONAL: per parcel, G-35). While it is above 0, a new order paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue`, and closing the account with 409 `amountDue`. Paying it online is not offered (L3); it is settled at the depot. Today it is always 0: the return flow that writes the fees comes with the driver work.
+         * @description Addition to the cahier (R605, GH-182). The return fees the customer still owes, in millimes: one per returned parcel whose fee was not paid when it came back (PROVISIONAL: per parcel, G-35). While it is above 0, a new order paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue`, and closing the account with 409 `amountDue`. Paying it online is not offered (L3): it is settled in cash with GOFAST. Today it is always 0: the return flow that writes the fees comes with the driver work.
          */
         get: operations["getMyBalance"];
         put?: never;
