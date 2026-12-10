@@ -75,14 +75,29 @@ suite() { # block file
 SSHD_PORT=2222; SSHD_PID=""
 SSH=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
      -o IdentitiesOnly=yes -o ConnectTimeout=5 -i "$TMP/id" -p "$SSHD_PORT")
+APT_LIMIT=${APT_LIMIT:-150} # seconds per apt call
+apt_install_sshd() { # one bounded try: update, then install the ssh server and client
+  local opts=(-qq -o Acquire::Retries=2 -o Acquire::http::Timeout=20)
+  timeout "$APT_LIMIT" apt-get update "${opts[@]}" >/dev/null &&
+    DEBIAN_FRONTEND=noninteractive timeout "$APT_LIMIT" apt-get install -y "${opts[@]}" openssh-server openssh-client >/dev/null
+}
 prepare_sshd() { # once: packages, a test key, host key, config
   if ! command -v sshd >/dev/null 2>&1; then
     # CI passes APT_MIRROR so one outside mirror being down cannot turn every PR red (GH-134). Unset: Ubuntu's own sources.
+    # Every apt call has a time limit: a mirror that stalls (10 Dec: 12 min, until the 15-min job limit) fails in
+    # minutes, and with APT_MIRROR set the install is tried once more on Ubuntu's own sources.
+    local sources=/etc/apt/sources.list.d/ubuntu.sources
+    cp "$sources" "$TMP/ubuntu.sources.orig" || return 1
     if [ -n "${APT_MIRROR:-}" ]; then
-      sed -i -E "s#^(URIs:[[:space:]]*).*#\1${APT_MIRROR}#" /etc/apt/sources.list.d/ubuntu.sources || return 1
-      echo "apt sources now: $(grep -h '^URIs:' /etc/apt/sources.list.d/ubuntu.sources | sort -u | tr '\n' ' ')"
+      sed -i -E "s#^(URIs:[[:space:]]*).*#\1${APT_MIRROR}#" "$sources" || return 1
+      echo "apt sources now: $(grep -h '^URIs:' "$sources" | sort -u | tr '\n' ' ')"
+      if ! apt_install_sshd; then
+        echo "apt on ${APT_MIRROR} failed or stalled: trying Ubuntu's own sources once"
+        cp "$TMP/ubuntu.sources.orig" "$sources" && apt_install_sshd || return 1
+      fi
+    else
+      apt_install_sshd || return 1
     fi
-    apt-get update -qq -o Acquire::Retries=3 >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 openssh-server openssh-client >/dev/null || return 1
   fi
   mkdir -p /run/sshd
   ssh-keygen -q -t ed25519 -N '' -C ci-fake -f "$TMP/id" && ssh-keygen -q -t ed25519 -N '' -f "$TMP/hostkey" || return 1
