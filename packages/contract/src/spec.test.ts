@@ -484,6 +484,13 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(String(fee.description)).toMatch(/staff/i);
   });
 
+  it("GH-152 RV-05: CancelRequest.accepted_fee_millimes is Money (the amount shown), optional", () => {
+    const cancel = schemas.CancelRequest as Json;
+    const amount = (cancel.properties as Record<string, Json>).accepted_fee_millimes as Json;
+    expect(amount.$ref).toBe("#/components/schemas/Money");
+    expect(cancel.required as string[]).not.toContain("accepted_fee_millimes");
+  });
+
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");

@@ -719,6 +719,26 @@ describe("GH-152 RV-05: a cancel with a fee carries the amount the client saw", 
     }
   });
 
+  // Supervisor (#152): the setting is admin-editable and `cancel_fee_millimes >= 0`, so a fee of 0 can happen.
+  // Mutations that these catch: a truthiness test on the amount (`if (feeMillimes && …)`), `?? null` → `|| null`.
+  it("fee setting 0: applies with the amount 0 cancels, charged 0 (not null)", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(0), "applies", actor, 0);
+    expect(res).toHaveProperty("ok");
+    expect(decision).toEqual({
+      kind: "cancel",
+      expectedStatus: "assigned",
+      fee: "applies",
+      feeMillimes: 0,
+    });
+  });
+
+  it("fee setting 0: applies with no amount is 422 feeRequired, nothing decided", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(0), "applies", actor, null);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+    expect(decision).toBeUndefined();
+  });
+
   it("a wrong fee is still refused on accepted_fee first, whatever the amount", async () => {
     const { res } = await decideCancel(facts({ status: "received" }), "applies", actor, 5000);
     expect(errOf(res).fields).toEqual([{ name: "accepted_fee", reason: "feeRequired" }]);
