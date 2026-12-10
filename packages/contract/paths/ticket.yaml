@@ -1,0 +1,23 @@
+get:
+  operationId: getTicket
+  summary: Read one claim with its messages
+  description: >-
+    Addition to the cahier (the client space needs the detail). `{id}` is the reference `T-NNNN`. Internal notes are never returned (T30).
+    Another account's claim answers 404 like an unknown one.
+  tags: [claims]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/TicketRef"
+  responses:
+    "200":
+      description: The claim.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/claim.yaml#/TicketDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

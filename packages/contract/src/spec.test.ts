@@ -784,6 +784,10 @@ describe("the cahier", () => {
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
     "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
+    // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
+    "POST /v1/tickets": "the staff side of claims comes with #44",
+    "GET /v1/tickets": "the staff side of claims comes with #44",
+    "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
   };
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
@@ -1022,5 +1026,81 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");
+  });
+});
+
+describe("GH-24 claims (client side only; the staff routes come with #44)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  // [operationId, method, path, replay, origin]. Every one: individual and merchant only (EX10: no recipient, no staff yet).
+  const ROUTES = [
+    ["createTicket", "POST", "/v1/tickets", "key", "cahier"],
+    ["listTickets", "GET", "/v1/tickets", "none", "cahier"],
+    ["getTicket", "GET", "/v1/tickets/{id}", "none", "addition"],
+    ["createTicketMessage", "POST", "/v1/tickets/{id}/messages", "key", "cahier"],
+    ["reopenTicket", "POST", "/v1/tickets/{id}/reopen", "state", "addition"],
+  ] as const;
+
+  it.each(ROUTES)(
+    "%s: %s %s, customers only, replay and origin",
+    (id, method, path, replay, origin) => {
+      const found = op(id);
+      expect([found?.method, found?.path]).toEqual([method, path]);
+      expect(found?.op["x-roles"]).toEqual(["individual", "merchant"]);
+      expect(found?.op["x-replay"]).toBe(replay);
+      expect(found?.op["x-cahier"]).toBe(origin);
+    },
+  );
+
+  it("the cahier rows exist with the key replay on the POSTs, and our roles are a subset of the row's (staff later)", () => {
+    const rows = cahierRows();
+    for (const [, method, path, replay, origin] of ROUTES) {
+      const key = `${method} ${normalizePath(path)}`;
+      expect(rows.has(key), key).toBe(origin === "cahier");
+      if (origin !== "cahier") continue;
+      for (const role of ["individual", "merchant"]) expect(rows.get(key)?.roles).toContain(role);
+      if (method === "POST") expect(rows.get(key)?.replay, key).toBe(replay);
+    }
+  });
+
+  it("the path keeps the cahier's {id}, which holds the reference T-NNNN", () => {
+    const ref = (components.parameters as Record<string, Json>).TicketRef as Json;
+    expect(ref.name).toBe("id");
+    expect((ref.schema as Json).$ref ?? (ref.schema as Json).pattern).toBeDefined();
+    expect(schemas.TicketRef?.pattern).toBe("^T-[0-9]{4,}$");
+  });
+
+  it("no attachments and no invoice number; every claim schema is closed; no internal note, author id or staff name", () => {
+    for (const name of [
+      "TicketInput",
+      "TicketCreated",
+      "TicketSummary",
+      "TicketDetail",
+      "TicketMessage",
+      "TicketMessageInput",
+    ]) {
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+      const keys = Object.keys(props(name));
+      for (const banned of ["attachments", "invoice_number", "is_internal", "author_id", "staff"])
+        expect(keys, name).not.toContain(banned);
+    }
+    expect(props("TicketMessage").author).toMatchObject({ enum: ["client", "staff"] });
+  });
+
+  // This package does not depend on packages/domain: apps/api/src/claims/claims.contract.test.ts compares these two values with the domain.
+  it("B4: the message is capped at 2 000 in both inputs; the category is a plain string listing the five values", () => {
+    for (const name of ["TicketInput", "TicketMessageInput"])
+      expect(props(name).message).toMatchObject({ type: "string", minLength: 1, maxLength: 2000 });
+    const category = props("TicketInput").category as Json;
+    expect(category.type).toBe("string");
+    expect(category.enum).toBeUndefined();
+    for (const c of ["damage", "loss", "delay", "billing", "other"])
+      expect(String(category.description)).toContain(`\`${c}\``);
+  });
+
+  it("the claim states are the three stored ones plus archived; the keyed message route answers a state refusal with 422, not a second 409", () => {
+    expect(schemas.ClaimState?.enum).toEqual(["open", "to_complete", "resolved", "archived"]);
+    expect(String(op("createTicketMessage")?.op.description)).toMatch(/422 RULE_REFUSED/);
+    expect(String(op("reopenTicket")?.op.description)).toMatch(/409 STATE_CONFLICT/);
   });
 });

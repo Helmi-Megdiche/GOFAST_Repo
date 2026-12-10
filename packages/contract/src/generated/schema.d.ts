@@ -184,7 +184,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -657,6 +657,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's claims
+         * @description The claims on the caller's orders (a merchant: on the company's orders, whoever opened them), newest change first. A member who left the company no longer sees its claims.
+         */
+        get: operations["listTickets"];
+        put?: never;
+        /**
+         * Open a claim on an order
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. A closed or suspended account answers 403. No attachments yet (Part of #24).
+         */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one claim with its messages
+         * @description Addition to the cahier (the client space needs the detail). `{id}` is the reference `T-NNNN`. Internal notes are never returned (T30). Another account's claim answers 404 like an unknown one.
+         */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer on a claim
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 422 RULE_REFUSED with the field `status` and the reason `resolved` or `archived` (422, not 409: on this keyed route 409 is KEY_REUSED). The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account answers 403.
+         */
+        post: operations["createTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a resolved claim
+         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its closing; it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
+         */
+        post: operations["reopenTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tracking/{number}": {
         parameters: {
             query?: never;
@@ -754,6 +838,11 @@ export interface components {
             /** @enum {string} */
             status: "canceled";
         };
+        /**
+         * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
+         * @enum {string}
+         */
+        ClaimState: "open" | "to_complete" | "resolved" | "archived";
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
@@ -1423,6 +1512,67 @@ export interface components {
                 code?: "STATE_CONFLICT";
             };
         };
+        TicketCreated: {
+            ref: components["schemas"]["TicketRef"];
+        };
+        TicketDetail: {
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Oldest first. Internal notes are never included (T30). */
+            messages: components["schemas"]["TicketMessage"][];
+            order_code: components["schemas"]["TrackingNumber"];
+            ref: components["schemas"]["TicketRef"];
+            /**
+             * Format: date-time
+             * @description R804. While the claim is resolved, the end of the 30 days in which it can be reopened; otherwise null.
+             */
+            reopenable_until: string | null;
+            state: components["schemas"]["ClaimState"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TicketInput: {
+            /** @description PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`. */
+            category: string;
+            /** @description Trimmed first. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The cap of 2 000 characters is a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
+            message: string;
+            /** @description The order the claim is about: any order of the caller (or of the caller's company), in any state, canceled included; several claims per order are allowed. An unknown order and another account's answer the same 422 (`orderNotFound`). */
+            order_code: components["schemas"]["TrackingNumber"];
+        };
+        TicketMessage: {
+            /**
+             * @description Who wrote it. Never a name or an id of a GOFAST staff member.
+             * @enum {string}
+             */
+            author: "client" | "staff";
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["ResourceId"];
+        };
+        TicketMessageInput: {
+            /** @description As in TicketInput. */
+            message: string;
+        };
+        /**
+         * @description The claim's reference, `T-` and at least 4 digits, set by the database. Not a secret; another account's answers 404.
+         * @example T-2041
+         */
+        TicketRef: string;
+        TicketSummary: {
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            order_code: components["schemas"]["TrackingNumber"];
+            ref: components["schemas"]["TicketRef"];
+            state: components["schemas"]["ClaimState"];
+            /**
+             * Format: date-time
+             * @description The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
+             */
+            updated_at: string;
+        };
         /** @description A pickup window, as two UTC instants (R503 lists the windows GOFAST offers). */
         TimeWindow: {
             end_at: components["schemas"]["UtcTimestamp"];
@@ -1587,6 +1737,8 @@ export interface components {
         OrderId: string;
         QuoteId: string;
         RecipientId: string;
+        /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+        TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
     };
     requestBodies: never;
@@ -2692,6 +2844,156 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSummary"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketInput"];
+            };
+        };
+        responses: {
+            /** @description The claim is open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["KeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createTicketMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The message is added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketMessage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["KeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSummary"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

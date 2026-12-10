@@ -83,3 +83,9 @@ MissionId:
   schema:
     type: string
     format: uuid
+TicketRef:
+  name: id
+  in: path
+  required: true
+  description: The claim's reference `T-NNNN` (the cahier's `{id}`).
+  schema: { $ref: "schemas/claim.yaml#/TicketRef" }

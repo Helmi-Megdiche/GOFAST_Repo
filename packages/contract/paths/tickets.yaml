@@ -1,0 +1,53 @@
+post:
+  operationId: createTicket
+  summary: Open a claim on an order
+  description: >-
+    ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message
+    that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is
+    not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another
+    account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's
+    word. A closed or suspended account answers 403. No attachments yet (Part of #24).
+  tags: [claims]
+  x-roles: [individual, merchant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/claim.yaml#/TicketInput" }
+  responses:
+    "201":
+      description: The claim is open.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/claim.yaml#/TicketCreated" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/KeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+get:
+  operationId: listTickets
+  summary: List the caller's claims
+  description: >-
+    The claims on the caller's orders (a merchant: on the company's orders, whoever opened them), newest change first. A member who left
+    the company no longer sees its claims.
+  tags: [claims]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: cahier
+  responses:
+    "200":
+      description: The claims.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/claim.yaml#/TicketSummary" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

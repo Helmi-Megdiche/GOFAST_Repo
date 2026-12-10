@@ -1,0 +1,33 @@
+post:
+  operationId: createTicketMessage
+  summary: Answer on a claim
+  description: >-
+    While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be
+    reopened first and an archived one is read-only: 422 RULE_REFUSED with the field `status` and the reason `resolved` or `archived`
+    (422, not 409: on this keyed route 409 is KEY_REUSED). The message is checked as in createTicket (400). Another account's claim
+    answers 404. A closed or suspended account answers 403.
+  tags: [claims]
+  x-roles: [individual, merchant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/TicketRef"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/claim.yaml#/TicketMessageInput" }
+  responses:
+    "201":
+      description: The message is added.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/claim.yaml#/TicketMessage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/KeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

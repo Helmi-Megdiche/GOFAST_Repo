@@ -9,7 +9,7 @@ info:
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
     space and the staff order list need, and the driver's devices, duty and missions up to the
     acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (recipient
-    links, imports, tickets, invoices, proofs, positions, cash, dispatch, back-office) join with
+    links, imports, invoices, proofs, positions, cash, dispatch, back-office) join with
     their lots.
 
     **Conventions.**
@@ -41,6 +41,8 @@ tags:
     description: Public tracking by number.
   - name: account
     description: Profile, address book and recipients of the signed-in account.
+  - name: claims
+    description: The client's claims on their orders and the messages with GOFAST (GH-24).
   - name: driver
     description: The driver app's sign-in by device and PIN, devices and availability.
   - name: missions
@@ -114,6 +116,14 @@ paths:
     $ref: paths/me-recipients.yaml
   /v1/me/recipients/{id}:
     $ref: paths/me-recipients-id.yaml
+  /v1/tickets:
+    $ref: paths/tickets.yaml
+  /v1/tickets/{id}:
+    $ref: paths/ticket.yaml
+  /v1/tickets/{id}/messages:
+    $ref: paths/ticket-messages.yaml
+  /v1/tickets/{id}/reopen:
+    $ref: paths/ticket-reopen.yaml
 components:
   securitySchemes:
     sessionCookie:
