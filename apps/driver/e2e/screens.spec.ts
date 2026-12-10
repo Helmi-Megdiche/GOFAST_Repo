@@ -40,6 +40,15 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "unknown-device");
     });
 
+    test("unknown device in a dev build (this e2e build): a link goes to the dev enrolment screen", async ({
+      page,
+    }) => {
+      await page.goto(`/${locale.code}/connexion`);
+      await page.getByRole("link", { name: t.dev.title }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/dev$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.dev.title);
+    });
+
     test("AL22 language", async ({ page }) => {
       await page.goto(`/${locale.code}/langue`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.language.title);

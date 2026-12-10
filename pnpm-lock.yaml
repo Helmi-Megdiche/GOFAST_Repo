@@ -342,6 +342,9 @@ importers:
 
   apps/driver:
     dependencies:
+      '@capacitor/android':
+        specifier: 9.1.1
+        version: 9.1.1(@capacitor/core@9.1.1)
       '@capacitor/core':
         specifier: 9.1.1
         version: 9.1.1
@@ -710,6 +713,11 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@capacitor/android@9.1.1':
+    resolution: {integrity: sha512-q98zm3KK97K9fpHewx4Tw4KW4G09/lS6cyYKepAHMfJ9vhgHDQ2nWJ2AjDxwH34zM4q110YuCvwNkO9Jw9J/OQ==}
+    peerDependencies:
+      '@capacitor/core': ^9.1.0
 
   '@capacitor/cli@9.1.1':
     resolution: {integrity: sha512-htpcn5//sO5sW3OjlGOVFm3OcKob4esJoAKtK54wNV2II7W/q/EUDRiCxDpZEUfaIFk/IaAebAR+9voqsZTPgA==}
@@ -5210,6 +5218,10 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  '@capacitor/android@9.1.1(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
 
   '@capacitor/cli@9.1.1(supports-color@10.2.2)':
     dependencies:

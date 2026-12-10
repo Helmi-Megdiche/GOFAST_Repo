@@ -12,9 +12,11 @@
     "test": "vitest run && node scripts/test-shifted.mjs",
     "test:e2e": "playwright test",
     "test:shifted": "node scripts/test-shifted.mjs",
-    "check:dist": "node scripts/check-dist-no-dev.mjs"
+    "check:dist": "node scripts/check-dist-no-dev.mjs",
+    "android:devapk": "VITE_FG_DEV=1 vite build --outDir dist-devapk && FG_CAP_WEBDIR=dist-devapk cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "9.1.1",
     "@capacitor/core": "9.1.1",
     "@fastgo/domain": "workspace:*",
     "@fastgo/i18n": "workspace:*",

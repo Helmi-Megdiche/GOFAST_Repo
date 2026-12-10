@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Icon, Ltr } from "@fastgo/ui";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
@@ -233,6 +233,7 @@ export function SignInScreen() {
 
 function UnknownDevice() {
   const t = useTranslations("driverApp");
+  const locale = useLocale();
   const placeholders = useTranslations("placeholders");
   return (
     <DarkFrame>
@@ -243,6 +244,15 @@ function UnknownDevice() {
             phone: (): ReactNode => <Ltr>{placeholders("phone")}</Ltr>,
           })}
         </p>
+        {/* Dev builds only (same condition as the route in app.tsx): the DEV APK reaches the enrolment screen from here. */}
+        {import.meta.env.DEV || import.meta.env.VITE_FG_DEV === "1" ? (
+          <Link
+            to={`/${locale}/dev`}
+            className="inline-flex h-11 items-center font-medium text-on-inverse underline"
+          >
+            {t("dev.title")}
+          </Link>
+        ) : null}
       </div>
     </DarkFrame>
   );

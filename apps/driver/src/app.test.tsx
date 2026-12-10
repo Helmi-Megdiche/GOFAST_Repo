@@ -115,6 +115,27 @@ describe("dev-only enrolment screen is gated (GH-49 S2)", () => {
   });
 });
 
+describe("unknown-device screen: the way to the dev enrolment (GH-49 Android debug APK)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const link = () => host.querySelector('a[href="/fr/dev"]');
+
+  it("has a link to /fr/dev in a dev build, so the APK can enrol a phone", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "1");
+    await renderAt("/fr/connexion");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.unknownDevice.title);
+    expect(link()?.textContent).toBe(messages.fr.driverApp.dev.title);
+  });
+
+  it("has no such link in a production build, and shows the message as before", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_FG_DEV", "");
+    await renderAt("/fr/connexion");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.unknownDevice.title);
+    expect(link()).toBeNull();
+  });
+});
+
 describe("session guard on the routes (LIV-01)", () => {
   it.each([
     ["/fr/missions", "/missions"],
