@@ -147,18 +147,21 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
   it("the customer reads the public message only; the agent reads both", async () => {
     const app = open(db.url("fastgo_app"));
     const me = merchant(ids.userA, ids.companyA);
-    const ticket = await app.withActor(me, async (tx) => {
-      const t = await tx.execute(
-        sql`insert into core.tickets (order_id, opened_by, category) values (${orderA}, ${ids.userA}, 'delay') returning id`,
-      );
-      const id = (t.rows[0] as { id: string }).id;
-      await tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body)
-                           values (${id}, ${ids.userA}, 'Mon colis est en retard')`);
-      return id;
-    });
-    await app.withActor(staff("agent"), (tx) =>
-      tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body, is_internal)
-                     values (${ticket}, ${staffId}, 'Chauffeur contacté', true)`),
+    // GH-24 B1 (0021): the app login writes neither table any more (the client goes through core.create_claim, the staff side through
+    // its own definers with #44), so the superuser writes the two rows here; this test is about who READS them.
+    const ticket = (
+      await db.superClient.query(
+        `insert into core.tickets (order_id, opened_by, category) values ($1, $2, 'delay') returning id`,
+        [orderA, ids.userA],
+      )
+    ).rows[0].id as string;
+    await db.superClient.query(
+      `insert into core.ticket_messages (ticket_id, author_id, body) values ($1, $2, 'Mon colis est en retard')`,
+      [ticket, ids.userA],
+    );
+    await db.superClient.query(
+      `insert into core.ticket_messages (ticket_id, author_id, body, is_internal, author_kind) values ($1, $2, 'Chauffeur contacté', true, 'staff')`,
+      [ticket, staffId],
     );
     const mine = await app.withActor(me, (tx) =>
       tx.execute(sql`select body from core.ticket_messages`),
@@ -175,13 +178,13 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
       ),
     );
     expect(other.rows).toEqual([{ t: "0", m: "0" }]);
-    // The customer cannot write an internal note either.
+    // The customer cannot write an internal note either: since GH-24 the app has no INSERT on the table at all (42501).
     await expectDbError(
       app.withActor(me, (tx) =>
         tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body, is_internal)
                        values (${ticket}, ${ids.userA}, 'note', true)`),
       ),
-      /row-level security/,
+      /permission denied/,
     );
   });
 });
@@ -283,9 +286,12 @@ describe("definer functions", () => {
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
+      "claim_actor",
+      "claim_for_update",
       "close_account",
       "confirm_order",
       "create_account",
+      "create_claim",
       "lock_order",
       "login_account",
       "mark_phone_verified",
@@ -293,6 +299,8 @@ describe("definer functions", () => {
       "recipient_link",
       "record_order_created",
       "rehash_password",
+      "reopen_claim",
+      "reply_claim",
       "session_account",
       "set_password",
       "sms_tracking_payload",
@@ -324,6 +332,21 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_eraser",
           app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-24: the claim definers belong to fastgo_claim_writer; the app calls the three writers, nobody calls the two helpers directly.
+      if (
+        ["claim_actor", "claim_for_update", "create_claim", "reply_claim", "reopen_claim"].includes(
+          f.proname,
+        )
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_claim_writer",
+          app: !f.proname.startsWith("claim_"),
           ro: false,
           worker: false,
         });
