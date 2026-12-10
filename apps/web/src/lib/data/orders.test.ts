@@ -670,12 +670,12 @@ describe("createOrder: R605 return balance and R607 port dû", () => {
     await verifyPhone();
     asAccount(returnDue);
     const pickup = await createOrder(request({ ...readyDraft(), payment: "cashPickup" }), "r605-a");
-    expect(pickup).toEqual({ status: "refused", error: "returnBalanceDue" });
+    expect(pickup).toEqual({ status: "refused", error: "returnFeeDue" });
     const delivery = await createOrder(
       request({ ...readyDraft(), payment: "cashDelivery", freightPayerAccepted: true }),
       "r605-b",
     );
-    expect(delivery).toEqual({ status: "refused", error: "returnBalanceDue" });
+    expect(delivery).toEqual({ status: "refused", error: "returnFeeDue" });
     expect(Object.keys(readTable<AccountOrder>(ACCOUNT_ORDERS))).toHaveLength(0);
   });
 

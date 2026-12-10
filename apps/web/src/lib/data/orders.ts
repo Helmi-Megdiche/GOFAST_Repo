@@ -2,6 +2,7 @@ import { now } from "../order/clock";
 import { NetworkError } from "../api/errors";
 import {
   DELIVERY_CODE_DIGITS,
+  cashOrderBlocked,
   addressPriceKey,
   isQuoteValid,
   priceKey,
@@ -54,7 +55,7 @@ export type OrderError =
   | "serviceUnavailable"
   | "paymentNotAllowed"
   | "accountClosed"
-  | "returnBalanceDue"
+  | "returnFeeDue"
   | "freightPayerNotAccepted"
   | "slotPast"
   | "termsRequired"
@@ -122,9 +123,9 @@ function check(request: OrderRequest, at: number): OrderError | null {
   if (current !== priceKey(request.quote.input)) return "quoteExpired";
   if (request.acceptedQuoteId !== request.quote.id) return "quoteNotAccepted";
   if (request.payment === "account" && !canPayOnAccount(getSession())) return "paymentNotAllowed";
-  // R605: a balance for returned parcels blocks the next orders paid in cash.
-  if (request.payment !== "account" && returnBalanceMillimes(getSession()?.accountId ?? null) > 0)
-    return "returnBalanceDue";
+  // R605: a balance for returned parcels blocks the next orders paid in cash (the domain's rule, as the API: GH-182).
+  if (cashOrderBlocked(request.payment, returnBalanceMillimes(getSession()?.accountId ?? null)))
+    return "returnFeeDue";
   // R607: a port dû order needs the sender's acceptance of the terms (W15).
   if (FREIGHT_PAYER[request.payment] === "recipient" && !request.freightPayerAccepted)
     return "freightPayerNotAccepted";

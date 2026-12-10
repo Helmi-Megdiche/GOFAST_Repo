@@ -40,6 +40,7 @@ export type OrderFailure =
         | "phoneNotVerified"
         | "paymentNotAllowed"
         | "freightPayerNotAccepted"
+        | "returnFeeDue"
         | "slotPast"
         | "orderInvalid"
         | "accountNotAllowed";
@@ -77,6 +78,7 @@ const RULE_REASONS: Record<string, Refusal> = {
   priceUnavailable: "quoteExpired",
   contractRequired: "paymentNotAllowed",
   freightPayerRequired: "freightPayerNotAccepted",
+  returnFeeDue: "returnFeeDue",
   slotInvalid: "slotPast",
 };
 
