@@ -522,6 +522,9 @@ importers:
       '@fastgo/config':
         specifier: workspace:*
         version: link:../config
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.0
