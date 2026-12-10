@@ -1232,3 +1232,31 @@ describe("GH-26 S3 RV-03: a walk through the staff moves on a three-parcel order
     expect(await orderEvents(order)).toHaveLength(1);
   });
 });
+
+describe("GH-26 round 1 (reviewer S2): every staff reason has the same cap, 1 to 500 characters, and no NUL (HTTP)", () => {
+  it("declare and return: 501 characters or a NUL is 400 VALIDATION_FAILED and nothing is written; 500 passes", async () => {
+    const ops = await person("operations");
+    for (const reason of ["x".repeat(501), "a\u0000b"]) {
+      const { order, parcels } = await onTheRoad();
+      const before = await counts(order);
+      const d = await declare(ops.cookie, parcels[0]!, { ...FROM, reason });
+      expect([reason.length, d.statusCode, d.json().error.code]).toEqual([
+        reason.length,
+        400,
+        "VALIDATION_FAILED",
+      ]);
+      await q("update core.parcels set status = 'at_depot' where id = $1", [parcels[1]]);
+      const r = await post(
+        `/v1/parcels/${parcels[1]}/return`,
+        { from: "at_depot", reason },
+        ops.cookie,
+      );
+      expect([reason.length, r.statusCode]).toEqual([reason.length, 400]);
+      expect(await counts(order)).toEqual(before);
+    }
+    const { parcels } = await onTheRoad();
+    expect(
+      (await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "x".repeat(500) })).statusCode,
+    ).toBe(201);
+  });
+});

@@ -275,21 +275,18 @@ export class DispatchService {
         )
           return { kind: "replay", result: { id, status: "confirmed", pickup_slot: body.slot } };
         if (body.from !== f.orderStatus) throw conflict("from", "staleFrom");
-        // One rule source for the move (ORDER_NEXT), not a status written here.
+        // The move comes from the domain (ORDER_NEXT), not a status written here. With the contract's `from` (pickup_failed
+        // only) and the staleFrom check above it cannot refuse today: it keeps the one rule source if `from` ever widens.
         if (!("ok" in checkOrderMove(f.orderStatus, "confirmed")))
           throw conflict("from", "staleFrom");
-        // Supervisor ruling (26a round 1, no new value): a scheduled order whose stored delivery slot is over needs a new delivery slot,
-        // which this route does not change. Refused on `service.slot`; staff cancel instead.
-        if (
-          f.service === "scheduled" &&
-          f.deliverySlot &&
-          Date.parse(f.deliverySlot.end_at) <= this.now().getTime()
-        )
-          throw new ApiError("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]);
         const wrong = checkOrderSlots(
           { serviceCode: f.service, serviceSlot: f.deliverySlot, pickupSlot: body.slot },
           this.now().getTime(),
         );
+        // Supervisor ruling (26a round 1): a scheduled order whose stored delivery slot is over needs a new delivery slot,
+        // which this route does not change (staff cancel instead): the domain's rule, on `service.slot`.
+        if (wrong.some((w) => w.name === "service.slot"))
+          throw new ApiError("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]);
         if (wrong.some((w) => w.name === "sender.slot"))
           throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
         return {

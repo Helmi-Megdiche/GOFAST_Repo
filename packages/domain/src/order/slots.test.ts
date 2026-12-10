@@ -134,6 +134,27 @@ describe("checkOrderSlots: the pickup window and the delivery slot of an order",
     expect(checkOrderSlots(input({ pickupSlot: win(-1, 1) }), AT)).toEqual([]);
   });
 
+  // GH-26 round 1 (supervisor ruling, reviewer): a delivery slot that is over at `at` is refused, for create and reschedule.
+  it("a scheduled order whose delivery slot has ended (end at or before now) is refused on service.slot; one that ends a minute later is not", () => {
+    for (const slot of [win(-3, -1), win(-1, 0)])
+      expect(
+        checkOrderSlots(
+          input({ serviceCode: "scheduled", serviceSlot: slot, pickupSlot: win(-2, 1) }),
+          AT,
+        ),
+      ).toContainEqual({ name: "service.slot", reason: "slotInvalid" });
+    expect(
+      checkOrderSlots(
+        input({
+          serviceCode: "scheduled",
+          serviceSlot: { start_at: iso(AT - 3_600_000), end_at: iso(AT + 60_000) },
+          pickupSlot: win(-1, 1),
+        }),
+        AT,
+      ),
+    ).toEqual([]);
+  });
+
   // GH-26 R7 (answer A of the supervisor, comment on #26, 8 Dec 19:43Z): a scheduled order is picked up before its delivery slot ends.
   it("R7: a scheduled order whose pickup starts at or after the end of its delivery slot is refused on sender.slot; one minute before the end is accepted", () => {
     const delivery = win(48, 50); // ends at +50 h

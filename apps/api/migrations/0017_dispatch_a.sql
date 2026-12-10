@@ -329,7 +329,10 @@ create policy order_writer_insert on core.missions for insert to fastgo_order_wr
 -- What assigning needs the API to decide on: lock_order (DR08) and whether the person is an active driver account and whether an
 -- active pickup mission exists. It decides nothing.
 -- S4 (RV-22): the driver's account row is held FOR SHARE here, so it cannot be deactivated between this read and assign_mission's check
--- (that gave 22023, a 500). Lock order: account of the actor, order, pickup missions, then the driver row (note for #49/#50).
+-- (that gave 22023, a 500).
+-- LOCK ORDER RULE (refines 0016's "the account row first"): the ACTOR's own account row first (assert_order_actor), then the order,
+-- its missions and parcels, and ANY OTHER account row (here the driver's) last. A writer that deactivates a driver (#49/#50) must
+-- follow it too: lock the order rows it touches before the driver's account row, or it can deadlock with assign (40P01, a 409).
 create function core.lock_assign(p_order uuid, p_driver uuid) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -487,6 +490,10 @@ begin
   end if;
   if v_delivery_end is not null and p_start >= v_delivery_end then
     raise exception 'pickup starts at or after the end of the delivery slot' using errcode = 'invalid_parameter_value';
+  end if;
+  -- The net of the domain rule (checkOrderSlots): a delivery slot already over is never kept by a reschedule.
+  if v_delivery_end is not null and v_delivery_end <= p_at then
+    raise exception 'delivery slot already over' using errcode = 'invalid_parameter_value';
   end if;
   v_at := core.history_time(p_order, p_at);
   perform set_config('app.at', v_at::text, true);
