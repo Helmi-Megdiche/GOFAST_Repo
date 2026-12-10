@@ -1,0 +1,43 @@
+{
+  "name": "@fastgo/driver",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3010",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --strictPort --port",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && node scripts/test-shifted.mjs",
+    "test:e2e": "playwright test",
+    "test:shifted": "node scripts/test-shifted.mjs",
+    "check:dist": "node scripts/check-dist-no-dev.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.1.1",
+    "@fastgo/domain": "workspace:*",
+    "@fastgo/i18n": "workspace:*",
+    "@fastgo/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.3",
+    "use-intl": "4.14.9"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@capacitor/cli": "9.1.1",
+    "@fastgo/config": "workspace:*",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/postcss": "4.3.4",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^10.14.0",
+    "happy-dom": "21.0.4",
+    "tailwindcss": "4.3.4",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}

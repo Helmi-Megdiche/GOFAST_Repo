@@ -3,6 +3,7 @@ node_modules
 .next-api
 .turbo
 dist
+dist-e2e
 coverage
 test-results
 playwright-report

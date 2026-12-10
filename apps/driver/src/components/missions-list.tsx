@@ -1,0 +1,141 @@
+import { useTranslations } from "use-intl";
+import { Badge, Icon, Ltr } from "@fastgo/ui";
+import { Money, Time } from "@/components/format";
+import type { Mission } from "@/lib/data";
+import { groupMissions, stepStop } from "@/lib/missions";
+import { googleMapsUrl, wazeUrl } from "@/lib/navigation";
+
+/** The two navigation actions of a mission. Only coordinates go in the URLs. No coordinates, no button, and a line says so. */
+function Directions({ mission }: { mission: Mission }) {
+  const t = useTranslations("driverApp.missions");
+  const stop = stepStop(mission);
+  const google = googleMapsUrl(stop);
+  const waze = wazeUrl(stop);
+  if (google === null || waze === null)
+    return <p className="text-sm text-muted">{t("noCoords")}</p>;
+  const link =
+    "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink";
+  return (
+    <div role="group" aria-label={t("route")} className="flex flex-wrap gap-2">
+      <a
+        href={google}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("routeGoogleLabel", { street: stop.street })}
+        className={link}
+      >
+        <Icon name="nav" size="sm" />
+        {t("routeGoogle")}
+      </a>
+      <a
+        href={waze}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("routeWazeLabel", { street: stop.street })}
+        className={link}
+      >
+        <Icon name="nav" size="sm" />
+        {t("routeWaze")}
+      </a>
+    </div>
+  );
+}
+
+function CurrentCard({ mission }: { mission: Mission }) {
+  const t = useTranslations("driverApp.missions");
+  const stop = stepStop(mission);
+  return (
+    <article
+      aria-labelledby="current-mission"
+      className="flex flex-col gap-3 rounded-xl border-2 border-orange bg-surface p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Badge tone="orange">{t("current")}</Badge>
+        <Ltr mono>{mission.trackingCode}</Ltr>
+      </div>
+      <p className="text-sm text-muted">
+        {mission.kind === "pickup" ? t("stepPickup") : t("stepDelivery")}
+      </p>
+      <h2 id="current-mission" className="font-display text-xl font-semibold">
+        {stop.name}
+      </h2>
+      <p className="text-muted">
+        {t("address", { street: stop.street, delegation: stop.delegation })}
+      </p>
+      {stop.note === null ? null : <p className="text-sm text-muted">{stop.note}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium">
+        {mission.cashMillimes === null ? null : (
+          <span className="inline-flex items-center gap-2">
+            <Icon name="cash" size="sm" />
+            {t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })}
+          </span>
+        )}
+        {stop.window === null ? null : (
+          <span className="inline-flex items-center gap-2">
+            <Icon name="clock" size="sm" />
+            {t.rich("before", { time: () => <Time value={stop.window ?? ""} /> })}
+          </span>
+        )}
+      </div>
+      <Directions mission={mission} />
+    </article>
+  );
+}
+
+function NextItem({ mission }: { mission: Mission }) {
+  const t = useTranslations("driverApp.missions");
+  const stop = stepStop(mission);
+  return (
+    <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+      <p className="font-semibold">
+        {mission.kind === "pickup"
+          ? t("itemPickup", { street: stop.street })
+          : t("itemDelivery", { street: stop.street })}
+      </p>
+      <p className="text-sm text-muted">
+        {mission.cashMillimes === null
+          ? t("itemNoCash", { name: stop.name })
+          : t.rich("itemCash", {
+              name: stop.name,
+              amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
+            })}
+      </p>
+      <Directions mission={mission} />
+    </li>
+  );
+}
+
+/** AL04 (LIV-04), on duty: "En cours" card, then "Ensuite (n)". Empty on duty: a clear empty state. */
+export function MissionsList({ missions }: { missions: readonly Mission[] }) {
+  const t = useTranslations("driverApp.missions");
+  const { current, next } = groupMissions(missions);
+
+  if (current === null) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+        <span className="flex size-20 items-center justify-center rounded-full bg-fill">
+          <Icon name="list" size="xl" />
+        </span>
+        <h2 className="font-display text-xl font-semibold">{t("emptyTitle")}</h2>
+        <p className="text-muted">{t("emptyBody")}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-5 px-4 py-4">
+      <CurrentCard mission={current} />
+      {next.length === 0 ? null : (
+        <section aria-labelledby="next-missions" className="flex flex-col gap-3">
+          <h2 id="next-missions" className="text-sm font-semibold text-muted">
+            {t.rich("nextTitle", { count: next.length, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {next.map((mission) => (
+              <NextItem key={mission.id} mission={mission} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

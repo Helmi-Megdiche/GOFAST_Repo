@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "@fastgo/ui/styles/theme.css";
+
+/* Tailwind scans the shared UI package for class names. */
+@source "../../../packages/ui/src";
+
+/*
+ * D0 has no web fonts (no Google fetch, no next/font): the tokens in packages/ui read these four variables,
+ * so each one is a system stack. A later PR can bundle the fonts and replace them here.
+ */
+:root {
+  --font-inter: system-ui;
+  --font-poppins: system-ui;
+  --font-arabic: system-ui;
+  --font-jetbrains-mono: ui-monospace;
+}
