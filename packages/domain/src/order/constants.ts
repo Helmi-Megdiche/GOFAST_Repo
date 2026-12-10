@@ -103,6 +103,13 @@ export const CLAIM_FLAT_CAP_MILLIMES = 100_000;
 /** R804: a closed claim can be reopened for 30 days, then it is archived. Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * HOUR;
 
+/**
+ * GH-24: the longest claim message, in Unicode code points (as JSON Schema's `maxLength` and PostgreSQL's `char_length` count;
+ * not the JavaScript `length`, which counts an emoji twice). Unsourced: a technical cap, not a business value (RV-07, supervisor 7589640587). Contract `maxLength`, service 400 and a
+ * DB CHECK (0021) use it.
+ */
+export const CLAIM_MESSAGE_MAX_CHARS = 2000;
+
 /** R804: GOFAST answers a claim within 48 h (text of C07). Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REPLY_DELAY_HOURS = 48;
 
