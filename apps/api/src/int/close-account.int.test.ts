@@ -8,6 +8,7 @@ import { SmsSender } from "../auth/sms.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { claimsOptions } from "../claims/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -78,6 +79,7 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
+    claimsOptions(deps),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
@@ -375,6 +377,20 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       expect(
         (await call("PATCH", "/v1/me", { body: { name: NAME }, cookie: who.cookie })).statusCode,
       ).toBe(200);
+      // GH-24 B3: a claim written through the real route, signed with the person's name, then resolved by staff (the superuser stands in for
+      // #44): a resolved claim does not block the close, and its messages are kept (G-26, PROVISIONAL).
+      const code = (
+        await rows("select tracking_number from core.orders where id = $1", [who.order])
+      )[0]!.tracking_number as string;
+      const claim = await call("POST", "/v1/tickets", {
+        body: { order_code: code, category: "damage", message: `Colis abîmé. ${NAME}` },
+        cookie: who.cookie,
+        key: randomUUID(),
+      });
+      expect(claim.statusCode, JSON.stringify(claim.json())).toBe(201);
+      await q("update core.tickets set status = 'resolved', closed_at = now() where ref = $1", [
+        claim.json().ref,
+      ]);
       // CONTROL: before the close the identity is stored, so the empty scans below are not blind.
       expect(
         (await rows("select full_name, email from core.accounts where id = $1", [who.id]))[0],
@@ -402,7 +418,9 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
         return found;
       };
       const phoneDigits = who.phone.slice(-8);
-      expect(await hits(NAME)).toEqual([]);
+      // The one documented exception (GH-24 B3, G-26 PROVISIONAL, lead's ruling 7589640587): the text of a claim message is business data
+      // and is kept after the close. Nothing else holds the name.
+      expect(await hits(NAME)).toEqual(["core.ticket_messages.body"]);
       expect(await hits(SIGNUP_NAME)).toEqual([]);
       expect(await hits(who.email)).toEqual([]);
       expect(await hits(SAVED.text)).toEqual([]);

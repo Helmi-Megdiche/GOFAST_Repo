@@ -1,0 +1,190 @@
+import type { components } from "@fastgo/contract";
+import {
+  type ClaimState,
+  type ClaimStatus,
+  claimMessageProblem,
+  claimStateOf,
+  isClaimCategory,
+  reopenableUntilMs,
+} from "@fastgo/domain";
+import { ApiError, type FieldError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+
+export type TicketInput = components["schemas"]["TicketInput"];
+export type TicketMessageInput = components["schemas"]["TicketMessageInput"];
+export type TicketSummary = components["schemas"]["TicketSummary"];
+export type TicketDetail = components["schemas"]["TicketDetail"];
+export type TicketMessage = components["schemas"]["TicketMessage"];
+
+/** A claim as stored (`status` is the database's word). */
+export type ClaimRow = {
+  ref: string;
+  orderCode: string;
+  category: string;
+  status: "open" | "to_complete" | "resolved";
+  closedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+export type ClaimMessageRow = {
+  id: string;
+  author: "client" | "staff";
+  body: string;
+  createdAt: Date;
+};
+
+/**
+ * What the service asks of the database. Every call runs under the actor. The writes are the definers of 0021 (create_claim, reply_claim,
+ * reopen_claim), which read the stored account FOR SHARE first (B2) and decide the state under the ticket lock; the service's own checks are
+ * the early answer (RV-22).
+ */
+export interface ClaimsPort {
+  readAccount(actor: Actor): Promise<{ status: string } | null>;
+  create(
+    actor: Actor,
+    v: { orderCode: string; category: string; body: string },
+    at: Date,
+  ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
+  /** Newest change first. */
+  list(actor: Actor): Promise<ClaimRow[]>;
+  /** The claim and its messages for the client (never an internal note, T30); null when unknown or not the caller's. */
+  get(actor: Actor, ref: string): Promise<{ row: ClaimRow; messages: ClaimMessageRow[] } | null>;
+  reply(
+    actor: Actor,
+    ref: string,
+    body: string,
+    at: Date,
+  ): Promise<
+    | { outcome: "replied"; message: ClaimMessageRow }
+    | { outcome: "resolved" | "archived" | "notFound" }
+  >;
+  /** Audited with its author when it reopens. */
+  reopen(
+    actor: Actor,
+    ref: string,
+    at: Date,
+  ): Promise<"reopened" | "notClosed" | "archived" | "notFound">;
+}
+
+const TO_DOMAIN: Record<ClaimRow["status"], ClaimStatus> = {
+  open: "open",
+  to_complete: "toComplete",
+  resolved: "resolved",
+};
+const TO_CONTRACT: Record<ClaimState, TicketSummary["state"]> = {
+  open: "open",
+  toComplete: "to_complete",
+  resolved: "resolved",
+  archived: "archived",
+};
+
+const messageFields = (message: string): FieldError[] => {
+  const reason = claimMessageProblem(message);
+  return reason ? [{ name: "message", reason }] : [];
+};
+const check = (fields: FieldError[]): void => {
+  if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
+};
+
+/**
+ * GH-24 (ESP-06, R801-R804): the client's claims. The guard has checked the role (individual, merchant), the path and the body shape; this
+ * class refuses what the contract cannot say (B4: blank, NUL, the category list), answers early for a closed account (RV-19, RV-20), and
+ * derives the state with the domain rule (S1). R801 is not checked: the discovery date is the client's word.
+ */
+export class ClaimsService {
+  private readonly now: () => Date;
+  constructor(private readonly d: { port: ClaimsPort; now?: () => Date }) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  private stateOf(r: ClaimRow, at: Date): ClaimState {
+    return claimStateOf(
+      { status: TO_DOMAIN[r.status], closedAt: r.closedAt?.toISOString() ?? null },
+      at.getTime(),
+    );
+  }
+
+  private summary(r: ClaimRow, at: Date): TicketSummary {
+    return {
+      ref: r.ref,
+      order_code: r.orderCode,
+      category: r.category,
+      state: TO_CONTRACT[this.stateOf(r, at)],
+      created_at: r.createdAt.toISOString(),
+      updated_at: r.updatedAt.toISOString(),
+    };
+  }
+
+  private messageOut(m: ClaimMessageRow): TicketMessage {
+    return { id: m.id, author: m.author, body: m.body, created_at: m.createdAt.toISOString() };
+  }
+
+  /** The stored status decides, not the session (RV-19). The definer checks again under the account lock (B2). */
+  private async writable(actor: Actor): Promise<void> {
+    const account = await this.d.port.readAccount(actor);
+    if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+  }
+
+  async create(actor: Actor, body: TicketInput): Promise<{ ref: string }> {
+    check([
+      ...(isClaimCategory(body.category) ? [] : [{ name: "category", reason: "categoryInvalid" }]),
+      ...messageFields(body.message),
+    ]);
+    await this.writable(actor);
+    const r = await this.d.port.create(
+      actor,
+      { orderCode: body.order_code, category: body.category, body: body.message.trim() },
+      this.now(),
+    );
+    if (r.outcome === "orderNotFound")
+      throw new ApiError("RULE_REFUSED", [{ name: "order_code", reason: "orderNotFound" }]);
+    return { ref: r.ref };
+  }
+
+  async list(actor: Actor): Promise<TicketSummary[]> {
+    const at = this.now();
+    return (await this.d.port.list(actor)).map((r) => this.summary(r, at));
+  }
+
+  async get(actor: Actor, ref: string): Promise<TicketDetail> {
+    const found = await this.d.port.get(actor, ref);
+    if (!found) throw new ApiError("NOT_FOUND");
+    const at = this.now();
+    const state = this.stateOf(found.row, at);
+    const until =
+      state === "resolved"
+        ? reopenableUntilMs({
+            status: "resolved",
+            closedAt: found.row.closedAt?.toISOString() ?? null,
+          })
+        : null;
+    return {
+      ...this.summary(found.row, at),
+      messages: found.messages.map((m) => this.messageOut(m)),
+      reopenable_until: until === null ? null : new Date(until).toISOString(),
+    };
+  }
+
+  async reply(actor: Actor, ref: string, body: TicketMessageInput): Promise<TicketMessage> {
+    check(messageFields(body.message));
+    await this.writable(actor);
+    const r = await this.d.port.reply(actor, ref, body.message.trim(), this.now());
+    if (r.outcome === "notFound") throw new ApiError("NOT_FOUND");
+    // R804: reopen first, or read only. 422, not 409: on this keyed route 409 is KEY_REUSED (one error body per status).
+    if (r.outcome !== "replied")
+      throw new ApiError("RULE_REFUSED", [{ name: "status", reason: r.outcome }]);
+    return this.messageOut(r.message);
+  }
+
+  /** R804. Replay by state: a claim that is not resolved is answered as it is. */
+  async reopen(actor: Actor, ref: string): Promise<TicketSummary> {
+    await this.writable(actor);
+    const outcome = await this.d.port.reopen(actor, ref, this.now());
+    if (outcome === "notFound") throw new ApiError("NOT_FOUND");
+    if (outcome === "archived")
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "archived" }]);
+    const found = await this.d.port.get(actor, ref);
+    if (!found) throw new ApiError("NOT_FOUND");
+    return this.summary(found.row, this.now());
+  }
+}

@@ -47,7 +47,9 @@ export interface MePort {
   ): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
   /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
-  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue">;
+  closeAccount(
+    actor: Actor,
+  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim">;
   /** R605 (GH-182): the caller's unpaid return fees, in millimes (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
 }
@@ -189,6 +191,9 @@ export class MeService {
     // GH-182 (R105, R605): what the person owes blocks the close (today the return balance only), nothing written.
     if (outcome === "amountDue")
       throw new ApiError("STATE_CONFLICT", [{ name: "amount_due", reason: "amountDue" }]);
+    // GH-24 B3 (PROVISIONAL, G-26): a claim this person opened that is not resolved blocks the close, nothing written.
+    if (outcome === "openClaim")
+      throw new ApiError("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }]);
     if (outcome === "alreadyClosed") throw new ApiError("AUTH_REQUIRED");
     try {
       await this.d.sessions?.destroyAll(actor.userId);

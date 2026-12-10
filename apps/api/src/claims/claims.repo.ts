@@ -1,0 +1,186 @@
+import { sql } from "drizzle-orm";
+import type { Db, Tx } from "../db/index.ts";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+import type { ClaimMessageRow, ClaimRow, ClaimsPort } from "./claims.service.ts";
+
+type Raw = Record<string, unknown>;
+
+/** The pg error code, wrapped by the driver in `cause`. */
+const pgCode = (error: unknown): string | undefined => {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e.cause?.code ?? e.code;
+};
+/**
+ * What the definers raise on purpose: no_data_found (P0002) for an unknown or foreign order or claim, insufficient_privilege (42501) for a
+ * caller whose stored account is not an active customer (closed by a close that committed first, B2). Anything else is a 500.
+ */
+async function definer<T, N>(run: () => Promise<T>, notFound: N): Promise<T | N> {
+  try {
+    return await run();
+  } catch (error) {
+    const code = pgCode(error);
+    if (code === "P0002") return notFound;
+    if (code === "42501") throw new ApiError("ACCESS_DENIED");
+    throw error;
+  }
+}
+
+/**
+ * The caller's claims, written in the query as well as in the RLS (S4): the order's CURRENT owner, or the company the session names for a
+ * merchant. The policy ends in `or core.staff_reads_customers()`, which no index serves; the explicit owner lets the planner use the order's
+ * owner index.
+ */
+const ownOrder = (actor: Actor) =>
+  actor.role === "merchant"
+    ? sql`o.owner_company_id = ${actor.accountId}::uuid`
+    : sql`o.owner_account_id = ${actor.userId}::uuid`;
+
+const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.created_at, t.updated_at`;
+const claimOut = (r: Raw): ClaimRow => ({
+  ref: r.ref as string,
+  orderCode: r.tracking_number as string,
+  category: r.category as string,
+  status: r.status as ClaimRow["status"],
+  closedAt: r.closed_at ? new Date(r.closed_at as string) : null,
+  createdAt: new Date(r.created_at as string),
+  updatedAt: new Date(r.updated_at as string),
+});
+
+/** The list statement, exported so that a plan test can explain exactly what the route runs. */
+export const listClaimsQuery = (actor: Actor) =>
+  sql`select ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
+      where ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
+
+/**
+ * GH-24: reads under the actor (RLS), writes through the definers of 0021 only (the app login has no INSERT or UPDATE on either table,
+ * B1). The time of every write is the API clock (`p_at`, RV-08).
+ */
+export class ClaimsRepo implements ClaimsPort {
+  constructor(private readonly db: Db) {}
+
+  private run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.withActor(actor, fn);
+  }
+
+  async readAccount(actor: Actor): Promise<{ status: string } | null> {
+    return this.run(actor, async (tx) => {
+      const r = (
+        await tx.execute(sql`select status from core.accounts where id = ${actor.userId}::uuid`)
+      ).rows[0] as Raw | undefined;
+      return r ? { status: r.status as string } : null;
+    });
+  }
+
+  create(
+    actor: Actor,
+    v: { orderCode: string; category: string; body: string },
+    at: Date,
+  ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }> {
+    return definer(
+      () =>
+        this.run(actor, async (tx) => {
+          const r = (
+            await tx.execute(
+              sql`select core.create_claim(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz) as ref`,
+            )
+          ).rows[0] as Raw;
+          return { outcome: "created" as const, ref: r.ref as string };
+        }),
+      { outcome: "orderNotFound" as const },
+    );
+  }
+
+  list(actor: Actor): Promise<ClaimRow[]> {
+    return this.run(actor, async (tx) =>
+      (await tx.execute(listClaimsQuery(actor))).rows.map((r) => claimOut(r as Raw)),
+    );
+  }
+
+  get(actor: Actor, ref: string): Promise<{ row: ClaimRow; messages: ClaimMessageRow[] } | null> {
+    return this.run(actor, async (tx) => {
+      const r = (
+        await tx.execute(
+          sql`select t.id, ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
+              where t.ref = ${ref} and ${ownOrder(actor)}`,
+        )
+      ).rows[0] as Raw | undefined;
+      if (!r) return null;
+      // T30: `not is_internal` here as well as in the RLS (S4).
+      const messages = (
+        await tx.execute(
+          sql`select m.id, m.author_kind, m.body, m.created_at from core.ticket_messages m
+              where m.ticket_id = ${r.id as string}::uuid and not m.is_internal order by m.created_at, m.id`,
+        )
+      ).rows.map((m) => {
+        const x = m as Raw;
+        return {
+          id: x.id as string,
+          author: x.author_kind as "client" | "staff",
+          body: x.body as string,
+          createdAt: new Date(x.created_at as string),
+        };
+      });
+      return { row: claimOut(r), messages };
+    });
+  }
+
+  reply(
+    actor: Actor,
+    ref: string,
+    body: string,
+    at: Date,
+  ): Promise<
+    | { outcome: "replied"; message: ClaimMessageRow }
+    | { outcome: "resolved" | "archived" | "notFound" }
+  > {
+    return definer(
+      () =>
+        this.run(actor, async (tx) => {
+          const r = (
+            await tx.execute(
+              sql`select o_outcome, o_message, o_created_at from core.reply_claim(${ref}, ${body}, ${at.toISOString()}::timestamptz)`,
+            )
+          ).rows[0] as Raw;
+          if (r.o_outcome !== "replied") return { outcome: r.o_outcome as "resolved" | "archived" };
+          return {
+            outcome: "replied" as const,
+            message: {
+              id: r.o_message as string,
+              author: "client" as const,
+              body,
+              createdAt: new Date(r.o_created_at as string),
+            },
+          };
+        }),
+      { outcome: "notFound" as const },
+    );
+  }
+
+  reopen(
+    actor: Actor,
+    ref: string,
+    at: Date,
+  ): Promise<"reopened" | "notClosed" | "archived" | "notFound"> {
+    return definer(
+      () =>
+        this.run(actor, async (tx) => {
+          const outcome = (
+            (
+              await tx.execute(
+                sql`select core.reopen_claim(${ref}, ${at.toISOString()}::timestamptz) as outcome`,
+              )
+            ).rows[0] as Raw
+          ).outcome as "reopened" | "notClosed" | "archived";
+          // Minor of the review: the reopen is audited with its author, in the same transaction. No message text, no name.
+          if (outcome === "reopened")
+            await tx.execute(
+              sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+                  values (${actor.userId}::uuid, ${actor.role}, 'claim.reopened', 'ticket', ${ref}, '{}'::jsonb)`,
+            );
+          return outcome;
+        }),
+      "notFound" as const,
+    );
+  }
+}

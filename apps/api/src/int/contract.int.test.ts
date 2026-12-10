@@ -9,6 +9,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
+import { claimsOptions } from "../claims/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -125,7 +126,13 @@ beforeAll(async () => {
     { nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] },
     deps,
   );
-  const merged = mergeOptions(auth, pricingOptions(deps), ordersOptions(deps), meOptions(deps));
+  const merged = mergeOptions(
+    auth,
+    pricingOptions(deps),
+    ordersOptions(deps),
+    meOptions(deps),
+    claimsOptions(deps),
+  );
   app = await createApp(
     { trustProxy: false },
     { ...auth, controllers: merged.controllers, providers: merged.providers },
@@ -331,6 +338,18 @@ describe("Schemathesis against the contract", () => {
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-24: the claim routes, signed in as the customer who owns the example order (FG-7K4M-2QXP, the contract's example), so a generated
+  // createTicket opens a claim (201) and the others meet it or a 404. A schema-valid category outside the list, or a blank message, answers
+  // 400, so `positive_data_acceptance` is off as for the address book; `negative_data_rejection` too (the Cookie header is fixed). The
+  // success paths, the rights and the states are in claims.int.test.ts.
+  it("finds no difference on the claim routes, signed in", async () => {
+    await schemathesis(
+      ["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );
   });
 

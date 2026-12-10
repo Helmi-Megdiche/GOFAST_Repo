@@ -47,7 +47,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-two of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"])(
+    "GH-24: %s is on the allow-list (the RLS and the definers answer 404 for another's claim)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these twenty-seven of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -60,6 +67,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrder",
       "createQuote",
       "createRecipient",
+      "createTicket",
+      "createTicketMessage",
       "createZoneCheck",
       "deleteAddress",
       "deleteRecipient",
@@ -68,10 +77,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMyBalance",
       "getOrder",
       "getQuote",
+      "getTicket",
       "listAddresses",
       "listOrders",
       "listRecipients",
       "listServices",
+      "listTickets",
+      "reopenTicket",
       "updateAddress",
       "updateMe",
       "updateRecipient",
