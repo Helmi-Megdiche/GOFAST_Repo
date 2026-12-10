@@ -7,11 +7,14 @@ info:
     against it at every merge (Schemathesis) and the web client types are generated from it.
 
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
-    space and the staff order list need. Routes of the cahier that are not here yet (recipient
-    links, imports, tickets, invoices, missions, dispatch, back-office) join with their lots.
+    space and the staff order list need, and the driver's devices, duty and missions up to the
+    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (recipient
+    links, imports, tickets, invoices, proofs, positions, cash, dispatch, back-office) join with
+    their lots.
 
     **Conventions.**
     - JSON uses snake_case. Money is an integer number of millimes. Times are UTC.
+    - Every driver route answers with the standard `Date` header, the server clock the phone reads (errors included).
     - Every error has the same body (`ErrorBody`). The message follows `Accept-Language` (fr, ar,
       en; fr when missing or unsupported); the code never changes.
     - `x-roles` lists the roles allowed on an operation: `public`, `individual`, `merchant`,
@@ -40,6 +43,10 @@ tags:
     description: Public tracking by number.
   - name: account
     description: Profile, address book and recipients of the signed-in account.
+  - name: driver
+    description: The driver app's sign-in by device and PIN, devices and availability.
+  - name: missions
+    description: The driver's missions and their events.
 security:
   - sessionCookie: []
 paths:
@@ -91,6 +98,26 @@ paths:
     $ref: paths/parcel-found.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
+  /v1/driver/devices/{device_id}:
+    $ref: paths/driver-device.yaml
+  /v1/driver/sessions:
+    $ref: paths/driver-sessions.yaml
+  /v1/driver/session:
+    $ref: paths/driver-session.yaml
+  /v1/driver/duty:
+    $ref: paths/driver-duty.yaml
+  /v1/devices:
+    $ref: paths/devices.yaml
+  /v1/devices/{id}:
+    $ref: paths/device.yaml
+  /v1/missions:
+    $ref: paths/missions.yaml
+  /v1/missions/{id}/accept:
+    $ref: paths/mission-accept.yaml
+  /v1/missions/{id}/refuse:
+    $ref: paths/mission-refuse.yaml
+  /v1/missions/{id}/events:
+    $ref: paths/mission-events.yaml
   /v1/me:
     $ref: paths/me.yaml
   /v1/me/addresses:
@@ -111,3 +138,14 @@ components:
         The session lives in Redis and the cookie carries its id. The cookie name, the CSRF
         protection and the lifetime (customer 30 days sliding, staff 12 h) are provisional, set from
         the settings and listed in the PR.
+    driverBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The driver app on Android (Capacitor) only: `Authorization: Bearer <session id>`. The value is the same opaque Redis session
+        id as the cookie, never a JWT, so sign-out and device removal end it at once. The app keeps it in the phone's secure storage
+        (Android Keystore through a secure-storage plugin), never in `localStorage` or Preferences. It is issued only by
+        `POST /v1/driver/sessions` with `transport: bearer`, it carries only a driver session, and only the routes that list it
+        accept it; a staff member on such a route uses the cookie. The installable web app on iPhone (PWA, our own origin) uses the
+        `sessionCookie` instead (httpOnly, Secure, SameSite=Strict, same CSRF rule as the website). A customer or staff session is
+        never accepted on a driver-only route. Decided by Helmi on Ala's review of #186 (10 Dec 2026).

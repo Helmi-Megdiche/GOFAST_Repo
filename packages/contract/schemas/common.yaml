@@ -81,6 +81,16 @@ ParcelStatus:
     - returned
     - lost
     - canceled
+MissionStatus:
+  type: string
+  description: >-
+    The thread of a mission (docs/spec/regles.md line 57, the domain's `MissionStatus`, same values as the `missions.status` column):
+    proposed, accepted, refused, expired, driver arrived, finished.
+  enum: [proposed, accepted, refused, expired, arrived, finished]
+MissionKind:
+  type: string
+  description: The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient.
+  enum: [pickup, delivery]
 DiscountMillimes:
   type: integer
   maximum: 0

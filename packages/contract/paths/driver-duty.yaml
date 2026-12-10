@@ -1,0 +1,48 @@
+get:
+  operationId: getDriverDuty
+  summary: Read the driver's availability
+  description: Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own.
+  tags: [driver]
+  x-roles: [driver]
+  x-replay: none
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  responses:
+    "200":
+      description: The current state.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DutyState" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+put:
+  operationId: setDriverDuty
+  summary: Go on or off duty
+  description: >-
+    Addition to the cahier (LIV-02). Replay by state: setting the value the driver already has changes nothing, keeps `since` and
+    answers 200. Going off duty while the driver has a mission in `accepted` or `arrived` is refused with nothing written: 409
+    STATE_CONFLICT with the field `on_duty` and the reason `activeMission`. The cahier does not say what happens then; this is a
+    contract choice to confirm with GOFAST. Missions that are only `proposed` do not block it. Sending the position is not part of
+    this route (`POST /v1/positions` joins later).
+  tags: [driver]
+  x-roles: [driver]
+  x-replay: state
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DutyChange" }
+  responses:
+    "200":
+      description: The new state.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DutyState" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
