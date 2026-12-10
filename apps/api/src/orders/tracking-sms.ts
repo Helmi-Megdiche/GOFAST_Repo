@@ -1,8 +1,9 @@
+import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
-import type { Db } from "../db/index.ts";
+import { BUSY_CODES, type Db, pgCode } from "../db/index.ts";
 import type { SmsSender } from "../auth/sms.ts";
 
 export const TRACKING_SMS_TOPIC = "sms.tracking";
@@ -24,16 +25,29 @@ export function trackingText(locale: string, trackingNumber: string, webUrl: str
     .replace("{link}", `${webUrl}/${lang}/suivi?n=${trackingNumber}`);
 }
 
+/** What the job writes: one line per database failure, with the job, the row and the Postgres code only (never a phone or a text). */
+export type WorkerWarn = (line: string) => void;
+const logger = new Logger("worker");
+/** A database limit (#139): the pass stops and the next one retries. 57014 is a statement that ran too long. */
+const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
+
 /**
  * One pass over the tracking SMS of the outbox. The row holds a template key, the order and the language; the phone and
  * the number are read now, through `core.sms_tracking_payload` (nothing for a closed account, R105). After a send, or
  * after the last failed try, the payload is emptied. Returns how many rows were closed.
+ *
+ * #188: each row runs in its own savepoint. A database error on one row is rolled back to that savepoint, so the
+ * transaction stays usable and the rows already sent stay marked (before, the aborted transaction rolled the whole
+ * pass back and those SMS were sent again). A database limit (55P03 lock not given in time, 40P01, 57014) stops the
+ * pass without counting a try: the rows before it are kept, the next pass retries, and the #139 line is written. Any
+ * other database error is logged once for that row and counts a try, like a failed send.
  */
 export async function runTrackingSms(
   db: Db,
   sender: SmsSender,
   webUrl: string,
   now: () => Date = () => new Date(),
+  warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
   return db.withWorker(async (tx) => {
     const rows = (
@@ -44,25 +58,41 @@ export async function runTrackingSms(
     ).rows as Row[];
     let closed = 0;
     for (const row of rows) {
-      let done = false;
+      let found:
+        { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
       try {
-        const found = (
-          await tx.execute(
-            sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
-          )
-        ).rows[0] as
-          { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
-        if (!found?.p)
+        found = await tx.transaction(
+          async (sp) =>
+            (
+              await sp.execute(
+                sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
+              )
+            ).rows[0] as typeof found,
+        );
+      } catch (error) {
+        const code = pgCode(error) ?? "unknown";
+        if (LIMIT_CODES.has(code)) {
+          warn(JSON.stringify({ event: "worker_db_limit", job: "sms", code }));
+          break;
+        }
+        // the message is not logged: it could hold a phone
+        warn(JSON.stringify({ event: "worker_row_error", job: "sms", row: row.id, code }));
+      }
+      let done = false;
+      if (found !== undefined) {
+        if (!found.p)
           done = true; // nothing to send (a closed account): the row is closed and emptied
         else {
-          await sender.send(
-            found.p.phone,
-            trackingText(found.p.locale, found.p.tracking_number, webUrl),
-          );
-          done = true;
+          try {
+            await sender.send(
+              found.p.phone,
+              trackingText(found.p.locale, found.p.tracking_number, webUrl),
+            );
+            done = true;
+          } catch {
+            // the reason is not logged: it could hold a phone
+          }
         }
-      } catch {
-        // the reason is not logged: it could hold a phone
       }
       const attempts = row.attempts + 1;
       if (done || attempts >= MAX_ATTEMPTS) {
