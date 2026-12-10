@@ -60,6 +60,12 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
 | 5 | Helmi | Send the open questions to GOFAST (#17) |
 
+## Before launch
+
+| Item | Why | Who |
+|---|---|---|
+| Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
+
 ## Rule kept
 
 Nobody sets `NEXT_PUBLIC_API_DOMAINS=auth` for real use until `account` is switched too. With `account` on, the profile is on the API and every screen without an API route is hidden and says so (table in `apps/web/CLAUDE.md`). Still to move before `auth` goes live: the return balance read in the order flow, which waits for an API route (#125).
