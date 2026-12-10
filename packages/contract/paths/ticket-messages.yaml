@@ -5,7 +5,7 @@ post:
     While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be
     reopened first and an archived one is read-only: 422 RULE_REFUSED with the field `status` and the reason `resolved` or `archived`
     (422, not 409: on this keyed route 409 is KEY_REUSED). The message is checked as in createTicket (400). Another account's claim
-    answers 404. A closed or suspended account answers 403.
+    answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request.
   tags: [claims]
   x-roles: [individual, merchant]
   x-replay: key

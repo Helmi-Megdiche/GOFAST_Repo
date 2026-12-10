@@ -58,7 +58,8 @@ alter table core.tickets
 
 -- ---- core.ticket_messages: the author kind, the cap -------------------------------------------------------------------------
 -- S4: an answer says who wrote, `client` or `staff`, never a staff name or id. The client definers write the default; the staff side (#44)
--- writes 'staff' through its own definer. No app grant on the column.
+-- writes 'staff' through its own definer and MUST set it (the default is 'client'; the client writers rely on it and their insert policy
+-- forces 'client'). No app grant on the column.
 alter table core.ticket_messages add column author_kind text not null default 'client'
   constraint ticket_messages_author_kind check (author_kind in ('client', 'staff'));
 -- B4 (RV-22): the last line behind the service's check. CLAIM_MESSAGE_MAX_CHARS of packages/domain (2 000, unsourced technical cap);

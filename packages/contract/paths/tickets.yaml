@@ -6,7 +6,8 @@ post:
     that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is
     not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another
     account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's
-    word. A closed or suspended account answers 403. No attachments yet (Part of #24).
+    word. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet
+    (Part of #24).
   tags: [claims]
   x-roles: [individual, merchant]
   x-replay: key

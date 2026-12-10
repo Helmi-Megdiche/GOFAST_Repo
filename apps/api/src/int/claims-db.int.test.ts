@@ -329,6 +329,48 @@ describe("GH-24 create_claim: own orders only, any state, several per order (S3)
     expect(await count("core.tickets")).toBe(before);
   });
 
+  // RV-12 (reviewer S-1): each of the two owner checks has a test that fails without it, not only both together.
+  it("the definer's own check alone: a merchant acting for the company cannot open a claim on their PERSONAL order (the writer's policy would let it through)", async () => {
+    const m = await account("merchant");
+    const c = await company(m);
+    const personal = await order({ account: m }, m);
+    const before = await count("core.tickets");
+    expect(await refused(create({ user: m, company: c }, personal))).toBe("P0002");
+    expect(await count("core.tickets")).toBe(before);
+  });
+
+  it("the writer's policy alone: as fastgo_claim_writer with a caller set, another person's order and claim are invisible", async () => {
+    const me = await account();
+    const other = await account();
+    const theirs = await order({ account: other }, other);
+    const ref = await create({ user: other }, theirs);
+    const mine = await order({ account: me }, me);
+    const c = new pg.Client({ connectionString: db.url("postgres") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.user_id', $1, true), set_config('app.company_id', '', true)",
+        [me],
+      );
+      await c.query("set local role fastgo_claim_writer");
+      const seen = (await c.query("select tracking_number from core.orders order by 1")).rows.map(
+        (r) => r.tracking_number,
+      );
+      // CONTROL: the caller's own order is visible, so the empty answers below are not a blind read
+      expect(seen).toEqual([mine]);
+      expect((await c.query("select ref from core.tickets where ref = $1", [ref])).rows).toEqual(
+        [],
+      );
+      expect((await c.query("select id from core.accounts where id = $1", [other])).rows).toEqual(
+        [],
+      );
+    } finally {
+      await c.query("rollback").catch(() => undefined);
+      await c.end();
+    }
+  });
+
   it("RV-19 RV-20: a closed account, a staff account and a merchant naming a company they are not in: 42501, nothing written", async () => {
     const closed = await account("individual");
     const code = await order({ account: closed }, closed);
