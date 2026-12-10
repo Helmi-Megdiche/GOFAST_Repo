@@ -1,0 +1,33 @@
+post:
+  operationId: refuseMission
+  summary: Refuse a mission with a reason
+  description: >-
+    LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again
+    with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in
+    status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on
+    `reason` (empty, or outside the length settings, G-33).
+    Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: state
+  x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/MissionId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/mission.yaml#/MissionRefuseRequest" }
+  responses:
+    "200":
+      description: The mission is refused. A replay answers the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/MissionRefused" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

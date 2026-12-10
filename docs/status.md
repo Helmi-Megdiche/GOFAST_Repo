@@ -1,6 +1,6 @@
 # GOFAST launch status
 
-Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up to #174. Source: GitHub (merged PRs, open issues and PRs). Update this file when a PR merges or a blocker clears.
+Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up to #174, and on 10 Dec 2026 for the loss of contact with GOFAST. Source: GitHub (merged PRs, open issues and PRs). Update this file when a PR merges or a blocker clears.
 
 ## Team
 
@@ -45,10 +45,32 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #163 map pin (OpenStreetMap) | OK on the proposal on the issue (self-hosted Protomaps + MapLibre) | Helmi |
 | #166 home hero | Design choice | Helmi |
 | #14, #15 staging and deploy to staging | Host order, then `infra/servers/setup.sh`. Temporary host abroad, fake data only | Helmi |
-| GOFAST open questions (#17, #94 section 8) | Answers through Helmi: TTC or HT, VAT, stamp duty, packaging price on Programmée, company members, ticket categories, SMS provider, what closes with a merchant account, Google sign-up type | GOFAST, accountant |
-| Real phone tests (G2) | 3 Android phones and an iPhone | GOFAST |
+| Real phone tests (G2) | 3 Android phones and an iPhone (GOFAST cannot lend them now: the team finds them) | Helmi |
 | Required checks before merge | Turn them on in the repo settings | Helmi |
 | Arabic review | Native review of the new keys in `packages/i18n/AR-REVIEW.md` | Helmi |
+
+## No contact with GOFAST (10 Dec 2026)
+
+GOFAST cannot be reached, with no date of return (Helmi). The team builds as if no answer will come.
+
+- **Business values:** every provisional value (fees, delays, reason lists, account rules) is a team decision by Helmi, editable by an administrator, and marked "team decision, provisional" in code and docs. The list is in #189. GOFAST's answers of 6 and 17 Nov (`docs/spec/reponses-gofast.md`) still hold.
+- **A feature with no known price stays hidden** (the "Programmée" offer, the fragile option) until an administrator sets a price. No `[PRIX]` placeholder in production.
+
+### Go-live blockers (only GOFAST can settle them)
+
+The platform is built and tested on fake data. It does not go to production while any of these is open.
+
+| Blocker | Why the team cannot decide it | What stays blocked |
+|---|---|---|
+| INPDP declaration and authorisation to transfer data abroad (GOFAST committed to it on 19 Nov) | Only the data controller can file it | Any real customer data on the servers |
+| TTC or HT, VAT rate, stamp duty (R204), written answer of the accountant | Tax obligation of the company | HT, VAT and stamp lines of quotes and invoices; real invoices |
+| Electronic invoicing: TTN / El Fatoora, TunTrust or DigiGo certificate, ANCE, who files | Filed in the company's name | Real invoices, G2 and G3 |
+| Retention periods (D9), claims included, and what delivered orders must keep after an account closes | Legal obligation | Data purge, erasure details at account close |
+| Legal details: registered address, tax number, phone, contact e-mail | Company data | Invoices, legal notices, footer |
+| Production `.tn` domain, Google Play account, production server and backup accounts, data processing contract | Held in the company's name | Production servers, Android driver app publication |
+| SMS provider and registered sender name | Sender registration needs company papers | Real SMS |
+| Logo (SVG) and official colours | Company brand | Final look (provisional icons since #178) |
+| Written agreement on dropping the external penetration test | Signed change to the cahier | Change note, acceptance |
 
 ## Next actions
 
@@ -58,7 +80,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | 2 | Helmi | Decide #163 and #166 |
 | 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
 | 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
-| 5 | Helmi | Send the open questions to GOFAST (#17) |
+| 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
 
 ## Rule kept
 
