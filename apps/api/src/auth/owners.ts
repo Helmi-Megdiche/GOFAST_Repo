@@ -35,10 +35,28 @@ const ADDRESS_BOOK = new Set([
   "deleteRecipient",
 ]);
 
+/**
+ * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
+ * or company), and create, reply and reopen ask the definers of 0021, which read the stored account and answer "not found" for any other.
+ */
+const CLAIMS = new Set([
+  "createTicket",
+  "listTickets",
+  "getTicket",
+  "createTicketMessage",
+  "reopenTicket",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
-    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id) || ADDRESS_BOOK.has(id);
+    return (
+      OWN_PROFILE.has(id) ||
+      PRICING.has(id) ||
+      ORDERS.has(id) ||
+      ADDRESS_BOOK.has(id) ||
+      CLAIMS.has(id)
+    );
   }
 }
