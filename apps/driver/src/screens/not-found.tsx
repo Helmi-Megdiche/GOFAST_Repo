@@ -8,7 +8,7 @@ export function NotFoundScreen() {
   return (
     <main
       id="main"
-      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center gap-4 bg-page px-6 text-center"
+      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center gap-4 bg-page px-6 pt-[var(--inset-top)] pb-[var(--inset-bottom)] text-center"
     >
       <Logo variant="on-light" alt={t("logoAlt")} className="mb-4 h-9" />
       <h1 className="font-display text-xl font-semibold">{t("notFound.title")}</h1>

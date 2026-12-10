@@ -25,7 +25,7 @@ function ShellFrame() {
   const locale = useLocale();
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex h-14 flex-none items-center bg-navy px-4">
+      <header className="flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">
         <Logo variant="on-dark" alt={t("logoAlt")} className="h-8" />
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
@@ -33,7 +33,7 @@ function ShellFrame() {
       </main>
       <nav
         aria-label={t("tabs.label")}
-        className="grid flex-none grid-cols-3 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+        className="grid flex-none grid-cols-3 border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
         {TABS.map((tab) => (
           <NavLink

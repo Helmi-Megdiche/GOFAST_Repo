@@ -345,6 +345,9 @@ importers:
       '@capacitor/android':
         specifier: 9.1.1
         version: 9.1.1(@capacitor/core@9.1.1)
+      '@capacitor/app':
+        specifier: 9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
       '@capacitor/core':
         specifier: 9.1.1
         version: 9.1.1
@@ -718,6 +721,11 @@ packages:
     resolution: {integrity: sha512-q98zm3KK97K9fpHewx4Tw4KW4G09/lS6cyYKepAHMfJ9vhgHDQ2nWJ2AjDxwH34zM4q110YuCvwNkO9Jw9J/OQ==}
     peerDependencies:
       '@capacitor/core': ^9.1.0
+
+  '@capacitor/app@9.0.2':
+    resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@capacitor/cli@9.1.1':
     resolution: {integrity: sha512-htpcn5//sO5sW3OjlGOVFm3OcKob4esJoAKtK54wNV2II7W/q/EUDRiCxDpZEUfaIFk/IaAebAR+9voqsZTPgA==}
@@ -5220,6 +5228,10 @@ snapshots:
       keyv: 5.6.0
 
   '@capacitor/android@9.1.1(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
+
+  '@capacitor/app@9.0.2(@capacitor/core@9.1.1)':
     dependencies:
       '@capacitor/core': 9.1.1
 

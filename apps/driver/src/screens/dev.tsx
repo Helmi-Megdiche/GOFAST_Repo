@@ -48,7 +48,7 @@ export function DevScreen() {
     <main
       id="main"
       data-dev-screen={DEV_SCREEN_MARKER}
-      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 bg-surface px-4 py-8"
+      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 bg-surface px-4 pt-[calc(2rem+var(--inset-top))] pb-[calc(2rem+var(--inset-bottom))]"
     >
       <h1 className="text-xl font-semibold">{t("dev.title")}</h1>
       <p className="text-muted">{t("dev.body")}</p>

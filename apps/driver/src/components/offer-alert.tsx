@@ -227,7 +227,7 @@ function OfferDialog({
       data-inverse
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-navy p-0 text-on-inverse"
     >
-      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-6">
+      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-[calc(1rem+var(--inset-top))] pb-[calc(1.5rem+var(--inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
           <h1 id={titleId} className="font-display text-2xl font-bold">
             {title}
