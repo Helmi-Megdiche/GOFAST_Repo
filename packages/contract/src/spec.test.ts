@@ -51,6 +51,10 @@ const cahierErrors = new Set(
   [...technique.matchAll(/^\| (\d{3}) \| ([A-Z_]+) \|/gm)].map((m) => `${m[1]} ${m[2]}`),
 );
 const refName = (ref: string) => ref.split("/").pop() as string;
+/** The only responses with two error bodies for one status, by name, with the codes they pin in order (supervisor, 26a round 1). */
+const TWO_BODY_403: Record<string, string[]> = {
+  AccessDeniedOrSameActor: ["ACCESS_DENIED", "SAME_ACTOR"],
+};
 const parametersOf = (op: Json): Json[] =>
   ((op.parameters as Json[] | undefined) ?? []).map((p) =>
     p.$ref
@@ -159,6 +163,17 @@ describe("operations", () => {
     },
   );
 
+  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss only", () => {
+    const users = operations
+      .filter(({ op }) =>
+        Object.values(op.responses as Record<string, Json>).some(
+          (r) => typeof r.$ref === "string" && refName(r.$ref) in TWO_BODY_403,
+        ),
+      )
+      .map(({ op }) => op.operationId);
+    expect(users).toEqual(["validateLoss"]);
+  });
+
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
     "%s lists its errors with the shared body",
     (_name, { op }) => {
@@ -174,6 +189,26 @@ describe("operations", () => {
           ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
           : raw;
         const content = (response.content as Json)["application/json"] as Json;
+        // The one listed exception to "one body per status" (supervisor, round 1 of 26a): a 403 with two bodies of the
+        // cahier's table, each pinning its own code. The test below keeps it on validateLoss only.
+        const exception = raw.$ref ? TWO_BODY_403[refName(raw.$ref as string)] : undefined;
+        if (exception) {
+          expect(status).toBe("403");
+          expect(String(response.description)).toMatch(
+            new RegExp(`^403 ${exception.join(" or ")}\\.`),
+          );
+          const bodies = ((content.schema as Json).oneOf as Json[]).map(
+            (b) => schemas[refName(b.$ref as string)] ?? {},
+          );
+          const codes = bodies.map((body) => {
+            const error = (body.properties as Json).error as Json;
+            expect(error.unevaluatedProperties).toBe(false);
+            return (((error.allOf as Json[])[1]?.properties as Json).code as Json).const;
+          });
+          expect(codes).toEqual(exception);
+          for (const code of codes) expect(cahierErrors.has(`403 ${code}`)).toBe(true);
+          continue;
+        }
         // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for.
         const [, described] =
           String(response.description).match(new RegExp(`^${status} ([A-Z_]+)\\.`)) ?? [];

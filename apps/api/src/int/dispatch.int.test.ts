@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { cancelOption } from "@fastgo/domain";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -9,6 +12,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { bundledSpecPath } from "../http/spec.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -55,6 +59,25 @@ afterAll(async () => {
 });
 
 type Res = { statusCode: number; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+// The answer's body against the contract's schema for that status (RV-12): it can fail.
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Json;
+const ajv = new Ajv2020({ strict: false, validateSchema: false });
+const deref = (node: Json): Json =>
+  typeof node.$ref === "string"
+    ? deref(
+        (node.$ref as string)
+          .split("/")
+          .slice(1)
+          .reduce((n: Json, k: string) => n[k], spec),
+      )
+    : node;
+const matchesContract = (path: string, method: string, status: number, body: unknown) =>
+  ajv.compile({
+    ...deref(spec.paths[path][method].responses[String(status)]).content["application/json"].schema,
+    components: spec.components,
+  })(body);
 const post = (
   url: string,
   body: unknown,
@@ -236,6 +259,13 @@ describe("GH-26 R1 DR11: declare a loss, then someone else validates it (HTTP)",
     const before = await counts(order);
     const res = await validate(ops.cookie, declared.id, FROM);
     expect([res.statusCode, res.json().error.code]).toEqual([403, "SAME_ACTOR"]);
+    // B1 (supervisor, 26a round 1): the body is the contract's 403 of validateLoss, and a SAME_ACTOR body would not pass as
+    // an ACCESS_DENIED one (the two bodies pin their codes).
+    const path = "/v1/loss-declarations/{id}/validate";
+    expect(matchesContract(path, "post", 403, res.json())).toBe(true);
+    expect(
+      matchesContract(path, "post", 403, { error: { ...res.json().error, code: "NOT_FOUND" } }),
+    ).toBe(false);
     // even with a stale `from`: the person is checked first
     expect((await validate(ops.cookie, declared.id, { from: "at_depot" })).json().error.code).toBe(
       "SAME_ACTOR",
@@ -834,6 +864,49 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
     );
   });
 
+  it("B2 R3: DELETE with `reason` stores it as the note of the mission event (and of the order event when the order moves); 501 characters is 400, nothing written", async () => {
+    const notes = async (order: string) =>
+      (
+        await q(
+          "select subject_type, reason_note from core.status_events where order_id = $1 and to_status in ('finished', 'confirmed') and from_status is not null order by subject_type",
+          [order],
+        )
+      ).rows;
+    const p = await withMission("proposed");
+    const res = await del(
+      `/v1/dispatch/assignments?mission_id=${p.mission}&from=proposed&reason=${encodeURIComponent("erreur de livreur")}`,
+      p.ops.cookie,
+      key(),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(await notes(p.order)).toEqual([
+      { subject_type: "mission", reason_note: "erreur de livreur" },
+    ]);
+    const a = await withMission("accepted");
+    expect(
+      (
+        await del(
+          `/v1/dispatch/assignments?mission_id=${a.mission}&from=accepted&reason=panne`,
+          a.ops.cookie,
+          key(),
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(await notes(a.order)).toEqual([
+      { subject_type: "mission", reason_note: "panne" },
+      { subject_type: "order", reason_note: "panne" },
+    ]);
+    const n = await withMission("proposed");
+    const before = [await missions(n.order), await events(n.order)];
+    const bad = await del(
+      `/v1/dispatch/assignments?mission_id=${n.mission}&from=proposed&reason=${"x".repeat(501)}`,
+      n.ops.cookie,
+      key(),
+    );
+    expect(bad.statusCode).toBe(400);
+    expect([await missions(n.order), await events(n.order)]).toEqual(before);
+  });
+
   it("DELETE an `accepted` or `arrived` mission: `driverRemoved`, the order goes back to `confirmed`; an arrived driver no longer makes the cancel fee apply (PROVISIONAL)", async () => {
     for (const from of ["accepted", "arrived"] as const) {
       const { order, mission, ops } = await withMission(from);
@@ -1027,5 +1100,135 @@ describe("GH-26 B2 R7 DR10: reschedule a failed pickup (HTTP)", () => {
     const received = await failedPickup();
     await q("update core.orders set status = 'received' where id = $1", [received]);
     expect((await resched(ops.cookie, received, body)).statusCode).toBe(409);
+  });
+
+  it("B2 R3: the optional reason is stored as the note of the event (no reason: NULL); 501 characters or a NUL is 400, nothing written", async () => {
+    const ops = await person("operations");
+    const note = async (order: string) =>
+      (
+        await one(
+          "select reason_note from core.status_events where order_id = $1 and to_status = 'confirmed'",
+          [order],
+        )
+      )?.reason_note;
+    const withReason = await failedPickup();
+    const res = await resched(ops.cookie, withReason, {
+      from: FAILED,
+      slot: slot(24, 26),
+      reason: "client absent, rappelé",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await note(withReason)).toBe("client absent, rappelé");
+    const without = await failedPickup();
+    expect(
+      (await resched(ops.cookie, without, { from: FAILED, slot: slot(24, 26) })).statusCode,
+    ).toBe(200);
+    expect(await note(without)).toBeNull();
+    for (const reason of ["x".repeat(501), "", "a\u0000b"]) {
+      const order = await failedPickup();
+      const before = await row(order);
+      const bad = await resched(ops.cookie, order, { from: FAILED, slot: slot(24, 26), reason });
+      expect([reason.length, bad.statusCode, bad.json().error.code]).toEqual([
+        reason.length,
+        400,
+        "VALIDATION_FAILED",
+      ]);
+      expect(await row(order)).toEqual(before);
+    }
+    const max = await failedPickup();
+    expect(
+      (
+        await resched(ops.cookie, max, {
+          from: FAILED,
+          slot: slot(24, 26),
+          reason: "x".repeat(500),
+        })
+      ).statusCode,
+    ).toBe(200);
+  });
+
+  it("supervisor ruling: a scheduled order whose stored delivery slot is over is 422 slotInvalid on `service.slot`, zero rows changed", async () => {
+    const ops = await person("operations");
+    const order = await failedPickup(slot(-4, -1));
+    const before = await row(order);
+    const res = await resched(ops.cookie, order, { from: FAILED, slot: slot(1, 2) });
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      422,
+      [{ name: "service.slot", reason: "slotInvalid" }],
+    ]);
+    expect(await row(order)).toEqual(before);
+  });
+});
+
+describe("GH-26 S3 RV-03: a walk through the staff moves on a three-parcel order, checking the order after each step (HTTP)", () => {
+  const move = (cookie: string, parcel: string, kind: "retry" | "return" | "found", body: object) =>
+    post(`/v1/parcels/${parcel}/${kind}`, body, cookie);
+  const orderStatus = async (order: string) =>
+    (await one("select status from core.orders where id = $1", [order])).status as string;
+  const parcelStatus = async (parcel: string) =>
+    (await one("select status from core.parcels where id = $1", [parcel])).status as string;
+  const orderEvents = async (order: string) =>
+    (
+      await q(
+        "select from_status, to_status from core.status_events where order_id = $1 and subject_type = 'order' order by seq",
+        [order],
+      )
+    ).rows;
+
+  it("retry, return, declare + validate, found, then a loss that ends the order partially delivered, and found again on the final order", async () => {
+    const { order } = await onTheRoad();
+    await q(
+      `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status) values ($1, 'small', 700, 'codeOrPhotoWithPosition', 3, 'in_transit')`,
+      [order],
+    );
+    const [p1, p2, p3] = (
+      await q("select id from core.parcels where order_id = $1 order by position", [order])
+    ).rows.map((r) => r.id as string) as [string, string, string];
+    const ops = await person("operations");
+    const ops2 = await person("operations");
+    const lose = async (parcel: string, from: string) => {
+      const d = await declare(ops.cookie, parcel, { from, reason: "introuvable" });
+      expect(d.statusCode).toBe(201);
+      const v = await validate(ops2.cookie, d.json().id, { from });
+      expect(v.statusCode).toBe(200);
+    };
+
+    // 1. P1 failed on the road (the driver's move, written here), staff retry: P1 at the depot, the order stays on the road
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [p1]);
+    expect((await move(ops.cookie, p1, "retry", { from: "delivery_failed" })).statusCode).toBe(200);
+    expect([await parcelStatus(p1), await orderStatus(order)]).toEqual(["at_depot", "in_transit"]);
+
+    // 2. staff send P1 back: returning, the order still on the road (not every parcel is final)
+    expect(
+      (await move(ops.cookie, p1, "return", { from: "at_depot", reason: "refusé" })).statusCode,
+    ).toBe(200);
+    expect([await parcelStatus(p1), await orderStatus(order)]).toEqual(["returning", "in_transit"]);
+
+    // 3. P2 declared then validated lost: the order is still on the road (P1 returning, P3 in transit)
+    await lose(p2, "in_transit");
+    expect([await parcelStatus(p2), await orderStatus(order)]).toEqual(["lost", "in_transit"]);
+
+    // 4. P2 found: back at the depot, the order unchanged
+    expect((await move(ops.cookie, p2, "found", { from: "lost" })).statusCode).toBe(200);
+    expect([await parcelStatus(p2), await orderStatus(order)]).toEqual(["at_depot", "in_transit"]);
+    expect(await orderEvents(order)).toEqual([]);
+
+    // 5. P1 reaches the sender (returned) and P3 is handed over (driver moves, written here); P2 is lost again by staff:
+    //    every parcel is final, one handed over → the order is partially_delivered, with one order event
+    await q("update core.parcels set status = 'returned' where id = $1", [p1]);
+    await q("update core.parcels set status = 'handed_over' where id = $1", [p3]);
+    await lose(p2, "at_depot");
+    expect(await orderStatus(order)).toBe("partially_delivered");
+    expect(await orderEvents(order)).toEqual([
+      { from_status: "in_transit", to_status: "partially_delivered" },
+    ]);
+
+    // 6. P2 found after the order ended: the parcel is back at the depot, the final order stays final (H4), no order event
+    expect((await move(ops.cookie, p2, "found", { from: "lost" })).statusCode).toBe(200);
+    expect([await parcelStatus(p2), await orderStatus(order)]).toEqual([
+      "at_depot",
+      "partially_delivered",
+    ]);
+    expect(await orderEvents(order)).toHaveLength(1);
   });
 });

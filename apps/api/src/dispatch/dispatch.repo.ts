@@ -206,7 +206,7 @@ export class DispatchRepo implements DispatchPort {
       if (decision.kind === "replay") return decision.result;
       const done = await first(
         tx,
-        sql`select core.unassign_mission(${missionId}::uuid, ${decision.from}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.endReason}, ${now().toISOString()}::timestamptz) as r`,
+        sql`select core.unassign_mission(${missionId}::uuid, ${decision.from}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.endReason}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`,
       );
       return {
         mission_id: done.mission_id as string,
@@ -235,7 +235,7 @@ export class DispatchRepo implements DispatchPort {
       if (decision.kind === "replay") return decision.result;
       const done = await first(
         tx,
-        sql`select core.reschedule_order(${orderId}::uuid, ${decision.from}, ${decision.start}::timestamptz, ${decision.end}::timestamptz, ${now().toISOString()}::timestamptz) as r`,
+        sql`select core.reschedule_order(${orderId}::uuid, ${decision.from}, ${decision.start}::timestamptz, ${decision.end}::timestamptz, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`,
       );
       return {
         id: done.id as string,

@@ -840,7 +840,7 @@ describe("RV-21: protected columns", () => {
       ["weight_declared_g", "1", true],
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
-      ["cod_millimes", "1", true],
+      ["cod_millimes", "1", false], // GH-26 RV-21 (0017): no app code writes it; COD gets its own route (#187)
       ["proof_level", "'codeOrPhotoWithPosition'", true],
       ["attempts", "1", false], // GH-26 R5 (0017): only the trigger counts, the login has no right on it
       ["updated_at", "now() + interval '1 day'", false],
@@ -915,14 +915,24 @@ describe("RV-21: protected columns", () => {
     it("staff cannot change the money of a parcel once the order is confirmed, and a parcel never changes order", async () => {
       const { order, parcel } = await fresh("confirmed");
       const before = await parcelRow(parcel);
-      for (const set of ["cod_millimes = 5", "declared_value_millimes = 5"]) {
-        await expectDbError(
-          app().withActor(staff("agent"), (tx) =>
-            tx.execute(sql.raw(`update core.parcels set ${set} where id = '${parcel}'`)),
+      await expectDbError(
+        app().withActor(staff("agent"), (tx) =>
+          tx.execute(
+            sql.raw(`update core.parcels set declared_value_millimes = 5 where id = '${parcel}'`),
           ),
-          /frozen/,
-        );
-      }
+        ),
+        /frozen/,
+      );
+      // GH-26 RV-21: the login has no right on cod_millimes any more (42501); the trigger still freezes it for any writer.
+      await expectDbError(
+        app().withActor(staff("agent"), (tx) =>
+          tx.execute(sql.raw(`update core.parcels set cod_millimes = 5 where id = '${parcel}'`)),
+        ),
+        /permission denied/,
+      );
+      await expect(
+        q("update core.parcels set cod_millimes = 5 where id = $1", [parcel]),
+      ).rejects.toThrow(/frozen/);
       const other = await fresh("received");
       await expect(
         q("update core.parcels set order_id = $1 where id = $2", [other.order, parcel]),
@@ -931,7 +941,9 @@ describe("RV-21: protected columns", () => {
       // CONTROL: before confirmation the same change is allowed.
       const open1 = await fresh("received");
       const ok = await app().withActor(staff("agent"), (tx) =>
-        tx.execute(sql`update core.parcels set cod_millimes = 5 where id = ${open1.parcel}`),
+        tx.execute(
+          sql`update core.parcels set declared_value_millimes = 5 where id = ${open1.parcel}`,
+        ),
       );
       expect(rowCount(ok)).toBe(1);
       expect(order).toBeTruthy();

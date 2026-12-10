@@ -474,6 +474,15 @@ describe("GH-26 R1 (DR11, technique-api.md:65): a loss is declared, then validat
       ),
       /not found/i,
     );
+    // Only the dispatch modes: an owner's mode (cancel, creator, confirm) or any other is refused (42501) before anything is
+    // read, so an owner can never read an open declaration (supervisor, 26a round 1).
+    for (const mode of ["cancel", "creator", "confirm", "assign", "x", null])
+      await expectDbError(
+        app.withActor(as("operations"), (tx) =>
+          tx.execute(sql`select core.lock_parcel(${parcels[0]!}::uuid, ${mode})`),
+        ),
+        /forbidden: lock_parcel mode/,
+      );
   });
 });
 
@@ -639,7 +648,8 @@ describe("GH-26 R3 R502 B5: the reason of an event, from the one list of the dom
     const rows = (
       await q(
         `select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'core.status_events'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ $1`,
-        [String.raw`\mreason_code\M.*(IN|ANY)`],
+        // PostgreSQL prints an IN list as `= ANY (ARRAY[...])`; a whole-word match, so the `IS DISTINCT FROM` of reason_other is not taken.
+        [String.raw`\mreason_code\M = ANY\M`],
       )
     ).rows as { def: string }[];
     expect(rows).toHaveLength(1);
@@ -790,10 +800,11 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     orderFrom: string,
     orderTo: string,
     reason: string,
+    note: string | null = null,
   ) =>
     open().withActor(a, async (tx) => {
       const r = await tx.execute(
-        sql`select core.unassign_mission(${mission}::uuid, ${from}, ${orderFrom}, ${orderTo}, ${reason}, ${AT}::timestamptz) as r`,
+        sql`select core.unassign_mission(${mission}::uuid, ${from}, ${orderFrom}, ${orderTo}, ${reason}, ${note}, ${AT}::timestamptz) as r`,
       );
       return (r.rows as { r: Record<string, string> }[])[0]!.r;
     });
@@ -1007,6 +1018,66 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     );
   });
 
+  it("B2 R3: unassign stores the staff note on the mission event and on the order event; no note is NULL", async () => {
+    const { order, mission } = await withMission("accepted");
+    await unassign(
+      as("operations"),
+      mission,
+      "accepted",
+      "assigned",
+      "confirmed",
+      "driverRemoved",
+      "panne",
+    );
+    expect(
+      (
+        await q(
+          "select subject_type, reason_note from core.status_events where order_id = $1 and from_status is not null order by subject_type",
+          [order],
+        )
+      ).rows,
+    ).toEqual([
+      { subject_type: "mission", reason_note: "panne" },
+      { subject_type: "order", reason_note: "panne" },
+    ]);
+    const p = await withMission("proposed");
+    await unassign(as("operations"), p.mission, "proposed", "confirmed", "confirmed", "withdrawn");
+    expect(
+      await one(
+        "select reason_note from core.status_events where order_id = $1 and to_status = 'finished'",
+        [p.order],
+      ),
+    ).toEqual({ reason_note: null });
+  });
+
+  it("S4 (RV-22): lock_assign holds the driver's account row FOR SHARE, so it cannot be deactivated before assign_mission reads it again", async () => {
+    const order = await confirmed();
+    const driver = staffIds.driver;
+    const app = open();
+    let deactivate: Promise<unknown> | undefined;
+    await app.withActor(as("operations"), async (tx) => {
+      const r = await tx.execute(
+        sql`select core.lock_assign(${order}::uuid, ${driver}::uuid) as r`,
+      );
+      expect((r.rows as { r: { driver_eligible: boolean } }[])[0]!.r.driver_eligible).toBe(true);
+      // another session tries to deactivate the driver now: it must wait for this transaction (lock_timeout short)
+      deactivate = (async () => {
+        const c = new pg.Client({ connectionString: db.url("postgres") });
+        await c.connect();
+        try {
+          await c.query("set lock_timeout = '300ms'");
+          // any write of the row waits for FOR SHARE, as a deactivation would (a real close also erases the identity: CHECK)
+          await c.query("update core.accounts set updated_at = now() where id = $1", [driver]);
+        } finally {
+          await c.end();
+        }
+      })();
+      await expect(deactivate).rejects.toMatchObject({ code: "55P03" });
+    });
+    expect((await one("select status from core.accounts where id = $1", [driver])).status).toBe(
+      "active",
+    );
+  });
   it("unassign of an arrived driver: the pickup arrival no longer counts, so lock_order reports no arrival (the cancel fee goes back to free: PROVISIONAL)", async () => {
     const { order, mission } = await withMission("arrived");
     const arrivedBefore = await open().withActor(as("operations"), async (tx) => {
@@ -1127,10 +1198,17 @@ describe("GH-26 B2 R7 DR10: reschedule a failed pickup (database)", () => {
     );
     return order;
   }
-  const resched = (a: Actor, order: string, start: string, end: string, from = "pickup_failed") =>
+  const resched = (
+    a: Actor,
+    order: string,
+    start: string,
+    end: string,
+    from = "pickup_failed",
+    note: string | null = null,
+  ) =>
     open().withActor(a, async (tx) => {
       const r = await tx.execute(
-        sql`select core.reschedule_order(${order}::uuid, ${from}, ${start}::timestamptz, ${end}::timestamptz, ${AT}::timestamptz) as r`,
+        sql`select core.reschedule_order(${order}::uuid, ${from}, ${start}::timestamptz, ${end}::timestamptz, ${note}, ${AT}::timestamptz) as r`,
       );
       return (r.rows as { r: Record<string, string> }[])[0]!.r;
     });

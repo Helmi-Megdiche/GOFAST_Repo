@@ -156,13 +156,12 @@ const EXPECTED: Record<string, Expect> = {
       ],
       UPDATE: [
         "barcode",
-        "cod_millimes",
         "declared_value_millimes",
         "proof_level",
         "size",
         "weight_declared_g",
         "weight_measured_g",
-      ], // GH-22 RV-01: no `status`, the definers move it
+      ], // GH-22 RV-01: no `status`, the definers move it; GH-26 RV-21: no `cod_millimes` (COD gets its own route, #187)
     },
     ro: "no-hash",
     rls: true,

@@ -79,7 +79,7 @@ export interface paths {
         put?: never;
         /**
          * Validate a loss declaration (second step)
-         * @description DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 below is pinned to ACCESS_DENIED like every route, because the contract test allows one body per status; SAME_ACTOR is an open question for the supervisor (PLAN-PR-26 Open). The parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `alreadyValidated` (by someone else).
+         * @description DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 is either ACCESS_DENIED (the role) or SAME_ACTOR (the declarer). The parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notLostable` (the domain allows no move to `lost` from the parcel's state) or `alreadyValidated` (by someone else).
          */
         post: operations["validateLoss"];
         delete?: never;
@@ -307,7 +307,7 @@ export interface paths {
         put?: never;
         /**
          * Give a failed pickup a new window
-         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`; 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
          */
         post: operations["rescheduleOrder"];
         delete?: never;
@@ -678,7 +678,10 @@ export interface components {
             mission_id: string;
             /** Format: uuid */
             order_id: string;
-            /** @enum {string} */
+            /**
+             * @description The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the order moved since (for example a new assignment). Read the order for its current state.
+             * @enum {string}
+             */
             order_status: "confirmed";
             /** @enum {string} */
             status: "finished";
@@ -983,10 +986,11 @@ export interface components {
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };
-        /** @description B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup window, two UTC instants. */
+        /** @description B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup window, two UTC instants. `reason` is the staff member's optional reason (R3), stored as the note of the event and never shown to the customer or the recipient (R405). */
         OrderReschedule: {
             /** @enum {string} */
             from: "pickup_failed";
+            reason?: components["schemas"]["StaffReason"];
             slot: components["schemas"]["TimeWindow"];
         };
         OrderRescheduled: {
@@ -1184,6 +1188,13 @@ export interface components {
                 code?: "RULE_REFUSED";
             };
         };
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` answers it, through the response `AccessDeniedOrSameActor`. */
+        SameActorBody: {
+            error: components["schemas"]["ErrorInfo"] & {
+                /** @constant */
+                code?: "SAME_ACTOR";
+            };
+        };
         SavedAddress: {
             id: components["schemas"]["ResourceId"];
             label: string;
@@ -1269,6 +1280,8 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
+        StaffReason: string;
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */
         StaffSignInRequest: {
             /** @description The 6 digits of the authenticator app (TOTP, 30 s). */
@@ -1339,6 +1352,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AccessDeniedBody"];
+            };
+        };
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` only (the contract test lists this exception). */
+        AccessDeniedOrSameActor: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AccessDeniedBody"] | components["schemas"]["SameActorBody"];
             };
         };
         /** @description 401 AUTH_REQUIRED. The session is missing or expired, or the sign-in credentials are wrong. */
@@ -1440,6 +1462,8 @@ export interface components {
         AssignmentFrom: "proposed" | "accepted" | "arrived";
         /** @description The mission to take back. */
         AssignmentMissionId: string;
+        /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+        AssignmentReason: components["schemas"]["StaffReason"];
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
@@ -1529,6 +1553,8 @@ export interface operations {
                 from: components["parameters"]["AssignmentFrom"];
                 /** @description The mission to take back. */
                 mission_id: components["parameters"]["AssignmentMissionId"];
+                /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+                reason?: components["parameters"]["AssignmentReason"];
             };
             header: {
                 /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
@@ -1606,7 +1632,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
-            403: components["responses"]["AccessDenied"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];

@@ -63,7 +63,8 @@ alter table core.status_events
   add constraint status_events_reason_code check (reason_code is null or reason_code in
     ('recipientAbsent', 'phoneUnreachable', 'recipientRefused', 'addressIncorrect', 'other')),
   add constraint status_events_reason_note check (reason_note is null or reason_note <> ''),
-  add constraint status_events_reason_other check (reason_code <> 'other' or reason_note is not null),
+  -- RV-23: written for NULL on purpose (no code is not `other`).
+  add constraint status_events_reason_other check (reason_code is distinct from 'other' or reason_note is not null),
   add constraint status_events_reason_required check (to_status not in ('returning', 'lost') or reason_code is not null or reason_note is not null);
 grant insert (reason_code, reason_note) on core.status_events to fastgo_order_writer;
 -- S4 / RV-21: every event is written by a definer (cancel_order, confirm_order, record_order_created, and those of 26a); no code of the API
@@ -124,6 +125,10 @@ declare
   v_status text;
   v_parcel record;
 begin
+  -- Only the modes of the dispatch routes: an owner's mode must never read an open declaration (supervisor, round 1 of 26a).
+  if p_mode is null or p_mode not in ('lost', 'lostValidate', 'incident') then
+    raise exception 'forbidden: lock_parcel mode %', p_mode using errcode = 'insufficient_privilege';
+  end if;
   select p.order_id into v_order from core.parcels p where p.id = p_parcel;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   perform core.assert_order_actor(v_order, p_mode);
@@ -323,14 +328,19 @@ create policy order_writer_insert on core.missions for insert to fastgo_order_wr
 
 -- What assigning needs the API to decide on: lock_order (DR08) and whether the person is an active driver account and whether an
 -- active pickup mission exists. It decides nothing.
+-- S4 (RV-22): the driver's account row is held FOR SHARE here, so it cannot be deactivated between this read and assign_mission's check
+-- (that gave 22023, a 500). Lock order: account of the actor, order, pickup missions, then the driver row (note for #49/#50).
 create function core.lock_assign(p_order uuid, p_driver uuid) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v jsonb;
+  v_eligible boolean;
 begin
   v := core.lock_order(p_order, 'assign');
+  perform 1 from core.accounts a where a.id = p_driver and a.status = 'active' and a.role = 'driver' for share;
+  v_eligible := found;
   return v || jsonb_build_object(
-    'driver_eligible', exists (select 1 from core.accounts a where a.id = p_driver and a.status = 'active' and a.role = 'driver'),
+    'driver_eligible', v_eligible,
     'active_mission', (select jsonb_build_object('id', m.id, 'status', m.status) from core.missions m
                         where m.order_id = p_order and m.kind = 'pickup' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null));
 end $$;
@@ -367,6 +377,7 @@ begin
   if v_status is distinct from p_order_status or v_status <> 'confirmed' then
     raise exception 'state conflict: order %', v_status using errcode = 'serialization_failure';
   end if;
+  -- The driver row is locked after the order and mission rows (lock order for the driver routes, #49/#50); lock_assign already holds it.
   perform 1 from core.accounts a where a.id = p_driver and a.status = 'active' and a.role = 'driver' for share;
   if not found then raise exception 'driver not eligible' using errcode = 'invalid_parameter_value'; end if;
   perform 1 from core.missions m
@@ -384,7 +395,8 @@ end $$;
 -- Unassign: a `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved`
 -- and the order goes `assigned` to `confirmed` (packages/domain cascadesOf). The pair is the domain's, decided by the API; here the net:
 -- compare-and-set on the mission and the order as the API saw them, then the pair must be one of the two.
-create function core.unassign_mission(p_mission uuid, p_from text, p_order_from text, p_order_to text, p_reason text, p_at timestamptz) returns jsonb
+-- B2 (R3): `p_reason_note` is the staff member's optional reason, stored as the note of the events (NULL: none).
+create function core.unassign_mission(p_mission uuid, p_from text, p_order_from text, p_order_to text, p_reason text, p_reason_note text, p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -418,12 +430,12 @@ begin
   v_at := core.history_time(v_order, p_at);
   perform set_config('app.at', v_at::text, true);
   update core.missions set status = 'finished', end_reason = p_reason, finished_at = v_at where id = p_mission;
-  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-    values (v_order, 'mission', p_mission, p_from, 'finished', v_actor, v_at);
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+    values (v_order, 'mission', p_mission, p_from, 'finished', v_actor, v_at, nullif(p_reason_note, ''));
   if p_order_to is distinct from p_order_from then
     update core.orders set status = p_order_to where id = v_order;
-    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-      values (v_order, 'order', v_order, p_order_from, p_order_to, v_actor, v_at);
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+      values (v_order, 'order', v_order, p_order_from, p_order_to, v_actor, v_at, nullif(p_reason_note, ''));
   end if;
   return jsonb_build_object('mission_id', p_mission, 'order_id', v_order, 'status', 'finished', 'end_reason', p_reason, 'order_status', p_order_to);
 end $$;
@@ -431,11 +443,11 @@ end $$;
 revoke execute on function core.lock_assign(uuid, uuid) from public;
 revoke execute on function core.lock_mission(uuid) from public;
 revoke execute on function core.assign_mission(uuid, uuid, text, timestamptz) from public;
-revoke execute on function core.unassign_mission(uuid, text, text, text, text, timestamptz) from public;
+revoke execute on function core.unassign_mission(uuid, text, text, text, text, text, timestamptz) from public;
 grant execute on function core.lock_assign(uuid, uuid) to fastgo_app;
 grant execute on function core.lock_mission(uuid) to fastgo_app;
 grant execute on function core.assign_mission(uuid, uuid, text, timestamptz) to fastgo_app;
-grant execute on function core.unassign_mission(uuid, text, text, text, text, timestamptz) to fastgo_app;
+grant execute on function core.unassign_mission(uuid, text, text, text, text, text, timestamptz) to fastgo_app;
 
 -- ---- orders: B2 reschedule, R7 ----------------------------------------------------------------------------------------------------
 -- `pickup_failed` -> `confirmed` with a new pickup window (DR10: Ops, Agt, Log, Adm). The pickup mission of the failed pickup already ended
@@ -455,7 +467,8 @@ begin
                  from core.orders o where o.id = p_order);
 end $$;
 
-create function core.reschedule_order(p_order uuid, p_from text, p_start timestamptz, p_end timestamptz, p_at timestamptz) returns jsonb
+-- B2 (R3): `p_reason_note` is the staff member's optional reason, stored as the note of the event (NULL: none).
+create function core.reschedule_order(p_order uuid, p_from text, p_start timestamptz, p_end timestamptz, p_reason_note text, p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -478,15 +491,19 @@ begin
   v_at := core.history_time(p_order, p_at);
   perform set_config('app.at', v_at::text, true);
   update core.orders set status = 'confirmed', pickup_slot_start = p_start, pickup_slot_end = p_end where id = p_order;
-  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-    values (p_order, 'order', p_order, 'pickup_failed', 'confirmed', v_actor, v_at);
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+    values (p_order, 'order', p_order, 'pickup_failed', 'confirmed', v_actor, v_at, nullif(p_reason_note, ''));
   return jsonb_build_object('id', p_order, 'status', 'confirmed', 'pickup_slot_start', p_start, 'pickup_slot_end', p_end);
 end $$;
 
 revoke execute on function core.lock_reschedule(uuid) from public;
-revoke execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) from public;
+revoke execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, text, timestamptz) from public;
 grant execute on function core.lock_reschedule(uuid) to fastgo_app;
-grant execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) to fastgo_app;
+grant execute on function core.reschedule_order(uuid, text, timestamptz, timestamptz, text, timestamptz) to fastgo_app;
+
+-- ---- RV-21: COD amount ----------------------------------------------------------------------------------------------------------------
+-- No app code writes `cod_millimes` (0004 granted it); COD gets its own route (#187), through a definer.
+revoke update (cod_millimes) on core.parcels from fastgo_app;
 
 -- ---- ownership of the definers (kept at the end of the file; each ruling adds its functions here) ----------------------------------
 revoke execute on function core.order_mode_allows(text, text) from public;
@@ -503,7 +520,7 @@ alter function core.move_parcel(uuid, text, text, text, text, text, timestamptz)
 alter function core.lock_assign(uuid, uuid) owner to fastgo_order_writer;
 alter function core.lock_mission(uuid) owner to fastgo_order_writer;
 alter function core.assign_mission(uuid, uuid, text, timestamptz) owner to fastgo_order_writer;
-alter function core.unassign_mission(uuid, text, text, text, text, timestamptz) owner to fastgo_order_writer;
+alter function core.unassign_mission(uuid, text, text, text, text, text, timestamptz) owner to fastgo_order_writer;
 alter function core.lock_reschedule(uuid) owner to fastgo_order_writer;
-alter function core.reschedule_order(uuid, text, timestamptz, timestamptz, timestamptz) owner to fastgo_order_writer;
+alter function core.reschedule_order(uuid, text, timestamptz, timestamptz, text, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;

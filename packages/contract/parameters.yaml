@@ -81,6 +81,12 @@ AssignmentMissionId:
   schema:
     type: string
     format: uuid
+AssignmentReason:
+  name: reason
+  in: query
+  required: false
+  description: R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events.
+  schema: { $ref: "schemas/dispatch.yaml#/StaffReason" }
 AssignmentFrom:
   name: from
   in: query

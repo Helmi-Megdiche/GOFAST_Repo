@@ -46,6 +46,7 @@ delete:
     - $ref: "../parameters.yaml#/IdempotencyKey"
     - $ref: "../parameters.yaml#/AssignmentMissionId"
     - $ref: "../parameters.yaml#/AssignmentFrom"
+    - $ref: "../parameters.yaml#/AssignmentReason"
   responses:
     "200":
       description: The mission is finished. A replay with the same key answers 200 with the same body.

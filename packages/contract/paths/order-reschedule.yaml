@@ -6,7 +6,8 @@ post:
     checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock:
     it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already
     `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on
-    `slot`; 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+    `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot,
+    which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
   tags: [dispatch]
   x-roles: [agent, operations, logistics, admin]
   x-replay: state

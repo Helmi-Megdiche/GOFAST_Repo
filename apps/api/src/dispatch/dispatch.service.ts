@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import {
   checkLossValidation,
+  checkOrderMove,
   checkOrderSlots,
   checkParcelMove,
   checkUnassign,
@@ -31,11 +32,23 @@ export type LockedReschedule = {
 };
 export type RescheduleDecision =
   | { kind: "replay"; result: RescheduleOut }
-  | { kind: "reschedule"; from: "pickup_failed"; start: string; end: string };
+  | {
+      kind: "reschedule";
+      from: OrderStatus;
+      start: string;
+      end: string;
+      /** B2 (R3): the staff member's reason, the note of the event; null when none. */
+      reasonNote: string | null;
+    };
 export type AssignmentIn = components["schemas"]["AssignmentCreate"];
 export type AssignmentOut = components["schemas"]["Assignment"];
 export type AssignmentEndOut = components["schemas"]["AssignmentEnd"];
-export type UnassignQuery = { mission_id: string; from: "proposed" | "accepted" | "arrived" };
+export type UnassignQuery = {
+  mission_id: string;
+  from: "proposed" | "accepted" | "arrived";
+  /** B2 (R3): the staff member's optional reason, the note of the events. */
+  reason?: string;
+};
 
 /** `core.lock_assign`: what assigning needs, under the lock (R4, B1). */
 export type LockedAssign = {
@@ -65,6 +78,8 @@ export type UnassignMissionDecision =
       endReason: "withdrawn" | "driverRemoved";
       orderFrom: OrderStatus;
       orderTo: OrderStatus;
+      /** B2 (R3): the staff member's reason, the note of the events; null when none. */
+      reasonNote: string | null;
     };
 
 /** What `core.lock_parcel` says, under the lock: all the API needs to decide a move on one parcel (RV-22). */
@@ -153,6 +168,17 @@ export interface DispatchPort {
 const conflict = (field: string, reason: string) =>
   new ApiError("STATE_CONFLICT", [{ name: field, reason }]);
 
+/**
+ * RV-22: a staff reason is stored as a note. PostgreSQL text cannot hold a NUL character (22021, a 500), and the contract's `string` allows
+ * it: 400 before any lock or write. The length (1 to 500 where the contract says so) is the contract's, checked by the validator.
+ */
+function noteOf(field: string, value: string | undefined): string | null {
+  if (value === undefined) return null;
+  if (value.includes("\u0000"))
+    throw new ApiError("VALIDATION_FAILED", [{ name: field, reason: "invalid" }]);
+  return value;
+}
+
 /** A parcel from which the domain allows `lost` (PARCEL_NEXT), judged with the state of its order. */
 const lostable = (f: LockedParcel): boolean =>
   "ok" in checkParcelMove(f.parcelStatus, "lost", f.orderStatus);
@@ -170,6 +196,7 @@ export class DispatchService {
     parcelId: string,
     body: LossDeclarationIn,
   ): Promise<{ declaration: LossDeclarationOut; created: boolean }> {
+    const reason = noteOf("reason", body.reason)!;
     return this.d.port.declareLoss(
       actor,
       parcelId,
@@ -181,7 +208,7 @@ export class DispatchService {
         }
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
         if (!lostable(f)) throw conflict("from", "notLostable");
-        return { kind: "declare", expectedStatus: f.parcelStatus, reason: body.reason };
+        return { kind: "declare", expectedStatus: f.parcelStatus, reason };
       },
       this.now,
     );
@@ -233,7 +260,8 @@ export class DispatchService {
    * B2, R7, DR10. Replay by state: an order already `confirmed` with this window answers again. The window goes through the one rule of the
    * slots (checkOrderSlots, the same as create) with the delivery slot stored on the order and the API clock, before any write.
    */
-  reschedule(actor: Actor, id: string, body: RescheduleIn): Promise<RescheduleOut> {
+  async reschedule(actor: Actor, id: string, body: RescheduleIn): Promise<RescheduleOut> {
+    const reasonNote = noteOf("reason", body.reason);
     return this.d.port.rescheduleOrder(
       actor,
       id,
@@ -247,6 +275,17 @@ export class DispatchService {
         )
           return { kind: "replay", result: { id, status: "confirmed", pickup_slot: body.slot } };
         if (body.from !== f.orderStatus) throw conflict("from", "staleFrom");
+        // One rule source for the move (ORDER_NEXT), not a status written here.
+        if (!("ok" in checkOrderMove(f.orderStatus, "confirmed")))
+          throw conflict("from", "staleFrom");
+        // Supervisor ruling (26a round 1, no new value): a scheduled order whose stored delivery slot is over needs a new delivery slot,
+        // which this route does not change. Refused on `service.slot`; staff cancel instead.
+        if (
+          f.service === "scheduled" &&
+          f.deliverySlot &&
+          Date.parse(f.deliverySlot.end_at) <= this.now().getTime()
+        )
+          throw new ApiError("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]);
         const wrong = checkOrderSlots(
           { serviceCode: f.service, serviceSlot: f.deliverySlot, pickupSlot: body.slot },
           this.now().getTime(),
@@ -255,9 +294,10 @@ export class DispatchService {
           throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
         return {
           kind: "reschedule",
-          from: "pickup_failed",
+          from: f.orderStatus,
           start: body.slot.start_at,
           end: body.slot.end_at,
+          reasonNote,
         };
       },
       this.now,
@@ -272,7 +312,9 @@ export class DispatchService {
       body.driver_id,
       (f) => {
         if (f.activeMission) throw conflict("order", "alreadyAssigned");
-        if (f.orderStatus !== "confirmed") throw conflict("order", "notAssignable");
+        // The order goes `assigned` when the driver accepts: assignable is what ORDER_NEXT allows to move there (one rule source).
+        if (!("ok" in checkOrderMove(f.orderStatus, "assigned")))
+          throw conflict("order", "notAssignable");
         if (!f.driverEligible)
           throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
         return { kind: "assign", orderStatus: f.orderStatus };
@@ -282,7 +324,8 @@ export class DispatchService {
   }
 
   /** DR08, R4. A mission already taken back is answered again (RV-25); `from` is the state the staff member saw; the rest is the domain's. */
-  unassign(actor: Actor, q: UnassignQuery): Promise<AssignmentEndOut> {
+  async unassign(actor: Actor, q: UnassignQuery): Promise<AssignmentEndOut> {
+    const reasonNote = noteOf("reason", q.reason);
     return this.d.port.unassignMission(
       actor,
       q.mission_id,
@@ -313,6 +356,7 @@ export class DispatchService {
           endReason: checked.endReason,
           orderFrom: checked.orderFrom,
           orderTo: checked.orderTo,
+          reasonNote,
         };
       },
       this.now,
@@ -320,8 +364,8 @@ export class DispatchService {
   }
 
   /** R501, DR10: staff send a parcel back, with a reason, at any attempt count (Q8). */
-  returnParcel(actor: Actor, id: string, body: ParcelReturnIn): Promise<ParcelMoveOut> {
-    return this.staffMove(actor, id, "return", body, body.reason);
+  async returnParcel(actor: Actor, id: string, body: ParcelReturnIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "return", body, noteOf("reason", body.reason));
   }
 
   /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */

@@ -100,17 +100,32 @@ AssignmentEnd:
     order_id: { type: string, format: uuid }
     status: { type: string, enum: [finished] }
     end_reason: { type: string, enum: [withdrawn, driverRemoved] }
-    order_status: { type: string, enum: [confirmed] }
+    order_status:
+      description: >-
+        The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the
+        order moved since (for example a new assignment). Read the order for its current state.
+      type: string
+      enum: [confirmed]
+StaffReason:
+  description: >-
+    R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or
+    the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400
+    VALIDATION_FAILED (RV-22).
+  type: string
+  minLength: 1
+  maxLength: 500
 OrderReschedule:
   type: object
   description: >-
     B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup
-    window, two UTC instants.
+    window, two UTC instants. `reason` is the staff member's optional reason (R3), stored as the note of the event and never shown to the
+    customer or the recipient (R405).
   required: [from, slot]
   additionalProperties: false
   properties:
     from: { type: string, enum: [pickup_failed] }
     slot: { $ref: "common.yaml#/TimeWindow" }
+    reason: { $ref: "#/StaffReason" }
 OrderRescheduled:
   type: object
   required: [id, status, pickup_slot]

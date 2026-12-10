@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../http/errors.ts";
+import { dispatchErrorOf } from "./dispatch.repo.ts";
 import type { Actor } from "../http/session.ts";
 import {
   DispatchService,
@@ -472,6 +473,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
         endReason: "withdrawn",
         orderFrom: "confirmed",
         orderTo: "confirmed",
+        reasonNote: null,
       },
     ]);
     for (const status of ["accepted", "arrived"] as const) {
@@ -484,9 +486,25 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
           endReason: "driverRemoved",
           orderFrom: "assigned",
           orderTo: "confirmed",
+          reasonNote: null,
         },
       ]);
     }
+  });
+
+  it("B2 R3: unassign passes the staff reason as the note of the events; a NUL is 400 before the lock", async () => {
+    const t = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    await t.service.unassign(ops("u1"), { mission_id: "m1", from: "proposed", reason: "erreur" });
+    expect(t.writes).toMatchObject([{ kind: "unassign", reasonNote: "erreur" }]);
+    const n = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    const err = await n.service
+      .unassign(ops("u1"), { mission_id: "m1", from: "proposed", reason: "\u0000" })
+      .catch((e: ApiError) => e);
+    expect([(err as ApiError).code, (err as ApiError).fields]).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "reason", reason: "invalid" }],
+    ]);
+    expect(n.writes).toEqual([]);
   });
 
   it("unassign refusals, nothing written: a stale `from` is 409 staleFrom; a mission that is not a pickup in a live state, or an order out of step, 409 notUnassignable", async () => {
@@ -589,8 +607,54 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
     });
     expect(r).toEqual({ id: "o1", status: "confirmed", pickup_slot: win(24, 26) });
     expect(t.writes).toEqual([
-      { kind: "reschedule", from: "pickup_failed", start: hours(24), end: hours(26) },
+      {
+        kind: "reschedule",
+        from: "pickup_failed",
+        start: hours(24),
+        end: hours(26),
+        reasonNote: null,
+      },
     ]);
+  });
+
+  it("B2 R3: the staff reason goes to the write as the note of the event", async () => {
+    const t = rPort(lockedOrder());
+    await t.service.reschedule(ops("u1"), "o1", {
+      from: "pickup_failed",
+      slot: win(24, 26),
+      reason: "client absent, rappelé",
+    });
+    expect(t.writes).toMatchObject([{ kind: "reschedule", reasonNote: "client absent, rappelé" }]);
+  });
+
+  it("RV-22: a reason with a NUL character is 400 VALIDATION_FAILED on `reason`, before the lock; nothing written", async () => {
+    const t = rPort(lockedOrder());
+    const err = await t.service
+      .reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: win(24, 26), reason: "a\u0000b" })
+      .catch((e: ApiError) => e);
+    expect([(err as ApiError).code, (err as ApiError).fields]).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "reason", reason: "invalid" }],
+    ]);
+    expect(t.writes).toEqual([]);
+  });
+
+  it("supervisor ruling: a scheduled order whose stored delivery slot is over is 422 slotInvalid on `service.slot`, even with a future pickup window; nothing written", async () => {
+    for (const end of [0, -1]) {
+      const t = rPort(lockedOrder({ service: "scheduled", deliverySlot: win(end - 2, end) }));
+      const err = await t.service
+        .reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: win(1, 2) })
+        .catch((e: ApiError) => e);
+      expect([(err as ApiError).code, (err as ApiError).fields]).toEqual([
+        "RULE_REFUSED",
+        [{ name: "service.slot", reason: "slotInvalid" }],
+      ]);
+      expect(t.writes).toEqual([]);
+    }
+    // one minute before the end it is still allowed (the pickup starts before the slot ends)
+    const ok = rPort(lockedOrder({ service: "scheduled", deliverySlot: win(-1, 1 / 60) }));
+    await ok.service.reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: win(0, 1) });
+    expect(ok.writes).toHaveLength(1);
   });
 
   it("R7, with the stored delivery slot and the API clock: a window already over, empty or reversed is 422 slotInvalid on `slot`; a pickup that starts where a scheduled delivery slot ends is too; one minute before is written; nothing written for the refused", async () => {
@@ -631,5 +695,25 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
       await done.service.reschedule(ops("u1"), "o1", { from: "pickup_failed", slot: win(24, 26) }),
     ).toEqual({ id: "o1", status: "confirmed", pickup_slot: win(24, 26) });
     expect(done.writes).toEqual([]);
+  });
+});
+
+describe("GH-26 S2: dispatchErrorOf maps the races the locks cannot see to the API's answers", () => {
+  it("23505 on missions_one_active_pickup (as drizzle wraps it, and bare) is 409 alreadyAssigned, never a 500", () => {
+    for (const raw of [
+      { cause: { code: "23505", constraint: "missions_one_active_pickup" } },
+      { code: "23505", constraint: "missions_one_active_pickup" },
+    ]) {
+      const e = dispatchErrorOf(raw);
+      expect([e?.code, e?.fields]).toEqual([
+        "STATE_CONFLICT",
+        [{ name: "order", reason: "alreadyAssigned" }],
+      ]);
+    }
+  });
+
+  it("a 23505 on another constraint is not taken for this one", () => {
+    const e = dispatchErrorOf({ cause: { code: "23505", constraint: "something_else" } });
+    expect(e?.fields).not.toEqual([{ name: "order", reason: "alreadyAssigned" }]);
   });
 });

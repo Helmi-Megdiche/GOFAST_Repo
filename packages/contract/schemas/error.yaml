@@ -88,6 +88,20 @@ AccessDeniedBody:
         - properties:
             code: { const: ACCESS_DENIED }
       unevaluatedProperties: false
+SameActorBody:
+  type: object
+  description: >-
+    The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only
+    `validateLoss` answers it, through the response `AccessDeniedOrSameActor`.
+  required: [error]
+  additionalProperties: false
+  properties:
+    error:
+      allOf:
+        - $ref: "#/ErrorInfo"
+        - properties:
+            code: { const: SAME_ACTOR }
+      unevaluatedProperties: false
 NotFoundBody:
   type: object
   description: The body of a NOT_FOUND answer. The code is fixed by the status.
