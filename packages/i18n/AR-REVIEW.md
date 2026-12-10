@@ -18,6 +18,9 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.error.title` | تعذّر تحميل فضائك. | Impossible de charger votre espace. | [ ] |
 | `account.home.eta` | الوصول المتوقع | Arrivée estimée | [ ] |
 | `account.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `account.home.install.link` | اطّلع على الطريقة | Voir comment faire | [ ] |
+| `account.home.install.text` | افتحه مثل أي تطبيق من شاشتك الرئيسية. | Ouvrez-le comme une application depuis votre écran d'accueil. | [ ] |
+| `account.home.install.title` | أضف GOFAST إلى هاتفك | Ajoutez GOFAST à votre téléphone | [ ] |
 | `account.home.loading` | جارٍ تحميل طلباتك… | Chargement de vos commandes… | [ ] |
 | `account.home.newDelivery` | توصيلة جديدة | Nouvelle livraison | [ ] |
 | `account.home.noneDelivered` | لا توجد توصيلات منتهية حتى الآن. | Aucune livraison terminée pour le moment. | [ ] |
@@ -696,6 +699,24 @@ native-speaker review before release (CLAUDE.md).
 | `home.steps.recipient.text` | يرى وقت الوصول والمبلغ المطلوب، ويمكنه اختيار موعد آخر. | Il voit l'heure d'arrivée, le montant à payer et peut choisir un autre créneau. | [ ] |
 | `home.steps.recipient.title` | يعرف المستلم متى وكم | Le destinataire sait quand et combien | [ ] |
 | `home.steps.title` | من الطلب إلى التسليم، لا أحد يبقى دون جواب | De la commande à la remise, personne ne reste sans réponse | [ ] |
+| `install.android.confirm` | المس «تثبيت» | Touchez Installer | [ ] |
+| `install.android.confirmHint` | تظهر أيقونة GOFAST على شاشتك. | L'icône GOFAST apparaît sur votre écran. | [ ] |
+| `install.android.install` | اختر «تثبيت التطبيق» | Choisissez « Installer l'application » | [ ] |
+| `install.android.installHint` | في بعض الهواتف: «إضافة إلى الشاشة الرئيسية». | Sur certains téléphones : « Ajouter à l'écran d'accueil ». | [ ] |
+| `install.android.menu` | المس قائمة الخيارات ⋮ | Touchez le menu ⋮ | [ ] |
+| `install.android.menuHint` | داخل Chrome. | Dans Chrome. | [ ] |
+| `install.android.title` | أندرويد (Chrome) | Android (Chrome) | [ ] |
+| `install.continue` | المتابعة دون التثبيت | Continuer sans installer | [ ] |
+| `install.iphone.add` | المس «إضافة» | Touchez Ajouter | [ ] |
+| `install.iphone.addHint` | تظهر أيقونة GOFAST على شاشتك. | L'icône GOFAST apparaît sur votre écran. | [ ] |
+| `install.iphone.home` | اختر «إضافة إلى الشاشة الرئيسية» | Choisissez « Sur l'écran d'accueil » | [ ] |
+| `install.iphone.homeHint` | مرّر القائمة إلى الأسفل عند الحاجة. | Faites défiler la liste si besoin. | [ ] |
+| `install.iphone.share` | المس زر المشاركة | Touchez Partager | [ ] |
+| `install.iphone.shareHint` | في شريط Safari. | Dans la barre de Safari. | [ ] |
+| `install.iphone.title` | آيفون (Safari) | iPhone (Safari) | [ ] |
+| `install.lead` | ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات. | Vous l'ouvrez ensuite comme une application, sans passer par un magasin d'applications. | [ ] |
+| `install.smsNote` | حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
+| `install.title` | أضف GOFAST إلى هاتفك | Ajoutez GOFAST à votre téléphone | [ ] |
 | `invoices.creditNote.amount` | مبلغ إشعار الدائن | Montant de l'avoir | [ ] |
 | `invoices.creditNote.download` | تنزيل إشعار الدائن | Télécharger l'avoir | [ ] |
 | `invoices.creditNote.heading` | إشعار الدائن <num></num> | Avoir <num></num> | [ ] |
@@ -847,6 +868,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.help.title` | المساعدة \| GOFAST | Aide \| GOFAST | [ ] |
 | `meta.pages.home.description` | اطلب توصيلًا داخل المدينة، واطّلع على السعر قبل التأكيد، وتتبع طردك حتى التسليم مع إثبات. | Commandez une livraison en ville, voyez le prix avant de valider et suivez votre colis jusqu'à la remise avec preuve. | [ ] |
 | `meta.pages.home.title` | GOFAST: توصيل سريع للوثائق والطرود | GOFAST : livraison express de plis et de colis | [ ] |
+| `meta.pages.installer.description` | أضف GOFAST إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات. | Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches. | [ ] |
+| `meta.pages.installer.title` | تثبيت GOFAST على هاتفك \| GOFAST | Installer GOFAST sur votre téléphone \| GOFAST | [ ] |
 | `meta.pages.merchants.description` | استورد طلباتك وتتبع كل طرد وكل مبلغ مدفوع عند الاستلام مع GOFAST. | Importez vos commandes, suivez chaque colis et chaque contre-remboursement avec GOFAST. | [ ] |
 | `meta.pages.merchants.title` | عرض التجار \| GOFAST | Offre commerçants \| GOFAST | [ ] |
 | `meta.pages.notice.description` | البيانات القانونية الخاصة بـ GOFAST. | Mentions légales de GOFAST. | [ ] |
@@ -1298,6 +1321,8 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
 | `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
+| `pwa.name` | GOFAST | GOFAST | [ ] |
+| `pwa.shortName` | GOFAST | GOFAST | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
 | `services.extras.retry` | محاولة جديدة | Nouvelle tentative | [ ] |
