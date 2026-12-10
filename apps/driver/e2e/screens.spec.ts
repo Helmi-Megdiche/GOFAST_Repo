@@ -175,4 +175,28 @@ test.describe("system bars: safe-area insets", () => {
       .poll(() => top(page, page.getByRole("img", { name: text("fr").logoAlt })))
       .toBeGreaterThanOrEqual(TOP);
   });
+
+  // Phone test of #201: the list scrolled under the transparent status bar because the top bar scrolled away with it.
+  test("the shell: the top bar and the tab bar stay put while the content scrolls", async ({
+    page,
+  }) => {
+    await signIn(page, "fr");
+    await inset(page, TOP, BOTTOM);
+    const header = page.locator("header").first();
+    const nav = page.getByRole("navigation", { name: text("fr").tabs.label });
+    // Make the page much taller than the screen, as a long AL04 list does.
+    await page.evaluate(() => {
+      const spacer = document.createElement("div");
+      spacer.style.height = "3000px";
+      document.getElementById("main")?.appendChild(spacer);
+    });
+    await page.evaluate(() => window.scrollTo(0, 1000));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    const box = await header.boundingBox();
+    expect(box?.y).toBe(0);
+    expect(box?.height).toBe(56 + TOP);
+    const navBox = await nav.boundingBox();
+    const viewport = page.viewportSize()?.height ?? 0;
+    expect((navBox?.y ?? 0) + (navBox?.height ?? 0)).toBe(viewport);
+  });
 });
