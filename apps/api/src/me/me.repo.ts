@@ -100,11 +100,18 @@ export class MeRepo implements MePort {
   }
 
   /** R105: closes the caller's account. The definer decides and returns the outcome; only a close leaves an audit event (no name, no phone). */
-  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder"> {
+  async returnBalance(actor: Actor): Promise<number> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      return Number((r.rows[0] as Raw).b);
+    });
+  }
+
+  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue"> {
     return this.run(actor, async (tx) => {
       const outcome = (
         (await tx.execute(sql`select core.close_account() as outcome`)).rows[0] as Raw
-      ).outcome as "closed" | "alreadyClosed" | "activeOrder";
+      ).outcome as "closed" | "alreadyClosed" | "activeOrder" | "amountDue";
       if (outcome === "closed") {
         await tx.execute(
           sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)

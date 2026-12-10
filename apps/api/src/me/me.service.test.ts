@@ -37,6 +37,7 @@ const port = (over: Partial<Record<keyof MePort, unknown>> = {}) => {
     })),
     archiveRecipient: vi.fn(async () => true),
     closeAccount: vi.fn(async () => "closed"),
+    returnBalance: vi.fn(async () => 0),
     ...over,
   };
   return {
@@ -289,6 +290,14 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     ]);
     expect(destroyAll).not.toHaveBeenCalled();
   });
+  it("GH-182 amountDue: 409 STATE_CONFLICT with the field `amount_due` and the reason `amountDue`; no session is touched", async () => {
+    const { service, destroyAll } = withSessions("amountDue");
+    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "amount_due", reason: "amountDue" }],
+    ]);
+    expect(destroyAll).not.toHaveBeenCalled();
+  });
   it("alreadyClosed: 401, as a second call answers; no session is touched", async () => {
     const { service, destroyAll } = withSessions("alreadyClosed");
     expect(await fieldsOf(service.closeMe(actor))).toEqual(["AUTH_REQUIRED", []]);
@@ -312,5 +321,13 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     const service = new MeService({ port: p as unknown as MePort, sessions: { destroyAll } });
     await expect(service.closeMe(actor)).rejects.toThrow("db");
     expect(destroyAll).not.toHaveBeenCalled();
+  });
+});
+
+describe("GH-182 R605: GET /v1/me/balance answers the reader's value for the caller", () => {
+  it("passes the actor to the reader and answers return_balance_millimes", async () => {
+    const { p, service } = port({ returnBalance: vi.fn(async () => 5000) });
+    expect(await service.balance(actor)).toEqual({ return_balance_millimes: 5000 });
+    expect(p.returnBalance).toHaveBeenCalledWith(actor);
   });
 });

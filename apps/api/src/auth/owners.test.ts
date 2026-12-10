@@ -8,7 +8,7 @@ const op = (operationId: string) => ({ operationId }) as never;
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe"])
+    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe", "getMyBalance"])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
@@ -47,7 +47,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-one of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these twenty-two of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -65,6 +65,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteRecipient",
       "deleteSession",
       "getMe",
+      "getMyBalance",
       "getOrder",
       "getQuote",
       "listAddresses",

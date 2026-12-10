@@ -83,12 +83,14 @@ function build(
     q?: ReadQuote | null;
     priced?: { totalMillimes: number; priceListValidFrom: Date };
     proofOk?: boolean;
+    returnBalance?: number;
   } = {},
 ) {
   const inserted: unknown[] = [];
   const port: OrdersPort = {
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
+    returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
     readAccount: vi.fn(async () =>
       opts.account === undefined
         ? { status: "active", phone: "+21620000001", phoneVerified: false }
@@ -742,5 +744,61 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
     expect(
       (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(facts()),
     ).toBe(false);
+  });
+});
+
+describe("GH-182 R605: a return balance refuses a cash order before the proof is spent (B1, first read)", () => {
+  const PROOF = "11111111-1111-4111-8111-111111111111";
+  const withProof = (over: Partial<OrderCreate> = {}) => ({ ...body(over), phone_check_id: PROOF });
+
+  it("cashPickup and cashDelivery with a balance: 422 returnFeeDue on payment_mode, the proof NOT spent, nothing inserted", async () => {
+    for (const over of [
+      {},
+      { payment_mode: "cashDelivery", freight_payer_accepted: true },
+    ] as const) {
+      const t = build({ returnBalance: 5000 });
+      expect(await reasonOf(t.service.create(actor, withProof(over), { scope: null }))).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+      });
+      expect(t.consume).not.toHaveBeenCalled();
+      expect(t.inserted).toEqual([]);
+    }
+  });
+
+  it("a balance of 0: the order goes through, and the insert is told to read the balance again (returnFeeApplies)", async () => {
+    const t = build({ returnBalance: 0 });
+    await t.service.create(actor, withProof(), { scope: null });
+    expect(t.inserted).toHaveLength(1);
+    expect(t.inserted[0]).toMatchObject({ returnFeeApplies: true });
+  });
+
+  it("a payment on account is refused for what it is today (contractRequired), not for the balance", async () => {
+    const t = build({ returnBalance: 5000 });
+    expect(
+      (
+        await reasonOf(
+          t.service.create(actor, withProof({ payment_mode: "account" }), { scope: null }),
+        )
+      ).fields,
+    ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("a merchant member is never refused for a return balance, and the insert does not read it (R605 names the private customer)", async () => {
+    const merchant: Actor = { accountId: "co", userId: "acc", role: "merchant" };
+    const t = build({ returnBalance: 5000 });
+    await t.service.create(merchant, withProof(), { scope: null });
+    expect(t.port.returnBalance).not.toHaveBeenCalled();
+    expect(t.inserted[0]).toMatchObject({ returnFeeApplies: false });
+  });
+
+  it("R202: a replay of a key that already made the order answers it, whatever the balance now", async () => {
+    const t = build({ returnBalance: 5000 });
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-first" },
+      bodyHash: bodyHashOf(keys, withProof()),
+    });
+    expect(await t.service.create(actor, withProof(), { scope: "s" })).toEqual({ id: "o-first" });
+    expect(t.port.returnBalance).not.toHaveBeenCalled();
   });
 });

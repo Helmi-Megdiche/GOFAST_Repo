@@ -1,8 +1,11 @@
 import { type Actor, OwnerCheck } from "../http/session.ts";
 import type { Operation } from "../http/tokens.ts";
 
-/** The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe"]);
+/**
+ * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
+ * getMyBalance reads the caller's own return fees (core.return_balance under the caller's login and its RLS).
+ */
+const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard

@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { cancelFeeOf, cancelOption, isStorableTimestamp } from "@fastgo/domain";
+import { cancelFeeOf, cancelOption, cashOrderBlocked, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -116,6 +116,13 @@ export class OrdersRepo implements OrdersPort {
     return this.run(actor, (tx) => this.pricing.settingsRow(tx));
   }
 
+  async returnBalance(actor: Actor): Promise<number> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      return Number((r.rows[0] as Raw).b);
+    });
+  }
+
   async readAccount(actor: Actor): Promise<AccountRow | null> {
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
@@ -150,6 +157,13 @@ export class OrdersRepo implements OrdersPort {
         )
       ).rows[0] as Raw | undefined;
       if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
+      // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
+      // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
+      if (plan.returnFeeApplies) {
+        const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+        if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
+          throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+      }
       const address = async (
         a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
         zoneId: string,

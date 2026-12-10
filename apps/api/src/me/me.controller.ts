@@ -25,6 +25,14 @@ import {
 export class MeController {
   constructor(@Inject(MeService) private readonly me: MeService) {}
 
+  /** R605 (GH-182): the return balance of the signed-in private customer. */
+  @Get("balance")
+  @HttpCode(200)
+  @Operation("getMyBalance")
+  getMyBalance(@Req() req: FastifyRequest): Promise<{ return_balance_millimes: number }> {
+    return this.me.balance(req.actor!);
+  }
+
   /** R105: closes the account of the signed-in person (the contract: individuals and merchants). */
   @Delete()
   @HttpCode(204)
