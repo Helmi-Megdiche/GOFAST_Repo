@@ -1349,6 +1349,10 @@ export interface components {
             /** @description The active délégations, for the picker. Never a polygon. */
             zones: {
                 governorate: string;
+                /** @description The governorate name in Arabic (the names of packages/i18n, order.address.governorates). */
+                governorate_ar: string;
+                /** @description The governorate name in English (the names of packages/i18n, order.address.governorates). */
+                governorate_en: string;
                 id: components["schemas"]["ResourceId"];
                 /** @description The name in French, the one a zone check and a quote return. */
                 name: string;

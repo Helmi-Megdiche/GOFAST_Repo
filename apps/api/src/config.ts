@@ -28,6 +28,8 @@ const Env = z.object({
   TOTP_KEY: z.string().optional(),
   /** The public web origin, for the link of the tracking SMS (https://gofast.tn). Required in production. */
   PUBLIC_WEB_URL: z.string().optional(),
+  /** The limit of the public price routes (zone check, quote), per minute and per caller (account if signed in, else address). Same default as before (120): no new value. */
+  PRICING_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
 });
@@ -47,6 +49,7 @@ export type Config = {
   totpKey?: Buffer;
   publicWebUrl?: string;
   smsProvider: "fake";
+  pricingLimitPerMinute: number;
 };
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
@@ -132,6 +135,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
     smsProvider: e.SMS_PROVIDER,
+    pricingLimitPerMinute: e.PRICING_LIMIT_PER_MINUTE,
   };
 }
 
