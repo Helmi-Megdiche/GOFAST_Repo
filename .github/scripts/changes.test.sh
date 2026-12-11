@@ -106,6 +106,8 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: infra/compose/README.md"                "$F $F $F $T" "infra/compose/README.md$nl"
   expect "$s" "smoke: infra/compose/smoke/ is read by a test" "$T $F $F $T" "infra/compose/smoke/sms-code.sh$nl"
   expect "$s" "smoke: infra/servers does not start it"        "$F $F $F $F" "infra/servers/deploy.sh$nl"
+  expect "$s" "smoke: infra/servers/db-setup.sql is mounted by compose" "$F $F $F $T" "infra/servers/db-setup.sql$nl"
+  expect "$s" "smoke: root .dockerignore filters the build"   "$T $F $T $T" ".dockerignore$nl"
   expect "$s" "smoke: apps/backoffice does not start it"     "$T $F $F $F" "apps/backoffice/src/x.ts$nl"
   expect "$s" "smoke: apps/driver does not start it"         "$T $F $F $F" "apps/driver/src/x.ts$nl"
   expect "$s" "smoke: docs does not start it"                 "$F $F $F $F" "docs/status.md$nl"
@@ -154,8 +156,14 @@ tripwire() {
     [ -n "$p" ] || continue
     # The flag of the job that runs the reader: code for everything, and api for a reader under apps/api (api-int job).
     need="code=true"; case "$reader" in apps/api/*) need="code=true api=true" ;; esac
+    # S5: the smoke tests run in the e2e-smoke job, so what they read must start it too.
+    smokeneed=""; case "$reader" in apps/web/e2e-smoke/*) smokeneed=true ;; esac
     out=$(printf '%s\n' "$p" | bash "$s" 2> /dev/null | head -n 2 | tr '\n' ' ')
     out=${out% }
+    if [ -n "$smokeneed" ]; then # the smoke flag too
+      sm=$(printf '%s\n' "$p" | bash "$s" 2> /dev/null | grep '^smoke=') || sm=""
+      [ "$sm" = "smoke=true" ] || out="$out ${sm:-smoke=missing}"
+    fi
     case "$reader" in apps/api/*) ;; *) out=${out%% *} ;; esac
     if [ "$out" = "$need" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   tripwire: $p (read by $reader)"
     else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL tripwire: $reader reads $p, needs [$need], the filter gives [$out]"; fi
@@ -203,6 +211,8 @@ twin no-push          drop empty
 twin no-compose-smoke drop composesmoke
 twin no-compose       drop compose
 twin no-docker        drop docker
+twin no-db-setup      drop dbsetup
+twin no-dockerignore  drop dockerignore
 twin no-web-app       drop webapp
 
 # Twins for the round 1 holes (RV-26). The sed puts a skip rule back in front of the others / removes the quoted-path rule.
@@ -218,7 +228,7 @@ twin_sed docs-first-again   '/^  case "\$f" in$/a\    docs/*) ;;'
 twin_sed infra-first-again  '/^  case "\$f" in$/a\    infra/*) ;;'
 twin_sed md-first-again     '/^  case "\$f" in$/a\    *.md) ;;'
 # GH-183: every rule that starts the smoke job, with the smoke output taken away (a rule that forgets it must fail).
-for mark in quoted api packages composesmoke compose docker webapp turbo pkgjson lock workspace nodever github; do
+for mark in quoted api packages composesmoke compose docker dbsetup dockerignore webapp turbo pkgjson lock workspace nodever github; do
   twin_sed "no-smoke-$mark" "/# MUT-$mark\$/s/ smoke=true//"
 done
 twin_sed no-smoke-on-empty '/# MUT-empty$/s/ smoke=true;//'

@@ -38,10 +38,14 @@ while IFS= read -r f || [ -n "$f" ]; do
     # The stack itself: the smoke job builds and starts it. Nothing else runs for it.
     infra/compose/*) smoke=true ;; # MUT-compose
     infra/docker/*) smoke=true ;; # MUT-docker
+    # compose.yaml mounts it: the roles and grants every process connects with (RV-26). No other job runs it.
+    infra/servers/db-setup.sql) smoke=true ;; # MUT-dbsetup
     infra/*) ;; # MUT-infra
     *.md) ;; # MUT-md
     # After *.md: Markdown inside the web app does not start the stack.
     apps/web/*) code=true; web=true; smoke=true ;; # MUT-webapp
+    # The images are built from the repo root, filtered by this file (RV-26).
+    .dockerignore) code=true; web=true; smoke=true ;; # MUT-dockerignore
     # The shell job, which always runs, lints deploy.yml with actionlint.
     .github/workflows/deploy.yml) ;; # MUT-deploy
     turbo.json) code=true; api=true; web=true; smoke=true ;; # MUT-turbo
