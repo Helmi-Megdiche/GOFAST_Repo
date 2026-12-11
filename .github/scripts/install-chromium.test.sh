@@ -40,9 +40,15 @@ chmod +x "$TMP/bin/"*
 # run <script> <CACHE_HIT> <PLAN>: sets rc, seconds, out, and CASE (the folder holding the fakes' log)
 run() {
   CASE=$(mktemp -d "$TMP/case.XXXXXX"); : > "$CASE/log"
+  # GH-207: a fake apt folder per case: one Microsoft list, one Ubuntu list.
+  local conf_dir="$CASE/conf" src_dir="$CASE/src"
+  mkdir -p "$conf_dir" "$src_dir"
+  echo 'deb https://packages.microsoft.com/ubuntu/24.04/prod noble main' > "$CASE/src/microsoft-prod.list"
+  echo 'deb http://azure.archive.ubuntu.com/ubuntu noble main' > "$CASE/src/ubuntu.list"
   local start=$SECONDS
   rc=0
   out=$(PATH="$TMP/bin:$PATH" CASE="$CASE" PLAN="$3" CACHE_HIT="$2" TRY_SECONDS=2 GRACE_SECONDS=2 PAUSE_SECONDS=0 \
+    APT_CONF_DIR="$conf_dir" APT_SOURCES_DIR="$src_dir" \
     timeout 60 bash "$1" 2>&1) || rc=$?
   seconds=$((SECONDS - start))
 }
@@ -92,6 +98,16 @@ suite() {
   check "no cache hit: browser and libraries" logged "pnpm exec playwright install --with-deps chromium"
   run "$s" "" "ok"
   check "empty cache-hit output: browser and libraries" logged "pnpm exec playwright install --with-deps chromium"
+
+  # GH-207: apt settings and sources, written before the first try.
+  run "$s" "" "fail ok"
+  conf="$CASE/conf/99-gofast-ci"
+  check "apt: a stalled download times out" grep -qsF 'Acquire::http::Timeout "30";' "$conf"
+  check "apt: and is tried again" grep -qsF 'Acquire::Retries "3";' "$conf"
+  check "apt: try 2 waits for the lock" grep -qsF 'DPkg::Lock::Timeout "240";' "$conf"
+  check "apt: the Microsoft list is set aside" eval '[ ! -e "$CASE/src/microsoft-prod.list" ] && [ -f "$CASE/src/microsoft-prod.list.off" ]'
+  check "apt: the Ubuntu list stays" [ -f "$CASE/src/ubuntu.list" ]
+  check "apt: still two tries" is "$(calls)" 2
 }
 
 echo "== install-chromium.sh: the table"
@@ -118,6 +134,11 @@ twin no-kill        '/# MUT-kill$/d'
 twin no-repair      '/# MUT-repair /d'
 twin cache-swapped  '/# MUT-cache$/s/= true/!= true/'
 twin cache-ignored  '/# MUT-cache$/d'
+twin no-stall       '/# MUT-stall /d'
+twin no-retries     '/# MUT-retries /d'
+twin no-lock-wait   '/# MUT-lock /d'
+twin keeps-ms-list  '/# MUT-source$/s/sudo -n mv "\$f" "\$f.off"/true/'
+twin no-prepare     's/^prepare_apt$/:/'
 
 if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail"; exit 1; fi
 echo "all good: $real_pass cases, $n twins failed as required"
