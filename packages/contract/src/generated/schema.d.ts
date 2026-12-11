@@ -387,7 +387,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189, settable: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling (provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -908,7 +908,7 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -1019,6 +1019,8 @@ export interface components {
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
             cancel_option: components["schemas"]["OrderCancelOption"];
+            /** @description The sum of the parcels' `cod_millimes` (PRO-04): the cash the recipient pays for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD. Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
             departure: components["schemas"]["QuoteZone"];
@@ -1062,6 +1064,8 @@ export interface components {
              */
             freight_payer_accepted: boolean;
             parcel: {
+                /** @description Cash on delivery (PRO-04, LIV-08), merchant orders only: the amount the driver collects from the recipient for each parcel, one per parcel in the order of `parcels` (0 = no COD on that parcel; omitted = no COD at all). Not part of the quote and adds no price. Frozen once the order exists. A length other than the number of parcels is 400 VALIDATION_FAILED `length`; see createOrder for the 422 refusals. */
+                cod_millimes?: components["schemas"]["Money"][];
                 content: string;
                 declared_value_millimes?: components["schemas"]["Money"] | null;
                 /** @default false */
@@ -1097,6 +1101,8 @@ export interface components {
         OrderParcel: {
             attempts: number;
             barcode: string;
+            /** @description The cash on delivery of this parcel (PRO-04), set at order time and never changed. 0 when the parcel has none. */
+            cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
             /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator). */

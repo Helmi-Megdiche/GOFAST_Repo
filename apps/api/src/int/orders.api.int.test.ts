@@ -1847,3 +1847,212 @@ describe("GH-22 R209 R202: POST /v1/orders/{id}/confirm", () => {
     }
   });
 });
+
+// ---- GH-187 PRO-04: COD amount on merchant orders ---------------------------------------------------------------------------------
+
+/** A signed-in merchant: an account, its company and the membership, seeded as superuser. `verified: false` asks for a proof. */
+async function merchant(
+  verified = true,
+): Promise<{ cookie: string; phone: string; id: string; company: string }> {
+  phoneSeq += 1;
+  const phone = `+2162187${String(1000 + phoneSeq)}`;
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at)
+       values ('merchant', 'merchant', 'Marchand Test', $1, ${verified ? "now()" : "null"}) returning id`,
+      [phone],
+    )
+  ).rows[0].id as string;
+  const company = (
+    await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+  ).rows[0].id as string;
+  await q(
+    `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
+    [company, id],
+  );
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+  const { SessionStore } = await import("../auth/sessions.ts");
+  return { cookie: await new SessionStore(redis).create(id, false, validFrom), phone, id, company };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const withCod = (b: any, cod: number[] | undefined) => ({
+  ...b,
+  parcel: { ...b.parcel, ...(cod === undefined ? {} : { cod_millimes: cod }) },
+});
+const parcelRows = async (orderId: string) =>
+  (
+    await q(
+      "select position, cod_millimes, proof_level from core.parcels where order_id = $1 order by position",
+      [orderId],
+    )
+  ).rows;
+
+describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant only", () => {
+  it("a merchant order with COD on 1 of 2 parcels: the amounts, the total and the proof levels, in the answer, the reads and the rows", async () => {
+    ip = "10.21.87.1";
+    const m = await merchant();
+    const res = await place(m, withCod(orderBody(await newQuote(), m), [0, 400_000]));
+    expect(res.statusCode).toBe(201);
+    const order = res.json();
+    expect(order.cod_total_millimes).toBe(400_000);
+    expect(
+      order.parcels.map((p: { cod_millimes: number; proof_level: string }) => [
+        p.cod_millimes,
+        p.proof_level,
+      ]),
+    ).toEqual([
+      [0, "codeOrPhotoWithPosition"],
+      [400_000, "codeOrAgentPhoneWithSignatureAndPhoto"],
+    ]);
+    expect(await parcelRows(order.id)).toEqual([
+      { position: 1, cod_millimes: "0", proof_level: "codeOrPhotoWithPosition" },
+      {
+        position: 2,
+        cod_millimes: "400000",
+        proof_level: "codeOrAgentPhoneWithSignatureAndPhoto",
+      },
+    ]);
+    expect(
+      (await q("select owner_company_id from core.orders where id = $1", [order.id])).rows[0]
+        .owner_company_id,
+    ).toBe(m.company);
+    const read = (await call("GET", `/v1/orders/${order.id}`, { cookie: m.cookie })).json();
+    expect([read.cod_total_millimes, read.parcels[1].cod_millimes]).toEqual([400_000, 400_000]);
+    const list = (await call("GET", "/v1/orders", { cookie: m.cookie })).json();
+    expect(list.items.find((o: { id: string }) => o.id === order.id).cod_total_millimes).toBe(
+      400_000,
+    );
+  });
+
+  it("no COD (omitted): the total is 0 and every parcel answers 0, for a customer too", async () => {
+    ip = "10.21.87.2";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    expect(order.cod_total_millimes).toBe(0);
+    expect(order.parcels.map((p: { cod_millimes: number }) => p.cod_millimes)).toEqual([0, 0]);
+  });
+
+  it("an individual is 422 codMerchantOnly: no row, and the phone proof still works for the same order without COD", async () => {
+    ip = "10.21.87.3";
+    const who = await customer(false);
+    const quote = await newQuote();
+    const proofId = await proof(who.phone, "order");
+    const before = await orders();
+    const res = await place(
+      who,
+      withCod({ ...orderBody(quote, who), phone_check_id: proofId }, [0, 1]),
+    );
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.fields).toEqual([
+      { name: "parcel.cod_millimes", reason: "codMerchantOnly" },
+    ]);
+    expect(await orders()).toBe(before);
+    const ok = await place(
+      who,
+      withCod({ ...orderBody(quote, who), phone_check_id: proofId }, [0, 0]),
+    );
+    expect(ok.statusCode).toBe(201); // the proof was not spent by the refusal
+  });
+
+  it("a guest (no session) is 401 before any check, and nothing is written", async () => {
+    ip = "10.21.87.4";
+    const who = await customer();
+    const before = await orders();
+    const res = await call("POST", "/v1/orders", {
+      body: withCod(orderBody(await newQuote(), who), [0, 1]),
+      key: randomUUID(),
+    });
+    expect(res.statusCode).toBe(401);
+    expect(await orders()).toBe(before);
+  });
+
+  it("Helmi 11 Dec: COD 1 000 DT on a cash order is refused (its price counts), the exact ceiling passes, one millime more is refused; the proof is not spent", async () => {
+    ip = "10.21.87.5";
+    const m = await merchant(false);
+    const quote = await newQuote();
+    const price = quote.total_millimes as number;
+    const proofId = await proof(m.phone, "order");
+    const before = await orders();
+    for (const payment of [
+      { payment_mode: "cashPickup" },
+      { payment_mode: "cashDelivery", freight_payer_accepted: true },
+    ]) {
+      for (const cod of [
+        [1_000_000, 0],
+        [1, 1_000_000 - price],
+      ]) {
+        const res = await place(
+          m,
+          withCod({ ...orderBody(quote, m, payment), phone_check_id: proofId }, cod),
+        );
+        expect([res.statusCode, res.json().error.fields], `${payment.payment_mode} ${cod}`).toEqual(
+          [422, [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]],
+        );
+      }
+    }
+    expect(await orders()).toBe(before);
+    const exact = await place(
+      m,
+      withCod({ ...orderBody(quote, m), phone_check_id: proofId }, [0, 1_000_000 - price]),
+    );
+    expect(exact.statusCode).toBe(201);
+    expect(exact.json().cod_total_millimes).toBe(1_000_000 - price);
+  });
+
+  it("COD 1 000 DT on an `account` order is not refused by the ceiling: it stops at contractRequired, as every account order until contracts exist", async () => {
+    ip = "10.21.87.6";
+    const m = await merchant();
+    const res = await place(
+      m,
+      withCod(orderBody(await newQuote(), m, { payment_mode: "account" }), [1_000_000, 0]),
+    );
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      422,
+      [{ name: "payment_mode", reason: "contractRequired" }],
+    ]);
+  });
+
+  it("an array whose length is not the number of parcels is 400 on parcel.cod_millimes, nothing written", async () => {
+    ip = "10.21.87.7";
+    const m = await merchant();
+    const quote = await newQuote();
+    const before = await orders();
+    for (const cod of [[400_000], [0, 0, 1]]) {
+      const res = await place(m, withCod(orderBody(quote, m), cod));
+      expect([res.statusCode, res.json().error.code, res.json().error.fields], String(cod)).toEqual(
+        [400, "VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]],
+      );
+    }
+    expect(await orders()).toBe(before);
+  });
+
+  it("R202: a replay of the key with other COD amounts is KEY_REUSED, the order keeps its first amounts", async () => {
+    ip = "10.21.87.8";
+    const m = await merchant();
+    const body = orderBody(await newQuote(), m);
+    const key = randomUUID();
+    const first = await place(m, withCod(body, [0, 400_000]), key);
+    expect(first.statusCode).toBe(201);
+    const again = await place(m, withCod(body, [0, 300_000]), key);
+    expect([again.statusCode, again.json().error.code]).toEqual([409, "KEY_REUSED"]);
+    expect((await place(m, withCod(body, [0, 400_000]), key)).json().id).toBe(first.json().id);
+    expect((await parcelRows(first.json().id))[1].cod_millimes).toBe("400000");
+  });
+
+  it("RV-22: a COD parcel inserted directly on an individual's order is refused by the database trigger", async () => {
+    ip = "10.21.87.9";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await expect(
+      q(
+        "insert into core.parcels (order_id, position, size, weight_declared_g, proof_level, cod_millimes) values ($1, 3, 'small', 1000, 'codeOrAgentPhoneWithSignatureAndPhoto', 1)",
+        [order.id],
+      ),
+    ).rejects.toThrow(/COD only on a merchant order/);
+  });
+});

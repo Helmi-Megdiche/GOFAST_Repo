@@ -157,13 +157,12 @@ const EXPECTED: Record<string, Expect> = {
       UPDATE: [
         "attempts",
         "barcode",
-        "cod_millimes",
         "declared_value_millimes",
         "proof_level",
         "size",
         "weight_declared_g",
         "weight_measured_g",
-      ], // GH-22 RV-01: no `status`, the definers move it
+      ], // GH-22 RV-01: no `status`, the definers move it; GH-187 (0023): no `cod_millimes`, frozen at order time
     },
     ro: "no-hash",
     rls: true,

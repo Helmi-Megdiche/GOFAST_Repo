@@ -11,7 +11,14 @@ post:
     quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field
     `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a
     pickup window already over; checked before the phone proof is spent),
-    and `invalid` on `phone_check_id` for a spent or wrong proof. A proof for `sender.phone` lets the order
+    and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose
+    length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an
+    account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189, settable: the cahier
+    only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is
+    above the B2B cash ceiling (provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when
+    the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone
+    proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is
+    KEY_REUSED. A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
     also names staff; creating an order on behalf of a customer is not in this version.

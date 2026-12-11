@@ -5,6 +5,8 @@ import {
   cancelFeeOf,
   cancelOption,
   checkOrderSlots,
+  codAmountsOf,
+  codProblem,
   isQuoteValid,
   isStorableTimestamp,
   MAX_PARCELS,
@@ -59,7 +61,13 @@ export const TRACKING_LIMITS = {
 export const bodyHashOf = (keys: Keys, body: OrderCreate): string =>
   keys.mac("order-body", canonical(body));
 
-export type AccountRow = { status: string; phone: string | null; phoneVerified: boolean };
+/** The stored account (RV-19): `role` decides who may ask for COD, never the session's claim alone. */
+export type AccountRow = {
+  status: string;
+  phone: string | null;
+  phoneVerified: boolean;
+  role: string;
+};
 
 /** Everything the transaction that creates an order needs: all checks are done, nothing is left to decide. */
 export type OrderPlan = {
@@ -69,7 +77,10 @@ export type OrderPlan = {
   quote: ReadQuote;
   body: OrderCreate;
   freightPayer: "sender" | "recipient";
-  proofLevel: ProofLevel;
+  /** GH-187: the COD of each parcel, in the order of `body.parcel.parcels` (0 = none). */
+  codMillimes: number[];
+  /** The proof level of each parcel, same order (`proofLevelFor` with that parcel's COD). */
+  proofLevels: ProofLevel[];
   addressUnconfirmed: boolean;
   nullLines: string[];
   /** The account phone was proved by this order: mark it verified in the same transaction. */
@@ -190,6 +201,10 @@ export class OrdersService {
     // 0a. RV-22: text the database cannot hold, refused before anything is spent.
     const nul = fieldsWithNul(body);
     if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
+    // 0b. GH-187: one COD amount per parcel, or none at all (the full COD rule runs below, once the account is read).
+    const cod = body.parcel.cod_millimes;
+    if (cod !== undefined && cod.length !== body.parcel.parcels.length)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
 
     // 0. The slots (R503): a window that ends before it starts, a delivery slot that is not for `scheduled` (or missing for it), a
     // pickup window already over. Refused here, so the CHECKs of the database never see them and the proof is not spent.
@@ -276,6 +291,23 @@ export class OrdersService {
     const proofId = body.phone_check_id ?? null;
     if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
 
+    // 5b. GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant, by the session AND the stored account (the order is owned by
+    // the session's company, and the database trigger of 0023 refuses COD on an order with no company as the last line). The
+    // cash ceiling counts all the cash of the order: COD total + the price when the payment is cashDelivery or cashPickup
+    // (Helmi's rule of 11 Dec). Refusing an order above it is a team decision (#189), settable: our addition, the cahier only
+    // sets the ceiling per driver (R304).
+    const codRefusal = codProblem({
+      codMillimes: cod,
+      parcelCount: parcels.length,
+      merchant: actor.role === "merchant" && account.role === "merchant",
+      paymentMode: body.payment_mode,
+      orderTotalMillimes: quote.totalMillimes,
+    });
+    if (codRefusal === "length")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
+    if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);
+    const codMillimes = codAmountsOf(cod, parcels.length);
+
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
     // account is marked verified only when the proved phone is the account's own.
     if (needsProof && proofId) {
@@ -291,9 +323,16 @@ export class OrdersService {
       quote,
       body,
       freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",
-      proofLevel: proofLevelFor(
-        { fragile: quote.fragile, codMillimes: null },
-        { totalDeclaredValueMillimes: quote.declaredValueMillimes, strongerProofRequested: false },
+      codMillimes,
+      // A parcel with no COD is `null` for the domain rule (0 means none).
+      proofLevels: codMillimes.map((amount) =>
+        proofLevelFor(
+          { fragile: quote.fragile, codMillimes: amount > 0 ? amount : null },
+          {
+            totalDeclaredValueMillimes: quote.declaredValueMillimes,
+            strongerProofRequested: false,
+          },
+        ),
       ),
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
       nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
