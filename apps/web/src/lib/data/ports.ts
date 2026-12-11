@@ -3,12 +3,12 @@ import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult } from "./account-orders";
-import type { CancelOffer, CancelRecord } from "./cancel-option";
+import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
 import type { TrackingResult } from "./tracking";
-import type { CancelFee, OrderStatus } from "./states";
+import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
@@ -73,12 +73,11 @@ export interface OrdersPort {
   getConfirmation(session: Session | null, code: string): Promise<OrderConfirmation | null>;
   /** C03, by tracking number. Another account's order answers like an unknown one. */
   getOrderDetail(session: Session, code: string): Promise<OrderDetailResult>;
-  /** CMD-08. Replay by state: no Idempotency-Key. `acceptedFee` is the fee the dialog showed. */
-  cancelOrder(
-    session: Session,
-    code: string,
-    input: { acceptedFee: CancelFee },
-  ): Promise<CancelResult>;
+  /**
+   * CMD-08. Replay by state: no Idempotency-Key. `input` is what the dialog showed: the fee, and
+   * the amount it named when the fee applies (RV-05, #152).
+   */
+  cancelOrder(session: Session, code: string, input: CancelAcceptance): Promise<CancelResult>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
 }

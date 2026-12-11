@@ -19,6 +19,32 @@ export type CancelRecord =
   | { at: string; fee: "applies"; feeMillimes: number }
   | { at: string; fee: "none" | "backOfficeDecides"; feeMillimes: null };
 
+/**
+ * What the client agreed to in the dialog (RV-05, #152): the fee line it showed and, with a fee that
+ * applies, the amount it named. No amount with any other fee: the API refuses one sent with `none`.
+ */
+export type CancelAcceptance =
+  | { acceptedFee: "applies"; acceptedFeeMillimes: number }
+  | { acceptedFee: "none" | "backOfficeDecides" };
+
+export function acceptanceOf(offer: CancellableOffer): CancelAcceptance {
+  switch (offer.option) {
+    case "withFee":
+      return { acceptedFee: "applies", acceptedFeeMillimes: offer.feeMillimes };
+    case "mayHaveFee":
+      return { acceptedFee: "backOfficeDecides" };
+    case "free":
+      return { acceptedFee: "none" };
+  }
+}
+
+/** Same fee and, when it applies, same amount: what is asked now is what the client accepted. */
+export function sameAcceptance(a: CancelAcceptance, b: CancelAcceptance): boolean {
+  if (a.acceptedFee === "applies" && b.acceptedFee === "applies")
+    return a.acceptedFeeMillimes === b.acceptedFeeMillimes;
+  return a.acceptedFee === b.acceptedFee;
+}
+
 /** The mock names CANCEL_FEE_MILLIMES, as its screens always did. The api adapter never uses this. */
 export function mockCancelOffer(option: CancelOption): CancelOffer {
   return option === "claimOnly" || option === "none" ? { option } : mockCancellableOffer(option);

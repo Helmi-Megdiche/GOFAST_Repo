@@ -75,12 +75,13 @@ const order = (over: Partial<Order> = {}): Order => ({
   ...over,
 });
 
-/** 7500 and 8000, never the mock's 5000: a constant on screen fails. */
+/** 7500 and 9000, never the mock's 5000: a constant on screen fails. */
 const WITH_FEE: Order["cancel_option"] = { option: "withFee", fee_millimes: 7500 };
-const canceledWithFee = () =>
+/** The stored fee is the amount the client accepted: since #195 the API charges exactly the amount it compared. */
+const canceledWithFee = (feeMillimes: number) =>
   order({
     status: "canceled",
-    cancel: { at: "2026-11-10T09:00:00Z", fee: "applies", fee_millimes: 8000 },
+    cancel: { at: "2026-11-10T09:00:00Z", fee: "applies", fee_millimes: feeMillimes },
     cancel_option: { option: "none", fee_millimes: null },
   });
 const refused = () => ({
@@ -260,7 +261,7 @@ test("GH-151: the dialog shows the API's fee, posts applies, then shows the stor
 }) => {
   const api = await fakeApi(page, {
     [`POST /v1/orders/${ID}/cancel`]: () => {
-      api.state.order = canceledWithFee();
+      api.state.order = canceledWithFee(7500);
       return { status: 200, body: { status: "canceled", fee: "applies" } };
     },
   });
@@ -270,9 +271,9 @@ test("GH-151: the dialog shows the API's fee, posts applies, then shows the stor
   await expect(dialog(page)).toContainText("Des frais d'annulation s'appliquent");
   await expect(dialog(page)).toContainText("7,500");
   await confirmCancel(page);
-  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s8,000\sTND/);
+  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s7,500\sTND/);
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
   ]);
 });
 
@@ -285,7 +286,7 @@ test("GH-151: a 422 feeRequired shows the new fee from one re-read, and waits fo
         api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
         return refused();
       }
-      api.state.order = canceledWithFee();
+      api.state.order = canceledWithFee(7500);
       return { status: 200, body: { status: "canceled", fee: "applies" } };
     },
   });
@@ -297,10 +298,10 @@ test("GH-151: a 422 feeRequired shows the new fee from one re-read, and waits fo
   await expect(dialog(page)).toContainText("7,500");
   expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
   await confirmCancel(page);
-  await expect(page.getByRole("main")).toContainText("8,000");
+  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s7,500\sTND/);
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
     { accepted_fee: "none" },
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
   ]);
 });
 
@@ -313,7 +314,7 @@ test("GH-151: after a 422, Garder then reopening shows the new fee and posts app
         api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
         return refused();
       }
-      api.state.order = canceledWithFee();
+      api.state.order = canceledWithFee(7500);
       return { status: 200, body: { status: "canceled", fee: "applies" } };
     },
   });
@@ -327,10 +328,88 @@ test("GH-151: after a 422, Garder then reopening shows the new fee and posts app
   await expect(dialog(page)).toContainText("7,500");
   await expect(dialog(page)).not.toContainText("gratuite");
   await confirmCancel(page);
-  await expect(page.getByRole("main")).toContainText("8,000");
+  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s7,500\sTND/);
   expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
     { accepted_fee: "none" },
-    { accepted_fee: "applies" },
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+  ]);
+});
+
+test("GH-152 RV-05: the fee setting changed since the read: the dialog shows the new amount and posts it after a click", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      const body = call.body as { accepted_fee: string; accepted_fee_millimes?: number };
+      if (body.accepted_fee_millimes !== 9000) {
+        // The setting went from 7500 to 9000 after the page read the order.
+        api.state.order = order({
+          status: "assigned",
+          cancel_option: { option: "withFee", fee_millimes: 9000 },
+        });
+        return {
+          status: 422,
+          body: err("RULE_REFUSED", [{ name: "accepted_fee_millimes", reason: "feeRequired" }]),
+        };
+      }
+      api.state.order = canceledWithFee(9000);
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("La situation de votre commande a changé");
+  await expect(dialog(page)).toContainText("9,000");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
+  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("Commande annulée");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+    { accepted_fee: "applies", accepted_fee_millimes: 9000 },
+  ]);
+});
+
+test("GH-152 RV-05 RV-37: after a refused amount, Garder then reopening shows the new amount, not the stale one, and posts it", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    [`POST /v1/orders/${ID}/cancel`]: (call) => {
+      const body = call.body as { accepted_fee: string; accepted_fee_millimes?: number };
+      if (body.accepted_fee_millimes !== 9000) {
+        // The setting went from 7500 to 9000 after the page read the order.
+        api.state.order = order({
+          status: "assigned",
+          cancel_option: { option: "withFee", fee_millimes: 9000 },
+        });
+        return {
+          status: 422,
+          body: err("RULE_REFUSED", [{ name: "accepted_fee_millimes", reason: "feeRequired" }]),
+        };
+      }
+      api.state.order = canceledWithFee(9000);
+      return { status: 200, body: { status: "canceled", fee: "applies" } };
+    },
+  });
+  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("7,500");
+  await confirmCancel(page);
+  await expect(dialog(page)).toContainText("9,000");
+  await dialog(page).getByRole("button", { name: "Garder la commande" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("9,000");
+  await expect(dialog(page)).not.toContainText("7,500");
+  await confirmCancel(page);
+  await expect(page.getByRole("main")).toContainText("Commande annulée");
+  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
+    { accepted_fee: "applies", accepted_fee_millimes: 9000 },
   ]);
 });
 
@@ -367,7 +446,7 @@ test("GH-151: the confirmation page shows the API's fee, then the stored amount"
 }) => {
   const api = await fakeApi(page, {
     [`POST /v1/orders/${ID}/cancel`]: () => {
-      api.state.order = canceledWithFee();
+      api.state.order = canceledWithFee(7500);
       return { status: 200, body: { status: "canceled", fee: "applies" } };
     },
   });
@@ -376,7 +455,7 @@ test("GH-151: the confirmation page shows the API's fee, then the stored amount"
   await openCancel(page);
   await expect(dialog(page)).toContainText("7,500");
   await confirmCancel(page);
-  await expect(page.getByRole("main")).toContainText("8,000");
+  await expect(page.getByRole("main")).toContainText(/Frais d'annulation\s:\s7,500\sTND/);
 });
 
 test("S5 N1 (GH-159): C03 says fragile, and a canceled order does not read 0 parcel", async ({
