@@ -12,7 +12,7 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // health port, then the database, and exits.
 const config = loadConfig();
 if (!config.databaseUrl) throw new Error("Missing environment: DATABASE_URL");
-const db = new Db(config.databaseUrl);
+const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.dbWorkerTimeouts);
 const health = serveHealth("worker", config.workerPort, config.host);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),

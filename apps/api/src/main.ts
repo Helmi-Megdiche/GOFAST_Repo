@@ -14,7 +14,7 @@ import { onShutdown } from "./shutdown.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
-const db = new Db(databaseUrl);
+const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
 const pricing = pricingOptions({

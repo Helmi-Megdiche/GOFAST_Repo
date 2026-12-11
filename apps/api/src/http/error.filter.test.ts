@@ -138,3 +138,77 @@ describe("GH-22 RV-22: a database error that reaches the client is a 500 with a 
     });
   }
 });
+
+describe("#139: busy database (55P03 lock not given in time, 40P01 deadlock left after its retry) and 57014", () => {
+  const run = (code: string, operationId = "createOrder") => {
+    const pg = Object.assign(new Error("canceling statement due to lock timeout +21620111001"), {
+      code,
+    });
+    const error = new Error("Failed query: update core.orders ... params: +21620111001", {
+      cause: pg,
+    });
+    const sent: { status?: number; body?: unknown } = {};
+    const reply = {
+      header: vi.fn(),
+      status(n: number) {
+        sent.status = n;
+        return this;
+      },
+      send(b: unknown) {
+        sent.body = b;
+        return this;
+      },
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: "POST",
+          url: "/v1/orders",
+          id: "trace-9",
+          headers: {},
+          operation: { operationId },
+        }),
+        getResponse: () => reply,
+      }),
+    };
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const err = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    new ErrorFilter().catch(error, host as never);
+    const logs = {
+      warn: warn.mock.calls.map((c) => String(c[0])),
+      error: err.mock.calls.map((c) => String(c[0])),
+    };
+    warn.mockRestore();
+    err.mockRestore();
+    return { sent, logs };
+  };
+
+  for (const code of ["55P03", "40P01"])
+    it(`${code}: 409 STATE_CONFLICT, field request, reason busy; one log line with the operation, no SQL or value`, () => {
+      const { sent, logs } = run(code);
+      expect(sent.status).toBe(409);
+      expect(sent.body).toMatchObject({
+        error: {
+          code: "STATE_CONFLICT",
+          fields: [{ name: "request", reason: "busy" }],
+          trace_id: "trace-9",
+        },
+      });
+      expect(logs.warn).toHaveLength(1);
+      expect(JSON.parse(logs.warn[0]!)).toEqual({
+        event: "db_busy",
+        code,
+        operation: "createOrder",
+        trace_id: "trace-9",
+      });
+      expect(logs.warn[0]).not.toMatch(/\+216|update|timeout/);
+    });
+
+  it("57014: a 500, logged with the operation and the code, no SQL or value", () => {
+    const { sent, logs } = run("57014", "listOrders");
+    expect(sent.status).toBe(500);
+    expect(logs.error[0]).toContain("op=listOrders");
+    expect(logs.error[0]).toContain("pg=57014");
+    expect(logs.error[0]).not.toMatch(/\+216|update core/);
+  });
+});

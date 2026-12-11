@@ -274,6 +274,138 @@ describe("R202: an expired key frees the idempotency scope of its order", () => 
   });
 });
 
+describe("#139: lock and statement limits per transaction, and the one deadlock retry", () => {
+  const timed = (lockTimeoutMs: number, statementTimeoutMs: number) => {
+    const d = new Db(
+      db.url("fastgo_app"),
+      4,
+      undefined,
+      undefined,
+      { lockTimeoutMs, statementTimeoutMs },
+      () => 10,
+    );
+    opened.push(d);
+    return d;
+  };
+  const other = async () => {
+    const c = new pg.Client({ connectionString: db.url("postgres") });
+    await c.connect();
+    return c;
+  };
+  const me = () => merchant(ids.userA, ids.companyA);
+  const code = (e: unknown) =>
+    (e as { cause?: { code?: string }; code?: string }).cause?.code ??
+    (e as { code?: string }).code;
+
+  beforeAll(async () => {
+    await db.superClient.query(
+      "create table public.t139 (id int primary key, n int not null default 0)",
+    );
+    await db.superClient.query("insert into public.t139 (id) values (1), (2)");
+    await db.superClient.query("grant select, update on public.t139 to fastgo_app");
+  });
+
+  it("a lock held longer than lock_timeout fails with 55P03 (the account row the writes take FOR SHARE)", async () => {
+    const holder = await other();
+    try {
+      await holder.query("begin");
+      await holder.query("select 1 from core.accounts where id = $1 for update", [ids.userA]);
+      const err = await timed(300, 0)
+        .withActor(me(), (tx) =>
+          tx.execute(sql`select status from core.accounts where id = ${ids.userA}::uuid for share`),
+        )
+        .catch((e: unknown) => e);
+      expect(code(err)).toBe("55P03");
+    } finally {
+      await holder.query("rollback");
+      await holder.end();
+    }
+  });
+
+  it("0 leaves the role's own value: a DBA's ALTER ROLE limit is kept, not overwritten with 0 (review #139)", async () => {
+    await db.superClient.query("alter role fastgo_app set lock_timeout = '777ms'");
+    try {
+      const inside = await timed(0, 0).withActor(
+        me(),
+        async (tx) => (await tx.execute(sql`select current_setting('lock_timeout') as l`)).rows[0],
+      );
+      expect(inside).toEqual({ l: "777ms" });
+    } finally {
+      await db.superClient.query("alter role fastgo_app reset lock_timeout");
+    }
+  });
+
+  it("a statement longer than statement_timeout fails with 57014; 0 means no limit set by the API", async () => {
+    const err = await timed(0, 200)
+      .withActor(me(), (tx) => tx.execute(sql`select pg_sleep(0.6)`))
+      .catch((e: unknown) => e);
+    expect(code(err)).toBe("57014");
+    await expect(
+      timed(0, 0).withActor(me(), (tx) => tx.execute(sql`select pg_sleep(0.3)`)),
+    ).resolves.toBeDefined();
+  });
+
+  it("the limits are set inside each transaction, from the Db settings", async () => {
+    const d = timed(1234, 5678);
+    const inside = await d.withActor(
+      me(),
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select current_setting('lock_timeout') as l, current_setting('statement_timeout') as s`,
+          )
+        ).rows[0],
+    );
+    expect(inside).toEqual({ l: "1234ms", s: "5678ms" });
+  });
+
+  // A real deadlock: the app locks row 1 then row 2, another session locks row 2 then row 1. The other session waits
+  // 10 s before it looks for a deadlock, so the app (1 s) is the one Postgres rolls back.
+  const deadlock = async (retry: "createOrder" | undefined) => {
+    const holder = await other();
+    let attempts = 0;
+    try {
+      await holder.query("set deadlock_timeout = '10s'");
+      await holder.query("begin");
+      await holder.query("update public.t139 set n = n + 1 where id = 2");
+      let locked1!: () => void;
+      const first = new Promise<void>((r) => (locked1 = r));
+      const app = timed(0, 0).withActor(
+        me(),
+        async (tx) => {
+          attempts += 1;
+          await tx.execute(sql`update public.t139 set n = n + 1 where id = 1`);
+          if (attempts === 1) locked1();
+          await tx.execute(sql`update public.t139 set n = n + 1 where id = 2`);
+          return attempts;
+        },
+        retry,
+      );
+      await first;
+      const holderDone = holder
+        .query("update public.t139 set n = n + 1 where id = 1")
+        .then(() => holder.query("commit"));
+      const result = await app.catch((e: unknown) => e);
+      await holderDone;
+      return { result, attempts };
+    } finally {
+      await holder.end();
+    }
+  };
+
+  it("a deadlock on a listed call re-runs the transaction once, on a fresh transaction, and succeeds", async () => {
+    const { result, attempts } = await deadlock("createOrder");
+    expect(attempts).toBe(2);
+    expect(result).toBe(2);
+  });
+
+  it("twin: the same deadlock without a retry name fails with 40P01 after one attempt", async () => {
+    const { result, attempts } = await deadlock(undefined);
+    expect(attempts).toBe(1);
+    expect(code(result)).toBe("40P01");
+  });
+});
+
 idempotencyContract(
   "database store",
   (clock, lockMs) =>

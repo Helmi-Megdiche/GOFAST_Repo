@@ -10,6 +10,20 @@ describe("loadConfig", () => {
       trustProxy: 0,
     });
   });
+  it("#139: the database limits default to 2 s lock, 10 s statement, 60 s for the worker (PROVISIONAL); 0 turns one off", () => {
+    expect(loadConfig({})).toMatchObject({
+      dbTimeouts: { lockTimeoutMs: 2000, statementTimeoutMs: 10000 },
+      dbWorkerTimeouts: { lockTimeoutMs: 2000, statementTimeoutMs: 60000 },
+    });
+    expect(
+      loadConfig({ DB_LOCK_TIMEOUT_MS: "0", DB_STATEMENT_TIMEOUT_MS: "1500" }).dbTimeouts,
+    ).toEqual({
+      lockTimeoutMs: 0,
+      statementTimeoutMs: 1500,
+    });
+    expect(() => loadConfig({ DB_LOCK_TIMEOUT_MS: "-1" })).toThrow();
+  });
+
   it("reads TRUST_PROXY as a number of proxy hops", () => {
     expect(loadConfig({ TRUST_PROXY: "1" }).trustProxy).toBe(1);
     expect(loadConfig({ TRUST_PROXY: "2" }).trustProxy).toBe(2);

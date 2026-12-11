@@ -20,7 +20,9 @@ NotFound:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/NotFoundBody" }
 StateConflict:
-  description: 409 STATE_CONFLICT. The state change is not allowed.
+  description: >-
+    409 STATE_CONFLICT. The state change is not allowed. With `fields: [{ name: request, reason: busy }]` the database was busy
+    (a lock not given in time, or a deadlock after one retry, #139): nothing was written, ask again.
   content:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/StateConflictBody" }
