@@ -1,0 +1,10 @@
+{
+  "extends": "@fastgo/config/tsconfig/library.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "e2e", "*.ts"],
+  "exclude": ["node_modules", "dist", "dist-e2e"]
+}

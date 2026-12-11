@@ -41,6 +41,8 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
       name_ar: "أريانة المدينة",
       name_en: "Ariana Ville",
       governorate: "Ariana",
+      governorate_ar: "أريانة",
+      governorate_en: "Ariana",
     },
   ],
   ...over,

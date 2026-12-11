@@ -1062,6 +1062,48 @@ describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
     expect((await call("GET", "/v1/orders")).statusCode).toBe(401);
   });
 
+  it("GH-140: the pickup window sent at creation comes back unchanged from the create, GET /v1/orders/{id} and the list", async () => {
+    ip = "10.20.3.3";
+    const a = await customer();
+    const body = orderBody(await newQuote(), a);
+    const created = await place(a, body);
+    expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+    const slot = body.sender.slot;
+    expect(created.json().pickup_slot).toEqual(slot);
+    const one = (await call("GET", `/v1/orders/${created.json().id}`, { cookie: a.cookie })).json();
+    expect(one.pickup_slot).toEqual(slot);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === created.json().id).pickup_slot).toEqual(
+      slot,
+    );
+  });
+
+  it("GH-140: a window sent with a +01:00 offset (Tunis time) comes back as the same two instants in UTC, from the create, the read and the list", async () => {
+    ip = "10.20.3.4";
+    const a = await customer();
+    const body = orderBody(await newQuote(), a);
+    const utc = body.sender.slot as { start_at: string; end_at: string };
+    // The same two instants, written the way a browser in Tunis may write them.
+    const tunis = (iso: string) =>
+      new Date(Date.parse(iso) + 3_600_000).toISOString().replace("Z", "+01:00");
+    body.sender.slot = { start_at: tunis(utc.start_at), end_at: tunis(utc.end_at) };
+    const created = await place(a, body);
+    expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+    const expected = {
+      start_at: new Date(utc.start_at).toISOString(),
+      end_at: new Date(utc.end_at).toISOString(),
+    };
+    const one = (await call("GET", `/v1/orders/${created.json().id}`, { cookie: a.cookie })).json();
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie }))
+      .json()
+      .items.find((o: { id: string }) => o.id === created.json().id);
+    for (const slot of [created.json().pickup_slot, one.pickup_slot, listed.pickup_slot]) {
+      expect(slot).toEqual(expected);
+      expect(slot.start_at, "UTC, written with Z").toMatch(/Z$/);
+      expect(slot.end_at, "UTC, written with Z").toMatch(/Z$/);
+    }
+  });
+
   it("a page of orders reads its parcels in one query, not one per order", async () => {
     ip = "10.20.3.2";
     const a = await customer();

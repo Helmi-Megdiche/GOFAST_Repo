@@ -25,6 +25,8 @@ while IFS= read -r f || [ -n "$f" ]; do
     apps/api/*) code=true; api=true ;; # MUT-api
     # The back-office has its own e2e job (gated on code) and shares nothing with the web app: its own files never run the web shards.
     apps/backoffice/*) code=true ;; # MUT-backoffice
+    # The driver app likewise has its own e2e job (gated on code, GH-49) and shares nothing with the web app.
+    apps/driver/*) code=true ;; # MUT-driver
     packages/*) code=true; api=true; web=true ;; # MUT-packages
     docs/*) ;; # MUT-docs
     infra/*) ;; # MUT-infra

@@ -1089,6 +1089,8 @@ export interface components {
             loss_reported: boolean;
             parcels: components["schemas"]["OrderParcel"][];
             payment_mode: components["schemas"]["PaymentMode"];
+            /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
+            pickup_slot: components["schemas"]["TimeWindow"];
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
@@ -1360,6 +1362,10 @@ export interface components {
             /** @description The active délégations, for the picker. Never a polygon. */
             zones: {
                 governorate: string;
+                /** @description The governorate name in Arabic (the names of packages/i18n, order.address.governorates). */
+                governorate_ar: string;
+                /** @description The governorate name in English (the names of packages/i18n, order.address.governorates). */
+                governorate_en: string;
                 id: components["schemas"]["ResourceId"];
                 /** @description The name in French, the one a zone check and a quote return. */
                 name: string;

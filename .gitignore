@@ -2,6 +2,8 @@ node_modules/
 .next/
 .turbo/
 dist/
+dist-e2e/
+dist-devapk/
 .env
 .env.local
 .env.*.local

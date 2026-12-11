@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Logger } from "@nestjs/common";
-import { ErrorFilter, describe as describeError } from "./error.filter.ts";
+import { ErrorFilter, describe as describeError, safeMessage } from "./error.filter.ts";
 
 describe("describe (what the logs may say about an unknown error)", () => {
   it("gives the class, the Postgres code and the constraint, found down the cause chain", () => {
@@ -36,6 +36,36 @@ describe("describe (what the logs may say about an unknown error)", () => {
     ).toBe("Error");
     expect(describeError("a string with +21620111001")).toBe("string");
     expect(describeError(null)).toBe("object");
+  });
+});
+
+describe("safeMessage (the message the 5xx line of the log may carry, S7)", () => {
+  it("keeps the words of an error of our own and removes a phone, an e-mail address and the rest of a long text", () => {
+    const text = `the provider failed for +216 20 111 001 and client.test@example.com ${"x".repeat(400)}`;
+    const out = safeMessage(new Error(text))!;
+    expect(out).toContain("the provider failed for [removed] and [removed]");
+    expect(out).not.toMatch(/216|example\.com/);
+    expect(out.length).toBeLessThanOrEqual(200);
+  });
+
+  it("is nothing for a database error: no SQL, no parameter, no value of a row", () => {
+    const pg = Object.assign(new Error('invalid input syntax for type uuid: "+21620111001"'), {
+      code: "22P02",
+    });
+    expect(safeMessage(pg)).toBeUndefined();
+    expect(
+      safeMessage(
+        new Error("Failed query: insert into core.accounts ... params: +21620111001", {
+          cause: pg,
+        }),
+      ),
+    ).toBeUndefined();
+    expect(safeMessage(new Error("Failed query: select 1"))).toBeUndefined();
+  });
+
+  it("is nothing for what is not an Error", () => {
+    expect(safeMessage("a string with +21620111001")).toBeUndefined();
+    expect(safeMessage(null)).toBeUndefined();
   });
 });
 

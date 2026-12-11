@@ -65,10 +65,11 @@ beforeAll(async () => {
       [account, address],
     )
   ).rows[0].id as string;
+  // GH-140: every seed order carries its pickup window (the API refuses to answer for a row without one).
   const order = (
     await q(
-      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id)
-     values ($1, $2, $2, 'standard', 'cashPickup', 'sender', 10000, $3, $4) returning id`,
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, pickup_slot_start, pickup_slot_end)
+     values ($1, $2, $2, 'standard', 'cashPickup', 'sender', 10000, $3, $4, '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
       [EXAMPLE_TRACKING, account, address, recipient],
     )
   ).rows[0].id as string;
@@ -90,8 +91,8 @@ beforeAll(async () => {
   // driver has arrived: the amount is the setting) and a canceled order that keeps the fee it was canceled with (`applies`, 5000).
   const assigned = (
     await q(
-      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
-     values ('FG-ASGN-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'assigned') returning id`,
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+     values ('FG-ASGN-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'assigned', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
       [account, address, recipient],
     )
   ).rows[0].id as string;
@@ -101,8 +102,8 @@ beforeAll(async () => {
   );
   const canceled = (
     await q(
-      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, canceled_at, cancel_fee, cancel_fee_millimes, canceled_by)
-     values ('FG-CNCL-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'canceled', now(), 'applies', 5000, $1) returning id`,
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, canceled_at, cancel_fee, cancel_fee_millimes, canceled_by, pickup_slot_start, pickup_slot_end)
+     values ('FG-CNCL-0001', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, 'canceled', now(), 'applies', 5000, $1, '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
       [account, address, recipient],
     )
   ).rows[0].id as string;
