@@ -9,7 +9,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Observable, defer, lastValueFrom } from "rxjs";
 import { PROVISIONAL } from "../provisional.ts";
-import { ApiError } from "./errors.ts";
+import { ApiError, BUSY_FIELDS } from "./errors.ts";
 
 export type Answer = { status: number; body: unknown };
 
@@ -172,7 +172,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return found.answer.body;
         }
         if (found.kind === "running") {
-          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT");
+          // #193: still running after the wait: the #139 "busy" answer, ask again with the same key.
+          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
           await sleep(wait);
           wait = Math.min(wait * 2, POLL_MAX_MS);
           continue;
