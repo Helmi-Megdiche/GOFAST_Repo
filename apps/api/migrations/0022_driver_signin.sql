@@ -10,7 +10,8 @@
 --   `fastgo_public_reader`, as `session_account`. Writes (remove, touch, enrol) are definers owned by the new NOLOGIN
 --   `fastgo_driver_writer`, which DA2/DA3 reuse.
 -- * Enrolment is not in the contract (G-30; #189: Logistics registers the phone in the back-office, then an SMS code, then the PIN, a
---   later PR). Until then `core.driver_enrol` is executable by the migrator login only, for the staging command `driver:enrol`.
+--   later PR). Until then `core.driver_create_account` and `core.driver_enrol` are executable by the migrator login only, for the staging
+--   command `driver:enrol`.
 
 do $$
 begin
@@ -105,7 +106,7 @@ $$;
 create function core.driver_sign_in_row(p_hash text)
   returns table (device_id uuid, driver_id uuid, pin_hash text, first_name text, valid_from text, on_duty boolean)
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select d.id, d.driver_id, d.pin_hash, a.first_name, a.sessions_valid_from::text, coalesce(u.on_duty, false)
+  select d.id, d.driver_id, d.pin_hash, a.first_name, extract(epoch from a.sessions_valid_from)::text, coalesce(u.on_duty, false)
     from core.driver_devices d
     join core.accounts a on a.id = d.driver_id
     left join core.driver_duty u on u.driver_id = d.driver_id
@@ -128,9 +129,13 @@ create function core.driver_me(p_driver uuid)
 $$;
 
 -- ---- writes, owned by fastgo_driver_writer -----------------------------------------------------------------------------------------
-grant usage on schema core to fastgo_driver_writer;
+grant usage on schema core, gestion to fastgo_driver_writer;
+grant insert on gestion.audit_events to fastgo_driver_writer;
+create policy driver_writer_insert on gestion.audit_events for insert to fastgo_driver_writer with check (true);
 grant select (id, role, status) on core.accounts to fastgo_driver_writer;
 create policy driver_writer_select on core.accounts for select to fastgo_driver_writer using (true);
+grant insert (kind, role, full_name, phone_e164) on core.accounts to fastgo_driver_writer;
+create policy driver_writer_insert on core.accounts for insert to fastgo_driver_writer with check (kind = 'staff' and role = 'driver');
 grant select (id, driver_id, removed_at, last_seen_at, enrolled_at) on core.driver_devices to fastgo_driver_writer;
 grant insert (driver_id, device_hash, pin_hash, label, enrolled_at) on core.driver_devices to fastgo_driver_writer;
 grant update (removed_at, last_seen_at) on core.driver_devices to fastgo_driver_writer;
@@ -160,6 +165,9 @@ begin
   end if;
   if v_removed is not null then return 'alreadyRemoved'; end if;
   update core.driver_devices set removed_at = greatest(p_at, enrolled_at) where id = p_id;
+  -- DR20: who removed which phone of which driver, staff or the driver (p.54 "révocation à distance").
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (v_actor, v_role, 'driver.device.removed', 'driver_device', p_id::text, jsonb_build_object('driver_id', v_owner));
   return 'removed';
 end $$;
 
@@ -186,6 +194,25 @@ begin
   end if;
   insert into core.driver_devices (driver_id, device_hash, pin_hash, label) values (p_driver, p_hash, p_pin_hash, p_label)
   returning id into v_id;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (null, null, 'driver.device.enrolled', 'driver_device', v_id::text, jsonb_build_object('driver_id', p_driver, 'via', 'operator'));
+  return v_id;
+end $$;
+
+-- Staging only, like driver_enrol: a driver account to enrol a phone for (the back-office creates drivers later, DR19). Name and phone
+-- are checked by the accounts table (R101 phone format, unique).
+create function core.driver_create_account(p_full_name text, p_phone text) returns uuid
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_id uuid;
+begin
+  if p_full_name is null or btrim(p_full_name) = '' then
+    raise exception 'a driver has a name' using errcode = 'check_violation';
+  end if;
+  insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', btrim(p_full_name), p_phone)
+  returning id into v_id;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (null, null, 'driver.account.created', 'account', v_id::text, jsonb_build_object('via', 'operator'));
   return v_id;
 end $$;
 
@@ -197,6 +224,7 @@ revoke execute on function core.driver_me(uuid) from public;
 revoke execute on function core.remove_driver_device(uuid, timestamptz) from public;
 revoke execute on function core.touch_driver_device(uuid, uuid, timestamptz) from public;
 revoke execute on function core.driver_enrol(uuid, text, text, text) from public;
+revoke execute on function core.driver_create_account(text, text) from public;
 grant execute on function core.driver_device_hint(text) to fastgo_app;
 grant execute on function core.driver_sign_in_row(text) to fastgo_app;
 grant execute on function core.driver_device_active(uuid, uuid) to fastgo_app;
@@ -215,8 +243,11 @@ alter function core.remove_driver_device(uuid, timestamptz) owner to fastgo_driv
 alter function core.touch_driver_device(uuid, uuid, timestamptz) owner to fastgo_driver_writer;
 alter function core.driver_enrol(uuid, text, text, text) owner to fastgo_driver_writer;
 alter function core.driver_devices_driver_check() owner to fastgo_driver_writer;
+alter function core.driver_create_account(text, text) owner to fastgo_driver_writer;
 revoke create on schema core from fastgo_driver_writer;
--- Granted by the new owner: a grant the migrator gave itself as owner would vanish with the ownership.
-set role fastgo_driver_writer;
+-- Granted by the new owner: a grant the migrator gave itself as owner would vanish with the ownership. The role switch is local to the
+-- migration's transaction (set_config(..., true)), never a bare SET.
+select set_config('role', 'fastgo_driver_writer', true);
 grant execute on function core.driver_enrol(uuid, text, text, text) to fastgo_migrator;
-reset role;
+grant execute on function core.driver_create_account(text, text) to fastgo_migrator;
+select set_config('role', 'none', true);

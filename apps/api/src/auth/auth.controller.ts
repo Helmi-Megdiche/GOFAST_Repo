@@ -80,7 +80,8 @@ export class AuthController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
-    const id = (req.cookies ?? {})[this.cookie.cookieName];
+    // GH-205: on this route a driver may sign out with `Authorization: Bearer` (the guard keeps the id it resolved); else the cookie.
+    const id = req.bearerSession ?? (req.cookies ?? {})[this.cookie.cookieName];
     if (id) await this.auth.signOut(id);
     void reply.clearCookie(this.cookie.cookieName, {
       ...sessionCookieOptions(false),
