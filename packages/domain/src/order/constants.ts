@@ -113,3 +113,11 @@ export const CLAIM_REPLY_DELAY_HOURS = 48;
 export const CLAIM_ATTACHMENT_MAX_BYTES = MAX_ATTACHMENT_BYTES;
 export const CLAIM_ATTACHMENT_MAX_FILES = 5;
 export const CLAIM_ATTACHMENT_TYPES = ATTACHMENT_TYPES;
+
+/**
+ * GH-187: the cash a driver may carry (R304), in millimes. Provisional: GOFAST answers, 6 Nov 2026
+ * (docs/spec/reponses-gofast.md line 10): B2B 1 000 DT, COD included; B2C 500 DT. Team decision #189: settable.
+ * Refusing an order whose cash is above the B2B ceiling is our addition (no driver could take it), not the cahier's.
+ */
+export const CASH_CEILING_B2B_MILLIMES = 1_000_000;
+export const CASH_CEILING_B2C_MILLIMES = 500_000;
