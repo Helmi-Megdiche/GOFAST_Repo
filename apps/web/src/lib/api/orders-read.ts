@@ -1,9 +1,4 @@
-import {
-  cancelFeeOf,
-  exceedsWeightTolerance,
-  isValidTrackingCode,
-  normalizeTrackingCode,
-} from "@fastgo/domain";
+import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import {
   type OrderDetail,
@@ -12,7 +7,12 @@ import {
 } from "../data/account-orders";
 import { CLOSED_ACCOUNT_NAME } from "../data/order-model";
 import type { CancelResult } from "../data/cancel";
-import type { CancelOffer, CancelRecord } from "../data/cancel-option";
+import {
+  acceptanceOf,
+  sameAcceptance,
+  type CancelOffer,
+  type CancelRecord,
+} from "../data/cancel-option";
 import type { OrdersPort } from "../data/ports";
 import { buildOrdersPage, type OrderRow } from "../data/orders-page";
 import type { TrackingResult } from "../data/tracking";
@@ -22,6 +22,9 @@ import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors
 type Client = ReturnType<typeof createApiClient>;
 type ApiOrder = components["schemas"]["Order"];
 type ApiTracking = components["schemas"]["PublicTracking"];
+
+/** A cancel refused for its fee names one of these (RV-05, #152): read the order, ask again. */
+const FEE_FIELDS = new Set(["accepted_fee", "accepted_fee_millimes"]);
 
 /** Rows asked per page: the client space filters and pages locally (shared with the mock). */
 const PAGE = 100;
@@ -217,14 +220,22 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       return { status: "found", order: detailOf(order, history) };
     },
 
-    async cancelOrder(_session, code, { acceptedFee }): Promise<CancelResult> {
+    async cancelOrder(_session, code, acceptance): Promise<CancelResult> {
       const id = await idOf(client, code);
       if (!id) return { status: "notFound" };
       cached = null; // the list changes with a cancel
       // Replay by state (x-replay: state): no Idempotency-Key, the server answers 200 again.
+      // RV-05 (#152): a fee that applies goes with the amount the dialog named, and only then.
+      const body =
+        acceptance.acceptedFee === "applies"
+          ? {
+              accepted_fee: "applies" as const,
+              accepted_fee_millimes: acceptance.acceptedFeeMillimes,
+            }
+          : { accepted_fee: acceptance.acceptedFee };
       const { data, error, response } = await client.POST("/v1/orders/{id}/cancel", {
         params: { path: { id } },
-        body: { accepted_fee: acceptedFee },
+        body,
       });
       if (response.ok && data) return { status: "canceled", fee: data.fee };
       if (response.status === 404) return { status: "notFound" };
@@ -235,16 +246,18 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       }
       if (
         response.status === 422 &&
-        fields.some((f) => f.name === "accepted_fee" && f.reason === "feeRequired")
+        fields.some((f) => FEE_FIELDS.has(f.name) && f.reason === "feeRequired")
       ) {
-        // The API wants the exact fee. Read the order once and say what to accept now (B2).
+        // The API wants the exact fee and amount (the 422 does not carry the new amount). Read the
+        // order once and say what to accept now (B2).
         const current = await readOrder(client, id);
         if (!current) return { status: "notFound" };
         const offer = offerOf(current.cancel_option);
         if (offer.option === "claimOnly") return { status: "claimOnly" };
         if (offer.option === "none") return { status: "notCancellable" };
-        // The server refused the fee it still asks for: a fault, not something to ask again.
-        if (cancelFeeOf(offer.option) === acceptedFee) throw new ServerError(traceIdOf(error));
+        // The server refused the fee and amount it still asks for: a fault, not something to ask again.
+        if (sameAcceptance(acceptanceOf(offer), acceptance))
+          throw new ServerError(traceIdOf(error));
         return { status: "feeRequired", offer };
       }
       return fail(response.status, error);

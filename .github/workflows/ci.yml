@@ -75,7 +75,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # GH-194: the output goes to a file too, so a one-off unit failure keeps its test name.
+      # `shell: bash` runs with pipefail, so a red `pnpm test` still fails the step through `tee`.
+      - name: Unit tests
+        id: unit
+        shell: bash
+        run: pnpm test 2>&1 | tee unit-tests.log
+      - name: Upload the unit test output
+        if: ${{ failure() && steps.unit.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-tests-log
+          path: unit-tests.log
+          retention-days: 14
       - run: pnpm build
       # GH-49: the production bundle of the driver app must not hold the dev-only enrolment screen.
       - run: pnpm --filter @fastgo/driver check:dist
@@ -552,6 +564,7 @@ jobs:
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
+          infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
@@ -562,6 +575,7 @@ jobs:
           bash .github/scripts/e2e-verdict.test.sh
           bash .github/scripts/install-chromium.test.sh
           bash infra/compose/check-helpers.test.sh
+          bash infra/compose/smoke/smoke-helpers.test.sh
 
       - name: actionlint (all workflows)
         run: >-

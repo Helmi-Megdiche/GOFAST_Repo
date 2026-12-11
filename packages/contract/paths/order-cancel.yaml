@@ -5,7 +5,8 @@ post:
     R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead.
     Replay by state: an order that is already canceled answers 200 again with no new event.
     Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not
-    the fee that applies now; 409 STATE_CONFLICT with the field `status` and the reason `claimOnly`
+    the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`,
+    sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly`
     (after the pickup) or `notCancellable` (a final state).
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, logistics, admin]
