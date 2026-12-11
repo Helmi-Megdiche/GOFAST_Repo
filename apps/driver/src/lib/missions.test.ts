@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { MISSION_NEXT, type MissionStatus } from "@fastgo/domain";
+import { FIXTURE_MISSIONS } from "./data/fixtures/missions";
+import type { Mission } from "./data";
+import { MISSION_PLACE, groupMissions, stepStop } from "./missions";
+
+const ALL = Object.keys(MISSION_NEXT) as MissionStatus[];
+const base = FIXTURE_MISSIONS[0] as Mission;
+const make = (id: string, status: MissionStatus, offeredAt: string): Mission => ({
+  ...base,
+  id,
+  status,
+  offeredAt,
+});
+
+describe("AL04 groups (RV-14)", () => {
+  it("every mission state has a place, and the table lists exactly the domain states", () => {
+    expect(Object.keys(MISSION_PLACE).sort()).toEqual([...ALL].sort());
+  });
+
+  it.each(ALL)("a lone %s mission lands where the table says", (status) => {
+    const { current, next } = groupMissions([make("m", status, "2026-12-09T08:00:00Z")]);
+    const shown = current !== null || next.length > 0;
+    expect(shown).toBe(MISSION_PLACE[status] === "list");
+  });
+
+  it("the three missions of Sami: the first offered is En cours, the two others follow in order", () => {
+    const { current, next } = groupMissions(
+      FIXTURE_MISSIONS.filter((m) => m.driverId === "drv-sami"),
+    );
+    expect(current?.id).toBe("mis-1");
+    expect(next.map((m) => m.id)).toEqual(["mis-2", "mis-3"]);
+  });
+
+  it("a mission where the driver already arrived goes first, whatever its offer time", () => {
+    const { current, next } = groupMissions([
+      make("early", "accepted", "2026-12-09T08:00:00Z"),
+      make("there", "arrived", "2026-12-09T09:00:00Z"),
+    ]);
+    expect(current?.id).toBe("there");
+    expect(next.map((m) => m.id)).toEqual(["early"]);
+  });
+
+  it("proposed, refused, expired and finished missions never reach the list", () => {
+    const { current, next } = groupMissions(
+      (["proposed", "refused", "expired", "finished"] as const).map((s) =>
+        make(s, s, "2026-12-09T08:00:00Z"),
+      ),
+    );
+    expect(current).toBeNull();
+    expect(next).toEqual([]);
+  });
+
+  it("does not change its input", () => {
+    const input = [
+      make("b", "accepted", "2026-12-09T09:00:00Z"),
+      make("a", "accepted", "2026-12-09T08:00:00Z"),
+    ];
+    groupMissions(input);
+    expect(input.map((m) => m.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("stepStop", () => {
+  it("a pickup mission is about its pickup stop and a delivery mission about its delivery stop", () => {
+    expect(stepStop({ ...base, kind: "pickup" })).toBe(base.pickup);
+    expect(stepStop({ ...base, kind: "delivery" })).toBe(base.delivery);
+  });
+});

@@ -28,6 +28,14 @@ describe("loadConfig", () => {
     expect(loadConfig({ TRUST_PROXY: "1" }).trustProxy).toBe(1);
     expect(loadConfig({ TRUST_PROXY: "2" }).trustProxy).toBe(2);
   });
+  it("GH-161 point 5: PRICING_LIMIT_PER_MINUTE keeps the old 120 when unset and is a positive whole number", () => {
+    expect(loadConfig({}).pricingLimitPerMinute).toBe(120);
+    expect(loadConfig({ PRICING_LIMIT_PER_MINUTE: "30" }).pricingLimitPerMinute).toBe(30);
+    for (const bad of ["0", "-1", "1.5", "many"])
+      expect(() => loadConfig({ PRICING_LIMIT_PER_MINUTE: bad })).toThrow(
+        /PRICING_LIMIT_PER_MINUTE/,
+      );
+  });
   it("refuses TRUST_PROXY=true (trusts every hop), a bad port and a bad NODE_ENV at start-up", () => {
     expect(() => loadConfig({ TRUST_PROXY: "true" })).toThrow(/TRUST_PROXY/);
     expect(() => loadConfig({ TRUST_PROXY: "-1" })).toThrow(/TRUST_PROXY/);

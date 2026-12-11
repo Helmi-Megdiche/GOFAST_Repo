@@ -1,0 +1,149 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useSession } from "@/components/require-session";
+import { createServerClock } from "@/lib/server-clock";
+import { dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
+
+import { POLL_MS } from "@/lib/poll";
+
+type MissionsState = {
+  /** null until the first read. */
+  duty: DutyState | null;
+  /** Every mission of the driver (the list groups them); empty while off duty. */
+  missions: Mission[];
+  /** Missions offered to the driver and not yet answered or expired, oldest first. Empty while off duty. */
+  offers: Mission[];
+  failed: boolean;
+  busy: boolean;
+  setOnDuty(onDuty: boolean): Promise<void>;
+  /** Reads the duty state and the missions again now. */
+  refresh(): Promise<void>;
+  /** The server's time now (epoch ms): the phone clock plus the offset of the last answer. The countdown and the expiry read this. */
+  serverNowMs(): number;
+  /** Keeps the server time of an answer (`serverNow`) for `serverNowMs`. */
+  noteServerTime(serverNowIso: string): void;
+};
+
+const MissionsContext = createContext<MissionsState | null>(null);
+
+export function useMissions(): MissionsState {
+  const state = useContext(MissionsContext);
+  if (state === null) throw new Error("useMissions outside MissionsProvider");
+  return state;
+}
+
+/**
+ * The duty state and the missions of the signed-in driver, read again every POLL_MS, on focus, when the tab shows again and
+ * when another tab writes the storage. One place for them, so every screen (and the alert) sees the same duty state (RV-33).
+ * It sits under RequireSession, which remounts it for another driver (RV-17).
+ */
+export function MissionsProvider({ children }: { children: ReactNode }) {
+  const { driverId } = useSession();
+  const [duty, setDuty] = useState<DutyState | null>(null);
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [offers, setOffers] = useState<Mission[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // A read that was asked earlier must not overwrite a newer one.
+  const latest = useRef(0);
+  const [clock] = useState(() => createServerClock());
+  const serverNowMs = useCallback(() => clock.nowMs(), [clock]);
+  const noteServerTime = useCallback((iso: string) => clock.observe(iso), [clock]);
+
+  const refresh = useCallback(async () => {
+    const mine = ++latest.current;
+    try {
+      const state = await dutyPort().get(driverId);
+      let list: Mission[] = [];
+      let offered: Mission[] = [];
+      if (state.onDuty) {
+        // Mock only: the real server expires an offer by itself. Not being able to say so must not hide the missions.
+        await missionPort()
+          .expireDue(clock.nowMs())
+          .catch(() => []);
+        const [all, open] = await Promise.all([
+          missionPort().list(driverId),
+          missionPort().offers(driverId),
+        ]);
+        // Both answers carry the server time; the later one is the closest to now.
+        clock.observe(all.serverNow);
+        clock.observe(open.serverNow);
+        list = all.missions;
+        offered = open.missions;
+      }
+      if (mine !== latest.current) return;
+      setDuty(state);
+      setMissions(list);
+      setOffers(offered);
+      setFailed(false);
+    } catch {
+      if (mine === latest.current) setFailed(true);
+    }
+  }, [driverId, clock]);
+
+  useEffect(() => {
+    const again = () => void refresh();
+    // First read: a microtask, so no state is set inside the effect body itself.
+    queueMicrotask(again);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    const timer = window.setInterval(again, POLL_MS);
+    window.addEventListener("focus", again);
+    window.addEventListener("storage", again);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", again);
+      window.removeEventListener("storage", again);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  const setOnDuty = useCallback(
+    async (onDuty: boolean) => {
+      setBusy(true);
+      setFailed(false);
+      try {
+        const state = await dutyPort().set(driverId, onDuty);
+        latest.current += 1;
+        setDuty(state);
+        // The read below fills in the missions and the offers; going off duty empties both at once.
+        if (!state.onDuty) {
+          setMissions([]);
+          setOffers([]);
+        }
+        await refresh();
+      } catch {
+        setFailed(true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [driverId, refresh],
+  );
+
+  const value = useMemo(
+    () => ({
+      duty,
+      missions,
+      offers,
+      failed,
+      busy,
+      setOnDuty,
+      refresh,
+      serverNowMs,
+      noteServerTime,
+    }),
+    [duty, missions, offers, failed, busy, setOnDuty, refresh, serverNowMs, noteServerTime],
+  );
+  return <MissionsContext value={value}>{children}</MissionsContext>;
+}

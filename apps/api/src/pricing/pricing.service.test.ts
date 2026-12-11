@@ -142,11 +142,12 @@ let store: FakeStore;
 let now = T0;
 let ids = 0;
 let limiter: FakeLimiter;
-const service = () =>
+const service = (limit?: { limit: number; windowMs: number }) =>
   new PricingService({
     store,
     keys: new Keys("k".repeat(40)),
     limiter: limiter as never,
+    limit,
     now: () => new Date(now),
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
   });
@@ -509,8 +510,24 @@ describe("the catalog and the zone check", () => {
       },
     ]);
     expect(c.zones).toEqual([
-      { id: ALPHA.id, name: "Alpha", name_ar: "ألفا", name_en: "Alpha", governorate: "Tunis" },
-      { id: BRAVO.id, name: "Bravo", name_ar: "برافو", name_en: "Bravo", governorate: "Ariana" },
+      {
+        id: ALPHA.id,
+        name: "Alpha",
+        name_ar: "ألفا",
+        name_en: "Alpha",
+        governorate: "Tunis",
+        governorate_ar: "تونس",
+        governorate_en: "Tunis",
+      },
+      {
+        id: BRAVO.id,
+        name: "Bravo",
+        name_ar: "برافو",
+        name_en: "Bravo",
+        governorate: "Ariana",
+        governorate_ar: "أريانة",
+        governorate_en: "Ariana",
+      },
     ]);
     expect(c.extras).toEqual([
       { code: "fragile", fee_millimes: null },
@@ -519,6 +536,21 @@ describe("the catalog and the zone check", () => {
       { code: "return", fee_millimes: 5000 },
     ]);
     expect(c.parcel_types.map((p) => p.code)).toEqual(["document", "small", "medium", "large"]);
+  });
+  it("names each of the four governorates in Arabic and English, as packages/i18n does (GH-161 point 4)", async () => {
+    store.zonesList = [
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a1", governorate: "Tunis" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a2", governorate: "Ariana" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a3", governorate: "Ben Arous" },
+      { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a4", governorate: "Manouba" },
+    ];
+    const c = await service().listServices();
+    expect(c.zones.map((z) => [z.governorate, z.governorate_ar, z.governorate_en])).toEqual([
+      ["Tunis", "تونس", "Tunis"],
+      ["Ariana", "أريانة", "Ariana"],
+      ["Ben Arous", "بن عروس", "Ben Arous"],
+      ["Manouba", "منوبة", "Manouba"],
+    ]);
   });
   it("a price that starts later is not offered yet", async () => {
     store.grid = GRID.map((r) =>
@@ -559,5 +591,44 @@ describe("per-IP limits (PROVISIONAL 120 per minute)", () => {
     await svc.createQuote(request(), ctx);
     for (let i = 0; i < 119; i++) await svc.createQuote(request(), ctx);
     expect((await refusal(svc.createQuote(request(), ctx))).code).toBe("TOO_MANY_ATTEMPTS");
+  });
+});
+
+describe("the limit is a setting, counted by account when signed in (GH-161 point 5)", () => {
+  const ACCOUNT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const ACCOUNT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const zone = { zone_id: ALPHA.id };
+
+  it("uses the limit it is given, and keeps 120 per minute when none is given", async () => {
+    const svc = service({ limit: 3, windowMs: 60_000 });
+    for (let i = 0; i < 3; i++) await svc.createZoneCheck(zone, ctx);
+    expect((await refusal(svc.createZoneCheck(zone, ctx))).code).toBe("TOO_MANY_ATTEMPTS");
+    const byDefault = service();
+    for (let i = 0; i < 120; i++)
+      await byDefault.createZoneCheck(zone, { ...ctx, ip: "203.0.113.50" });
+    await refusal(byDefault.createZoneCheck(zone, { ...ctx, ip: "203.0.113.50" }));
+  });
+
+  it("counts a signed-in caller by account: the same account from two addresses shares one counter", async () => {
+    const svc = service({ limit: 3, windowMs: 60_000 });
+    await svc.createZoneCheck(zone, { ...ctx, ip: "203.0.113.1", accountId: ACCOUNT_A });
+    await svc.createZoneCheck(zone, { ...ctx, ip: "203.0.113.2", accountId: ACCOUNT_A });
+    await svc.createZoneCheck(zone, { ...ctx, ip: "203.0.113.3", accountId: ACCOUNT_A });
+    const e = await refusal(
+      svc.createZoneCheck(zone, { ...ctx, ip: "203.0.113.4", accountId: ACCOUNT_A }),
+    );
+    expect(e.code).toBe("TOO_MANY_ATTEMPTS");
+  });
+
+  it("does not count a signed-in caller against the address: another account and an anonymous caller on the same address are not refused", async () => {
+    const svc = service({ limit: 2, windowMs: 60_000 });
+    for (let i = 0; i < 2; i++) await svc.createQuote(request(), { ...ctx, accountId: ACCOUNT_A });
+    await refusal(svc.createQuote(request(), { ...ctx, accountId: ACCOUNT_A }));
+    // same address, other account: its own counter
+    await svc.createQuote(request(), { ...ctx, accountId: ACCOUNT_B });
+    // same address, nobody signed in: the address counter was never touched by the account
+    await svc.createQuote(request(), ctx);
+    await svc.createQuote(request(), ctx);
+    await refusal(svc.createQuote(request(), ctx));
   });
 });

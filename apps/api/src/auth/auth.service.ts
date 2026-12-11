@@ -518,9 +518,14 @@ export class AuthService {
   }
 
   async updateMe(actor: Actor, change: components["schemas"]["MeChange"]): Promise<Me> {
+    // GH-161 N2: the name is trimmed and may not end up empty (the web form says "required" for the same case). 400, like the contract's
+    // other field errors on this route (updateMe declares no 422).
+    const name = change.name?.trim();
+    if (name === "")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "name", reason: "required" }]);
     return this.d.db.withActor(actor, async (tx) => {
       const set = [sql`updated_at = now()`];
-      if (change.name !== undefined) set.push(sql`full_name = ${change.name}`);
+      if (name !== undefined) set.push(sql`full_name = ${name}`);
       if (change.locale !== undefined) set.push(sql`locale = ${change.locale}`);
       if (change.notifications) {
         set.push(sql`notify_sms = ${change.notifications.sms}`);

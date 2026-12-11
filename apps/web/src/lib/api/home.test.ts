@@ -55,6 +55,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   address_unconfirmed: false,
   departure: { zone_id: "z1", zone_name: "Tunis" },
   arrival: { zone_id: "z2", zone_name: "Sfax" },
+  pickup_slot: { start_at: "2026-11-11T08:00:00Z", end_at: "2026-11-11T10:00:00Z" },
   status: "confirmed",
   service: "express",
   payment_mode: "cashPickup",

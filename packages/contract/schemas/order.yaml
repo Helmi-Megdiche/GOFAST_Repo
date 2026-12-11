@@ -192,6 +192,7 @@ Order:
       address_unconfirmed,
       departure,
       arrival,
+      pickup_slot,
     ]
   additionalProperties: false
   properties:
@@ -208,6 +209,12 @@ Order:
     arrival:
       description: The délégation of the delivery address, copied from the quote.
       $ref: "quote.yaml#/QuoteZone"
+    pickup_slot:
+      description: >-
+        The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one
+        (0011 `orders_pickup_slot`).
+      x-cahier: addition
+      $ref: "common.yaml#/TimeWindow"
     status: { $ref: "common.yaml#/OrderStatus" }
     service: { $ref: "common.yaml#/ServiceCode" }
     payment_mode: { $ref: "common.yaml#/PaymentMode" }

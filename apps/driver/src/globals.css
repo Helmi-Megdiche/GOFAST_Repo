@@ -1,0 +1,27 @@
+@import "tailwindcss";
+@import "@fastgo/ui/styles/theme.css";
+
+/* Tailwind scans the shared UI package for class names. */
+@source "../../../packages/ui/src";
+
+/*
+ * Room for the system bars (status bar, gesture bar, camera cutout) now that the Android app draws edge to edge (viewport-fit=cover).
+ * Each value is the larger of the browser's `env()` and the `--safe-area-inset-*` variable that Capacitor's SystemBars plugin writes on
+ * Android because `capacitor.config.ts` sets `insetsHandling: "css"` (without it nothing is written, and on a Redmi 15C, Android 16,
+ * `env()` read 0). In the browser and the iPhone PWA the variable is unset (0), so only `env()` counts. Use `pt-[calc(1rem+var(--inset-top))]`: the screen's own padding plus the inset.
+ */
+:root {
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+
+/*
+ * D0 has no web fonts (no Google fetch, no next/font): the tokens in packages/ui read these four variables,
+ * so each one is a system stack. A later PR can bundle the fonts and replace them here.
+ */
+:root {
+  --font-inter: system-ui;
+  --font-poppins: system-ui;
+  --font-arabic: system-ui;
+  --font-jetbrains-mono: ui-monospace;
+}

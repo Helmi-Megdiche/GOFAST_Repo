@@ -17,7 +17,12 @@ const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
 const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
-const pricing = pricingOptions({ db, redis, authSecret });
+const pricing = pricingOptions({
+  db,
+  redis,
+  authSecret,
+  limitPerMinute: config.pricingLimitPerMinute,
+});
 const orders = ordersOptions({ db, redis, authSecret });
 const me = meOptions({ db, redis });
 const merged = mergeOptions(auth, pricing, orders, me);
