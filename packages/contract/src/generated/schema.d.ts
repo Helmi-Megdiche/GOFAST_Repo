@@ -1030,6 +1030,8 @@ export interface components {
             loss_reported: boolean;
             parcels: components["schemas"]["OrderParcel"][];
             payment_mode: components["schemas"]["PaymentMode"];
+            /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
+            pickup_slot: components["schemas"]["TimeWindow"];
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
