@@ -89,7 +89,7 @@ grant select (id, driver_id, device_hash, pin_hash, removed_at) on core.driver_d
 create policy public_reader_select on core.driver_devices for select to fastgo_public_reader using (true);
 grant select (driver_id, on_duty) on core.driver_duty to fastgo_public_reader;
 create policy public_reader_select on core.driver_duty for select to fastgo_public_reader using (true);
-grant select (first_name) on core.accounts to fastgo_public_reader;
+-- (fastgo_public_reader reads every column of core.accounts since 0005: first_name included.)
 
 -- The device behind a phone, before any session: only a phone that is not removed, of an active driver. Unknown, removed, or not an
 -- active driver all answer no row (one 404, getDriverDevice and createDriverSession).

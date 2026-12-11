@@ -286,6 +286,13 @@ describe("definer functions", () => {
       "close_account",
       "confirm_order",
       "create_account",
+      "driver_create_account",
+      "driver_device_active",
+      "driver_device_hint",
+      "driver_devices_driver_check",
+      "driver_enrol",
+      "driver_me",
+      "driver_sign_in_row",
       "lock_order",
       "login_account",
       "mark_phone_verified",
@@ -293,6 +300,7 @@ describe("definer functions", () => {
       "recipient_link",
       "record_order_created",
       "rehash_password",
+      "remove_driver_device",
       "session_account",
       "set_password",
       "sms_tracking_payload",
@@ -301,6 +309,7 @@ describe("definer functions", () => {
       "staff_totp_reset",
       "staff_totp_secret",
       "staff_totp_use",
+      "touch_driver_device",
       "tracking",
     ]);
     for (const f of r.rows) {
@@ -324,6 +333,26 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_eraser",
           app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-205: the driver writes belong to fastgo_driver_writer (the app calls remove and touch; the staging command, as the migrator,
+      // creates and enrols; the trigger function is called by nobody); the pre-session reads to fastgo_public_reader. Checked in full
+      // in driver-db.int.test.ts.
+      const driverWriter = [
+        "remove_driver_device",
+        "touch_driver_device",
+        "driver_enrol",
+        "driver_create_account",
+        "driver_devices_driver_check",
+      ];
+      if (driverWriter.includes(f.proname)) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_driver_writer",
+          app: ["remove_driver_device", "touch_driver_device"].includes(f.proname),
           ro: false,
           worker: false,
         });
