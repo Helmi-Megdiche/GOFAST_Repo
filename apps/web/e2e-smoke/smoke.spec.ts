@@ -284,7 +284,7 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     await page.getByRole("button", { name: "Vérifier ma commande" }).click();
     await expect(page).toHaveURL(/\/commander\/verification$/);
     await expect(
-      main(page).getByRole("complementary", { name: fr.order.price.title }),
+      main(page).getByRole("complementary", { name: fr.order.price.detail }),
     ).toContainText(money(standard.total_millimes));
   });
 
