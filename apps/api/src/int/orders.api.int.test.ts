@@ -1278,8 +1278,17 @@ async function staffSession(role: "agent" | "customer_service" = "agent"): Promi
   const { SessionStore } = await import("../auth/sessions.ts");
   return new SessionStore(redis).create(id, true, validFrom);
 }
-const cancelCall = (who: { cookie: string }, id: string, accepted_fee: string) =>
-  call("POST", `/v1/orders/${id}/cancel`, { body: { accepted_fee }, cookie: who.cookie });
+/** RV-05 (GH-152): `applies` carries the amount shown, by default the PROVISIONAL 5000 of the test database. */
+const cancelCall = (
+  who: { cookie: string },
+  id: string,
+  accepted_fee: string,
+  amount: number | null = accepted_fee === "applies" ? 5000 : null,
+) =>
+  call("POST", `/v1/orders/${id}/cancel`, {
+    body: { accepted_fee, ...(amount === null ? {} : { accepted_fee_millimes: amount }) },
+    cookie: who.cookie,
+  });
 const statusOf = async (id: string) =>
   (await q("select status from core.orders where id = $1", [id])).rows[0].status as string;
 const eventCount = async (id: string) =>
@@ -1430,6 +1439,70 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     ).toEqual({ status: "finished", end_reason: "orderCanceled" });
   });
 
+  it("GH-152 RV-05: the fee setting changes after the client read it: 422 on accepted_fee_millimes, nothing written; the amount read again cancels", async () => {
+    ip = "10.20.8.9";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await q("update core.orders set status = 'assigned' where id = $1", [order.id]);
+    await q(
+      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      [order.id],
+    );
+    const shown = (await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).json()
+      .cancel_option;
+    expect(shown).toMatchObject({ option: "withFee", fee_millimes: 5000 });
+    const row = () =>
+      q(
+        "select o.status, o.cancel_fee, o.cancel_fee_millimes, o.canceled_at, (select count(*) from core.status_events e where e.order_id = o.id) as events, (select status from core.missions m where m.order_id = o.id) as mission from core.orders o where o.id = $1",
+        [order.id],
+      ).then((r) => r.rows[0]);
+    const before = await row();
+    try {
+      await q("update core.pricing_settings set cancel_fee_millimes = 7000");
+      for (const [accepted, amount] of [
+        ["applies", 5000], // the amount the client saw, no longer the one that applies
+        ["applies", null], // no amount
+        ["none", 0], // an amount without a fee (the fee check comes first: none is not the fee here)
+      ] as const) {
+        const res = await cancelCall(who, order.id, accepted, amount);
+        expect(res.statusCode).toBe(422);
+        expect(res.json().error.code).toBe("RULE_REFUSED");
+      }
+      expect((await cancelCall(who, order.id, "applies", 5000)).json().error.fields).toEqual([
+        { name: "accepted_fee_millimes", reason: "feeRequired" },
+      ]);
+      expect(await row()).toEqual(before);
+      const again = (await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).json();
+      expect(again.cancel_option.fee_millimes).toBe(7000);
+      expect((await cancelCall(who, order.id, "applies", 7000)).json()).toEqual({
+        status: "canceled",
+        fee: "applies",
+      });
+      expect((await row()).cancel_fee_millimes).toBe("7000");
+      // R202 replay by state: the stored fee, whatever amount comes with it, no new event
+      const events = (await row()).events;
+      expect((await cancelCall(who, order.id, "applies", 1)).json()).toEqual({
+        status: "canceled",
+        fee: "applies",
+      });
+      expect((await row()).events).toBe(events);
+    } finally {
+      await q("update core.pricing_settings set cancel_fee_millimes = 5000");
+    }
+  });
+
+  it("GH-152 RV-05: a free cancel with an amount is refused on accepted_fee_millimes and writes nothing", async () => {
+    ip = "10.20.8.10";
+    const who = await customer();
+    const order = await unpinnedOrder(who);
+    const res = await cancelCall(who, order.id, "none", 0);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.fields).toEqual([
+      { name: "accepted_fee_millimes", reason: "feeRequired" },
+    ]);
+    expect(await statusOf(order.id)).toBe("received");
+  });
+
   it("a failed pickup: the back office decides (no amount); the pickup on: claimOnly; a final state: notCancellable (409, field status)", async () => {
     ip = "10.20.8.4";
     const who = await customer();
@@ -1486,6 +1559,11 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
       "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
       [chosen.id],
     );
+    const noAmount = await cancelCall(agent, chosen.id, "applies", null); // Q10 staff send the amount too
+    expect(noAmount.statusCode).toBe(422);
+    expect(noAmount.json().error.fields).toEqual([
+      { name: "accepted_fee_millimes", reason: "feeRequired" },
+    ]);
     expect((await cancelCall(agent, chosen.id, "applies")).json()).toEqual({
       status: "canceled",
       fee: "applies",

@@ -159,8 +159,8 @@ OrderCancelOption:
   description: >-
     What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same
     option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is
-    the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only
-    while the setting does not change (see issue #132).
+    the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as
+    `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152).
   required: [option, fee_millimes]
   additionalProperties: false
   properties:
@@ -265,6 +265,14 @@ CancelRequest:
         free) or the fee that applies now; any other value gives `feeRequired`. The choice is recorded
         with the staff member's id.
       $ref: "common.yaml#/CancelFee"
+    accepted_fee_millimes:
+      description: >-
+        The fee amount the customer saw (`cancel_option.fee_millimes`), required with `accepted_fee`
+        `applies`, also for staff, and refused with `none`. If it is missing, sent with `none`, or not
+        the amount that applies now, the answer is RULE_REFUSED on this field, reason `feeRequired`,
+        with nothing written: read the order again and ask again. The server charges its own amount;
+        this number is only compared with it.
+      $ref: "common.yaml#/Money"
 CancelResult:
   type: object
   description: Replay by state (R212). Cancelling an order that is already canceled answers the same, with no new event.

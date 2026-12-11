@@ -379,12 +379,12 @@ export class OrdersService {
         const allowed = staff ? accepted === "none" || accepted === fee : accepted === fee;
         if (!allowed) throw refuse("accepted_fee", "feeRequired");
         const chosen: CancelFee = staff ? accepted : fee;
-        return {
-          kind: "cancel",
-          expectedStatus: f.status,
-          fee: chosen,
-          feeMillimes: chosen === "applies" ? f.settings.cancelFeeMillimes : null,
-        };
+        const feeMillimes = chosen === "applies" ? f.settings.cancelFeeMillimes : null;
+        // GH-152 RV-05: a fee is accepted with the amount shown, read under the same lock. A changed setting, a missing
+        // amount or an amount sent without a fee needs a new consent. The client's number is only compared, never charged.
+        const shown = body.accepted_fee_millimes ?? null;
+        if (shown !== feeMillimes) throw refuse("accepted_fee_millimes", "feeRequired");
+        return { kind: "cancel", expectedStatus: f.status, fee: chosen, feeMillimes };
       },
       this.now, // read by the repo after the lock, not here: a call that waits for the lock must not carry an earlier time (R406)
     );
