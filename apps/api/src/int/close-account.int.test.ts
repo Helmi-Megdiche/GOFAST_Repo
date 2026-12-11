@@ -110,7 +110,8 @@ const call = (
     remoteAddress: ip,
     payload: opts.body as object | undefined,
     headers: {
-      ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}),
+      origin: ORIGIN, // GH-192: always (the writes that open a session need it without a cookie)
+      ...(opts.cookie ? { cookie: `session=${opts.cookie}` } : {}),
       ...(opts.key ? { "idempotency-key": opts.key } : {}),
       ...opts.headers,
     },

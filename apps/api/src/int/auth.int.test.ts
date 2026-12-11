@@ -110,7 +110,8 @@ const call = (
     payload: opts.body as object | undefined,
     headers: {
       ...(opts.cookie ? { cookie: `session=${opts.cookie}` } : {}),
-      ...(opts.cookie && opts.origin !== false ? { origin: ORIGIN } : {}),
+      // GH-192: always, unless a test leaves it out (a browser on our site always sends it).
+      ...(opts.origin !== false ? { origin: ORIGIN } : {}),
       ...opts.headers,
     },
   }) as unknown as Promise<Res>;
@@ -250,6 +251,51 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     });
     expect(res.statusCode).toBe(403);
     expect((await call("GET", "/v1/me", { cookie: first, origin: false })).statusCode).toBe(200);
+  });
+
+  it("GH-192: sign-in and sign-up with no cookie need an allowed Origin and JSON: 403 before any check, nothing written, no attempt counted", async () => {
+    const accounts = async () =>
+      Number((await q("select count(*) as n from core.accounts")).rows[0].n);
+    const before = await accounts();
+    const signIn = { identifier: PHONE, password: PASSWORD };
+    const signUp = {
+      kind: "customer",
+      name: "Client Test",
+      phone: "+21620111999",
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    };
+    for (const [url, body] of [
+      ["/v1/sessions", signIn],
+      ["/v1/accounts", signUp],
+    ] as const) {
+      // no Origin, a foreign Origin, a form body: the same 403, no cookie sent
+      const none = await call("POST", url, { body, origin: false });
+      const foreign = await call("POST", url, {
+        body,
+        origin: false,
+        headers: { origin: "https://evil.example" },
+      });
+      const form = await app.inject({
+        method: "POST",
+        url,
+        remoteAddress: currentIp,
+        payload: new URLSearchParams(body as Record<string, string>).toString(),
+        headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+      });
+      for (const r of [none, foreign, form as unknown as Res])
+        expect([url, r.statusCode, r.json().error.code, r.headers["set-cookie"]]).toEqual([
+          url,
+          403,
+          "ACCESS_DENIED",
+          undefined,
+        ]);
+    }
+    expect(await accounts()).toBe(before);
+    // the refused calls counted no attempt: the right password still signs in at once (limit 5 per identifier)
+    const ok = await call("POST", "/v1/sessions", { body: signIn });
+    expect(ok.statusCode).toBe(201);
   });
 
   it("logout kills the session at once and clears the cookie", async () => {
@@ -397,7 +443,8 @@ const rawInject = (
     remoteAddress: ip,
     payload: opts.body as object | undefined,
     headers: {
-      ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}),
+      origin: ORIGIN,
+      ...(opts.cookie ? { cookie: `session=${opts.cookie}` } : {}),
       ...opts.headers,
     },
   }) as unknown as Promise<Res>;

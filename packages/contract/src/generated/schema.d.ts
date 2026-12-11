@@ -628,7 +628,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in to the back-office with a second factor
-         * @description T60, cahier p.54: the internal teams sign in with a second factor. Sets the session cookie (12 hours, not sliding) and answers with the signed-in person. A wrong password, an unknown account, a customer or a merchant, a driver (ticket #49), an account with no second factor enrolled, a closed account, a wrong code, a code outside the window and a code already used all give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer tells nothing more than a wrong password does. Attempts are limited per account and per IP (429 with `Retry-After`). After several wrong codes in a row (given with the right password), the account is locked until an administrator resets it with the operator command; a locked account gets the same 401 with the right code too.
+         * @description T60, cahier p.54: the internal teams sign in with a second factor. Sets the session cookie (12 hours, not sliding) and answers with the signed-in person. A wrong password, an unknown account, a customer or a merchant, a driver (ticket #49), an account with no second factor enrolled, a closed account, a wrong code, a code outside the window and a code already used all give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer tells nothing more than a wrong password does. Attempts are limited per account and per IP (429 with `Retry-After`). After several wrong codes in a row (given with the right password), the account is locked until an administrator resets it with the operator command; a locked account gets the same 401 with the right code too. GH-192: a call with no allowed Origin, or a body that is not JSON, answers 403 ACCESS_DENIED before any check, with or without a cookie (as the other routes that open a session).
          */
         post: operations["createStaffSession"];
         delete?: never;
@@ -2644,6 +2644,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

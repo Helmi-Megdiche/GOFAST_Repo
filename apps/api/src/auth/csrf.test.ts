@@ -1,12 +1,24 @@
 import type { ExecutionContext } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { describe, expect, it } from "vitest";
+import { OPERATION } from "../http/operation.ts";
 import { cookieNameFor, sessionCookieOptions } from "./sessions.ts";
-import { CsrfGuard } from "./csrf.ts";
+import { CsrfGuard, SESSION_OPENERS } from "./csrf.ts";
 
-const guard = new CsrfGuard({ cookieName: "session", allowedOrigins: ["https://gofast.example"] });
-const run = (req: Record<string, unknown>) =>
+const guard = new CsrfGuard(
+  { cookieName: "session", allowedOrigins: ["https://gofast.example"] },
+  new Reflector(),
+);
+/** A handler carrying the contract's operationId, as `@Operation` sets it. */
+const handlerOf = (operationId?: string) => {
+  const h = () => undefined;
+  if (operationId) Reflect.defineMetadata(OPERATION, operationId, h);
+  return h;
+};
+const run = (req: Record<string, unknown>, operationId?: string) =>
   guard.canActivate({
     switchToHttp: () => ({ getRequest: () => req }),
+    getHandler: () => handlerOf(operationId),
   } as unknown as ExecutionContext);
 const post = (over: Record<string, unknown> = {}, headers: Record<string, string> = {}) => ({
   method: "POST",
@@ -47,12 +59,53 @@ describe("CsrfGuard", () => {
     expect(run(r)).toBe(true);
   });
   it("an empty allow-list refuses every write that has a cookie", () => {
-    const g = new CsrfGuard({ cookieName: "session", allowedOrigins: [] });
+    const g = new CsrfGuard({ cookieName: "session", allowedOrigins: [] }, new Reflector());
     expect(() =>
       g.canActivate({
         switchToHttp: () => ({ getRequest: () => post() }),
+        getHandler: () => handlerOf(),
       } as unknown as ExecutionContext),
     ).toThrow(expect.objectContaining({ code: denied.code }));
+  });
+
+  describe("GH-192: a write that opens a session checks Origin and JSON even WITHOUT a cookie", () => {
+    const noCookie = (headers: Record<string, string | undefined>) => {
+      const r = post({ cookies: {} }, {});
+      const h = r.headers as Record<string, string | undefined>;
+      for (const [k, v] of Object.entries(headers)) {
+        if (v === undefined) delete h[k];
+        else h[k] = v;
+      }
+      return r;
+    };
+    it("the four routes are the session openers of the contract", () =>
+      expect([...SESSION_OPENERS].sort()).toEqual([
+        "createAccount",
+        "createGoogleSession",
+        "createSession",
+        "createStaffSession",
+      ]));
+    it.each([...SESSION_OPENERS])("%s: allowed Origin and JSON pass", (op) =>
+      expect(run(noCookie({}), op)).toBe(true),
+    );
+    it.each([...SESSION_OPENERS])(
+      "%s: no Origin, a foreign Origin, or a form body: 403 ACCESS_DENIED",
+      (op) => {
+        for (const headers of [
+          { origin: undefined },
+          { origin: "https://evil.example" },
+          { "content-type": "application/x-www-form-urlencoded" },
+          { "content-type": "text/plain" },
+        ])
+          expect(() => run(noCookie(headers), op), JSON.stringify(headers)).toThrow(
+            expect.objectContaining({ code: denied.code }),
+          );
+      },
+    );
+    it("another public write without a cookie is still let through (createPhoneCheck, createQuote)", () => {
+      for (const op of ["createPhoneCheck", "createQuote", undefined])
+        expect(run(noCookie({ origin: undefined }), op)).toBe(true);
+    });
   });
 });
 
