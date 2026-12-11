@@ -59,6 +59,14 @@ docker compose --env-file .env.local start worker   # it closes the row and empt
 
 A code lasts 5 minutes. Sign-in, sign-up and code sending are rate limited per address (`LIMITS` in `apps/api/src/auth/auth.service.ts`).
 
+### Smoke seed and code helper (#183)
+
+For the full-stack smoke job: start the stack **without the worker** (`--scale worker=0`), so the codes wait in the outbox.
+- `smoke/sms-code.sh +216XXXXXXXX [purpose] [env-file]` prints the latest waiting code for that phone (digits only, exit 1 if none). It refuses to run when the env file or the running `api` says `APP_ENV=production`.
+- `node smoke/seed.mjs [api base] [env-file]` creates the one fake account the smoke tests sign in with, through the real API (`+21621000090`, password `smoke-fake-password-1`, both fake and public). Run twice, it changes nothing the second time.
+- `smoke/smoke-helpers.test.sh` tests the helper with a stub docker (CI runs it).
+
+
 ## Caddy (the only public door)
 
 Caddy is the only service with public ports (80 and 443). Every other port is on 127.0.0.1. Routes, in `Caddyfile`:
