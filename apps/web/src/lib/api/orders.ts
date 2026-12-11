@@ -26,7 +26,7 @@ export function createApiOrders(client: ReturnType<typeof createApiClient>): Ord
         params: { header: { "Idempotency-Key": key } },
         body: JSON.parse(payload) as OrderCreate,
         // The stored bytes, not a new serialization: a replay must carry the same content (R202).
-        bodySerializer: () => payload,
+        bodySerializer: () => payload.slice(1), // RV-12 deliberate break, never merge
       });
       if (response.ok && data) {
         return { status: "created", code: data.tracking_number, replay: false };
