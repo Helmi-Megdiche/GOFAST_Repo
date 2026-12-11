@@ -81,6 +81,7 @@ pnpm --filter @fastgo/web test:e2e:smoke                                        
 (cd infra/compose && docker compose --env-file smoke/smoke.env down -v)                  # when done
 ```
 
+- **Kept database.** SMK-07 puts the seed account's name back, so a second run on a kept stack starts from the same state (only the rate limits below can stop it). The traces under `apps/web/test-results` hold the fake passwords, SMS codes and phones of the run: never point the suite at a real stack.
 - **`down -v` between runs.** The tests make an account, an order and a cancel in the stack's database, and the API limits sign-ups, sign-ins and codes per address and per phone (`LIMITS` in `apps/api/src/auth/auth.service.ts`: 5 sign-ups per hour, 5 sign-ins per phone per 15 minutes, 10 codes per 15 minutes). A run uses 1 sign-up, 1 sign-in on the seed phone and 1 failed sign-in. Several runs within a quarter of an hour on the same stack can hit a limit: erase and start again, or wait.
 - Start the stack **with `--scale worker=0`**. A running worker sends the SMS and empties the code, and the tests and the seed refuse to continue.
 - A first stack start builds the api and web images (a few minutes). The web is built with the API domains: after a change in `apps/web` build again (`--build`).

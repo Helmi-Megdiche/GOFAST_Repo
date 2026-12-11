@@ -37,7 +37,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
-| #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: covered by smoke, pending first green run (Helmi's PC, then the PR). Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
+| #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: green on Helmi's PC 11 Dec (9/9); pending the first green CI run. Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
 
 ## Waiting for a decision
 

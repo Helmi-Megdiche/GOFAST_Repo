@@ -17,7 +17,7 @@ concurrency:
 jobs:
   # What a change needs, decided by .github/scripts/changes.sh (rules and tests are there, #114):
   # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards,
-# `smoke` = the full-stack smoke job (GH-183).
+  # `smoke` = the full-stack smoke job (GH-183).
   # A push to main is always everything. Plain git and bash, no third-party action.
   changes:
     name: Changed files
@@ -552,7 +552,7 @@ jobs:
   # (apps/web/playwright.smoke.config.ts). It catches what two green CIs missed in #157: no order could be placed.
   # NOT a required check and NOT part of the "E2E" summary below: a red smoke does not block a merge until the team decides.
   # The worker is not started (`--scale worker=0`): the SMS codes then stay in core.outbox, where sms-code.sh reads them.
-  # Image layers: buildx's local cache, kept with actions/cache (see the step). Fake data only.
+  # No image layer cache for now: the first CI runs give the build time (Task 3b decides). Fake data only.
   e2e-smoke:
     name: E2E full stack (smoke)
     needs: [changes]
@@ -599,37 +599,11 @@ jobs:
           CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
-      # The layer cache of the two images. Plain docker, no third-party action: buildx (on the runner) writes its cache to a
-      # folder and actions/cache keeps the folder. The run id is in the key so that every run saves its newer cache (a key
-      # that already exists is never overwritten); the restore takes the latest one of the same lockfile and Dockerfiles.
-      - name: Cache of the image layers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /tmp/buildx-cache
-          key: buildx-smoke-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'infra/docker/*.Dockerfile') }}-${{ github.run_id }}
-          restore-keys: |
-            buildx-smoke-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'infra/docker/*.Dockerfile') }}-
-            buildx-smoke-${{ runner.os }}-
-
-      # `docker buildx bake` reads compose.yaml, builds the api and web images with the smoke env file's values (the web is built
-      # with the API domains and the site URL inlined) and loads them into docker. The cache is only a speed-up: if bake fails
-      # for any reason the images are built the plain way, and the job goes on (a broken build fails the next step).
+      # Plain build, no layer cache (review S3): the first CI runs give the build time, then 3b decides whether a cache pays.
+      # The web is built with the API domains and the site URL of the smoke env file inlined.
       - name: Build the images
         working-directory: infra/compose
-        run: |
-          set -eu
-          set -a; . smoke/smoke.env; set +a
-          docker buildx create --name smoke --driver docker-container --use
-          if docker buildx bake -f compose.yaml --load \
-              --set '*.cache-from=type=local,src=/tmp/buildx-cache' \
-              --set '*.cache-to=type=local,dest=/tmp/buildx-cache-new,mode=max' api web; then
-            rm -rf /tmp/buildx-cache
-            mv /tmp/buildx-cache-new /tmp/buildx-cache
-          else
-            echo "::warning::buildx bake failed: building without the layer cache"
-            docker buildx use default
-            docker compose --env-file smoke/smoke.env build api web
-          fi
+        run: docker compose --env-file smoke/smoke.env build api web
 
       # No worker: it would send the SMS and empty the code from core.outbox (smoke/sms-code.sh). --wait: every service healthy.
       - name: Start the stack
@@ -644,7 +618,7 @@ jobs:
         run: pnpm --filter @fastgo/web test:e2e:smoke
 
       - name: Upload the report, traces and screenshots
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-smoke-failures
@@ -654,14 +628,14 @@ jobs:
           retention-days: 14
 
       - name: Container logs
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         working-directory: infra/compose
         run: |
           docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
           docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
 
       - name: Upload the container logs
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-compose-logs
