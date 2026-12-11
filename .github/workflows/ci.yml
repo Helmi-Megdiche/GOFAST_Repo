@@ -75,7 +75,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # GH-194: the output goes to a file too, so a one-off unit failure keeps its test name.
+      # `shell: bash` runs with pipefail, so a red `pnpm test` still fails the step through `tee`.
+      - name: Unit tests
+        id: unit
+        shell: bash
+        run: pnpm test 2>&1 | tee unit-tests.log
+      - name: Upload the unit test output
+        if: ${{ failure() && steps.unit.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-tests-log
+          path: unit-tests.log
+          retention-days: 14
       - run: pnpm build
       # GH-49: the production bundle of the driver app must not hold the dev-only enrolment screen.
       - run: pnpm --filter @fastgo/driver check:dist
