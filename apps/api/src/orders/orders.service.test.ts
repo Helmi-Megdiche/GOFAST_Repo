@@ -333,7 +333,7 @@ describe("GH-22 RV-05 R202: createOrder spends the phone proof last, once", () =
     expect(t.inserted).toEqual([]);
   });
 
-  it("R202: a ScopeTaken from the insert answers the order of the other call when it is the same body; if there is none, 409", async () => {
+  it("R202: a ScopeTaken from the insert answers the order of the other call when it is the same body; if there is none, 409 request busy (#193)", async () => {
     const t = build({ account: { status: "active", phone: "+21620000001", phoneVerified: true } });
     (t.port.insert as ReturnType<typeof vi.fn>).mockRejectedValue(new ScopeTaken());
     (t.port.findByScope as ReturnType<typeof vi.fn>)
@@ -341,9 +341,11 @@ describe("GH-22 RV-05 R202: createOrder spends the phone proof last, once", () =
       .mockResolvedValueOnce(found(body(), "o9"));
     expect(await t.service.create(actor, body(), { scope: "s" })).toEqual({ id: "o9" });
     (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue(null);
-    expect((await reasonOf(t.service.create(actor, body(), { scope: "s" }))).code).toBe(
-      "STATE_CONFLICT",
-    );
+    // #193: the #139 "busy" answer (ask again with the same key), the one 409 any write may give.
+    expect(await reasonOf(t.service.create(actor, body(), { scope: "s" }))).toEqual({
+      code: "STATE_CONFLICT",
+      fields: [{ name: "request", reason: "busy" }],
+    });
   });
 
   it("R202: the plan carries the print of the body, which does not depend on the order of the keys", async () => {

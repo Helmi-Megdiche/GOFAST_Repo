@@ -15,7 +15,7 @@ import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
-import { ApiError, type FieldError } from "../http/errors.ts";
+import { ApiError, BUSY_FIELDS, type FieldError } from "../http/errors.ts";
 import { canonical } from "../http/idempotency.ts";
 import type { Actor } from "../http/session.ts";
 import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.service.ts";
@@ -319,7 +319,8 @@ export class OrdersService {
       if (!(error instanceof ScopeTaken) || !ctx.scope) throw error;
       // The same key created the order in another transaction: answer that order (R202).
       const done = await port.findByScope(actor, ctx.scope);
-      if (!done) throw new ApiError("STATE_CONFLICT");
+      // #193: the other call's order is not visible yet: the #139 "busy" answer, ask again with the same key.
+      if (!done) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
       if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
       return done.order;
     }

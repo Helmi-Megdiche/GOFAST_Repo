@@ -6,7 +6,8 @@ IdempotencyKey:
     A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same
     key and same content returns the first answer and does nothing again (R202). Same key and other
     content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it
-    and gets the same answer.
+    and gets the same answer; if the first is still running after 30 s, 409 STATE_CONFLICT with the
+    field `request` and the reason `busy` (#193): ask again with the same key.
   schema:
     type: string
     format: uuid
