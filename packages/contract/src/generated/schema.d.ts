@@ -1010,35 +1010,8 @@ export interface components {
             offers: boolean;
             sms: boolean;
         };
-        Order: {
-            /** @description True when an address of the quote had no pin (R201). The order stays `received` until an agent checks it, and is never confirmed automatically. */
-            address_unconfirmed: boolean;
-            /** @description The délégation of the delivery address, copied from the quote. */
-            arrival: components["schemas"]["QuoteZone"];
-            cancel: components["schemas"]["OrderCancelRecord"] | null;
-            cancel_option: components["schemas"]["OrderCancelOption"];
-            created_at: components["schemas"]["UtcTimestamp"];
-            /** @description The délégation of the pickup address, copied from the quote. */
-            departure: components["schemas"]["QuoteZone"];
-            eta_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The sender declared the parcels fragile. */
-            fragile: boolean;
-            freight_payer: components["schemas"]["FreightPayer"];
-            id: components["schemas"]["ResourceId"];
-            lines: components["schemas"]["PriceLine"][];
-            /** @description True whenever a counted parcel is lost. */
-            loss_reported: boolean;
-            parcels: components["schemas"]["OrderParcel"][];
-            payment_mode: components["schemas"]["PaymentMode"];
-            /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
-            pickup_slot: components["schemas"]["TimeWindow"];
-            recipient: components["schemas"]["OrderParty"];
-            sender: components["schemas"]["OrderParty"];
-            service: components["schemas"]["ServiceCode"];
-            status: components["schemas"]["OrderStatus"];
-            total_millimes: components["schemas"]["Money"];
-            tracking_number: components["schemas"]["TrackingNumber"];
-        };
+        /** @description An order as the list, the create and the confirm return it. */
+        Order: components["schemas"]["OrderFields"];
         /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
@@ -1086,6 +1059,44 @@ export interface components {
             };
             /** @constant */
             terms_accepted: true;
+        };
+        /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
+        OrderDetail: components["schemas"]["OrderFields"] & {
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            events: {
+                at: components["schemas"]["UtcTimestamp"];
+                status: components["schemas"]["OrderStatus"];
+            }[];
+        };
+        /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
+        OrderFields: {
+            /** @description True when an address of the quote had no pin (R201). The order stays `received` until an agent checks it, and is never confirmed automatically. */
+            address_unconfirmed: boolean;
+            /** @description The délégation of the delivery address, copied from the quote. */
+            arrival: components["schemas"]["QuoteZone"];
+            cancel: components["schemas"]["OrderCancelRecord"] | null;
+            cancel_option: components["schemas"]["OrderCancelOption"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The délégation of the pickup address, copied from the quote. */
+            departure: components["schemas"]["QuoteZone"];
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The sender declared the parcels fragile. */
+            fragile: boolean;
+            freight_payer: components["schemas"]["FreightPayer"];
+            id: components["schemas"]["ResourceId"];
+            lines: components["schemas"]["PriceLine"][];
+            /** @description True whenever a counted parcel is lost. */
+            loss_reported: boolean;
+            parcels: components["schemas"]["OrderParcel"][];
+            payment_mode: components["schemas"]["PaymentMode"];
+            /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
+            pickup_slot: components["schemas"]["TimeWindow"];
+            recipient: components["schemas"]["OrderParty"];
+            sender: components["schemas"]["OrderParty"];
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            total_millimes: components["schemas"]["Money"];
+            tracking_number: components["schemas"]["TrackingNumber"];
         };
         OrderList: {
             items: components["schemas"]["Order"][];
@@ -2308,13 +2319,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The order. */
+            /** @description The order, with its own history. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"];
+                    "application/json": components["schemas"]["OrderDetail"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
