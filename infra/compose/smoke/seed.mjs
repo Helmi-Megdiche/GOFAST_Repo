@@ -71,7 +71,8 @@ function request(apiBase, method, path, body) {
 }
 
 function smsCode(phone, purpose) {
-  return execFileSync(join(here, "sms-code.sh"), [phone, purpose, envFile], { encoding: "utf8" }).trim();
+  // Through bash, not the script itself: Windows cannot run a .sh file directly (spawn EFTYPE); Git Bash's bash can.
+  return execFileSync("bash", [join(here, "sms-code.sh"), phone, purpose, envFile], { encoding: "utf8" }).trim();
 }
 
 /** The services running in this compose project; throws when docker cannot answer (then nothing is seeded). */
