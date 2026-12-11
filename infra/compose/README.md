@@ -64,7 +64,30 @@ A code lasts 5 minutes. Sign-in, sign-up and code sending are rate limited per a
 For the full-stack smoke job: start the stack **without the worker** (`--scale worker=0`), so the codes wait in the outbox.
 - `smoke/sms-code.sh +216XXXXXXXX [purpose] [env-file]` prints the latest waiting code for that phone (digits only, exit 1 if none). It refuses to run when the env file or the running `api` says `APP_ENV=production`.
 - `node smoke/seed.mjs [api base] [env-file]` creates the one fake account the smoke tests sign in with, through the real API (`+21621000090`, password `smoke-fake-password-1`, both fake and public). Run twice, it changes nothing the second time.
-- `smoke/smoke-helpers.test.sh` tests the helper with a stub docker (CI runs it).
+- `smoke/smoke.env` is `.env.example` plus the three values that put the web on the real API behind Caddy (`API_DOMAINS`, `SITE_URL`, `ALLOWED_ORIGINS`, all `https://localhost:18443`). One file, because the seed and the helper take one env file.
+- `smoke/smoke-helpers.test.sh` tests the helper with a stub docker, `seed.mjs` with a stub api (`seed.test.mjs`) and that `smoke.env` agrees with `.env.example` (CI runs it).
+
+### Smoke tests (full stack, #183)
+
+About 8 Playwright tests drive the website against the real API through Caddy (`apps/web/e2e-smoke/`, `apps/web/playwright.smoke.config.ts`). CI runs them in the job `e2e-smoke` (not a required check). To run them on your PC you need Docker Desktop, Node 24 and pnpm (`pnpm install`, then once `pnpm --filter @fastgo/web exec playwright install chromium`). On Windows run the commands below in **Git Bash**: the helpers are `.sh` scripts and the tests start them with `bash`.
+
+```
+cd infra/compose
+docker compose --env-file smoke/smoke.env down -v                                    # a clean start (see below)
+docker compose --env-file smoke/smoke.env up -d --build --wait --scale worker=0     # no worker: the codes stay in the outbox
+node smoke/seed.mjs https://localhost:18443 smoke/smoke.env                          # the fake account; run twice, it changes nothing
+cd ../..
+pnpm --filter @fastgo/web test:e2e:smoke                                             # about 3 minutes once the stack is up
+(cd infra/compose && docker compose --env-file smoke/smoke.env down -v)                  # when done
+```
+
+- **Kept database.** SMK-07 puts the seed account's name back, so a second run on a kept stack starts from the same state (only the rate limits below can stop it). The traces under `apps/web/test-results` hold the fake passwords, SMS codes and phones of the run: never point the suite at a real stack.
+- **`down -v` between runs.** The tests make an account, an order and a cancel in the stack's database, and the API limits sign-ups, sign-ins and codes per address and per phone (`LIMITS` in `apps/api/src/auth/auth.service.ts`: 5 sign-ups per hour, 5 sign-ins per phone per 15 minutes, 10 codes per 15 minutes). A run uses 1 sign-up, 1 sign-in on the seed phone and 1 failed sign-in. Several runs within a quarter of an hour on the same stack can hit a limit: erase and start again, or wait.
+- Start the stack **with `--scale worker=0`**. A running worker sends the SMS and empties the code, and the tests and the seed refuse to continue.
+- A first stack start builds the api and web images (a few minutes). The web is built with the API domains: after a change in `apps/web` build again (`--build`).
+- The Chromium of Playwright does not trust Caddy's own certificate; the config ignores it (`ignoreHTTPSErrors`). Another address: `SMOKE_BASE_URL=https://... pnpm --filter @fastgo/web test:e2e:smoke`; another env file: `SMOKE_ENV_FILE`.
+- A failed run leaves `apps/web/playwright-report-smoke` (open it with `pnpm --filter @fastgo/web exec playwright show-report playwright-report-smoke`) and traces in `apps/web/test-results/artifacts-smoke`. Container logs: `docker compose --env-file smoke/smoke.env logs api web caddy`.
+- Order of the tests: a `setup` test (stack up), then SMK-01 to SMK-08 in one file, top to bottom, one worker. SMK-03 to SMK-06 (quote, order, tracking, cancel) are one serial group: a failure skips the rest of it.
 
 
 ## Caddy (the only public door)

@@ -7,3 +7,5 @@
 009d1ea1d37d59c441c536c27d064bb6b95302de:infra/compose/.env.staging.example:generic-api-key:15
 159392e7a5ff65b4e7a31e1416dd00e90937eb27:apps/api/.env.example:generic-api-key:19
 713f75570d68c03be5e33b34ee942cbd91a05885:apps/api/src/env-examples.test.ts:generic-api-key:8
+# GH-183: a comment in changes.test.sh ("...built from, infra/compose") read as a generic key; plain words, no secret.
+f3e33bcb842c2e68cb4238d79a500e54fbb894df:.github/scripts/changes.test.sh:generic-api-key:97

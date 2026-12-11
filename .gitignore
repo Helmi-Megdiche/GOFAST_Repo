@@ -18,3 +18,5 @@ __pycache__/
 blob-report/
 .next-api/
 playwright-report-api/
+playwright-report-smoke/
+apps/web/e2e-smoke/.auth/

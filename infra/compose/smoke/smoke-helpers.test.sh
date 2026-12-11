@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
 # Tests sms-code.sh (GH-183) with a stub docker: the shapes it lets into SQL, the production refusals, the output.
+# Also: seed.mjs (seed.test.mjs, a stub api) and smoke.env agreeing with .env.example.
 # Twin: the same script without its phone check must fail the injection test, or that test proves nothing.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
@@ -42,4 +43,18 @@ check sms-code.sh sms-code.sh
 sed '/phone must be +216/d' sms-code.sh > "$tmp/twin.sh"
 out=$(check twin "$tmp/twin.sh")
 printf '%s\n' "$out" | grep -q 'FAIL  twin: injected phone' && ok "twin: without the phone check the injection test fails" || bad "twin: the injection test passed without the check"
+# smoke.env is .env.example plus the smoke values: every other key must have the same value in both, and the three
+# smoke values must be there. A key added to .env.example and forgotten here would start the stack without it.
+vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
+drift=$(diff <(vals ../.env.example | grep -v '^SITE_URL=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=') || true)
+[ -z "$drift" ] && ok "smoke.env agrees with .env.example" || { bad "smoke.env drifted from .env.example:"; printf '%s\n' "$drift"; }
+vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env | grep -qx 'ALLOWED_ORIGINS=https://localhost:18443' \
+  && vals smoke.env | grep -qx 'API_DOMAINS=auth,orders,pricing,account' && ok "smoke.env: site, origin and api domains" || bad "smoke.env: site, origin or api domains missing"
+! grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' smoke.env && ok "smoke.env: not production" || bad "smoke.env says APP_ENV=production"
+
+if command -v node > /dev/null 2>&1; then
+  node --test seed.test.mjs > "$tmp/seed.log" 2>&1 && ok "seed.mjs tests (stub api)" || { bad "seed.mjs tests"; tail -n 40 "$tmp/seed.log"; }
+else
+  printf 'SKIP  seed.mjs tests: node not found\n'
+fi
 exit $fail
