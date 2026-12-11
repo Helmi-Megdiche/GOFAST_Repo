@@ -8,6 +8,7 @@
     "next-env.d.ts",
     "src",
     "e2e",
+    "e2e-smoke",
     "*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"

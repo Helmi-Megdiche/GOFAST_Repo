@@ -1,0 +1,489 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Response,
+} from "@playwright/test";
+import fr from "@fastgo/i18n/messages/fr.json";
+import { formatMillimes } from "@fastgo/i18n/format";
+import { openForm } from "../e2e/helpers";
+import {
+  SEED_STATE,
+  SIGNUP_ACCOUNT_FILE,
+  SIGNUP_NAME,
+  SIGNUP_PASSWORD,
+  SIGNUP_STATE,
+  seedAccount,
+  signUpPhone,
+  smsCode,
+  typed,
+} from "./stack";
+
+/**
+ * GH-183: the website against the real API through Caddy. Nothing is faked: no page.route, no fake API, no mock.
+ * Every test reads what the API really answered (waitForResponse) and checks the screen shows it. Amounts are read
+ * from the API and formatted with the shared helper (formatMillimes of @fastgo/i18n): none is written here (RV-28).
+ * Fake data only: phones +216210000xx, the SMS codes wait in core.outbox because the worker is not running.
+ *
+ * ORDER (one worker, no retries, see playwright.smoke.config.ts): the `setup` project first, then this file top to
+ * bottom. SMK-01 saves the account it makes; SMK-02 signs the seed account in and saves that session; SMK-03 to
+ * SMK-06 are one serial group on ONE page (the draft, then the order, then its number go from one test to the next,
+ * and a failure skips the rest of the group); SMK-07 and SMK-08 start from the saved sessions. A test whose
+ * session was not saved skips itself and says which test did not save it.
+ *
+ * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
+ * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 failed sign-in on the
+ * closed account's phone, 1 code; the seed adds 1 sign-up attempt and 1 code.
+ */
+
+type Me = { name: string; phone: string; phone_verified: boolean };
+type Quote = { id: string; service: string; total_millimes: number };
+type Order = {
+  id: string;
+  tracking_number: string;
+  status: string;
+  total_millimes: number;
+  cancel: { fee: string; fee_millimes: number | null } | null;
+  cancel_option: { option: string; fee_millimes: number | null };
+};
+type Tracking = {
+  status: keyof typeof fr.orders.status;
+  from_city: string | null;
+  to_city: string | null;
+  history: { status: keyof typeof fr.orders.status }[];
+};
+
+/** The two délégations of the order (names in the API's catalog). */
+const FROM_ZONE = "Bab Bhar";
+const TO_ZONE = "La Marsa";
+
+const answered =
+  (method: string, pathname: string) =>
+  (response: Response): boolean =>
+    response.request().method() === method && new URL(response.url()).pathname === pathname;
+
+const quoteFor = (service: string) => (response: Response) => {
+  if (!answered("POST", "/v1/quotes")(response)) return false;
+  try {
+    return (response.request().postDataJSON() as { service?: string } | null)?.service === service;
+  } catch {
+    return false;
+  }
+};
+
+const money = (millimes: number) => formatMillimes(millimes, "fr");
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+const main = (page: Page) => page.locator("main");
+
+/** What the signed-in API says about the person (the cookie of the page's context decides). */
+async function me(page: Page): Promise<Me> {
+  const response = await page.request.get("/v1/me");
+  expect(response.status(), "GET /v1/me").toBe(200);
+  return (await response.json()) as Me;
+}
+
+async function orderByNumber(page: Page, number: string): Promise<Order> {
+  const response = await page.request.get(`/v1/orders?tracking=${number}`);
+  expect(response.status(), "GET /v1/orders?tracking=").toBe(200);
+  const list = (await response.json()) as { items: Order[] };
+  expect(list.items, "the order is in the account's list").toHaveLength(1);
+  return list.items[0]!;
+}
+
+/** The first name the C01 greeting says: "Bonjour {name}" with the API's name, never a default. */
+const greeting = (name: string) =>
+  new RegExp(`${squash(fr.account.home.greeting).replace("{name}", name.split(" ")[0]!)}`);
+
+/** A page signed in with a saved session. The `use` options of the config are repeated: this context is made by hand. */
+async function savedSession(browser: Browser, baseURL: string | undefined, state: string) {
+  const context = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+    locale: "fr-FR",
+    storageState: state,
+  });
+  return { context, page: await context.newPage() };
+}
+
+/** React must be attached to a control before it is used (RV-10): the first thing React adds is a props key. */
+async function reactAttached(control: Locator) {
+  await expect
+    .poll(() =>
+      control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+}
+
+// ── SMK-01 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+test("SMK-01 R101 R102: sign-up with a new phone, the code from the outbox, the account exists on the API", async ({
+  page,
+}) => {
+  const phone = signUpPhone();
+  await openForm(page, "/fr/inscription");
+  await page.getByLabel(fr.auth.signUp.name).fill(SIGNUP_NAME);
+  await page.getByLabel(fr.auth.signUp.phone).fill(typed(phone));
+  await page.getByLabel(fr.auth.signUp.password).fill(SIGNUP_PASSWORD);
+  await page.getByRole("checkbox", { name: /CGV/ }).check();
+
+  const sent = page.waitForResponse(answered("POST", "/v1/phone-checks"));
+  await page.getByRole("button", { name: fr.auth.signUp.submit, exact: true }).click();
+  expect((await sent).status(), "the API accepts the code request").toBe(202);
+  await expect(page).toHaveURL(/\/fr\/code$/);
+
+  const code = await smsCode(phone, "signUp");
+  expect(code).toMatch(/^\d+$/);
+  const box = page.getByLabel(/Code à \d+ chiffres/);
+  await reactAttached(box);
+  await box.fill(code);
+  const verified = page.waitForResponse(answered("POST", "/v1/phone-checks/verify"));
+  const created = page.waitForResponse(answered("POST", "/v1/accounts"));
+  await page.getByRole("button", { name: fr.auth.code.verify, exact: true }).click();
+  expect((await verified).status(), "the API accepts the code").toBe(200);
+  expect((await created).status(), "the API creates the account").toBe(201);
+
+  await expect(page).toHaveURL(/\/fr\/compte$/);
+  const person = await me(page);
+  expect(person).toMatchObject({ name: SIGNUP_NAME, phone, phone_verified: true });
+  await expect(page.getByRole("heading", { level: 1, name: fr.account.home.title })).toBeVisible();
+  await expect(main(page).getByText(greeting(person.name))).toBeVisible();
+  // No phone, name or password in the address bar.
+  expect(decodeURIComponent(page.url())).not.toMatch(/21000|Nour|smoke-fake/);
+
+  await page.context().storageState({ path: SIGNUP_STATE });
+  writeFileSync(SIGNUP_ACCOUNT_FILE, JSON.stringify({ phone }));
+});
+
+// ── SMK-02 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+test("SMK-02 R101: sign-in with the seed account, and the session is saved for the next tests", async ({
+  page,
+}) => {
+  const seed = await seedAccount();
+  await openForm(page, "/fr/connexion");
+  await page.getByLabel(fr.auth.signIn.identifier).fill(typed(seed.phone));
+  await page.getByLabel(fr.auth.signIn.password).fill(seed.password);
+  const signedIn = page.waitForResponse(answered("POST", "/v1/sessions"));
+  await page.getByRole("button", { name: fr.auth.signIn.submit, exact: true }).click();
+  expect((await signedIn).status(), "the API opens the session").toBe(201);
+
+  await expect(page).toHaveURL(/\/fr\/compte$/);
+  const person = await me(page);
+  expect(person).toMatchObject({ name: seed.name, phone: seed.phone, phone_verified: true });
+  await expect(main(page).getByText(greeting(person.name))).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: fr.nav.account })).toBeVisible();
+  expect(decodeURIComponent(page.url())).not.toMatch(/21000|Smoke|smoke-fake/);
+
+  await page.context().storageState({ path: SEED_STATE });
+});
+
+// ── SMK-03 to SMK-06: one order, one page ─────────────────────────────────────────────────────────────────────────
+test.describe("the order of the seed account: quote, order, tracking, cancel", () => {
+  test.describe.configure({ mode: "serial" });
+  let context: BrowserContext;
+  let page: Page;
+  let seedPhone = "";
+  // What one test hands to the next.
+  let standard: Quote;
+  let number = "";
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
+    seedPhone = (await seedAccount()).phone;
+    ({ context, page } = await savedSession(browser, baseURL, SEED_STATE));
+  });
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test("SMK-03 T01 R201 R205 RV-28: two délégations, and the price on screen is the quote the API sent", async () => {
+    await page.goto("/fr");
+    const departure = page.getByRole("group", { name: fr.home.hero.departure });
+    const arrival = page.getByRole("group", { name: fr.home.hero.arrival });
+    // The délégations come from the API's catalog: the option is there once the page has read it.
+    await expect(departure.getByRole("option", { name: FROM_ZONE })).toBeAttached();
+
+    for (const [group, street, zone] of [
+      [departure, "12 rue des Orangers", FROM_ZONE],
+      [arrival, "5 avenue de la Liberté", TO_ZONE],
+    ] as const) {
+      await group.getByRole("textbox").fill(street);
+      const checked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
+      await group.getByRole("combobox").selectOption({ label: zone });
+      const check = await checked;
+      expect(check.status(), `zone check of ${zone}`).toBe(200);
+      expect(((await check.json()) as { status: string }).status).toBe("in_zone");
+      await expect(group.getByText(fr.order.address.inZone)).toBeVisible();
+    }
+    await page.getByRole("button", { name: fr.home.hero.cta }).click();
+
+    // W11, W12, W13: the délégations came from the home form; the rest is typed. The sender's phone is the account's
+    // own (verified), so the order will not ask for a code.
+    await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+    await expect(
+      page.getByRole("status").filter({ hasText: fr.order.address.inZone }),
+    ).toBeVisible();
+    await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
+    await page
+      .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
+      .fill(typed(seedPhone));
+    // The last window offered: tomorrow's, whatever the hour of the run.
+    const slot = page.getByLabel(fr.order.sender.slot);
+    const slots = await slot.locator("option").count();
+    await slot.selectOption({ index: slots - 1 });
+    await page.getByRole("button", { name: "Continuer" }).click();
+
+    await expect(page).toHaveURL(/\/commander\/destinataire$/);
+    await expect(
+      page.getByRole("status").filter({ hasText: fr.order.address.inZone }),
+    ).toBeVisible();
+    await page.getByRole("textbox", { name: "Nom du destinataire", exact: true }).fill("Amel B.");
+    await page.getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 21 000 091");
+    await page.getByRole("button", { name: "Continuer" }).click();
+
+    await expect(page).toHaveURL(/\/commander\/colis$/);
+    await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
+    await page.getByRole("textbox", { name: fr.order.parcel.weight, exact: true }).fill("2");
+    await page
+      .getByRole("textbox", { name: fr.order.parcel.content, exact: true })
+      .fill("Documents de test");
+    // Both offers are priced when the service step opens: listen before the click that opens it.
+    const expressAnswer = page.waitForResponse(quoteFor("express"));
+    const standardAnswer = page.waitForResponse(quoteFor("standard"));
+    await page.getByRole("button", { name: "Continuer" }).click();
+    await expect(page).toHaveURL(/\/commander\/service$/);
+
+    const express = await expressAnswer;
+    const standardResponse = await standardAnswer;
+    expect(express.status(), "quote express").toBe(201);
+    expect(standardResponse.status(), "quote standard").toBe(201);
+    standard = (await standardResponse.json()) as Quote;
+    const expressQuote = (await express.json()) as Quote;
+    for (const quote of [standard, expressQuote]) {
+      expect(Number.isSafeInteger(quote.total_millimes), `${quote.service}: integer millimes`).toBe(
+        true,
+      );
+      expect(quote.total_millimes).toBeGreaterThan(0);
+    }
+
+    // The screen shows the API's totals: on each card, and on the price block once Standard is chosen.
+    await expect(page.locator("label:has(#service-standard)")).toContainText(
+      money(standard.total_millimes),
+    );
+    await expect(page.locator("label:has(#service-express)")).toContainText(
+      money(expressQuote.total_millimes),
+    );
+    await page.getByRole("radio", { name: /Standard/ }).click();
+    await expect(page.getByRole("radio", { name: /Standard/ })).toBeChecked();
+    const price = page.getByRole("complementary", { name: fr.order.price.title });
+    await expect(price).toContainText(money(standard.total_millimes));
+
+    // W15: the same total, and not another one.
+    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    await expect(page).toHaveURL(/\/commander\/verification$/);
+    await expect(
+      main(page).getByRole("complementary", { name: fr.order.price.title }),
+    ).toContainText(money(standard.total_millimes));
+  });
+
+  test("SMK-04 T01 R202 R204: the order is placed from that quote and the confirmation shows its tracking number", async () => {
+    test.skip(!standard, "SMK-03 gave no quote");
+    await page
+      .getByRole("radio", { name: new RegExp(fr.order.review.payments.cashPickup.title) })
+      .click();
+    await expect(
+      page.getByRole("radio", { name: new RegExp(fr.order.review.payments.cashPickup.title) }),
+    ).toBeChecked();
+    await page.getByRole("checkbox", { name: /CGV/ }).check();
+
+    const created = page.waitForResponse(answered("POST", "/v1/orders"));
+    await page.getByRole("button", { name: fr.order.review.submit }).click();
+    const response = await created;
+    expect(response.status(), "the API creates the order").toBe(201);
+    const order = (await response.json()) as Order;
+    // The order is the quote's: its id and its total went up, and the API stored that total.
+    const sent = response.request().postDataJSON() as {
+      quote_id: string;
+      accepted_total_millimes: number;
+    };
+    expect(sent.quote_id).toBe(standard.id);
+    expect(sent.accepted_total_millimes).toBe(standard.total_millimes);
+    expect(order.total_millimes).toBe(standard.total_millimes);
+    expect(order.tracking_number).toMatch(/^FG-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    number = order.tracking_number;
+
+    await expect(page).toHaveURL(/\/fr\/commander\/confirmation\?n=FG-/);
+    expect(new URL(page.url()).searchParams.get("n")).toBe(number);
+    await expect(
+      page.getByRole("heading", { level: 1, name: fr.order.confirmation.title }),
+    ).toBeVisible();
+    await expect(main(page).getByText(number, { exact: true })).toBeVisible();
+    // Only the number is in the address bar: no phone, name or street.
+    expect(decodeURIComponent(page.url())).not.toMatch(/21000|Yasmine|Amel|Orangers/);
+  });
+
+  test("SMK-05 T10 R405 SUI-01: /suivi shows the order the API holds, and nothing personal", async () => {
+    test.skip(!number, "SMK-04 placed no order");
+    const lookup = page.waitForResponse(answered("GET", `/v1/tracking/${number}`));
+    await page.goto(`/fr/suivi?n=${number}`);
+    const response = await lookup;
+    expect(response.status(), "the public tracking").toBe(200);
+    const tracking = (await response.json()) as Tracking;
+    // The public answer holds no name, phone or street (R405).
+    expect(JSON.stringify(tracking)).not.toMatch(/Yasmine|Amel|21000|Orangers|Liberté/);
+
+    await expect(page.getByRole("textbox", { name: fr.tracking.label })).toHaveValue(number);
+    await expect(
+      main(page).getByText(fr.orders.status[tracking.status], { exact: true }).first(),
+    ).toBeVisible();
+    // The cities are the two délégations of the order, as the API names them.
+    expect(tracking.from_city).toBe(FROM_ZONE);
+    expect(tracking.to_city).toBe(TO_ZONE);
+    await expect(
+      main(page).getByText(fr.tracking.route.replace("{from}", FROM_ZONE).replace("{to}", TO_ZONE)),
+    ).toBeVisible();
+    const history = page.getByRole("list", { name: fr.tracking.historyLabel });
+    for (const entry of tracking.history) {
+      await expect(
+        history.getByText(fr.orders.status[entry.status], { exact: true }).first(),
+      ).toBeVisible();
+    }
+  });
+
+  test("SMK-06 T06 R212 CMD-08 #152: cancel the order; the amount shown is the amount sent", async () => {
+    test.skip(!number, "SMK-04 placed no order");
+    await page.goto(`/fr/commander/confirmation?n=${number}`);
+    // What the API says cancelling does now: the dialog must say the same.
+    const before = await orderByNumber(page, number);
+    expect(["free", "withFee"], "an order just placed can be canceled").toContain(
+      before.cancel_option.option,
+    );
+
+    await page.getByRole("button", { name: fr.orders.cancel.button }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(fr.orders.cancel.title);
+    if (before.cancel_option.option === "free") {
+      await expect(dialog).toContainText(squash(fr.orders.cancel.free));
+    } else {
+      await expect(dialog).toContainText(money(before.cancel_option.fee_millimes!));
+    }
+    const shown = squash(await dialog.innerText());
+
+    const canceled = page.waitForResponse(answered("POST", `/v1/orders/${before.id}/cancel`));
+    await dialog.getByRole("button", { name: fr.orders.cancel.confirm }).click();
+    const response = await canceled;
+    expect(response.status(), "the API cancels").toBe(200);
+    const result = (await response.json()) as { status: string; fee: string };
+    expect(result.status).toBe("canceled");
+
+    // #152: the dialog named an amount, or said it is free: that is what was sent.
+    const sent = response.request().postDataJSON() as {
+      accepted_fee: string;
+      accepted_fee_millimes?: number;
+    };
+    if (sent.accepted_fee === "applies") {
+      expect(sent.accepted_fee_millimes).toBe(before.cancel_option.fee_millimes);
+      expect(shown).toContain(money(sent.accepted_fee_millimes!));
+    } else {
+      expect(sent.accepted_fee).toBe("none");
+      expect(sent).not.toHaveProperty("accepted_fee_millimes");
+      expect(shown).toContain(squash(fr.orders.cancel.free));
+    }
+    expect(result.fee).toBe(sent.accepted_fee);
+
+    // The screen and the API agree on what was recorded.
+    await expect(main(page).getByText(fr.orders.cancel.canceled.title)).toBeVisible();
+    const after = await orderByNumber(page, number);
+    expect(after.status).toBe("canceled");
+    expect(after.cancel?.fee).toBe(result.fee);
+    expect(after.cancel?.fee_millimes ?? null).toBe(sent.accepted_fee_millimes ?? null);
+    if (result.fee === "none") {
+      await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
+    } else {
+      await expect(main(page)).toContainText(money(after.cancel!.fee_millimes!));
+    }
+  });
+});
+
+// ── SMK-07 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+test.describe("the profile of the seed account", () => {
+  let context: BrowserContext;
+  let page: Page;
+  test.beforeAll(async ({ browser, baseURL }) => {
+    test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
+    ({ context, page } = await savedSession(browser, baseURL, SEED_STATE));
+  });
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test("SMK-07 R902 C09: change the name, read it back after a reload", async () => {
+    const seed = await seedAccount();
+    await page.goto("/fr/compte/profil");
+    const field = page.getByLabel(fr.profile.info.name);
+    // What the API holds now is what the form shows.
+    const before = await me(page);
+    await expect(field).toHaveValue(before.name);
+    // Two names in turn, so a run on a kept database changes the name too.
+    const next = before.name === seed.name ? `${seed.name} Bis` : seed.name;
+
+    await field.fill(next);
+    const saved = page.waitForResponse(answered("PATCH", "/v1/me"));
+    await page.getByRole("button", { name: fr.profile.info.save }).click();
+    const response = await saved;
+    expect(response.status(), "the API saves the name").toBe(200);
+    expect(((await response.json()) as Me).name).toBe(next);
+    await expect(page.getByText(fr.profile.saved).first()).toBeVisible();
+
+    // After a reload the page reads the name from the API again.
+    const reread = page.waitForResponse(answered("GET", "/v1/me"));
+    await page.reload();
+    expect(((await (await reread).json()) as Me).name).toBe(next);
+    await expect(page.getByLabel(fr.profile.info.name)).toHaveValue(next);
+    expect((await me(page)).name).toBe(next);
+  });
+});
+
+// ── SMK-08 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+test("SMK-08 T37 R105: close the account made in SMK-01, then sign-in with it fails", async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  test.skip(
+    !existsSync(SIGNUP_STATE) || !existsSync(SIGNUP_ACCOUNT_FILE),
+    "SMK-01 saved no account",
+  );
+  const { phone } = JSON.parse(readFileSync(SIGNUP_ACCOUNT_FILE, "utf8")) as { phone: string };
+  const seed = await seedAccount();
+  expect(phone, "never the seed account").not.toBe(seed.phone);
+
+  const owner = await savedSession(browser, baseURL, SIGNUP_STATE);
+  try {
+    expect((await me(owner.page)).phone, "the saved session is the sign-up account's").toBe(phone);
+    await owner.page.goto("/fr/compte/profil");
+    await owner.page.getByRole("button", { name: fr.profile.account.close }).click();
+    const dialog = owner.page.getByRole("dialog");
+    await expect(dialog).toContainText(fr.profile.close.title);
+    const closed = owner.page.waitForResponse(answered("DELETE", "/v1/me"));
+    await dialog.getByRole("button", { name: fr.profile.close.confirm }).click();
+    expect((await closed).status(), "the API closes the account").toBe(204);
+    await expect(owner.page).toHaveURL(/\/fr$/);
+    expect((await owner.page.request.get("/v1/me")).status(), "the session is over").toBe(401);
+  } finally {
+    await owner.context.close();
+  }
+
+  // A fresh browser (no session): the phone and the password no longer open anything.
+  await openForm(page, "/fr/connexion");
+  await page.getByLabel(fr.auth.signIn.identifier).fill(typed(phone));
+  await page.getByLabel(fr.auth.signIn.password).fill(SIGNUP_PASSWORD);
+  const refused = page.waitForResponse(answered("POST", "/v1/sessions"));
+  await page.getByRole("button", { name: fr.auth.signIn.submit, exact: true }).click();
+  expect((await refused).status(), "the API refuses the closed account").toBe(401);
+  await expect(page.getByText(fr.auth.signIn.invalid)).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/connexion$/);
+  expect((await page.request.get("/v1/me")).status(), "no session").toBe(401);
+});
