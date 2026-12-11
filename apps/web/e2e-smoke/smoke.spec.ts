@@ -136,7 +136,7 @@ test("SMK-01 R101 R102: sign-up with a new phone, the code from the outbox, the 
 
   const code = await smsCode(phone, "signUp");
   expect(code).toMatch(/^\d+$/);
-  const box = page.getByLabel(/Code à \d+ chiffres/);
+  const box = page.getByLabel(new RegExp(fr.auth.code.label.replace("{length}", "\\d+")));
   await reactAttached(box);
   await box.fill(code);
   const verified = page.waitForResponse(answered("POST", "/v1/phone-checks/verify"));
@@ -231,17 +231,20 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
       .fill(typed(seedPhone));
     // The last window offered: tomorrow's, whatever the hour of the run.
     const slot = page.getByLabel(fr.order.sender.slot);
+    await expect(slot.locator("option").nth(1)).toBeAttached();
     const slots = await slot.locator("option").count();
     await slot.selectOption({ index: slots - 1 });
-    await page.getByRole("button", { name: "Continuer" }).click();
+    await page.getByRole("button", { name: fr.cmd.continue }).click();
 
     await expect(page).toHaveURL(/\/commander\/destinataire$/);
     await expect(
       page.getByRole("status").filter({ hasText: fr.order.address.inZone }),
     ).toBeVisible();
-    await page.getByRole("textbox", { name: "Nom du destinataire", exact: true }).fill("Amel B.");
-    await page.getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 21 000 091");
-    await page.getByRole("button", { name: "Continuer" }).click();
+    await page.getByRole("textbox", { name: fr.order.recipient.name, exact: true }).fill("Amel B.");
+    await page
+      .getByRole("textbox", { name: fr.order.recipient.phone, exact: true })
+      .fill("+216 21 000 091");
+    await page.getByRole("button", { name: fr.cmd.continue }).click();
 
     await expect(page).toHaveURL(/\/commander\/colis$/);
     await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
@@ -252,7 +255,7 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     // Both offers are priced when the service step opens: listen before the click that opens it.
     const expressAnswer = page.waitForResponse(quoteFor("express"));
     const standardAnswer = page.waitForResponse(quoteFor("standard"));
-    await page.getByRole("button", { name: "Continuer" }).click();
+    await page.getByRole("button", { name: fr.cmd.continue }).click();
     await expect(page).toHaveURL(/\/commander\/service$/);
 
     const express = await expressAnswer;
@@ -281,7 +284,7 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     await expect(price).toContainText(money(standard.total_millimes));
 
     // W15: the same total, and not another one.
-    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    await page.getByRole("button", { name: fr.order.service.submit }).click();
     await expect(page).toHaveURL(/\/commander\/verification$/);
     await expect(
       main(page).getByRole("complementary", { name: fr.order.price.detail }),
@@ -357,18 +360,13 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     await page.goto(`/fr/commander/confirmation?n=${number}`);
     // What the API says cancelling does now: the dialog must say the same.
     const before = await orderByNumber(page, number);
-    expect(["free", "withFee"], "an order just placed can be canceled").toContain(
-      before.cancel_option.option,
-    );
+    // R212: free before the driver arrives. A fee on an order placed seconds ago is a regression.
+    expect(before.cancel_option.option, "R212: a fresh order cancels for free").toBe("free");
 
     await page.getByRole("button", { name: fr.orders.cancel.button }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(fr.orders.cancel.title);
-    if (before.cancel_option.option === "free") {
-      await expect(dialog).toContainText(squash(fr.orders.cancel.free));
-    } else {
-      await expect(dialog).toContainText(money(before.cancel_option.fee_millimes!));
-    }
+    await expect(dialog).toContainText(squash(fr.orders.cancel.free));
     const shown = squash(await dialog.innerText());
 
     const canceled = page.waitForResponse(answered("POST", `/v1/orders/${before.id}/cancel`));
@@ -378,32 +376,19 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     const result = (await response.json()) as { status: string; fee: string };
     expect(result.status).toBe("canceled");
 
-    // #152: the dialog named an amount, or said it is free: that is what was sent.
-    const sent = response.request().postDataJSON() as {
-      accepted_fee: string;
-      accepted_fee_millimes?: number;
-    };
-    if (sent.accepted_fee === "applies") {
-      expect(sent.accepted_fee_millimes).toBe(before.cancel_option.fee_millimes);
-      expect(shown).toContain(money(sent.accepted_fee_millimes!));
-    } else {
-      expect(sent.accepted_fee).toBe("none");
-      expect(sent).not.toHaveProperty("accepted_fee_millimes");
-      expect(shown).toContain(squash(fr.orders.cancel.free));
-    }
-    expect(result.fee).toBe(sent.accepted_fee);
+    // #152: the dialog said it is free, and that is what was sent: "none", with no amount.
+    const sent = response.request().postDataJSON() as Record<string, unknown>;
+    expect(sent).toEqual({ accepted_fee: "none" });
+    expect(shown).toContain(squash(fr.orders.cancel.free));
+    expect(result.fee).toBe("none");
 
     // The screen and the API agree on what was recorded.
     await expect(main(page).getByText(fr.orders.cancel.canceled.title)).toBeVisible();
     const after = await orderByNumber(page, number);
     expect(after.status).toBe("canceled");
     expect(after.cancel?.fee).toBe(result.fee);
-    expect(after.cancel?.fee_millimes ?? null).toBe(sent.accepted_fee_millimes ?? null);
-    if (result.fee === "none") {
-      await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
-    } else {
-      await expect(main(page)).toContainText(money(after.cancel!.fee_millimes!));
-    }
+    expect(after.cancel?.fee_millimes ?? null).toBeNull();
+    await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
   });
 });
 
@@ -419,30 +404,40 @@ test.describe("the profile of the seed account", () => {
     await context?.close();
   });
 
-  test("SMK-07 R902 C09: change the name, read it back after a reload", async () => {
-    const seed = await seedAccount();
+  test("SMK-07 R902 C09: change the name, read it back after a reload, then put it back", async () => {
     await page.goto("/fr/compte/profil");
     const field = page.getByLabel(fr.profile.info.name);
     // What the API holds now is what the form shows.
-    const before = await me(page);
-    await expect(field).toHaveValue(before.name);
-    // Two names in turn, so a run on a kept database changes the name too.
-    const next = before.name === seed.name ? `${seed.name} Bis` : seed.name;
+    const original = (await me(page)).name;
+    await expect(field).toHaveValue(original);
+    const rename = async (name: string) => {
+      await page.getByLabel(fr.profile.info.name).fill(name);
+      const saved = page.waitForResponse(answered("PATCH", "/v1/me"));
+      await page.getByRole("button", { name: fr.profile.info.save }).click();
+      const response = await saved;
+      expect(response.status(), "the API saves the name").toBe(200);
+      expect(((await response.json()) as Me).name).toBe(name);
+      await expect(page.getByText(fr.profile.saved).first()).toBeVisible();
+    };
 
-    await field.fill(next);
-    const saved = page.waitForResponse(answered("PATCH", "/v1/me"));
-    await page.getByRole("button", { name: fr.profile.info.save }).click();
-    const response = await saved;
-    expect(response.status(), "the API saves the name").toBe(200);
-    expect(((await response.json()) as Me).name).toBe(next);
-    await expect(page.getByText(fr.profile.saved).first()).toBeVisible();
-
-    // After a reload the page reads the name from the API again.
-    const reread = page.waitForResponse(answered("GET", "/v1/me"));
-    await page.reload();
-    expect(((await (await reread).json()) as Me).name).toBe(next);
-    await expect(page.getByLabel(fr.profile.info.name)).toHaveValue(next);
-    expect((await me(page)).name).toBe(next);
+    try {
+      const next = `${original} Bis`;
+      await rename(next);
+      // After a reload the page reads the name from the API again.
+      const reread = page.waitForResponse(answered("GET", "/v1/me"));
+      await page.reload();
+      expect(((await (await reread).json()) as Me).name).toBe(next);
+      await expect(page.getByLabel(fr.profile.info.name)).toHaveValue(next);
+      expect((await me(page)).name).toBe(next);
+    } finally {
+      // The seed account is left as it was found: a second run on a kept database starts from the same name (S2).
+      if ((await me(page)).name !== original) {
+        await page.goto("/fr/compte/profil");
+        await expect(page.getByLabel(fr.profile.info.name)).toBeVisible();
+        await rename(original);
+      }
+    }
+    expect((await me(page)).name, "the name is back").toBe(original);
   });
 });
 
