@@ -23,8 +23,9 @@ const MIN = 60_000;
 
 /**
  * GH-205: the per-device and per-IP limits of the driver sign-in and of the public device lookup. Team decision #189 (no contact with
- * GOFAST; the cahier says "per account and per IP" and gives no number), the same values as the customer sign-in. The wrong-PIN count
- * and the lock per driver are the domain's (`DRIVER_PIN_*`, `afterPinAttempt`): one place (RV-07).
+ * GOFAST; the cahier says "per account and per IP" and gives no number). The sign-in takes the values of the customer sign-in
+ * (`signInPerIdentifier`, `signInPerIp`); the lookup takes those of the code check (`codeVerifyPerIp`). The wrong-PIN count and the
+ * lock per driver are the domain's (`DRIVER_PIN_*`, `afterPinAttempt`): one place (RV-07).
  */
 export const DRIVER_LIMITS = {
   signInPerDevice: { limit: 5, windowMs: 15 * MIN },
@@ -52,6 +53,15 @@ export type SignedInDriver = {
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
+/**
+ * What is hashed (Argon2id) for a PIN: its HMAC with the API's key, never the bare digits. A 4-digit PIN has 10 000 values, so a copy
+ * of the database (or a backup) alone would give every PIN back in minutes; with the key it gives nothing. Changing AUTH_SECRET makes
+ * every phone enrol again (its device hash depends on the key too).
+ */
+export function pinSecretOf(keys: Keys, pin: string): string {
+  return keys.mac("driver-pin-hash", pin);
+}
+
 /** The phone's `device_id` is a secret: only this HMAC of it is stored, looked up or used in a Redis key. */
 export function deviceHashOf(keys: Keys, deviceId: string): string {
   return keys.mac("driver-device", deviceId.toLowerCase());
@@ -61,6 +71,7 @@ export function deviceHashOf(keys: Keys, deviceId: string): string {
  * Compare-and-set of the PIN state: ARGV[1] the value read ("" = none), ARGV[2] the new one ("" = delete), ARGV[3] its time to live
  * in ms (0 = none: a count without a lock lasts until the right PIN, as the domain rule says). Returns 1 when written.
  */
+const CAS_TRIES = 10;
 const CAS = `local cur = redis.call('GET', KEYS[1]) or ''
 if cur ~= ARGV[1] then return 0 end
 if ARGV[2] == '' then redis.call('DEL', KEYS[1])
@@ -114,7 +125,8 @@ export class DriverService {
     at: number,
   ): Promise<{ locked: true; until: number } | { locked: false }> {
     const key = pinKeyOf(this.d.keys, driverId);
-    for (;;) {
+    // Retried only when another check of the same driver wrote in between: a few tries are plenty; past them, a logged 500.
+    for (let tries = 0; tries < CAS_TRIES; tries += 1) {
       const raw = await this.d.redis.get(key);
       const current = parsePin(raw);
       const lock = pinLock(current, at);
@@ -132,6 +144,7 @@ export class DriverService {
       );
       if (Number(done) === 1) return { locked: false };
     }
+    throw new Error("driver PIN state: too many concurrent writes");
   }
 
   /** `GET /v1/driver/devices/{device_id}` (AL01): the limits first, then the lookup (unknown and removed: one 404). */
@@ -199,9 +212,9 @@ export class DriverService {
         ),
       );
 
-    const correct = isPinFormat(body.pin)
-      ? await this.d.passwords.verify(row.pin_hash, body.pin)
-      : await this.d.passwords.verify(row.pin_hash, body.pin).then(() => false);
+    // A PIN of another length is checked all the same (the same work), then counted as wrong.
+    const matches = await this.d.passwords.verify(row.pin_hash, pinSecretOf(this.d.keys, body.pin));
+    const correct = matches && isPinFormat(body.pin);
     const counted = await this.countAttempt(row.driver_id, correct, at);
     if (counted.locked) throw this.tooMany(counted.until - at);
     if (!correct)

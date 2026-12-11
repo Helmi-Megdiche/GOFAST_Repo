@@ -193,20 +193,14 @@ export class RedisSessions extends SessionResolver {
     if (viaBearer !== (session.bearer === true)) return null;
     const device = session.deviceId ?? null;
     const row = (
-      await this.db.withNoActor(async (tx) => {
-        const r = await tx.execute(
+      await this.db.withNoActor((tx) =>
+        tx.execute(
           sql`select role, status, company_id, valid_from,
                      case when ${device}::uuid is null then null
                           else core.driver_device_active(${device}::uuid, ${session.accountId}::uuid) end as device_active
                 from core.session_account(${session.accountId}::uuid)`,
-        );
-        // GH-205: last_seen_at of the phone (the definer writes at most once a minute, and only while the phone is enrolled).
-        if (device && (r.rows[0] as { device_active?: boolean } | undefined)?.device_active)
-          await tx.execute(
-            sql`select core.touch_driver_device(${device}::uuid, ${session.accountId}::uuid, ${new Date(this.now()).toISOString()}::timestamptz)`,
-          );
-        return r;
-      })
+        ),
+      )
     ).rows[0] as
       | {
           role: Role;
@@ -230,6 +224,14 @@ export class RedisSessions extends SessionResolver {
       await this.store.destroy(id);
       return null;
     }
+    if (device)
+      // GH-205: last_seen_at of the phone, once the session is accepted (the definer writes at most once a minute, and only while the
+      // phone is enrolled to this driver).
+      await this.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.touch_driver_device(${device}::uuid, ${session.accountId}::uuid, ${new Date(this.now()).toISOString()}::timestamptz)`,
+        ),
+      );
     const actor = toActor(session.accountId, row.role, row.company_id);
     return actor && device ? { ...actor, deviceId: device } : actor;
   }

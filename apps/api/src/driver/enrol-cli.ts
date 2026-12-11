@@ -3,7 +3,7 @@ import { isPinFormat } from "@fastgo/domain";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { connectOperator } from "../db/operator.ts";
-import { deviceHashOf } from "./driver.service.ts";
+import { deviceHashOf, pinSecretOf } from "./driver.service.ts";
 
 // GH-205 DA1, staging only until the enrolment PR (G-30; #189: Logistics registers the phone in the back-office, an SMS code at
 // first launch, then the PIN). After `pnpm build`: `pnpm --filter @fastgo/api driver:enrol --driver <account-id> [--label <text>]` or
@@ -58,23 +58,32 @@ export async function enrol(
   command: Command,
   pin: string,
 ): Promise<{ driverId: string; deviceId: string }> {
-  const driverId =
-    "driver" in command
-      ? command.driver
-      : firstValue(
-          await client.query("select core.driver_create_account($1, $2)", [
-            command.name,
-            command.phone,
-          ]),
-        );
   const deviceId = randomUUID();
-  await client.query("select core.driver_enrol($1::uuid, $2, $3, $4)", [
-    driverId,
-    deviceHashOf(keys, deviceId),
-    await passwords.hash(pin),
-    command.label ?? null,
-  ]);
-  return { driverId, deviceId };
+  const pinHash = await passwords.hash(pinSecretOf(keys, pin));
+  // One transaction: a refused enrolment leaves no driver account behind.
+  await client.query("begin");
+  try {
+    const driverId =
+      "driver" in command
+        ? command.driver
+        : firstValue(
+            await client.query("select core.driver_create_account($1, $2)", [
+              command.name,
+              command.phone,
+            ]),
+          );
+    await client.query("select core.driver_enrol($1::uuid, $2, $3, $4)", [
+      driverId,
+      deviceHashOf(keys, deviceId),
+      pinHash,
+      command.label ?? null,
+    ]);
+    await client.query("commit");
+    return { driverId, deviceId };
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  }
 }
 
 export type Out = { log: (line: string) => void; err: (line: string) => void };

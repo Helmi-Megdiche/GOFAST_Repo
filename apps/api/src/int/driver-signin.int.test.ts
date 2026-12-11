@@ -101,6 +101,17 @@ const cookieOf = (res: Res): string => {
 };
 
 let seq = 0;
+/** The roles outside `x-roles` of listDevices and deleteDevice (driver, logistics, admin): DR19 and DR20 say 403 for each. */
+const OTHER_ROLES = [
+  "individual",
+  "merchant",
+  "agent",
+  "operations",
+  "customer_service",
+  "accountant",
+  "management",
+  "cashier",
+];
 /** A driver and their phone, made by the staging command's own code (the definers of 0022). Fake names, Tunisian-format fake phones. */
 async function driverWithPhone(name = "Mohamed Ben Ali") {
   seq += 1;
@@ -118,21 +129,33 @@ async function driverWithPhone(name = "Mohamed Ben Ali") {
   ).rows[0].id as string;
   return { ...done, device };
 }
+/** A signed-in account of any role (a merchant with their company). Staff sessions are fixed, as the staff sign-in makes them. */
 async function staff(role: string) {
   seq += 1;
+  const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
   const id = (
     await q(
-      `insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Staff Test') returning id`,
-      [role],
+      `insert into core.accounts (kind, role, full_name) values ($1, $2, 'Compte Test') returning id`,
+      [kind, role],
     )
   ).rows[0].id as string;
+  if (role === "merchant") {
+    const company = (
+      await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+    ).rows[0].id as string;
+    await q(
+      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')`,
+      [company, id],
+    );
+  }
   const from = (
     await q(
       "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
       [id],
     )
   ).rows[0].v as string;
-  return { id, cookie: await new SessionStore(redis).create(id, true, from) };
+  const fixed = role !== "individual" && role !== "merchant";
+  return { id, cookie: await new SessionStore(redis).create(id, fixed, from) };
 }
 const signIn = (deviceId: string, pin = PIN, transport?: "cookie" | "bearer", ip = "127.0.0.1") =>
   call("POST", "/v1/driver/sessions", {
@@ -225,11 +248,16 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     ).toBe(401);
   });
 
-  it("sign-out with the bearer ends that session (DELETE /v1/sessions lists driverBearer)", async () => {
+  it("sign-out with the bearer ends that session only (DELETE /v1/sessions lists driverBearer)", async () => {
     const d = await driverWithPhone();
     const token = (await signIn(d.deviceId, PIN, "bearer")).json().session_token as string;
-    expect((await call("DELETE", "/v1/sessions", { bearer: token })).statusCode).toBe(204);
+    const cookie = cookieOf(await signIn(d.deviceId));
+    const out = await call("DELETE", "/v1/sessions", { bearer: token, cookie });
+    expect(out.statusCode).toBe(204);
     expect((await call("GET", "/v1/driver/session", { bearer: token })).statusCode).toBe(401);
+    // the cookie sent beside it is another session: left alone, and not cleared
+    expect(out.headers["set-cookie"]).toBeUndefined();
+    expect((await call("GET", "/v1/driver/session", { cookie })).statusCode).toBe(200);
   });
 
   it("a new session id at each sign-in; the cookie sent with the sign-in is ended (no fixation)", async () => {
@@ -242,6 +270,15 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     expect(again.statusCode).toBe(201);
     expect(cookieOf(again)).not.toBe(first);
     expect((await call("GET", "/v1/driver/session", { cookie: first })).statusCode).toBe(401);
+  });
+
+  it("the stored PIN hash is not a hash of the bare PIN (it is keyed with the API's secret)", async () => {
+    const d = await driverWithPhone();
+    const stored = (await q("select pin_hash from core.driver_devices where id = $1", [d.device]))
+      .rows[0].pin_hash as string;
+    expect(stored).toMatch(/^\$argon2id\$/);
+    expect(await passwords.verify(stored, PIN)).toBe(false);
+    expect((await signIn(d.deviceId)).statusCode).toBe(201);
   });
 
   it("unknown or removed device: the same 404 before any PIN check", async () => {
@@ -327,6 +364,47 @@ describe("GH-205 LIV-01: the PIN lock, per driver (domain values)", () => {
   });
 });
 
+describe("GH-205 LIV-01: the per-device and per-IP limits (team decision #189)", () => {
+  it("sign-in per phone: past the limit 429 with Retry-After, even with the right PIN and no PIN lock", async () => {
+    const d = await driverWithPhone();
+    for (let i = 0; i < DRIVER_LIMITS.signInPerDevice.limit; i += 1)
+      await signIn(d.deviceId, "0000", "cookie", freshIp());
+    // end the per-driver lock, so the 429 below can only come from the phone's limit
+    for (const k of await redis.keys("pin:*")) await redis.del(k);
+    const r = await signIn(d.deviceId, PIN, "cookie", freshIp());
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("sign-in per IP: past the limit 429 from that address only (wrong PINs spread over drivers, none locked)", async () => {
+    const from = freshIp();
+    const perDriver = DRIVER_PIN_MAX_ATTEMPTS - 1;
+    const drivers: Awaited<ReturnType<typeof driverWithPhone>>[] = [];
+    for (let i = 0; i < Math.ceil(DRIVER_LIMITS.signInPerIp.limit / perDriver); i += 1)
+      drivers.push(await driverWithPhone());
+    let sent = 0;
+    for (const d of drivers)
+      for (let i = 0; i < perDriver && sent < DRIVER_LIMITS.signInPerIp.limit; i += 1, sent += 1)
+        expect((await signIn(d.deviceId, "0000", "cookie", from)).statusCode).toBe(401);
+    const fresh = await driverWithPhone();
+    const r = await signIn(fresh.deviceId, PIN, "cookie", from);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers["retry-after"])).toBeGreaterThan(0);
+    expect((await signIn(fresh.deviceId, PIN, "cookie", freshIp())).statusCode).toBe(201);
+  });
+
+  it("hint per phone: past the limit 429, from any address", async () => {
+    const d = await driverWithPhone();
+    for (let i = 0; i < DRIVER_LIMITS.hintPerDevice.limit; i += 1)
+      expect(
+        (await call("GET", `/v1/driver/devices/${d.deviceId}`, { ip: freshIp() })).statusCode,
+      ).toBe(200);
+    const r = await call("GET", `/v1/driver/devices/${d.deviceId}`, { ip: freshIp() });
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers["retry-after"])).toBeGreaterThan(0);
+  });
+});
+
 describe("GH-205 DR19 DR20: the phones", () => {
   it("removing the phone ends its sessions, both transports (401 on the next call); replay 204; the phone is unknown after", async () => {
     const d = await driverWithPhone();
@@ -342,7 +420,7 @@ describe("GH-205 DR19 DR20: the phones", () => {
     expect((await signIn(d.deviceId)).statusCode).toBe(404);
   });
 
-  it("list: a driver their own, Logistique and Admin all, an agent 403, a customer 403; newest first with a cursor", async () => {
+  it("list: a driver their own, Logistique and Admin all; newest first with a cursor", async () => {
     const a = await driverWithPhone();
     const b = await driverWithPhone();
     const aCookie = cookieOf(await signIn(a.deviceId));
@@ -374,12 +452,37 @@ describe("GH-205 DR19 DR20: the phones", () => {
         (await call("GET", "/v1/devices?cursor=bm9wZQ", { cookie: s.cookie })).statusCode,
       ).toBe(400);
     }
-    expect(
-      (await call("GET", "/v1/devices", { cookie: (await staff("agent")).cookie })).statusCode,
-    ).toBe(403);
   });
 
-  it("a driver cannot remove another driver's phone (404, nothing written), even once it is removed; an agent 403", async () => {
+  it("DR19 DR20: every role outside the routes' x-roles gets 403 on the list, the removal (nothing written) and the driver session", async () => {
+    const d = await driverWithPhone();
+    for (const role of OTHER_ROLES) {
+      const s = await staff(role);
+      expect([role, (await call("GET", "/v1/devices", { cookie: s.cookie })).statusCode]).toEqual([
+        role,
+        403,
+      ]);
+      expect([
+        role,
+        (await call("DELETE", `/v1/devices/${d.device}`, { cookie: s.cookie })).statusCode,
+      ]).toEqual([role, 403]);
+      expect([
+        role,
+        (await call("GET", "/v1/driver/session", { cookie: s.cookie })).statusCode,
+      ]).toEqual([role, 403]);
+    }
+    expect(
+      (await q("select removed_at from core.driver_devices where id = $1", [d.device])).rows[0]
+        .removed_at,
+    ).toBeNull();
+    for (const role of ["logistics", "admin"])
+      expect(
+        (await call("GET", "/v1/driver/session", { cookie: (await staff(role)).cookie }))
+          .statusCode,
+      ).toBe(403);
+  });
+
+  it("a driver cannot remove another driver's phone (404, nothing written), even once it is removed", async () => {
     const a = await driverWithPhone();
     const b = await driverWithPhone();
     const aCookie = cookieOf(await signIn(a.deviceId));
@@ -390,19 +493,13 @@ describe("GH-205 DR19 DR20: the phones", () => {
       (await q("select removed_at from core.driver_devices where id = $1", [b.device])).rows[0]
         .removed_at,
     ).toBeNull();
-    expect(
-      (await call("DELETE", `/v1/devices/${b.device}`, { cookie: (await staff("agent")).cookie }))
-        .statusCode,
-    ).toBe(403);
     await q("update core.driver_devices set removed_at = now() where id = $1", [b.device]);
     expect((await call("DELETE", `/v1/devices/${b.device}`, { cookie: aCookie })).statusCode).toBe(
       404,
     );
   });
 
-  it("driver routes refuse a customer and a staff session (403); a driver session with no phone is refused (401)", async () => {
-    const log = await staff("logistics");
-    expect((await call("GET", "/v1/driver/session", { cookie: log.cookie })).statusCode).toBe(403);
+  it("a driver session with no phone is refused (401)", async () => {
     // a driver session that was not made by the phone sign-in (no phone bound): refused and ended
     const d = await driverWithPhone();
     const from = (
@@ -413,6 +510,17 @@ describe("GH-205 DR19 DR20: the phones", () => {
     ).rows[0].v as string;
     const bare = await new SessionStore(redis).create(d.driverId, true, from);
     expect((await call("GET", "/v1/driver/session", { cookie: bare })).statusCode).toBe(401);
+  });
+
+  it("a session refused for another reason (the account is no longer a driver) does not touch last_seen_at", async () => {
+    const d = await driverWithPhone();
+    const cookie = cookieOf(await signIn(d.deviceId));
+    await q("update core.accounts set role = 'agent' where id = $1", [d.driverId]);
+    expect((await call("GET", "/v1/driver/session", { cookie })).statusCode).toBe(401);
+    expect(
+      (await q("select last_seen_at from core.driver_devices where id = $1", [d.device])).rows[0]
+        .last_seen_at,
+    ).toBeNull();
   });
 
   it("last_seen_at is set by a request of the phone's session", async () => {
