@@ -188,9 +188,14 @@ export class AuthService {
     } catch (error) {
       throw this.duplicate(error);
     }
-    await this.d.db.withNoActor((tx) =>
-      tx.execute(sql`select core.mark_phone_verified(${accountId}::uuid, ${this.now()})`),
-    );
+    // GH-214: the phone is verified and the terms were accepted (the contract requires `terms_accepted: true`) at the same moment.
+    const at = this.now();
+    await this.d.db.withNoActor(async (tx) => {
+      await tx.execute(sql`select core.mark_phone_verified(${accountId}::uuid, ${at})`);
+      await tx.execute(
+        sql`select core.mark_terms_accepted(${accountId}::uuid, ${at.toISOString()}::timestamptz)`,
+      );
+    });
     return this.open(accountId, role);
   }
 

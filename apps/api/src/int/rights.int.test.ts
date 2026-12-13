@@ -310,6 +310,7 @@ const PUBLIC_READER: Record<string, Rights> = {
         "password_hash",
         "phone_verified_at",
         "sessions_valid_from",
+        "terms_accepted_at",
         "updated_at",
       ],
     },

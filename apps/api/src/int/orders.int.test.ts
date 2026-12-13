@@ -292,6 +292,7 @@ describe("definer functions", () => {
       "lock_order",
       "login_account",
       "mark_phone_verified",
+      "mark_terms_accepted",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",

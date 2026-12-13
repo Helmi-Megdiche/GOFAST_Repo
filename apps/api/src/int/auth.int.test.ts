@@ -905,3 +905,30 @@ describe("GH-9 R102: reset checks the password length before it spends the proof
     expect(again.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]); // still single use
   });
 });
+
+// Last in the file: its two sign-ups count against the per-IP sign-up limit the earlier tests share.
+describe("GH-214: the phone sign-up stores when the terms were accepted", () => {
+  it("terms_accepted_at is the sign-up time (same as phone_verified_at); the definer never moves it; terms false is 400", async () => {
+    const phone = "+21620111214";
+    const check = await verifiedCheck(phone, "signUp");
+    expect((await signUp(phone, check, { terms_accepted: false })).statusCode).toBe(400);
+    const res = await signUp(phone, check);
+    expect(res.statusCode).toBe(201);
+    const row = (
+      await q(
+        "select id, terms_accepted_at, phone_verified_at from core.accounts where phone_e164 = $1",
+        [phone],
+      )
+    ).rows[0];
+    expect(row.terms_accepted_at).toBeInstanceOf(Date);
+    expect(row.terms_accepted_at).toEqual(row.phone_verified_at);
+    await q("select core.mark_terms_accepted($1, now() + interval '1 day')", [row.id]);
+    expect(
+      (await q("select terms_accepted_at from core.accounts where id = $1", [row.id])).rows[0]
+        .terms_accepted_at,
+    ).toEqual(row.terms_accepted_at);
+    await expect(q("select core.mark_terms_accepted(null, now())")).rejects.toMatchObject({
+      code: "22004",
+    });
+  });
+});
