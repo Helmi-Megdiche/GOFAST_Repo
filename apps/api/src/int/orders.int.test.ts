@@ -565,14 +565,18 @@ describe("RV-21: protected columns", () => {
     await q(
       `insert into core.orders (id, tracking_number, owner_company_id, service, payment_mode, freight_payer,
                                 total_millimes, pickup_address_id, recipient_id, status)
-       values ($1, $2, $3, 'standard', 'cashPickup', 'sender', 48500, $4, $5, $6)`,
-      [order, tracking, company, address, recipient, status],
+       values ($1, $2, $3, 'standard', 'cashPickup', 'sender', 48500, $4, $5, 'received')`,
+      [order, tracking, company, address, recipient],
     );
+    // GH-187 (0023): a COD parcel is inserted while its order is `received` (S2) and has the strongest proof level (S3), as
+    // createOrder writes it; the order moves to the asked status after.
     await q(
       `insert into core.parcels (id, order_id, size, weight_declared_g, cod_millimes, declared_value_millimes, proof_level)
-       values ($1, $2, 'small', 800, 20000, 30000, 'codeOrPhotoWithPosition')`,
+       values ($1, $2, 'small', 800, 20000, 30000, 'codeOrAgentPhoneWithSignatureAndPhoto')`,
       [parcel, order],
     );
+    if (status !== "received")
+      await q("update core.orders set status = $2 where id = $1", [order, status]);
     return { order, parcel, tracking };
   };
   const orderRow = async (id: string) =>
