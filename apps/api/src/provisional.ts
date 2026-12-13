@@ -24,6 +24,19 @@ export const PROVISIONAL = {
    * resets it. Not in the cahier; NIST SP 800-63B asks for a cap. A question for GOFAST.
    */
   staffCodeFailuresBeforeLock: 10,
+  /**
+   * GH-27 (team decision, provisional, #189): how long an ALTCHA challenge of the contact form can be answered (minutes). Short: a
+   * solved challenge is good for one request only, and the form asks for a new one when it is sent.
+   */
+  captchaTtlMinutes: 10,
+  /**
+   * GH-27 (team decision, provisional, #189): the largest number of an ALTCHA challenge. The browser tries half of it on average
+   * (50 000 SHA-256, well under a second on a phone); raise it if spam gets through.
+   */
+  captchaMaxNumber: 100_000,
+  /** GH-27 (team decision, provisional, #189): per IP, new captcha challenges, and contact forms that reach the captcha check. */
+  captchaChallengesPerIp: { limit: 30, windowMs: 10 * 60_000 },
+  contactRequestsPerIp: { limit: 10, windowMs: 60 * 60_000 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

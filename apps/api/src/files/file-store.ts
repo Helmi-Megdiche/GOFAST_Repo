@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+import {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+
+/**
+ * GH-27: where uploaded files live (S3-compatible: SeaweedFS in infra/compose). Keys are random, never built from a file name. Reused
+ * later by the claim attachments, the proofs and the slips. Nothing here serves a file: no reader exists until the virus scan (#215).
+ */
+export interface FileStore {
+  /** A new random key under `prefix` (`contact/<uuid>`). */
+  newKey(prefix: string): string;
+  put(key: string, bytes: Buffer, contentType: string): Promise<void>;
+  /** Removes the object; a missing object is not an error. */
+  delete(key: string): Promise<void>;
+}
+
+/** Thrown when the store cannot be reached or refuses a write: the route answers 503 PROVIDER_UNAVAILABLE. */
+export class FileStoreUnavailable extends Error {
+  constructor(cause?: unknown) {
+    super("file store unavailable", { cause });
+  }
+}
+
+export const newFileKey = (prefix: string): string => `${prefix}/${randomUUID()}`;
+
+export type S3Config = {
+  endpoint: string;
+  bucket: string;
+  accessKey: string;
+  secretKey: string;
+  region: string;
+};
+
+/** The real store: one bucket, path-style addressing (SeaweedFS), short timeouts so a dead store answers 503 quickly. */
+export class S3FileStore implements FileStore {
+  private readonly client: S3Client;
+  constructor(
+    private readonly config: S3Config,
+    timeouts: { connectMs: number; requestMs: number } = { connectMs: 2_000, requestMs: 15_000 },
+  ) {
+    this.client = new S3Client({
+      endpoint: config.endpoint,
+      region: config.region,
+      forcePathStyle: true,
+      credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
+      maxAttempts: 2,
+      requestHandler: {
+        connectionTimeout: timeouts.connectMs,
+        requestTimeout: timeouts.requestMs,
+      },
+    });
+  }
+
+  newKey(prefix: string): string {
+    return newFileKey(prefix);
+  }
+
+  async put(key: string, bytes: Buffer, contentType: string): Promise<void> {
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.config.bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: contentType,
+          ContentLength: bytes.length,
+        }),
+      );
+    } catch (error) {
+      throw new FileStoreUnavailable(error);
+    }
+  }
+
+  async delete(key: string): Promise<void> {
+    try {
+      await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
+    } catch (error) {
+      throw new FileStoreUnavailable(error);
+    }
+  }
+
+  /** For the tests: whether an object exists. */
+  async exists(key: string): Promise<boolean> {
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.config.bucket, Key: key }));
+      return true;
+    } catch (error) {
+      if ((error as { name?: string }).name === "NotFound") return false;
+      throw error;
+    }
+  }
+
+  destroy(): void {
+    this.client.destroy();
+  }
+}
+
+/** For the unit tests: a map, and a switch that makes it fail like a store that is down. */
+export class MemoryFileStore implements FileStore {
+  readonly objects = new Map<string, { bytes: Buffer; contentType: string }>();
+  down = false;
+  failDelete = false;
+  newKey(prefix: string): string {
+    return newFileKey(prefix);
+  }
+  async put(key: string, bytes: Buffer, contentType: string): Promise<void> {
+    if (this.down) throw new FileStoreUnavailable();
+    this.objects.set(key, { bytes: Buffer.from(bytes), contentType });
+  }
+  async delete(key: string): Promise<void> {
+    if (this.down || this.failDelete) throw new FileStoreUnavailable();
+    this.objects.delete(key);
+  }
+}

@@ -159,6 +159,13 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       AUTH_SECRET: ${AUTH_SECRET:?set it in the env file}
       TOTP_KEY: ${TOTP_KEY:?set it in the env file}
+      # GH-27: the contact form's captcha key and its file store (the s3 service below; same keys as SeaweedFS).
+      ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set it in the env file}
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: ${S3_BUCKET:-gofast-files}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set it in the env file}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set it in the env file}
+      S3_REGION: us-east-1
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
       # Required when APP_ENV=production, and without it the worker leaves sms.tracking rows pending (GH-162).

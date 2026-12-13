@@ -1,0 +1,190 @@
+import type { components } from "@fastgo/contract";
+import {
+  CONTACT_NAME_MAX_CHARS,
+  claimMessageProblem,
+  isValidTrackingCode,
+  MAX_ATTACHMENT_BYTES,
+  normalizeTrackingCode,
+} from "@fastgo/domain";
+import { Logger } from "@nestjs/common";
+import { ipKey } from "../auth/ip.ts";
+import { ApiError, type FieldError } from "../http/errors.ts";
+import type { Upload } from "../http/multipart.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
+import { sniffType } from "../files/sniff.ts";
+import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
+
+export type ContactRequestInput = Omit<components["schemas"]["ContactRequestInput"], "file">;
+export type ContactRequestCreated = components["schemas"]["ContactRequestCreated"];
+
+/** What the definer of 0024 (core.create_contact_request) is given; every value has passed the service's checks (RV-22). */
+export type ContactRow = {
+  type: ContactRequestInput["type"];
+  name: string;
+  phone: string;
+  email: string;
+  trackingCode: string | null;
+  body: string;
+  file: { key: string; mimeType: string; size: number; sha256: string } | null;
+};
+
+/** The database side: one call, one transaction (ticket, first message, contact row, file row, audit). */
+export interface ContactPort {
+  create(row: ContactRow, at: Date): Promise<{ ref: string; receivedAt: Date }>;
+}
+
+/** The per-IP counters (RateLimiter in production). */
+export interface Limiter {
+  hit(
+    key: string,
+    limit: number,
+    windowMs: number,
+  ): Promise<{ allowed: boolean; retryAfterMs: number }>;
+}
+
+export type Ctx = { ip: string };
+
+const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
+const hasNul = (text: string) => text.includes("\u0000");
+
+/** The contract's name rule, which the database repeats (0024): blank after trimming, a NUL, or too long (code points). */
+export function nameProblem(name: string): "invalid" | "minLength" | "maxLength" | null {
+  if (hasNul(name)) return "invalid";
+  const trimmed = name.trim();
+  if (trimmed === "") return "minLength";
+  return [...trimmed].length > CONTACT_NAME_MAX_CHARS ? "maxLength" : null;
+}
+
+/**
+ * GH-27 (FE-06): the public contact form opens a ticket. The guard has checked the shape against the contract (400) and the multipart
+ * parser the size of the file. The order of the plan (7664723737, v2 7675669722), every refusal before anything is stored:
+ * 1. 400: the text rules the contract cannot say (blank, NUL), and the file's type read from its first bytes (`badType`);
+ * 2. 429 per IP; 3. 422 `captcha` `failed` (the answer is spent here, single use); 4. 422 `tracking_code` `trackingInvalid`;
+ * 5. the file goes to the store (503 when it is down), then one definer writes everything; if that fails, the object is deleted.
+ * A refusal after the captcha gives the answer back (RV-22: nothing that cannot be undone before the last check), so the person can
+ * send the same form again.
+ */
+export class ContactService {
+  private readonly now: () => Date;
+  private readonly log = new Logger("ContactService");
+  constructor(
+    private readonly d: {
+      port: ContactPort;
+      files: FileStore;
+      captcha: CaptchaVerifier;
+      limiter: Limiter;
+      /** Keyed hash of the IP (Keys.mac): no IP is readable in Redis. */
+      mac: (scope: string, value: string) => string;
+      now?: () => Date;
+    },
+  ) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  private async limit(
+    scope: string,
+    rule: { limit: number; windowMs: number },
+    ctx: Ctx,
+  ): Promise<void> {
+    const r = await this.d.limiter.hit(
+      `rl:${scope}:${this.d.mac(scope, ipKey(ctx.ip))}`,
+      rule.limit,
+      rule.windowMs,
+    );
+    if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
+  }
+
+  async challenge(ctx: Ctx): Promise<CaptchaChallenge> {
+    await this.limit("captcha-ip", PROVISIONAL.captchaChallengesPerIp, ctx);
+    return this.d.captcha.challenge(this.now());
+  }
+
+  async create(
+    input: ContactRequestInput,
+    uploads: Upload[],
+    ctx: Ctx,
+  ): Promise<ContactRequestCreated> {
+    // 1. 400. The parser has refused a second file and one over the limit; the size is checked again here so the service never
+    // depends on the parser's settings alone.
+    const fields: FieldError[] = [];
+    const name = nameProblem(input.name);
+    if (name) fields.push({ name: "name", reason: name });
+    const message = claimMessageProblem(input.message);
+    if (message) fields.push({ name: "message", reason: message });
+    if (uploads.length > 1) fields.push({ name: "file", reason: "tooMany" });
+    const upload = uploads[0] ?? null;
+    const mimeType = upload ? sniffType(upload.bytes) : null;
+    if (upload && upload.size > MAX_ATTACHMENT_BYTES)
+      fields.push({ name: "file", reason: "tooLarge" });
+    else if (upload && !mimeType) fields.push({ name: "file", reason: "badType" });
+    if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
+
+    // 2. 429.
+    await this.limit("contact-ip", PROVISIONAL.contactRequestsPerIp, ctx);
+
+    // 3. 422 captcha: spent now, given back by any later refusal.
+    const at = this.now();
+    const spent = await this.d.captcha.spend(input.altcha, at);
+    if (!spent) throw new ApiError("RULE_REFUSED", [{ name: "captcha", reason: "failed" }]);
+    const giveBack = () =>
+      spent
+        .giveBack()
+        .catch(() => this.log.warn("captcha answer not given back (it expires by itself)"));
+
+    try {
+      // 4. 422 tracking code (the domain validator; an empty value is no code).
+      const raw = (input.tracking_code ?? "").trim();
+      let trackingCode: string | null = null;
+      if (raw !== "") {
+        if (!isValidTrackingCode(raw))
+          throw new ApiError("RULE_REFUSED", [
+            { name: "tracking_code", reason: "trackingInvalid" },
+          ]);
+        trackingCode = normalizeTrackingCode(raw);
+      }
+
+      // 5. The file, then the definer.
+      let file: ContactRow["file"] = null;
+      if (upload && mimeType) {
+        const key = this.d.files.newKey("contact");
+        try {
+          await this.d.files.put(key, upload.bytes, mimeType);
+        } catch (error) {
+          if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+          throw error;
+        }
+        file = { key, mimeType, size: upload.size, sha256: upload.sha256 };
+      }
+      let created: { ref: string; receivedAt: Date };
+      try {
+        created = await this.d.port.create(
+          {
+            type: input.type,
+            name: input.name.trim(),
+            phone: input.phone,
+            email: input.email,
+            trackingCode,
+            body: input.message.trim(),
+            file,
+          },
+          at,
+        );
+      } catch (error) {
+        // No row points at the object: delete it (an orphan would be a stored file nobody can find or erase).
+        if (file) {
+          const key = file.key;
+          await this.d.files
+            .delete(key)
+            // The key is random (no personal data): logged so the object can be removed by hand.
+            .catch(() => this.log.error(`orphan object left after a failed insert: ${key}`));
+        }
+        throw error;
+      }
+      return { reference: created.ref, received_at: created.receivedAt.toISOString() };
+    } catch (error) {
+      await giveBack();
+      throw error;
+    }
+  }
+}

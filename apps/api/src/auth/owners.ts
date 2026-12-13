@@ -47,6 +47,12 @@ const CLAIMS = new Set([
   "reopenTicket",
 ]);
 
+/**
+ * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
+ * are listed so the list stays the whole map of the contract.
+ */
+const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -56,7 +62,8 @@ export class AuthOwners extends OwnerCheck {
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
-      CLAIMS.has(id)
+      CLAIMS.has(id) ||
+      CONTACT.has(id)
     );
   }
 }

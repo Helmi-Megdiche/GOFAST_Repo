@@ -4,10 +4,12 @@ import { createApp } from "./app.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
+import { contactOptions } from "./contact/wiring.ts";
+import { S3FileStore } from "./files/file-store.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
-import { loadConfig, requireBackends } from "./config.ts";
+import { loadConfig, requireBackends, requireContact } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
@@ -15,6 +17,7 @@ import { onShutdown } from "./shutdown.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
+const { altchaHmacKey, s3 } = requireContact(config);
 const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
@@ -27,7 +30,15 @@ const pricing = pricingOptions({
 const orders = ordersOptions({ db, redis, authSecret });
 const me = meOptions({ db, redis });
 const claims = claimsOptions({ db });
-const merged = mergeOptions(auth, pricing, orders, me, claims);
+// GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose).
+const contact = contactOptions({
+  db,
+  redis,
+  authSecret,
+  altchaHmacKey,
+  files: new S3FileStore(s3),
+});
+const merged = mergeOptions(auth, pricing, orders, me, claims, contact);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, {
