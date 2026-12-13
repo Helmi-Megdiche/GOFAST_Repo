@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  CreateBucketCommand,
   DeleteObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -78,6 +80,27 @@ export class S3FileStore implements FileStore {
   async delete(key: string): Promise<void> {
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
+    } catch (error) {
+      throw new FileStoreUnavailable(error);
+    }
+  }
+
+  /**
+   * Review B1: the bucket exists before the first upload. Called once at boot: a missing bucket is created (idempotent; staging and
+   * the laptop start with none); a store that cannot be reached is logged by the caller, and uploads answer 503 until it is back.
+   */
+  async ensureBucket(): Promise<"exists" | "created"> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.config.bucket }));
+      return "exists";
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+        ?.httpStatusCode;
+      if (status !== 404) throw new FileStoreUnavailable(error);
+    }
+    try {
+      await this.client.send(new CreateBucketCommand({ Bucket: this.config.bucket }));
+      return "created";
     } catch (error) {
       throw new FileStoreUnavailable(error);
     }

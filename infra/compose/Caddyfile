@@ -69,6 +69,11 @@ Disallow: /
 	import {$CADDY_MODE:open}
 
 	handle /v1/* {
+		# GH-27 (review): the largest body the api takes is the contact form (one 5 MB file and its text fields). Anything
+		# bigger stops here, before it reaches the api's memory.
+		request_body {
+			max_size 6MB
+		}
 		reverse_proxy api:4000 {
 			import upstream
 		}

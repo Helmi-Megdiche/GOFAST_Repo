@@ -34,6 +34,9 @@ const refuse = (fields: FieldError[]) => new ApiError("VALIDATION_FAILED", field
  * a text field over `maxFieldBytes` 400 (`<name>`, `maxLength`). The text fields become `req.body` (strings, checked against the
  * contract by the guard) and the files `req.uploads`.
  */
+/** After a refusal, how much more of the body is read before the connection is closed. */
+const DRAIN_MAX_BYTES = 1024 * 1024;
+
 export function registerMultipart(
   fastify: FastifyInstance,
   operations: Map<string, Operation>,
@@ -64,7 +67,14 @@ export function registerMultipart(
         finished = true;
         if (err) {
           payload.unpipe();
-          payload.resume(); // drain what the client still sends; the answer goes out once the request ends
+          // Drain what the client still sends, so the answer goes out once the request ends; but past DRAIN_MAX_BYTES the
+          // connection is closed (review S4: a refused body is not read on for minutes).
+          let drained = 0;
+          payload.on("data", (chunk: Buffer) => {
+            drained += chunk.length;
+            if (drained > DRAIN_MAX_BYTES) req.raw.destroy();
+          });
+          payload.resume();
         }
         done(err, body);
       };

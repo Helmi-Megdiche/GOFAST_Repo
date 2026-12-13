@@ -151,6 +151,10 @@ export class ContactService {
         try {
           await this.d.files.put(key, upload.bytes, mimeType);
         } catch (error) {
+          // The store may have kept the object even though its answer was lost (timeout): try to remove it (review S3).
+          await this.d.files
+            .delete(key)
+            .catch(() => this.log.error(`object may be left after a failed upload: ${key}`));
           if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
           throw error;
         }

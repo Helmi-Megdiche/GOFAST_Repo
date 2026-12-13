@@ -30,14 +30,18 @@ const pricing = pricingOptions({
 const orders = ordersOptions({ db, redis, authSecret });
 const me = meOptions({ db, redis });
 const claims = claimsOptions({ db });
-// GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose).
-const contact = contactOptions({
-  db,
-  redis,
-  authSecret,
-  altchaHmacKey,
-  files: new S3FileStore(s3),
-});
+// GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
+// missing (review B1); a store that is down does not stop the api: uploads answer 503 until it is back.
+const files = new S3FileStore(s3);
+await files
+  .ensureBucket()
+  .then((r) => r === "created" && console.log(`s3: bucket ${s3.bucket} created`))
+  .catch(() =>
+    console.error(
+      `s3: bucket ${s3.bucket} not reachable at boot (contact uploads answer 503 until it is)`,
+    ),
+  );
+const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 const merged = mergeOptions(auth, pricing, orders, me, claims, contact);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);

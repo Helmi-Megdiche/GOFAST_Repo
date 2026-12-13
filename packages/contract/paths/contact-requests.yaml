@@ -8,7 +8,7 @@ post:
     429 TOO_MANY_ATTEMPTS, limited per IP; 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used;
     422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). Then the file is stored and the ticket is written in one transaction; 503
     PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). The route is public: it
-    never reads a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no
+    never links the ticket to a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no
     second ticket.
   tags: [contact]
   x-roles: [public]

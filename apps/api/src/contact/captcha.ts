@@ -102,7 +102,7 @@ export function decodeAnswer(answer: string): Payload | null {
 /**
  * ALTCHA v1, self-hosted (MIT protocol, no third party, no cookie): a SHA-256 proof of work. challenge = sha256(salt + number),
  * signature = HMAC-SHA256(key, challenge), and the salt carries `?expires=<unix seconds>&`, so the expiry is signed too. Built with
- * node:crypto (the npm altcha-lib 2.x speaks the v2 protocol); altcha.test.ts checks it against altcha-lib 1.4.1, the v1 reference.
+ * node:crypto (the npm altcha-lib 2.x speaks the v2 protocol); captcha.test.ts checks it against altcha-lib 1.4.1, the v1 reference.
  * Stricter than the reference: an answer without `expires` is refused (the reference accepts it forever), and only SHA-256 is accepted.
  */
 export class AltchaCaptcha implements CaptchaVerifier {
@@ -155,11 +155,14 @@ export class AltchaCaptcha implements CaptchaVerifier {
     const until = this.check(answer, at);
     if (until === null) return null;
     const id = (decodeAnswer(answer) as Payload).signature;
-    const token = await this.d.used.claim(id, until - at.getTime());
+    // The record outlives the challenge by a minute, so an api whose clock is a little behind cannot accept the answer again.
+    const token = await this.d.used.claim(id, until - at.getTime() + USED_MARGIN_MS);
     if (token === null) return null;
     return { giveBack: () => this.d.used.release(id, token) };
   }
 }
+
+const USED_MARGIN_MS = 60_000;
 
 /** For the unit tests of the service: `ok-*` answers pass once each. */
 export class FakeCaptcha implements CaptchaVerifier {

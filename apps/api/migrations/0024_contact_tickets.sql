@@ -110,7 +110,9 @@ create policy contact_writer_insert on core.tickets for insert to fastgo_claim_w
   with check (category = 'contact' and opened_by is null and status = 'open' and closed_at is null and archived_at is null);
 
 -- author_kind: the claim policy of 0021 forces `client` for the caller's own messages, this one `contact` with no author. Neither lets the
--- writer write `staff` or an internal note (S5 of #24).
+-- writer write `staff` or an internal note (S5 of #24). This grant replaces the line of the 0021 header that says the writer never has
+-- `author_kind` (RV-11). Known limit (review, 13 Dec): this policy does not check that the ticket is a contact ticket, because the writer
+-- cannot read contact tickets back; the writer is NOLOGIN and only `create_contact_request` uses it, with the ticket it has just made.
 grant insert (author_kind) on core.ticket_messages to fastgo_claim_writer;
 create policy contact_writer_insert on core.ticket_messages for insert to fastgo_claim_writer
   with check (author_kind = 'contact' and author_id is null and not is_internal);

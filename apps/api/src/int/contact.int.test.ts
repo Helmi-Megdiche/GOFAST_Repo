@@ -12,7 +12,7 @@ import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../conta
 import { fileOf, type FormFile, multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
-import { type FileStore, S3FileStore } from "../files/file-store.ts";
+import { type FileStore, FileStoreUnavailable, S3FileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -113,6 +113,21 @@ afterAll(async () => {
   await stopS3?.();
   await testDb?.stop();
 });
+
+/** Review S3: the store keeps the object but its answer is lost (a timeout after the write). */
+class LostAnswerStore implements FileStore {
+  constructor(private readonly target: FileStore) {}
+  newKey(prefix: string) {
+    return this.target.newKey(prefix);
+  }
+  async put(key: string, bytes: Buffer, type: string) {
+    await this.target.put(key, bytes, type);
+    throw new FileStoreUnavailable(new Error("answer lost"));
+  }
+  delete(key: string) {
+    return this.target.delete(key);
+  }
+}
 
 let ipSeq = 0;
 let ip = "10.27.0.1";
@@ -304,6 +319,41 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
     );
     clock.now = expires - 1;
     expect((await send(multipartForm(fields(late)))).statusCode).toBe(201);
+  });
+
+  it("plan OK note: two parallel submits of one answer, exactly one passes (SET NX), one ticket", async () => {
+    const answer = await solved();
+    const before = await count("core.tickets");
+    const both = await Promise.all([
+      send(multipartForm(fields(answer))),
+      send(multipartForm(fields(answer, { message: "La même réponse." }))),
+    ]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 422]);
+    expect(await count("core.tickets")).toBe(before + 1);
+  });
+
+  it("review S3: an upload whose answer is lost (the store kept it) leaves no object behind (503)", async () => {
+    store.target = new LostAnswerStore(real);
+    const before = await state();
+    const res = await send(multipartForm(fields(await solved()), [jpeg(2000)]));
+    expect(res.statusCode).toBe(503);
+    expect(await state()).toEqual(before);
+  });
+
+  it("review B1: ensureBucket creates a missing bucket once, then finds it", async () => {
+    const fresh = new S3FileStore({
+      ...(real as unknown as { config: ConstructorParameters<typeof S3FileStore>[0] }).config,
+      bucket: `fresh-${ipSeq}`,
+    });
+    try {
+      expect(await fresh.ensureBucket()).toBe("created");
+      expect(await fresh.ensureBucket()).toBe("exists");
+      expect(await down.ensureBucket().catch((e: unknown) => e)).toBeInstanceOf(
+        FileStoreUnavailable,
+      );
+    } finally {
+      fresh.destroy();
+    }
   });
 
   it("422 tracking code, nothing stored, and the same answer works once the code is fixed (given back, RV-22)", async () => {
