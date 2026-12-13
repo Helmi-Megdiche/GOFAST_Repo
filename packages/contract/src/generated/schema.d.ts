@@ -24,6 +24,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/captcha-challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A captcha challenge for a public form
+         * @description Addition to the cahier (GH-27, FE-06). A new ALTCHA challenge (self-hosted proof of work, no third party, no cookie) for the contact form. Nothing is stored when it is made; the answer is checked by POST /v1/contact-requests. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`). Never cached (`Cache-Control: no-store`).
+         */
+        get: operations["getCaptchaChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the contact form (opens a ticket)
+         * @description Addition to the cahier (GH-27, FE-06). Opens a ticket of category `contact` with the request text as its first message, and the file if one is sent. The answer's `reference` (T-NNNN) is the acknowledgement on screen; no SMS is sent. Checks, in this order, all before anything is stored: 400 VALIDATION_FAILED for the form and the file (the size limit is enforced while reading the upload); 429 TOO_MANY_ATTEMPTS, limited per IP; 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used; 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). Then the file is stored and the ticket is written in one transaction; 503 PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). The route is public: it never reads a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no second ticket.
+         */
+        post: operations["createContactRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -840,11 +880,56 @@ export interface components {
             /** @enum {string} */
             status: "canceled";
         };
+        /** @description An ALTCHA challenge (v1, SHA-256 proof of work). The client finds `number` such that sha256(salt + number) = challenge, with 0 <= number <= maxnumber, and sends back the payload described on `ContactRequestInput.altcha`. The salt carries `expires` (Unix seconds): the challenge expires a short time after it is made (provisional team decision, #189). Each solved challenge is accepted once. */
+        CaptchaChallenge: {
+            /** @enum {string} */
+            algorithm: "SHA-256";
+            challenge: string;
+            maxnumber: number;
+            /** @description Random hex, then `?expires=<unix seconds>&`. Signed with the challenge; changing it fails the check. */
+            salt: string;
+            /** @description HMAC-SHA256 of the challenge with the server's key. */
+            signature: string;
+        };
         /**
          * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
          * @enum {string}
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
+        ContactRequestCreated: {
+            /** Format: date-time */
+            received_at: string;
+            /** @description The ticket's reference, the acknowledgement shown on screen. */
+            reference: components["schemas"]["TicketRef"];
+        };
+        /** @description The contact form, as `multipart/form-data`: text fields and at most one file part named `file`. Each text field is sent once. */
+        ContactRequestInput: {
+            /** @description The solved challenge: base64 of the JSON `{ "algorithm", "challenge", "number", "salt", "signature" }` (the ALTCHA widget's payload). A payload that is malformed, wrong, signed with another key, expired or already used answers 422 RULE_REFUSED (`captcha`, `failed`). */
+            altcha: string;
+            /**
+             * Format: email
+             * @description At most 254 characters (CONTACT_EMAIL_MAX_CHARS, the longest address SMTP carries).
+             */
+            email: string;
+            /**
+             * Format: binary
+             * @description Optional, one file. JPEG, PNG, WebP or PDF, read from its first bytes (the file name and the declared type are not trusted): another content answers 400 (`file`, `badType`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one byte more answers 400 (`file`, `tooLarge`). A second file answers 400 (`file`, `tooMany`). The file is stored unscanned and is served to nobody until a virus scan says it is clean (#215).
+             */
+            file?: string;
+            /** @description The request text, the first message of the ticket. Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 2 000 characters (code points, CLAIM_MESSAGE_MAX_CHARS). */
+            message: string;
+            /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 100 characters (code points), a technical limit with no source in the cahier (CONTACT_NAME_MAX_CHARS). */
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+            /** @description Optional; an empty value counts as absent. Trimmed and uppercased, then checked as a tracking number (FG-XXXX-XXXX): another value answers 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). A code that matches an order links the ticket to it; one that matches none is kept as written. Nothing in the answer says whether it matched. */
+            tracking_code?: string;
+            type: components["schemas"]["ContactRequestType"];
+        };
+        /**
+         * @description What the person asks for (the form's type selector, also set by `?type=`).
+         * @enum {string}
+         */
+        ContactRequestType: "question" | "quote" | "claim";
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
@@ -1802,6 +1887,63 @@ export interface operations {
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getCaptchaChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new challenge. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptchaChallenge"];
+                };
+            };
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createContactRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ContactRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket is open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRequestCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            409: components["responses"]["KeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     listDevices: {

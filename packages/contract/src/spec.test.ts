@@ -1171,3 +1171,117 @@ describe("GH-24 claims (client side only; the staff routes come with #44)", () =
     expect(String(op("reopenTicket")?.op.description)).toMatch(/409 STATE_CONFLICT/);
   });
 });
+
+describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted captcha", () => {
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const text = (id: string) => String(op(id)?.op.description);
+
+  it.each([
+    ["getCaptchaChallenge", "GET", "/v1/captcha-challenges", "none"],
+    ["createContactRequest", "POST", "/v1/contact-requests", "key"],
+  ] as const)(
+    "%s: %s %s is a public addition, limited per IP, never 403",
+    (id, method, path, replay) => {
+      const found = op(id);
+      expect([found?.method, found?.path]).toEqual([method, path]);
+      expect(found?.op["x-roles"]).toEqual(["public"]);
+      expect(found?.op["x-replay"]).toBe(replay);
+      expect(found?.op["x-cahier"]).toBe("addition");
+      expect(found?.op.security).toEqual([]);
+      const responses = Object.keys(found?.op.responses as Json);
+      expect(responses).toContain("429");
+      expect(responses).not.toContain("401");
+      expect(responses).not.toContain("403");
+    },
+  );
+
+  it("the challenge is ALTCHA v1 (SHA-256, hex challenge and signature, a salt that carries the expiry) and is never cached", () => {
+    expect(required("CaptchaChallenge")).toEqual([
+      "algorithm",
+      "challenge",
+      "maxnumber",
+      "salt",
+      "signature",
+    ]);
+    expect(schemas.CaptchaChallenge?.additionalProperties).toBe(false);
+    expect(props("CaptchaChallenge").algorithm).toMatchObject({ enum: ["SHA-256"] });
+    for (const hex of ["challenge", "signature"])
+      expect(props("CaptchaChallenge")[hex]).toMatchObject({ pattern: "^[0-9a-f]{64}$" });
+    expect(String(props("CaptchaChallenge").salt?.description)).toContain("expires");
+    const ok = (op("getCaptchaChallenge")?.op.responses as Record<string, Json>)["200"] as Json;
+    expect((ok.headers as Json)["Cache-Control"]).toBeDefined();
+  });
+
+  it("the form is multipart only, closed, with the fields of the web form, an optional tracking code and one optional file", () => {
+    const body = (op("createContactRequest")?.op.requestBody as Json).content as Json;
+    expect(Object.keys(body)).toEqual(["multipart/form-data"]);
+    expect(schemas.ContactRequestInput?.additionalProperties).toBe(false);
+    expect(required("ContactRequestInput")).toEqual([
+      "type",
+      "name",
+      "phone",
+      "email",
+      "message",
+      "altcha",
+    ]);
+    expect(Object.keys(props("ContactRequestInput")).sort()).toEqual(
+      ["altcha", "email", "file", "message", "name", "phone", "tracking_code", "type"].sort(),
+    );
+    expect(schemas.ContactRequestType?.enum).toEqual(["question", "quote", "claim"]);
+    expect(props("ContactRequestInput").file).toMatchObject({ type: "string", format: "binary" });
+    expect(props("ContactRequestInput").phone).toMatchObject({
+      $ref: "#/components/schemas/PhoneE164",
+    });
+    // The caps the database repeats (0024); apps/api/src/contact/contact.contract.test.ts compares them with packages/domain.
+    expect(props("ContactRequestInput").message).toMatchObject({ minLength: 1, maxLength: 2000 });
+    expect(props("ContactRequestInput").name).toMatchObject({ minLength: 1, maxLength: 100 });
+    expect(props("ContactRequestInput").email).toMatchObject({ format: "email", maxLength: 254 });
+    // The format is the domain validator's (422 trackingInvalid, plan v2), not a pattern the guard would answer 400 for.
+    expect(props("ContactRequestInput").tracking_code?.pattern).toBeUndefined();
+  });
+
+  it("documents the order of checks, the reasons, the file rule and the replay", () => {
+    const d = text("createContactRequest");
+    const order = [
+      "400 VALIDATION_FAILED",
+      "429 TOO_MANY_ATTEMPTS",
+      "(`captcha`, `failed`)",
+      "trackingInvalid",
+      "503",
+    ];
+    const at = order.map((s) => d.indexOf(s));
+    expect(
+      at.every((i) => i >= 0),
+      JSON.stringify(at),
+    ).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(d).toMatch(/never reads a session/);
+    expect(d).toMatch(/no SMS/);
+    const file = String(props("ContactRequestInput").file?.description);
+    for (const s of [
+      "JPEG",
+      "PNG",
+      "WebP",
+      "PDF",
+      "first bytes",
+      "`badType`",
+      "`tooLarge`",
+      "`tooMany`",
+      "5 242 880",
+    ])
+      expect(file).toContain(s);
+    expect(Object.keys(op("createContactRequest")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["201", "400", "409", "422", "429", "503"]),
+    );
+  });
+
+  it("answers the ticket reference (T-NNNN) and the time it was received, nothing else", () => {
+    expect(required("ContactRequestCreated")).toEqual(["reference", "received_at"]);
+    expect(schemas.ContactRequestCreated?.additionalProperties).toBe(false);
+    expect(props("ContactRequestCreated").reference).toMatchObject({
+      $ref: "#/components/schemas/TicketRef",
+    });
+  });
+});

@@ -46,6 +46,8 @@ tags:
     description: Profile, address book and recipients of the signed-in account.
   - name: claims
     description: The client's claims on their orders and the messages with GOFAST (GH-24).
+  - name: contact
+    description: The public contact form, which opens a ticket, and its captcha (GH-27).
   - name: driver
     description: The driver app's sign-in by device and PIN, devices and availability.
   - name: missions
@@ -127,6 +129,10 @@ paths:
     $ref: paths/ticket-messages.yaml
   /v1/tickets/{id}/reopen:
     $ref: paths/ticket-reopen.yaml
+  /v1/captcha-challenges:
+    $ref: paths/captcha-challenges.yaml
+  /v1/contact-requests:
+    $ref: paths/contact-requests.yaml
 components:
   securitySchemes:
     sessionCookie:
