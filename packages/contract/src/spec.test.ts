@@ -1050,7 +1050,7 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     }
     expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
     // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
-    expect(String(props("Order").cod_total_millimes.description)).toMatch(/canceled/);
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
   });
 
   it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
