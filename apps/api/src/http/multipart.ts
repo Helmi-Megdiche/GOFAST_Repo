@@ -79,7 +79,9 @@ export function registerMultipart(
             fileSize: limits.maxFileBytes + 1,
             files: 1,
             fields: textFields.size,
-            parts: textFields.size + 1,
+            // busboy emits `partsLimit` when the count REACHES the limit (and `fieldsLimit`, `filesLimit` only past it): every text
+            // field and one file make textFields.size + 1 parts, so the limit is one more and reaching it means one part too many.
+            parts: textFields.size + 2,
             fieldSize: limits.maxFieldBytes + 1, // same rule as fileSize
             fieldNameSize: 100,
             headerPairs: 20,

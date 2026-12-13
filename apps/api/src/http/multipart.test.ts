@@ -78,6 +78,20 @@ describe("GH-27: the multipart parser enforces its own limits while reading", ()
     expect(seen).toEqual([]);
   });
 
+  it("every text field and the file together pass (the parts limit is not reached by a full form)", async () => {
+    seen = [];
+    const res = await post("/up", multipartForm({ a: "1", b: "2" }, [file(10)]));
+    expect(res.statusCode).toBe(200);
+    expect(seen).toEqual([{ body: { a: "1", b: "2" }, sizes: [10] }]);
+  });
+
+  it("one part too many is refused", async () => {
+    seen = [];
+    const res = await post("/up", multipartForm({ a: "1", b: "2", c: "3" }, [file(10)]));
+    expect(res.statusCode).toBe(400);
+    expect(seen).toEqual([]);
+  });
+
   it("a text field of exactly its limit passes", async () => {
     seen = [];
     expect((await post("/up", multipartForm({ a: "x".repeat(10) }))).statusCode).toBe(200);

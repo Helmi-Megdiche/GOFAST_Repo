@@ -10,6 +10,8 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { contactOptions } from "../contact/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -133,6 +135,9 @@ beforeAll(async () => {
     ordersOptions(deps),
     meOptions(deps),
     claimsOptions(deps),
+    // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
+    // is tested in contact.int.test.ts).
+    contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -351,6 +356,17 @@ describe("Schemathesis against the contract", () => {
       ["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-27: the public contact form and its captcha. A schema-valid form answers 422 (`captcha` `failed`: Schemathesis cannot solve the
+  // proof of work), and 429 after the per-IP limit, both documented, so `positive_data_acceptance` is off. Every other check runs,
+  // `negative_data_rejection` included (no Cookie header here): a form that breaks the schema must be 400 before the limit and the
+  // captcha. The 201 path, the file and the refusals are in contact.int.test.ts.
+  it("finds no difference on the contact form and its captcha (public)", async () => {
+    await schemathesis(
+      ["getCaptchaChallenge", "createContactRequest"],
+      ["unsupported_method", "positive_data_acceptance"],
     );
   });
 

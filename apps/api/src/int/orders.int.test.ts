@@ -290,8 +290,10 @@ describe("definer functions", () => {
       "claim_for_update",
       "close_account",
       "confirm_order",
+      "contact_order_id",
       "create_account",
       "create_claim",
+      "create_contact_request",
       "lock_order",
       "login_account",
       "mark_phone_verified",
@@ -338,11 +340,28 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GH-27: the order lookup of the contact form belongs to fastgo_public_reader and only fastgo_claim_writer may call it (not the app).
+      if (f.proname === "contact_order_id") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_public_reader",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // GH-24: the claim definers belong to fastgo_claim_writer; the app calls the three writers, nobody calls the two helpers directly.
+      // GH-27: create_contact_request too, called by the app.
       if (
-        ["claim_actor", "claim_for_update", "create_claim", "reply_claim", "reopen_claim"].includes(
-          f.proname,
-        )
+        [
+          "claim_actor",
+          "claim_for_update",
+          "create_claim",
+          "reply_claim",
+          "reopen_claim",
+          "create_contact_request",
+        ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
