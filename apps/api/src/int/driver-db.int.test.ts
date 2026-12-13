@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "./harness.ts";
+import { stagingEnrol, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-205 DA1 (0022): the driver's phones, availability and the definers, in the database. The HTTP side is in driver-signin.int.test.ts.
 // RV-21: the app writes neither table. RV-19: the stored role decides. RV-23: every CHECK with its NULL case.
@@ -13,6 +13,7 @@ const rows = async (text: string, values: unknown[] = []) =>
 
 beforeAll(async () => {
   db = await startTestDb();
+  await stagingEnrol(db.superClient);
 }, 240_000);
 afterAll(async () => {
   await db?.stop();
@@ -401,6 +402,29 @@ describe("GH-205: the definers", () => {
         a,
       ]),
     ).toEqual([{ ok: false }]);
+  });
+
+  it("staging only (supervisor on #205): without the database switch both enrol definers refuse (42501), even when a session sets it", async () => {
+    const d = await account("driver");
+    await stagingEnrol(db.superClient, false);
+    try {
+      await expect(enrol(d)).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        q("select core.driver_create_account('Ali Test', '+21698000444')"),
+      ).rejects.toMatchObject({ code: "42501" });
+      // a session-level SET does not count: only the database setting does
+      await q("set fastgo.staging_enrol = on");
+      await expect(enrol(d)).rejects.toMatchObject({ code: "42501" });
+      await q("reset fastgo.staging_enrol");
+      expect(
+        (
+          await rows("select count(*)::int as n from core.driver_devices where driver_id = $1", [d])
+        )[0]!.n,
+      ).toBe(0);
+    } finally {
+      await stagingEnrol(db.superClient);
+    }
+    expect((await enrol(d)).id).toBeTruthy();
   });
 
   it("enrol refuses a non-driver, a closed driver, and a second active phone (one per driver, #189)", async () => {

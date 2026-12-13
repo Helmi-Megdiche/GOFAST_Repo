@@ -36,9 +36,10 @@ describe("GH-205: the staging driver:enrol command", () => {
       DATABASE_MIGRATOR_URL: "postgres://x@127.0.0.1:1/x",
       AUTH_SECRET: "s".repeat(40),
     };
-    expect((await run(["--driver", ID], { ...ok, NODE_ENV: "production" })).text).toMatch(
-      /refuses NODE_ENV=production/,
-    );
+    for (const env of [{ NODE_ENV: "production" }, { APP_ENV: "production" }])
+      expect((await run(["--driver", ID], { ...ok, ...env })).text).toMatch(
+        /refuses NODE_ENV or APP_ENV production/,
+      );
     for (const pin of [undefined, "", "12", "12345", "12a4"])
       expect((await run(["--driver", ID], { ...ok, DRIVER_PIN: pin })).text).toMatch(/DRIVER_PIN/);
     expect((await run(["--driver", ID], { ...ok, DATABASE_MIGRATOR_URL: undefined })).text).toMatch(

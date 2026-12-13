@@ -192,3 +192,22 @@ export async function startRedis(): Promise<{ url: string; stop: () => Promise<v
     },
   };
 }
+
+/**
+ * GH-205: turn on the staging-only switch of the driver enrolment definers (`fastgo.staging_enrol`, a database setting set by hand on
+ * staging) for a test database. `on = false` takes it away again.
+ */
+export async function stagingEnrol(
+  superClient: { query(text: string): Promise<unknown> },
+  on = true,
+): Promise<void> {
+  const r = (await superClient.query("select current_database() as d")) as {
+    rows: { d: string }[];
+  };
+  const name = r.rows[0]!.d.replace(/"/g, '""');
+  await superClient.query(
+    on
+      ? `alter database "${name}" set fastgo.staging_enrol = on`
+      : `alter database "${name}" reset fastgo.staging_enrol`,
+  );
+}

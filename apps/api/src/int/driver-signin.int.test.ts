@@ -14,7 +14,7 @@ import { DRIVER_LIMITS } from "../driver/driver.service.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-205 DA1 (LIV-01, DR19, DR20) over HTTP: the phone and PIN sign-in, both transports, the lock, the phones, and that removing a
 // phone ends its sessions. The database side (grants, RLS, CHECKs, definers) is in driver-db.int.test.ts.
@@ -41,6 +41,7 @@ beforeAll(async () => {
   db = new Db(testDb.url("fastgo_app"), 4);
   migrator = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
   await migrator.connect();
+  await stagingEnrol(testDb.superClient);
   const deps = {
     db,
     redis,
@@ -161,6 +162,8 @@ const signIn = (deviceId: string, pin = PIN, transport?: "cookie" | "bearer", ip
   call("POST", "/v1/driver/sessions", {
     body: { device_id: deviceId, pin, ...(transport ? { transport } : {}) },
     ip,
+    // the iPhone PWA signs in from our own origin (login CSRF rule for the cookie transport)
+    headers: { origin: ORIGIN },
   });
 
 describe("GH-205 LIV-01: the device hint (AL01)", () => {
@@ -200,6 +203,20 @@ describe("GH-205 LIV-01: the device hint (AL01)", () => {
     const r = await call("GET", `/v1/driver/devices/${d.deviceId}`, { ip: from });
     expect(r.statusCode).toBe(429);
     expect(Number(r.headers["retry-after"])).toBeGreaterThan(0);
+    expect(r.headers.date).toBeTruthy();
+  });
+
+  it("only misses count per IP: drivers sharing one depot address are not blocked (supervisor on #205, S2)", async () => {
+    const a = await driverWithPhone();
+    const b = await driverWithPhone();
+    const from = freshIp();
+    const per = Math.ceil((DRIVER_LIMITS.hintPerIp.limit + 2) / 2);
+    expect(per).toBeLessThanOrEqual(DRIVER_LIMITS.hintPerDevice.limit);
+    for (let i = 0; i < per; i += 1)
+      for (const d of [a, b])
+        expect(
+          (await call("GET", `/v1/driver/devices/${d.deviceId}`, { ip: from })).statusCode,
+        ).toBe(200);
   });
 });
 
@@ -293,10 +310,43 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     });
   });
 
+  it("login CSRF: the cookie sign-in needs an allowed Origin and JSON (403, nothing set); the bearer sign-in does not", async () => {
+    const d = await driverWithPhone();
+    const body = { device_id: d.deviceId, pin: PIN };
+    for (const headers of [{}, { origin: "https://evil.example" }] as Record<string, string>[]) {
+      const r = await call("POST", "/v1/driver/sessions", { body, ip: freshIp(), headers });
+      expect([r.statusCode, r.headers["set-cookie"]]).toEqual([403, undefined]);
+    }
+    const form = await app.inject({
+      method: "POST",
+      url: "/v1/driver/sessions",
+      remoteAddress: freshIp(),
+      headers: { origin: ORIGIN, "content-type": "text/plain" },
+      payload: JSON.stringify(body),
+    });
+    expect(form.statusCode).not.toBe(201);
+    const bearer = await call("POST", "/v1/driver/sessions", {
+      body: { ...body, transport: "bearer" },
+      ip: freshIp(),
+    });
+    expect(bearer.statusCode).toBe(201);
+  });
+
+  it("sign-in misses count per IP: unknown phones answer 404, then 429 past the limit (supervisor on #205, M1)", async () => {
+    const from = freshIp();
+    for (let i = 0; i < DRIVER_LIMITS.signInPerIp.limit; i += 1)
+      expect((await signIn(crypto.randomUUID(), PIN, "cookie", from)).statusCode).toBe(404);
+    const r = await signIn(crypto.randomUUID(), PIN, "cookie", from);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers["retry-after"])).toBeGreaterThan(0);
+    expect(r.headers.date).toBeTruthy();
+  });
+
   it("a wrong PIN is 401 pin invalidCredentials; a PIN of another length too (not a 400)", async () => {
     const d = await driverWithPhone();
     for (const pin of ["0000", "12", "123456789"]) {
       const r = await signIn(d.deviceId, pin, "cookie", freshIp());
+      expect(r.headers.date).toBeTruthy();
       expect([pin, r.statusCode, r.json().error.fields]).toEqual([
         pin,
         401,

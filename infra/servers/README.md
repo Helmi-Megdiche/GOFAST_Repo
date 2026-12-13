@@ -168,3 +168,15 @@ sudo bash offboard.sh <github-login>             # do it, then list what remains
 Run it as root on every server. It ends the person's sessions, deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
 
 **A removed uid can be given to the next new account.** So any file the script lists as owned by the old uid must be deleted or re-owned before you add someone, or the new person inherits it.
+
+### Staging only: driver enrolment by command (GH-205)
+
+Until the back-office enrolment (G-30), staging enrols a test driver's phone with `pnpm --filter @fastgo/api driver:enrol` (after
+`pnpm build`; usage in `apps/api/src/driver/enrol-cli.ts`). Its two database functions refuse unless the database has this setting,
+which **only staging** gets, once, by hand (as a superuser or the database owner):
+
+```sql
+alter database fastgo set fastgo.staging_enrol = on;
+```
+
+Never run this on production. Without it every call answers "for staging only".

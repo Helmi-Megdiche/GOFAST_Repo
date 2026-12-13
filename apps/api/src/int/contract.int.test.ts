@@ -16,7 +16,7 @@ import { bundledSpecPath } from "../http/spec.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 process.env.MSYS_NO_PATHCONV = "1";
 const run = promisify(execFile);
@@ -207,6 +207,7 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   holderCookie = await new SessionStore(redis).create(holderAccount, false, holderFrom);
+  await stagingEnrol(testDb.superClient);
   // GH-205: a driver with a phone (the staging command's code), signed in with the bearer, and a Logistique member with the cookie.
   const enrolled = await enrol(
     testDb.superClient,
@@ -377,6 +378,8 @@ describe("Schemathesis against the contract", () => {
     await schemathesis(
       ["getDriverDevice", "createDriverSession"],
       ["unsupported_method", "positive_data_acceptance"],
+      // the cookie sign-in needs an allowed Origin (login CSRF, supervisor on #205); without it every call is 403
+      [`Origin: ${ORIGIN}`],
     );
   });
 

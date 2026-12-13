@@ -15,6 +15,7 @@ import type { components } from "@fastgo/contract";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type CsrfOptions, CSRF_OPTIONS } from "../auth/csrf.ts";
 import { driverCookieOptions } from "../auth/sessions.ts";
+import { ApiError } from "../http/errors.ts";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { DriverService } from "./driver.service.ts";
@@ -48,6 +49,14 @@ export class DriverController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Schemas["DriverSignedIn"]> {
+    // Login CSRF (supervisor on #205, 13 Dec): the cookie transport opens a website session, so it needs an allowed Origin and a
+    // JSON body even without a cookie, like the other session openers (#192). The Android app (bearer) sends no cookie.
+    if (body.transport !== "bearer") {
+      const origin = req.headers.origin;
+      const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
+      if (!origin || !this.cookie.allowedOrigins.includes(origin) || !json)
+        throw new ApiError("ACCESS_DENIED");
+    }
     const previousSession = (req.cookies ?? {})[this.cookie.cookieName];
     const s = await this.drivers.signIn(body, { ip: req.ip, previousSession });
     if (s.cookie) void reply.setCookie(this.cookie.cookieName, s.sessionId, driverCookieOptions());

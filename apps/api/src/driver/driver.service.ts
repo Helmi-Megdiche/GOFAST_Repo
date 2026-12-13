@@ -165,6 +165,9 @@ export class DriverService {
       )
     ).rows[0] as { driver_id: string; first_name: string | null } | undefined;
     if (!row) throw new ApiError("NOT_FOUND");
+    // Only misses count per IP: many drivers share one depot Wi-Fi or one carrier address (supervisor on #205, 13 Dec). The
+    // per-device limit still caps a known phone.
+    await this.d.limiter.undo(byIp.key);
     const lock = pinLock(await this.pinState(row.driver_id), this.now().getTime());
     return {
       first_name: row.first_name ?? "",
@@ -197,7 +200,13 @@ export class DriverService {
           on_duty: boolean;
         }
       | undefined;
-    if (!row) throw new ApiError("NOT_FOUND");
+    if (!row) {
+      // A miss counts per IP (the answer stays 404 until the address is over the limit), so this route cannot probe device ids
+      // without limit (supervisor on #205, M1).
+      const miss = await this.limit("driver-login-ip", ipKey(ctx.ip), DRIVER_LIMITS.signInPerIp);
+      if (!miss.allowed) throw this.tooMany(miss.retryAfterMs);
+      throw new ApiError("NOT_FOUND");
+    }
 
     const at = this.now().getTime();
     const lock = pinLock(await this.pinState(row.driver_id), at);

@@ -10,7 +10,8 @@ import { deviceHashOf, pinSecretOf } from "./driver.service.ts";
 // `... --name "<full name>" --phone +216XXXXXXXX [--label <text>]` (creates the driver account first). The PIN comes from the
 // environment (DRIVER_PIN), never from the command line (it would show in the process list and the shell history). It connects with
 // DATABASE_MIGRATOR_URL (the operator's login) and calls the definers core.driver_create_account and core.driver_enrol, which audit.
-// The phone's device_id is made here and printed once: it is not stored, only its HMAC (AUTH_SECRET, the API's key).
+// The database must have `fastgo.staging_enrol = on` too (set by hand on staging only, infra/servers/README.md): the definers refuse
+// without it, whatever this process says about its environment. The phone's device_id is made here and printed once: it is not stored, only its HMAC (AUTH_SECRET, the API's key).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE = `usage (staging only, DRIVER_PIN in the environment):
@@ -94,9 +95,9 @@ export async function main(
   env: Record<string, string | undefined>,
   out: Out,
 ): Promise<number> {
-  if (env["NODE_ENV"] === "production") {
+  if (env["NODE_ENV"] === "production" || env["APP_ENV"] === "production") {
     out.err(
-      "driver:enrol is for staging and tests only; it refuses NODE_ENV=production (enrolment is G-30, #189)",
+      "driver:enrol is for staging and tests only; it refuses NODE_ENV or APP_ENV production (enrolment is G-30, #189)",
     );
     return 1;
   }

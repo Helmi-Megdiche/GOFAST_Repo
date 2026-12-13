@@ -186,6 +186,12 @@ create function core.driver_enrol(p_driver uuid, p_hash text, p_pin_hash text, p
 declare
   v_id uuid;
 begin
+  -- Staging only (supervisor on #205, 13 Dec): a database setting set by hand on staging, read from the catalog (a session SET cannot
+  -- turn it on): `alter database <db> set fastgo.staging_enrol = on`. Production never has it.
+  if not exists (select 1 from pg_catalog.pg_db_role_setting s join pg_catalog.pg_database d on d.oid = s.setdatabase
+                  where d.datname = current_database() and s.setrole = 0 and 'fastgo.staging_enrol=on' = any (s.setconfig)) then
+    raise exception 'driver enrolment by command is for staging only (fastgo.staging_enrol is off)' using errcode = 'insufficient_privilege';
+  end if;
   if not exists (select 1 from core.accounts a where a.id = p_driver and a.role = 'driver' and a.status = 'active') then
     raise exception 'not an active driver account' using errcode = 'check_violation';
   end if;
@@ -206,6 +212,12 @@ create function core.driver_create_account(p_full_name text, p_phone text) retur
 declare
   v_id uuid;
 begin
+  -- Staging only (supervisor on #205, 13 Dec): a database setting set by hand on staging, read from the catalog (a session SET cannot
+  -- turn it on): `alter database <db> set fastgo.staging_enrol = on`. Production never has it.
+  if not exists (select 1 from pg_catalog.pg_db_role_setting s join pg_catalog.pg_database d on d.oid = s.setdatabase
+                  where d.datname = current_database() and s.setrole = 0 and 'fastgo.staging_enrol=on' = any (s.setconfig)) then
+    raise exception 'driver enrolment by command is for staging only (fastgo.staging_enrol is off)' using errcode = 'insufficient_privilege';
+  end if;
   if p_full_name is null or btrim(p_full_name) = '' then
     raise exception 'a driver has a name' using errcode = 'check_violation';
   end if;
