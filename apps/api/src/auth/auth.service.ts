@@ -221,7 +221,7 @@ export class AuthService {
     const row = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(
-          sql`select id, role, status, phone_e164, locale, matched from core.google_account(${who.sub}, ${who.email})`,
+          sql`select id, role, status, phone_e164, locale, google_sub, matched from core.google_account(${who.sub}, ${who.email})`,
         ),
       )
     ).rows[0] as
@@ -231,6 +231,7 @@ export class AuthService {
           status: string;
           phone_e164: string | null;
           locale: string;
+          google_sub: string | null;
           matched: "sub" | "email";
         }
       | undefined;
@@ -238,7 +239,12 @@ export class AuthService {
     if (row) {
       // R103: the cahier lists Particulier and Commerçant only; staff and drivers sign in elsewhere.
       if (row.role !== "individual" && row.role !== "merchant") throw new ApiError("ACCESS_DENIED");
+      // Defence only: a closed account has neither e-mail nor Google identity left (R105), so it is never found here.
       if (row.status !== "active") throw new ApiError("AUTH_REQUIRED");
+      // The e-mail's account is already joined to another Google identity: refused before any SMS (review B1). A join does not
+      // replace an identity; whether it should is a question for the supervisor (#212).
+      if (row.matched === "email" && row.google_sub !== null)
+        throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
       if (row.matched === "email") await this.joinGoogle(row, who, body.link_code ?? null);
       await this.d.limiter.undo(byIp.key);
       await this.audit(
@@ -258,6 +264,13 @@ export class AuthService {
     const phone = this.phoneOf(body.phone);
     if (body.terms_accepted !== true)
       throw new ApiError("RULE_REFUSED", [{ name: "terms_accepted", reason: "termsRequired" }]);
+    // RV-22 (review S4): a taken phone is refused before the phone check is spent, not by the unique index after it.
+    const taken = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select 1 from core.login_account(${phone}, null)`),
+      )
+    ).rows.length;
+    if (taken > 0) throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "googlePhone")))
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     const locale = body.locale ?? ctx.locale ?? "fr";
@@ -295,7 +308,12 @@ export class AuthService {
     if (!row.phone_e164) throw new Error("google join: the account has no phone");
     if (linkCode === null) {
       const code = sixDigitCode(CODE_LENGTH);
-      const sent = await this.d.checks.send(row.phone_e164, "googleLink", code);
+      const sent = await this.d.checks.send(
+        row.phone_e164,
+        "googleLink",
+        code,
+        this.linkScope(who.sub),
+      );
       if (!sent.ok) throw this.tooMany(sent.retryAfterMs);
       const payload = {
         kind: "code",
@@ -311,7 +329,12 @@ export class AuthService {
       );
       throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "linkCodeRequired" }]);
     }
-    const r = await this.d.checks.verify(row.phone_e164, "googleLink", linkCode);
+    const r = await this.d.checks.verify(
+      row.phone_e164,
+      "googleLink",
+      linkCode,
+      this.linkScope(who.sub),
+    );
     if (!r.ok) {
       if (r.reason === "locked") throw this.tooMany(r.retryAfterMs);
       throw new ApiError("RULE_REFUSED", [
@@ -319,7 +342,7 @@ export class AuthService {
       ]);
     }
     // The verify left a one-time proof in Redis; it is not needed (the join happens now), so it is burnt.
-    await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink");
+    await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink", this.linkScope(who.sub));
     try {
       await this.d.db.withNoActor((tx) =>
         tx.execute(
@@ -327,8 +350,19 @@ export class AuthService {
         ),
       );
     } catch (error) {
+      // A join raced with another one (the row changed after the read): the account is no longer free to join.
+      const code =
+        (error as { code?: string; cause?: { code?: string } }).cause?.code ??
+        (error as { code?: string }).code;
+      if (code === "23514")
+        throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
       throw this.duplicate(error);
     }
+  }
+
+  /** The join code is bound to the Google identity that asked for it (review S2): a code sent for one `sub` joins no other. */
+  private linkScope(sub: string): string {
+    return this.d.keys.mac("google-link", sub);
   }
 
   /** R101: a taken phone or e-mail is a refusal of the rule, with the field that is taken. */
@@ -340,6 +374,9 @@ export class AuthService {
     const code = e.cause?.code ?? e.code;
     if (code !== "23505") return error;
     const where = `${e.cause?.constraint ?? ""} ${e.cause?.detail ?? ""}`;
+    // GH-212 (review N1): the same Google identity created or joined twice at once: it belongs to another account now.
+    if (/google_sub/i.test(where))
+      return new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
     const email = /email/i.test(where);
     return new ApiError("RULE_REFUSED", [
       { name: email ? "email" : "phone", reason: email ? "emailTaken" : "phoneTaken" },

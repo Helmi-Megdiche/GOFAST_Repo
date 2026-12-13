@@ -1,4 +1,6 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey } from "jose";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GoogleTokenInvalid, GoogleUnavailable, JoseGoogleVerifier } from "./google.ts";
 
@@ -92,6 +94,41 @@ describe("GH-212 R103: the Google ID token check", () => {
     await expect(
       new JoseGoogleVerifier([CLIENT], down, () => NOW).verify(await token()),
     ).rejects.toBeInstanceOf(GoogleUnavailable);
+  });
+
+  it("review S1: a key server answering 503, HTML or an empty key set is 'unavailable' (503), not 'invalid'", async () => {
+    for (const [status, body] of [
+      [503, "down"],
+      [200, "<html></html>"],
+      [200, "{}"],
+    ] as const) {
+      const server = createServer((_req, res) => {
+        res.writeHead(status, {
+          "content-type": body.startsWith("{") ? "application/json" : "text/html",
+        });
+        res.end(body);
+      });
+      await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+      const { port } = server.address() as AddressInfo;
+      try {
+        const v = new JoseGoogleVerifier(
+          [CLIENT],
+          new URL(`http://127.0.0.1:${port}/certs`),
+          () => NOW,
+        );
+        await expect(v.verify(await token()), `${status} ${body}`).rejects.toBeInstanceOf(
+          GoogleUnavailable,
+        );
+      } finally {
+        await new Promise<void>((ok) => server.close(() => ok()));
+      }
+    }
+  });
+
+  it("a token whose key id is not in the key set is 'invalid', not 'unavailable'", async () => {
+    await expect(verifier().verify(await token({}, { kid: "unknown" }))).rejects.toBeInstanceOf(
+      GoogleTokenInvalid,
+    );
   });
 
   it("needs a client ID", () => {

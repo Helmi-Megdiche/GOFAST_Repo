@@ -160,6 +160,8 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?set it in the env file}
       TOTP_KEY: ${TOTP_KEY:?set it in the env file}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
+      # GH-212: the Google OAuth client ID (not a secret). Empty: the Google sign-in answers 503.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
       # Required when APP_ENV=production, and without it the worker leaves sms.tracking rows pending (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}

@@ -87,8 +87,12 @@ export class PhoneChecks {
     private readonly now: () => number = Date.now,
   ) {}
 
-  private slot(phone: string, purpose: Purpose) {
-    const m = this.keys.mac("phone-check", `${phone}|${purpose}`);
+  /** `scope` binds a code to more than the phone (GH-212: the join code to one Google `sub`). Absent for the public checks. */
+  private slot(phone: string, purpose: Purpose, scope = "") {
+    const m = this.keys.mac(
+      "phone-check",
+      scope ? `${phone}|${purpose}|${scope}` : `${phone}|${purpose}`,
+    );
     return { hash: `pc:${m}`, lock: `pcl:${m}`, sends: `pcs:${m}`, binding: m };
   }
 
@@ -96,8 +100,8 @@ export class PhoneChecks {
     return this.keys.mac("code", `${phone}|${purpose}|${code}`);
   }
 
-  async send(phone: string, purpose: Purpose, code: string): Promise<SendResult> {
-    const s = this.slot(phone, purpose);
+  async send(phone: string, purpose: Purpose, code: string, scope = ""): Promise<SendResult> {
+    const s = this.slot(phone, purpose, scope);
     const r = (await this.redis.eval(
       SEND,
       3,
@@ -115,8 +119,8 @@ export class PhoneChecks {
     return { ok: false, retryAfterMs: Number(r[1]) };
   }
 
-  async verify(phone: string, purpose: Purpose, code: string): Promise<VerifyResult> {
-    const s = this.slot(phone, purpose);
+  async verify(phone: string, purpose: Purpose, code: string, scope = ""): Promise<VerifyResult> {
+    const s = this.slot(phone, purpose, scope);
     const checkId = randomUUID();
     const now = this.now();
     const r = (await this.redis.eval(
@@ -150,9 +154,9 @@ export class PhoneChecks {
    * Uses a verified check, once. It is burnt even when it does not match this phone and purpose
    * (a `signUp` check cannot reset a password, and cannot be tried again for something else).
    */
-  async consume(checkId: string, phone: string, purpose: Purpose): Promise<boolean> {
+  async consume(checkId: string, phone: string, purpose: Purpose, scope = ""): Promise<boolean> {
     const stored = await this.redis.getdel(verifiedKey(checkId));
-    return stored !== null && stored === this.slot(phone, purpose).binding;
+    return stored !== null && stored === this.slot(phone, purpose, scope).binding;
   }
 }
 

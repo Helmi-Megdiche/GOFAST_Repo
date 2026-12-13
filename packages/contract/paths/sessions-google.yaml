@@ -15,7 +15,9 @@ post:
     The first call answers 422 RULE_REFUSED with `fields: [{ name: credential, reason: linkCodeRequired }]`
     and sends the code. The client calls again with the same `credential` and the `link_code`. A wrong
     code answers 422 RULE_REFUSED with `fields: [{ name: link_code, reason: wrong, details: { attempts_left } }]` (`expired` or
-    `noCode` when the code is gone); when no attempt is left, 429 TOO_MANY_ATTEMPTS. A closed account is 401. Calls are limited per
+    `noCode` when the code is gone); when no attempt is left, 429 TOO_MANY_ATTEMPTS. The code is bound to the Google identity that asked for it. An e-mail whose
+    account is already joined to another Google identity answers 422 RULE_REFUSED `credential` `otherGoogleAccount`, before any
+    SMS (GH-212). Calls are limited per
     IP (429). Known risk (#213): an e-mail is not verified yet, so one set on another account blocks this e-mail's Google sign-up.
   tags: [auth]
   x-roles: [public]

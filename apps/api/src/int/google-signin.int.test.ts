@@ -291,6 +291,17 @@ describe("GH-212 T07 R103: a new person", () => {
     });
     expect(purpose.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
     const taken = await phoneAccount(`taken-${sub}@example.tn`);
+    // review S4: a taken phone is refused before the phone check is looked at (even a check id that does not exist)
+    const first = await google({
+      credential,
+      phone: taken.phone,
+      phone_check_id: crypto.randomUUID(),
+      terms_accepted: true,
+    });
+    expect([first.statusCode, first.json().error.fields]).toEqual([
+      422,
+      [{ name: "phone", reason: "phoneTaken" }],
+    ]);
     const check = await verifiedCheck(taken.phone, "googlePhone");
     const dup = await google({
       credential,
@@ -334,15 +345,47 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
     expect(rows[0]).toMatchObject({ id: acc.id, google_sub: sub, locale: "ar" });
     // joined: the next Google sign-in needs no code
     expect((await google({ credential: await idToken({ sub, email }) })).statusCode).toBe(201);
-    // the code is used once
-    expect(
-      (
-        await google({
-          credential: await idToken({ sub: nextSub(), email: `x-${email}` }),
-          link_code: code,
-        })
-      ).statusCode,
-    ).toBe(422);
+    // the code is used once: the same e-mail with a fresh identity and the used code finds no code (review S3)
+    const reuse = await google({
+      credential: await idToken({ sub: nextSub(), email }),
+      link_code: code,
+    });
+    expect(reuse.statusCode).toBe(422);
+  });
+
+  it("review S2: a code sent for one Google identity does not join another with the same e-mail", async () => {
+    freshIp();
+    const email = `two-${nextSub()}@example.tn`;
+    const acc = await phoneAccount(email);
+    const g1 = await idToken({ sub: nextSub(), email });
+    expect((await google({ credential: g1 })).statusCode).toBe(422);
+    for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
+    const code = sms.codeFor(acc.phone);
+    const g2 = await google({
+      credential: await idToken({ sub: nextSub(), email }),
+      link_code: code,
+    });
+    expect([g2.statusCode, g2.json().error.fields[0]]).toEqual([
+      422,
+      expect.objectContaining({ name: "link_code", reason: "noCode" }),
+    ]);
+    expect((await accounts(email))[0].google_sub).toBeNull();
+    // the right identity still joins with its code
+    expect((await google({ credential: g1, link_code: code })).statusCode).toBe(201);
+  });
+
+  it("review B1: an account already joined to another Google identity is refused before any SMS (422 otherGoogleAccount)", async () => {
+    freshIp();
+    const email = `joined-${nextSub()}@example.tn`;
+    const acc = await phoneAccount(email);
+    await q("update core.accounts set google_sub = $1 where id = $2", [nextSub(), acc.id]);
+    const outbox = (await q("select count(*)::int as n from core.outbox")).rows[0].n;
+    const r = await google({ credential: await idToken({ sub: nextSub(), email }) });
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      422,
+      [{ name: "credential", reason: "otherGoogleAccount" }],
+    ]);
+    expect((await q("select count(*)::int as n from core.outbox")).rows[0].n).toBe(outbox);
   });
 
   it("a merchant joins and gets a merchant session", async () => {
@@ -358,6 +401,15 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
 });
 
 describe("GH-212 R103: refusals", () => {
+  it("the join purpose is internal: the public phone-check routes refuse googleLink (400)", async () => {
+    freshIp();
+    const phone = nextPhone();
+    for (const url of ["/v1/phone-checks", "/v1/phone-checks/verify"]) {
+      const r = await call("POST", url, { body: { phone, purpose: "googleLink", code: "123456" } });
+      expect([url, r.statusCode]).toEqual([url, 400]);
+    }
+  });
+
   it("staff and drivers (403): nothing sent, nothing written", async () => {
     for (const role of ["agent", "admin", "driver"]) {
       freshIp();

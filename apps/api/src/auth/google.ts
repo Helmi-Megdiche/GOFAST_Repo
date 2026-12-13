@@ -16,21 +16,40 @@ export abstract class GoogleVerifier {
 const ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
 const GOOGLE_KEYS = new URL("https://www.googleapis.com/oauth2/v3/certs");
 
+/** Raised by the key getter when Google's key set cannot be read (network, an answer that is not 200, not a key set). */
+class KeysDown extends Error {}
+
 /**
  * The real check (Helmi, 13 Dec): the signature against Google's published keys (fetched and cached by `jose`), `iss`, `aud` = our
- * client ID, expiry, and `email_verified` true. Anything wrong is GoogleTokenInvalid; only a failure to read the keys is
- * GoogleUnavailable. `keys` is for tests: a local key set in place of Google's.
+ * client IDs, expiry, and `email_verified` true. Anything wrong with the token is GoogleTokenInvalid; a failure to read the keys is
+ * GoogleUnavailable (review S1: every failure of the key getter except "no key matches the token" is the keys', not the token's).
+ * `keys` is for tests: a local key set, or the URL of a local key server, in place of Google's.
  */
 export class JoseGoogleVerifier extends GoogleVerifier {
   private readonly keys: JWTVerifyGetKey;
   constructor(
     private readonly clientIds: string[],
-    keys?: JWTVerifyGetKey,
+    keys?: JWTVerifyGetKey | URL,
     private readonly now: () => Date = () => new Date(),
   ) {
     super();
     if (clientIds.length === 0) throw new Error("JoseGoogleVerifier needs at least one client ID");
-    this.keys = keys ?? createRemoteJWKSet(GOOGLE_KEYS);
+    const get =
+      keys === undefined || keys instanceof URL
+        ? createRemoteJWKSet(keys ?? GOOGLE_KEYS, { timeoutDuration: 5000 })
+        : keys;
+    this.keys = async (header, token) => {
+      try {
+        return await get(header, token);
+      } catch (error) {
+        if (
+          error instanceof errors.JWKSNoMatchingKey ||
+          error instanceof errors.JWKSMultipleMatchingKeys
+        )
+          throw error;
+        throw new KeysDown();
+      }
+    };
   }
 
   override async verify(credential: string): Promise<GoogleIdentity> {
@@ -44,8 +63,7 @@ export class JoseGoogleVerifier extends GoogleVerifier {
         requiredClaims: ["sub", "exp", "iat"],
       }));
     } catch (error) {
-      if (error instanceof errors.JWKSTimeout || isFetchFailure(error))
-        throw new GoogleUnavailable();
+      if (error instanceof KeysDown) throw new GoogleUnavailable();
       throw new GoogleTokenInvalid();
     }
     const sub = payload["sub"];
@@ -57,10 +75,4 @@ export class JoseGoogleVerifier extends GoogleVerifier {
     const name = typeof payload["name"] === "string" ? payload["name"].slice(0, 200) : null;
     return { sub, email, name };
   }
-}
-
-/** The key set could not be fetched (network, DNS, an answer that is not a key set): not the token's fault. */
-function isFetchFailure(error: unknown): boolean {
-  if (error instanceof errors.JOSEError) return error.code === "ERR_JWKS_INVALID";
-  return error instanceof TypeError || (error as { name?: string })?.name === "AbortError";
 }
