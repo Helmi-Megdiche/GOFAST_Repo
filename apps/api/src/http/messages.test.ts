@@ -14,6 +14,9 @@ describe("GH-212 R901 R902: pickLocale (Accept-Language)", () => {
     ["ar;q=0, en;q=0.2", "en"],
     ["ar;q=abc, en", "en"],
     ["EN", "en"],
+    [",,;;q=,", "fr"],
+    ["ar;q", "ar"],
+    ["*", "fr"],
   ])("%s gives %s", (header, want) => {
     expect(pickLocale(header)).toBe(want);
   });

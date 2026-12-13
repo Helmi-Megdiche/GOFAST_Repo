@@ -14,6 +14,8 @@ export abstract class GoogleVerifier {
 }
 
 const ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+/** Plan OK note (#212): a token issued in the future beyond this clock skew is refused. Team decision, like Google's own libraries. */
+const MAX_SKEW_S = 300;
 const GOOGLE_KEYS = new URL("https://www.googleapis.com/oauth2/v3/certs");
 
 /** Raised by the key getter when Google's key set cannot be read (network, an answer that is not 200, not a key set). */
@@ -36,7 +38,8 @@ export class JoseGoogleVerifier extends GoogleVerifier {
     if (clientIds.length === 0) throw new Error("JoseGoogleVerifier needs at least one client ID");
     const get =
       keys === undefined || keys instanceof URL
-        ? createRemoteJWKSet(keys ?? GOOGLE_KEYS, { timeoutDuration: 5000 })
+        ? // jose caches the key set (one fetch, then again only for an unknown key id or after its cache age)
+          createRemoteJWKSet(keys ?? GOOGLE_KEYS, { timeoutDuration: 5000 })
         : keys;
     this.keys = async (header, token) => {
       try {
@@ -66,6 +69,9 @@ export class JoseGoogleVerifier extends GoogleVerifier {
       if (error instanceof KeysDown) throw new GoogleUnavailable();
       throw new GoogleTokenInvalid();
     }
+    const iat = payload["iat"];
+    if (typeof iat !== "number" || iat > this.now().getTime() / 1000 + MAX_SKEW_S)
+      throw new GoogleTokenInvalid();
     const sub = payload["sub"];
     const email = payload["email"];
     if (typeof sub !== "string" || sub === "" || sub.length > 255) throw new GoogleTokenInvalid();

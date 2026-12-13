@@ -131,6 +131,47 @@ describe("GH-212 R103: the Google ID token check", () => {
     );
   });
 
+  it("plan OK note: a token issued in the future beyond 5 minutes is refused; within the skew it passes", async () => {
+    await expect(
+      verifier().verify(
+        await token(
+          {},
+          { iat: new Date(NOW.getTime() + 301_000), exp: new Date(NOW.getTime() + 3_600_000) },
+        ),
+      ),
+    ).rejects.toBeInstanceOf(GoogleTokenInvalid);
+    expect(
+      (await verifier().verify(await token({}, { iat: new Date(NOW.getTime() + 60_000) }))).sub,
+    ).toBe("google-sub-1");
+  });
+
+  it("plan OK note: Google's keys are fetched once and cached, not once per request", async () => {
+    let hits = 0;
+    const pair = await generateKeyPair("RS256");
+    const jwk = { ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+    const server = createServer((_req, res) => {
+      hits += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ keys: [jwk] }));
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const v = new JoseGoogleVerifier(
+        [CLIENT],
+        new URL(`http://127.0.0.1:${port}/certs`),
+        () => NOW,
+      );
+      for (let i = 0; i < 3; i += 1)
+        expect((await v.verify(await token({}, { key: pair.privateKey }))).sub).toBe(
+          "google-sub-1",
+        );
+      expect(hits).toBe(1);
+    } finally {
+      await new Promise<void>((ok) => server.close(() => ok()));
+    }
+  });
+
   it("needs a client ID", () => {
     expect(() => new JoseGoogleVerifier([], keys)).toThrow(/client ID/);
   });
