@@ -104,6 +104,20 @@ describe("GH-27: ALTCHA v1, self-hosted (SHA-256 proof of work, signed expiry, s
           signature: createHmac("sha256", KEY).update(challenge).digest("hex"),
         });
       })(),
+      // A query in the salt, but no `expires` in it.
+      noExpiryParam: (() => {
+        const salt = "abcdef?x=1&";
+        const challenge = createHash("sha256")
+          .update(salt + 3)
+          .digest("hex");
+        return b64({
+          ...p,
+          salt,
+          number: 3,
+          challenge,
+          signature: createHmac("sha256", KEY).update(challenge).digest("hex"),
+        });
+      })(),
       notBase64: "%%%not base64%%%",
       notJson: Buffer.from("not json").toString("base64"),
       array: b64([1, 2]),
