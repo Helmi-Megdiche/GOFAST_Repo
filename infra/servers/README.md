@@ -24,7 +24,7 @@ Questions for each quote:
 3. Ubuntu 24.04 LTS image, root SSH access, a fixed public IPv4 per server?
 4. Monthly price for the size below, contract length, setup fee, invoice to a company.
 
-Size to ask for (proposal, `[À FIXER]` with GOFAST): per server 4 vCPU, 8 GB RAM, 160 GB SSD, Ubuntu 24.04 LTS, 1 public IPv4. Reason: each server runs the Compose stack of CLAUDE.md (api, ws, worker, web, back-office, PostgreSQL + PostGIS, Redis); the cahier gives no size.
+Size to ask for (proposal, `[À FIXER]` with GOFAST): per server 4 vCPU, 8 GB RAM, 160 GB SSD, Ubuntu 24.04 LTS, 1 public IPv4. Reason: each server runs the Compose stack of CLAUDE.md (api, ws, worker, web, back-office, PostgreSQL + PostGIS, Redis); the cahier gives no size. **ClamAV (#215) adds about 3 GiB of RAM** once its signatures are loaded (ClamAV's minimum is 3 GiB, 4 GiB preferred): with 8 GB the whole stack is tight, so ask for **12 to 16 GB**, or run ClamAV on one of the two servers only and point `CLAMAV_HOST` at it over the private network.
 
 Record the decision here:
 

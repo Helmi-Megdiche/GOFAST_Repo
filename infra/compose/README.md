@@ -132,3 +132,16 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 ## Pinned images
 
 Every image is pinned by tag and digest. Update the digest on purpose, in a PR.
+
+`clamav/clamav` uses the non-`_base` variant on purpose: it carries a signature database from its build day, so clamd starts without a download. When you bump its digest, the database in the image moves too; on staging freshclam keeps the `clamdb` volume current anyway.
+
+## ClamAV (#215)
+
+`clamav` runs clamd on port 3310 inside the compose network (no host port). The worker reads `CLAMAV_HOST` and `CLAMAV_PORT`; the scan job itself comes with #27. Uploaded files keep `scanned_at` null and are never served until clamd says clean.
+
+- Laptop and CI: `CLAMAV_NO_FRESHCLAMD=true` in the env file, so no signature download on every start (the image's own database is enough for fake data).
+- Staging: the variable is unset, so freshclam updates the signatures 12 times a day into the `clamdb` volume.
+- First start takes a minute or two (signatures load into memory); `start_period` covers it.
+- Memory: about 3 GiB once loaded (ClamAV's own minimum, 4 GiB preferred). See the server size in `infra/servers/README.md`.
+- The worker does not wait for clamav (no `depends_on`): the SMS jobs keep running while clamd is down; the scan job retries.
+- `./check.sh` checks that clamav is healthy and that the worker gets `PONG` from clamd.

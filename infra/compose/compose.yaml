@@ -121,6 +121,30 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Virus scan for uploaded files (#215, cahier tools table: ClamAV). clamd on 3310, inside the compose network only: no
+  # host port. The worker scans every file before anyone is served it (#27). The non-`_base` image carries a signature
+  # database from its build day, so clamd starts without a download; freshclam then keeps the `clamdb` volume up to date
+  # (off on the laptop and in CI: CLAMAV_NO_FRESHCLAMD in the env file). Runs as the `clamav` user (/init-unprivileged).
+  # Needs about 3 GiB of RAM once the signatures are loaded (ClamAV docs): see infra/servers/README.md.
+  # The image's own healthcheck (a PING to clamd) is kept; only the timing is set here.
+  clamav:
+    image: clamav/clamav@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd # 1.5.5-debian
+    user: clamav
+    entrypoint: ["/init-unprivileged"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      CLAMAV_NO_FRESHCLAMD: ${CLAMAV_NO_FRESHCLAMD:-false}
+      FRESHCLAM_CHECKS: "12" # signature checks per day
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s # loading the signatures takes a minute or two
+    restart: unless-stopped
+
   # One-shot: applies apps/api/migrations straight to postgres as fastgo_migrator (never through
   # PgBouncer: advisory lock, one transaction per file). api and worker wait for it. On the laptop
   # it also waits for db-setup (roles must exist); on staging db-setup is run by hand, so not required.
@@ -218,6 +242,10 @@ services:
       DATABASE_URL: postgres://fastgo_worker:${FASTGO_WORKER_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
+      # clamd for the file scan job (#215, #27). No depends_on on purpose: the SMS jobs must not wait for ClamAV; the
+      # scan job retries while clamd is down, and an unscanned file is simply not served.
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
     command: ["node", "dist/worker.js"]
     healthcheck:
       test:
@@ -299,5 +327,6 @@ volumes:
   pgdata:
   redisdata:
   s3data:
+  clamdb:
   caddy_data:
   caddy_config:
