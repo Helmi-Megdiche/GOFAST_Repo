@@ -27,6 +27,11 @@ export type Operation = {
   replay: "key" | "state" | "event" | "none";
   body: ValidateFunction | null;
   bodyRequired: boolean;
+  /**
+   * GH-27: set when the body is `multipart/form-data` (and then the only content type). The binary properties are the file parts
+   * (read by the multipart parser into `req.uploads`); every other property is a text field, in `req.body` and checked by `body`.
+   */
+  multipart: { fileFields: Set<string>; textFields: Set<string> } | null;
   /** Parameters (path, query, header), each with its own validator. */
   params: {
     name: string;
@@ -83,7 +88,22 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
     for (const method of METHODS) {
       const op = item[method] as Json | undefined;
       if (!op) continue;
-      const json = op.requestBody?.content?.["application/json"]?.schema;
+      const content = (op.requestBody?.content ?? {}) as Json;
+      const bodyType = content["application/json"]
+        ? "application/json"
+        : content["multipart/form-data"]
+          ? "multipart/form-data"
+          : null;
+      const json = bodyType ? content[bodyType]?.schema : undefined;
+      let multipart: Operation["multipart"] = null;
+      if (bodyType === "multipart/form-data") {
+        const schema = deref(json as Json);
+        const fileFields = new Set<string>();
+        const textFields = new Set<string>();
+        for (const [name, prop] of Object.entries<Json>(schema.properties ?? {}))
+          (deref(prop).format === "binary" ? fileFields : textFields).add(name);
+        multipart = { fileFields, textFields };
+      }
       const params = ((op.parameters ?? []) as Json[]).map(deref).map((p) => ({
         name: p.name as string,
         in: p.in as "path" | "query" | "header",
@@ -102,18 +122,11 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
         replay: op["x-replay"],
         body: json
           ? ajv.compile({
-              $ref: ptr(
-                "paths",
-                path,
-                method,
-                "requestBody",
-                "content",
-                "application/json",
-                "schema",
-              ),
+              $ref: ptr("paths", path, method, "requestBody", "content", bodyType!, "schema"),
             })
           : null,
         bodyRequired: op.requestBody?.required === true,
+        multipart,
         params,
       });
     }

@@ -2,6 +2,8 @@ import { Controller, Get, HttpException, Post } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { Operation } from "./http/operation.ts";
+import { auditRoutes, PUBLIC_KEYED } from "./http/routes.ts";
+import { loadOperations } from "./http/spec.ts";
 
 const boot = (controller: new () => unknown) =>
   createApp({ trustProxy: false }, { controllers: [controller as never] });
@@ -155,5 +157,22 @@ describe("own-only seam", () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+describe("GH-27: a public route is keyed only when PUBLIC_KEYED names it", () => {
+  const ops = loadOperations();
+  const contact = ops.get("createContactRequest")!;
+
+  it("the contact form is public and keyed, and the audit accepts it", () => {
+    expect([contact.roles, contact.replay]).toEqual([["public"], "key"]);
+    expect([...PUBLIC_KEYED]).toEqual(["createContactRequest"]);
+    expect(() => auditRoutes([], ops)).not.toThrow();
+  });
+
+  it("any other public keyed operation is refused at boot", () => {
+    const other = new Map(ops);
+    other.set("createZoneCheck", { ...ops.get("createZoneCheck")!, replay: "key" });
+    expect(() => auditRoutes([], other)).toThrow(/createZoneCheck is public with x-replay: key/);
   });
 });
