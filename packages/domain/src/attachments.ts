@@ -2,8 +2,10 @@ import { MAX_ATTACHMENT_BYTES } from "./limits";
 
 /**
  * The one rule for an uploaded file, shared by the claim attachments (H12), the driver documents
- * (FE-05) and their mock servers: images and PDF, at most MAX_ATTACHMENT_BYTES. The contact form
- * (FE-06) has the size rule only. Pure, so a form and its mock server cannot disagree.
+ * (FE-05) and their mock servers: images and PDF, at most MAX_ATTACHMENT_BYTES. The contact form (FE-06) checks only the size on
+ * the web today, but its API route applies the whole rule (supervisor 7675323764, #27). Pure, so a form and its mock server cannot
+ * disagree. The API does not trust the declared type: it reads the file's first bytes and checks the type it finds against
+ * ATTACHMENT_TYPES (apps/api/src/files/sniff.ts).
  * Source: GOFAST answers, 6 Nov 2026, "Pièces jointes" (images and PDF, 5 MB per file), for all
  * attachments. Provisional.
  */

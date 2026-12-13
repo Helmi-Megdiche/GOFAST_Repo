@@ -110,6 +110,18 @@ export const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * HOUR;
  */
 export const CLAIM_MESSAGE_MAX_CHARS = 2000;
 
+/**
+ * GH-27 (FE-06): the longest name on the contact form, in code points. Unsourced: a technical cap, not a business value (RV-07).
+ * Contract `maxLength`, service 400 and a DB CHECK (0024) use it.
+ */
+export const CONTACT_NAME_MAX_CHARS = 100;
+
+/**
+ * GH-27 (FE-06): the longest e-mail address on the contact form. Source: RFC 5321 (a path is at most 256 octets with its angle
+ * brackets, so an address is at most 254), not a business value. Contract `maxLength` and a DB CHECK (0024) use it.
+ */
+export const CONTACT_EMAIL_MAX_CHARS = 254;
+
 /** R804: GOFAST answers a claim within 48 h (text of C07). Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REPLY_DELAY_HOURS = 48;
 
