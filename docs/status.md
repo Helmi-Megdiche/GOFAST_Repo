@@ -69,6 +69,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | Retention periods (D9), claims included, and what delivered orders must keep after an account closes | Legal obligation | Data purge, erasure details at account close |
 | Legal details: registered address, tax number, phone, contact e-mail | Company data | Invoices, legal notices, footer |
 | Production `.tn` domain, Google Play account, production server and backup accounts, data processing contract | Held in the company's name | Production servers, Android driver app publication |
+| Production Google OAuth client (GH-212), created under GOFAST's own Google account; staging uses a team client (Helmi) | Held in the company's name; `GOOGLE_CLIENT_ID` is config | Google sign-in in production |
 | SMS provider and registered sender name | Sender registration needs company papers | Real SMS |
 | Logo (SVG) and official colours | Company brand | Final look (provisional icons since #178) |
 | Written agreement on dropping the external penetration test | Signed change to the cahier | Change note, acceptance |

@@ -110,6 +110,25 @@ GoogleSignInRequest:
         (R103). Absent on the first call.
       type: [string, "null"]
       pattern: "^[0-9]+$"
+    phone:
+      description: >-
+        GH-212 (x-cahier: addition). The phone that `phone_check_id` verified (purpose `googlePhone`): the check is bound to its
+        phone, so a new Google account sends both. Ignored when the Google identity or e-mail already has an account.
+      oneOf:
+        - $ref: "common.yaml#/PhoneE164"
+        - type: "null"
+    terms_accepted:
+      description: >-
+        GH-212 (x-cahier: addition, Helmi 13 Dec). Must be true when the call creates an account, otherwise 422 RULE_REFUSED with
+        `terms_accepted` `termsRequired`; the time is stored on the account. Not needed to join an existing account.
+      type: boolean
+    locale:
+      description: >-
+        GH-212 (x-cahier: addition, Helmi 13 Dec). The language of a new account, the page the person chose (R902). When absent,
+        the first of fr, ar, en in Accept-Language, else fr (R901).
+      oneOf:
+        - $ref: "common.yaml#/Locale"
+        - type: "null"
 SignUpRequest:
   type: object
   required: [kind, name, phone, phone_check_id, password, locale, terms_accepted]

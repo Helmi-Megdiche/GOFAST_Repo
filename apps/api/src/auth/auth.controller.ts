@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { pickLocale } from "../http/messages.ts";
 import { Operation } from "../http/operation.ts";
 import { AuthService, type Ctx, type SignedIn } from "./auth.service.ts";
 import { type CsrfOptions, CSRF_OPTIONS } from "./csrf.ts";
@@ -111,6 +112,25 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Schemas["Me"]> {
     const s = await this.auth.signUp(body, ctxOf(req));
+    this.setSession(reply, s);
+    return s.me;
+  }
+
+  @Post("sessions/google")
+  @HttpCode(201)
+  @Operation("createGoogleSession")
+  async createGoogleSession(
+    @Body() body: Schemas["GoogleSignInRequest"],
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Schemas["Me"]> {
+    // GH-212: the language of a new account is the body's `locale`, else the first of fr, ar, en in Accept-Language, else fr.
+    const ctx = {
+      ...ctxOf(req),
+      locale: pickLocale(req.headers["accept-language"]),
+      previousSession: (req.cookies ?? {})[this.cookie.cookieName],
+    };
+    const s = await this.auth.googleSignIn(body, ctx);
     this.setSession(reply, s);
     return s.me;
   }

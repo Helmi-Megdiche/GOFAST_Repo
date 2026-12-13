@@ -35,6 +35,9 @@ const Env = z.object({
   PUBLIC_WEB_URL: z.string().optional(),
   /** The limit of the public price routes (zone check, quote), per minute and per caller (account if signed in, else address). Same default as before (120): no new value. */
   PRICING_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+  /** GH-212: the Google OAuth client ID(s) the ID tokens must be issued for (`aud`), comma separated. Not a secret. Unset: the Google
+   * sign-in answers 503. Staging: Helmi's client; production: GOFAST's own (go-live blocker, docs/status.md). */
+  GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
 });
@@ -53,6 +56,8 @@ export type Config = {
   allowedOrigins: string[];
   totpKey?: Buffer;
   publicWebUrl?: string;
+  /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
+  googleClientIds: string[];
   smsProvider: "fake";
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
@@ -143,6 +148,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedOrigins,
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
+    googleClientIds: (e.GOOGLE_CLIENT_ID ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
     smsProvider: e.SMS_PROVIDER,
     dbTimeouts: {
       lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,

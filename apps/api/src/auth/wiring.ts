@@ -5,6 +5,7 @@ import type { SessionResolver, OwnerCheck } from "../http/session.ts";
 import { AuthController } from "./auth.controller.ts";
 import { AuthService } from "./auth.service.ts";
 import { Keys } from "./crypto.ts";
+import type { GoogleVerifier } from "./google.ts";
 import { Passwords } from "./password.ts";
 import { PhoneChecks } from "./phone-check.ts";
 import { RateLimiter } from "./rate-limit.ts";
@@ -35,6 +36,8 @@ export function authOptions(
     totpKey: Buffer;
     now?: () => Date;
     passwords?: Passwords;
+    /** GH-212: the Google ID token check (none: the Google route answers 503). */
+    google?: GoogleVerifier;
   },
 ): Pick<AppOptions, "controllers" | "providers" | "sessions" | "owners" | "csrf"> {
   const cookieName = cookieNameFor(config.nodeEnv);
@@ -49,6 +52,7 @@ export function authOptions(
     checks: new PhoneChecks(deps.redis, keys),
     limiter: new RateLimiter(deps.redis),
     totpKey: deps.totpKey,
+    google: deps.google,
     now: deps.now,
   });
   return {

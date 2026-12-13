@@ -1,0 +1,100 @@
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey } from "jose";
+import { beforeAll, describe, expect, it } from "vitest";
+import { GoogleTokenInvalid, GoogleUnavailable, JoseGoogleVerifier } from "./google.ts";
+
+// GH-212 (R103, T07): the Google ID token check, against a local key set signed here (never Google's).
+const CLIENT = "test-client.apps.googleusercontent.com";
+const NOW = new Date("2026-12-13T12:00:00Z");
+let keys: JWTVerifyGetKey;
+let key: CryptoKey;
+let other: CryptoKey;
+
+beforeAll(async () => {
+  const pair = await generateKeyPair("RS256");
+  const otherPair = await generateKeyPair("RS256");
+  key = pair.privateKey;
+  other = otherPair.privateKey;
+  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+  keys = createLocalJWKSet({ keys: [jwk] });
+});
+
+async function token(
+  claims: Record<string, unknown> = {},
+  opts: { key?: CryptoKey; kid?: string; iat?: Date; exp?: Date } = {},
+): Promise<string> {
+  const iat = opts.iat ?? new Date(NOW.getTime() - 60_000);
+  return new SignJWT({
+    iss: "https://accounts.google.com",
+    aud: CLIENT,
+    sub: "google-sub-1",
+    email: "sami@example.tn",
+    email_verified: true,
+    name: "Sami Test",
+    ...claims,
+  })
+    .setProtectedHeader({ alg: "RS256", kid: opts.kid ?? "k1" })
+    .setIssuedAt(Math.floor(iat.getTime() / 1000))
+    .setExpirationTime(
+      Math.floor((opts.exp ?? new Date(NOW.getTime() + 3_600_000)).getTime() / 1000),
+    )
+    .sign(opts.key ?? key);
+}
+
+const verifier = () => new JoseGoogleVerifier([CLIENT], keys, () => NOW);
+
+describe("GH-212 R103: the Google ID token check", () => {
+  it("a good token gives the identity, its verified e-mail and name", async () => {
+    expect(await verifier().verify(await token())).toEqual({
+      sub: "google-sub-1",
+      email: "sami@example.tn",
+      name: "Sami Test",
+    });
+    expect((await verifier().verify(await token({ name: undefined }))).name).toBeNull();
+  });
+
+  it.each([
+    ["another audience", { aud: "someone-else" }],
+    ["another issuer", { iss: "https://evil.example" }],
+    ["an unverified e-mail", { email_verified: false }],
+    ["e-mail_verified as a string", { email_verified: "true" }],
+    ["no e-mail", { email: undefined }],
+    ["an empty sub", { sub: "" }],
+  ])("refuses %s", async (_why, claims) => {
+    await expect(verifier().verify(await token(claims))).rejects.toBeInstanceOf(GoogleTokenInvalid);
+  });
+
+  it("refuses an expired token, another key, a token not signed with RS256, and garbage", async () => {
+    const v = verifier();
+    await expect(
+      v.verify(await token({}, { exp: new Date(NOW.getTime() - 1000) })),
+    ).rejects.toBeInstanceOf(GoogleTokenInvalid);
+    await expect(v.verify(await token({}, { key: other }))).rejects.toBeInstanceOf(
+      GoogleTokenInvalid,
+    );
+    const hs = await new SignJWT({ email: "sami@example.tn", email_verified: true })
+      .setProtectedHeader({ alg: "HS256", kid: "k1" })
+      .setIssuer("https://accounts.google.com")
+      .setAudience(CLIENT)
+      .setSubject("google-sub-1")
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode("x".repeat(32)));
+    await expect(v.verify(hs)).rejects.toBeInstanceOf(GoogleTokenInvalid);
+    const [h, p] = (await token()).split(".");
+    await expect(v.verify(`${h}.${p}.`)).rejects.toBeInstanceOf(GoogleTokenInvalid);
+    await expect(v.verify("not-a-token")).rejects.toBeInstanceOf(GoogleTokenInvalid);
+  });
+
+  it("when Google's keys cannot be fetched, the answer is 'unavailable', not 'invalid'", async () => {
+    const down: JWTVerifyGetKey = async () => {
+      throw new TypeError("fetch failed");
+    };
+    await expect(
+      new JoseGoogleVerifier([CLIENT], down, () => NOW).verify(await token()),
+    ).rejects.toBeInstanceOf(GoogleUnavailable);
+  });
+
+  it("needs a client ID", () => {
+    expect(() => new JoseGoogleVerifier([], keys)).toThrow(/client ID/);
+  });
+});

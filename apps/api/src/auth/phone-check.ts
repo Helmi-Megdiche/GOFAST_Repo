@@ -11,7 +11,8 @@ import {
 import type { Redis } from "ioredis";
 import type { Keys } from "./crypto.ts";
 
-export type Purpose = "order" | "signUp" | "reset" | "googlePhone";
+/** `googleLink` (GH-212) is internal: the R103 join code, never asked for or checked through the public phone-check routes. */
+export type Purpose = "order" | "signUp" | "reset" | "googlePhone" | "googleLink";
 
 export type SendResult =
   { ok: true; expiresAt: number; resendAt: number } | { ok: false; retryAfterMs: number };
