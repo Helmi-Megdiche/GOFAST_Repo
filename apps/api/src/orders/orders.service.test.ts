@@ -25,7 +25,7 @@ const keys = new Keys("k".repeat(40));
 // literal (a quote that expires on 2026-11-25, a slot on 2026-11-21) is expired, or in the past, in the shifted run, and the run fails.
 const NOW = new Date();
 const actor: Actor = { accountId: "acc", userId: "acc", role: "individual" };
-const settings = { maxParcels: 10 } as Settings;
+const settings = { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 } as Settings;
 const mac = (text: string, pin: { x: number; y: number } | null) =>
   keys.mac("quote-address", addressPriceKey({ text, pin }));
 const FROM = { text: "12 rue A", landmark: "", pin: { x: 10.05, y: 36.05 } };
@@ -88,6 +88,7 @@ function build(
     q?: ReadQuote | null;
     priced?: { totalMillimes: number; priceListValidFrom: Date };
     proofOk?: boolean;
+    settings?: Settings;
   } = {},
 ) {
   const inserted: unknown[] = [];
@@ -99,7 +100,7 @@ function build(
         ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
         : opts.account && { role: "individual", ...opts.account },
     ),
-    settings: vi.fn(async () => settings),
+    settings: vi.fn(async () => opts.settings ?? settings),
     insert: vi.fn(async (plan) => {
       inserted.push(plan);
       return { id: "o1" } as OrderOut;
@@ -950,6 +951,26 @@ describe("GH-187 PRO-04: COD on merchant orders, checked before any write and be
         (await refusedUnspent(above, merchant, codBody([1, 1_000_000 - 6000], over))).fields,
       ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
     }
+  });
+
+  it("B1: the ceiling is the admin setting read with the other settings, not the constant: 500 DT and 1 500 DT", async () => {
+    const at = (ceiling: number) => ({
+      q: two(),
+      account: merchantRow,
+      settings: { ...settings, cashCeilingB2bMillimes: ceiling },
+    });
+    // 500 DT: COD 494 DT + the cash price (6 DT) passes, one millime more is refused (the default would pass both)
+    const low = build(at(500_000));
+    await low.service.create(merchant, codBody([0, 494_000]), { scope: null });
+    expect(low.inserted).toHaveLength(1);
+    expect(low.port.settings).toHaveBeenCalledTimes(1);
+    expect(
+      (await refusedUnspent(build(at(500_000)), merchant, codBody([1, 494_000]))).fields,
+    ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
+    // 1 500 DT: COD 1 200 DT, refused at the default, passes
+    const high = build(at(1_500_000));
+    await high.service.create(merchant, codBody([1_200_000, 0]), { scope: null });
+    expect(high.inserted).toHaveLength(1);
   });
 
   it("a non-cash (account) order is not refused by the ceiling at COD 1 000 DT: today it stops at contractRequired, as every account order (PR 3b)", async () => {

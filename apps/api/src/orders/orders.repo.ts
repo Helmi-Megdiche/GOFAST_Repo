@@ -609,8 +609,12 @@ export function toOrder(
       attempts: int(p.attempts),
       cod_millimes: int(p.cod_millimes),
     })),
-    // GH-187: every parcel of the order, the canceled ones too (the amount was set at order time and never changes).
-    cod_total_millimes: parcels.reduce((sum, p) => sum + int(p.cod_millimes), 0),
+    // GH-187 (review S1): the cash still to collect, so a `canceled` parcel does not count (its own cod_millimes keeps the amount set
+    // at order time). A canceled order answers 0.
+    cod_total_millimes: parcels.reduce(
+      (sum, p) => (p.status === "canceled" ? sum : sum + int(p.cod_millimes)),
+      0,
+    ),
     loss_reported: parcels.some((p) => p.status === "lost"),
     cancel: r.canceled_at
       ? {

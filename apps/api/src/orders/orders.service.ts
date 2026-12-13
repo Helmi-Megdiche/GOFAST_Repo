@@ -294,15 +294,19 @@ export class OrdersService {
     // 5b. GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant, by the session AND the stored account (the order is owned by
     // the session's company, and the database trigger of 0023 refuses COD on an order with no company as the last line). The
     // cash ceiling counts all the cash of the order: COD total + the price when the payment is cashDelivery or cashPickup
-    // (Helmi's rule of 11 Dec). Refusing an order above it is a team decision (#189), settable: our addition, the cahier only
-    // sets the ceiling per driver (R304).
-    const codRefusal = codProblem({
-      codMillimes: cod,
-      parcelCount: parcels.length,
-      merchant: actor.role === "merchant" && account.role === "merchant",
-      paymentMode: body.payment_mode,
-      orderTotalMillimes: quote.totalMillimes,
-    });
+    // (Helmi's rule of 11 Dec). Refusing an order above it is a team decision (#189): our addition, the cahier only sets the
+    // ceiling per driver (R304). The ceiling is the admin setting `cash_ceiling_b2b_millimes` (0023), read in step 2.
+    const codRefusal = codProblem(
+      {
+        codMillimes: cod,
+        parcelCount: parcels.length,
+        merchant: actor.role === "merchant" && account.role === "merchant",
+        paymentMode: body.payment_mode,
+        orderTotalMillimes: quote.totalMillimes,
+      },
+      settings.cashCeilingB2bMillimes,
+    );
+    // A guard only: step 0b already refused a wrong length, so this branch is not reached today.
     if (codRefusal === "length")
       throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
     if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);

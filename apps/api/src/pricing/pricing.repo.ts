@@ -73,6 +73,7 @@ export class PricingRepo implements PricingStore<Tx> {
       rainActive: Boolean(s.rain_active),
       rainSurchargeMillimes: intOrNull(s.rain_surcharge_millimes),
       rainCeilingMillimes: intOrNull(s.rain_ceiling_millimes),
+      cashCeilingB2bMillimes: int(s.cash_ceiling_b2b_millimes),
     };
   }
 

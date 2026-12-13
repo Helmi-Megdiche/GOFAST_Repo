@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CASH_CEILING_B2B_MILLIMES } from "@fastgo/domain";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-187 (PRO-04): migration 0023 at the database level. The trigger that refuses COD on an order with no company (the last line
-// behind the service, RV-22) and the COD amount frozen for the app login (no UPDATE grant, RV-21). HTTP: cod.api.int.test.ts.
+// GH-187 (PRO-04): migration 0023 at the database level. The trigger that refuses COD on an order with no company or on an order
+// that is no longer `received` (the last line behind the service, RV-22), the CHECK that ties COD to the strongest proof level,
+// the COD amount frozen for the app login (no UPDATE grant, RV-21) and the B2B cash ceiling setting. HTTP: the GH-187 part of
+// orders.api.int.test.ts.
 
 let db: TestDb;
 let ids: Awaited<ReturnType<typeof seedMerchants>>;
@@ -59,12 +62,23 @@ async function insertOrder(owner: "company" | "individual"): Promise<string> {
   );
   return id;
 }
-const parcel = (order: string, cod: number, position = 1) =>
+const STRONGEST = "codeOrAgentPhoneWithSignatureAndPhoto";
+const WEAKER = ["codeOrPhotoWithPosition", "codeOrSignatureAndPhoto"] as const;
+const parcel = (order: string, cod: number, position = 1, proofLevel: string = STRONGEST) =>
   q(
     `insert into core.parcels (order_id, position, size, weight_declared_g, proof_level, cod_millimes)
-     values ($1, $2, 'small', 1000, 'codeOrAgentPhoneWithSignatureAndPhoto', $3) returning id`,
-    [order, position, cod],
+     values ($1, $2, 'small', 1000, $4, $3) returning id`,
+    [order, position, cod, proofLevel],
   );
+let agentId: string | undefined;
+async function agent(): Promise<Actor> {
+  agentId ??= (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('staff', 'agent', 'Agent Test') returning id`,
+    )
+  ).rows[0].id as string;
+  return { userId: agentId, accountId: agentId, role: "agent" };
+}
 
 beforeAll(async () => {
   db = await startTestDb();
@@ -175,5 +189,95 @@ describe("GH-187 RV-21: cod_millimes is frozen at order time for the app login",
     expect((await q("select cod_millimes from core.parcels where id = $1", [id])).rows[0]).toEqual({
       cod_millimes: "400000",
     });
+  });
+});
+
+describe("GH-187 S2: a COD parcel is inserted only while its order is `received` (COD is set at order time)", () => {
+  it("staff (agent) insert a COD parcel on a `confirmed` merchant order: refused; a 0 parcel on it still passes", async () => {
+    const app = open(db.url("fastgo_app"));
+    const actor = await agent();
+    const order = await insertOrder("company");
+    await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+    const insert = (cod: number) =>
+      app.withActor(actor, (tx) =>
+        tx.execute(
+          sql`insert into core.parcels (order_id, position, size, weight_declared_g, proof_level, cod_millimes)
+              values (${order}::uuid, 1, 'small', 1000, 'codeOrAgentPhoneWithSignatureAndPhoto', ${cod})`,
+        ),
+      );
+    await expectDbError(insert(300_000), /COD only on an order that is still received/);
+    await insert(0);
+    expect(
+      (await q("select cod_millimes from core.parcels where order_id = $1", [order])).rows,
+    ).toEqual([{ cod_millimes: "0" }]);
+  });
+
+  it("the superuser too, for every status after `received`", async () => {
+    for (const status of ["confirmed", "assigned", "in_transit", "delivered"]) {
+      const order = await insertOrder("company");
+      await q("update core.orders set status = $2 where id = $1", [order, status]);
+      await expectDbError(parcel(order, 1), /COD only on an order that is still received/);
+    }
+  });
+});
+
+describe("GH-187 S3: parcels_cod_proof_level, a COD parcel has the strongest proof level", () => {
+  it("a COD parcel with a weaker level is refused on insert, for each weaker level; the same level with no COD passes", async () => {
+    for (const level of WEAKER) {
+      const order = await insertOrder("company");
+      await expectDbError(parcel(order, 1, 1, level), /parcels_cod_proof_level/);
+      await parcel(order, 0, 1, level);
+    }
+  });
+
+  it("staff (agent) cannot lower proof_level of a COD parcel: refused, row unchanged; on a parcel with no COD the update works", async () => {
+    const app = open(db.url("fastgo_app"));
+    const actor = await agent();
+    const order = await insertOrder("company");
+    const cod = (await parcel(order, 400_000)).rows[0].id as string;
+    const plain = (await parcel(order, 0, 2)).rows[0].id as string;
+    for (const level of WEAKER)
+      await expectDbError(
+        app.withActor(actor, (tx) =>
+          tx.execute(sql`update core.parcels set proof_level = ${level} where id = ${cod}::uuid`),
+        ),
+        /parcels_cod_proof_level/,
+      );
+    expect((await q("select proof_level from core.parcels where id = $1", [cod])).rows[0]).toEqual({
+      proof_level: STRONGEST,
+    });
+    await app.withActor(actor, (tx) =>
+      tx.execute(sql`update core.parcels set proof_level = ${WEAKER[0]} where id = ${plain}::uuid`),
+    );
+    expect(
+      (await q("select proof_level from core.parcels where id = $1", [plain])).rows[0],
+    ).toEqual({ proof_level: WEAKER[0] });
+  });
+});
+
+describe("GH-187 B1: the B2B cash ceiling is an admin setting in core.pricing_settings", () => {
+  it("defaults to the domain's documented value (1 000 DT), refuses a negative or NULL value, and the app reads it but cannot write it", async () => {
+    expect(
+      (await q("select cash_ceiling_b2b_millimes from core.pricing_settings")).rows[0],
+    ).toEqual({ cash_ceiling_b2b_millimes: String(CASH_CEILING_B2B_MILLIMES) });
+    await expectDbError(
+      q("update core.pricing_settings set cash_ceiling_b2b_millimes = -1"),
+      /violates check/,
+    );
+    await expectDbError(
+      q("update core.pricing_settings set cash_ceiling_b2b_millimes = null"),
+      /cash_ceiling_b2b_millimes/,
+    );
+    const app = open(db.url("fastgo_app"));
+    const r = await app.withNoActor((tx) =>
+      tx.execute(sql`select cash_ceiling_b2b_millimes from core.pricing_settings`),
+    );
+    expect(Number(r.rows[0]!.cash_ceiling_b2b_millimes)).toBe(1_000_000);
+    await expectDbError(
+      app.withNoActor((tx) =>
+        tx.execute(sql`update core.pricing_settings set cash_ceiling_b2b_millimes = 1`),
+      ),
+      /permission denied/,
+    );
   });
 });

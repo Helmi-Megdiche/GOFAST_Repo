@@ -162,7 +162,7 @@ const EXPECTED: Record<string, Expect> = {
         "size",
         "weight_declared_g",
         "weight_measured_g",
-      ], // GH-22 RV-01: no `status`, the definers move it; GH-187 (0023): no `cod_millimes`, frozen at order time
+      ], // GH-22 RV-01: no `status`, the definers move it; GH-187 (0023): no `cod_millimes`, frozen at order time; `proof_level` stays, the CHECK parcels_cod_proof_level keeps COD at the strongest
     },
     ro: "no-hash",
     rls: true,

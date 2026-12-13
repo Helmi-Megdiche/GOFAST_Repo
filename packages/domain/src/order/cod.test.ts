@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CASH_CEILING_B2B_MILLIMES, CASH_CEILING_B2C_MILLIMES } from "./constants";
-import { cashCollectedMillimes, codAmountsOf, codProblem } from "./cod";
+import { CASH_CEILING_B2B_MILLIMES } from "./constants";
+import { cashCollectedMillimes, codAmountsOf, codProblem as check, type CodProblem } from "./cod";
+
+/** The rule at the default ceiling (the setting's default); the last test passes another one. */
+const codProblem = (
+  input: Parameters<typeof check>[0],
+  ceiling = CASH_CEILING_B2B_MILLIMES,
+): CodProblem | null => check(input, ceiling);
 
 const base = {
   codMillimes: [0, 400_000] as number[] | undefined,
@@ -11,9 +17,8 @@ const base = {
 };
 
 describe("GH-187 COD amount (PRO-04)", () => {
-  it("the ceilings are GOFAST's answers of 6 Nov: B2B 1 000 DT, B2C 500 DT", () => {
+  it("the documented default of the B2B ceiling is GOFAST's answer of 6 Nov: 1 000 DT", () => {
     expect(CASH_CEILING_B2B_MILLIMES).toBe(1_000_000);
-    expect(CASH_CEILING_B2C_MILLIMES).toBe(500_000);
   });
 
   it("omitted means no COD on any parcel; the amounts are kept in the order of the parcels", () => {
@@ -80,7 +85,9 @@ describe("GH-187 COD amount (PRO-04)", () => {
     ).toBeNull();
   });
 
-  it("the ceiling is a parameter (settable)", () => {
-    expect(codProblem({ ...base, codMillimes: [0, 400_000] }, 399_999)).toBe("codAboveCeiling");
+  it("the ceiling is the caller's setting, never the constant: below and above the default", () => {
+    expect(check({ ...base, codMillimes: [0, 400_000] }, 399_999)).toBe("codAboveCeiling");
+    expect(check({ ...base, codMillimes: [0, 400_000] }, 400_000)).toBeNull();
+    expect(check({ ...base, codMillimes: [1_200_000, 0] }, 1_500_000)).toBeNull();
   });
 });

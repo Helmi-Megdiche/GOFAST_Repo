@@ -1,4 +1,3 @@
-import { CASH_CEILING_B2B_MILLIMES } from "./constants";
 import type { PaymentCode } from "./payment";
 
 /** Why a COD request is refused (GH-187): the field is always `parcel.cod_millimes`. */
@@ -31,7 +30,8 @@ export function cashCollectedMillimes(
 /**
  * GH-187 (PRO-04): null when the COD of an order may be stored, else the reason. In this order: an array that is not one
  * amount per parcel (400), an amount above 0 from an account that is not a merchant (422), the cash of the order above the
- * B2B ceiling (422). The ceiling refusal is a team decision (#189), settable: `ceilingMillimes` is the setting.
+ * B2B ceiling (422). The ceiling refusal is a team decision (#189). `ceilingMillimes` is the admin setting
+ * `core.pricing_settings.cash_ceiling_b2b_millimes` (0023), read by the caller; it has no default here, so the setting is never skipped.
  */
 export function codProblem(
   input: {
@@ -41,7 +41,7 @@ export function codProblem(
     paymentMode: PaymentCode;
     orderTotalMillimes: number;
   },
-  ceilingMillimes: number = CASH_CEILING_B2B_MILLIMES,
+  ceilingMillimes: number,
 ): CodProblem | null {
   const { codMillimes, parcelCount } = input;
   if (codMillimes === undefined) return null;
