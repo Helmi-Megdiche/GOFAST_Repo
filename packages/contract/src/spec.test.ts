@@ -331,11 +331,17 @@ describe("GH-49 driver routes", () => {
     expect(positions?.[1].roles).toEqual(["driver"]);
   });
 
-  it("the public routes are limited by attempts (429 with Retry-After) and never answer 403", () => {
+  it("the public routes are limited by attempts (429 with Retry-After); 403 only for the cookie sign-in's Origin rule", () => {
     for (const id of ["getDriverDevice", "createDriverSession"]) {
       const responses = op(id)?.op.responses as Record<string, Json>;
       expect(Object.keys(responses), id).toEqual(expect.arrayContaining(["404", "429"]));
-      expect(Object.keys(responses), id).not.toContain("403");
+      // GH-205 (supervisor, 13 Dec): the cookie sign-in is a session opener, so a missing or foreign Origin is 403 (login CSRF,
+      // #192). The device hint stays without 403.
+      if (id === "getDriverDevice") expect(Object.keys(responses), id).not.toContain("403");
+      else
+        expect(String((op(id)?.op as Json).description), id).toMatch(
+          /allowed `Origin`.*403 ACCESS_DENIED/s,
+        );
       const raw = responses["429"] as Json;
       const full = raw.$ref
         ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
