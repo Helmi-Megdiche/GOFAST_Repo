@@ -22,6 +22,8 @@ import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.
 
 export type OrderCreate = components["schemas"]["OrderCreate"];
 export type OrderOut = components["schemas"]["Order"];
+/** `GET /v1/orders/{id}`: the order plus its own events (120b). */
+export type OrderDetailOut = components["schemas"]["OrderDetail"];
 export type OrderListOut = components["schemas"]["OrderList"];
 export type TrackingOut = components["schemas"]["PublicTracking"];
 export type CancelRequestIn = components["schemas"]["CancelRequest"];
@@ -106,7 +108,7 @@ export interface OrdersPort {
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
   list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor">;
-  get(actor: Actor, id: string): Promise<OrderOut | null>;
+  get(actor: Actor, id: string): Promise<OrderDetailOut | null>;
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
   /** One transaction: lock the order (then its missions), let `decide` choose, run the compare-and-set. A refusal thrown by `decide` rolls back. */
   cancel(
@@ -344,7 +346,7 @@ export class OrdersService {
   }
 
   /** Another account's order, like an unknown one, is 404 (the RLS shows an owner only their own). */
-  async get(actor: Actor, id: string): Promise<OrderOut> {
+  async get(actor: Actor, id: string): Promise<OrderDetailOut> {
     const order = await this.d.port.get(actor, id);
     if (!order) throw new ApiError("NOT_FOUND");
     return order;
