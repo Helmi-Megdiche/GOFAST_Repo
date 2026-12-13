@@ -1,4 +1,4 @@
-import { ATTACHMENT_TYPES } from "@fastgo/domain";
+import type { ATTACHMENT_TYPES } from "@fastgo/domain";
 
 export type AttachmentType = (typeof ATTACHMENT_TYPES)[number];
 
