@@ -3,12 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@fastgo/ui";
+import { retryAfter } from "@/lib/api/contact";
 import "altcha/altcha.css";
 
 /** The route of the API that makes a challenge (contract: getCaptchaChallenge). Same origin: Next forwards /v1. */
 const CHALLENGE_URL = "/v1/captcha-challenges";
 
-type WidgetElement = HTMLElement & { reset: (state?: string, error?: string | null) => void };
+type WidgetElement = HTMLElement & {
+  reset: (state?: string, error?: string | null) => void;
+  customfetch?: (url: string, init?: RequestInit) => Promise<Response>;
+};
+
 type StateEvent = CustomEvent<{ state: string; payload?: string }>;
 
 /**
@@ -34,6 +39,8 @@ export function CaptchaAltcha({
   const t = useTranslations("contact");
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A 429 on the challenge: undefined = none, null = no usable Retry-After, number = seconds.
+  const [wait, setWait] = useState<number | null | undefined>(undefined);
   const widget = useRef<WidgetElement | null>(null);
   const onTokenRef = useRef(onToken);
   useEffect(() => {
@@ -45,6 +52,7 @@ export function CaptchaAltcha({
     (async () => {
       // The proof of work runs in a worker served from this origin (script-src 'self' covers it).
       globalThis.altchaCreateWorker = () => new Worker(new URL("altcha/worker", import.meta.url));
+      // The MIT notice of this bundle is public/third-party-licenses.txt (the minifier drops comments).
       await import("altcha/external");
       if (!cancelled) setReady(true);
     })().catch(() => {
@@ -58,6 +66,13 @@ export function CaptchaAltcha({
   useEffect(() => {
     const element = widget.current;
     if (!ready || !element) return;
+    // The widget fetches its challenge through this: a 429 tells the person how long to wait.
+    element.customfetch = async (url, init) => {
+      const response = await fetch(url, init);
+      if (response.status === 429) setWait(retryAfter(response));
+      else if (response.ok) setWait(undefined);
+      return response;
+    };
     const onState = (event: Event) => {
       const { state, payload } = (event as StateEvent).detail;
       if (state === "verified" && payload) onTokenRef.current(payload);
@@ -89,12 +104,19 @@ export function CaptchaAltcha({
     ariaLinkLabel: "",
   });
   const errorId = "captcha-error";
-  const message = failed ? t("captcha.unavailable") : error;
+  const waitText =
+    wait === undefined
+      ? undefined
+      : wait === null
+        ? t("errors.waitSoon")
+        : t("errors.wait", { minutes: Math.max(1, Math.ceil(wait / 60)) });
+  const message = failed ? t("captcha.unavailable") : (waitText ?? error);
 
   return (
     <div className="rounded-md border border-line bg-fill-subtle p-3 [--altcha-border-width:0px] [--altcha-color-base:transparent] [--altcha-color-text:var(--color-ink)] [--altcha-color-border-focus:var(--color-ink)] [--altcha-color-error-text:var(--color-danger)] [--altcha-max-width:100%]">
       <div
         role="group"
+        data-licence="/third-party-licenses.txt"
         aria-label={t("captcha.group")}
         aria-describedby={message ? errorId : undefined}
       >

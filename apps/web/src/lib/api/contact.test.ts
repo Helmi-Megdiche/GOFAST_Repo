@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { createApiClient } from "./client";
-import { createApiContact } from "./contact";
+import { CONTACT_TIMEOUT_MS, contactClient, createApiContact } from "./contact";
+import { contactFormSchema } from "../forms/schemas";
 import type { ContactSubmission } from "../data/ports";
 
 /**
@@ -82,7 +83,7 @@ describe("FE-06 contact on the api: the request", () => {
     expect(Object.fromEntries([...form.entries()] as [string, string][])).toEqual({
       type: "quote",
       name: "  Amel Test ",
-      phone: "+216 98 000 001",
+      phone: "+21698000001",
       email: "amel@example.test",
       tracking_code: "fg-7k4m-2qxp",
       message: "Bonjour, un devis.",
@@ -137,9 +138,24 @@ describe("FE-06 contact on the api: every answer", () => {
     expect(
       await answer(json(400, err("VALIDATION_FAILED", [{ name: "file", reason: "badType" }]))),
     ).toEqual({ status: "invalid", fields: { attachment: "attachmentBadType" }, other: false });
-    // maxLength, invalid, a second file, the body itself: no field message, the form says so
+    // S2: the caps have their own words on their fields
+    expect(
+      await answer(
+        json(
+          400,
+          err("VALIDATION_FAILED", [
+            { name: "name", reason: "maxLength" },
+            { name: "message", reason: "maxLength" },
+          ]),
+        ),
+      ),
+    ).toEqual({
+      status: "invalid",
+      fields: { name: "nameTooLong", message: "messageTooLong" },
+      other: false,
+    });
+    // invalid, a second file, the body itself: no field message, the form says so
     for (const field of [
-      { name: "name", reason: "maxLength" },
       { name: "message", reason: "invalid" },
       { name: "file", reason: "tooMany" },
       { name: "body", reason: "invalidBody" },
@@ -228,5 +244,87 @@ describe("FE-06 contact on the api: the key", () => {
     await port.submit(input(), "key-2");
     expect(calls.map((c) => c.key)).toEqual(["key-1", "key-1", "key-2"]);
     expect(calls[0]!.form.get("message")).toBe(calls[1]!.form.get("message"));
+  });
+});
+
+describe("FE-06 contact on the api: the phone (B1)", () => {
+  it("sends E.164 whatever the person typed, and every phone the form accepts normalizes", async () => {
+    for (const typed of [
+      "20 123 456",
+      "20123456",
+      "0021620123456",
+      "+216 20 123 456",
+      "+216-20-123-456",
+    ]) {
+      const { port, calls } = setup(() => json(201, CREATED));
+      await port.submit(input({ phone: typed }), "key-1");
+      expect(calls[0]!.form.get("phone"), typed).toBe("+21620123456");
+      const form = contactFormSchema.safeParse({
+        ...input(),
+        phone: typed,
+        captchaToken: "x",
+        attachment: null,
+      });
+      expect(form.success, typed).toBe(true);
+    }
+  });
+
+  it("a phone that cannot be normalized is not sent: it is a phone error", async () => {
+    const { port, calls } = setup(() => json(201, CREATED));
+    const result = await port.submit(input({ phone: "12345" }), "key-1");
+    expect(result).toEqual({ status: "invalid", fields: { phone: "phoneInvalid" }, other: false });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("FE-06 contact on the api: the form caps (S2)", () => {
+  const values = (over: Record<string, unknown>) => ({
+    type: "question",
+    name: "Amel Test",
+    phone: "20123456",
+    email: "amel@example.test",
+    trackingCode: "",
+    message: "Bonjour",
+    attachment: null,
+    captchaToken: "x",
+    ...over,
+  });
+  const messageOf = (r: ReturnType<typeof contactFormSchema.safeParse>) =>
+    r.success ? null : r.error.issues[0]?.message;
+  it("counts code points, on the trimmed text, like the api", () => {
+    expect(contactFormSchema.safeParse(values({ name: "x".repeat(100) })).success).toBe(true);
+    expect(messageOf(contactFormSchema.safeParse(values({ name: "x".repeat(101) })))).toBe(
+      "nameTooLong",
+    );
+    expect(
+      contactFormSchema.safeParse(values({ message: `  ${"😀".repeat(2000)} ` })).success,
+    ).toBe(true);
+    expect(messageOf(contactFormSchema.safeParse(values({ message: "😀".repeat(2001) })))).toBe(
+      "messageTooLong",
+    );
+  });
+});
+
+describe("FE-06 contact on the api: the timeout (B2)", () => {
+  it("is longer than the api's 60 s multipart read deadline, with a margin", () => {
+    expect(CONTACT_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000 + 15_000);
+  });
+
+  it("an answer that comes after 15 s (a 5 MB upload on a slow link) is still a ticket", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = contactClient({
+        baseUrl: "http://web.test",
+        fetch: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 15_000));
+          return json(201, CREATED);
+        },
+      });
+      const pending = createApiContact(client).submit(input(), "key-1");
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await pending).toMatchObject({ status: "created" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

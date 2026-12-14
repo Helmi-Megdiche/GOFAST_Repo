@@ -9,7 +9,7 @@ import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
-import { createApiContact } from "../api/contact";
+import { contactClient, createApiContact } from "../api/contact";
 import {
   createMockAddressBook,
   createMockClaims,
@@ -162,5 +162,5 @@ export function orderAccountPort(
 export function contactPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): ContactPort {
-  return usesApi("orders", flag) ? createApiContact(createApiClient()) : createMockContact();
+  return usesApi("orders", flag) ? createApiContact(contactClient()) : createMockContact();
 }

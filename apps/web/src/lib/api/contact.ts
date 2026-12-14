@@ -1,10 +1,24 @@
 import type { components } from "@fastgo/contract";
+import { normalizePhone } from "@fastgo/domain";
 import type { FormErrorCode } from "../forms/schemas";
 import type { ContactField, ContactPort, ContactResult, ContactSubmission } from "../data/ports";
-import type { createApiClient } from "./client";
+import { createApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
+
+/**
+ * Client timeout of the contact request. The timer covers the whole request, body included, and a
+ * 5 MB attachment on a slow mobile uplink (about 2 Mbit/s, 20 s and more) must not be cut. The API
+ * reads a multipart body for 60 s at most (PROVISIONAL.multipartReadDeadlineMs, apps/api GH-27), so
+ * the client waits for that deadline plus 30 s for the answer: it never gives up before the API does.
+ */
+export const CONTACT_TIMEOUT_MS = 90_000;
+
+/** The typed client of the contact form: the default one, with the upload timeout. */
+export function contactClient(options: ApiClientOptions = {}) {
+  return createApiClient({ timeoutMs: CONTACT_TIMEOUT_MS, ...options });
+}
 type ContactBody = components["schemas"]["ContactRequestInput"];
 
 /** The api's field names to the form's (the form state is camelCase). */
@@ -32,6 +46,7 @@ function codeOf(field: ContactField, reason: string): FormErrorCode | null {
     return null;
   }
   if (field === "name" || field === "message") {
+    if (reason === "maxLength") return field === "name" ? "nameTooLong" : "messageTooLong";
     return reason === "required" || reason === "minLength" ? "required" : null;
   }
   if (field === "phone") return reason === "required" ? "required" : "phoneInvalid";
@@ -52,7 +67,7 @@ function invalid(fields: { name: string; reason: string }[]): ContactResult {
 }
 
 /** Seconds of a Retry-After header; null when missing or not a whole number. */
-function retryAfter(response: Response): number | null {
+export function retryAfter(response: Response): number | null {
   const raw = response.headers.get("retry-after");
   if (raw === null || !/^\d+$/.test(raw.trim())) return null;
   return Number(raw);
@@ -63,11 +78,11 @@ function retryAfter(response: Response): number | null {
  * would send a part with no name). Empty tracking code and no file: no part (the contract's `file`
  * and `tracking_code` are optional). Each text field once.
  */
-function formOf(input: ContactSubmission): FormData {
+function formOf(input: ContactSubmission, phone: string): FormData {
   const form = new FormData();
   form.append("type", input.type);
   form.append("name", input.name);
-  form.append("phone", input.phone);
+  form.append("phone", phone);
   form.append("email", input.email);
   if (input.trackingCode.trim() !== "") form.append("tracking_code", input.trackingCode);
   form.append("message", input.message);
@@ -84,18 +99,24 @@ export function createApiContact(client: Client): ContactPort {
   return {
     kind: "api",
     async submit(input, key) {
+      // The contract wants +216XXXXXXXX. The form's own check lets through exactly what this accepts,
+      // so null is a number the form should have refused: say so on the field, send nothing.
+      const phone = normalizePhone(input.phone);
+      if (phone === null) {
+        return { status: "invalid", fields: { phone: "phoneInvalid" }, other: false };
+      }
       try {
         const { data, error, response } = await client.POST("/v1/contact-requests", {
           params: { header: { "Idempotency-Key": key } },
           body: {
             type: input.type,
             name: input.name,
-            phone: input.phone,
+            phone,
             email: input.email,
             message: input.message,
             altcha: input.captcha,
           } satisfies ContactBody,
-          bodySerializer: () => formOf(input),
+          bodySerializer: () => formOf(input, phone),
         });
         if (response.status === 201) {
           return data?.reference

@@ -609,7 +609,7 @@
       "ticket": "Ticket",
       "text": "Un accusé de réception vous est envoyé automatiquement.",
       "again": "Envoyer une autre demande",
-      "textApi": "Gardez cette référence pour toute question sur votre demande."
+      "textApi": "Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande."
     },
     "captcha": {
       "group": "Vérification anti-robot",
@@ -623,7 +623,7 @@
       "wait": "Trop de demandes. Réessayez dans {minutes} min.",
       "waitSoon": "Trop de demandes. Réessayez dans quelques instants.",
       "unavailable": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
-      "keyReused": "Le formulaire a changé depuis le dernier essai. Envoyez-le à nouveau."
+      "keyReused": "Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence."
     }
   },
   "driver": {
@@ -731,7 +731,9 @@
       "codeIncomplete": "Saisissez le code complet.",
       "freightPayerRequired": "Acceptez ces conditions pour payer à la livraison.",
       "documentRequired": "Ajoutez ce document.",
-      "attachmentBadType": "Seuls les images et les PDF sont acceptés."
+      "attachmentBadType": "Seuls les images et les PDF sont acceptés.",
+      "nameTooLong": "Le nom ne peut pas dépasser 100 caractères.",
+      "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères."
     },
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",

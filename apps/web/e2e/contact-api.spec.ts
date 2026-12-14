@@ -35,6 +35,8 @@ type Seen = {
 async function fakeApi(page: Page) {
   const state = {
     challenges: 0,
+    /** Seconds of Retry-After on every challenge request; null = no limit. */
+    challengeLimit: null as number | null,
     posts: [] as Seen[],
     /** The next answers of POST /v1/contact-requests, in order; then 201. */
     next: [] as Reply[],
@@ -45,6 +47,14 @@ async function fakeApi(page: Page) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === "GET" && path === "/v1/captcha-challenges") {
+      if (state.challengeLimit !== null) {
+        return route.fulfill({
+          status: 429,
+          contentType: "application/json",
+          headers: { "retry-after": String(state.challengeLimit) },
+          body: JSON.stringify(err("TOO_MANY_ATTEMPTS")),
+        });
+      }
       state.challenges += 1;
       const salt = `${randomBytes(12).toString("hex")}?expires=${Math.floor(Date.now() / 1000) + 600}&`;
       const number = 1 + Math.floor(Math.random() * 400);
@@ -67,6 +77,14 @@ async function fakeApi(page: Page) {
       const raw = request.postDataBuffer() ?? Buffer.alloc(0);
       const seen = parseMultipart(raw, request.headers());
       state.posts.push({ ...seen, key: request.headers()["idempotency-key"] ?? null });
+      // The contract's PhoneE164: the real API refuses anything else (B1 of the review)
+      if (!/^\+216[0-9]{8}$/.test(seen.fields.phone ?? "")) {
+        return route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify(err("VALIDATION_FAILED", [{ name: "phone", reason: "pattern" }])),
+        });
+      }
       const reply = state.next.shift() ?? { status: 201, body: REFERENCE };
       if (reply === "abort") return route.abort("connectionreset");
       return route.fulfill({
@@ -141,7 +159,8 @@ test("FE-06 the form opens a ticket through the API: multipart, one key, a solve
   // The reference of the API, never the mock's TK-20481 (RV-28)
   await expect(page.getByText("T-0042")).toBeVisible();
   await expect(page.getByText("TK-20481")).toHaveCount(0);
-  await expect(page.getByText("accusé de réception")).toHaveCount(0);
+  await expect(page.getByText("Cette référence est votre accusé de réception")).toBeVisible();
+  await expect(page.getByText("vous est envoyé automatiquement")).toHaveCount(0);
   expect(api.posts).toHaveLength(1);
   const [post] = api.posts;
   expect(post?.contentType).toMatch(/^multipart\/form-data; boundary=/);
@@ -150,7 +169,7 @@ test("FE-06 the form opens a ticket through the API: multipart, one key, a solve
   expect(post?.fields).toMatchObject({
     type: "question",
     name: "Amel Test",
-    phone: "+216 98 000 001",
+    phone: "+21698000001",
     email: "amel@example.test",
     tracking_code: "fg-7k4m-2qxp",
     message: "Bonjour, un devis.",
@@ -289,6 +308,7 @@ test("FE-06 400 field reasons show on their fields; a 409 takes a new key; a 413
       body: err("VALIDATION_FAILED", [
         { name: "email", reason: "format" },
         { name: "message", reason: "maxLength" },
+        { name: "name", reason: "maxLength" },
       ]),
     },
     { status: 409, body: err("KEY_REUSED") },
@@ -296,11 +316,59 @@ test("FE-06 400 field reasons show on their fields; a 409 takes a new key; a 413
   );
   await send(page).click();
   await expect(page.getByText("Adresse e-mail invalide.")).toBeVisible();
-  await expect(alert(page)).toContainText("Certains champs sont invalides");
+  await expect(page.getByText("Le message ne peut pas dépasser 2 000 caractères.")).toBeVisible();
+  await expect(page.getByText("Le nom ne peut pas dépasser 100 caractères.")).toBeVisible();
+  await expect(alert(page)).toHaveCount(0);
   await send(page).click();
-  await expect(alert(page)).toContainText("a changé depuis le dernier essai");
+  await expect(alert(page)).toContainText("n'a pas pu être rapprochée");
   await send(page).click();
   await expect(page.getByText("Le fichier dépasse 5 Mo.")).toBeVisible();
   expect(api.posts[1]?.key).toBe(api.posts[0]?.key);
   expect(api.posts[2]?.key).not.toBe(api.posts[1]?.key);
+});
+
+test("FE-06 a name over 100 characters is refused on its field before anything is sent (S2)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openForm(page, "/fr/contact");
+  await fill(page);
+  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("x".repeat(101));
+  await solve(page);
+  await send(page).click();
+  await expect(page.getByText("Le nom ne peut pas dépasser 100 caractères.")).toBeVisible();
+  expect(api.posts).toHaveLength(0);
+});
+
+test("FE-06 a phone typed with spaces goes out as +216XXXXXXXX, whatever the typing (B1)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openForm(page, "/fr/contact");
+  await fill(page);
+  await page.getByRole("textbox", { name: "Téléphone", exact: true }).fill("98 000 001");
+  await solve(page);
+  await send(page).click();
+  await expect(page.getByText("T-0042")).toBeVisible();
+  expect(api.posts[0]?.fields.phone).toBe("+21698000001");
+});
+
+test("FE-06 a 429 on the challenge says how long to wait", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.challengeLimit = 120;
+  await openForm(page, "/fr/contact");
+  await widgetBox(page).click();
+  await expect(page.getByText("Trop de demandes. Réessayez dans 2 min.")).toBeVisible();
+});
+
+test("FE-06 the ALTCHA MIT notice is served and the widget points to it (S1)", async ({
+  page,
+  request,
+}) => {
+  await fakeApi(page);
+  await openForm(page, "/fr/contact");
+  await expect(page.locator('[data-licence="/third-party-licenses.txt"]')).toBeVisible();
+  const response = await request.get("/third-party-licenses.txt");
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain("Daniel Regeci");
 });
