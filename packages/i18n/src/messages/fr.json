@@ -1994,8 +1994,7 @@
         "fragile": "Fragile",
         "yes": "Oui",
         "total": "Total TTC",
-        "lineNotConfirmed": "À confirmer",
-        "lineCount": "{unit} × {count}"
+        "lineNotConfirmed": "À confirmer"
       }
     }
   },

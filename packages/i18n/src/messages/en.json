@@ -1994,8 +1994,7 @@
         "fragile": "Fragile",
         "yes": "Yes",
         "total": "Total incl. VAT",
-        "lineNotConfirmed": "To be confirmed",
-        "lineCount": "{unit} × {count}"
+        "lineNotConfirmed": "To be confirmed"
       }
     }
   },

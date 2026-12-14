@@ -255,7 +255,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
 | `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
-| `backoffice.orders.detail.lineCount` | {unit} × {count} | {unit} × {count} | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
 | `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
