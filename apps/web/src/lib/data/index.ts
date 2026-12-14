@@ -9,10 +9,12 @@ import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
+import { createApiContact } from "../api/contact";
 import {
   createMockAddressBook,
   createMockClaims,
   createMockAuth,
+  createMockContact,
   createMockHome,
   createMockOrderAccount,
   createMockOrders,
@@ -23,6 +25,7 @@ import type {
   AddressBookPort,
   AuthPort,
   ClaimsPort,
+  ContactPort,
   HomePort,
   OrderAccountPort,
   OrdersPort,
@@ -149,4 +152,15 @@ export function orderAccountPort(
   return usesApi("auth", flag)
     ? createApiOrderAccount(createApiClient({ locale }))
     : createMockOrderAccount();
+}
+
+/**
+ * The public contact form (FE-06, GH-33). It has no session, so it follows `orders`: auth, orders and
+ * pricing go together, which makes `orders` the flag of "the deployed API is used" (the public tracking
+ * lookup is under it too). It needs neither the locale (no server text is ever shown) nor a cache.
+ */
+export function contactPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+): ContactPort {
+  return usesApi("orders", flag) ? createApiContact(createApiClient()) : createMockContact();
 }

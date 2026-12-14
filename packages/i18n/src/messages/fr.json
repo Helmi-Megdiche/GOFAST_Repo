@@ -608,7 +608,22 @@
       "title": "Votre demande est enregistrée.",
       "ticket": "Ticket",
       "text": "Un accusé de réception vous est envoyé automatiquement.",
-      "again": "Envoyer une autre demande"
+      "again": "Envoyer une autre demande",
+      "textApi": "Gardez cette référence pour toute question sur votre demande."
+    },
+    "captcha": {
+      "group": "Vérification anti-robot",
+      "verified": "Vérifié",
+      "error": "La vérification a échoué. Réessayez.",
+      "expired": "La vérification a expiré. Cochez la case à nouveau.",
+      "unavailable": "La vérification anti-robot n'a pas pu être chargée. Rechargez la page."
+    },
+    "errors": {
+      "invalid": "Certains champs sont invalides. Vérifiez le formulaire et réessayez.",
+      "wait": "Trop de demandes. Réessayez dans {minutes} min.",
+      "waitSoon": "Trop de demandes. Réessayez dans quelques instants.",
+      "unavailable": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
+      "keyReused": "Le formulaire a changé depuis le dernier essai. Envoyez-le à nouveau."
     }
   },
   "driver": {

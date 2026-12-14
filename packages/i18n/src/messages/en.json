@@ -608,7 +608,22 @@
       "title": "Your request is registered.",
       "ticket": "Ticket",
       "text": "An acknowledgement is sent to you automatically.",
-      "again": "Send another request"
+      "again": "Send another request",
+      "textApi": "Keep this reference for any question about your request."
+    },
+    "captcha": {
+      "group": "Anti-robot check",
+      "verified": "Verified",
+      "error": "The check failed. Try again.",
+      "expired": "The check expired. Tick the box again.",
+      "unavailable": "The anti-robot check could not be loaded. Reload the page."
+    },
+    "errors": {
+      "invalid": "Some fields are invalid. Check the form and try again.",
+      "wait": "Too many requests. Try again in {minutes} min.",
+      "waitSoon": "Too many requests. Try again in a few moments.",
+      "unavailable": "The request could not be sent. You can safely try again: it will be saved only once.",
+      "keyReused": "The form changed since the last try. Send it again."
     }
   },
   "driver": {

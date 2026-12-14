@@ -393,6 +393,16 @@ native-speaker review before release (CLAUDE.md).
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
+| `contact.captcha.error` | فشل التحقق. حاول مرة أخرى. | La vérification a échoué. Réessayez. | [ ] |
+| `contact.captcha.expired` | انتهت صلاحية التحقق. حدّد المربع مرة أخرى. | La vérification a expiré. Cochez la case à nouveau. | [ ] |
+| `contact.captcha.group` | التحقق من أنك لست روبوتًا | Vérification anti-robot | [ ] |
+| `contact.captcha.unavailable` | تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة. | La vérification anti-robot n'a pas pu être chargée. Rechargez la page. | [ ] |
+| `contact.captcha.verified` | تم التحقق | Vérifié | [ ] |
+| `contact.errors.invalid` | بعض الحقول غير صالحة. تحقق من النموذج وأعد المحاولة. | Certains champs sont invalides. Vérifiez le formulaire et réessayez. | [ ] |
+| `contact.errors.keyReused` | تغيّر النموذج منذ المحاولة الأخيرة. أرسله مرة أخرى. | Le formulaire a changé depuis le dernier essai. Envoyez-le à nouveau. | [ ] |
+| `contact.errors.unavailable` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
+| `contact.errors.wait` | طلبات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `contact.errors.waitSoon` | طلبات كثيرة. أعد المحاولة بعد قليل. | Trop de demandes. Réessayez dans quelques instants. | [ ] |
 | `contact.eyebrow` | اتصل بنا | Contact | [ ] |
 | `contact.form.attach` | إضافة مرفق (5 ميغابايت) | Ajouter une pièce jointe (5 Mo) | [ ] |
 | `contact.form.captcha` | أنا لست روبوتًا | Je ne suis pas un robot | [ ] |
@@ -412,6 +422,7 @@ native-speaker review before release (CLAUDE.md).
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
+| `contact.success.textApi` | احتفظ بهذا المرجع لأي استفسار عن طلبك. | Gardez cette référence pour toute question sur votre demande. | [ ] |
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |

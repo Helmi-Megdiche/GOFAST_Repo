@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addressBookPort,
   claimsPort,
+  contactPort,
   homePort,
   ordersPort,
   pricingPort,
@@ -97,5 +98,15 @@ describe("packagingPriced (#20)", () => {
   it("the mock serves the example table", () => {
     const mock = createMockPricing();
     expect(typeof mock.packagingPriced("express", "small")).toBe("boolean");
+  });
+});
+
+describe("contactPort follows the orders flag (FE-06, GH-33)", () => {
+  it("is the mock unless orders is on the flag, so the deployed set (auth,orders,pricing,account) uses the api", () => {
+    expect(contactPort("").kind).toBe("mock");
+    expect(contactPort(undefined).kind).toBe("mock");
+    expect(contactPort("auth,orders,pricing").kind).toBe("api");
+    expect(contactPort("auth,orders,pricing,account").kind).toBe("api");
+    expect(() => contactPort("contact")).toThrow(/contact/);
   });
 });
