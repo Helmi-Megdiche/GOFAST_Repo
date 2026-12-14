@@ -118,7 +118,7 @@ type WindowIn = { start_at: string; end_at: string };
 /**
  * The slots of an order, checked before anything is written (the CHECKs of the database are only the last net):
  * the delivery slot exists for the `scheduled` service and for no other; every window ends after it starts; the
- * pickup window has not ended at `at`. One error per wrong field, so the form can show them all.
+ * delivery slot and the pickup window have not ended at `at`; a scheduled order's pickup starts before its delivery slot ends (R7). One error per wrong field, so the form can show them all.
  */
 export function checkOrderSlots(
   order: { serviceCode: string; serviceSlot: WindowIn | null | undefined; pickupSlot: WindowIn },
@@ -131,13 +131,27 @@ export function checkOrderSlots(
     isStorableTimestamp(w.end_at) &&
     Date.parse(w.end_at) > Date.parse(w.start_at);
   const service = order.serviceSlot ?? null;
+  // A scheduled order's delivery slot must not be over at `at` (26a round 1: a reschedule kept a delivery slot already
+  // past; create had the same hole). One rule, here, for create, reschedule and the form.
   if (
     order.serviceCode === "scheduled"
-      ? service === null || !endsAfterStart(service)
+      ? service === null || !endsAfterStart(service) || !(Date.parse(service.end_at) > at)
       : service !== null
   )
     wrong.push({ name: "service.slot", reason: "slotInvalid" });
-  if (!endsAfterStart(order.pickupSlot) || !(Date.parse(order.pickupSlot.end_at) > at))
+  // R7 (supervisor's answer A, comment on #26, 8 Dec 19:43Z): a scheduled order is picked up before its delivery slot ends. Compared only
+  // when both windows are themselves valid (a wrong delivery slot is already reported on service.slot).
+  const pickupAfterDelivery =
+    order.serviceCode === "scheduled" &&
+    service !== null &&
+    endsAfterStart(service) &&
+    endsAfterStart(order.pickupSlot) &&
+    Date.parse(order.pickupSlot.start_at) >= Date.parse(service.end_at);
+  if (
+    !endsAfterStart(order.pickupSlot) ||
+    !(Date.parse(order.pickupSlot.end_at) > at) ||
+    pickupAfterDelivery
+  )
     wrong.push({ name: "sender.slot", reason: "slotInvalid" });
   return wrong;
 }

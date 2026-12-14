@@ -64,6 +64,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer a pickup to a driver
+         * @description DR08, R4. Creates one pickup mission, `proposed`, for an active driver account. The order stays `confirmed`: it becomes `assigned` when the driver accepts (driver app, not in this version). Idempotent by key (R202). No expiry is set on the proposal: GOFAST gave no delay (PROVISIONAL). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED, reason `notADriver` on `driver_id`.
+         */
+        post: operations["assignMission"];
+        /**
+         * Take a pickup back from a driver
+         * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`.
+         */
+        delete: operations["unassignMission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -162,6 +186,26 @@ export interface paths {
         get: operations["getHealth"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loss-declarations/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a loss declaration (second step)
+         * @description DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 is either ACCESS_DENIED (the role) or SAME_ACTOR (the declarer). The parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notLostable` (the domain allows no move to `lost` from the parcel's state) or `alreadyValidated` (by someone else).
+         */
+        post: operations["validateLoss"];
         delete?: never;
         options?: never;
         head?: never;
@@ -387,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -450,6 +494,106 @@ export interface paths {
          * @description R209, D8. The system confirms an order by itself only for a verified customer under the amount set in the settings; an agent confirms the others. Replay by state: an order that is already confirmed answers 200 again with no new event. An order that is not waiting for confirmation (for example canceled) answers 409 STATE_CONFLICT with the field `status` and the reason `notWaitingForConfirmation`.
          */
         post: operations["confirmOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a failed pickup a new window
+         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+         */
+        post: operations["rescheduleOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A lost parcel is found (back to the depot)
+         * @description DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notLost`.
+         */
+        post: operations["foundParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/loss-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a parcel lost (first step)
+         * @description DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of someone else).
+         */
+        post: operations["declareLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a failed delivery again (back to the depot)
+         * @description DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notRetryable`. Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
+         */
+        post: operations["retryParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a parcel back to the sender
+         * @description DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's. Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturnable`.
+         */
+        post: operations["returnParcel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -707,6 +851,45 @@ export interface components {
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version). */
+        Assignment: {
+            /** Format: uuid */
+            driver_id: string;
+            /** @enum {string} */
+            kind: "pickup";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** @enum {string} */
+            status: "proposed";
+        };
+        /** @description DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission. */
+        AssignmentCreate: {
+            /**
+             * Format: uuid
+             * @description An active account with the role `driver`.
+             */
+            driver_id: string;
+            /** Format: uuid */
+            order_id: string;
+        };
+        /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
+        AssignmentEnd: {
+            /** @enum {string} */
+            end_reason: "withdrawn" | "driverRemoved";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /**
+             * @description The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the order moved since (for example a new assignment). Read the order for its current state.
+             * @enum {string}
+             */
+            order_status: "confirmed";
+            /** @enum {string} */
+            status: "finished";
+        };
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -874,6 +1057,39 @@ export interface components {
          * @enum {string}
          */
         Locale: "fr" | "ar" | "en";
+        /** @description A declared loss. It is open while `validated_by` is null (RV-23). */
+        LossDeclaration: {
+            /** Format: date-time */
+            declared_at: string;
+            /** Format: uuid */
+            declared_by: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            parcel_id: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Null while the declaration is open.
+             */
+            validated_at: string | null;
+            /**
+             * Format: uuid
+             * @description Null while the declaration is open.
+             */
+            validated_by: string | null;
+        };
+        /** @description DR11. `from` is the state of the parcel the agent saw (RV-25): the declaration is refused with 409 STATE_CONFLICT, reason `staleFrom`, when the parcel is elsewhere. `reason` is free text: the cahier gives no list for a loss. */
+        LossDeclarationCreate: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: components["schemas"]["StaffReason"];
+        };
+        LossValidate: {
+            /** @description The state of the parcel the validator saw (RV-25). */
+            from: components["schemas"]["ParcelStatus"];
+        };
         /** @description The signed-in person and their account. Also the answer of every sign-in route. */
         Me: {
             account_id: components["schemas"]["ResourceId"];
@@ -1149,6 +1365,20 @@ export interface components {
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };
+        /** @description B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup window, two UTC instants. `reason` is the staff member's optional reason (R3), stored as the note of the event and never shown to the customer or the recipient (R405). */
+        OrderReschedule: {
+            /** @enum {string} */
+            from: "pickup_failed";
+            reason?: components["schemas"]["StaffReason"];
+            slot: components["schemas"]["TimeWindow"];
+        };
+        OrderRescheduled: {
+            /** Format: uuid */
+            id: string;
+            pickup_slot: components["schemas"]["TimeWindow"];
+            /** @enum {string} */
+            status: "confirmed";
+        };
         /** @description The pickup. `slot` is the window the driver comes in. */
         OrderSenderInput: {
             address: components["schemas"]["AddressInput"];
@@ -1161,6 +1391,24 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
+        ParcelMove: {
+            from: components["schemas"]["ParcelStatus"];
+        };
+        ParcelMoveResult: {
+            /** @description How many delivery attempts failed so far (R501). */
+            attempts: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            status: components["schemas"]["ParcelStatus"];
+        };
+        /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
+        ParcelReturn: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: components["schemas"]["StaffReason"];
+        };
         /**
          * @description States of a parcel (docs/spec/regles.md, "États d'un colis").
          * @enum {string}
@@ -1319,6 +1567,13 @@ export interface components {
                 code?: "RULE_REFUSED";
             };
         };
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` answers it, through the response `AccessDeniedOrSameActor`. */
+        SameActorBody: {
+            error: components["schemas"]["ErrorInfo"] & {
+                /** @constant */
+                code?: "SAME_ACTOR";
+            };
+        };
         SavedAddress: {
             id: components["schemas"]["ResourceId"];
             label: string;
@@ -1408,6 +1663,8 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
+        StaffReason: string;
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */
         StaffSignInRequest: {
             /** @description The 6 digits of the authenticator app (TOTP, 30 s). */
@@ -1478,6 +1735,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AccessDeniedBody"];
+            };
+        };
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` only (the contract test lists this exception). */
+        AccessDeniedOrSameActor: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AccessDeniedBody"] | components["schemas"]["SameActorBody"];
             };
         };
         /** @description 401 AUTH_REQUIRED. The session is missing or expired, or the sign-in credentials are wrong. */
@@ -1575,6 +1841,12 @@ export interface components {
     };
     parameters: {
         AddressId: string;
+        /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+        AssignmentFrom: "proposed" | "accepted" | "arrived";
+        /** @description The mission to take back. */
+        AssignmentMissionId: string;
+        /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+        AssignmentReason: components["schemas"]["StaffReason"];
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
@@ -1584,8 +1856,10 @@ export interface components {
         IdempotencyKey: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
+        LossDeclarationId: string;
         MissionId: string;
         OrderId: string;
+        ParcelId: string;
         QuoteId: string;
         RecipientId: string;
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
@@ -1676,6 +1950,76 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assignMission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The mission is `proposed`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unassignMission: {
+        parameters: {
+            query: {
+                /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+                from: components["parameters"]["AssignmentFrom"];
+                /** @description The mission to take back. */
+                mission_id: components["parameters"]["AssignmentMissionId"];
+                /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+                reason?: components["parameters"]["AssignmentReason"];
+            };
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mission is finished. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentEnd"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -1832,6 +2176,38 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["LossDeclarationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossValidate"];
+            };
+        };
+        responses: {
+            /** @description The loss is validated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2395,6 +2771,177 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rescheduleOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReschedule"];
+            };
+        };
+        responses: {
+            /** @description The order is `confirmed` with the new window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRescheduled"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    foundParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossDeclarationCreate"];
+            };
+        };
+        responses: {
+            /** @description The same person had already declared it; the open declaration is returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            /** @description The declaration is filed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retryParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    returnParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelReturn"];
+            };
+        };
+        responses: {
+            /** @description The parcel is `returning`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
