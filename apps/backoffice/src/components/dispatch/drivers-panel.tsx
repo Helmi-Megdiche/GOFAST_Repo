@@ -12,7 +12,7 @@ import {
   type Via,
 } from "@/lib/dispatch";
 import { DateTime } from "../format";
-import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
+import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 
 /** The drivers of one order (BO-06): eligible first as the API ranks them, each with the reasons, the vehicle and the last signs of life. */
@@ -30,7 +30,7 @@ export function DriversPanel({
   const panel = useTranslations("backoffice.dispatch");
   const { answer, reload } = useRead((client) => fetchDrivers(client, orderId), orderId);
   if (answer === null) return <Loading>{t("loading")}</Loading>;
-  if (answer.status === "forbidden") return <ForbiddenPage />;
+  if (answer.status === "forbidden") return <p className="text-muted">{t("forbidden")}</p>;
   if (answer.status === "notAssignable") return <p className="text-muted">{t("notAssignable")}</p>;
   if (answer.status === "notFound") return <p className="text-muted">{t("notFound")}</p>;
   if (answer.status !== "ok")
@@ -83,6 +83,7 @@ function DriverCard({
               ? t("vehicle", { vehicle: vehicles(driver.vehicle_kind) })
               : t("vehicleNone")}
           </p>
+          <p>{t("vehicleNote")}</p>
           <p>
             {driver.last_seen_at
               ? t.rich("lastSeen", { date: () => <DateTime value={driver.last_seen_at ?? ""} /> })

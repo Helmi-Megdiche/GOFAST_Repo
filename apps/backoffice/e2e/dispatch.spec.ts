@@ -9,6 +9,7 @@ import {
   ITEM_1,
   ITEM_2,
   ORD_1,
+  ORD_2,
   Z_BARDO,
   assignment,
   conflict,
@@ -175,6 +176,11 @@ test("BO-06 R302 each driver shows the vehicle, last seen and last position; the
   await expect(sami).toContainText("Véhicule : Moto");
   await expect(sami).toContainText("Dernière activité");
   await expect(sami).toContainText("Dernière position");
+  // 07:55 UTC is 08:55 in Africa/Tunis (UTC+1 in December), 07:54 UTC is 08:54.
+  await expect(sami).toContainText(/Dernière activité\s*:\s.*0?8\sh\s55/);
+  await expect(sami).toContainText(/Dernière position\s*:\s.*0?8\sh\s54/);
+  await expect(sami).not.toContainText(/\b0?7\sh\s5[45]/);
+  await expect(sami).toContainText(fr.drivers.vehicleNote);
   await expect(card(page, "Nizar B.")).toContainText("Véhicule non renseigné");
   await expect(card(page, "Nizar B.")).toContainText("Aucune position");
   await expect(card(page, "Ali R.")).toContainText("Hors service");
@@ -311,10 +317,16 @@ test("DR08 409 busy: the same request goes again with the same key and the same 
   await page.getByRole("button", { name: "Affecté par téléphone : Mehdi K." }).click();
   const panel = page.getByRole("region", { name: "Confirmer l'affectation par téléphone" });
   await panel.getByLabel("Motif (facultatif)").fill("Appel à 9 h");
+  const queueReads = gets(api, "/v1/dispatch/queue").length;
+  const driverReads = gets(api, "/v1/dispatch/drivers").length;
   await panel.getByRole("button", { name: "Confirmer" }).click();
   await expect(notice(page)).toContainText(fr.refusals.busy);
   // The step stays, the reason cannot change, the order is not read again as if it were refused.
   await expect(panel.getByLabel("Motif (facultatif)")).toBeDisabled();
+  expect(gets(api, "/v1/dispatch/queue")).toHaveLength(queueReads);
+  expect(gets(api, "/v1/dispatch/drivers")).toHaveLength(driverReads);
+  // The focus stays in the card, so Escape still works there.
+  await expect(panel.getByRole("button", { name: "Renvoyer la même demande" })).toBeFocused();
   await panel.getByRole("button", { name: "Renvoyer la même demande" }).click();
   await expect(notice(page)).toContainText("Commande affectée à Mehdi K. par téléphone.");
   const sent = posts(api);
@@ -337,6 +349,34 @@ test("DR08 a lost answer keeps the key: the retry is the same request", async ({
   const sent = posts(api);
   expect(sent[1]?.key).toBe(sent[0]?.key);
   expect(sent[1]?.body).toEqual(sent[0]?.body);
+});
+
+test("RV-39 DR08 a lost answer then a 403 keeps the key: the next try sends the same key and body", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    assign: (n) =>
+      n === 0
+        ? "abort"
+        : n === 1
+          ? { status: 403, body: { error: { code: "ACCESS_DENIED", fields: [] } } }
+          : { status: 201, body: assignment(DRV_OK, "app") },
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(notice(page)).toContainText(fr.refusals.unavailable);
+  await page.getByRole("button", { name: "Renvoyer la même demande" }).click();
+  await expect(notice(page)).toContainText(fr.refusals.forbidden);
+  await expect.poll(() => posts(api).length).toBe(2);
+  // The step closed, the key is kept: the same choice again is the same request.
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await page.getByRole("button", { name: "Renvoyer la même demande" }).click();
+  await expect(notice(page)).toContainText("Offre envoyée à Sami T.");
+  const sent = posts(api);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent.map((c) => c.key)).size).toBe(1);
+  expect(sent[2]?.body).toEqual(sent[0]?.body);
 });
 
 test("DR08 a new choice after a final answer gets a new key", async ({ page }) => {
@@ -389,6 +429,64 @@ test("BO-06 the drivers panel says when the order no longer waits (409) and when
   await setup(page, { drivers: conflict("order_id", "notAssignable") });
   await open(page);
   await expect(page.getByText(fr.drivers.notAssignable)).toBeVisible();
+});
+
+for (const [label, reply] of [
+  ["a 500", { status: 500, body: {} }],
+  ["a cut", "abort"],
+] as const) {
+  test(`BO-06 the drivers panel offers a retry after ${label}, and the queue stays`, async ({
+    page,
+  }) => {
+    let n = 0;
+    await setup(page, { drivers: () => (n++ === 0 ? reply : driversReply) });
+    await open(page);
+    await expect(page.getByText(fr.drivers.error)).toBeVisible();
+    await expect(page.getByText("FG-7K4M-2QXP").first()).toBeVisible();
+    await page.getByRole("button", { name: "Réessayer" }).click();
+    await expect(page.getByText("Sami T.")).toBeVisible();
+  });
+}
+
+test("DR08 a 403 on the drivers shows a short line in the panel, not the no-access page", async ({
+  page,
+}) => {
+  await setup(page, { drivers: { status: 403, body: { error: { code: "ACCESS_DENIED" } } } });
+  await open(page);
+  await expect(page.getByText(fr.drivers.forbidden)).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText("Dispatch");
+  await expect(page.getByText("FG-7K4M-2QXP").first()).toBeVisible();
+});
+
+test("BO-06 an order that is not in this page of the queue shows no code-less title and offers nothing", async ({
+  page,
+}) => {
+  // ORD_2 is not on this page of the queue.
+  const api = await setup(page, { queue: { status: 200, body: queue([ITEM_1]) } });
+  await open(page, `/fr/dispatch?order=${ORD_2}`);
+  await expect(page.getByText(fr.drivers.orderNotInPage)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Livreurs pour/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Proposer|téléphone/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /Confirmer/ })).toHaveCount(0);
+  const reads = gets(api, "/v1/dispatch/drivers").length;
+  await page.getByRole("button", { name: fr.drivers.clearSelection }).click();
+  await expect(page).not.toHaveURL(/order=/);
+  await expect(page.getByText(fr.drivers.prompt)).toBeVisible();
+  expect(gets(api, "/v1/dispatch/drivers")).toHaveLength(reads);
+});
+
+test("BO-06 a slot that ends on another day shows the date of its end", async ({ page }) => {
+  const late = {
+    ...ITEM_1,
+    pickup_slot: { start_at: "2026-12-14T22:30:00Z", end_at: "2026-12-14T23:30:00Z" },
+  };
+  await setup(page, { queue: { status: 200, body: queue([late, ITEM_2]) } });
+  await open(page, "/fr/dispatch");
+  // 23:30 UTC is 00:30 on the 15th in Tunis; the start is 23:30 on the 14th.
+  const row = page.getByRole("row", { name: /FG-7K4M-2QXP/ });
+  await expect(row).toContainText(/15 déc/);
+  const same = page.getByRole("row", { name: /FG-3WNA-9TZD/ });
+  await expect(same).not.toContainText(/15 déc/);
 });
 
 test("BO-06 a failed queue read offers a retry", async ({ page }) => {

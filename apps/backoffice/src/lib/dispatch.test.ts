@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { messages } from "@fastgo/i18n";
 import { createApiClient } from "./api";
@@ -10,8 +11,10 @@ import {
   atRefusalAlert,
   fetchDrivers,
   fetchQueue,
+  dropsKey,
   isFinal,
   mapAssignAnswer,
+  REASON_MAX,
   refusalKeyOf,
   type DispatchDriver,
 } from "./dispatch";
@@ -154,6 +157,15 @@ describe("DR08 BO-07 mapAssignAnswer", () => {
     expect(isFinal({ status: "refused", reason: "offDuty" })).toBe(true);
     expect(isFinal(mapAssignAnswer(500, null))).toBe(false);
   });
+  it("RV-39 only a created assignment or a rule refusal drops the key; 400, 403, 404 and KEY_REUSED keep it", () => {
+    expect(dropsKey(mapAssignAnswer(201, {}))).toBe(true);
+    expect(dropsKey({ status: "refused", reason: "offDuty" })).toBe(true);
+    for (const status of [400, 403, 404, 500])
+      expect(dropsKey(mapAssignAnswer(status, null))).toBe(false);
+    expect(dropsKey(mapAssignAnswer(409, err("KEY_REUSED", [])))).toBe(false);
+    expect(dropsKey({ status: "busy" })).toBe(false);
+    expect(dropsKey({ status: "unavailable" })).toBe(false);
+  });
 });
 
 describe("DR08 assign", () => {
@@ -275,4 +287,15 @@ describe("the texts of the reasons, in fr, ar and en", () => {
       ]);
     });
   }
+});
+
+describe("RV-07 the reason limit", () => {
+  it("is the maxLength of StaffReason in the contract", () => {
+    const yaml = readFileSync(
+      new URL("../../../../packages/contract/schemas/dispatch.yaml", import.meta.url),
+      "utf8",
+    );
+    const block = yaml.slice(yaml.indexOf("StaffReason:"));
+    expect(Number(/maxLength:\s*(\d+)/.exec(block)?.[1])).toBe(REASON_MAX);
+  });
 });

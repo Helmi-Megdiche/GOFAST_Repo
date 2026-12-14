@@ -204,20 +204,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.confirm.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.dispatch.confirm.confirm` | تأكيد | Confirmer | [ ] |
 | `backoffice.dispatch.confirm.reason` | السبب (اختياري) | Motif (facultatif) | [ ] |
-| `backoffice.dispatch.confirm.reasonHint` | 500 حرف كحد أقصى. لا يظهر للعميل أبدًا. | 500 caractères au plus. Jamais montré au client. | [ ] |
+| `backoffice.dispatch.confirm.reasonHint` | {max} حرف كحد أقصى. لا يظهر للعميل أبدًا. | {max} caractères au plus. Jamais montré au client. | [ ] |
 | `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
 | `backoffice.dispatch.confirm.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.dispatch.confirm.textOffer` | اقتراح الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
 | `backoffice.dispatch.confirm.textPhone` | تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا. | Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée. | [ ] |
 | `backoffice.dispatch.confirm.titleOffer` | تأكيد العرض | Confirmer l'offre | [ ] |
 | `backoffice.dispatch.confirm.titlePhone` | تأكيد التعيين عبر الهاتف | Confirmer l'affectation par téléphone | [ ] |
-| `backoffice.dispatch.counts` | في الانتظار: {waiting} · في مهمة: {onRun} · متاحون: {available} | En attente : {waiting} · En course : {onRun} · Disponibles : {available} | [ ] |
+| `backoffice.dispatch.counts` | في الانتظار: <n>{waiting}</n> · في مهمة: <n>{onRun}</n> · متاحون: <n>{available}</n> | En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n> | [ ] |
 | `backoffice.dispatch.drivers.agentNote` | دورك يسمح بعرض قائمة الانتظار فقط. اختيار السائق مخصص للوجستيات والعمليات والإدارة. | Votre rôle consulte la file. Le choix du livreur est réservé à la logistique, aux opérations et à l'administration. | [ ] |
 | `backoffice.dispatch.drivers.call` | اتصال | Appeler | [ ] |
 | `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
+| `backoffice.dispatch.drivers.clearSelection` | إلغاء الاختيار | Effacer le choix | [ ] |
 | `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
 | `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
 | `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.forbidden` | دورك لا يسمح برؤية السائقين. | Votre rôle ne peut pas voir les livreurs. | [ ] |
 | `backoffice.dispatch.drivers.lastSeen` | آخر نشاط: <date></date> | Dernière activité : <date></date> | [ ] |
 | `backoffice.dispatch.drivers.lastSeenNone` | لا نشاط | Aucune activité | [ ] |
 | `backoffice.dispatch.drivers.list` | السائقون مرتبون | Livreurs classés | [ ] |
@@ -228,6 +230,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
 | `backoffice.dispatch.drivers.offer` | اقتراح | Proposer | [ ] |
 | `backoffice.dispatch.drivers.offerAria` | اقتراح على {name} | Proposer à {name} | [ ] |
+| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار. | Cette commande n'est pas dans cette page de la file. | [ ] |
 | `backoffice.dispatch.drivers.phone` | تعيين عبر الهاتف | Affecté par téléphone | [ ] |
 | `backoffice.dispatch.drivers.phoneAria` | تعيين عبر الهاتف: {name} | Affecté par téléphone : {name} | [ ] |
 | `backoffice.dispatch.drivers.position` | آخر موقع: <date></date> | Dernière position : <date></date> | [ ] |
@@ -268,15 +271,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.parcels` | {count, plural, zero {# طرد} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {count, plural, one {# colis} other {# colis}} | [ ] |
 | `backoffice.dispatch.queue.previous` | السابق | Précédent | [ ] |
 | `backoffice.dispatch.queue.refusals` | {count, plural, zero {لا رفض} one {رفض واحد} two {رفضان} few {# حالات رفض} many {# حالة رفض} other {# رفض}} | {count, plural, one {# refus} other {# refus}} | [ ] |
-| `backoffice.dispatch.queue.route` | {from} → {to} | {from} → {to} | [ ] |
+| `backoffice.dispatch.queue.route` | {from} ← {to} | {from} → {to} | [ ] |
 | `backoffice.dispatch.queue.select` | عرض السائقين | Voir les livreurs | [ ] |
 | `backoffice.dispatch.queue.selectAria` | عرض السائقين، الطلب {code} | Voir les livreurs, commande {code} | [ ] |
-| `backoffice.dispatch.queue.selected` | الطلب المحدد | Commande choisie | [ ] |
 | `backoffice.dispatch.queue.slot` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
-| `backoffice.dispatch.queue.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
+| `backoffice.dispatch.queue.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {<n>#</n> طلبات في هذه الصفحة} many {<n>#</n> طلبًا في هذه الصفحة} other {<n>#</n> طلب في هذه الصفحة}} · الصفحة <n>{page}</n> | {count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n> | [ ] |
 | `backoffice.dispatch.queue.title` | قائمة الانتظار | File d'attente | [ ] |
-| `backoffice.dispatch.queue.waitingHours` | {hours} س {minutes} د | {hours} h {minutes} min | [ ] |
-| `backoffice.dispatch.queue.waitingMinutes` | {minutes} د | {minutes} min | [ ] |
+| `backoffice.dispatch.queue.waitingHours` | <n>{hours}</n> س <n>{minutes}</n> د | <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.queue.waitingMinutes` | <n>{minutes}</n> د | <n>{minutes}</n> min | [ ] |
 | `backoffice.dispatch.reasons.busy` | في مهمة | Mission en cours | [ ] |
 | `backoffice.dispatch.reasons.callOnly` | اتصال فقط | Appel seulement | [ ] |
 | `backoffice.dispatch.reasons.cashCeiling` | بلغ سقف النقد | Plafond d'espèces atteint | [ ] |
@@ -306,7 +308,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.notFound` | هذا الطلب أو السائق لم يعد موجودًا. | Cette commande ou ce livreur n'existe plus. | [ ] |
 | `backoffice.dispatch.refusals.offDuty` | هذا السائق ليس في الخدمة. | Ce livreur n'est pas en service. | [ ] |
 | `backoffice.dispatch.refusals.positionLost` | فُقد موقع هذا السائق (آيفون): اتصل به. | La position de ce livreur iPhone est perdue : appelez-le. | [ ] |
-| `backoffice.dispatch.refusals.reloaded` | أُعيد تحميل القائمة والسائقين. | La file et les livreurs ont été rechargés. | [ ] |
 | `backoffice.dispatch.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
 | `backoffice.dispatch.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
 | `backoffice.dispatch.refusals.zoneNotCovered` | هذا السائق لا يغطي منطقة الاستلام. | Ce livreur ne couvre pas la zone de collecte. | [ ] |

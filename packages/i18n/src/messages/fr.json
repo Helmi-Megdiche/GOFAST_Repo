@@ -2004,7 +2004,7 @@
       "error": "Impossible de charger la file.",
       "retry": "Réessayer",
       "refresh": "Actualiser",
-      "counts": "En attente : {waiting} · En course : {onRun} · Disponibles : {available}",
+      "counts": "En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n>",
       "filters": {
         "label": "Filtrer la file",
         "zone": "Zone de collecte",
@@ -2028,8 +2028,8 @@
           "refusals": "Refus",
           "action": "Action"
         },
-        "waitingMinutes": "{minutes} min",
-        "waitingHours": "{hours} h {minutes} min",
+        "waitingMinutes": "<n>{minutes}</n> min",
+        "waitingHours": "<n>{hours}</n> h <n>{minutes}</n> min",
         "parcels": "{count, plural, one {# colis} other {# colis}}",
         "bulky": "Volumineux",
         "fragile": "Fragile",
@@ -2039,11 +2039,10 @@
         "alert": "Seuil de refus atteint",
         "select": "Voir les livreurs",
         "selectAria": "Voir les livreurs, commande {code}",
-        "selected": "Commande choisie",
         "pagination": "Pages de la file",
         "previous": "Précédent",
         "next": "Suivant",
-        "summary": "{count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page}"
+        "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>"
       },
       "drivers": {
         "title": "Livreurs pour <code></code>",
@@ -2076,7 +2075,10 @@
         "call": "Appeler",
         "callAria": "Appeler {name}",
         "phone": "Affecté par téléphone",
-        "phoneAria": "Affecté par téléphone : {name}"
+        "phoneAria": "Affecté par téléphone : {name}",
+        "orderNotInPage": "Cette commande n'est pas dans cette page de la file.",
+        "clearSelection": "Effacer le choix",
+        "forbidden": "Votre rôle ne peut pas voir les livreurs."
       },
       "reasons": {
         "onDuty": "En service",
@@ -2098,7 +2100,7 @@
         "textOffer": "Proposer la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter.",
         "textPhone": "Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée.",
         "reason": "Motif (facultatif)",
-        "reasonHint": "500 caractères au plus. Jamais montré au client.",
+        "reasonHint": "{max} caractères au plus. Jamais montré au client.",
         "confirm": "Confirmer",
         "cancel": "Annuler",
         "sending": "Envoi…",
@@ -2127,8 +2129,7 @@
         "forbidden": "Votre rôle ne peut pas affecter de livreur.",
         "notFound": "Cette commande ou ce livreur n'existe plus.",
         "invalid": "La demande est invalide.",
-        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file.",
-        "reloaded": "La file et les livreurs ont été rechargés."
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file."
       }
     }
   },

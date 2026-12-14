@@ -2004,7 +2004,7 @@
       "error": "تعذّر تحميل قائمة الانتظار.",
       "retry": "إعادة المحاولة",
       "refresh": "تحديث",
-      "counts": "في الانتظار: {waiting} · في مهمة: {onRun} · متاحون: {available}",
+      "counts": "في الانتظار: <n>{waiting}</n> · في مهمة: <n>{onRun}</n> · متاحون: <n>{available}</n>",
       "filters": {
         "label": "تصفية قائمة الانتظار",
         "zone": "منطقة الاستلام",
@@ -2028,22 +2028,21 @@
           "refusals": "الرفض",
           "action": "الإجراء"
         },
-        "waitingMinutes": "{minutes} د",
-        "waitingHours": "{hours} س {minutes} د",
+        "waitingMinutes": "<n>{minutes}</n> د",
+        "waitingHours": "<n>{hours}</n> س <n>{minutes}</n> د",
         "parcels": "{count, plural, zero {# طرد} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}",
         "bulky": "كبير الحجم",
         "fragile": "قابل للكسر",
         "slot": "<from></from> – <to></to>",
-        "route": "{from} → {to}",
+        "route": "{from} ← {to}",
         "refusals": "{count, plural, zero {لا رفض} one {رفض واحد} two {رفضان} few {# حالات رفض} many {# حالة رفض} other {# رفض}}",
         "alert": "بلغ حدّ الرفض",
         "select": "عرض السائقين",
         "selectAria": "عرض السائقين، الطلب {code}",
-        "selected": "الطلب المحدد",
         "pagination": "صفحات قائمة الانتظار",
         "previous": "السابق",
         "next": "التالي",
-        "summary": "{count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page}"
+        "summary": "{count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {<n>#</n> طلبات في هذه الصفحة} many {<n>#</n> طلبًا في هذه الصفحة} other {<n>#</n> طلب في هذه الصفحة}} · الصفحة <n>{page}</n>"
       },
       "drivers": {
         "title": "السائقون للطلب <code></code>",
@@ -2076,7 +2075,10 @@
         "call": "اتصال",
         "callAria": "الاتصال بـ {name}",
         "phone": "تعيين عبر الهاتف",
-        "phoneAria": "تعيين عبر الهاتف: {name}"
+        "phoneAria": "تعيين عبر الهاتف: {name}",
+        "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار.",
+        "clearSelection": "إلغاء الاختيار",
+        "forbidden": "دورك لا يسمح برؤية السائقين."
       },
       "reasons": {
         "onDuty": "في الخدمة",
@@ -2098,7 +2100,7 @@
         "textOffer": "اقتراح الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله.",
         "textPhone": "تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا.",
         "reason": "السبب (اختياري)",
-        "reasonHint": "500 حرف كحد أقصى. لا يظهر للعميل أبدًا.",
+        "reasonHint": "{max} حرف كحد أقصى. لا يظهر للعميل أبدًا.",
         "confirm": "تأكيد",
         "cancel": "إلغاء",
         "sending": "جارٍ الإرسال…",
@@ -2127,8 +2129,7 @@
         "forbidden": "دورك لا يسمح بتعيين سائق.",
         "notFound": "هذا الطلب أو السائق لم يعد موجودًا.",
         "invalid": "الطلب غير صالح.",
-        "keyReused": "أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة.",
-        "reloaded": "أُعيد تحميل القائمة والسائقين."
+        "keyReused": "أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة."
       }
     }
   },

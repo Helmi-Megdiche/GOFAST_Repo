@@ -2004,7 +2004,7 @@
       "error": "The queue could not be loaded.",
       "retry": "Try again",
       "refresh": "Refresh",
-      "counts": "Waiting: {waiting} · On a run: {onRun} · Available: {available}",
+      "counts": "Waiting: <n>{waiting}</n> · On a run: <n>{onRun}</n> · Available: <n>{available}</n>",
       "filters": {
         "label": "Filter the queue",
         "zone": "Pickup zone",
@@ -2028,8 +2028,8 @@
           "refusals": "Refusals",
           "action": "Action"
         },
-        "waitingMinutes": "{minutes} min",
-        "waitingHours": "{hours} h {minutes} min",
+        "waitingMinutes": "<n>{minutes}</n> min",
+        "waitingHours": "<n>{hours}</n> h <n>{minutes}</n> min",
         "parcels": "{count, plural, one {# parcel} other {# parcels}}",
         "bulky": "Bulky",
         "fragile": "Fragile",
@@ -2039,11 +2039,10 @@
         "alert": "Refusal threshold reached",
         "select": "See drivers",
         "selectAria": "See drivers, order {code}",
-        "selected": "Selected order",
         "pagination": "Queue pages",
         "previous": "Previous",
         "next": "Next",
-        "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}"
+        "summary": "{count, plural, one {<n>#</n> order on this page} other {<n>#</n> orders on this page}} · Page <n>{page}</n>"
       },
       "drivers": {
         "title": "Drivers for <code></code>",
@@ -2076,7 +2075,10 @@
         "call": "Call",
         "callAria": "Call {name}",
         "phone": "Assigned by phone",
-        "phoneAria": "Assigned by phone: {name}"
+        "phoneAria": "Assigned by phone: {name}",
+        "orderNotInPage": "This order is not in this page of the queue.",
+        "clearSelection": "Clear the choice",
+        "forbidden": "Your role cannot see the drivers."
       },
       "reasons": {
         "onDuty": "On duty",
@@ -2098,7 +2100,7 @@
         "textOffer": "Offer order <code></code> to {name} in the app. The driver has to accept it.",
         "textPhone": "Record that {name} accepted order <code></code> by phone. The order is then assigned.",
         "reason": "Reason (optional)",
-        "reasonHint": "500 characters at most. Never shown to the customer.",
+        "reasonHint": "{max} characters at most. Never shown to the customer.",
         "confirm": "Confirm",
         "cancel": "Cancel",
         "sending": "Sending…",
@@ -2127,8 +2129,7 @@
         "forbidden": "Your role cannot assign a driver.",
         "notFound": "This order or driver no longer exists.",
         "invalid": "The request is invalid.",
-        "keyReused": "This request was already sent with other content. Reload the queue.",
-        "reloaded": "The queue and the drivers were reloaded."
+        "keyReused": "This request was already sent with other content. Reload the queue."
       }
     }
   },

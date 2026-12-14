@@ -122,9 +122,17 @@ export type AssignAnswer =
   | { status: "unavailable" }
   | { status: "unauthorized" | "forbidden" | "notFound" | "invalid" | "keyReused" };
 
-/** Whether the answer ends the attempt: the key is dropped. `busy` and `unavailable` keep it. */
+/** Whether the answer ends the attempt on screen (the confirm step closes, the queue and the drivers are read again): `busy` and `unavailable` do not. */
 export const isFinal = (answer: AssignAnswer): boolean =>
   answer.status !== "busy" && answer.status !== "unavailable";
+
+/**
+ * RV-39: the key is dropped only on an answer that proves what the server did with it: a created assignment or a refusal of the rules
+ * (409, 422). A 400, 403 or 404 can be answered before the key is looked up, and KEY_REUSED says the key exists: each keeps the key, like
+ * `busy` and a lost answer, so a retry of the same choice sends the same key and body.
+ */
+export const dropsKey = (answer: AssignAnswer): boolean =>
+  answer.status === "created" || answer.status === "refused";
 
 type Field = { name?: unknown; reason?: unknown };
 const fieldsOf = (body: unknown): Field[] => {
@@ -179,6 +187,9 @@ export async function assign(
   }
 }
 
+/** The longest reason of a phone assignment: `StaffReason.maxLength` in the contract (a test reads it there; RV-07). */
+export const REASON_MAX = 500;
+
 /** The body of a request, from what the dispatcher chose. `via` is always written, `reason` only when typed (trimmed, never empty). */
 export function assignBody(args: {
   orderId: string;
@@ -191,7 +202,7 @@ export function assignBody(args: {
     order_id: args.orderId,
     driver_id: args.driverId,
     via: args.via,
-    ...(args.via === "phone" && reason ? { reason: reason.slice(0, 500) } : {}),
+    ...(args.via === "phone" && reason ? { reason: reason.slice(0, REASON_MAX) } : {}),
   };
 }
 

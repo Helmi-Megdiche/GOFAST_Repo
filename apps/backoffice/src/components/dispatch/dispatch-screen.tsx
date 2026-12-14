@@ -36,7 +36,9 @@ import {
 import {
   assign,
   assignBody,
+  REASON_MAX,
   atRefusalAlert,
+  dropsKey,
   fetchQueue,
   isFinal,
   refusalKeyOf,
@@ -50,6 +52,9 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { DriversPanel } from "./drivers-panel";
+
+/** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
+const ltr = (chunks: React.ReactNode) => <Ltr>{chunks}</Ltr>;
 
 type Notice = { tone: "success" | "error"; text: string };
 type Confirm = { driver: DispatchDriver; via: Via };
@@ -74,9 +79,11 @@ export function DispatchScreen() {
   const filters = parseDispatchFilters(new URLSearchParams(search));
   const router = useRouter();
   const pathname = usePathname();
-  const go = (next: DispatchFilters) => {
+  const go = (next: DispatchFilters, replace = false) => {
     const q = filtersToSearch(next);
-    router.push(q ? `${pathname}?${q}` : pathname);
+    const href = q ? `${pathname}?${q}` : pathname;
+    if (replace) router.replace(href);
+    else router.push(href);
   };
 
   const queueKey = filtersToSearch({ ...filters, order: null });
@@ -107,10 +114,10 @@ export function DispatchScreen() {
   // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
 
-  // Focus goes to the status notice after an action.
+  // Focus goes to the status notice after an action, unless the confirm step stays open (busy, lost answer): then it stays inside the card.
   useEffect(() => {
-    if (notice) noticeRef.current?.focus();
-  }, [notice]);
+    if (notice && !confirm) noticeRef.current?.focus();
+  }, [notice, confirm]);
 
   const selected: QueueItem | null =
     answer?.status === "ok"
@@ -153,7 +160,8 @@ export function DispatchScreen() {
       reloadSession();
       return;
     }
-    if (isFinal(result))
+    // RV-39: the key goes only on an answer that proves what the server did; a 400, 403, 404 or KEY_REUSED keeps it.
+    if (dropsKey(result))
       setAttempts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
     if (result.status === "created") {
       setNotice({
@@ -168,7 +176,7 @@ export function DispatchScreen() {
     if (isFinal(result)) {
       // The order may have moved: read the queue and the drivers again, whatever the answer.
       setConfirm(null);
-      if (result.status === "created") go(select(filters, null));
+      if (result.status === "created") go(select(filters, null), true);
       setRound((n) => n + 1);
       reload();
     }
@@ -211,7 +219,8 @@ export function DispatchScreen() {
       </div>
       {answer?.status === "ok" ? (
         <p className="text-sm text-muted">
-          {t("counts", {
+          {t.rich("counts", {
+            n: ltr,
             waiting: answer.queue.counts.waiting,
             onRun: answer.queue.counts.drivers_on_run,
             available: answer.queue.counts.drivers_available,
@@ -282,7 +291,8 @@ export function DispatchScreen() {
               )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
                 <p className="text-sm text-muted">
-                  {t("queue.summary", {
+                  {t.rich("queue.summary", {
+                    n: ltr,
                     count: answer.queue.items.length,
                     page: filters.cursors.length + 1,
                   })}
@@ -326,17 +336,38 @@ export function DispatchScreen() {
               </h2>
               <p className="text-muted">{t("drivers.prompt")}</p>
             </>
+          ) : !selected ? (
+            <>
+              <h2 id="dispatch-drivers" className="sr-only">
+                {t("queue.title")}
+              </h2>
+              {answer === null ? (
+                <Loading>{t("drivers.loading")}</Loading>
+              ) : answer.status === "ok" ? (
+                // The title and the confirm text carry the code of the order: with no row to read it from, nothing is offered.
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-muted">{t("drivers.orderNotInPage")}</p>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => go(select(filters, null), true)}
+                  >
+                    {t("drivers.clearSelection")}
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : (
             <>
               <h2 id="dispatch-drivers" className="text-h4">
                 {t.rich("drivers.title", {
-                  code: () => <Ltr mono>{selected?.tracking_number ?? ""}</Ltr>,
+                  code: () => <Ltr mono>{selected.tracking_number}</Ltr>,
                 })}
               </h2>
               {confirm ? (
                 <ConfirmPanel
                   confirm={confirm}
-                  code={selected?.tracking_number ?? ""}
+                  code={selected.tracking_number}
                   reason={pending ? (pending.body.reason ?? "") : reason}
                   locked={pending !== undefined}
                   running={running}
@@ -348,7 +379,7 @@ export function DispatchScreen() {
               ) : null}
               <DriversPanel
                 key={`${filters.order}#${round}`}
-                orderId={filters.order}
+                orderId={selected.order_id}
                 busy={running || confirm !== null}
                 onChoose={choose}
               />
@@ -390,14 +421,17 @@ function ServiceField({
   );
 }
 
+const tunisDay = (value: string): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(value));
+
 function Waiting({ since, now }: { since: string; now: number }) {
   const t = useTranslations("backoffice.dispatch.queue");
   const total = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
   return (
     <span>
       {total >= 60
-        ? t("waitingHours", { hours: Math.floor(total / 60), minutes: total % 60 })
-        : t("waitingMinutes", { minutes: total })}
+        ? t.rich("waitingHours", { n: ltr, hours: Math.floor(total / 60), minutes: total % 60 })
+        : t.rich("waitingMinutes", { n: ltr, minutes: total })}
     </span>
   );
 }
@@ -442,7 +476,17 @@ function QueueRow({
       <Td label={t("columns.slot")}>
         {t.rich("slot", {
           from: () => <DateTime value={item.pickup_slot.start_at} />,
-          to: () => <DateTime value={item.pickup_slot.end_at} style="time" />,
+          // A slot that ends on another day (Africa/Tunis) shows the date of its end too.
+          to: () => (
+            <DateTime
+              value={item.pickup_slot.end_at}
+              style={
+                tunisDay(item.pickup_slot.start_at) === tunisDay(item.pickup_slot.end_at)
+                  ? "time"
+                  : "dateTime"
+              }
+            />
+          ),
         })}
       </Td>
       <Td label={t("columns.route")}>
@@ -495,6 +539,13 @@ function ConfirmPanel({
 }) {
   const t = useTranslations("backoffice.dispatch.confirm");
   const phone = confirm.via === "phone";
+  const actions = useRef<HTMLDivElement>(null);
+  // The buttons are disabled while the request runs, which drops the focus: it comes back to the card for a retry (and Escape works).
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !running) actions.current?.querySelector("button")?.focus();
+    wasRunning.current = running;
+  }, [running]);
   return (
     <Card
       as="section"
@@ -516,16 +567,16 @@ function ConfirmPanel({
         })}
       </p>
       {phone ? (
-        <Field label={t("reason")} hint={t("reasonHint")}>
+        <Field label={t("reason")} hint={t("reasonHint", { max: REASON_MAX })}>
           <Textarea
             value={reason}
-            maxLength={500}
+            maxLength={REASON_MAX}
             disabled={locked || running}
             onChange={(e) => onReason(e.target.value)}
           />
         </Field>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div ref={actions} className="flex flex-wrap gap-2">
         <Button disabled={running} onClick={onConfirm}>
           {running ? t("sending") : retry ? t("retry") : t("confirm")}
         </Button>
