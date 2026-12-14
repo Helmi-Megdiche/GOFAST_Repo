@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Offer a pickup to a driver
-         * @description DR08, R4. Creates one pickup mission, `proposed`, for an active driver account. The order stays `confirmed`: it becomes `assigned` when the driver accepts (driver app, not in this version). Idempotent by key (R202). No expiry is set on the proposal: GOFAST gave no delay (PROVISIONAL). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED, reason `notADriver` on `driver_id`.
+         * @description DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created `accepted` and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker that re-offers it to the next eligible driver and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `notAvailable` (off duty, or neither a request nor a position recently: never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), `positionLost` (R305: only with `via: app`; a phone assignment is allowed), then, only when the order collects cash (COD, or payment `cashPickup` or `cashDelivery`), `cashCeiling` and `cashNotRemitted` (R304: checked once cash sessions exist, lane A, January; declared now). The vehicle is not checked against the parcels (G-40).
          */
         post: operations["assignMission"];
         /**
@@ -83,6 +83,46 @@ export interface paths {
          * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`.
          */
         delete: operations["unassignMission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drivers for one order, with the reason for each
+         * @description Addition to the cahier (BO-06 asks for the reason of each choice; the table has no route for it). DR07 roles. Every active driver account, judged for the order in `order_id` against R302 (available, zone, insurance, inspection), R304 (cash, once cash sessions exist) and R305 (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position too (DA2). The vehicle is shown, not checked against the parcels (G-40). Ranked as `DispatchDriverList` says. The same checks refuse `POST /v1/dispatch/assignments`, so what is `eligible` here is accepted there. An order that is not `confirmed`, or already has an active pickup mission, answers 409 STATE_CONFLICT, reason `notAssignable`. Unknown order: 404.
+         */
+        get: operations["listDispatchDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The orders waiting for a driver
+         * @description BO-06, DR07, R301. The orders `confirmed` with no active pickup mission, which are the only ones that can be assigned. Ordered by the start of the pickup slot, then by `waiting_since`. Filters `zone` (pickup délégation) and `service`; cursor pagination. The answer also carries the counts of the header (A06) and the alert threshold of R303 (G-39). Read only: the roles of the cahier's table.
+         */
+        get: operations["listDispatchQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -122,7 +162,7 @@ export interface paths {
         get: operations["getDriverDuty"];
         /**
          * Go on or off duty
-         * @description Addition to the cahier (LIV-02). Replay by state: setting the value the driver already has changes nothing, keeps `since` and answers 200. Going off duty while the driver has a mission in `accepted` or `arrived` is refused with nothing written: 409 STATE_CONFLICT with the field `on_duty` and the reason `activeMission`. The cahier does not say what happens then; this is a contract choice to confirm with GOFAST. Missions that are only `proposed` do not block it. Sending the position is not part of this route (`POST /v1/positions` joins later).
+         * @description Addition to the cahier (LIV-02). Replay by state: setting the value the driver already has changes nothing, keeps `since` and answers 200. Going off duty while the driver has a mission in `accepted` or `arrived` is refused with nothing written: 409 STATE_CONFLICT with the field `on_duty` and the reason `activeMission`. The cahier does not say what happens then; this is a contract choice to confirm with GOFAST. Missions that are only `proposed` do not block it. Sending the position is not part of this route (see `POST /v1/positions`; dispatch reads the last position besides `on_duty`, R305).
          */
         put: operations["setDriverDuty"];
         post?: never;
@@ -170,6 +210,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a driver's zones, vehicle and papers
+         * @description Addition to the cahier (R302; the table has no route for drivers and vehicles). DR19: Direction and Opérations read, Logistique and Admin read and write; every other role gets 403. Unknown driver: 404.
+         */
+        get: operations["getDriverProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a driver's zones, vehicle and papers
+         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The insurance and inspection dates are typed by staff until BO-11 (#62) stores the documents of the driver, then they come from the expiry of those documents. `vehicle_kind` is a provisional team list; the mapping to parcels waits for GOFAST (G-40). Unknown driver: 404.
+         */
+        patch: operations["updateDriverProfile"];
         trace?: never;
     };
     "/v1/health": {
@@ -660,6 +724,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a batch of positions
+         * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). A driver who is off duty answers 409 STATE_CONFLICT on `on_duty`, reason `offDuty` (PROVISIONAL: the cahier says only "driver on duty"; to confirm for positions kept while on duty and sent after). Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), seen by staff only, never shown to a customer or a recipient (R405). The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
+         */
+        post: operations["createPositions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/quotes": {
         parameters: {
             query?: never;
@@ -851,10 +935,12 @@ export interface components {
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
         };
-        /** @description A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version). */
+        /** @description A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via` is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional, empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible driver of `GET /v1/dispatch/drivers`. The worker is not in this version; the field is. */
         Assignment: {
             /** Format: uuid */
             driver_id: string;
+            /** @description The end of the acceptance delay (R303, G-32, same as `Mission.expires_at`). Null when `via` is `phone` and when the setting is empty. Sent once the API implements R303 (not required by the schema until then; absent means no limit). */
+            expires_at?: components["schemas"]["UtcTimestamp"] | null;
             /** @enum {string} */
             kind: "pickup";
             /** Format: uuid */
@@ -862,9 +948,11 @@ export interface components {
             /** Format: uuid */
             order_id: string;
             /** @enum {string} */
-            status: "proposed";
+            status: "proposed" | "accepted";
+            /** @description Always sent once the API implements BO-07 (not required by the schema until then, so the 26a answer, which has no `via`, still conforms: absent means `app`). */
+            via?: components["schemas"]["AssignmentVia"];
         };
-        /** @description DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission. */
+        /** @description DR08, BO-07. Offers the pickup of an order to a driver, or records that a driver accepted it by phone. The order must be `confirmed` with no active pickup mission (R301). With `via: app` the driver must be offered the mission in the app. The driver is checked against R302 to R305 (see the 422 reasons of the route). */
         AssignmentCreate: {
             /**
              * Format: uuid
@@ -873,6 +961,10 @@ export interface components {
             driver_id: string;
             /** Format: uuid */
             order_id: string;
+            /** @description Optional. Why the dispatcher chose this driver, or why by phone. Stored as `reason_note` on the events of the mission, with the staff actor and `via`. Never shown to the customer or the recipient (R405). */
+            reason?: components["schemas"]["StaffReason"];
+            /** @description When absent the server uses `app`. The default is written here, not as a schema `default`, because the generated types would then make the field required for the callers that exist today. */
+            via?: components["schemas"]["AssignmentVia"];
         };
         /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
         AssignmentEnd: {
@@ -890,6 +982,11 @@ export interface components {
             /** @enum {string} */
             status: "finished";
         };
+        /**
+         * @description BO-07. How the driver was reached. `app` (the default): the mission is offered in the driver app and is `proposed` until the driver answers. `phone`: the dispatcher called the driver, who accepted by voice; the mission is created `accepted` and the order goes `assigned` in the same step. This is the fallback for a driver the app cannot reach (reason `callOnly`, R305).
+         * @enum {string}
+         */
+        AssignmentVia: "app" | "phone";
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -948,6 +1045,76 @@ export interface components {
          * @example -1500
          */
         DiscountMillimes: number;
+        /** @description BO-06. An active driver account judged for one order (R302 to R305). `eligible` is true when an app offer would be accepted by the server: no blocking reason except those a phone call lifts (`positionLost`, `callOnly`). */
+        DispatchDriver: {
+            /** @description Missions `proposed`, `accepted` or `arrived`. */
+            active_missions: number;
+            /** @description Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A, January); the shape is then added in a later version. */
+            cash: null;
+            /** @description The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
+            device_platform: ("android" | "ios") | null;
+            driver_id: components["schemas"]["ResourceId"];
+            eligible: boolean;
+            /** @description The last request the driver's devices made. Null when none. */
+            last_seen_at: components["schemas"]["UtcTimestamp"] | null;
+            name: string;
+            /** @description LIV-02. Never enough alone (DA2): read it with `last_seen_at` and `position_at`. */
+            on_duty: boolean;
+            /** @description For the phone fallback (BO-07). Staff only. */
+            phone: components["schemas"]["PhoneE164"];
+            /** @description The `occurred_at` of the last position received (`POST /v1/positions`). Null when none. The position itself is not in this answer. */
+            position_at: components["schemas"]["UtcTimestamp"] | null;
+            reasons: components["schemas"]["DispatchDriverReason"][];
+            /** @description From the driver profile. Shown to the dispatcher, who decides by hand; the server does not match it to parcels (G-40). */
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+        };
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then `name`. No distance (positions are not used for ranking) and no new threshold. Not paged: the fleet is small and the screen ranks it whole. */
+        DispatchDriverList: {
+            items: components["schemas"]["DispatchDriver"][];
+        };
+        /**
+         * @description Why a driver is or is not proposed (BO-06 "la raison de chaque choix"). Codes only; the web translates them. Positive: `onDuty`, `free` (no mission in progress). Neutral or blocking for an app offer: `offDuty`, `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower, does not block), `positionLost` (R302, R305: on duty but neither a request nor a position recently, never `on_duty` alone; it blocks an app offer, not a phone assignment), `callOnly` (no device session that can receive an offer: call the driver, BO-07). Blocking for any assignment: `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302), `cashCeiling`, `cashNotRemitted` (R304, only for an order that collects cash; reported once cash sessions exist).
+         * @enum {string}
+         */
+        DispatchDriverReason: "onDuty" | "offDuty" | "free" | "busy" | "positionLost" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted" | "callOnly";
+        /** @description One page of the queue and the counts of the header. */
+        DispatchQueue: {
+            counts: components["schemas"]["DispatchQueueCounts"];
+            items: components["schemas"]["DispatchQueueItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description R303, G-39. The number of refusals after which the logistics manager is alerted: the admin setting `mission_refusals_alert` (team decision, PROVISIONAL, 3). Null when the setting is empty. Sent so the screen can mark the orders at the threshold. */
+            refusals_alert_after: number | null;
+        };
+        /** @description The figures of the dispatch header ("14 en course, 5 disponibles", mockup A06). */
+        DispatchQueueCounts: {
+            /** @description Drivers `eligible` for an app offer before any order is considered (on duty, seen or positioned recently, no mission in progress). */
+            drivers_available: number;
+            /** @description Drivers with a mission `accepted` or `arrived`. */
+            drivers_on_run: number;
+            /** @description The orders waiting for a driver, all of them, whatever the filters and the page. */
+            waiting: number;
+        };
+        /** @description BO-06. An order waiting for a pickup driver: `confirmed`, with no active pickup mission (R301: nothing else can be assigned). */
+        DispatchQueueItem: {
+            arrival: components["schemas"]["QuoteZone"];
+            /** @description True when the parcel type of the order is `large` (the dispatcher sees it before choosing a vehicle). */
+            bulky: boolean;
+            cod_total_millimes: components["schemas"]["Money"];
+            departure: components["schemas"]["QuoteZone"];
+            /** @description The sender declared the parcels fragile. */
+            fragile: boolean;
+            order_id: components["schemas"]["ResourceId"];
+            parcel_count: number;
+            payment_mode: components["schemas"]["PaymentMode"];
+            pickup_slot: components["schemas"]["TimeWindow"];
+            /** @description How many missions on this order ended `refused` or `expired` (R303). The alert to the logistics manager after repeated refusals is sent by the server (G-39, see `DispatchQueue.refusals_alert_after`). */
+            refusals: number;
+            service: components["schemas"]["ServiceCode"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin setting; no value of N is in the contract. */
+            waiting_since: components["schemas"]["UtcTimestamp"];
+        };
         /** @description What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it. */
         DriverDeviceHint: {
             first_name: string;
@@ -960,6 +1127,26 @@ export interface components {
             first_name: string;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+        };
+        /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
+        DriverProfile: {
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11, #62). */
+            inspection_until: string | null;
+            /** @description The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date (`insuranceExpired`). It becomes the expiry of the insurance document of BO-11 (#62) when that lands; until then staff type it. */
+            insurance_until: string | null;
+            /** @description Null until set. */
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The délégations the driver covers (the `zone_id` of `QuoteZone`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
+            zones: components["schemas"]["ResourceId"][];
+        };
+        /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the profile already has changes nothing and answers 200. */
+        DriverProfileChange: {
+            inspection_until?: string | null;
+            insurance_until?: string | null;
+            vehicle_kind?: components["schemas"]["VehicleKind"] | null;
+            /** @description The whole list: it replaces the previous one. */
+            zones?: components["schemas"]["ResourceId"][];
         };
         /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings. */
         DriverSignedIn: {
@@ -1128,7 +1315,7 @@ export interface components {
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
-            /** @description The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists. */
+            /** @description The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists. R303: at `expires_at` with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible driver (the worker is not in this version). After 3 refusals the logistics manager is alerted: G-39, a team decision, PROVISIONAL, admin setting `mission_refusals_alert`. There is no second delay setting. */
             expires_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description Null until the mission is finished. */
             finished_at: components["schemas"]["UtcTimestamp"] | null;
@@ -1463,6 +1650,30 @@ export interface components {
             x: number;
             y: number;
         };
+        /** @description A batch of positions kept offline and sent together (LIV-10). Positions are personal data: they are kept for the period of D9 (90 days, PROVISIONAL, `reponses-gofast.md`), then deleted, are seen by staff only and never shown to a customer or a recipient (R405). */
+        PositionBatch: {
+            /** @description At most 100 positions. A technical cap, not a business value. */
+            items: components["schemas"]["PositionSample"][];
+        };
+        PositionBatchResult: {
+            /** @description Positions whose `event_id` was already received with the same content (replay by event, R402). */
+            ignored: number;
+            /** @description Positions written by this request. */
+            recorded: number;
+        };
+        /** @description One position of the driver (cahier, "Driver event"; R402). */
+        PositionSample: {
+            /** @description The horizontal accuracy the phone reports, in metres. */
+            accuracy_m: number;
+            /** @description Made by the phone, scoped per driver. A retry reuses it. */
+            event_id: components["schemas"]["ResourceId"];
+            /** @description WGS84 */
+            lat: number;
+            /** @description WGS84 */
+            lng: number;
+            /** @description When the phone read the position, by its clock. */
+            occurred_at: components["schemas"]["UtcTimestamp"];
+        };
         /** @description Only a `discount` line may be negative. */
         PriceLine: components["schemas"]["AmountLine"] | components["schemas"]["DiscountLine"];
         /**
@@ -1711,6 +1922,11 @@ export interface components {
                 code?: "VALIDATION_FAILED";
             };
         };
+        /**
+         * @description The driver's vehicle (R302). PROVISIONAL team list, not a GOFAST value: the page "Devenir livreur" names scooter, moto, voiture and utilitaire léger, and the list here is the team's. The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-40, Partie B of gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
+         * @enum {string}
+         */
+        VehicleKind: "moto" | "voiture" | "utilitaire" | "velo";
         /** @description R201. `zone_id` and `zone_name` are null when out of zone, and then `services` is empty and `reason` is `outOfZone` (an `apiErrors` key in fr, ar and en). */
         ZoneCheck: {
             reason: "outOfZone" | null;
@@ -1850,8 +2066,16 @@ export interface components {
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
+        /** @description The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`. */
+        DispatchOrderId: string;
+        /** @description Keeps the orders of this service. */
+        DispatchService: components["schemas"]["ServiceCode"];
+        /** @description Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`). */
+        DispatchZone: string;
         /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
+        /** @description The id of a driver account. */
+        DriverId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
         IdempotencyKey: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
@@ -1969,7 +2193,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The mission is `proposed`. A replay with the same key and content answers 201 with the same body. */
+            /** @description The mission is `proposed` (`via: app`) or `accepted` (`via: phone`). A replay with the same key and content answers 201 with the same body. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2020,6 +2244,68 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDispatchDrivers: {
+        parameters: {
+            query: {
+                /** @description The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`. */
+                order_id: components["parameters"]["DispatchOrderId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranked drivers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchDriverList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDispatchQueue: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the orders of this service. */
+                service?: components["parameters"]["DispatchService"];
+                /** @description Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`). */
+                zone?: components["parameters"]["DispatchZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchQueue"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2152,6 +2438,66 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile. A driver never set up has empty `zones` and null fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateDriverProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverProfileChange"];
+            };
+        };
+        responses: {
+            /** @description The profile as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -3034,6 +3380,35 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPositions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionBatch"];
+            };
+        };
+        responses: {
+            /** @description The batch is processed (the new positions are recorded, the known ones ignored). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionBatchResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

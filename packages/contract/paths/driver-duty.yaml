@@ -24,7 +24,7 @@ put:
     answers 200. Going off duty while the driver has a mission in `accepted` or `arrived` is refused with nothing written: 409
     STATE_CONFLICT with the field `on_duty` and the reason `activeMission`. The cahier does not say what happens then; this is a
     contract choice to confirm with GOFAST. Missions that are only `proposed` do not block it. Sending the position is not part of
-    this route (`POST /v1/positions` joins later).
+    this route (see `POST /v1/positions`; dispatch reads the last position besides `on_duty`, R305).
   tags: [driver]
   x-roles: [driver]
   x-replay: state

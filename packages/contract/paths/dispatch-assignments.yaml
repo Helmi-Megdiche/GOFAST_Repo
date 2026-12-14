@@ -2,10 +2,18 @@ post:
   operationId: assignMission
   summary: Offer a pickup to a driver
   description: >-
-    DR08, R4. Creates one pickup mission, `proposed`, for an active driver account. The order stays `confirmed`: it becomes `assigned` when the
-    driver accepts (driver app, not in this version). Idempotent by key (R202). No expiry is set on the proposal: GOFAST gave no delay
-    (PROVISIONAL). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (the order is not `confirmed`) or `alreadyAssigned`
-    (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED, reason `notADriver` on `driver_id`.
+    DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays
+    `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created
+    `accepted` and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a
+    `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker that re-offers it to the next eligible driver
+    and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent
+    by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or
+    `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason
+    `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `notAvailable` (off duty, or neither a request nor a
+    position recently: never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's profile), `insuranceExpired`,
+    `inspectionExpired` (the dates of the profile are before today, or missing), `positionLost` (R305: only with `via: app`; a phone assignment is
+    allowed), then, only when the order collects cash (COD, or payment `cashPickup` or `cashDelivery`), `cashCeiling` and `cashNotRemitted` (R304:
+    checked once cash sessions exist, lane A, January; declared now). The vehicle is not checked against the parcels (G-40).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: key
@@ -19,7 +27,8 @@ post:
         schema: { $ref: "../schemas/dispatch.yaml#/AssignmentCreate" }
   responses:
     "201":
-      description: The mission is `proposed`. A replay with the same key and content answers 201 with the same body.
+      description: >-
+        The mission is `proposed` (`via: app`) or `accepted` (`via: phone`). A replay with the same key and content answers 201 with the same body.
       content:
         application/json:
           schema: { $ref: "../schemas/dispatch.yaml#/Assignment" }

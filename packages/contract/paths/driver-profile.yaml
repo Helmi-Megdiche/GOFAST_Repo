@@ -1,0 +1,53 @@
+get:
+  operationId: getDriverProfile
+  summary: Read a driver's zones, vehicle and papers
+  description: >-
+    Addition to the cahier (R302; the table has no route for drivers and vehicles). DR19: Direction and Opérations read, Logistique and Admin
+    read and write; every other role gets 403. Unknown driver: 404.
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/DriverId"
+  responses:
+    "200":
+      description: The profile. A driver never set up has empty `zones` and null fields.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverProfile" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateDriverProfile
+  summary: Change a driver's zones, vehicle and papers
+  description: >-
+    Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and
+    answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The insurance
+    and inspection dates are typed by staff until BO-11 (#62) stores the documents of the driver, then they come from the expiry of those
+    documents. `vehicle_kind` is a provisional team list; the mapping to parcels waits for GOFAST (G-40). Unknown driver: 404.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/DriverId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverProfileChange" }
+  responses:
+    "200":
+      description: The profile as it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverProfile" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

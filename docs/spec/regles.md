@@ -85,6 +85,16 @@ Une mission suit son propre fil : proposée, acceptée, refusée, expirée, livr
 | R211 | Le règlement sur compte s'arrête quand le plafond du contrat est dépassé ou qu'une facture reste impayée après le délai prévu |
 | R212 | Le client annule gratuitement avant l'arrivée du livreur, avec frais ensuite selon les CGV. Après la prise en charge, il passe par une réclamation |
 
+### 3. Attribuer un livreur
+
+| Réf. | Règle |
+|---|---|
+| R301 | Une mission part seulement pour une commande confirmée |
+| R302 | Le livreur est disponible, couvre la zone et conduit un véhicule adapté, avec assurance et visite à jour |
+| R303 | Sans réponse dans le temps fixé, la mission passe au livreur suivant. Des refus répétés alertent le responsable logistique |
+| R304 | Un livreur au plafond d'espèces, ou qui n'a pas remis sa caisse à temps, ne reçoit plus de mission avec encaissement |
+| R305 | Un livreur sur iPhone garde l'application ouverte pendant son service. Si sa position s'arrête, il est prévenu, le dispatch le voit et le contacte avant de lui proposer une mission |
+
 ### 4. Remettre le colis
 
 | Envoi | Preuve demandée |

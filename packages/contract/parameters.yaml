@@ -119,3 +119,31 @@ AssignmentFrom:
   schema:
     type: string
     enum: [proposed, accepted, arrived]
+DriverId:
+  name: id
+  in: path
+  required: true
+  description: The id of a driver account.
+  schema:
+    type: string
+    format: uuid
+DispatchOrderId:
+  name: order_id
+  in: query
+  required: true
+  description: The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`.
+  schema:
+    type: string
+    format: uuid
+DispatchZone:
+  name: zone
+  in: query
+  description: Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`).
+  schema:
+    type: string
+    format: uuid
+DispatchService:
+  name: service
+  in: query
+  description: Keeps the orders of this service.
+  schema: { $ref: "schemas/common.yaml#/ServiceCode" }
