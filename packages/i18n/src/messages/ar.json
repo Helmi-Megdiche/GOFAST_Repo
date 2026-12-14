@@ -1911,6 +1911,93 @@
       "language": "اللغة",
       "navLabel": "لوحة الإدارة",
       "user": "الحساب"
+    },
+    "orders": {
+      "list": {
+        "caption": "قائمة الطلبات",
+        "filtersLabel": "تصفية الطلبات",
+        "statusLabel": "الحالة",
+        "from": "أُنشئت من",
+        "to": "أُنشئت حتى",
+        "tracking": "رقم التتبع",
+        "trackingInvalid": "الصيغة المطلوبة: FG-XXXX-XXXX.",
+        "rangeInvalid": "تاريخ النهاية يسبق تاريخ البداية.",
+        "apply": "تصفية",
+        "reset": "إعادة التعيين",
+        "columns": {
+          "code": "الرقم",
+          "sender": "المرسل",
+          "route": "المسار",
+          "offer": "العرض",
+          "payment": "الدفع",
+          "status": "الحالة",
+          "created": "تاريخ الإنشاء",
+          "total": "المجموع بعد الضريبة",
+          "cod": "عند الاستلام"
+        },
+        "route": "{from} ← {to}",
+        "pagination": "صفحات الطلبات",
+        "previous": "السابق",
+        "next": "التالي",
+        "loading": "جارٍ تحميل الطلبات…",
+        "empty": "لا يوجد أي طلب يطابق هذه المعايير.",
+        "error": "تعذّر تحميل الطلبات.",
+        "retry": "إعادة المحاولة",
+        "summary": "{count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page}"
+      },
+      "detail": {
+        "back": "الطلبات",
+        "loading": "جارٍ تحميل الطلب…",
+        "error": "تعذّر تحميل الطلب.",
+        "retry": "إعادة المحاولة",
+        "notFound": {
+          "title": "الطلب غير موجود",
+          "text": "هذا الطلب غير موجود أو تمت إزالته."
+        },
+        "created": "أُنشئ في <date></date>",
+        "eta": "الوصول المتوقع: <date></date>",
+        "addressUnconfirmed": "أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد.",
+        "canceled": "أُلغي في <date></date>",
+        "cancelFee": {
+          "none": "بلا رسوم.",
+          "applies": "رسوم الإلغاء: <amount></amount>.",
+          "backOfficeDecides": "الرسوم يقرّرها المكتب الإداري."
+        },
+        "pickup": "الاستلام",
+        "delivery": "التسليم",
+        "slot": "الفترة: من <start></start> إلى <end></end>",
+        "phone": "الهاتف",
+        "parcels": "الطرود ({count})",
+        "parcelsCaption": "طرود الطلب وحالة كل طرد",
+        "parcelColumns": {
+          "code": "الرمز",
+          "type": "النوع",
+          "weight": "الوزن المصرّح به",
+          "measured": "الوزن المقاس",
+          "status": "الحالة",
+          "attempts": "المحاولات",
+          "proof": "الإثبات",
+          "cod": "الدفع عند الاستلام"
+        },
+        "proofCaptured": "التُقطت في <date></date>",
+        "proofNone": "لم يتم بعد",
+        "history": "السجل",
+        "price": "السعر والدفع",
+        "service": "العرض",
+        "payment": "الدفع",
+        "freightPayer": "رسوم الشحن يدفعها",
+        "freightPayers": {
+          "sender": "المرسل",
+          "recipient": "المستلم"
+        },
+        "fragile": "قابل للكسر",
+        "yes": "نعم",
+        "total": "المجموع بعد الضريبة",
+        "lineNotConfirmed": "قيد التأكيد",
+        "parties": "الاستلام والتسليم",
+        "codNone": "لا يوجد",
+        "codTotal": "المبلغ المطلوب تحصيله عند الاستلام"
+      }
     }
   },
   "driverApp": {

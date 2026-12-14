@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   expect,
+  request as playwrightRequest,
   test,
   type Browser,
   type BrowserContext,
@@ -18,8 +19,10 @@ import {
   SIGNUP_PASSWORD,
   SIGNUP_STATE,
   seedAccount,
+  seedStaff,
   signUpPhone,
   smsCode,
+  staffCode,
   typed,
 } from "./stack";
 
@@ -389,6 +392,78 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     expect(after.cancel?.fee).toBe(result.fee);
     expect(after.cancel?.fee_millimes ?? null).toBeNull();
     await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
+  });
+
+  // GH-224: the same order, seen by staff. API level through Caddy (the back-office is not in the stack yet, PR 2 of #224).
+  test("SMK-09 DR03 T60: the seeded agent signs in with a code from the known secret and lists the customer's order; customers see only their own", async ({
+    baseURL,
+    browser,
+  }) => {
+    test.skip(!number, "SMK-04 placed no order");
+    const staff = await seedStaff();
+    const origin = new URL(baseURL as string).origin;
+    const agent = await playwrightRequest.newContext({
+      baseURL,
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { origin },
+    });
+    try {
+      // Before the sign-in the list is closed.
+      expect((await agent.get("/v1/orders")).status(), "no session, no list").toBe(401);
+
+      // A wrong password or a wrong code is the same 401 (T60); one try, the limits allow 5. The wrong code is derived from
+      // the real one, so it can never be the right one by chance.
+      const realCode = await staffCode(staff.totpSecret);
+      const wrongCode = String((Number(realCode) + 500000) % 1e6).padStart(6, "0");
+      const wrong = await agent.post("/v1/staff/sessions", {
+        data: { identifier: staff.agent.email, password: staff.password, code: wrongCode },
+      });
+      expect(wrong.status(), "a wrong code is refused").toBe(401);
+
+      const signIn = await agent.post("/v1/staff/sessions", {
+        data: {
+          identifier: staff.agent.email,
+          password: staff.password,
+          code: await staffCode(staff.totpSecret),
+        },
+      });
+      expect(signIn.status(), "the agent signs in with password and code").toBe(201);
+      const who = (await signIn.json()) as { kind: string; role: string; account_id: string };
+      expect(who).toMatchObject({ kind: "staff", role: "agent", account_id: staff.agent.id });
+
+      // DR03 (API side, one role): an agent sees the orders, the customer's included. Canceled orders stay in the list.
+      const listed = await agent.get(`/v1/orders?tracking=${number}`);
+      expect(listed.status(), "GET /v1/orders as the agent").toBe(200);
+      const found = ((await listed.json()) as { items: Order[] }).items;
+      expect(found.map((o) => o.tracking_number)).toEqual([number]);
+      expect(found[0]!.status).toBe("canceled");
+      const all = await agent.get("/v1/orders");
+      expect(all.status()).toBe(200);
+      expect(
+        ((await all.json()) as { items: Order[] }).items.some((o) => o.tracking_number === number),
+        "the agent's list holds the order",
+      ).toBe(true);
+    } finally {
+      await agent.dispose();
+    }
+
+    // The customer still sees their own order, and another customer (SMK-01's account) does not see it.
+    expect((await orderByNumber(page, number)).tracking_number).toBe(number);
+    if (!existsSync(SIGNUP_STATE)) {
+      test.info().annotations.push({ type: "skipped part", description: "SMK-01 saved no account, no second customer to compare" });
+      return;
+    }
+    const other = await savedSession(browser, baseURL, SIGNUP_STATE);
+    try {
+      const res = await other.page.request.get(`/v1/orders?tracking=${number}`);
+      expect(res.status(), "GET /v1/orders as the other customer").toBe(200);
+      expect(
+        ((await res.json()) as { items: Order[] }).items,
+        "not another customer's order",
+      ).toEqual([]);
+    } finally {
+      await other.context.close();
+    }
   });
 });
 

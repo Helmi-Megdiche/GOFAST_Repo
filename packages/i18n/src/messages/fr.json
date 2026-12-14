@@ -1911,6 +1911,93 @@
       "language": "Langue",
       "navLabel": "Back-office",
       "user": "Compte"
+    },
+    "orders": {
+      "list": {
+        "caption": "Liste des commandes",
+        "filtersLabel": "Filtrer les commandes",
+        "statusLabel": "Statut",
+        "from": "Créée à partir du",
+        "to": "Créée jusqu'au",
+        "tracking": "Numéro de suivi",
+        "trackingInvalid": "Format attendu : FG-XXXX-XXXX.",
+        "rangeInvalid": "La date de fin précède la date de début.",
+        "apply": "Filtrer",
+        "reset": "Réinitialiser",
+        "columns": {
+          "code": "Numéro",
+          "sender": "Expéditeur",
+          "route": "Trajet",
+          "offer": "Offre",
+          "payment": "Règlement",
+          "status": "Statut",
+          "created": "Créée le",
+          "total": "Total TTC",
+          "cod": "Contre-remb."
+        },
+        "route": "{from} → {to}",
+        "pagination": "Pages des commandes",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "loading": "Chargement des commandes…",
+        "empty": "Aucune commande ne correspond à ces filtres.",
+        "error": "Impossible de charger les commandes.",
+        "retry": "Réessayer",
+        "summary": "{count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page}"
+      },
+      "detail": {
+        "back": "Commandes",
+        "loading": "Chargement de la commande…",
+        "error": "Impossible de charger la commande.",
+        "retry": "Réessayer",
+        "notFound": {
+          "title": "Commande introuvable",
+          "text": "Cette commande n'existe pas ou a été supprimée."
+        },
+        "created": "Créée le <date></date>",
+        "eta": "Arrivée estimée : <date></date>",
+        "addressUnconfirmed": "Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation.",
+        "canceled": "Annulée le <date></date>",
+        "cancelFee": {
+          "none": "Sans frais.",
+          "applies": "Frais d'annulation : <amount></amount>.",
+          "backOfficeDecides": "Frais à décider par le back-office."
+        },
+        "pickup": "Collecte",
+        "delivery": "Livraison",
+        "slot": "Créneau : <start></start> à <end></end>",
+        "phone": "Téléphone",
+        "parcels": "Colis ({count})",
+        "parcelsCaption": "Colis de la commande et état de chacun",
+        "parcelColumns": {
+          "code": "Code",
+          "type": "Type",
+          "weight": "Poids déclaré",
+          "measured": "Poids mesuré",
+          "status": "Statut",
+          "attempts": "Tentatives",
+          "proof": "Preuve",
+          "cod": "Contre-remboursement"
+        },
+        "proofCaptured": "Reçue le <date></date>",
+        "proofNone": "Pas encore",
+        "history": "Historique",
+        "price": "Prix et règlement",
+        "service": "Offre",
+        "payment": "Règlement",
+        "freightPayer": "Port payé par",
+        "freightPayers": {
+          "sender": "L'expéditeur",
+          "recipient": "Le destinataire"
+        },
+        "fragile": "Fragile",
+        "yes": "Oui",
+        "total": "Total TTC",
+        "lineNotConfirmed": "À confirmer",
+        "parties": "Collecte et livraison",
+        "codNone": "Aucun",
+        "codTotal": "Contre-remboursement à encaisser"
+      }
     }
   },
   "driverApp": {
