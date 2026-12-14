@@ -197,7 +197,7 @@ const EXPECTED: Record<string, Expect> = {
   // fastgo_claim_writer.
   "core.tickets": { app: ["SELECT"], ro: "none", rls: true },
   "core.ticket_messages": { app: ["SELECT"], ro: "none", rls: true },
-  // GH-27 (RV-21, 0024): the contact form's tables. The app neither writes nor reads them (core.create_contact_request writes them; the
+  // GH-27 (RV-21, 0032): the contact form's tables. The app neither writes nor reads them (core.create_contact_request writes them; the
   // staff list comes with #44, and no file is read before the virus scan, #215). Nothing for the readonly login (names, phones, e-mails).
   "core.files": { app: [], ro: "none", rls: true },
   "core.ticket_files": { app: [], ro: "none", rls: true },
@@ -464,7 +464,7 @@ const ORDER_WRITER: Record<string, Rights> = {
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the
 // trigger only), the category after the creation, or another column of the account than the lock column. `author_kind` is insertable (S2, no
 // default: the definers write 'client' and the insert policy forces it); the app has no INSERT at all.
-// GH-27: also the owner of create_contact_request (0024).
+// GH-27: also the owner of create_contact_request (0032).
 const CLAIM_WRITER: Record<string, Rights> = {
   "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },

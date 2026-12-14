@@ -1279,7 +1279,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     expect(props("ContactRequestInput").phone).toMatchObject({
       $ref: "#/components/schemas/PhoneE164",
     });
-    // The caps the database repeats (0024); apps/api/src/contact/contact.contract.test.ts compares them with packages/domain.
+    // The caps the database repeats (0032); apps/api/src/contact/contact.contract.test.ts compares them with packages/domain.
     expect(props("ContactRequestInput").message).toMatchObject({ minLength: 1, maxLength: 2000 });
     expect(props("ContactRequestInput").name).toMatchObject({ minLength: 1, maxLength: 100 });
     expect(props("ContactRequestInput").email).toMatchObject({ format: "email", maxLength: 254 });

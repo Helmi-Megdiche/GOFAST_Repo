@@ -18,7 +18,7 @@ import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 export type ContactRequestInput = Omit<components["schemas"]["ContactRequestInput"], "file">;
 export type ContactRequestCreated = components["schemas"]["ContactRequestCreated"];
 
-/** What the definer of 0024 (core.create_contact_request) is given; every value has passed the service's checks (RV-22). */
+/** What the definer of 0032 (core.create_contact_request) is given; every value has passed the service's checks (RV-22). */
 export type ContactRow = {
   type: ContactRequestInput["type"];
   name: string;
@@ -48,7 +48,7 @@ export type Ctx = { ip: string };
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const hasNul = (text: string) => text.includes("\u0000");
 
-/** The contract's name rule, which the database repeats (0024): blank after trimming, a NUL, or too long (code points). */
+/** The contract's name rule, which the database repeats (0032): blank after trimming, a NUL, or too long (code points). */
 export function nameProblem(name: string): "invalid" | "minLength" | "maxLength" | null {
   if (hasNul(name)) return "invalid";
   const trimmed = name.trim();

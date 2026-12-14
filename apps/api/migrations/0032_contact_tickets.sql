@@ -1,11 +1,11 @@
 -- GH-27 (FE-06): the public contact form opens a ticket. Decisions: lead plan 7664723737, supervisor 7675323764, plan v2 7675669722.
--- Numbered 0024 as the lead asked (the numbers in between are kept for work in flight); renumbered at the merge if needed. Built on
--- 0021 (#24): runs after it.
+-- Numbered 0024 at first, renumbered 0032 when the PR opened (rule of 14 Dec: above the highest on main and the open PRs: #182
+-- 0029, #212 0030, #24 0031). Built on 0031 (#24): runs after it.
 --
 -- One ticket queue (supervisor answer 2): a contact request is a core.tickets row of category `contact`, its text the first message,
 -- the person's contact fields in core.ticket_contacts, the file (at most one) in core.files, linked by core.ticket_files.
 -- RV-21: the app login writes none of these tables and reads none of the new ones (the staff list comes with #44). The one writer is
---   core.create_contact_request, owned by the NOLOGIN fastgo_claim_writer of 0021 (no new role), which writes the four tables and the
+--   core.create_contact_request, owned by the NOLOGIN fastgo_claim_writer of 0031 (no new role), which writes the four tables and the
 --   audit event in one transaction. It never reads a ticket back (no SELECT on contact rows): it makes the id and the reference itself.
 -- Files: stored with scanned_at NULL and served to nobody until the virus scan (ClamAV, #215) says clean; no reader exists yet.
 -- A tracking code links the order when it matches one (core.contact_order_id, owned by fastgo_public_reader, which already reads the
@@ -86,7 +86,7 @@ revoke all on core.ticket_contacts from public;
 -- Review S4: a contact request is free text from the public (names, phones, addresses, complaints), and it is no claim: it follows the
 -- route table (technique-api.md, /v1/tickets: Service client, Agent, Opérations, Admin = core.staff_handles_tickets()), not
 -- staff_reads_customers() (which adds Logistique, Comptable, Direction). The client never meets one (it has no account). The arm
--- for every other category is 0021's, unchanged (DR21 gives Dir, Log and Cpt a view on claims; #54 checks it). `category` is NOT NULL, so
+-- for every other category is 0031's, unchanged (DR21 gives Dir, Log and Cpt a view on claims; #54 checks it). `category` is NOT NULL, so
 -- neither arm can be NULL (RV-23).
 drop policy tickets_select on core.tickets;
 create policy tickets_select on core.tickets for select to fastgo_app
@@ -123,8 +123,8 @@ grant insert (id, ref) on core.tickets to fastgo_claim_writer;
 create policy contact_writer_insert on core.tickets for insert to fastgo_claim_writer
   with check (category = 'contact' and opened_by is null and status = 'open' and closed_at is null and archived_at is null);
 
--- author_kind: the claim policy of 0021 forces `client` for the caller's own messages, this one `contact` with no author. Neither lets the
--- writer write `staff` or an internal note (S5 of #24). This grant replaces the line of the 0021 header that says the writer never has
+-- author_kind: the claim policy of 0031 forces `client` for the caller's own messages, this one `contact` with no author. Neither lets the
+-- writer write `staff` or an internal note (S5 of #24). This grant replaces the line of the 0031 header that says the writer never has
 -- `author_kind` (RV-11). Known limit (review, 13 Dec): this policy does not check that the ticket is a contact ticket, because the writer
 -- cannot read contact tickets back; the writer is NOLOGIN and only `create_contact_request` uses it, with the ticket it has just made.
 grant insert (author_kind) on core.ticket_messages to fastgo_claim_writer;

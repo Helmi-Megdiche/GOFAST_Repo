@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadOperations } from "../http/spec.ts";
 
 // GH-27: packages/contract does not depend on packages/domain, so the caps the contract repeats are compared here with the guard's own
-// validator (RV-07, one value). The database CHECKs (0024) are compared in src/int/contact-db.int.test.ts.
+// validator (RV-07, one value). The database CHECKs (0032) are compared in src/int/contact-db.int.test.ts.
 describe("GH-27: the contact form's contract repeats the domain's caps", () => {
   const op = loadOperations().get("createContactRequest")!;
   const base = {

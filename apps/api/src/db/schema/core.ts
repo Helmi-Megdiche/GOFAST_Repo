@@ -383,7 +383,7 @@ export const outbox = core.table("outbox", {
 export const tickets = core.table("tickets", {
   id: uuid("id").primaryKey().defaultRandom(),
   orderId: uuid("order_id").references(() => orders.id),
-  // GH-27 (0024): NULL only for a contact request (category `contact`, opened by nobody signed in); CHECK tickets_party.
+  // GH-27 (0032): NULL only for a contact request (category `contact`, opened by nobody signed in); CHECK tickets_party.
   openedBy: uuid("opened_by").references(() => accounts.id),
   category: text("category").notNull(),
   status: text("status").notNull().default("open"),
@@ -402,16 +402,16 @@ export const ticketMessages = core.table("ticket_messages", {
   ticketId: uuid("ticket_id")
     .notNull()
     .references(() => tickets.id),
-  // GH-27 (0024): NULL exactly for the text of a contact request (author_kind `contact`).
+  // GH-27 (0032): NULL exactly for the text of a contact request (author_kind `contact`).
   authorId: uuid("author_id").references(() => accounts.id),
   body: text("body").notNull(),
   isInternal: boolean("is_internal").notNull().default(false),
   createdAt: createdAt(),
-  // GH-24 (0021): who wrote it, `client` or `staff`; an answer never carries a staff id or name. GH-27 (0024): or `contact`. No default (GH-24 S2): the writer says which.
+  // GH-24 (0031): who wrote it, `client` or `staff`; an answer never carries a staff id or name. GH-27 (0032): or `contact`. No default (GH-24 S2): the writer says which.
   authorKind: text("author_kind").notNull(),
 });
 
-/** GH-27 (0024): an uploaded file. Stored unscanned (`scanned_at` NULL) and served to nobody until the scan (#215). */
+/** GH-27 (0032): an uploaded file. Stored unscanned (`scanned_at` NULL) and served to nobody until the scan (#215). */
 export const files = core.table("files", {
   id: uuid("id").primaryKey().defaultRandom(),
   storageKey: text("storage_key").notNull().unique(),
@@ -422,7 +422,7 @@ export const files = core.table("files", {
   createdAt: createdAt(),
 });
 
-/** GH-27 (0024): the files of a ticket (one for a contact request). */
+/** GH-27 (0032): the files of a ticket (one for a contact request). */
 export const ticketFiles = core.table(
   "ticket_files",
   {
@@ -437,7 +437,7 @@ export const ticketFiles = core.table(
   (t) => [primaryKey({ columns: [t.ticketId, t.fileId] })],
 );
 
-/** GH-27 (0024): who sent a contact request. Written by core.create_contact_request only; read by staff with #44. */
+/** GH-27 (0032): who sent a contact request. Written by core.create_contact_request only; read by staff with #44. */
 export const ticketContacts = core.table("ticket_contacts", {
   ticketId: uuid("ticket_id")
     .primaryKey()

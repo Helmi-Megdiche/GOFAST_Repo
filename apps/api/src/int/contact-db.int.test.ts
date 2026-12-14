@@ -12,7 +12,7 @@ import { ContactRepo } from "../contact/contact.repo.ts";
 import { Db } from "../db/index.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// GH-27 (0024): the contact tickets in the database. RV-21: the app writes none of the tables and reads none of the new ones; the one
+// GH-27 (0032): the contact tickets in the database. RV-21: the app writes none of the tables and reads none of the new ones; the one
 // writer is core.create_contact_request (owner fastgo_claim_writer), one transaction. RV-23: the CHECKs with their NULL cases. A contact
 // ticket is never a client's claim. The HTTP side, the file store and the captcha are in contact.int.test.ts.
 
@@ -368,7 +368,7 @@ describe("GH-27 RV-23 RV-22: the CHECKs, last line behind the service, with thei
     expect(await insert({ sha: "B".repeat(64) })).toBe("23514");
   });
 
-  it("the message cap of 0021 holds for the request text too (CLAIM_MESSAGE_MAX_CHARS)", async () => {
+  it("the message cap of 0031 holds for the request text too (CLAIM_MESSAGE_MAX_CHARS)", async () => {
     expect(await refused(call({ body: "😀".repeat(CLAIM_MESSAGE_MAX_CHARS) }))).toBe("ok");
     expect(await refused(call({ body: "😀".repeat(CLAIM_MESSAGE_MAX_CHARS + 1) }))).toBe("23514");
   });
@@ -439,7 +439,7 @@ describe("GH-27 RV-21: the app login writes none of it and reads none of the new
   });
 
   // Review S4: contact tickets follow the route table (technique-api.md, /v1/tickets): the four roles of core.staff_handles_tickets()
-  // read them and their messages; every other staff role reads none. The claim arm is 0021's and is checked in the same test.
+  // read them and their messages; every other staff role reads none. The claim arm is 0031's and is checked in the same test.
   const HANDLERS = ["customer_service", "agent", "operations", "admin"];
   const OTHER_STAFF = ["accountant", "logistics", "management"];
   it("S4: Service client, Agent, Opérations and Admin read a contact ticket and its message; Comptable, Logistique and Direction read neither", async () => {
@@ -492,7 +492,7 @@ describe("GH-27 RV-21: the app login writes none of it and reads none of the new
         ),
         role,
       ).toEqual([{ id: claim, body: "Colis abîmé" }]);
-    // the owner reads the claim and its message, never the contact ticket (unchanged by 0024)
+    // the owner reads the claim and its message, never the contact ticket (unchanged by 0032)
     expect(
       await as({ user: owner }, "select body from core.ticket_messages where ticket_id = $1", [
         claim,
@@ -575,7 +575,7 @@ describe("GH-27: the writer's policies, without the definer", () => {
         ),
       ),
     ).toBe("ok");
-    // `is_internal` is not even granted (0021): its default, false, applies unless the statement names it.
+    // `is_internal` is not even granted (0031): its default, false, applies unless the statement names it.
     const message = (author: string | null, kind: string, internal = false) =>
       refused(
         internal

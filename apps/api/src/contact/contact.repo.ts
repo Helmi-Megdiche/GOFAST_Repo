@@ -3,7 +3,7 @@ import type { Db } from "../db/index.ts";
 import type { ContactPort, ContactRow } from "./contact.service.ts";
 
 /**
- * GH-27: the one write of the contact form, core.create_contact_request (0024), a definer owned by fastgo_claim_writer. The app login
+ * GH-27: the one write of the contact form, core.create_contact_request (0032), a definer owned by fastgo_claim_writer. The app login
  * writes none of the tables (RV-21) and reads none of them back: the definer returns the reference. No actor (a public route).
  */
 export class ContactRepo implements ContactPort {
