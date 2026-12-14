@@ -132,6 +132,11 @@ describe("confirmOrder", () => {
       reason: "notWaitingForConfirmation",
     });
   });
+  it("409 request busy (#139) is unavailable, to try again with the same request", async () => {
+    const { client, seen } = answering(409, refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]));
+    expect(await confirmOrder(client, ID)).toEqual({ status: "unavailable" });
+    expect(seen).toHaveLength(1);
+  });
   it.each([
     [401, "unauthorized"],
     [403, "forbidden"],
@@ -173,6 +178,10 @@ describe("cancelOrder", () => {
         key: null,
       },
     ]);
+  });
+  it("409 request busy (#139) is unavailable, not a refusal", async () => {
+    const { client } = answering(409, refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]));
+    expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "unavailable" });
   });
   it("409 claimOnly", async () => {
     const { client } = answering(

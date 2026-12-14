@@ -2043,7 +2043,8 @@
         "open": "عرض",
         "openLabel": "عرض الطلب {code}",
         "confirmLabel": "تأكيد الطلب {code}",
-        "confirmShort": "تأكيد"
+        "confirmShort": "تأكيد",
+        "order": "الأحدث أولاً."
       }
     }
   },

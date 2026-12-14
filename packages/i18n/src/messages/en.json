@@ -2043,7 +2043,8 @@
         "open": "View",
         "openLabel": "View order {code}",
         "confirmLabel": "Confirm order {code}",
-        "confirmShort": "Confirm"
+        "confirmShort": "Confirm",
+        "order": "Newest first."
       }
     }
   },

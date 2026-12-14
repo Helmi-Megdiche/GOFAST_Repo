@@ -87,6 +87,7 @@ test("DR05 A05 asks for the received orders only, and shows them with Confirm an
   const api = await fakeApi(page, { me: me("agent"), orders: queue });
   await page.goto("/fr/a-confirmer");
   await expect(page.locator("main h1")).toHaveText("À confirmer");
+  await expect(page.getByText("Les plus récentes d'abord.")).toBeVisible();
   const row = page.getByRole("row", { name: /FG-7K4M-2QXP/ });
   await expect(
     row.getByRole("button", { name: "Confirmer la commande FG-7K4M-2QXP" }),
@@ -381,6 +382,20 @@ test("DR05 a 401 on the action sends the person to sign-in", async ({ page }) =>
 for (const [name, reply] of [
   ["a 500", apiError(500, "INTERNAL_ERROR")],
   ["a cut connection", "abort"],
+  [
+    "a 409 request busy (#139)",
+    {
+      status: 409,
+      body: {
+        error: {
+          code: "STATE_CONFLICT",
+          message: "SERVER TEXT, never shown",
+          fields: [{ name: "request", reason: "busy" }],
+          trace_id: "tr-e2e",
+        },
+      },
+    },
+  ],
 ] as const) {
   test(`DR05 ${name} on the action keeps the step, says so, and the same button tries again`, async ({
     page,

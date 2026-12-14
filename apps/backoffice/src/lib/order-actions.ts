@@ -17,8 +17,7 @@ export const canConfirm = (role: BackofficeRole, status: Order["status"]): boole
   status === "received" && hasAccess(role, ["DR05"]);
 
 /**
- * DR06: the API lets agent, operations, logistics and admin cancel. Logistics is "A" (acts in its work) in the matrix, not "G": showing
- * the button to it is a GUESS (reported for the owner); the API decides. The option comes from the order, never from the status:
+ * DR06: the API lets agent, operations, logistics and admin cancel. DR06 Log A: own-work scope not enforced anywhere yet (Ala, 14 Dec, #26); the API decides. The option comes from the order, never from the status:
  * only a cancel the server would accept is offered.
  */
 export const canCancel = (role: BackofficeRole, option: CancelOption["option"]): boolean =>
@@ -74,6 +73,10 @@ const failure = (code: number): Failure["status"] =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** #139: 409 STATE_CONFLICT with `fields: [{ name: request, reason: busy }]`: the database was busy, nothing was written. Retry like a 5xx. */
+const isBusy = (fields: { name: string; reason: string }[]) =>
+  fields.some((f) => f.name === "request" && f.reason === "busy");
+
 const fieldsOf = (error: unknown): { name: string; reason: string }[] => {
   const fields = (error as { error?: { fields?: unknown } } | undefined)?.error?.fields;
   return Array.isArray(fields) ? (fields as { name: string; reason: string }[]) : [];
@@ -83,9 +86,12 @@ const fieldsOf = (error: unknown): { name: string; reason: string }[] => {
 export async function confirmOrder(client: ApiClient, id: string): Promise<ConfirmAnswer> {
   if (!UUID.test(id)) return { status: "notFound" };
   try {
-    const { response } = await client.POST("/v1/orders/{id}/confirm", { params: { path: { id } } });
+    const { error, response } = await client.POST("/v1/orders/{id}/confirm", { params: { path: { id } } });
     if (response.ok) return { status: "ok" };
-    if (response.status === 409) return { status: "refused", reason: "notWaitingForConfirmation" };
+    if (response.status === 409)
+      return isBusy(fieldsOf(error))
+        ? { status: "unavailable" }
+        : { status: "refused", reason: "notWaitingForConfirmation" };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };
@@ -106,6 +112,7 @@ export async function cancelOrder(
     });
     if (response.ok && data) return { status: "ok", fee: data.fee };
     const fields = fieldsOf(error);
+    if (response.status === 409 && isBusy(fields)) return { status: "unavailable" };
     if (response.status === 409)
       return {
         status: "refused",

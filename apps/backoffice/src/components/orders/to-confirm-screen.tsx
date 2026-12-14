@@ -42,6 +42,7 @@ export function ToConfirmScreen() {
     <>
       <PageHeader title={nav("aConfirmer")} />
       {outcome ? <OutcomeNotice outcome={outcome} /> : null}
+      <p className="mb-3 text-sm text-muted">{t("order")}</p>
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (

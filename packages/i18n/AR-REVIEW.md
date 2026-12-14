@@ -347,6 +347,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.loading` | جارٍ تحميل الطلبات بانتظار التأكيد… | Chargement des commandes à confirmer… | [ ] |
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
+| `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |

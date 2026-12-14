@@ -2043,7 +2043,8 @@
         "open": "Voir",
         "openLabel": "Voir la commande {code}",
         "confirmLabel": "Confirmer la commande {code}",
-        "confirmShort": "Confirmer"
+        "confirmShort": "Confirmer",
+        "order": "Les plus récentes d'abord."
       }
     }
   },
