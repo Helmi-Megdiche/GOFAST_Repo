@@ -1,0 +1,114 @@
+import type { components } from "@fastgo/contract";
+
+// Fake orders for the back-office e2e. Typed on the contract (a field that is missing or extra fails the typecheck). Fake names and
+// Tunisian-format fake phones only.
+
+type Order = components["schemas"]["Order"];
+type OrderDetail = components["schemas"]["OrderDetail"];
+
+export const ID_A = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a01";
+export const ID_B = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a02";
+export const ID_C = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a03";
+
+const zone = (n: string) => ({
+  zone_id: `7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b${n === "Lac 2" ? "01" : "02"}`,
+  zone_name: n,
+});
+const slot = { start_at: "2026-12-10T08:00:00Z", end_at: "2026-12-10T10:00:00Z" };
+
+export const order = (
+  over: Partial<OrderDetail> & { id: string; tracking_number: string },
+): OrderDetail => ({
+  status: "in_transit",
+  service: "express",
+  payment_mode: "cashPickup",
+  freight_payer: "sender",
+  total_millimes: 16660,
+  lines: [
+    { kind: "base", unit_millimes: 12000, count: 1, millimes: 12000 },
+    { kind: "distance", unit_millimes: 3000, count: 1, millimes: 3000 },
+    { kind: "vat", unit_millimes: null, count: 1, millimes: null },
+  ],
+  created_at: "2026-12-10T07:50:00Z",
+  eta_at: "2026-12-10T12:40:00Z",
+  sender: {
+    name: "Yasmine B.",
+    phone: "+21620123000",
+    address: "Avenue Habib Bourguiba",
+    city: "Tunis",
+  },
+  recipient: {
+    name: "Rim A.",
+    phone: "+21650123112",
+    address: "Lac 2, immeuble Omega",
+    city: "Tunis",
+  },
+  parcels: [
+    {
+      id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01",
+      index: 1,
+      barcode: "FG-R9XT-4MLA-1",
+      type: "small",
+      weight_declared_g: 2000,
+      weight_measured_g: 2100,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
+      status: "in_transit",
+      attempts: 0,
+    },
+    {
+      id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c02",
+      index: 2,
+      barcode: "FG-R9XT-4MLA-2",
+      type: "document",
+      weight_declared_g: 500,
+      weight_measured_g: null,
+      proof_level: "codeOrSignatureAndPhoto",
+      proof_at: "2026-12-10T11:00:00Z",
+      status: "handed_over",
+      attempts: 1,
+    },
+  ],
+  loss_reported: false,
+  cancel: null,
+  cancel_option: { option: "withFee", fee_millimes: 5000 },
+  fragile: true,
+  address_unconfirmed: false,
+  departure: zone("Lac 2"),
+  arrival: zone("Bardo"),
+  pickup_slot: slot,
+  events: [
+    { status: "received", at: "2026-12-10T07:50:00Z" },
+    { status: "confirmed", at: "2026-12-10T07:51:00Z" },
+    { status: "in_transit", at: "2026-12-10T11:40:00Z" },
+  ],
+  ...over,
+});
+
+const { events: _events, ...listFields } = order({ id: ID_A, tracking_number: "FG-R9XT-4MLA" });
+void _events;
+export const listItem = (
+  over: Partial<Order> & { id: string; tracking_number: string },
+): Order => ({
+  ...listFields,
+  ...over,
+});
+
+export const ORDER_A = order({ id: ID_A, tracking_number: "FG-R9XT-4MLA" });
+export const ITEMS = [
+  listItem({ id: ID_A, tracking_number: "FG-R9XT-4MLA" }),
+  listItem({
+    id: ID_B,
+    tracking_number: "FG-7K4M-2QXP",
+    status: "received",
+    service: "standard",
+    payment_mode: "account",
+    sender: { name: "Amel B.", phone: "+21620123456", address: "Rue de Marseille", city: "Tunis" },
+  }),
+];
+export const LAST_ITEM = listItem({
+  id: ID_C,
+  tracking_number: "FG-D7WS-3KCN",
+  status: "delivered",
+  sender: { name: null, phone: null, address: null, city: null },
+});

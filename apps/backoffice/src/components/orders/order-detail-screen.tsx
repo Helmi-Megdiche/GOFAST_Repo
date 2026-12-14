@@ -1,0 +1,275 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import {
+  Alert,
+  Badge,
+  Card,
+  KeyValue,
+  Ltr,
+  PageHeader,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Timeline,
+  TimelineItem,
+  Tr,
+} from "@fastgo/ui";
+import { FINAL_ORDER_STATES, formatKg, maskPhone, type ProofLevel } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
+import { Link } from "@/i18n/navigation";
+import { fetchOrder, type OrderDetail } from "@/lib/orders";
+import { DateTime, Money } from "../format";
+import { OrderStatusBadge } from "./order-status";
+import { ForbiddenPage, Loading, ReadError } from "./read-states";
+import { useRead } from "./use-read";
+
+type Parcel = OrderDetail["parcels"][number];
+type Party = OrderDetail["sender"];
+
+const PROOF_TEXT = {
+  codeOrPhotoWithPosition: "codeOrPhotoPosition",
+  codeOrSignatureAndPhoto: "codeOrSignaturePhoto",
+  codeOrAgentPhoneWithSignatureAndPhoto: "codeElseAgentPhone",
+} as const satisfies Record<ProofLevel, string>;
+
+/**
+ * A03 (BO-03, DR03): one order, read only. Both parties, the parcels with their states, the price lines and the history from `events`.
+ * Not drawn, because the API does not return them: the driver and the cash, the COD amount, lateness, who made each step, the
+ * internal note, and every action (confirm, assign, cancel come with 26c-2).
+ */
+export function OrderDetailScreen({ id }: { id: string }) {
+  const t = useTranslations("backoffice.orders.detail");
+  const { answer, reload } = useRead((client) => fetchOrder(client, id), id);
+  return (
+    <>
+      <Link href="/commandes" className="text-sm font-semibold text-orange-dark">
+        {t("back")}
+      </Link>
+      {answer === null ? (
+        <Loading>{t("loading")}</Loading>
+      ) : answer.status === "forbidden" ? (
+        <ForbiddenPage />
+      ) : answer.status === "notFound" ? (
+        <>
+          <PageHeader title={t("notFound.title")} />
+          <Card>
+            <p className="text-muted">{t("notFound.text")}</p>
+          </Card>
+        </>
+      ) : answer.status !== "ok" ? (
+        <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
+      ) : (
+        <Found order={answer.order} />
+      )}
+    </>
+  );
+}
+
+function Found({ order }: { order: OrderDetail }) {
+  const t = useTranslations("backoffice.orders.detail");
+  const offers = useTranslations("offers");
+  const payments = useTranslations("order.review.payments");
+  const lines = useTranslations("orders.detail.priceLines");
+  const orders = useTranslations("orders");
+  const final = FINAL_ORDER_STATES.includes(order.status);
+  const showEta = order.eta_at !== null && !final && order.status !== "pickup_failed";
+  const history = [...order.events].reverse();
+
+  return (
+    <>
+      <PageHeader
+        title={order.tracking_number}
+        subtitle={t.rich("created", { date: () => <DateTime value={order.created_at} /> })}
+        actions={<OrderStatusBadge status={order.status} />}
+      />
+      {order.address_unconfirmed ? <Alert tone="warning">{t("addressUnconfirmed")}</Alert> : null}
+      {order.loss_reported ? <Alert tone="warning">{orders("detail.lossReported")}</Alert> : null}
+      {order.cancel ? (
+        <Alert tone="info">
+          <p>{t.rich("canceled", { date: () => <DateTime value={order.cancel!.at} /> })}</p>
+          <p>
+            {t.rich(`cancelFee.${order.cancel.fee}`, {
+              amount: () =>
+                order.cancel!.fee_millimes === null ? null : (
+                  <Money millimes={order.cancel!.fee_millimes} />
+                ),
+            })}
+          </p>
+        </Alert>
+      ) : null}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card as="section" aria-labelledby="parties-title" className="flex flex-col gap-4">
+            <h2 id="parties-title" className="sr-only">
+              {t("pickup")} / {t("delivery")}
+            </h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <PartyBlock title={t("pickup")} party={order.sender} zone={order.departure.zone_name}>
+                <p className="text-sm text-muted">
+                  {t.rich("slot", {
+                    start: () => <DateTime value={order.pickup_slot.start_at} />,
+                    end: () => <DateTime value={order.pickup_slot.end_at} style="time" />,
+                  })}
+                </p>
+              </PartyBlock>
+              <PartyBlock
+                title={t("delivery")}
+                party={order.recipient}
+                zone={order.arrival.zone_name}
+              >
+                {showEta ? (
+                  <p className="text-sm text-muted">
+                    {t("eta")} : <DateTime value={order.eta_at!} />
+                  </p>
+                ) : null}
+              </PartyBlock>
+            </div>
+          </Card>
+
+          <Card as="section" aria-labelledby="parcels-title" flush>
+            <h2 id="parcels-title" className="px-5 pt-5 pb-3 text-h4">
+              {t("parcels", { count: order.parcels.length })}
+            </h2>
+            <ParcelsTable parcels={order.parcels} />
+          </Card>
+
+          <Card as="section" aria-labelledby="history-title" className="flex flex-col gap-3">
+            <h2 id="history-title" className="text-h4">
+              {t("history")}
+            </h2>
+            <Timeline aria-labelledby="history-title">
+              {history.map((event, index) => (
+                <TimelineItem
+                  key={`${event.at}-${event.status}-${index}`}
+                  state={index === 0 && !final ? "current" : "done"}
+                >
+                  <b className="font-semibold">{orders(`status.${event.status}`)}</b>
+                  <br />
+                  <span className="text-muted">
+                    <DateTime value={event.at} />
+                  </span>
+                </TimelineItem>
+              ))}
+            </Timeline>
+          </Card>
+        </div>
+
+        <Card as="aside" aria-labelledby="price-title" className="flex flex-col gap-3">
+          <h2 id="price-title" className="text-h4">
+            {t("price")}
+          </h2>
+          <KeyValue
+            items={[
+              ...order.lines.map((line) => ({
+                term: lines(line.kind),
+                value:
+                  line.millimes === null ? (
+                    t("lineNotConfirmed")
+                  ) : (
+                    <Money millimes={line.millimes} />
+                  ),
+              })),
+              { term: <b>{t("total")}</b>, value: <Money millimes={order.total_millimes} /> },
+              { term: t("service"), value: offers(`${order.service}.name`) },
+              { term: t("payment"), value: payments(`${order.payment_mode}.title`) },
+              { term: t("freightPayer"), value: t(`freightPayers.${order.freight_payer}`) },
+              ...(order.fragile ? [{ term: t("fragile"), value: t("yes") }] : []),
+            ]}
+          />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function PartyBlock({
+  title,
+  party,
+  zone,
+  children,
+}: {
+  title: string;
+  party: Party;
+  zone: string;
+  children?: React.ReactNode;
+}) {
+  const t = useTranslations("backoffice.orders.detail");
+  const account = useTranslations("account");
+  return (
+    <section className="flex min-w-0 flex-col gap-1">
+      <h3 className="text-xs font-semibold text-muted uppercase">{title}</h3>
+      <p className="font-semibold">{party.name ?? account("closedName")}</p>
+      {party.address ? <p className="text-sm">{party.address}</p> : null}
+      <p className="text-sm text-muted">
+        {[party.city, zone].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")}
+      </p>
+      {party.phone ? (
+        <p className="text-sm">
+          <span className="sr-only">{t("phone")} </span>
+          <Ltr>{maskPhone(party.phone)}</Ltr>
+        </p>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
+  const t = useTranslations("backoffice.orders.detail");
+  const types = useTranslations("order.parcel.types");
+  const statuses = useTranslations("parcels.status");
+  const review = useTranslations("order.review.proofs");
+  const locale = useLocale() as Locale;
+  const kg = (g: number) => <Ltr>{`${formatKg(g, locale)} kg`}</Ltr>;
+  return (
+    <Table label={t("parcelsCaption")} caption={t("parcelsCaption")} stacked>
+      <THead>
+        <Tr>
+          <Th>{t("parcelColumns.code")}</Th>
+          <Th>{t("parcelColumns.type")}</Th>
+          <Th>{t("parcelColumns.weight")}</Th>
+          <Th>{t("parcelColumns.measured")}</Th>
+          <Th>{t("parcelColumns.status")}</Th>
+          <Th>{t("parcelColumns.attempts")}</Th>
+          <Th>{t("parcelColumns.proof")}</Th>
+        </Tr>
+      </THead>
+      <TBody>
+        {parcels.map((p) => (
+          <Tr key={p.id}>
+            <Td label={t("parcelColumns.code")}>
+              <Ltr mono>{p.barcode}</Ltr>
+            </Td>
+            <Td label={t("parcelColumns.type")}>{types(`${p.type}.name`)}</Td>
+            <Td label={t("parcelColumns.weight")}>{kg(p.weight_declared_g)}</Td>
+            <Td label={t("parcelColumns.measured")}>
+              {p.weight_measured_g === null ? "–" : kg(p.weight_measured_g)}
+            </Td>
+            <Td label={t("parcelColumns.status")}>
+              <Badge tone={p.status === "handed_over" ? "success" : "neutral"}>
+                {statuses(p.status)}
+              </Badge>
+            </Td>
+            <Td label={t("parcelColumns.attempts")}>
+              <Ltr>{p.attempts}</Ltr>
+            </Td>
+            <Td label={t("parcelColumns.proof")}>
+              <span className="flex flex-col gap-0.5 text-start">
+                <span className="text-xs text-muted">{review(PROOF_TEXT[p.proof_level])}</span>
+                <span>
+                  {p.proof_at
+                    ? t.rich("proofCaptured", { date: () => <DateTime value={p.proof_at!} /> })
+                    : t("proofNone")}
+                </span>
+              </span>
+            </Td>
+          </Tr>
+        ))}
+      </TBody>
+    </Table>
+  );
+}

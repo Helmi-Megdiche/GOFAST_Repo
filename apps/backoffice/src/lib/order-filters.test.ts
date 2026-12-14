@@ -61,7 +61,9 @@ describe("parseOrderFilters", () => {
 
 describe("the query of the API", () => {
   it("sends only what is set, and the last cursor of the stack", () => {
-    const f = parse("status=received&status=confirmed&from=2026-12-01&tracking=FG-7K4M-2QXP&cursor=a1&cursor=b2");
+    const f = parse(
+      "status=received&status=confirmed&from=2026-12-01&tracking=FG-7K4M-2QXP&cursor=a1&cursor=b2",
+    );
     expect(filtersToApiQuery(f)).toEqual({
       status: ["received", "confirmed"],
       from: "2026-12-01",
@@ -76,7 +78,8 @@ describe("the query of the API", () => {
 
 describe("writing the address back", () => {
   it("round-trips", () => {
-    const search = "status=received&status=delivered&from=2026-12-01&to=2026-12-09&tracking=FG-7K4M-2QXP&cursor=a1&cursor=b2";
+    const search =
+      "status=received&status=delivered&from=2026-12-01&to=2026-12-09&tracking=FG-7K4M-2QXP&cursor=a1&cursor=b2";
     expect(filtersToSearch(parse(search))).toBe(search);
   });
   it("an empty filter writes nothing", () => {
@@ -107,7 +110,8 @@ describe("the list of states", () => {
   it("has a label in every language for every state of the order", () => {
     for (const locale of ["fr", "en", "ar"] as const) {
       const labels = messages[locale].orders.status;
-      for (const status of ORDER_STATUSES) expect(labels[status], `${locale} ${status}`).toBeTruthy();
+      for (const status of ORDER_STATUSES)
+        expect(labels[status], `${locale} ${status}`).toBeTruthy();
       expect(Object.keys(labels).sort()).toEqual([...ORDER_STATUSES].sort());
     }
   });

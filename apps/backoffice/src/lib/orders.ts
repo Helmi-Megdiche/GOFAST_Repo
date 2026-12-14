@@ -9,9 +9,7 @@ export type Order = components["schemas"]["Order"];
 export type OrderDetail = components["schemas"]["OrderDetail"];
 
 export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
-export type OrdersAnswer =
-  | { status: "ok"; items: Order[]; nextCursor: string | null }
-  | Failure;
+export type OrdersAnswer = { status: "ok"; items: Order[]; nextCursor: string | null } | Failure;
 export type OrderAnswer = { status: "ok"; order: OrderDetail } | { status: "notFound" } | Failure;
 
 const failure = (code: number): Failure["status"] =>
@@ -24,7 +22,8 @@ export async function fetchOrders(client: ApiClient, query: OrdersQuery): Promis
       params: { query },
       querySerializer: { array: { style: "form", explode: true } },
     });
-    if (response.ok && data) return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+    if (response.ok && data)
+      return { status: "ok", items: data.items, nextCursor: data.next_cursor };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };

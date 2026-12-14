@@ -1,0 +1,228 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  Button,
+  Card,
+  Chip,
+  Field,
+  Input,
+  Ltr,
+  PageHeader,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from "@fastgo/ui";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import {
+  ORDER_STATUSES,
+  filtersToApiQuery,
+  filtersToSearch,
+  goNext,
+  goPrevious,
+  parseOrderFilters,
+  toggleStatus,
+  withFilters,
+  type OrderFilters,
+} from "@/lib/order-filters";
+import { fetchOrders, type Order } from "@/lib/orders";
+import { DateTime, Money } from "../format";
+import { OrderStatusBadge } from "./order-status";
+import { ForbiddenPage, Loading, ReadError } from "./read-states";
+import { useRead } from "./use-read";
+
+/**
+ * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status chips, the two dates, the exact
+ * tracking number and the cursors of the pages already seen. What the API does not return (driver, COD, lateness, zone filter, total
+ * count) is not drawn.
+ */
+export function OrdersScreen() {
+  const t = useTranslations("backoffice.orders.list");
+  const nav = useTranslations("backoffice.nav.items");
+  const params = useSearchParams();
+  const search = params.toString();
+  const filters = parseOrderFilters(new URLSearchParams(search));
+  const router = useRouter();
+  const pathname = usePathname();
+  const go = (next: OrderFilters) => {
+    const q = filtersToSearch(next);
+    router.push(q ? `${pathname}?${q}` : pathname);
+  };
+
+  const query = filtersToApiQuery(filters);
+  const { answer, reload } = useRead((client) => fetchOrders(client, query), search);
+
+  // The API's 403 is the no-access page alone: no title, no filters.
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  return (
+    <>
+      <PageHeader title={nav("commandes")} />
+      <FilterBar key={search} filters={filters} onChange={go} />
+      {answer === null ? (
+        <Loading>{t("loading")}</Loading>
+      ) : answer.status !== "ok" ? (
+        <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
+      ) : (
+        <Card flush className="flex flex-col">
+          {answer.items.length === 0 ? (
+            <p className="p-5 text-muted">{t("empty")}</p>
+          ) : (
+            <Table label={t("caption")} caption={t("caption")} stacked>
+              <THead>
+                <Tr>
+                  <Th>{t("columns.code")}</Th>
+                  <Th>{t("columns.sender")}</Th>
+                  <Th>{t("columns.route")}</Th>
+                  <Th>{t("columns.offer")}</Th>
+                  <Th>{t("columns.payment")}</Th>
+                  <Th>{t("columns.status")}</Th>
+                  <Th>{t("columns.created")}</Th>
+                  <Th alignEnd>{t("columns.total")}</Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {answer.items.map((order) => (
+                  <OrderRow key={order.id} order={order} />
+                ))}
+              </TBody>
+            </Table>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+            <p className="text-sm text-muted">
+              {t("count", { count: answer.items.length })} ·{" "}
+              {t("page", { page: filters.cursors.length + 1 })}
+            </p>
+            <nav aria-label={t("pagination")} className="flex gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={filters.cursors.length === 0}
+                onClick={() => go(goPrevious(filters))}
+              >
+                {t("previous")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={answer.nextCursor === null}
+                onClick={() => answer.nextCursor && go(goNext(filters, answer.nextCursor))}
+              >
+                {t("next")}
+              </Button>
+            </nav>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function OrderRow({ order }: { order: Order }) {
+  const t = useTranslations("backoffice.orders.list");
+  const offers = useTranslations("offers");
+  const payments = useTranslations("order.review.payments");
+  const closed = useTranslations("account");
+  return (
+    <Tr>
+      <Td label={t("columns.code")}>
+        <Link href={`/commandes/${order.id}`} className="font-medium text-orange-dark underline">
+          <Ltr mono>{order.tracking_number}</Ltr>
+        </Link>
+      </Td>
+      <Td label={t("columns.sender")}>{order.sender.name ?? closed("closedName")}</Td>
+      <Td label={t("columns.route")}>
+        {t("route", { from: order.departure.zone_name, to: order.arrival.zone_name })}
+      </Td>
+      <Td label={t("columns.offer")}>{offers(`${order.service}.name`)}</Td>
+      <Td label={t("columns.payment")}>{payments(`${order.payment_mode}.title`)}</Td>
+      <Td label={t("columns.status")}>
+        <OrderStatusBadge status={order.status} />
+      </Td>
+      <Td label={t("columns.created")}>
+        <DateTime value={order.created_at} />
+      </Td>
+      <Td alignEnd label={t("columns.total")}>
+        <Money millimes={order.total_millimes} />
+      </Td>
+    </Tr>
+  );
+}
+
+/** The chips and the three fields. The form is keyed on the address, so it starts again from the URL after each change. */
+function FilterBar({
+  filters,
+  onChange,
+}: {
+  filters: OrderFilters;
+  onChange: (next: OrderFilters) => void;
+}) {
+  const t = useTranslations("backoffice.orders.list");
+  const status = useTranslations("orders.status");
+  const [from, setFrom] = useState(filters.from ?? "");
+  const [to, setTo] = useState(filters.to ?? "");
+  const [tracking, setTracking] = useState(filters.tracking ?? "");
+  const [trackingError, setTrackingError] = useState(filters.errors.tracking);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const typed = new URLSearchParams();
+    if (from) typed.set("from", from);
+    if (to) typed.set("to", to);
+    if (tracking) typed.set("tracking", tracking);
+    const parsed = parseOrderFilters(typed);
+    // A malformed tracking number is not written to the address: the field says why and nothing changes.
+    if (parsed.errors.tracking) {
+      setTrackingError(true);
+      return;
+    }
+    onChange(withFilters(filters, { from: parsed.from, to: parsed.to, tracking: parsed.tracking }));
+  };
+  const reset = () =>
+    onChange(withFilters(filters, { status: [], from: null, to: null, tracking: null }));
+  return (
+    <Card as="section" aria-label={t("filtersLabel")} className="flex flex-col gap-4">
+      <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">
+        {ORDER_STATUSES.map((s) => (
+          <Chip
+            key={s}
+            aria-pressed={filters.status.includes(s)}
+            onClick={() => onChange(toggleStatus(filters, s))}
+          >
+            {status(s)}
+          </Chip>
+        ))}
+      </div>
+      <form
+        onSubmit={submit}
+        className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]"
+        noValidate
+      >
+        <Field label={t("from")} error={filters.errors.range ? t("rangeInvalid") : undefined}>
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label={t("to")}>
+          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <Field label={t("tracking")} error={trackingError ? t("trackingInvalid") : undefined}>
+          <Input
+            dir="ltr"
+            value={tracking}
+            placeholder="FG-XXXX-XXXX"
+            autoComplete="off"
+            onChange={(e) => setTracking(e.target.value)}
+          />
+        </Field>
+        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1 lg:self-end">
+          <Button type="submit">{t("apply")}</Button>
+          <Button type="button" variant="ghost" onClick={reset}>
+            {t("reset")}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
