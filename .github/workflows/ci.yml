@@ -632,7 +632,7 @@ jobs:
         working-directory: infra/compose
         run: |
           docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
-          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
 
       - name: Upload the container logs
         if: ${{ failure() || cancelled() }}

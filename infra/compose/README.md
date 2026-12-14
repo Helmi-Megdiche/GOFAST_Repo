@@ -8,7 +8,7 @@ The images are built from `infra/docker/` (one image for api, ws, worker and mig
 ```
 cd infra/compose
 docker compose --env-file .env.example up -d --build --wait   # db-setup, then migrate, then api, ws, worker, web
-./check.sh                                                    # 73 checks, exit 1 if one fails
+./check.sh                                                    # 76 checks, exit 1 if one fails
 docker compose --env-file .env.example down -v                # stop and erase the data
 ```
 
@@ -112,7 +112,7 @@ Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal ce
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 52 checks (laptop: 73)
+./check.sh staging                  # 55 checks (laptop: 76)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.
@@ -132,3 +132,16 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 ## Pinned images
 
 Every image is pinned by tag and digest. Update the digest on purpose, in a PR.
+
+`clamav/clamav` uses the non-`_base` variant on purpose: it carries a signature database from its build day, so clamd starts without a download. When you bump its digest, the database in the image moves too; on staging freshclam keeps the `clamdb` volume current anyway. A digest bump does not refresh an existing `clamdb` volume (Docker only seeds an empty one): on a laptop, where freshclam is off, run `docker volume rm compose_clamdb` after a bump.
+
+## ClamAV (#215)
+
+`clamav` runs clamd on port 3310 inside the compose network (no host port). The worker reads `CLAMAV_HOST` and `CLAMAV_PORT`; the scan job itself comes with #27. Once #27 lands, uploaded files will keep `scanned_at` null (the column does not exist yet) and will not be served until clamd says clean: unscanned files wait.
+
+- Laptop and CI: `CLAMAV_NO_FRESHCLAMD=true` in the env file, so no signature download on every start (the image's own database is enough for fake data).
+- Staging: the variable is unset, so freshclam updates the signatures 12 times a day into the `clamdb` volume.
+- First start takes a minute or two (signatures load into memory); `start_period` covers it.
+- Memory: about 1.2 GiB once loaded and about 2.4 GiB during a signature reload; `mem_limit` is 3 GiB. On the servers ClamAV runs on P only (stopped on S, started by `failover.sh`), with no host port, so clamd traffic never leaves the host. See `infra/servers/README.md`.
+- The worker does not wait for clamav (no `depends_on`): the SMS jobs keep running while clamd is down; the scan job retries.
+- `./check.sh` checks that clamav is healthy and that the worker gets `PONG` from clamd.
