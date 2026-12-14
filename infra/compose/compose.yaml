@@ -125,11 +125,13 @@ services:
   # host port. The worker scans every file before anyone is served it (#27). The non-`_base` image carries a signature
   # database from its build day, so clamd starts without a download; freshclam then keeps the `clamdb` volume up to date
   # (off on the laptop and in CI: CLAMAV_NO_FRESHCLAMD in the env file). Runs as the `clamav` user (/init-unprivileged).
-  # Needs about 3 GiB of RAM once the signatures are loaded (ClamAV docs): see infra/servers/README.md.
+  # About 1.2 GiB of RAM once the signatures are loaded, about 2.4 GiB during a reload (ClamAV docs); the limit is 3 GiB.
+  # On the servers it runs on P only: see infra/servers/README.md.
   # The image's own healthcheck (a PING to clamd) is kept; only the timing is set here.
   clamav:
     image: clamav/clamav@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd # 1.5.5-debian
     user: clamav
+    mem_limit: 3g
     entrypoint: ["/init-unprivileged"]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
