@@ -36,6 +36,7 @@ gcompose() {
 }
 
 # One line per base table of the schemas core and gestion: "<schema>.<table><TAB><exact row count>", sorted.
+# shellcheck disable=SC2034  # used by backup.sh and restore-test.sh, which source this file
 COUNTS_SQL="select t.table_schema || '.' || t.table_name,
   (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', t.table_schema, t.table_name), false, true, '')))[1]::text
   from information_schema.tables t

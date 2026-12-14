@@ -10,9 +10,9 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=../lib/staging-only.sh
+# shellcheck source=/dev/null  # ../lib/staging-only.sh, sourced at run time (CI runs shellcheck without -x)
 . "$HERE/../lib/staging-only.sh"
-# shellcheck source=../lib/backup-common.sh
+# shellcheck source=/dev/null  # ../lib/backup-common.sh, sourced at run time (CI runs shellcheck without -x)
 . "$HERE/../lib/backup-common.sh"
 COMPOSE_FILE="$HERE/restore-compose.yaml"
 DB="fastgo"
@@ -23,6 +23,7 @@ staging_only_guard "${STAGING_DOMAIN:-}" local # MUT-guard
 umask 077
 SECONDS=0
 RPROJECT="gofast-restore-$(date -u +%Y%m%d)"
+# shellcheck disable=SC2153  # PROJECT is set by backup-common.sh; RPROJECT is a different, deliberate name
 [ "$RPROJECT" != "$PROJECT" ] || { echo "refused: the restore project would be the running one" >&2; exit 1; }
 rcompose() { RESTORE_PG_PASSWORD="$PW" docker compose -p "$RPROJECT" -f "$COMPOSE_FILE" "$@"; }
 

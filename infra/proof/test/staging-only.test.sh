@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # the single-quoted bash -c bodies (and the literal $(id) test value) are meant to expand in the child shell or not at all
 # Tests for infra/proof/lib/staging-only.sh (H1, #235). Fake getent on PATH; no network, no real host.
 # Run: bash infra/proof/test/staging-only.test.sh
 # RV-12: the suite also runs against broken copies of the guard ("twins"); each one MUST make it fail.
@@ -7,7 +8,6 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REAL="${GUARD_SH:-$HERE/../lib/staging-only.sh}"
-LIB_DIR=$(cd "$HERE/../lib" && pwd)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 pass=0; fail=0; VERBOSE=1
 D="staging.example.invalid"; H="192.0.2.10"; OTHER="192.0.2.99"
@@ -23,6 +23,7 @@ mkdir -p "$TMP/bin"
 # FAKE_GETENT: space-separated addresses the name resolves to; empty = no answer (getent exits 2).
 cat > "$TMP/bin/getent" <<'EOF2'
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # the single-quoted bash -c bodies (and the literal $(id) test value) are meant to expand in the child shell or not at all
 echo "getent $*" >> "$CALLS"
 [ "$1" = ahosts ] || exit 1
 [ -n "${FAKE_GETENT:-}" ] || exit 2
@@ -31,6 +32,7 @@ EOF2
 # FAKE_IP: addresses of this machine for `ip -o addr` (loopback always there).
 cat > "$TMP/bin/ip" <<'EOF2'
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # the single-quoted bash -c bodies (and the literal $(id) test value) are meant to expand in the child shell or not at all
 printf '1: lo    inet 127.0.0.1/8 scope host lo\n'
 for a in $FAKE_IP; do
   case "$a" in *:*) printf '2: eth0    inet6 %s/64 scope global\n' "$a" ;; *) printf '2: eth0    inet %s/24 brd 192.0.2.255 scope global eth0\n' "$a" ;; esac

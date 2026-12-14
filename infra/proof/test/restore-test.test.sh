@@ -74,7 +74,7 @@ run_restore() {
 has_call() { grep -qF -- "$1" "$CALLS"; }
 no_call() { ! grep -qF -- "$1" "$CALLS"; }
 compose_calls() { grep '^docker compose' "$CALLS"; }
-left_over() { ls -A "$ROOT" | grep -q restore-tmp; }
+left_over() { local f; for f in "$ROOT"/*restore-tmp* "$ROOT"/.*restore-tmp*; do [ -e "$f" ] && return 0; done; return 1; }
 
 suite() { # script
   local s="$1" c
@@ -94,7 +94,7 @@ suite() { # script
   # Counts differ: a changed count, a missing table, an extra table, an empty restored database.
   local m
   for m in "core.orders\t11\ncore.users\t3\ngestion.invoices\t7\n" "core.orders\t12\ncore.users\t3\n" "core.orders\t12\ncore.users\t3\ngestion.invoices\t7\ngestion.extra\t0\n" ""; do
-    new_env; printf "$m" > "$T/restored"; run_restore "$s"
+    new_env; printf "%b" "$m" > "$T/restored"; run_restore "$s"
     check "FAIL on counts [$(printf '%s' "$m" | tr '\n\t' '|,' | cut -c1-40)]: exit 1, FAIL line, diff shown" bash -c '[ "$1" = 1 ] && [[ "$2" == *"FAIL: snapshot 1a2b3c4d"* && "$2" == *"@@"* ]]' _ "$RC" "$OUT"
     check "FAIL on counts: the project is still torn down" bash -c 'grep -q " down -v " "$1"' _ "$CALLS"
   done

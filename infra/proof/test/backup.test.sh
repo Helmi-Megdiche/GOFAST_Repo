@@ -81,7 +81,7 @@ has_call() { grep -qF -- "$1" "$CALLS"; }
 no_call() { ! grep -qF -- "$1" "$CALLS"; }
 lastlog() { tail -1 "$LOGDIR/backup.log" 2>/dev/null; }
 no_leak() { ! printf '%s' "$OUT" | grep -qF -e "SECRETMARK" -e "$D" -e "$H" -e "nonexistent"; }
-nothing_left() { [ -z "$(ls -A "$ROOT" | grep backup-tmp)" ]; }
+nothing_left() { local f; for f in "$ROOT"/*backup-tmp* "$ROOT"/.*backup-tmp*; do [ -e "$f" ] && return 1; done; return 0; }
 
 suite() { # script
   local s="$1"

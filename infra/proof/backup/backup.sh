@@ -15,9 +15,9 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=../lib/staging-only.sh
+# shellcheck source=/dev/null  # ../lib/staging-only.sh, sourced at run time (CI runs shellcheck without -x)
 . "$HERE/../lib/staging-only.sh"
-# shellcheck source=../lib/backup-common.sh
+# shellcheck source=/dev/null  # ../lib/backup-common.sh, sourced at run time (CI runs shellcheck without -x)
 . "$HERE/../lib/backup-common.sh"
 LOG_DIR="${GOFAST_LOG_DIR:-/var/log/gofast}"
 LOG="$LOG_DIR/backup.log"
