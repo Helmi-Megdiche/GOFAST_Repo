@@ -578,6 +578,104 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.alert.accept` | قبول | Accepter | [ ] |
+| `driverApp.alert.back` | رجوع | Retour | [ ] |
+| `driverApp.alert.cash` | المبلغ المطلوب تحصيله | À encaisser | [ ] |
+| `driverApp.alert.delivery` | التسليم | Livraison | [ ] |
+| `driverApp.alert.expiredBody` | انتهت مهلة القبول. | Le délai d'acceptation est écoulé. | [ ] |
+| `driverApp.alert.expiredTitle` | انتهت صلاحية المهمة | Mission expirée | [ ] |
+| `driverApp.alert.goneBody` | لم تعد هذه المهمة متاحة. | Cette mission n'est plus disponible. | [ ] |
+| `driverApp.alert.goneTitle` | المهمة غير متاحة | Mission indisponible | [ ] |
+| `driverApp.alert.offDutyBody` | لم يتم قبول المهمة. | La mission n'a pas été acceptée. | [ ] |
+| `driverApp.alert.offDutyTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.alert.ok` | حسنًا | OK | [ ] |
+| `driverApp.alert.parcels` | الطرود | Colis | [ ] |
+| `driverApp.alert.parcelsValue` | {type, select, document {{count, plural, zero {# مستندات} one {مستند واحد} two {مستندان} few {# مستندات} many {# مستندًا} other {# مستند}}} small {{count, plural, zero {# طرود صغيرة} one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, zero {# طرود متوسطة} one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, zero {# طرود كبيرة} one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, zero {# طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، {weight} كغ | {type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, {weight} kg | [ ] |
+| `driverApp.alert.pickup` | الاستلام | Collecte | [ ] |
+| `driverApp.alert.proof` | الإثبات | Preuve | [ ] |
+| `driverApp.alert.reasonCount` | <ltr>{count} / {max}</ltr> | <ltr>{count} / {max}</ltr> | [ ] |
+| `driverApp.alert.reasonError` | اكتب سببًا من <ltr>{min}</ltr> إلى <ltr>{max}</ltr> حرفًا. | Indiquez un motif de <ltr>{min}</ltr> à <ltr>{max}</ltr> caractères. | [ ] |
+| `driverApp.alert.reasonLabel` | سبب الرفض | Motif du refus | [ ] |
+| `driverApp.alert.refuse` | رفض | Refuser | [ ] |
+| `driverApp.alert.refuseTitle` | رفض المهمة | Refuser la mission | [ ] |
+| `driverApp.alert.send` | إرسال | Envoyer | [ ] |
+| `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
+| `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
+| `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
+| `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
+| `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
+| `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
+| `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
+| `driverApp.dev.offerOffDuty` | أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً. | Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord. | [ ] |
+| `driverApp.dev.offerSent` | تم إرسال العرض. ينتهي عند انتهاء مهلة القبول. | Offre envoyée. Elle expire à la fin du délai d'acceptation. | [ ] |
+| `driverApp.dev.offerSentNoDelay` | تم إرسال العرض. لا تنتهي صلاحيته: بدون عدّ تنازلي. | Offre envoyée. Elle n'expire pas : aucun compte à rebours. | [ ] |
+| `driverApp.dev.sendOffer` | إرسال عرض جديد | Envoyer une nouvelle offre | [ ] |
+| `driverApp.dev.sendOfferNoDelay` | إرسال عرض بدون مهلة | Envoyer une offre sans délai | [ ] |
+| `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
+| `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
+| `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
+| `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
+| `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
+| `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.language.back` | رجوع | Retour | [ ] |
+| `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
+| `driverApp.language.options.ar` | العربية | العربية | [ ] |
+| `driverApp.language.options.en` | English | English | [ ] |
+| `driverApp.language.options.fr` | Français | Français | [ ] |
+| `driverApp.language.rtlHint` | عند اختيار العربية، تُعرض الشاشة من اليمين إلى اليسار. أزرارك وإعداداتك لا تتغير. | En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas. | [ ] |
+| `driverApp.language.save` | حفظ | Enregistrer | [ ] |
+| `driverApp.language.title` | اللغة | Langue | [ ] |
+| `driverApp.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
+| `driverApp.missions.address` | {street}، {delegation} | {street}, {delegation} | [ ] |
+| `driverApp.missions.before` | قبل <time></time> | Avant <time></time> | [ ] |
+| `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
+| `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
+| `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |
+| `driverApp.missions.emptyTitle` | لا توجد مهام حالياً | Aucune mission pour le moment | [ ] |
+| `driverApp.missions.header` | في الخدمة | En service | [ ] |
+| `driverApp.missions.itemCash` | {name}، المبلغ المطلوب تحصيله <amount></amount> | {name}, à encaisser <amount></amount> | [ ] |
+| `driverApp.missions.itemDelivery` | تسليم، {street} | Livraison, {street} | [ ] |
+| `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
+| `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
+| `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
+| `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
+| `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
+| `driverApp.missions.route` | المسار | Itinéraire | [ ] |
+| `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
+| `driverApp.missions.routeGoogleLabel` | مسار Google Maps: {street} | Itinéraire Google Maps : {street} | [ ] |
+| `driverApp.missions.routeWaze` | Waze | Waze | [ ] |
+| `driverApp.missions.routeWazeLabel` | مسار Waze: {street} | Itinéraire Waze : {street} | [ ] |
+| `driverApp.missions.stepDelivery` | الخطوة التالية: التسليم | Prochaine étape : livraison | [ ] |
+| `driverApp.missions.stepPickup` | الخطوة التالية: الاستلام | Prochaine étape : collecte | [ ] |
+| `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
+| `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
+| `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
+| `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
+| `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
+| `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
+| `driverApp.proof.codeOrSignatureAndPhoto` | رمز، أو توقيع وصورة | Code, ou signature et photo | [ ] |
+| `driverApp.signIn.erase` | مسح | Effacer | [ ] |
+| `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
+| `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
+| `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
+| `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
+| `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
+| `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
+| `driverApp.signIn.submit` | تأكيد | Valider | [ ] |
+| `driverApp.signIn.wrong` | الرمز غير صحيح. | Code incorrect. | [ ] |
+| `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
+| `driverApp.sound.enable` | تفعيل الصوت | Activer le son | [ ] |
+| `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
+| `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
+| `driverApp.tabs.missions` | المهام | Missions | [ ] |
+| `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
+| `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
+| `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |

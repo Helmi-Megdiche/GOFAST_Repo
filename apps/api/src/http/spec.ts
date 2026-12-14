@@ -27,6 +27,11 @@ export type Operation = {
   replay: "key" | "state" | "event" | "none";
   body: ValidateFunction | null;
   bodyRequired: boolean;
+  /**
+   * GH-205: the operation lists the `driverBearer` scheme, so `Authorization: Bearer` is read on it (driver sessions only). On
+   * every other operation the header is ignored and only the cookie counts.
+   */
+  bearer: boolean;
   /** Parameters (path, query, header), each with its own validator. */
   params: {
     name: string;
@@ -114,6 +119,7 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
             })
           : null,
         bodyRequired: op.requestBody?.required === true,
+        bearer: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "driverBearer" in s),
         params,
       });
     }

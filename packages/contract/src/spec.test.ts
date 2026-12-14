@@ -368,11 +368,17 @@ describe("GH-49 driver routes", () => {
     expect(positions?.[1].roles).toEqual(["driver"]);
   });
 
-  it("the public routes are limited by attempts (429 with Retry-After) and never answer 403", () => {
+  it("the public routes are limited by attempts (429 with Retry-After); 403 only for the cookie sign-in's Origin rule", () => {
     for (const id of ["getDriverDevice", "createDriverSession"]) {
       const responses = op(id)?.op.responses as Record<string, Json>;
       expect(Object.keys(responses), id).toEqual(expect.arrayContaining(["404", "429"]));
-      expect(Object.keys(responses), id).not.toContain("403");
+      // GH-205 (supervisor, 13 Dec): the cookie sign-in is a session opener, so a missing or foreign Origin is 403 (login CSRF,
+      // #192). The device hint stays without 403.
+      if (id === "getDriverDevice") expect(Object.keys(responses), id).not.toContain("403");
+      else
+        expect(String((op(id)?.op as Json).description), id).toMatch(
+          /allowed `Origin`.*403 ACCESS_DENIED/s,
+        );
       const raw = responses["429"] as Json;
       const full = raw.$ref
         ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
@@ -895,6 +901,8 @@ describe("conventions", () => {
     const ref = (name: string) => `#/components/schemas/${name}`;
     const isMoney = (schema: Json): boolean =>
       schema.$ref === ref("Money") ||
+      // GH-187: one amount per item (`parcel.cod_millimes`), each one Money
+      (schema.type === "array" && isMoney(schema.items as Json)) ||
       (Array.isArray(schema.oneOf) &&
         (schema.oneOf as Json[]).some((s) => s.$ref === ref("Money")));
     const bad: string[] = [];
@@ -932,8 +940,20 @@ describe("generated types", () => {
 });
 
 describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
-  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
-  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  // A schema written as `allOf` of local refs (Order = allOf [OrderFields], 120b) is read through its parts, so a test
+  // never reads an empty `properties` and passes by accident.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
   const op = (id: string) => operations.find((o) => o.id === id);
 
   it("R201_T04: POST /v1/zone-checks is a public, limited addition", () => {
@@ -1024,6 +1044,30 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
   });
 
+  it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
+    const schemaOf = (id: string, status: string) =>
+      (
+        (
+          ((operations.find((o) => o.id === id)?.op as Json).responses as Record<string, Json>)[
+            status
+          ]!.content as Record<string, Json>
+        )["application/json"]!.schema as Json
+      ).$ref;
+    expect(schemaOf("getOrder", "200")).toBe("#/components/schemas/OrderDetail");
+    expect(schemaOf("createOrder", "201")).toBe("#/components/schemas/Order");
+    expect(schemaOf("confirmOrder", "200")).toBe("#/components/schemas/Order");
+    expect(props("Order").events).toBeUndefined();
+    expect(required("OrderDetail")).toEqual(
+      expect.arrayContaining(["events", "id", "status", "cancel_option"]),
+    );
+    expect(schemas.Order?.unevaluatedProperties).toBe(false);
+    expect(schemas.OrderDetail?.unevaluatedProperties).toBe(false);
+    // only the status and the time of each event: never who made the change, or where (RV-18)
+    const item = (props("OrderDetail").events as Json).items as Json;
+    expect(Object.keys(item.properties as Json).sort()).toEqual(["at", "status"]);
+    expect(item.additionalProperties).toBe(false);
+  });
+
   it("GH-22 RV-05 R607: createOrder lists the 422 reasons it can answer", () => {
     const op = operations.find((o) => o.id === "createOrder")?.op as Json;
     for (const reason of [
@@ -1042,6 +1086,13 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(String(confirm.description)).toContain("notWaitingForConfirmation");
     const fee = (schemas.CancelRequest?.properties as Record<string, Json>).accepted_fee as Json;
     expect(String(fee.description)).toMatch(/staff/i);
+  });
+
+  it("GH-152 RV-05: CancelRequest.accepted_fee_millimes is Money (the amount shown), optional", () => {
+    const cancel = schemas.CancelRequest as Json;
+    const amount = (cancel.properties as Record<string, Json>).accepted_fee_millimes as Json;
+    expect(amount.$ref).toBe("#/components/schemas/Money");
+    expect(cancel.required as string[]).not.toContain("accepted_fee_millimes");
   });
 
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
@@ -1066,5 +1117,70 @@ describe("R4: unassign is on the cahier path (technique-api.md:33)", () => {
       expect.arrayContaining(["query:mission_id", "query:from", "header:Idempotency-Key"]),
     );
     expect(del["x-cahier"]).toBe("cahier");
+  });
+});
+
+describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
+  // Order and OrderDetail are `allOf` of OrderFields (120b), so the helpers read a schema through its parts.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
+  const money = "#/components/schemas/Money";
+  const createOp = () => operations.find((o) => o.id === "createOrder")?.op as Json;
+
+  it("OrderCreate.parcel.cod_millimes is an optional array of Money, one per parcel, at most as many as the parcels", () => {
+    const parcel = props("OrderCreate").parcel as Json;
+    const cod = (parcel.properties as Record<string, Json>).cod_millimes as Json;
+    expect(cod).toMatchObject({ type: "array", items: { $ref: money }, maxItems: 10 });
+    expect(parcel.required as string[]).not.toContain("cod_millimes");
+    expect(String(cod.description)).toMatch(/one per parcel/i);
+    expect(String(cod.description)).toMatch(/0 = no COD/);
+  });
+
+  it("OrderParcel.cod_millimes is Money (0 when none) and the Order answers its cod_total_millimes", () => {
+    expect(required("OrderParcel")).toContain("cod_millimes");
+    expect(props("OrderParcel").cod_millimes).toMatchObject({ $ref: money });
+    expect(required("Order")).toContain("cod_total_millimes");
+    expect(props("Order").cod_total_millimes).toMatchObject({ $ref: money });
+    // create and list answer Order, the read answers OrderDetail; both are built on OrderFields, so all three carry the total
+    expect(required("OrderDetail")).toContain("cod_total_millimes");
+    for (const [id, code, schema] of [
+      ["createOrder", "201", "Order"],
+      ["getOrder", "200", "OrderDetail"],
+    ] as const) {
+      const op = operations.find((o) => o.id === id)?.op as Json;
+      const ok = (op.responses as Json)[code] as Json;
+      expect(JSON.stringify(ok), id).toContain(`#/components/schemas/${schema}"`);
+    }
+    expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
+    // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
+  });
+
+  it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
+    const text = String(createOp().description);
+    expect(text).toContain("parcel.cod_millimes");
+    expect(text).toMatch(/400[^.]*`length`/);
+    expect(text).toContain("codMerchantOnly");
+    expect(text).toContain("codAboveCeiling");
+    expect(text).toMatch(/codAboveCeiling[^.]*#189/);
+    expect(text).toContain("cash_ceiling_b2b_millimes");
+    expect(text).not.toMatch(/settable/);
+    expect(text).toMatch(/cashDelivery[^.]*cashPickup|cashPickup[^.]*cashDelivery/);
+  });
+
+  it("Mission.cash_to_collect_millimes: the delivery leg collects the COD of its parcels", () => {
+    const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
+    expect(text).not.toContain("not added yet");
+    expect(text).toMatch(/delivery leg[^"]*COD/);
   });
 });

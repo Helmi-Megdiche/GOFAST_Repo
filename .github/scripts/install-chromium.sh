@@ -25,6 +25,27 @@ stop_try() {
   sudo -n kill -KILL -- "-$1" 2> /dev/null || true # MUT-kill
 }
 
+# GH-207: apt settings for both tries, written once. Seen on runners: a mirror that stalls mid-download (try 1 cut
+# at 300 s), the leftover apt of try 1 still holding the lock (try 2 fails at once), and packages.microsoft.com
+# answering 403 to `apt-get update`. A failure here is logged and the install still runs.
+apt_conf="${APT_CONF_DIR:-/etc/apt/apt.conf.d}"
+apt_sources="${APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
+prepare_apt() {
+  {
+    echo 'Acquire::http::Timeout "30";'   # MUT-stall (a stalled connection fails after 30 s...)
+    echo 'Acquire::https::Timeout "30";'
+    echo 'Acquire::Retries "3";'          # MUT-retries (...and is tried again)
+    echo 'DPkg::Lock::Timeout "240";'     # MUT-lock (wait for a leftover apt, below the 300 s of a try)
+  } | sudo -n tee "$apt_conf/99-gofast-ci" > /dev/null || echo "apt settings not written"
+  # Nothing is installed from Microsoft's repository; its list is set aside (renamed, so apt ignores it), not deleted.
+  local f
+  for f in "$apt_sources"/*.list "$apt_sources"/*.sources; do
+    [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && { sudo -n mv "$f" "$f.off" || true; } # MUT-source
+  done
+  return 0
+}
+prepare_apt
+
 for try in 1 2; do # MUT-retry
   echo "Chromium install try $try of 2"
   timeout -k "$grace" "$limit" "${cmd[@]}" & # MUT-limit

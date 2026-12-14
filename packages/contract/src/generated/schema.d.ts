@@ -163,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in as a driver with a known device and a PIN
-         * @description LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly, Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
+         * @description LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), for the cookie transport an allowed `Origin` and a JSON body (403 ACCESS_DENIED, the website's rule for a session opener, #192; supervisor on #205, 13 Dec), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly, Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
          */
         post: operations["createDriverSession"];
         delete?: never;
@@ -431,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -471,7 +471,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel an order
-         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now; 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
+         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -910,6 +910,8 @@ export interface components {
         CancelRequest: {
             /** @description The fee the customer saw before cancelling (RV-05). The server compares it with the fee that applies now; a different one gives RULE_REFUSED `feeRequired` with nothing written. For staff (agent, operations, logistics, admin) it is the fee they choose to record: `none` (the default, free) or the fee that applies now; any other value gives `feeRequired`. The choice is recorded with the staff member's id. */
             accepted_fee: components["schemas"]["CancelFee"];
+            /** @description The fee amount the customer saw (`cancel_option.fee_millimes`), required with `accepted_fee` `applies`, also for staff, and refused with `none`. If it is missing, sent with `none`, or not the amount that applies now, the answer is RULE_REFUSED on this field, reason `feeRequired`, with nothing written: read the order again and ask again. The server charges its own amount; this number is only compared with it. */
+            accepted_fee_millimes?: components["schemas"]["Money"];
         };
         /** @description Replay by state (R212). Cancelling an order that is already canceled answers the same, with no new event. */
         CancelResult: {
@@ -1122,7 +1124,7 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -1226,34 +1228,9 @@ export interface components {
             offers: boolean;
             sms: boolean;
         };
-        Order: {
-            /** @description True when an address of the quote had no pin (R201). The order stays `received` until an agent checks it, and is never confirmed automatically. */
-            address_unconfirmed: boolean;
-            /** @description The délégation of the delivery address, copied from the quote. */
-            arrival: components["schemas"]["QuoteZone"];
-            cancel: components["schemas"]["OrderCancelRecord"] | null;
-            cancel_option: components["schemas"]["OrderCancelOption"];
-            created_at: components["schemas"]["UtcTimestamp"];
-            /** @description The délégation of the pickup address, copied from the quote. */
-            departure: components["schemas"]["QuoteZone"];
-            eta_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The sender declared the parcels fragile. */
-            fragile: boolean;
-            freight_payer: components["schemas"]["FreightPayer"];
-            id: components["schemas"]["ResourceId"];
-            lines: components["schemas"]["PriceLine"][];
-            /** @description True whenever a counted parcel is lost. */
-            loss_reported: boolean;
-            parcels: components["schemas"]["OrderParcel"][];
-            payment_mode: components["schemas"]["PaymentMode"];
-            recipient: components["schemas"]["OrderParty"];
-            sender: components["schemas"]["OrderParty"];
-            service: components["schemas"]["ServiceCode"];
-            status: components["schemas"]["OrderStatus"];
-            total_millimes: components["schemas"]["Money"];
-            tracking_number: components["schemas"]["TrackingNumber"];
-        };
-        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7); it is the amount the server charges only while the setting does not change (see issue #132). */
+        /** @description An order as the list, the create and the confirm return it. */
+        Order: components["schemas"]["OrderFields"];
+        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
@@ -1274,6 +1251,8 @@ export interface components {
              */
             freight_payer_accepted: boolean;
             parcel: {
+                /** @description Cash on delivery (PRO-04, LIV-08), merchant orders only: the amount the driver collects from the recipient for each parcel, one per parcel in the order of `parcels` (0 = no COD on that parcel; omitted = no COD at all). Not part of the quote and adds no price. Frozen once the order exists. A length other than the number of parcels is 400 VALIDATION_FAILED `length`; see createOrder for the 422 refusals. */
+                cod_millimes?: components["schemas"]["Money"][];
                 content: string;
                 declared_value_millimes?: components["schemas"]["Money"] | null;
                 /** @default false */
@@ -1301,6 +1280,46 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
+        OrderDetail: components["schemas"]["OrderFields"] & {
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            events: {
+                at: components["schemas"]["UtcTimestamp"];
+                status: components["schemas"]["OrderStatus"];
+            }[];
+        };
+        /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
+        OrderFields: {
+            /** @description True when an address of the quote had no pin (R201). The order stays `received` until an agent checks it, and is never confirmed automatically. */
+            address_unconfirmed: boolean;
+            /** @description The délégation of the delivery address, copied from the quote. */
+            arrival: components["schemas"]["QuoteZone"];
+            cancel: components["schemas"]["OrderCancelRecord"] | null;
+            cancel_option: components["schemas"]["OrderCancelOption"];
+            /** @description The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            cod_total_millimes: components["schemas"]["Money"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The délégation of the pickup address, copied from the quote. */
+            departure: components["schemas"]["QuoteZone"];
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The sender declared the parcels fragile. */
+            fragile: boolean;
+            freight_payer: components["schemas"]["FreightPayer"];
+            id: components["schemas"]["ResourceId"];
+            lines: components["schemas"]["PriceLine"][];
+            /** @description True whenever a counted parcel is lost. */
+            loss_reported: boolean;
+            parcels: components["schemas"]["OrderParcel"][];
+            payment_mode: components["schemas"]["PaymentMode"];
+            /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
+            pickup_slot: components["schemas"]["TimeWindow"];
+            recipient: components["schemas"]["OrderParty"];
+            sender: components["schemas"]["OrderParty"];
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            total_millimes: components["schemas"]["Money"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
         OrderList: {
             items: components["schemas"]["Order"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -1309,6 +1328,8 @@ export interface components {
         OrderParcel: {
             attempts: number;
             barcode: string;
+            /** @description The cash on delivery of this parcel (PRO-04), set at order time and never changed. 0 when the parcel has none. */
+            cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
             /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator). */
@@ -1604,6 +1625,10 @@ export interface components {
             /** @description The active délégations, for the picker. Never a polygon. */
             zones: {
                 governorate: string;
+                /** @description The governorate name in Arabic (the names of packages/i18n, order.address.governorates). */
+                governorate_ar: string;
+                /** @description The governorate name in English (the names of packages/i18n, order.address.governorates). */
+                governorate_en: string;
                 id: components["schemas"]["ResourceId"];
                 /** @description The name in French, the one a zone check and a quote return. */
                 name: string;
@@ -1784,7 +1809,7 @@ export interface components {
                 "application/json": components["schemas"]["RuleRefusedBody"];
             };
         };
-        /** @description 409 STATE_CONFLICT. The state change is not allowed. */
+        /** @description 409 STATE_CONFLICT. The state change is not allowed. With `fields: [{ name: request, reason: busy }]` the database was busy (a lock not given in time, or a deadlock after one retry, #139): nothing was written, ask again. */
         StateConflict: {
             headers: {
                 [name: string]: unknown;
@@ -2124,6 +2149,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
@@ -2678,13 +2704,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The order. */
+            /** @description The order, with its own history. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"];
+                    "application/json": components["schemas"]["OrderDetail"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

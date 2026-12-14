@@ -92,9 +92,11 @@ create role fastgo_staff_auth nologin;
 grant fastgo_staff_auth to fastgo_migrator with inherit false, set true;
 create role fastgo_account_eraser nologin;
 grant fastgo_account_eraser to fastgo_migrator with inherit false, set true;
+create role fastgo_driver_writer nologin;
+grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;
 ```
 
-The grants are SET-only: `fastgo_migrator` can `SET ROLE` to each role but does not inherit its rights. Migration 0013 (GH-25) hands the `staff_totp_*` definers to `fastgo_staff_auth` and stops if its grant is missing. Migration 0016 (GH-23) does the same with `close_account` and `fastgo_account_eraser` (the role that erases a person's identity when an account is closed, R105). On an existing database, run **the four statements above** once by hand, as the superuser, before the deploy that carries 0013 (the two `fastgo_staff_auth` statements) and before the deploy that carries 0016 (the two `fastgo_account_eraser` statements; all four if neither migration has run yet). Staging does not run db-setup (the `setup` profile is off, see `infra/compose/README.md`), so it needs them by hand too. Then run the migrations as `fastgo_migrator`, direct to PostgreSQL, never through PgBouncer.
+The grants are SET-only: `fastgo_migrator` can `SET ROLE` to each role but does not inherit its rights. Migration 0013 (GH-25) hands the `staff_totp_*` definers to `fastgo_staff_auth` and stops if its grant is missing. Migration 0016 (GH-23) does the same with `close_account` and `fastgo_account_eraser` (the role that erases a person's identity when an account is closed, R105). On an existing database, run **the statements above** once by hand, as the superuser, before the deploy that carries 0013 (the two `fastgo_staff_auth` statements) and before the deploy that carries 0016 (the two `fastgo_account_eraser` statements; all four if neither migration has run yet). Migration 0022 (GH-205, driver sign-in) hands the driver definers to `fastgo_driver_writer` and stops the same way: run its two statements before the deploy that carries 0022. Staging does not run db-setup (the `setup` profile is off, see `infra/compose/README.md`), so it needs them by hand too. Then run the migrations as `fastgo_migrator`, direct to PostgreSQL, never through PgBouncer.
 
 `pgbouncer_auth` is the login PgBouncer uses to look up the app logins (`auth_query` on `pgbouncer.get_auth`, created by the script). It sees the hash of `fastgo_app`, `fastgo_readonly` and `fastgo_worker` only. No password or hash is written in a PgBouncer file.
 
@@ -166,3 +168,15 @@ sudo bash offboard.sh <github-login>             # do it, then list what remains
 Run it as root on every server. It ends the person's sessions, deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
 
 **A removed uid can be given to the next new account.** So any file the script lists as owned by the old uid must be deleted or re-owned before you add someone, or the new person inherits it.
+
+### Staging only: driver enrolment by command (GH-205)
+
+Until the back-office enrolment (G-30), staging enrols a test driver's phone with `pnpm --filter @fastgo/api driver:enrol` (after
+`pnpm build`; usage in `apps/api/src/driver/enrol-cli.ts`). Its two database functions refuse unless the database has this setting,
+which **only staging** gets, once, by hand (as a superuser or the database owner):
+
+```sql
+alter database fastgo set fastgo.staging_enrol = on;
+```
+
+Never run this on production. Without it every call answers "for staging only".

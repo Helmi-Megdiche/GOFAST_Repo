@@ -1913,6 +1913,134 @@
       "user": "Compte"
     }
   },
+  "driverApp": {
+    "skip": "Aller au contenu",
+    "logoAlt": "GOFAST",
+    "tabs": {
+      "label": "Navigation principale",
+      "missions": "Missions",
+      "cash": "Caisse",
+      "profile": "Profil"
+    },
+    "notYet": {
+      "title": "Pas encore disponible",
+      "body": "Cet écran sera ajouté dans une prochaine version."
+    },
+    "language": {
+      "title": "Langue",
+      "back": "Retour",
+      "intro": "Les écrans de mission et les messages de GOFAST utiliseront cette langue.",
+      "rtlHint": "En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas.",
+      "save": "Enregistrer",
+      "options": {
+        "fr": "Français",
+        "en": "English",
+        "ar": "العربية"
+      }
+    },
+    "notFound": {
+      "title": "Page introuvable",
+      "body": "Cette page n'existe pas ou a été déplacée.",
+      "home": "Retour à l'accueil"
+    },
+    "loading": "Chargement…",
+    "genericError": "Une erreur est survenue. Réessayez.",
+    "signIn": {
+      "greeting": "Bonjour {name}, saisissez votre code",
+      "pinLabel": "Code PIN à {length} chiffres",
+      "progress": "Chiffres saisis : {count} sur {length}",
+      "keypad": "Clavier numérique",
+      "erase": "Effacer",
+      "submit": "Valider",
+      "wrong": "Code incorrect.",
+      "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
+      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable."
+    },
+    "unknownDevice": {
+      "title": "Cet appareil n'est pas reconnu.",
+      "body": "Appelez votre responsable : <phone></phone>."
+    },
+    "home": {
+      "greeting": "Bonjour {name}",
+      "offTitle": "Vous êtes hors service",
+      "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
+      "goOn": "Passer en service",
+      "goOff": "Passer hors service"
+    },
+    "profile": {
+      "signOut": "Se déconnecter"
+    },
+    "dev": {
+      "title": "Outil de développement",
+      "body": "Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test.",
+      "enrol": "Marquer cet appareil comme connu",
+      "done": "Cet appareil est maintenant reconnu.",
+      "toSignIn": "Aller à la connexion",
+      "sendOffer": "Envoyer une nouvelle offre",
+      "offerSent": "Offre envoyée. Elle expire à la fin du délai d'acceptation.",
+      "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
+      "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté.",
+      "sendOfferNoDelay": "Envoyer une offre sans délai",
+      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours."
+    },
+    "missions": {
+      "header": "En service",
+      "current": "En cours",
+      "stepPickup": "Prochaine étape : collecte",
+      "stepDelivery": "Prochaine étape : livraison",
+      "address": "{street}, {delegation}",
+      "cash": "À encaisser <amount></amount>",
+      "before": "Avant <time></time>",
+      "nextTitle": "Ensuite (<ltr>{count}</ltr>)",
+      "itemPickup": "Collecte, {street}",
+      "itemDelivery": "Livraison, {street}",
+      "itemCash": "{name}, à encaisser <amount></amount>",
+      "itemNoCash": "{name}, sans encaissement",
+      "route": "Itinéraire",
+      "routeGoogle": "Google Maps",
+      "routeWaze": "Waze",
+      "routeGoogleLabel": "Itinéraire Google Maps : {street}",
+      "routeWazeLabel": "Itinéraire Waze : {street}",
+      "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
+      "emptyTitle": "Aucune mission pour le moment",
+      "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
+      "noCash": "Sans encaissement"
+    },
+    "alert": {
+      "title": "Nouvelle mission",
+      "timeLeft": "Temps restant : {time}",
+      "pickup": "Collecte",
+      "delivery": "Livraison",
+      "parcels": "Colis",
+      "parcelsValue": "{type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, {weight} kg",
+      "cash": "À encaisser",
+      "proof": "Preuve",
+      "accept": "Accepter",
+      "refuse": "Refuser",
+      "soundOff": "Le son est désactivé sur cet appareil.",
+      "refuseTitle": "Refuser la mission",
+      "reasonLabel": "Motif du refus",
+      "reasonCount": "<ltr>{count} / {max}</ltr>",
+      "reasonError": "Indiquez un motif de <ltr>{min}</ltr> à <ltr>{max}</ltr> caractères.",
+      "send": "Envoyer",
+      "back": "Retour",
+      "ok": "OK",
+      "expiredTitle": "Mission expirée",
+      "expiredBody": "Le délai d'acceptation est écoulé.",
+      "goneTitle": "Mission indisponible",
+      "goneBody": "Cette mission n'est plus disponible.",
+      "offDutyTitle": "Vous êtes hors service",
+      "offDutyBody": "La mission n'a pas été acceptée."
+    },
+    "sound": {
+      "enable": "Activer le son"
+    },
+    "proof": {
+      "codeOrPhotoWithPosition": "Code ou photo avec position",
+      "codeOrSignatureAndPhoto": "Code, ou signature et photo",
+      "codeOrAgentPhoneWithSignatureAndPhoto": "Code obligatoire ; à défaut, validation par téléphone avec signature et photo"
+    }
+  },
   "pwa": {
     "name": "GOFAST",
     "shortName": "GOFAST"

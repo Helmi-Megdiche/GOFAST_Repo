@@ -25,7 +25,7 @@ const keys = new Keys("k".repeat(40));
 // literal (a quote that expires on 2026-11-25, a slot on 2026-11-21) is expired, or in the past, in the shifted run, and the run fails.
 const NOW = new Date();
 const actor: Actor = { accountId: "acc", userId: "acc", role: "individual" };
-const settings = { maxParcels: 10 } as Settings;
+const settings = { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 } as Settings;
 const mac = (text: string, pin: { x: number; y: number } | null) =>
   keys.mac("quote-address", addressPriceKey({ text, pin }));
 const FROM = { text: "12 rue A", landmark: "", pin: { x: 10.05, y: 36.05 } };
@@ -79,10 +79,16 @@ const body = (over: Partial<OrderCreate> = {}): OrderCreate =>
 
 function build(
   opts: {
-    account?: { status: string; phone: string | null; phoneVerified: boolean } | null;
+    account?: {
+      status: string;
+      phone: string | null;
+      phoneVerified: boolean;
+      role?: string;
+    } | null;
     q?: ReadQuote | null;
     priced?: { totalMillimes: number; priceListValidFrom: Date };
     proofOk?: boolean;
+    settings?: Settings;
   } = {},
 ) {
   const inserted: unknown[] = [];
@@ -91,10 +97,10 @@ function build(
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     readAccount: vi.fn(async () =>
       opts.account === undefined
-        ? { status: "active", phone: "+21620000001", phoneVerified: false }
-        : opts.account,
+        ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
+        : opts.account && { role: "individual", ...opts.account },
     ),
-    settings: vi.fn(async () => settings),
+    settings: vi.fn(async () => opts.settings ?? settings),
     insert: vi.fn(async (plan) => {
       inserted.push(plan);
       return { id: "o1" } as OrderOut;
@@ -585,6 +591,8 @@ async function decideCancel(
   f: LockedOrder,
   accepted: "none" | "applies" | "backOfficeDecides",
   who: Actor = actor,
+  // RV-05 (GH-152): `applies` carries the amount shown; by default the amount the facts charge. null sends none.
+  amount: number | null = accepted === "applies" ? f.settings.cancelFeeMillimes : null,
 ) {
   const t = build();
   let decision: CancelDecision | undefined;
@@ -595,7 +603,10 @@ async function decideCancel(
     },
   );
   const res = await t.service
-    .cancel(who, "o1", { accepted_fee: accepted })
+    .cancel(who, "o1", {
+      accepted_fee: accepted,
+      ...(amount === null ? {} : { accepted_fee_millimes: amount }),
+    })
     .then((r) => ({ ok: r }))
     .catch((e) => ({ err: e as ApiError }));
   return { res, decision };
@@ -690,6 +701,100 @@ describe("GH-22 R212 RV-05: cancelOrder decides from the domain rule, under the 
   });
 });
 
+describe("GH-152 RV-05: a cancel with a fee carries the amount the client saw", () => {
+  const arrivedFacts = (cancelFeeMillimes = 5000) =>
+    facts({
+      status: "assigned",
+      pickupArrivedAt: "2026-11-20T09:00:00.000Z",
+      settings: { cancelFeeMillimes, autoConfirmMaxMillimes: 100_000 },
+    });
+  const amountRefused = [{ name: "accepted_fee_millimes", reason: "feeRequired" }];
+  const errOf = (res: unknown) => (res as { err: ApiError }).err;
+
+  it("the amount shown equals the amount that applies under the lock: canceled, charged the server's amount", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(5000), "applies", actor, 5000);
+    expect(res).toHaveProperty("ok");
+    expect(decision).toMatchObject({ kind: "cancel", fee: "applies", feeMillimes: 5000 });
+  });
+
+  it("the setting changed between the read and the cancel: 422 on accepted_fee_millimes, nothing decided", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(7000), "applies", actor, 5000);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+    expect(decision).toBeUndefined();
+  });
+
+  it("applies without an amount: 422 feeRequired on accepted_fee_millimes", async () => {
+    const { res } = await decideCancel(arrivedFacts(), "applies", actor, null);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+  });
+
+  it("none with an amount: 422 feeRequired on accepted_fee_millimes, for a customer and for staff", async () => {
+    for (const who of [actor, staffActor]) {
+      const { res } = await decideCancel(facts(), "none", who, 0);
+      expect(errOf(res).code).toBe("RULE_REFUSED");
+      expect(errOf(res).fields).toEqual(amountRefused);
+    }
+    const { res } = await decideCancel(arrivedFacts(), "none", staffActor, 5000);
+    expect(errOf(res).fields).toEqual(amountRefused);
+  });
+
+  it("Q10 staff recording the fee send its amount too; without it or with another one: 422", async () => {
+    expect(
+      (await decideCancel(arrivedFacts(), "applies", staffActor, 5000)).decision,
+    ).toMatchObject({
+      fee: "applies",
+      feeMillimes: 5000,
+    });
+    for (const amount of [null, 4999]) {
+      const { res } = await decideCancel(arrivedFacts(), "applies", staffActor, amount);
+      expect(errOf(res).fields).toEqual(amountRefused);
+    }
+  });
+
+  // Supervisor (#152): the setting is admin-editable and `cancel_fee_millimes >= 0`, so a fee of 0 can happen.
+  // Mutations that these catch: a truthiness test on the amount (`if (feeMillimes && …)`), `?? null` → `|| null`.
+  it("fee setting 0: applies with the amount 0 cancels, charged 0 (not null)", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(0), "applies", actor, 0);
+    expect(res).toHaveProperty("ok");
+    expect(decision).toEqual({
+      kind: "cancel",
+      expectedStatus: "assigned",
+      fee: "applies",
+      feeMillimes: 0,
+    });
+  });
+
+  it("fee setting 0: applies with no amount is 422 feeRequired, nothing decided", async () => {
+    const { res, decision } = await decideCancel(arrivedFacts(0), "applies", actor, null);
+    expect(errOf(res).code).toBe("RULE_REFUSED");
+    expect(errOf(res).fields).toEqual(amountRefused);
+    expect(decision).toBeUndefined();
+  });
+
+  it("a wrong fee is still refused on accepted_fee first, whatever the amount", async () => {
+    const { res } = await decideCancel(facts({ status: "received" }), "applies", actor, 5000);
+    expect(errOf(res).fields).toEqual([{ name: "accepted_fee", reason: "feeRequired" }]);
+  });
+
+  it("R202 replay by state ignores the amount: the stored fee, no new decision", async () => {
+    const { res, decision } = await decideCancel(
+      facts({
+        status: "canceled",
+        cancelFee: "applies",
+        cancelFeeMillimes: 5000,
+        canceledAt: "2026-11-20T09:30:00.000Z",
+      }),
+      "applies",
+      actor,
+      1,
+    );
+    expect(decision).toEqual({ kind: "replay", fee: "applies" });
+    expect(res).toEqual({ ok: { status: "canceled", fee: "applies" } });
+  });
+});
+
 describe("GH-22 R209: confirmOrder", () => {
   async function decideConfirm(f: LockedOrder) {
     const t = build();
@@ -770,5 +875,152 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
     expect(
       (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(facts()),
     ).toBe(false);
+  });
+});
+
+describe("GH-187 PRO-04: COD on merchant orders, checked before any write and before the phone proof (RV-22)", () => {
+  const merchant: Actor = { accountId: "company-1", userId: "user-1", role: "merchant" };
+  const merchantRow = {
+    status: "active",
+    phone: "+21620000001",
+    phoneVerified: false,
+    role: "merchant",
+  };
+  const two = (q: Partial<ReadQuote> = {}) =>
+    quote({ parcels: [{ weight_g: 1000 }, { weight_g: 2000 }], ...q });
+  const codBody = (cod: number[] | undefined, over: Partial<OrderCreate> = {}): OrderCreate => {
+    const b = body(over);
+    return {
+      ...b,
+      phone_check_id: "11111111-1111-4111-8111-111111111111",
+      parcel: {
+        ...b.parcel,
+        parcels: [{ weight_g: 1000 }, { weight_g: 2000 }],
+        ...(cod === undefined ? {} : { cod_millimes: cod }),
+      },
+    };
+  };
+  const refusedUnspent = async (
+    t: ReturnType<typeof build>,
+    who: Actor,
+    b: OrderCreate,
+  ): Promise<{ code: string; fields: unknown }> => {
+    const r = await reasonOf(t.service.create(who, b, { scope: null }));
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+    return r;
+  };
+
+  it("a merchant order with COD on 1 of 2 parcels: the amounts and a proof level per parcel go to the insert (COD: the strongest)", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    await t.service.create(merchant, codBody([0, 400_000]), { scope: null });
+    expect(t.inserted).toHaveLength(1);
+    expect(t.inserted[0]).toMatchObject({
+      codMillimes: [0, 400_000],
+      proofLevels: ["codeOrPhotoWithPosition", "codeOrAgentPhoneWithSignatureAndPhoto"],
+    });
+  });
+
+  it("omitted COD: every parcel 0, the usual proof level", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    await t.service.create(merchant, codBody(undefined), { scope: null });
+    expect(t.inserted[0]).toMatchObject({
+      codMillimes: [0, 0],
+      proofLevels: ["codeOrPhotoWithPosition", "codeOrPhotoWithPosition"],
+    });
+  });
+
+  it("an individual with an amount above 0 is 422 codMerchantOnly, nothing written, the proof not spent; zeros pass", async () => {
+    const t = build({ q: two() });
+    expect(await refusedUnspent(t, actor, codBody([0, 1]))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "codMerchantOnly" }],
+    });
+    const zeros = build({ q: two() });
+    await zeros.service.create(actor, codBody([0, 0]), { scope: null });
+    expect(zeros.inserted).toHaveLength(1);
+  });
+
+  it("RV-19: a merchant session whose stored account is not a merchant is refused codMerchantOnly", async () => {
+    const t = build({ q: two(), account: { ...merchantRow, role: "individual" } });
+    expect((await refusedUnspent(t, merchant, codBody([0, 1]))).fields).toEqual([
+      { name: "parcel.cod_millimes", reason: "codMerchantOnly" },
+    ]);
+  });
+
+  it("a length other than the number of parcels is 400 on parcel.cod_millimes, before the quote is read", async () => {
+    for (const cod of [[400_000], [0, 0, 1]]) {
+      const t = build({ q: two(), account: merchantRow });
+      expect(await refusedUnspent(t, merchant, codBody(cod)), String(cod)).toEqual({
+        code: "VALIDATION_FAILED",
+        fields: [{ name: "parcel.cod_millimes", reason: "length" }],
+      });
+      expect(t.port.readQuote).not.toHaveBeenCalled();
+    }
+  });
+
+  it("Helmi 11 Dec: the ceiling counts the cash price of a cash order: COD 1 000 DT with a cash price is refused, the exact ceiling passes", async () => {
+    for (const payment_mode of ["cashPickup", "cashDelivery"] as const) {
+      const over = { payment_mode, freight_payer_accepted: true } as Partial<OrderCreate>;
+      const t = build({ q: two(), account: merchantRow });
+      expect(
+        await refusedUnspent(t, merchant, codBody([1_000_000, 0], over)),
+        payment_mode,
+      ).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }],
+      });
+      // COD + the price (6 000) exactly at 1 000 DT passes; one millime more is refused
+      const exact = build({ q: two(), account: merchantRow });
+      await exact.service.create(merchant, codBody([0, 1_000_000 - 6000], over), { scope: null });
+      expect(exact.inserted, payment_mode).toHaveLength(1);
+      const above = build({ q: two(), account: merchantRow });
+      expect(
+        (await refusedUnspent(above, merchant, codBody([1, 1_000_000 - 6000], over))).fields,
+      ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
+    }
+  });
+
+  it("B1: the ceiling is the admin setting read with the other settings, not the constant: 500 DT and 1 500 DT", async () => {
+    const at = (ceiling: number) => ({
+      q: two(),
+      account: merchantRow,
+      settings: { ...settings, cashCeilingB2bMillimes: ceiling },
+    });
+    // 500 DT: COD 494 DT + the cash price (6 DT) passes, one millime more is refused (the default would pass both)
+    const low = build(at(500_000));
+    await low.service.create(merchant, codBody([0, 494_000]), { scope: null });
+    expect(low.inserted).toHaveLength(1);
+    expect(low.port.settings).toHaveBeenCalledTimes(1);
+    expect(
+      (await refusedUnspent(build(at(500_000)), merchant, codBody([1, 494_000]))).fields,
+    ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
+    // 1 500 DT: COD 1 200 DT, refused at the default, passes
+    const high = build(at(1_500_000));
+    await high.service.create(merchant, codBody([1_200_000, 0]), { scope: null });
+    expect(high.inserted).toHaveLength(1);
+  });
+
+  it("a non-cash (account) order is not refused by the ceiling at COD 1 000 DT: today it stops at contractRequired, as every account order (PR 3b)", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    expect(
+      (await refusedUnspent(t, merchant, codBody([1_000_000, 0], { payment_mode: "account" })))
+        .fields,
+    ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("R202: the COD amounts are in the body print, so a replay of the key with other amounts is KEY_REUSED", async () => {
+    expect(bodyHashOf(keys, codBody([0, 400_000]))).not.toBe(
+      bodyHashOf(keys, codBody([0, 400_001])),
+    );
+    const t = build({ q: two(), account: merchantRow });
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o0" } as OrderOut,
+      bodyHash: bodyHashOf(keys, codBody([0, 400_000])),
+    });
+    expect(
+      (await reasonOf(t.service.create(merchant, codBody([0, 300_000]), { scope: "s" }))).code,
+    ).toBe("KEY_REUSED");
+    expect(t.inserted).toEqual([]);
   });
 });

@@ -47,6 +47,19 @@ const DISPATCH = new Set([
   "rescheduleOrder",
 ]);
 
+/**
+ * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
+ * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
+ * role and the owner itself and answers "not found" for another driver's phone.
+ */
+const DRIVER = new Set([
+  "getDriverSession",
+  "getDriverDevice",
+  "createDriverSession",
+  "listDevices",
+  "deleteDevice",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -56,7 +69,8 @@ export class AuthOwners extends OwnerCheck {
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
-      DISPATCH.has(id)
+      DISPATCH.has(id) ||
+      DRIVER.has(id)
     );
   }
 }

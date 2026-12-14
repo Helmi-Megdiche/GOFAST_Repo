@@ -125,3 +125,12 @@ export const DELIVERY_ATTEMPTS_MAX = 2;
  * The clock that starts the return is the worker's, not the staff routes'.
  */
 export const RETURN_ANSWER_HOURS = 24;
+
+/**
+ * GH-187: the B2B cash ceiling (R304), in millimes. Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md
+ * line 10): B2B 1 000 DT, COD included. The value in force is the admin setting `core.pricing_settings.cash_ceiling_b2b_millimes`
+ * (migration 0023, team decision #189); this constant is only its documented default, and a test checks that the two agree.
+ * Refusing an order whose cash is above it is our addition (no driver could take it), not the cahier's. The B2C ceiling
+ * (500 DT) has no constant: no rule reads it yet.
+ */
+export const CASH_CEILING_B2B_MILLIMES = 1_000_000;

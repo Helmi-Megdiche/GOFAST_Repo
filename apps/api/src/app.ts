@@ -6,6 +6,7 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AppModule, type AppOptions } from "./app.module.ts";
 import { errorMessage } from "./http/messages.ts";
+import { requestLogHook } from "./http/request-log.ts";
 
 /** The HTTP app of the `api` process. Tests build it with their own module options. */
 export async function createApp(
@@ -45,6 +46,8 @@ export async function createApp(
   );
   await app.register(fastifyHelmet);
   await app.register(fastifyCookie);
+  // S7 (#161): one log line per request, for every answer (a 404 or a refusal of the framework too).
+  app.getHttpAdapter().getInstance().addHook("onResponse", requestLogHook);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;
