@@ -438,6 +438,90 @@ describe("GH-27 RV-21: the app login writes none of it and reads none of the new
     ).toEqual([{ ref: o_ref }]);
   });
 
+  // Review S4: contact tickets follow the route table (technique-api.md, /v1/tickets): the four roles of core.staff_handles_tickets()
+  // read them and their messages; every other staff role reads none. The claim arm is 0021's and is checked in the same test.
+  const HANDLERS = ["customer_service", "agent", "operations", "admin"];
+  const OTHER_STAFF = ["accountant", "logistics", "management"];
+  it("S4: Service client, Agent, Opérations and Admin read a contact ticket and its message; Comptable, Logistique and Direction read neither", async () => {
+    const owner = await customer();
+    const code = await orderOf(owner);
+    const { o_ref } = await call({ code, body: "Texte du formulaire public" });
+    // a claim on the same order, for the arm that must not change (DR21: Dir, Log and Cpt keep their view on claims)
+    const orderId = (await q("select id from core.orders where tracking_number = $1", [code]))
+      .rows[0].id;
+    const claim = (
+      await q(
+        `insert into core.tickets (order_id, opened_by, category) values ($1, $2, 'damage') returning id`,
+        [orderId, owner],
+      )
+    ).rows[0].id;
+    await q(
+      `insert into core.ticket_messages (ticket_id, author_id, author_kind, body) values ($1, $2, 'client', 'Colis abîmé')`,
+      [claim, owner],
+    );
+    const readContact = (role: string) =>
+      as(
+        { user: randomUUID(), role },
+        `select 'ticket' as what, t.ref as ref from core.tickets t where t.ref = $1
+         union all
+         select 'message', m.body from core.ticket_messages m where m.body = 'Texte du formulaire public'`,
+        [o_ref],
+      );
+    for (const role of HANDLERS)
+      expect(await readContact(role), role).toEqual([
+        { what: "ticket", ref: o_ref },
+        { what: "message", ref: "Texte du formulaire public" },
+      ]);
+    for (const role of OTHER_STAFF) expect(await readContact(role), role).toEqual([]);
+    // the same count, without a join or a filter on the ref: no contact row at all
+    for (const role of OTHER_STAFF) {
+      const r = await as(
+        { user: randomUUID(), role },
+        `select (select count(*) from core.tickets where category = 'contact')::int as tickets,
+                (select count(*) from core.ticket_messages where author_kind = 'contact')::int as messages`,
+      );
+      expect(r, role).toEqual([{ tickets: 0, messages: 0 }]);
+    }
+    // the claim arm is unchanged: every staff role of staff_reads_customers still reads the claim and its message
+    for (const role of [...HANDLERS, ...OTHER_STAFF, "logistics"])
+      expect(
+        await as(
+          { user: randomUUID(), role },
+          `select t.id, m.body from core.tickets t join core.ticket_messages m on m.ticket_id = t.id where t.id = $1`,
+          [claim],
+        ),
+        role,
+      ).toEqual([{ id: claim, body: "Colis abîmé" }]);
+    // the owner reads the claim and its message, never the contact ticket (unchanged by 0024)
+    expect(
+      await as({ user: owner }, "select body from core.ticket_messages where ticket_id = $1", [
+        claim,
+      ]),
+    ).toEqual([{ body: "Colis abîmé" }]);
+  });
+
+  it("S4: a later staff answer on a contact ticket is read by the same four roles only", async () => {
+    const { o_ref } = await call({ body: "Question publique" });
+    const id = (await q("select id from core.tickets where ref = $1", [o_ref])).rows[0].id;
+    const staffId = await customer(); // any account id: the message needs an author
+    await q(
+      `insert into core.ticket_messages (ticket_id, author_id, author_kind, body) values ($1, $2, 'staff', 'Réponse de GOFAST')`,
+      [id, staffId],
+    );
+    const read = (role: string) =>
+      as(
+        { user: randomUUID(), role },
+        "select body from core.ticket_messages where ticket_id = $1 order by created_at",
+        [id],
+      );
+    for (const role of HANDLERS)
+      expect(
+        (await read(role)).map((r) => r.body),
+        role,
+      ).toHaveLength(2);
+    for (const role of OTHER_STAFF) expect(await read(role), role).toEqual([]);
+  });
+
   it("only the app may call the definer, and it belongs to fastgo_claim_writer; the order lookup is the writer's only", async () => {
     const r = await rows(
       `select p.proname, pg_get_userbyid(p.proowner) as owner, p.proconfig::text as cfg,

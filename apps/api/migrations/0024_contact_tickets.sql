@@ -82,14 +82,28 @@ alter table core.ticket_contacts enable row level security;
 alter table core.ticket_contacts force row level security;
 revoke all on core.ticket_contacts from public;
 
--- ---- the client never meets a contact ticket (app login) -----------------------------------------------------------------------
--- 0021's policy, with category `contact` left out of the client arms (`category` is NOT NULL: never NULL). Staff still read them (#44).
+-- ---- who reads a contact ticket (app login) ------------------------------------------------------------------------------------
+-- Review S4: a contact request is free text from the public (names, phones, addresses, complaints), and it is no claim: it follows the
+-- route table (technique-api.md, /v1/tickets: Service client, Agent, Opérations, Admin = core.staff_handles_tickets()), not
+-- staff_reads_customers() (which adds Logistique, Comptable, Direction). The client never meets one (it has no account). The arm
+-- for every other category is 0021's, unchanged (DR21 gives Dir, Log and Cpt a view on claims; #54 checks it). `category` is NOT NULL, so
+-- neither arm can be NULL (RV-23).
 drop policy tickets_select on core.tickets;
 create policy tickets_select on core.tickets for select to fastgo_app
-  using (core.staff_reads_customers()
+  using ((category = 'contact' and core.staff_handles_tickets())
          or (category <> 'contact'
-             and ((order_id is not null and exists (select 1 from core.orders o where o.id = order_id))
+             and (core.staff_reads_customers()
+                  or (order_id is not null and exists (select 1 from core.orders o where o.id = order_id))
                   or (order_id is null and opened_by = core.app_user_id()))));
+
+-- The messages follow their ticket: a message is read only if the caller reads its ticket (the subquery runs under the ticket policy
+-- above, so a contact ticket's messages are read by the same four roles and by no one else, whatever the message's author_kind, also a
+-- staff answer written later by #44). For every other ticket the caller sees, this is 0004's rule: staff read all (internal notes too),
+-- anyone else reads what is not internal (T30). The ticket exists for every message (foreign key), so for staff on a claim the result is unchanged.
+drop policy ticket_messages_select on core.ticket_messages;
+create policy ticket_messages_select on core.ticket_messages for select to fastgo_app
+  using ((core.staff_reads_customers() or not is_internal)
+         and exists (select 1 from core.tickets t where t.id = ticket_id));
 
 -- ---- fastgo_claim_writer: the claim policies leave `contact` out, the contact policies allow only an anonymous contact ------------
 drop policy claim_writer_select on core.tickets;
