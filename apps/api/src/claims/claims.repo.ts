@@ -36,13 +36,14 @@ const ownOrder = (actor: Actor) =>
     ? sql`o.owner_company_id = ${actor.accountId}::uuid`
     : sql`o.owner_account_id = ${actor.userId}::uuid`;
 
-const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.created_at, t.updated_at`;
+const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.first_closed_at, t.created_at, t.updated_at`;
 const claimOut = (r: Raw): ClaimRow => ({
   ref: r.ref as string,
   orderCode: r.tracking_number as string,
   category: r.category as string,
   status: r.status as ClaimRow["status"],
   closedAt: r.closed_at ? new Date(r.closed_at as string) : null,
+  firstClosedAt: r.first_closed_at ? new Date(r.first_closed_at as string) : null,
   createdAt: new Date(r.created_at as string),
   updatedAt: new Date(r.updated_at as string),
 });
@@ -165,18 +166,19 @@ export class ClaimsRepo implements ClaimsPort {
     return definer(
       () =>
         this.run(actor, async (tx) => {
-          const outcome = (
-            (
-              await tx.execute(
-                sql`select core.reopen_claim(${ref}, ${at.toISOString()}::timestamptz) as outcome`,
-              )
-            ).rows[0] as Raw
-          ).outcome as "reopened" | "notClosed" | "archived";
-          // Minor of the review: the reopen is audited with its author, in the same transaction. No message text, no name.
+          const r = (
+            await tx.execute(
+              sql`select o_outcome, o_previous_closed_at from core.reopen_claim(${ref}, ${at.toISOString()}::timestamptz)`,
+            )
+          ).rows[0] as Raw;
+          const outcome = r.o_outcome as "reopened" | "notClosed" | "archived";
+          // Minor of the review: the reopen is audited with its author, in the same transaction. S3: the closing time it clears is kept in
+          // the details (a date only: no message text, no name). The first closing stays in the claim (first_closed_at).
           if (outcome === "reopened")
             await tx.execute(
               sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
-                  values (${actor.userId}::uuid, ${actor.role}, 'claim.reopened', 'ticket', ${ref}, '{}'::jsonb)`,
+                  values (${actor.userId}::uuid, ${actor.role}, 'claim.reopened', 'ticket', ${ref},
+                          jsonb_build_object('previous_closed_at', ${new Date(r.o_previous_closed_at as string).toISOString()}::text))`,
             );
           return outcome;
         }),

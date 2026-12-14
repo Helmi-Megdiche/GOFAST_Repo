@@ -12,6 +12,8 @@
 -- B3 (PROVISIONAL, G-26): an open or to_complete claim the person opened blocks the close (`openClaim`); messages are kept after a close.
 -- R801 (48 h after delivery or discovery, reponses-gofast.md:52) is NOT checked here: the discovery date is the client's word.
 -- S3: a claim may be opened on any own order in any state (canceled included), several per order.
+-- Review round 1, S2: `author_kind` has NO default; a writer that forgets it fails with 23502 in its first test.
+-- Review round 1, S3 (Helmi, 14 Dec 2026): the R804 reopen window runs from the FIRST close (`first_closed_at`), never from the latest one.
 
 do $$
 begin
@@ -35,8 +37,8 @@ create function core.ticket_ref(n bigint) returns text
 $$;
 revoke execute on function core.ticket_ref(bigint) from public;
 
-alter table core.tickets add column ref text, add column updated_at timestamptz;
-update core.tickets set ref = core.ticket_ref(nextval('core.ticket_ref_seq')), updated_at = created_at;
+alter table core.tickets add column ref text, add column updated_at timestamptz, add column first_closed_at timestamptz;
+update core.tickets set ref = core.ticket_ref(nextval('core.ticket_ref_seq')), updated_at = created_at, first_closed_at = closed_at;
 alter table core.tickets
   alter column ref set default core.ticket_ref(nextval('core.ticket_ref_seq')),
   alter column ref set not null,
@@ -52,16 +54,44 @@ alter table core.tickets
   -- S1 (RV-23): resolved if and only if closed_at is set. Both sides are never NULL (status is NOT NULL, IS NOT NULL is never NULL).
   add constraint tickets_closed_pair check ((status = 'resolved') = (closed_at is not null)),
   add constraint tickets_closed_after check (closed_at is null or closed_at >= created_at),
+  -- S3 (RV-23), the window of R804 starts at the first close and is set once (the trigger below). Each CHECK says what NULL means:
+  -- a closed claim has a first closing time (closed_at is not null => first_closed_at is not null); a reopened one keeps it (NULL closed_at
+  -- passes); the first closing is never after the latest one nor before the creation.
+  add constraint tickets_first_closed_set check (closed_at is null or first_closed_at is not null),
+  add constraint tickets_first_closed_order check (first_closed_at is null or closed_at is null or first_closed_at <= closed_at),
+  add constraint tickets_first_closed_after check (first_closed_at is null or first_closed_at >= created_at),
   add constraint tickets_updated_after check (updated_at >= created_at),
   -- S1: archived is derived from closed_at + 30 days (packages/domain claimStateOf). A later PR that stores it drops this CHECK.
   add constraint tickets_archived_unset check (archived_at is null);
 
+-- S3: first_closed_at is filled by the database on the first close and never changes or clears (a reopen clears closed_at only). A close
+-- written by the staff side (#44) needs no extra column. A direct write that tries to move or clear it is refused (check_violation).
+create function core.tickets_first_closed() returns trigger
+  language plpgsql set search_path = pg_catalog as $$
+begin
+  if tg_op = 'INSERT' then
+    new.first_closed_at := new.closed_at;
+  else
+    if old.first_closed_at is not null and new.first_closed_at is distinct from old.first_closed_at then
+      raise exception 'first_closed_at is set once and never changes' using errcode = 'check_violation';
+    end if;
+    if new.first_closed_at is null and new.closed_at is not null then
+      new.first_closed_at := new.closed_at;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function core.tickets_first_closed() from public;
+create trigger tickets_first_closed before insert or update on core.tickets
+  for each row execute function core.tickets_first_closed();
+
 -- ---- core.ticket_messages: the author kind, the cap -------------------------------------------------------------------------
--- S4: an answer says who wrote, `client` or `staff`, never a staff name or id. The client definers write the default; the staff side (#44)
--- writes 'staff' through its own definer and MUST set it (the default is 'client'; the client writers rely on it and their insert policy
--- forces 'client'). No app grant on the column.
+-- S4: an answer says who wrote, `client` or `staff`, never a staff name or id. S2 (review round 1): NO default. The client definers write
+-- 'client' explicitly (the writer's insert policy forces it); the staff side (#44) writes 'staff' through its own definer. A writer that
+-- forgets the column fails with 23502. The default below only fills rows that exist (none in practice), then it is dropped. No app grant.
 alter table core.ticket_messages add column author_kind text not null default 'client'
   constraint ticket_messages_author_kind check (author_kind in ('client', 'staff'));
+alter table core.ticket_messages alter column author_kind drop default;
 -- B4 (RV-22): the last line behind the service's check. CLAIM_MESSAGE_MAX_CHARS of packages/domain (2 000, unsourced technical cap);
 -- char_length counts code points, as the domain rule and the contract's maxLength do. The test compares the two values.
 alter table core.ticket_messages add constraint ticket_messages_body_max check (char_length(body) <= 2000);
@@ -98,7 +128,7 @@ grant select (id, tracking_number, owner_account_id, owner_company_id) on core.o
 create policy claim_writer_select on core.orders for select to fastgo_claim_writer
   using (owner_account_id = core.app_user_id() or owner_company_id = core.app_company_id());
 
-grant select (id, ref, order_id, opened_by, status, closed_at, created_at, updated_at) on core.tickets to fastgo_claim_writer;
+grant select (id, ref, order_id, opened_by, status, closed_at, first_closed_at, created_at, updated_at) on core.tickets to fastgo_claim_writer;
 grant insert (order_id, opened_by, category, created_at, updated_at) on core.tickets to fastgo_claim_writer;
 grant update (status, closed_at, updated_at) on core.tickets to fastgo_claim_writer;
 grant usage on sequence core.ticket_ref_seq to fastgo_claim_writer;
@@ -114,7 +144,7 @@ create policy claim_writer_update on core.tickets for update to fastgo_claim_wri
   with check (order_id is not null and exists (select 1 from core.orders o where o.id = order_id));
 
 grant select (id, ticket_id, author_id, created_at) on core.ticket_messages to fastgo_claim_writer;
-grant insert (ticket_id, author_id, body, created_at) on core.ticket_messages to fastgo_claim_writer;
+grant insert (ticket_id, author_id, body, author_kind, created_at) on core.ticket_messages to fastgo_claim_writer;
 create policy claim_writer_select on core.ticket_messages for select to fastgo_claim_writer using (author_id = core.app_user_id());
 create policy claim_writer_insert on core.ticket_messages for insert to fastgo_claim_writer
   with check (author_id = core.app_user_id() and not is_internal and author_kind = 'client'
@@ -143,10 +173,11 @@ end $$;
 
 -- The caller's claim, locked (after the account, B2). An individual's through their own order, a merchant's through the company's order.
 -- Unknown and foreign answer the same (no_data_found, a 404).
-create function core.claim_for_update(p_ref text, p_role text, out o_id uuid, out o_status text, out o_closed_at timestamptz)
+create function core.claim_for_update(p_ref text, p_role text, out o_id uuid, out o_status text, out o_closed_at timestamptz,
+                                      out o_first_closed_at timestamptz)
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 begin
-  select t.id, t.status, t.closed_at into o_id, o_status, o_closed_at
+  select t.id, t.status, t.closed_at, t.first_closed_at into o_id, o_status, o_closed_at, o_first_closed_at
     from core.tickets t join core.orders o on o.id = t.order_id
    where t.ref = p_ref
      and case p_role when 'individual' then o.owner_account_id = core.app_user_id()
@@ -175,7 +206,7 @@ begin
   insert into core.tickets (order_id, opened_by, category, created_at, updated_at)
   values (v_order, v_actor, p_category, p_at, p_at)
   returning id, ref into v_ticket, v_ref;
-  insert into core.ticket_messages (ticket_id, author_id, body, created_at) values (v_ticket, v_actor, p_body, p_at);
+  insert into core.ticket_messages (ticket_id, author_id, body, author_kind, created_at) values (v_ticket, v_actor, p_body, 'client', p_at);
   return v_ref;
 end $$;
 
@@ -188,18 +219,19 @@ declare
   v_role text;
   v_ticket uuid;
   v_status text;
-  v_closed timestamptz;
+  v_first timestamptz;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   v_role := core.claim_actor();
-  select c.o_id, c.o_status, c.o_closed_at into v_ticket, v_status, v_closed from core.claim_for_update(p_ref, v_role) c;
+  select c.o_id, c.o_status, c.o_first_closed_at into v_ticket, v_status, v_first from core.claim_for_update(p_ref, v_role) c;
   if v_status = 'resolved' then
-    -- R804 window: 720 hours exactly (CLAIM_REOPEN_WINDOW_MS of packages/domain; hours, not days, so no time zone moves it).
-    o_outcome := case when p_at >= v_closed + interval '720 hours' then 'archived' else 'resolved' end;
+    -- R804 window: 720 hours exactly (CLAIM_REOPEN_WINDOW_MS of packages/domain; hours, not days, so no time zone moves it), from the
+    -- FIRST close (S3), not from the latest one.
+    o_outcome := case when p_at >= v_first + interval '720 hours' then 'archived' else 'resolved' end;
     return;
   end if;
-  insert into core.ticket_messages (ticket_id, author_id, body, created_at)
-  values (v_ticket, core.app_user_id(), p_body, p_at)
+  insert into core.ticket_messages (ticket_id, author_id, body, author_kind, created_at)
+  values (v_ticket, core.app_user_id(), p_body, 'client', p_at)
   returning id, created_at into o_message, o_created_at;
   update core.tickets set status = 'open', updated_at = greatest(updated_at, p_at) where id = v_ticket;
   o_outcome := 'replied';
@@ -207,21 +239,26 @@ end $$;
 
 -- POST /v1/tickets/{id}/reopen (R804, addition). Replay by state: a claim that is not resolved answers `notClosed` and nothing changes
 -- (the route answers 200 with the claim as it is). Inside the window it opens again; from closed_at + 720 h it is archived.
-create function core.reopen_claim(p_ref text, p_at timestamptz) returns text
+create function core.reopen_claim(p_ref text, p_at timestamptz, out o_outcome text, out o_previous_closed_at timestamptz)
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_role text;
   v_ticket uuid;
   v_status text;
   v_closed timestamptz;
+  v_first timestamptz;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   v_role := core.claim_actor();
-  select c.o_id, c.o_status, c.o_closed_at into v_ticket, v_status, v_closed from core.claim_for_update(p_ref, v_role) c;
-  if v_status <> 'resolved' then return 'notClosed'; end if;
-  if p_at >= v_closed + interval '720 hours' then return 'archived'; end if;
+  select c.o_id, c.o_status, c.o_closed_at, c.o_first_closed_at into v_ticket, v_status, v_closed, v_first
+    from core.claim_for_update(p_ref, v_role) c;
+  if v_status <> 'resolved' then o_outcome := 'notClosed'; return; end if;
+  -- S3 (Helmi): the window runs from the FIRST close. The latest close does not restart it.
+  if p_at >= v_first + interval '720 hours' then o_outcome := 'archived'; return; end if;
   update core.tickets set status = 'open', closed_at = null, updated_at = greatest(updated_at, p_at) where id = v_ticket;
-  return 'reopened';
+  -- The closing time this reopen clears, for the audit row (the column is NULL from now on; first_closed_at stays).
+  o_previous_closed_at := v_closed;
+  o_outcome := 'reopened';
 end $$;
 
 revoke execute on function core.claim_actor() from public;

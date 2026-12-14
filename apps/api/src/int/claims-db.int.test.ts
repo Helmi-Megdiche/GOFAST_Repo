@@ -126,10 +126,13 @@ const reply = (who: Caller, ref: string, at: Date, body = "Voici la photo.") =>
   as(who, "select o_outcome from core.reply_claim($1, $2, $3)", [ref, body, at.toISOString()]).then(
     (r) => r[0]!.o_outcome as string,
   );
+const reopenFull = (who: Caller, ref: string, at: Date) =>
+  as(who, "select o_outcome, o_previous_closed_at from core.reopen_claim($1, $2)", [
+    ref,
+    at.toISOString(),
+  ]).then((r) => r[0]!);
 const reopen = (who: Caller, ref: string, at: Date) =>
-  as(who, "select core.reopen_claim($1, $2) as r", [ref, at.toISOString()]).then(
-    (r) => r[0]!.r as string,
-  );
+  reopenFull(who, ref, at).then((r) => r.o_outcome as string);
 /** Staff's closing, as the back-office (#44) will do it: the superuser stands in for it. */
 const resolve = (ref: string, at: Date) =>
   q("update core.tickets set status = 'resolved', closed_at = $2 where ref = $1", [
@@ -139,7 +142,7 @@ const resolve = (ref: string, at: Date) =>
 const ticket = async (ref: string) =>
   (
     await rows(
-      "select id, status, closed_at, updated_at, opened_by from core.tickets where ref = $1",
+      "select id, status, closed_at, first_closed_at, updated_at, opened_by from core.tickets where ref = $1",
       [ref],
     )
   )[0]!;
@@ -247,6 +250,55 @@ describe("GH-24 RV-23 B4: the CHECKs, each with its NULL or edge case", () => {
     ]);
   });
 
+  it("S3 RV-23: first_closed_at is set by the first close, kept by a reopen, never moved or cleared; each CHECK says what NULL does", async () => {
+    const me = await account();
+    const ref = await create({ user: me }, await order({ account: me }, me));
+    expect((await ticket(ref)).first_closed_at).toBeNull();
+    const day = 24 * 3_600_000;
+    const first = new Date(AT.getTime() + 60_000);
+    await resolve(ref, first);
+    expect(await ticket(ref)).toMatchObject({ closed_at: first, first_closed_at: first });
+    // a reopen clears closed_at only (the NULL side of the CHECKs passes); the second close leaves the first time where it was
+    await q("update core.tickets set status = 'open', closed_at = null where ref = $1", [ref]);
+    expect(await ticket(ref)).toMatchObject({ closed_at: null, first_closed_at: first });
+    const second = new Date(first.getTime() + 20 * day);
+    await resolve(ref, second);
+    expect(await ticket(ref)).toMatchObject({ closed_at: second, first_closed_at: first });
+    // never cleared, never moved (the trigger), also while closed and also in the same statement as a reopen
+    for (const set of [
+      "first_closed_at = null",
+      "first_closed_at = first_closed_at + interval '1 second'",
+      "status = 'open', closed_at = null, first_closed_at = null",
+    ])
+      await expect(
+        q(`update core.tickets set ${set} where ref = $1`, [ref]),
+        set,
+      ).rejects.toMatchObject({
+        code: "23514",
+      });
+    // the first close is never after the latest one: the CHECK, with a latest close that moves back
+    await expect(
+      q("update core.tickets set closed_at = $2 where ref = $1", [
+        ref,
+        new Date(first.getTime() - 1000).toISOString(),
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "tickets_first_closed_order" });
+    // a closed claim with no first closing time (the trigger bypassed, as a replica session does): refused by its own CHECK
+    const c = new pg.Client({ connectionString: db.url("postgres") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local session_replication_role = replica");
+      await expect(
+        c.query("update core.tickets set first_closed_at = null where ref = $1", [ref]),
+      ).rejects.toMatchObject({ code: "23514", constraint: "tickets_first_closed_set" });
+    } finally {
+      await c.query("rollback").catch(() => undefined);
+      await c.end();
+    }
+    expect(await ticket(ref)).toMatchObject({ closed_at: second, first_closed_at: first });
+  });
+
   it("the message cap is the domain's CLAIM_MESSAGE_MAX_CHARS, in code points; author_kind is client or staff", async () => {
     const me = await account();
     const t = (await ticket(await create({ user: me }, await order({ account: me }, me)))).id;
@@ -264,6 +316,29 @@ describe("GH-24 RV-23 B4: the CHECKs, each with its NULL or edge case", () => {
       code: "23514",
       constraint: "ticket_messages_author_kind",
     });
+  });
+
+  it("S2: author_kind has no default (an insert without it fails 23502), the client writer may insert it, the app may not", async () => {
+    const me = await account();
+    const t = (await ticket(await create({ user: me }, await order({ account: me }, me)))).id;
+    await expect(
+      q(`insert into core.ticket_messages (ticket_id, author_id, body) values ($1, $2, 'x')`, [
+        t,
+        me,
+      ]),
+    ).rejects.toMatchObject({ code: "23502" });
+    expect(
+      await rows(
+        `select column_default, is_nullable from information_schema.columns
+          where table_schema = 'core' and table_name = 'ticket_messages' and column_name = 'author_kind'`,
+      ),
+    ).toEqual([{ column_default: null, is_nullable: "NO" }]);
+    expect(
+      await rows(
+        `select has_column_privilege('fastgo_claim_writer', 'core.ticket_messages', 'author_kind', 'INSERT') as writer,
+                has_column_privilege('fastgo_app', 'core.ticket_messages', 'author_kind', 'INSERT') as app`,
+      ),
+    ).toEqual([{ writer: true, app: false }]);
   });
 
   it("the reference: T- and 4 digits, then every digit kept past 9 999 (lpad would cut 10000 to 1000)", async () => {
@@ -392,7 +467,7 @@ describe("GH-24 create_claim: own orders only, any state, several per order (S3)
 });
 
 describe("GH-24 S4: who reads a claim (RLS), internal notes never", () => {
-  it("two members of one company both read it, a third company nothing; a member who left reads nothing; an internal note never", async () => {
+  it("EX10 T30: two members of one company both read it, a third company nothing; a member who left reads nothing; an internal note never", async () => {
     const [a, b, third] = [
       await account("merchant"),
       await account("merchant"),
@@ -432,7 +507,7 @@ describe("GH-24 S4: who reads a claim (RLS), internal notes never", () => {
 });
 
 describe("GH-24 S4 T30: the repo filters internal notes in its own query too", () => {
-  it("run as a staff actor, whom the RLS lets read every note, the repo still returns none (the second line, testable alone)", async () => {
+  it("T30: run as a staff actor, whom the RLS lets read every note, the repo still returns none (the second line, testable alone)", async () => {
     const staff = await account("customer_service");
     // an order owned by that account, so the repo's owner filter matches; the RLS gives staff every message, internal ones included
     // a staff account cannot open a claim (42501, tested above): the superuser writes the row
@@ -522,6 +597,60 @@ describe("GH-24 R804: reply and reopen, the window compared with packages/domain
       closed_at: null,
       updated_at: new Date(end - 1),
     });
+  });
+
+  it("S3 (Helmi): the window runs from the FIRST close: close day 0, reopen day 29, close day 30, reopen day 31 refused (and a reply: archived)", async () => {
+    const me = await account();
+    const ref = await create({ user: me }, await order({ account: me }, me));
+    const day = 24 * 3_600_000;
+    const day0 = new Date(AT.getTime() + 60_000);
+    const at = (days: number) => new Date(day0.getTime() + days * day);
+    await resolve(ref, day0);
+    const r29 = await reopenFull({ user: me }, ref, at(29));
+    expect([r29.o_outcome, r29.o_previous_closed_at]).toEqual(["reopened", day0]);
+    // the latest close (day 30) does not restart the window: the first one ended at day 30 exactly
+    await resolve(ref, at(30));
+    expect(await ticket(ref)).toMatchObject({ closed_at: at(30), first_closed_at: day0 });
+    expect(await reply({ user: me }, ref, at(30))).toBe("archived");
+    const r31 = await reopenFull({ user: me }, ref, at(31));
+    expect([r31.o_outcome, r31.o_previous_closed_at]).toEqual(["archived", null]);
+    expect(await ticket(ref)).toMatchObject({ status: "resolved", closed_at: at(30) });
+    // CONTROL: a claim closed for the first time at day 30 is still reopenable at day 31 (the window is the first close, not the date)
+    const other = await create({ user: me }, await order({ account: me }, me));
+    await resolve(other, at(30));
+    expect((await reopenFull({ user: me }, other, at(31))).o_outcome).toBe("reopened");
+  });
+
+  it("S3: the audit row of each reopen keeps the closing time it clears (a date, no text, no name); a refused reopen writes none", async () => {
+    const me = await account();
+    const ref = await create({ user: me }, await order({ account: me }, me));
+    const day = 24 * 3_600_000;
+    const day0 = new Date(AT.getTime() + 60_000);
+    const at = (days: number) => new Date(day0.getTime() + days * day);
+    const app = new Db(db.url("fastgo_app"), 1);
+    try {
+      const actor = { userId: me, accountId: me, role: "individual" as const };
+      const repo = new ClaimsRepo(app);
+      await resolve(ref, day0);
+      expect(await repo.reopen(actor, ref, at(10))).toBe("reopened");
+      await resolve(ref, at(20));
+      expect(await repo.reopen(actor, ref, at(25))).toBe("reopened");
+      await resolve(ref, at(26));
+      expect(await repo.reopen(actor, ref, at(31))).toBe("archived");
+    } finally {
+      await app.close();
+    }
+    expect(
+      (
+        await rows(
+          `select details from gestion.audit_events where action = 'claim.reopened' and entity_id = $1 order by at, id`,
+          [ref],
+        )
+      ).map((r) => r.details),
+    ).toEqual([
+      { previous_closed_at: day0.toISOString() },
+      { previous_closed_at: at(20).toISOString() },
+    ]);
   });
 
   it("another account's claim: no_data_found on reply and reopen, nothing written", async () => {

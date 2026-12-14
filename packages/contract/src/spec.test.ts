@@ -180,22 +180,32 @@ describe("operations", () => {
           ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
           : raw;
         const content = (response.content as Json)["application/json"] as Json;
-        // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for.
-        const [, described] =
-          String(response.description).match(new RegExp(`^${status} ([A-Z_]+)\\.`)) ?? [];
-        expect(described, `${status} description`).toBeDefined();
-        // The body schema pins that same code, so a 404 cannot carry VALIDATION_FAILED.
-        const body = schemas[refName((content.schema as Json).$ref as string)] ?? {};
-        const error = (body.properties as Json).error as Json;
-        const pinned = ((error.allOf as Json[])[1]?.properties as Json | undefined)?.code as
-          Json | undefined;
-        expect(pinned?.const, `${status} body code`).toBe(described);
-        expect(error.unevaluatedProperties).toBe(false);
-        // The pair is one of the cahier's table, or the accepted INTERNAL_ERROR.
-        expect(
-          cahierErrors.has(`${status} ${described}`) ||
-            `${status} ${described}` === "500 INTERNAL_ERROR",
-        ).toBe(true);
+        // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for. A route that can answer two codes under
+        // one status (a keyed route that also refuses a state) says "409 STATE_CONFLICT or KEY_REUSED." and lists one pinned body each.
+        const [, list] =
+          String(response.description).match(
+            new RegExp(`^${status} ([A-Z_]+(?: or [A-Z_]+)*)\\.`),
+          ) ?? [];
+        expect(list, `${status} description`).toBeDefined();
+        const described = list!.split(" or ");
+        const schema = (content.schema as Json).oneOf
+          ? ((content.schema as Json).oneOf as Json[])
+          : [content.schema as Json];
+        expect(schema.length, `${status} bodies`).toBe(described.length);
+        schema.forEach((member, i) => {
+          // The body schema pins that same code, so a 404 cannot carry VALIDATION_FAILED.
+          const body = schemas[refName(member.$ref as string)] ?? {};
+          const error = (body.properties as Json).error as Json;
+          const pinned = ((error.allOf as Json[])[1]?.properties as Json | undefined)?.code as
+            Json | undefined;
+          expect(pinned?.const, `${status} body code`).toBe(described[i]);
+          expect(error.unevaluatedProperties).toBe(false);
+          // The pair is one of the cahier's table, or the accepted INTERNAL_ERROR.
+          expect(
+            cahierErrors.has(`${status} ${described[i]}`) ||
+              `${status} ${described[i]}` === "500 INTERNAL_ERROR",
+          ).toBe(true);
+        });
       }
     },
   );
@@ -1141,9 +1151,23 @@ describe("GH-24 claims (client side only; the staff routes come with #44)", () =
       expect(String(category.description)).toContain(`\`${c}\``);
   });
 
-  it("the claim states are the three stored ones plus archived; the keyed message route answers a state refusal with 422, not a second 409", () => {
+  it("the claim states are the three stored ones plus archived; a reply to a resolved or archived claim answers 409 STATE_CONFLICT like the reopen route, and KEY_REUSED stays declared", () => {
     expect(schemas.ClaimState?.enum).toEqual(["open", "to_complete", "resolved", "archived"]);
-    expect(String(op("createTicketMessage")?.op.description)).toMatch(/422 RULE_REFUSED/);
+    const reply = op("createTicketMessage")?.op;
+    expect(String(reply?.description)).toMatch(/409 STATE_CONFLICT with the field `status`/);
+    expect(String(reply?.description)).toMatch(/the reason `resolved` or `archived`/);
+    expect(String(reply?.description)).toMatch(/KEY_REUSED/);
+    expect(Object.keys(reply?.responses as Json)).not.toContain("422");
+    const nine = ((reply?.responses as Json)["409"] as Json).$ref as string;
+    const codes = (
+      (((components.responses as Json)[refName(nine)] as Json).content as Json)[
+        "application/json"
+      ] as Json
+    ).schema as Json;
+    expect((codes.oneOf as Json[]).map((m) => refName(m.$ref as string))).toEqual([
+      "StateConflictBody",
+      "KeyReusedBody",
+    ]);
     expect(String(op("reopenTicket")?.op.description)).toMatch(/409 STATE_CONFLICT/);
   });
 });

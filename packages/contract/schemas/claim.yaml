@@ -82,7 +82,7 @@ TicketDetail:
       description: Oldest first. Internal notes are never included (T30).
       items: { $ref: "#/TicketMessage" }
     reopenable_until:
-      description: R804. While the claim is resolved, the end of the 30 days in which it can be reopened; otherwise null.
+      description: R804. While the claim is resolved, the end of the 30 days in which it can be reopened, counted from its FIRST closing (a later close does not restart it); otherwise null.
       type: [string, "null"]
       format: date-time
 TicketMessageInput:

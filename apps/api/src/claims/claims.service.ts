@@ -23,6 +23,8 @@ export type ClaimRow = {
   category: string;
   status: "open" | "to_complete" | "resolved";
   closedAt: Date | null;
+  /** S3: the FIRST closing time, never cleared: the R804 window starts here, not at the latest close. */
+  firstClosedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -98,8 +100,9 @@ export class ClaimsService {
   }
 
   private stateOf(r: ClaimRow, at: Date): ClaimState {
+    // S3: the domain rule reads the window start as `closedAt`; the API gives it the first closing time (Helmi, 14 Dec 2026).
     return claimStateOf(
-      { status: TO_DOMAIN[r.status], closedAt: r.closedAt?.toISOString() ?? null },
+      { status: TO_DOMAIN[r.status], closedAt: r.firstClosedAt?.toISOString() ?? null },
       at.getTime(),
     );
   }
@@ -155,7 +158,7 @@ export class ClaimsService {
       state === "resolved"
         ? reopenableUntilMs({
             status: "resolved",
-            closedAt: found.row.closedAt?.toISOString() ?? null,
+            closedAt: found.row.firstClosedAt?.toISOString() ?? null,
           })
         : null;
     return {
@@ -170,9 +173,10 @@ export class ClaimsService {
     await this.writable(actor);
     const r = await this.d.port.reply(actor, ref, body.message.trim(), this.now());
     if (r.outcome === "notFound") throw new ApiError("NOT_FOUND");
-    // R804: reopen first, or read only. 422, not 409: on this keyed route 409 is KEY_REUSED (one error body per status).
+    // R804: reopen first, or read only. 409 STATE_CONFLICT as the reopen route (supervisor's ruling, round 1); the keyed route's own
+    // KEY_REUSED is the other 409 (the contract says both).
     if (r.outcome !== "replied")
-      throw new ApiError("RULE_REFUSED", [{ name: "status", reason: r.outcome }]);
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: r.outcome }]);
     return this.messageOut(r.message);
   }
 

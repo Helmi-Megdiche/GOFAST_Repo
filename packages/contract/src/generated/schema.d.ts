@@ -712,7 +712,7 @@ export interface paths {
         put?: never;
         /**
          * Answer on a claim
-         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 422 RULE_REFUSED with the field `status` and the reason `resolved` or `archived` (422, not 409: on this keyed route 409 is KEY_REUSED). The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request.
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. The archive date is 30 days after the FIRST closing of the claim (R804).
          */
         post: operations["createTicketMessage"];
         delete?: never;
@@ -732,7 +732,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen a resolved claim
-         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its closing; it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
+         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its FIRST closing (a later close does not restart the window); it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
          */
         post: operations["reopenTicket"];
         delete?: never;
@@ -1544,7 +1544,7 @@ export interface components {
             ref: components["schemas"]["TicketRef"];
             /**
              * Format: date-time
-             * @description R804. While the claim is resolved, the end of the 30 days in which it can be reopened; otherwise null.
+             * @description R804. While the claim is resolved, the end of the 30 days in which it can be reopened, counted from its FIRST closing (a later close does not restart it); otherwise null.
              */
             reopenable_until: string | null;
             state: components["schemas"]["ClaimState"];
@@ -1718,6 +1718,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["StateConflictBody"];
+            };
+        };
+        /** @description 409 STATE_CONFLICT or KEY_REUSED. On a keyed route that also refuses a state: STATE_CONFLICT is the state refusal named in the route's description (a reason in `fields`); KEY_REUSED is the Idempotency-Key already used with other content. */
+        StateConflictOrKeyReused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["StateConflictBody"] | components["schemas"]["KeyReusedBody"];
             };
         };
         /** @description 429 TOO_MANY_ATTEMPTS. The attempt limit is reached. */
@@ -2982,8 +2991,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["KeyReused"];
-            422: components["responses"]["RuleRefused"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };

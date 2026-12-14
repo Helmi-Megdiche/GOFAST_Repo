@@ -3,9 +3,10 @@ post:
   summary: Answer on a claim
   description: >-
     While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be
-    reopened first and an archived one is read-only: 422 RULE_REFUSED with the field `status` and the reason `resolved` or `archived`
-    (422, not 409: on this keyed route 409 is KEY_REUSED). The message is checked as in createTicket (400). Another account's claim
-    answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request.
+    reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`,
+    with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is
+    checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only
+    when it is closed during the request. The archive date is 30 days after the FIRST closing of the claim (R804).
   tags: [claims]
   x-roles: [individual, merchant]
   x-replay: key
@@ -28,6 +29,5 @@ post:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
-    "409": { $ref: "../responses/errors.yaml#/KeyReused" }
-    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

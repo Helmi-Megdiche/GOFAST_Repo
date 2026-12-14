@@ -278,7 +278,7 @@ describe("GH-24 POST /v1/tickets", () => {
     expect(await count("core.ticket_messages")).toBe(before.m + 1);
   });
 
-  it("an unknown order and another account's order give the same 422 orderNotFound, nothing written", async () => {
+  it("EX10: an unknown order and another account's order give the same 422 orderNotFound, nothing written", async () => {
     ip = "10.24.1.3";
     const me = await customer();
     const other = await customer();
@@ -297,7 +297,7 @@ describe("GH-24 POST /v1/tickets", () => {
 });
 
 describe("GH-24 S4: reads, roles and other companies", () => {
-  it("two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 everywhere; no session 401", async () => {
+  it("EX10 T30: two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 everywhere; no session 401", async () => {
     ip = "10.24.2.1";
     const a = await customer("merchant");
     const b = await joins(a);
@@ -386,10 +386,12 @@ describe("GH-24 S4: reads, roles and other companies", () => {
 });
 
 describe("GH-24 POST /v1/tickets/{id}/messages and /reopen", () => {
-  it("201 with the message; R202 replay; resolved and archived: 422 status, nothing written", async () => {
+  it("201 with the message; R202 replay; resolved and archived: 409 STATE_CONFLICT status (not 422), nothing written", async () => {
     ip = "10.24.3.1";
     const me = await customer();
-    const ref = await opened(me, await order(me));
+    const code = await order(me);
+    const ref = await opened(me, code);
+    const old = await opened(me, code);
     const key = randomUUID();
     const r = await answer(me, ref, "  Voici les photos.  ", key);
     expect([r.statusCode, r.json()]).toMatchObject([
@@ -407,14 +409,15 @@ describe("GH-24 POST /v1/tickets/{id}/messages and /reopen", () => {
     const before = await count("core.ticket_messages");
     await resolve(ref, 1);
     expect(errorOf(await answer(me, ref, "x"))).toEqual([
-      422,
-      "RULE_REFUSED",
+      409,
+      "STATE_CONFLICT",
       [{ name: "status", reason: "resolved" }],
     ]);
-    await resolve(ref, 30);
-    expect(errorOf(await answer(me, ref, "x"))).toEqual([
-      422,
-      "RULE_REFUSED",
+    // another claim, closed 30 days ago (the first closing time is set once, so a claim is closed once in this test)
+    await resolve(old, 30);
+    expect(errorOf(await answer(me, old, "x"))).toEqual([
+      409,
+      "STATE_CONFLICT",
       [{ name: "status", reason: "archived" }],
     ]);
     expect(await count("core.ticket_messages")).toBe(before);
@@ -423,8 +426,11 @@ describe("GH-24 POST /v1/tickets/{id}/messages and /reopen", () => {
   it("reopen: 200 open, audited with its author; again 200 as it is (replay by state, one audit); archived 409", async () => {
     ip = "10.24.3.2";
     const me = await customer();
-    const ref = await opened(me, await order(me));
+    const code = await order(me);
+    const ref = await opened(me, code);
     await resolve(ref, 2);
+    const closedAt = (await rows("select closed_at from core.tickets where ref = $1", [ref]))[0]!
+      .closed_at as Date;
     const reopen = () => call("POST", `/v1/tickets/${ref}/reopen`, { cookie: me.cookie });
     const r = await reopen();
     expect([r.statusCode, r.json().state]).toEqual([200, "open"]);
@@ -434,13 +440,19 @@ describe("GH-24 POST /v1/tickets/{id}/messages and /reopen", () => {
         `select actor_id, actor_role, details from gestion.audit_events where action = 'claim.reopened' and entity_id = $1`,
         [ref],
       ),
-    ).toEqual([{ actor_id: me.id, actor_role: "individual", details: {} }]);
-    await resolve(ref, 30);
-    expect(errorOf(await reopen())).toEqual([
-      409,
-      "STATE_CONFLICT",
-      [{ name: "status", reason: "archived" }],
+    ).toEqual([
+      {
+        actor_id: me.id,
+        actor_role: "individual",
+        // S3: the closing time the reopen clears, a date only (no text, no name).
+        details: { previous_closed_at: closedAt.toISOString() },
+      },
     ]);
+    const old = await opened(me, code);
+    await resolve(old, 30);
+    expect(errorOf(await call("POST", `/v1/tickets/${old}/reopen`, { cookie: me.cookie }))).toEqual(
+      [409, "STATE_CONFLICT", [{ name: "status", reason: "archived" }]],
+    );
   });
 });
 

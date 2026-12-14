@@ -7,16 +7,24 @@ import { type ClaimRow, type ClaimsPort, ClaimsService } from "./claims.service.
 // The clock is given (RV-08): every instant comes from NOW.
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 0));
 const actor: Actor = { userId: "u1", accountId: "u1", role: "individual" };
-const row = (over: Partial<ClaimRow> = {}): ClaimRow => ({
-  ref: "T-0001",
-  orderCode: "FG-AAAA-BBBB",
-  category: "damage",
-  status: "open",
-  closedAt: null,
-  createdAt: new Date(NOW.getTime() - 3_600_000),
-  updatedAt: new Date(NOW.getTime() - 3_600_000),
-  ...over,
-});
+// S3: the window starts at the first closing; a row that is closed once has the same first and latest closing time.
+const row = (over: Partial<ClaimRow> = {}): ClaimRow => {
+  const r: ClaimRow = {
+    ref: "T-0001",
+    orderCode: "FG-AAAA-BBBB",
+    category: "damage",
+    status: "open",
+    closedAt: null,
+    firstClosedAt: null,
+    createdAt: new Date(NOW.getTime() - 3_600_000),
+    updatedAt: new Date(NOW.getTime() - 3_600_000),
+    ...over,
+  };
+  return {
+    ...r,
+    firstClosedAt: over.firstClosedAt !== undefined ? over.firstClosedAt : r.closedAt,
+  };
+};
 
 /** A port that records every call; nothing is written unless a test says so. */
 function fakePort(over: Partial<ClaimsPort> = {}) {
@@ -167,15 +175,39 @@ describe("GH-24 R804: state in the answers, reply and reopen", () => {
     expect((await refusal(s.reopen(actor, "T-0009"))).status).toBe(404);
   });
 
-  it("a reply to a resolved or archived claim is 422 status/resolved or archived (409 is KEY_REUSED on this route)", async () => {
+  it("a reply to a resolved or archived claim is 409 STATE_CONFLICT status/resolved or archived, like the reopen route", async () => {
     for (const outcome of ["resolved", "archived"] as const) {
       const { port } = fakePort({ reply: async () => ({ outcome }) });
       expect(await refusal(service(port).reply(actor, "T-0001", { message: "x" }))).toEqual({
-        status: 422,
-        code: "RULE_REFUSED",
+        status: 409,
+        code: "STATE_CONFLICT",
         fields: [{ name: "status", reason: outcome }],
       });
     }
+  });
+
+  it("S3: the state and reopenable_until read the FIRST closing time, not the latest (closed day 0 and day 30: archived at day 30)", async () => {
+    const day = 24 * 3_600_000;
+    const first = new Date(NOW.getTime() - 30 * day);
+    const latest = new Date(NOW.getTime() - 1_000);
+    const again = row({ status: "resolved", closedAt: latest, firstClosedAt: first });
+    const detail = await service(
+      fakePort({ get: async () => ({ row: again, messages: [] }) }).port,
+    ).get(actor, "T-0001");
+    expect([detail.state, detail.reopenable_until]).toEqual(["archived", null]);
+    // CONTROL: the same latest close with a first close inside the window is resolved and reopenable until first + 30 d.
+    const inside = row({
+      status: "resolved",
+      closedAt: latest,
+      firstClosedAt: new Date(NOW.getTime() - 29 * day),
+    });
+    const ok = await service(
+      fakePort({ get: async () => ({ row: inside, messages: [] }) }).port,
+    ).get(actor, "T-0001");
+    expect([ok.state, ok.reopenable_until]).toEqual([
+      "resolved",
+      new Date(NOW.getTime() - 29 * day + CLAIM_REOPEN_WINDOW_MS).toISOString(),
+    ]);
   });
 
   it("a reply checks the message first (400, nothing called)", async () => {

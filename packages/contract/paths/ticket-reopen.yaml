@@ -2,7 +2,7 @@ post:
   operationId: reopenTicket
   summary: Reopen a resolved claim
   description: >-
-    Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its closing; it is then open again. Replay by
+    Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its FIRST closing (a later close does not restart the window); it is then open again. Replay by
     state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived
     claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
   tags: [claims]
