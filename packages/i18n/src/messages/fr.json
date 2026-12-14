@@ -1605,7 +1605,8 @@
         "attachmentTooMany": "{count} fichiers au maximum.",
         "network": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
         "refused": "La demande a été refusée. Vérifiez les champs et réessayez.",
-        "categoryRequired": "Choisissez un sujet."
+        "categoryRequired": "Choisissez un sujet.",
+        "messageTooLong": "Votre message est trop long : {max} caractères au maximum."
       },
       "categoryPlaceholder": "Choisissez un sujet"
     },

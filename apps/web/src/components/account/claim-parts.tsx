@@ -158,7 +158,7 @@ export function ClaimRules({ order }: { order: ClaimOrderInfo | null }) {
     <Card className="flex flex-col gap-3">
       <h3 className="text-h5">{t("title")}</h3>
       <p className="text-sm">{t("reportDelay", { hours: CLAIM_REPORT_DELAY_HOURS })}</p>
-      {order ? (
+      {order && !order.declaredValueUnknown ? (
         <KeyValue
           items={[
             declared !== null

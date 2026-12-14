@@ -77,7 +77,7 @@ export function createApiProfile(client: Client): ProfilePort {
     closeAvailable: true,
     addressBookAvailable: true,
     invoicesAvailable: false,
-    claimsAvailable: false,
+    claimsAvailable: true,
 
     async get() {
       const { data, error, response } = await client.GET("/v1/me");

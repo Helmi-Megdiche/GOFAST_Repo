@@ -331,6 +331,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.attachmentTooMany` | الحد الأقصى {count} ملفات. | {count} fichiers au maximum. | [ ] |
 | `claims.new.errors.categoryRequired` | اختر موضوعًا. | Choisissez un sujet. | [ ] |
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
+| `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |

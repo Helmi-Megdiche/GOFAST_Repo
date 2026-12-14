@@ -7,9 +7,11 @@ import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
+import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
 import {
   createMockAddressBook,
+  createMockClaims,
   createMockAuth,
   createMockHome,
   createMockOrderAccount,
@@ -20,6 +22,7 @@ import {
 import type {
   AddressBookPort,
   AuthPort,
+  ClaimsPort,
   HomePort,
   OrderAccountPort,
   OrdersPort,
@@ -82,6 +85,23 @@ export function addressBookPort(
   if (!port) {
     port = createApiAddressBook(createApiClient({ locale }));
     apiBooks.set(key, port);
+  }
+  return port;
+}
+
+const apiClaims = new Map<string, ClaimsPort>();
+
+/** The claims (C06, C07, ESP-06). Under `account`; the api adapter holds no rows. */
+export function claimsPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): ClaimsPort {
+  if (!usesApi("account", flag)) return createMockClaims();
+  const key = locale ?? "";
+  let port = apiClaims.get(key);
+  if (!port) {
+    port = createApiClaims(createApiClient({ locale }));
+    apiClaims.set(key, port);
   }
   return port;
 }

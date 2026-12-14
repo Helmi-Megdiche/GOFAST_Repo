@@ -87,7 +87,10 @@ export async function listClaims(session: Session): Promise<ClaimRow[]> {
 
 export type ClaimOrderInfo = {
   code: string;
-  service: ServiceCode;
+  /** null: the source does not say (api, GET /v1/tickets/{id} has no order block). */
+  service: ServiceCode | null;
+  /** Api only: the value is not known here, so the rules block must not say "no declared value" (RV-28). */
+  declaredValueUnknown?: true;
   /** R802: the declared value of the order's parcels, when there is one. Shown, never used in a refund. */
   declaredValueMillimes: number | null;
   /** When the last parcel was handed over, if any. */
@@ -239,6 +242,8 @@ export type ClaimError =
   | "invoiceNotFound"
   | "categoryInvalid"
   | "messageRequired"
+  /** Api: a NUL character or a text over the cap (400 on `message`). */
+  | "messageInvalid"
   | "idempotencyConflict"
   | `attachment.${AttachmentError}`;
 

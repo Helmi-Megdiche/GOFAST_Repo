@@ -2,11 +2,15 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Ltr, Select, Textarea } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CLAIM_CATEGORIES, type ClaimCategory } from "@/lib/data/claim-model";
-import { createClaim, getClaimContext, type ClaimContext } from "@/lib/data/claims";
+import { AuthRequiredError } from "@/lib/api/errors";
+import { signInUrl } from "@/lib/api/unauthorized";
+import { claimsPort } from "@/lib/data";
+import type { ClaimContext } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
 import {
   AttachmentsField,
@@ -30,7 +34,7 @@ export function ClaimNew() {
   const commande = params.get("commande");
   const facture = params.get("facture");
   const { state, reload } = useLoader(
-    (session) => getClaimContext(session, { commande, facture }),
+    (session) => claimsPort().context(session, { commande, facture }),
     `${commande}|${facture}`,
   );
 
@@ -157,6 +161,8 @@ function ClaimForm({ context }: { context: Ready }) {
   const attachmentMessage = useAttachmentMessage();
   const router = useRouter();
   const session = useSession();
+  const locale = useLocale();
+  const port = claimsPort();
   const formRef = useRef<HTMLFormElement>(null);
   const attachId = useId();
   const fromInvoice = context.invoiceNumber !== null;
@@ -188,6 +194,9 @@ function ClaimForm({ context }: { context: Ready }) {
     if (!orderCode) next.order = e("orderRequired");
     if (!category) next.category = e("categoryRequired");
     if (!message.trim()) next.message = e("messageRequired");
+    else if (port.messageProblem(message)) {
+      next.message = e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS });
+    }
     if (attachmentsProblem) next.attachments = attachmentsProblem;
     setErrors(next);
     setProblem(null);
@@ -197,7 +206,7 @@ function ClaimForm({ context }: { context: Ready }) {
     }
     setBusy(true);
     try {
-      const result = await createClaim(
+      const result = await port.create(
         session,
         {
           orderCode,
@@ -221,7 +230,14 @@ function ClaimForm({ context }: { context: Ready }) {
         return;
       }
       setProblem(e("refused"));
-    } catch {
+    } catch (error) {
+      // 401: the session is gone, so the person signs in again and comes back here.
+      if (error instanceof AuthRequiredError) {
+        window.location.assign(
+          signInUrl(locale, window.location.pathname + window.location.search),
+        );
+        return;
+      }
       // The answer may have been lost after the claim was saved: the same key makes a retry safe.
       setProblem(e("network"));
     }
@@ -264,12 +280,14 @@ function ClaimForm({ context }: { context: Ready }) {
         <Field label={t("message")} error={errors.message} required>
           <Textarea value={message} onChange={(event) => setMessage(event.target.value)} />
         </Field>
-        <AttachmentsField
-          files={files}
-          onChange={setFiles}
-          error={errors.attachments ?? attachmentsProblem}
-          errorId={attachId}
-        />
+        {port.attachmentsAvailable ? (
+          <AttachmentsField
+            files={files}
+            onChange={setFiles}
+            error={errors.attachments ?? attachmentsProblem}
+            errorId={attachId}
+          />
+        ) : null}
         {problem ? <Alert tone="error">{problem}</Alert> : null}
         <Button type="submit" aria-disabled={busy || undefined}>
           {busy ? t("sending") : t("submit")}

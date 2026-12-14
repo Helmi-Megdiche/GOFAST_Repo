@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addressBookPort, homePort, ordersPort, pricingPort, profilePort } from "./index";
+import {
+  addressBookPort,
+  claimsPort,
+  homePort,
+  ordersPort,
+  pricingPort,
+  profilePort,
+} from "./index";
 import { createMockOrders, createMockPricing } from "./mock-adapters";
 import { createApiOrders } from "../api/orders";
 import { createApiPricing } from "../api/pricing";
@@ -50,20 +57,31 @@ describe("profilePort and the account flag (20-d)", () => {
 
   it("the api adapter offers nothing it has no route for; the mock offers everything", () => {
     const api = profilePort("auth,orders,pricing,account");
-    for (const flag of [
-      api.emailAvailable,
-      api.googleAvailable,
-      api.invoicesAvailable,
-      api.claimsAvailable,
-    ]) {
+    for (const flag of [api.emailAvailable, api.googleAvailable, api.invoicesAvailable]) {
       expect(flag).toBe(false);
     }
+    // ESP-06 (GH-33): the claims are on the API (/v1/tickets); the invoices stay hidden.
+    expect(api.claimsAvailable).toBe(true);
     // 20-e: the address book is on the API (8 routes under /v1/me). GH-160: DELETE /v1/me closes the account.
     expect(api.addressBookAvailable).toBe(true);
     expect(api.closeAvailable).toBe(true);
     const mock = profilePort("");
     expect(mock.addressBookAvailable && mock.invoicesAvailable && mock.claimsAvailable).toBe(true);
     expect(mock.closeAvailable).toBe(true);
+  });
+});
+
+describe("claimsPort and the account flag (ESP-06)", () => {
+  it("is the mock unless account is on the flag", () => {
+    expect(claimsPort("").kind).toBe("mock");
+    expect(claimsPort("auth,orders,pricing").kind).toBe("mock");
+    expect(claimsPort("auth,orders,pricing,account").kind).toBe("api");
+  });
+
+  it("the mock offers attachments, the api L1 contract has none (RV-28)", () => {
+    expect(claimsPort("").attachmentsAvailable).toBe(true);
+    expect(claimsPort("").messageProblem("x".repeat(5000))).toBeNull();
+    expect(claimsPort("auth,orders,pricing,account").attachmentsAvailable).toBe(false);
   });
 });
 
