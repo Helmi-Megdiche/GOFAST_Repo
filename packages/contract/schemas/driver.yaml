@@ -117,7 +117,7 @@ VehicleKind:
   type: string
   description: >-
     The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger.
-    The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-40, Partie B of
+    The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-41, Partie B of
     gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
   enum: [scooter, moto, voiture, utilitaire_leger]
 DriverProfile:

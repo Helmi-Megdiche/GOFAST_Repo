@@ -1315,7 +1315,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
   });
 
-  it("R302 G-40: the profile has zones, a provisional vehicle_kind list, and the two expiry dates from BO-11", () => {
+  it("R302 G-41: the profile has zones, a provisional vehicle_kind list, and the two expiry dates from BO-11", () => {
     expect(Object.keys(props("DriverProfile")).sort()).toEqual([
       "driver_id",
       "inspection_until",
@@ -1325,7 +1325,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     ]);
     expect(schemas.VehicleKind?.enum).toEqual(["scooter", "moto", "voiture", "utilitaire_leger"]);
     expect(String(schemas.VehicleKind?.description)).toContain("reponses-gofast.md");
-    expect(String(schemas.VehicleKind?.description)).toContain("G-40");
+    expect(String(schemas.VehicleKind?.description)).toContain("G-41");
     expect(String(schemas.VehicleKind?.description)).not.toMatch(/PROVISIONAL team list/);
     expect(text(props("DriverProfile").insurance_until)).toContain('"format":"date"');
     expect(text(props("DriverProfile").insurance_until)).toContain("BO-11");
@@ -1361,6 +1361,12 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(d).toContain("never `on_duty` alone");
     expect(d).toMatch(/cash sessions/);
     expect(d).toContain("G-40");
+    expect(d).toContain("G-41");
+    expect(d).toContain("300 s");
+    expect(d).not.toContain("[À FIXER]");
+    expect(d).toContain("The pickup driver delivers by default");
+    expect(d).toContain("passes through the depot");
+    expect(d).toContain("P1c (#230)");
     expect(d).toContain("driver_presence_seconds");
     expect(d).toContain("DispatchDriverReason");
   });
@@ -1368,7 +1374,10 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
   it("B1 B2 S1 R305: one presence rule, eligible = an app offer is accepted, and the mapping is in DispatchDriverReason", () => {
     const r = String(schemas.DispatchDriverReason?.description);
     expect(r).toContain("driver_presence_seconds");
-    expect(r).toContain("[À FIXER]");
+    expect(r).not.toContain("[À FIXER]");
+    expect(r).toContain("300 s, 5 minutes, admin-editable, team decision G-40");
+    expect(r).toContain("well above the interval at which the app sends positions");
+    expect(r).not.toContain("G-41");
     expect(r).toContain("same code");
     for (const code of BLOCKS_APP) expect(r, code).toContain(`\`${code}\``);
     // iPhone only, app only; Android with recent requests is available (T13)

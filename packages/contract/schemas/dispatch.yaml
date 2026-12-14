@@ -256,7 +256,7 @@ DispatchDriverReason:
     reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web
     translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or
     `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read against the admin setting
-    `driver_presence_seconds` (value [À FIXER], open question for Helmi): a driver is present when a request or a position of his devices
+    `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices
     is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
     `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty, a recent request but no recent position, the app
     is not open); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
@@ -316,7 +316,7 @@ DispatchDriver:
       minimum: 0
       description: Missions `proposed`, `accepted` or `arrived`.
     vehicle_kind:
-      description: From the driver profile. Shown to the dispatcher, who decides by hand; the server does not match it to parcels (G-40).
+      description: From the driver profile. Shown to the dispatcher, who decides by hand; the server does not match it to parcels (G-41).
       oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
     position_at:
       description: >-
