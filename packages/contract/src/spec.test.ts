@@ -864,6 +864,8 @@ describe("conventions", () => {
     const ref = (name: string) => `#/components/schemas/${name}`;
     const isMoney = (schema: Json): boolean =>
       schema.$ref === ref("Money") ||
+      // GH-187: one amount per item (`parcel.cod_millimes`), each one Money
+      (schema.type === "array" && isMoney(schema.items as Json)) ||
       (Array.isArray(schema.oneOf) &&
         (schema.oneOf as Json[]).some((s) => s.$ref === ref("Money")));
     const bad: string[] = [];
@@ -1059,5 +1061,70 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");
+  });
+});
+
+describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
+  // Order and OrderDetail are `allOf` of OrderFields (120b), so the helpers read a schema through its parts.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
+  const money = "#/components/schemas/Money";
+  const createOp = () => operations.find((o) => o.id === "createOrder")?.op as Json;
+
+  it("OrderCreate.parcel.cod_millimes is an optional array of Money, one per parcel, at most as many as the parcels", () => {
+    const parcel = props("OrderCreate").parcel as Json;
+    const cod = (parcel.properties as Record<string, Json>).cod_millimes as Json;
+    expect(cod).toMatchObject({ type: "array", items: { $ref: money }, maxItems: 10 });
+    expect(parcel.required as string[]).not.toContain("cod_millimes");
+    expect(String(cod.description)).toMatch(/one per parcel/i);
+    expect(String(cod.description)).toMatch(/0 = no COD/);
+  });
+
+  it("OrderParcel.cod_millimes is Money (0 when none) and the Order answers its cod_total_millimes", () => {
+    expect(required("OrderParcel")).toContain("cod_millimes");
+    expect(props("OrderParcel").cod_millimes).toMatchObject({ $ref: money });
+    expect(required("Order")).toContain("cod_total_millimes");
+    expect(props("Order").cod_total_millimes).toMatchObject({ $ref: money });
+    // create and list answer Order, the read answers OrderDetail; both are built on OrderFields, so all three carry the total
+    expect(required("OrderDetail")).toContain("cod_total_millimes");
+    for (const [id, code, schema] of [
+      ["createOrder", "201", "Order"],
+      ["getOrder", "200", "OrderDetail"],
+    ] as const) {
+      const op = operations.find((o) => o.id === id)?.op as Json;
+      const ok = (op.responses as Json)[code] as Json;
+      expect(JSON.stringify(ok), id).toContain(`#/components/schemas/${schema}"`);
+    }
+    expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
+    // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
+  });
+
+  it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
+    const text = String(createOp().description);
+    expect(text).toContain("parcel.cod_millimes");
+    expect(text).toMatch(/400[^.]*`length`/);
+    expect(text).toContain("codMerchantOnly");
+    expect(text).toContain("codAboveCeiling");
+    expect(text).toMatch(/codAboveCeiling[^.]*#189/);
+    expect(text).toContain("cash_ceiling_b2b_millimes");
+    expect(text).not.toMatch(/settable/);
+    expect(text).toMatch(/cashDelivery[^.]*cashPickup|cashPickup[^.]*cashDelivery/);
+  });
+
+  it("Mission.cash_to_collect_millimes: the delivery leg collects the COD of its parcels", () => {
+    const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
+    expect(text).not.toContain("not added yet");
+    expect(text).toMatch(/delivery leg[^"]*COD/);
   });
 });

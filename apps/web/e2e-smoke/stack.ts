@@ -10,6 +10,7 @@ import path from "node:path";
 
 const SMS_CODE_SH = path.resolve(__dirname, "../../../infra/compose/smoke/sms-code.sh");
 const SEED_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/seed.mjs");
+const TOTP_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/totp.mjs");
 const COMPOSE_DIR = path.dirname(path.dirname(SMS_CODE_SH));
 /** The env file of the stack, relative to infra/compose (sms-code.sh and docker compose read it from there). */
 const ENV_FILE = process.env.SMOKE_ENV_FILE ?? "smoke/smoke.env";
@@ -81,4 +82,26 @@ export async function smsCode(phone: string, purpose: string, tries = 5): Promis
       await sleep(1_000);
     }
   }
+}
+
+export type StaffAccount = { id: string; role: string; name: string; email: string };
+export type SmokeStaff = {
+  password: string;
+  totpSecret: Buffer;
+  admin: StaffAccount;
+  agent: StaffAccount;
+};
+
+/** The fake staff the seed creates (GH-224): read from seed.mjs, not copied here. Fake and public values. */
+export async function seedStaff(): Promise<SmokeStaff> {
+  const seed = (await import(pathToFileUrl(SEED_MJS))) as { SMOKE_STAFF: SmokeStaff };
+  return seed.SMOKE_STAFF;
+}
+
+/** The code the authenticator app of a seeded staff member shows now (RFC 6238, smoke/totp.mjs). */
+export async function staffCode(secret: Buffer, nowMs = Date.now()): Promise<string> {
+  const totp = (await import(pathToFileUrl(TOTP_MJS))) as {
+    totpCode: (secret: Buffer, nowMs: number) => string;
+  };
+  return totp.totpCode(secret, nowMs);
 }

@@ -83,6 +83,8 @@ export const pricingSettings = core.table("pricing_settings", {
   cancelFeeMillimes: millimes("cancel_fee_millimes").notNull().default(5000),
   /** D8: automatic confirmation up to this total (100 DT), PROVISIONAL (0012). */
   autoConfirmMaxMillimes: millimes("auto_confirm_max_millimes").notNull().default(100000),
+  /** GH-187 R304: the B2B cash ceiling of an order (1 000 DT), PROVISIONAL, admin-editable (0023). */
+  cashCeilingB2bMillimes: millimes("cash_ceiling_b2b_millimes").notNull().default(1000000),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */

@@ -70,7 +70,7 @@ psql_as() { # user password host port sql
 }
 
 # 1. services healthy
-for s in postgres pgbouncer redis s3 api ws worker web caddy; do
+for s in postgres pgbouncer redis s3 clamav api ws worker web caddy; do
   st=$("${DC[@]}" ps --format '{{.Health}}' "$s")
   [ "$st" = healthy ] && ok "$s healthy" || bad "$s is '$st', expected healthy"
 done
@@ -87,6 +87,17 @@ for s in api worker; do
   r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
   is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
 done
+# #215: the worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (zINSTREAM scans come later, #27; PING proves the path).
+clamping() { "${DC[@]}" exec -T worker node -e '
+  const s=require("net").connect(Number(process.argv[2]),process.argv[1]);let d="";
+  s.setTimeout(5000,()=>{console.log("timeout");process.exit(1)});
+  s.on("connect",()=>s.write("zPING\0"));s.on("data",b=>{d+=b;if(d.includes("\0")){console.log(d.replace(/\0/g,""));process.exit(0)}});
+  s.on("error",e=>{console.log(e.code);process.exit(1)});' "$1" "$2" 2>&1 | tail -1 | tr -d '\r'; }
+r=$(clamping "$("${DC[@]}" exec -T worker printenv CLAMAV_HOST | tr -d '\r')" "$("${DC[@]}" exec -T worker printenv CLAMAV_PORT | tr -d '\r')")
+[ "$r" = PONG ] && ok "worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (PONG)" || bad "worker cannot reach clamd: '$r', expected PONG"
+# twin: the same probe on a port nobody serves must not answer PONG
+r=$(clamping clamav 3999)
+[ "$r" != PONG ] && ok "twin: the clamd probe fails on a closed port ($r)" || bad "twin: the clamd probe answered PONG on a closed port"
 is_origin "http://localhost:13000/" && bad "twin: a trailing slash passed the origin check" || ok "twin: the origin check refuses a trailing slash"
 # twin: the same probe on a port nobody serves must fail, so the probe above can fail
 r=$("${DC[@]}" exec -T api node -e "fetch('http://127.0.0.1:4999/v1/health').then(r=>process.exit(0),()=>process.exit(1))" >/dev/null 2>&1; echo $?)
