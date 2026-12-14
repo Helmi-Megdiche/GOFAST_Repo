@@ -51,6 +51,10 @@ const cahierErrors = new Set(
   [...technique.matchAll(/^\| (\d{3}) \| ([A-Z_]+) \|/gm)].map((m) => `${m[1]} ${m[2]}`),
 );
 const refName = (ref: string) => ref.split("/").pop() as string;
+/** The only responses with two error bodies for one status, by name, with the codes they pin in order (supervisor, 26a round 1). */
+const TWO_BODY_403: Record<string, string[]> = {
+  AccessDeniedOrSameActor: ["ACCESS_DENIED", "SAME_ACTOR"],
+};
 const parametersOf = (op: Json): Json[] =>
   ((op.parameters as Json[] | undefined) ?? []).map((p) =>
     p.$ref
@@ -165,6 +169,17 @@ describe("operations", () => {
     },
   );
 
+  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss only", () => {
+    const users = operations
+      .filter(({ op }) =>
+        Object.values(op.responses as Record<string, Json>).some(
+          (r) => typeof r.$ref === "string" && refName(r.$ref) in TWO_BODY_403,
+        ),
+      )
+      .map(({ op }) => op.operationId);
+    expect(users).toEqual(["validateLoss"]);
+  });
+
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
     "%s lists its errors with the shared body",
     (_name, { op }) => {
@@ -180,6 +195,26 @@ describe("operations", () => {
           ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
           : raw;
         const content = (response.content as Json)["application/json"] as Json;
+        // The one listed exception to "one body per status" (supervisor, round 1 of 26a): a 403 with two bodies of the
+        // cahier's table, each pinning its own code. The test below keeps it on validateLoss only.
+        const exception = raw.$ref ? TWO_BODY_403[refName(raw.$ref as string)] : undefined;
+        if (exception) {
+          expect(status).toBe("403");
+          expect(String(response.description)).toMatch(
+            new RegExp(`^403 ${exception.join(" or ")}\\.`),
+          );
+          const bodies = ((content.schema as Json).oneOf as Json[]).map(
+            (b) => schemas[refName(b.$ref as string)] ?? {},
+          );
+          const codes = bodies.map((body) => {
+            const error = (body.properties as Json).error as Json;
+            expect(error.unevaluatedProperties).toBe(false);
+            return (((error.allOf as Json[])[1]?.properties as Json).code as Json).const;
+          });
+          expect(codes).toEqual(exception);
+          for (const code of codes) expect(cahierErrors.has(`403 ${code}`)).toBe(true);
+          continue;
+        }
         // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for.
         const [, described] =
           String(response.description).match(new RegExp(`^${status} ([A-Z_]+)\\.`)) ?? [];
@@ -204,7 +239,9 @@ describe("operations", () => {
     for (const { method, path, op } of operations) {
       const names = parametersOf(op).map((p) => p.name);
       if (op["x-replay"] === "key") {
-        expect(method, path).toBe("POST");
+        // POST, or the DELETE of the cahier row `/v1/dispatch/assignments | POST, DELETE | Key` (technique-api.md:33).
+        expect(["POST", "DELETE"], `${method} ${path}`).toContain(method);
+        if (method === "DELETE") expect(path).toBe("/v1/dispatch/assignments");
         expect(names, path).toContain("Idempotency-Key");
         expect(Object.keys(op.responses as Json), path).toContain("409");
       } else {
@@ -1064,6 +1101,25 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");
+  });
+});
+
+describe("R4: unassign is on the cahier path (technique-api.md:33)", () => {
+  it("the route is /v1/dispatch/assignments with POST and DELETE, the mission in the query, and no route has {missionId} or an extra assignment path", () => {
+    const paths = operations.map((o) => `${o.method} ${o.path}`);
+    expect(paths).toContain("POST /v1/dispatch/assignments");
+    expect(paths).toContain("DELETE /v1/dispatch/assignments");
+    expect(paths.filter((p) => /assignment/i.test(p)).sort()).toEqual([
+      "DELETE /v1/dispatch/assignments",
+      "POST /v1/dispatch/assignments",
+    ]);
+    expect(paths.filter((p) => /\{(mission|missionId|mission_id)\}/.test(p))).toEqual([]);
+    const del = operations.find((o) => o.id === "unassignMission")?.op as Json;
+    const names = parametersOf(del).map((p) => `${String(p.in)}:${String(p.name)}`);
+    expect(names).toEqual(
+      expect.arrayContaining(["query:mission_id", "query:from", "header:Idempotency-Key"]),
+    );
+    expect(del["x-cahier"]).toBe("cahier");
   });
 });
 

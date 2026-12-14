@@ -20,6 +20,7 @@ import type { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { SessionStore } from "../auth/sessions.ts";
 import type { Db, Tx } from "../db/index.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
@@ -358,8 +359,7 @@ export class DriverService {
         ),
       );
     } catch (error) {
-      const e = error as { code?: string; cause?: { code?: string } };
-      const code = e.cause?.code ?? e.code;
+      const code = pgCode(error);
       if (code === "P0002") throw new ApiError("NOT_FOUND");
       if (code === "42501") throw new ApiError("ACCESS_DENIED");
       throw error;
@@ -397,9 +397,8 @@ export class DriverService {
       ).rows[0] as { on_duty: boolean; since: string | Date | null };
       return { on_duty: row.on_duty, since: row.since === null ? null : iso(row.since) };
     } catch (error) {
-      const e = error as { code?: string; cause?: { code?: string } };
-      const code = e.cause?.code ?? e.code;
-      if (code === "55000")
+      const code = pgCode(error);
+      if (code === "55000" && pgHint(error) === "activeMission")
         throw new ApiError("STATE_CONFLICT", [{ name: "on_duty", reason: "activeMission" }]);
       if (code === "42501") throw new ApiError("ACCESS_DENIED");
       throw error;
