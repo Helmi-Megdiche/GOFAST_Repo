@@ -9,11 +9,14 @@ post:
     and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent
     by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or
     `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason
-    `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `notAvailable` (off duty, or neither a request nor a
-    position recently: never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's profile), `insuranceExpired`,
-    `inspectionExpired` (the dates of the profile are before today, or missing), `positionLost` (R305: only with `via: app`; a phone assignment is
-    allowed), then, only when the order collects cash (COD, or payment `cashPickup` or `cashDelivery`), `cashCeiling` and `cashNotRemitted` (R304:
-    checked once cash sessions exist, lane A, January; declared now). The vehicle is not checked against the parcels (G-40).
+    `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `offDuty` (not on duty), `notAvailable` (on duty, but neither a request nor a
+    position within `driver_presence_seconds` ([À FIXER]): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's
+    profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`,
+    `positionLost` (R305, iPhone) and `callOnly` (no device session able to receive an offer): a phone assignment is allowed for these two. Then
+    `cashCeiling` and `cashNotRemitted` (R304, per leg: a mission with cash collects it on the leg that collects. This route creates pickup
+    missions, so they apply when the payment of the order is `cashPickup`, the pickup leg; COD and `cashDelivery` are the delivery leg, and
+    delivery missions follow with P1c/P2. Checked once cash sessions exist, lane A, January; declared now). The codes are those of
+    `DispatchDriverReason`, the same as `GET /v1/dispatch/drivers`. The vehicle is not checked against the parcels (G-40).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: key

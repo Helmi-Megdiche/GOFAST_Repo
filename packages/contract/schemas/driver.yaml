@@ -116,10 +116,10 @@ DutyChange:
 VehicleKind:
   type: string
   description: >-
-    The driver's vehicle (R302). PROVISIONAL team list, not a GOFAST value: the page "Devenir livreur" names scooter, moto, voiture and utilitaire
-    léger, and the list here is the team's. The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-40, Partie B of
+    The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger.
+    The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-40, Partie B of
     gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
-  enum: [moto, voiture, utilitaire, velo]
+  enum: [scooter, moto, voiture, utilitaire_leger]
 DriverProfile:
   type: object
   description: >-
@@ -187,7 +187,7 @@ PositionBatch:
   type: object
   description: >-
     A batch of positions kept offline and sent together (LIV-10). Positions are personal data: they are kept for the period of D9 (90 days,
-    PROVISIONAL, `reponses-gofast.md`), then deleted, are seen by staff only and never shown to a customer or a recipient (R405).
+    PROVISIONAL, `reponses-gofast.md`), then deleted, are never shown to a customer or a recipient (R405).
   required: [items]
   additionalProperties: false
   properties:
@@ -209,4 +209,6 @@ PositionBatchResult:
     ignored:
       type: integer
       minimum: 0
-      description: Positions whose `event_id` was already received with the same content (replay by event, R402).
+      description: >-
+        Positions not recorded: an `event_id` already received with the same content (replay by event, R402), or a point taken while the driver
+        was off duty (judged by `occurred_at`; never stored).

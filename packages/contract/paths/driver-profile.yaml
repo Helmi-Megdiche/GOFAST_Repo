@@ -28,7 +28,7 @@ patch:
     Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and
     answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The insurance
     and inspection dates are typed by staff until BO-11 (#62) stores the documents of the driver, then they come from the expiry of those
-    documents. `vehicle_kind` is a provisional team list; the mapping to parcels waits for GOFAST (G-40). Unknown driver: 404.
+    documents. `vehicle_kind` is GOFAST's list (reponses-gofast.md); the mapping to parcels waits for GOFAST (G-40). Unknown driver: 404.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state

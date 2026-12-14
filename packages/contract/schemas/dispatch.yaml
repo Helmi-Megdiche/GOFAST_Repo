@@ -79,7 +79,7 @@ AssignmentCreate:
   description: >-
     DR08, BO-07. Offers the pickup of an order to a driver, or records that a driver accepted it by phone. The order must be `confirmed` with
     no active pickup mission (R301). With `via: app` the driver must be offered the mission in the app. The driver is checked against R302
-    to R305 (see the 422 reasons of the route).
+    to R305 (see the 422 reasons of the route, the codes of `DispatchDriverReason`).
   required: [order_id, driver_id]
   additionalProperties: false
   properties:
@@ -201,7 +201,7 @@ DispatchQueueItem:
       description: The sender declared the parcels fragile.
     bulky:
       type: boolean
-      description: True when the parcel type of the order is `large` (the dispatcher sees it before choosing a vehicle).
+      description: True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle).
     waiting_since:
       description: >-
         When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin
@@ -230,7 +230,7 @@ DispatchQueueCounts:
     drivers_available:
       type: integer
       minimum: 0
-      description: Drivers `eligible` for an app offer before any order is considered (on duty, seen or positioned recently, no mission in progress).
+      description: Drivers `eligible` for an app offer before any order is considered (present within `driver_presence_seconds`, no mission in progress).
 DispatchQueue:
   type: object
   description: One page of the queue and the counts of the header.
@@ -252,29 +252,36 @@ DispatchQueue:
 DispatchDriverReason:
   type: string
   description: >-
-    Why a driver is or is not proposed (BO-06 "la raison de chaque choix"). Codes only; the web translates them. Positive: `onDuty`, `free`
-    (no mission in progress). Neutral or blocking for an app offer: `offDuty`, `busy` (a mission `proposed`, `accepted` or `arrived`;
-    ranks lower, does not block), `positionLost` (R302, R305: on duty but neither a request nor a position recently, never `on_duty` alone;
-    it blocks an app offer, not a phone assignment), `callOnly` (no device session that can receive an offer: call the driver, BO-07).
-    Blocking for any assignment: `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302), `cashCeiling`, `cashNotRemitted` (R304,
-    only for an order that collects cash; reported once cash sessions exist).
+    One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a
+    reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web
+    translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or
+    `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read against the admin setting
+    `driver_presence_seconds` (value [À FIXER], open question for Helmi): a driver is present when a request or a position of his devices
+    is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
+    `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty, a recent request but no recent position, the app
+    is not open); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
+    (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions
+    exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
+    blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
+    (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422
+    `callOnly`, and so on).
   enum:
     - onDuty
-    - offDuty
     - free
     - busy
+    - offDuty
+    - notAvailable
     - positionLost
+    - callOnly
     - zoneNotCovered
     - insuranceExpired
     - inspectionExpired
     - cashCeiling
     - cashNotRemitted
-    - callOnly
 DispatchDriver:
   type: object
   description: >-
-    BO-06. An active driver account judged for one order (R302 to R305). `eligible` is true when an app offer would be accepted by the
-    server: no blocking reason except those a phone call lifts (`positionLost`, `callOnly`).
+    BO-06. An active driver account judged for one order (R302 to R305).
   required:
     - driver_id
     - name
@@ -321,7 +328,11 @@ DispatchDriver:
       description: >-
         Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A,
         January); the shape is then added in a later version.
-    eligible: { type: boolean }
+    eligible:
+      type: boolean
+      description: >-
+        True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see
+        `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`.
     reasons:
       type: array
       items: { $ref: "#/DispatchDriverReason" }

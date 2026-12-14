@@ -2,14 +2,15 @@ get:
   operationId: listDispatchDrivers
   summary: The drivers for one order, with the reason for each
   description: >-
-    Addition to the cahier (BO-06 asks for the reason of each choice; the table has no route for it). DR07 roles. Every active driver account,
+    Addition to the cahier (BO-06 asks for the reason of each choice; the table has no route for it). DR08 roles (Logistique, Opérations, Admin), not DR07: the answer carries the drivers' phones and DR19 refuses Agent. Every active driver account,
     judged for the order in `order_id` against R302 (available, zone, insurance, inspection), R304 (cash, once cash sessions exist) and R305
-    (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position too (DA2).
+    (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position within
+    `driver_presence_seconds` ([À FIXER]), DA2. The codes are those of `DispatchDriverReason`.
     The vehicle is shown, not checked against the parcels (G-40). Ranked as `DispatchDriverList` says. The same checks refuse
-    `POST /v1/dispatch/assignments`, so what is `eligible` here is accepted there. An order that is not `confirmed`, or already has an active
+    `POST /v1/dispatch/assignments`, so what is `eligible` here (an app offer) is accepted there. An order that is not `confirmed`, or already has an active
     pickup mission, answers 409 STATE_CONFLICT, reason `notAssignable`. Unknown order: 404.
   tags: [dispatch]
-  x-roles: [agent, logistics, operations, admin]
+  x-roles: [logistics, operations, admin]
   x-replay: none
   x-cahier: addition
   parameters:
