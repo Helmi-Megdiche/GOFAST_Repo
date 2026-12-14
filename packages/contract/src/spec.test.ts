@@ -1161,9 +1161,7 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
       expect(p?.required ?? false).toBe(false);
       expect(String(p?.description)).toMatch(/staff/i);
       expect(String(p?.description)).toContain("staffOnly");
-      expect(String(p?.description).toLowerCase() + name).toContain(
-        hint.toLowerCase().split(" ")[0]!,
-      );
+      expect(String(p?.description).toLowerCase()).toContain(hint.toLowerCase());
     },
   );
 
@@ -1175,6 +1173,54 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect((query("listOrders", "unassigned")?.schema as Json).type).toBe("boolean");
     expect((query("listOrders", "late")?.schema as Json).type).toBe("boolean");
     expect(String(query("listOrders", "q")?.description)).toMatch(/at least 3/);
+  });
+
+  it("BO-03: `q` of 1 or 2 characters that is not a tracking prefix answers an empty page, no 400", () => {
+    expect(String(query("listOrders", "q")?.description)).toMatch(
+      /1 or 2 characters.*empty page.*no 400/s,
+    );
+  });
+
+  it("BO-03: the staff parameters say the API ignores them until P2 (#221), then 400 staffOnly (no false 'never ignored')", () => {
+    const o = op("listOrders");
+    const texts = [
+      String(o.description),
+      ...["q", "service", "zone", "driver_id", "unassigned", "late"].map((n) =>
+        String(query("listOrders", n)?.description),
+      ),
+    ];
+    expect(String(o.description)).not.toMatch(/never silently ignored/);
+    expect(String(o.description)).toMatch(/accepts and ignores/);
+    expect(String(o.description)).toMatch(/#221/);
+    for (const t of texts) expect(t).not.toMatch(/never silently ignored/);
+  });
+
+  it("BO-03: the active mission is MISSION_ACTIVE (proposed, accepted, arrived); a proposed one has a driver and is not 'Sans livreur'", () => {
+    const m = schemas.OrderStaffMission as Json;
+    expect(((m.properties as Json).status as Json).enum).toEqual(["proposed", "accepted", "arrived"]);
+    const bp = (schemas.OrderStaff as Json).properties as Record<string, Json>;
+    expect(String(bp.driver?.description)).toMatch(/proposed/);
+    expect(String(query("listOrders", "unassigned")?.description)).toMatch(/proposed/);
+  });
+
+  it("BO-03: OrderStaff and OrderEventActor are closed objects with exactly their keys (PII allowlist)", () => {
+    const staff = schemas.OrderStaff as Json;
+    expect(staff.additionalProperties).toBe(false);
+    expect(Object.keys(staff.properties as Json).sort()).toEqual([
+      "active_mission",
+      "channel",
+      "driver",
+    ]);
+    const actor = schemas.OrderEventActor as Json;
+    expect(actor.additionalProperties).toBe(false);
+    expect(Object.keys(actor.properties as Json).sort()).toEqual(["kind", "name"]);
+  });
+
+  it("BO-03: the actor name is null for system and once the account is closed (R105), customer covers merchants", () => {
+    const ap = (schemas.OrderEventActor as Json).properties as Record<string, Json>;
+    expect(String(ap.name?.description)).toMatch(/system/);
+    expect(String(ap.name?.description)).toMatch(/R105/);
+    expect(String(ap.kind?.description)).toMatch(/merchant/);
   });
 
   it("BO-03: the order carries a `staff` block (channel, driver, active_mission), nullable, not required until the API sends it (P2)", () => {
@@ -1201,7 +1247,6 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     const m = schemas.OrderStaffMission as Json;
     expect(Object.keys(m.properties as Json).sort()).toEqual(["id", "kind", "status"]);
     expect(JSON.stringify(m.properties)).toContain("MissionKind");
-    expect(JSON.stringify(m.properties)).toContain("MissionStatus");
   });
 
   it("BO-03: OrderDetail events carry a nullable `actor` {kind, name}, not required until P2", () => {
@@ -1217,11 +1262,11 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     });
   });
 
-  it("DR12 BO-04: GET /v1/customers is an addition for Dir, Ops, Agt, SC, Cpt, Adm; phone is required", () => {
+  it("DR04 BO-04: GET /v1/customers is an addition for Agt, Ops, Adm only (the phone order); phone is required", () => {
     const found = operations.find((o) => o.id === "findCustomer");
     expect(found).toMatchObject({ method: "GET", path: "/v1/customers" });
     expect([...(found?.op["x-roles"] as string[])].sort()).toEqual(
-      ["accountant", "admin", "agent", "customer_service", "management", "operations"].sort(),
+      ["admin", "agent", "operations"].sort(),
     );
     expect(found?.op["x-cahier"]).toBe("addition");
     expect(found?.op["x-replay"]).toBe("none");
@@ -1229,8 +1274,13 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(phone?.required).toBe(true);
     expect(JSON.stringify(phone?.schema)).toContain("PhoneE164");
     expect(Object.keys(found?.op.responses as Json)).toEqual(
-      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+      expect.arrayContaining(["200", "400", "401", "403", "404", "429", "500"]),
     );
+    const ok = (found?.op.responses as Json)["200"] as Json;
+    expect(JSON.stringify(ok.content)).toContain("CustomerLookup");
+    expect(JSON.stringify((found?.op.responses as Json)["429"])).toContain("TooManyAttempts");
+    expect(String(found?.op.description)).toMatch(/audit log/);
+    expect(String(found?.op.description)).toMatch(/R105/);
   });
 
   it("DR12 BO-04: the Customer answer has exactly id, kind, name, phone_verified (no other personal data)", () => {

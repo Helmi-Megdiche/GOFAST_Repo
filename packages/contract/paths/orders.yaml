@@ -55,9 +55,9 @@ get:
     A customer or merchant sees their own account's orders. Staff see all of them (Agent,
     Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
 
-    The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. A customer or merchant
-    who sends any of them gets 400 VALIDATION_FAILED, reason `staffOnly` on that field (never silently ignored). The API serves
-    them from P2 (#221).
+    The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. Until the API of P2
+    (#221) ships, the API accepts and ignores these parameters; from P2 a customer or merchant sending one gets 400
+    VALIDATION_FAILED, reason `staffOnly` on that field.
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
   x-replay: none
@@ -86,13 +86,13 @@ get:
     - name: q
       in: query
       description: >-
-        Staff only (400 `staffOnly` for a customer). The search box of the list (A02, "numéro, client, téléphone"): a tracking
-        number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters).
+        Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). The search box of the list (A02, "numéro, client, téléphone"): a tracking
+        number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters). A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400).
       x-cahier: addition
       schema: { type: string, minLength: 1, maxLength: 100 }
     - name: service
       in: query
-      description: Staff only (400 `staffOnly` for a customer). Repeatable. Keeps the orders of any of these services.
+      description: Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Repeatable. Keeps the orders of any of these services.
       x-cahier: addition
       style: form
       explode: true
@@ -102,26 +102,26 @@ get:
     - name: zone
       in: query
       description: >-
-        Staff only (400 `staffOnly` for a customer). A délégation id: keeps the orders that leave from it or arrive in it
+        Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). A délégation id: keeps the orders that leave from it or arrive in it
         (`departure` or `arrival`).
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - name: driver_id
       in: query
-      description: Staff only (400 `staffOnly` for a customer). Keeps the orders whose active mission belongs to this driver.
+      description: Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - name: unassigned
       in: query
       description: >-
-        Staff only (400 `staffOnly` for a customer). With `true`, keeps the `confirmed` orders that have no active pickup mission
-        ("Sans livreur"). `false` or absent: no filter.
+        Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the `confirmed` orders that have no active pickup mission
+        ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter.
       x-cahier: addition
       schema: { type: boolean }
     - name: late
       in: query
       description: >-
-        Staff only (400 `staffOnly` for a customer). With `true`, keeps the orders whose `eta_at` is past and that are not in a final
+        Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the orders whose `eta_at` is past and that are not in a final
         state. No threshold is added. `false` or absent: no filter.
       x-cahier: addition
       schema: { type: boolean }

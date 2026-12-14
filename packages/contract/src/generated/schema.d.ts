@@ -34,6 +34,7 @@ export interface paths {
         /**
          * Find a customer account by phone
          * @description Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2 (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never lets staff create an order the handler does not understand.
+         *     Roles are limited to Agent, Opérations and Admin (DR04): its only caller is the phone order. Each lookup is written to the audit log. Lookups are limited (429 TOO_MANY_ATTEMPTS, provisional value), so the route cannot be used to list accounts. A closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND as an unknown phone.
          */
         get: operations["findCustomer"];
         put?: never;
@@ -402,7 +403,7 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
-         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. A customer or merchant who sends any of them gets 400 VALIDATION_FAILED, reason `staffOnly` on that field (never silently ignored). The API serves them from P2 (#221).
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. Until the API of P2 (#221) ships, the API accepts and ignores these parameters; from P2 a customer or merchant sending one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
@@ -1105,9 +1106,12 @@ export interface components {
         };
         /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
         OrderEventActor: {
-            /** @enum {string} */
+            /**
+             * @description `customer` covers an individual, a merchant account and its team member.
+             * @enum {string}
+             */
             kind: "system" | "customer" | "staff" | "driver";
-            /** @description Null for `system`. */
+            /** @description Null for `system`, and null once the account is closed (R105, RV-18). */
             name: string | null;
         };
         /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
@@ -1205,7 +1209,7 @@ export interface components {
              * @enum {string}
              */
             channel: "web" | "phone" | "api";
-            /** @description The driver of the active mission. Null when there is none. */
+            /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
             driver: components["schemas"]["OrderStaffDriver"] | null;
         };
         /** @description The driver of the active mission, as staff see it. */
@@ -1214,11 +1218,15 @@ export interface components {
             name: string;
             phone: components["schemas"]["PhoneE164"];
         };
-        /** @description The active mission of the order (not `refused`, `expired` or `canceled`). */
+        /** @description The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired` or `finished`. */
         OrderStaffMission: {
             id: components["schemas"]["ResourceId"];
             kind: components["schemas"]["MissionKind"];
-            status: components["schemas"]["MissionStatus"];
+            /**
+             * @description Only the active states.
+             * @enum {string}
+             */
+            status: "proposed" | "accepted" | "arrived";
         };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
@@ -1714,6 +1722,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2342,17 +2351,17 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description Staff only (400 `staffOnly` for a customer). Keeps the orders whose active mission belongs to this driver. */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
                 driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
-                /** @description Staff only (400 `staffOnly` for a customer). With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Staff only (400 `staffOnly` for a customer). The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters). */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters). A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
                 q?: string;
-                /** @description Staff only (400 `staffOnly` for a customer). Repeatable. Keeps the orders of any of these services. */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Repeatable. Keeps the orders of any of these services. */
                 service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
@@ -2360,9 +2369,9 @@ export interface operations {
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
-                /** @description Staff only (400 `staffOnly` for a customer). With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). `false` or absent: no filter. */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
                 unassigned?: boolean;
-                /** @description Staff only (400 `staffOnly` for a customer). A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
                 zone?: components["schemas"]["ResourceId"];
             };
             header?: never;

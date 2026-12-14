@@ -6,8 +6,12 @@ get:
     use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2
     (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never
     lets staff create an order the handler does not understand.
+
+    Roles are limited to Agent, Opérations and Admin (DR04): its only caller is the phone order. Each lookup is written to the audit
+    log. Lookups are limited (429 TOO_MANY_ATTEMPTS, provisional value), so the route cannot be used to list accounts. A closed
+    account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND as an unknown phone.
   tags: [orders]
-  x-roles: [management, operations, agent, customer_service, accountant, admin]
+  x-roles: [agent, operations, admin]
   x-replay: none
   x-cahier: addition
   parameters:
@@ -26,4 +30,5 @@ get:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

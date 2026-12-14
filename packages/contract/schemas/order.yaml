@@ -193,13 +193,18 @@ OrderStaffDriver:
     phone: { $ref: "common.yaml#/PhoneE164" }
 OrderStaffMission:
   type: object
-  description: The active mission of the order (not `refused`, `expired` or `canceled`).
+  description: >-
+    The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired`
+    or `finished`.
   required: [id, kind, status]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     kind: { $ref: "common.yaml#/MissionKind" }
-    status: { $ref: "common.yaml#/MissionStatus" }
+    status:
+      description: Only the active states.
+      type: string
+      enum: [proposed, accepted, arrived]
 OrderStaff:
   type: object
   description: What only staff see on an order (BO-03).
@@ -211,7 +216,8 @@ OrderStaff:
       type: string
       enum: [web, phone, api]
     driver:
-      description: The driver of the active mission. Null when there is none.
+      description: >-
+        The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission.
       oneOf: [{ $ref: "#/OrderStaffDriver" }, { type: "null" }]
     active_mission:
       description: The active mission. Null when there is none.
@@ -224,9 +230,11 @@ OrderEventActor:
   properties:
     kind:
       type: string
+      description: >-
+        `customer` covers an individual, a merchant account and its team member.
       enum: [system, customer, staff, driver]
     name:
-      description: Null for `system`.
+      description: Null for `system`, and null once the account is closed (R105, RV-18).
       type: [string, "null"]
 OrderFields:
   type: object
