@@ -222,7 +222,8 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C09 close account | on the API (`DELETE /v1/me`, GH-160) | none |
 | C09 Google card | hidden | Google on the API (#9) |
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
-| C04, C05 invoices, C06, C07 claims | hidden | finance and ticket routes (Ala) |
+| C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`; no attachment, no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |
+| C04, C05 invoices | hidden | finance routes (Ala) |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a light-account route (CMD-03) and a return-balance route (R605) |
 | Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is hidden under `account` | an e-mail route (#125) |
