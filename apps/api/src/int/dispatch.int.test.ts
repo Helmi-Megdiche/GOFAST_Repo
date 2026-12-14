@@ -120,7 +120,20 @@ async function person(role: string): Promise<{ id: string; cookie: string }> {
       [id],
     )
   ).rows[0].v as string;
-  return { id, cookie: await new SessionStore(redis).create(id, !customer, validFrom) };
+  // GH-205 (DA1): a driver session is bound to an enrolled phone; one with no phone is refused (401), so the driver gets one here.
+  const driver =
+    role === "driver"
+      ? {
+          deviceId: (
+            await q(
+              `insert into core.driver_devices (driver_id, device_hash, pin_hash) values ($1, $2, 'x') returning id`,
+              [id, randomUUID().replace(/-/g, "").padEnd(43, "A")],
+            )
+          ).rows[0].id as string,
+          bearer: false,
+        }
+      : undefined;
+  return { id, cookie: await new SessionStore(redis).create(id, !customer, validFrom, driver) };
 }
 
 let seq = 0;
