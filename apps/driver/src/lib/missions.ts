@@ -3,15 +3,16 @@ import type { Mission } from "./data";
 
 /**
  * Where each mission state lands on AL04 (RV-14). `accepted` and `arrived` are the driver's work (the list); `proposed` is the
- * alert (AL05), not the list; `refused`, `expired` and `finished` are history, which is not in L1 for D1. Every state has one place.
+ * alert (AL05), not the list; `refused`, `expired` and `finished` are not shown: the port no longer lists them (contract: live
+ * missions only, no history route in L1). Every state has one place.
  */
-export const MISSION_PLACE: Readonly<Record<MissionStatus, "list" | "alert" | "history">> = {
+export const MISSION_PLACE: Readonly<Record<MissionStatus, "list" | "alert" | "none">> = {
   proposed: "alert",
   accepted: "list",
   arrived: "list",
-  refused: "history",
-  expired: "history",
-  finished: "history",
+  refused: "none",
+  expired: "none",
+  finished: "none",
 };
 
 /**

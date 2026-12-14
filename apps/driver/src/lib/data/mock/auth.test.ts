@@ -11,6 +11,8 @@ import { createMockAuthPort, enrollDevice, getDeviceId } from "./auth";
 const DEVICE_A = "11111111-1111-4111-8111-111111111111";
 const DEVICE_B = "22222222-2222-4222-8222-222222222222";
 const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
+/** A wrong PIN says nothing about the count (contract). */
+const WRONG_ANSWER = { ok: false, reason: "wrong" };
 const WRONG = SAMI.pin === "0000" ? "1111" : "0000";
 
 const auth = createMockAuthPort();
@@ -117,14 +119,10 @@ describe("signIn", () => {
     expect(await auth.signIn(SAMI.pin)).toMatchObject({ ok: true });
   });
 
-  it("counts down the attempts left, then locks, and the lock ends at now + the lock time", async () => {
+  it("tells the phone no count (the answer is exactly wrong), still counts, then locks, and the lock ends at now + the lock time", async () => {
     enrollDevice(DEVICE_A, SAMI.id);
     for (let n = 1; n < DRIVER_PIN_MAX_ATTEMPTS; n++) {
-      expect(await auth.signIn(WRONG)).toEqual({
-        ok: false,
-        reason: "wrong",
-        attemptsLeft: DRIVER_PIN_MAX_ATTEMPTS - n,
-      });
+      expect(await auth.signIn(WRONG)).toEqual(WRONG_ANSWER);
     }
     expect(await auth.signIn(WRONG)).toEqual({
       ok: false,
@@ -156,11 +154,10 @@ describe("signIn", () => {
     expect(await auth.signIn(SAMI.pin)).toMatchObject({ ok: false, reason: "locked" });
     vi.setSystemTime(T0 + DRIVER_PIN_LOCK_MS);
     expect(await auth.deviceStatus()).toMatchObject({ lockedUntil: null });
-    expect(await auth.signIn(WRONG)).toEqual({
-      ok: false,
-      reason: "wrong",
-      attemptsLeft: DRIVER_PIN_MAX_ATTEMPTS - 1,
-    });
+    expect(await auth.signIn(WRONG)).toEqual(WRONG_ANSWER);
+    // the count started again: max - 1 more wrong PINs do not lock
+    for (let n = 2; n < DRIVER_PIN_MAX_ATTEMPTS; n++)
+      expect(await auth.signIn(WRONG)).toEqual(WRONG_ANSWER);
     expect(await auth.signIn(SAMI.pin)).toMatchObject({ ok: true });
   });
 
@@ -168,11 +165,9 @@ describe("signIn", () => {
     enrollDevice(DEVICE_A, SAMI.id);
     await auth.signIn(WRONG);
     await auth.signIn(SAMI.pin);
-    expect(await auth.signIn(WRONG)).toEqual({
-      ok: false,
-      reason: "wrong",
-      attemptsLeft: DRIVER_PIN_MAX_ATTEMPTS - 1,
-    });
+    for (let n = 1; n < DRIVER_PIN_MAX_ATTEMPTS; n++)
+      expect(await auth.signIn(WRONG)).toEqual(WRONG_ANSWER);
+    expect(await auth.signIn(WRONG)).toMatchObject({ reason: "locked" });
   });
 
   it("the lock belongs to the driver, not to the browser: another driver on another device is not locked (RV-17)", async () => {
@@ -193,11 +188,7 @@ describe("signIn", () => {
   it("a damaged pin table does not unlock a driver and does not throw", async () => {
     enrollDevice(DEVICE_A, SAMI.id);
     localStorage.setItem("fg.driver.mock.pinState", "garbage");
-    expect(await auth.signIn(WRONG)).toEqual({
-      ok: false,
-      reason: "wrong",
-      attemptsLeft: DRIVER_PIN_MAX_ATTEMPTS - 1,
-    });
+    expect(await auth.signIn(WRONG)).toEqual(WRONG_ANSWER);
   });
 });
 

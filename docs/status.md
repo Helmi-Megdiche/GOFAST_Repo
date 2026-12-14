@@ -37,6 +37,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
+| #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: green on Helmi's PC 11 Dec (9/9); pending the first green CI run. Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
 
 ## Waiting for a decision
 
@@ -81,6 +82,12 @@ The platform is built and tested on fake data. It does not go to production whil
 | 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
 | 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
 | 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
+
+## Before launch
+
+| Item | Why | Who |
+|---|---|---|
+| Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
 
 ## Rule kept
 

@@ -28,7 +28,6 @@ export type {
   DriverAuthPort,
   DriverSession,
   DutyPort,
-  DriverEvent,
   DutyState,
   Mission,
   MissionKind,
@@ -36,6 +35,7 @@ export type {
   MissionRead,
   MissionRefusal,
   MissionResult,
+  RefuseResult,
   MissionStop,
   SignInResult,
 } from "./ports";

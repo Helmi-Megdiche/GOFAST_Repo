@@ -59,6 +59,10 @@ const apiOrder: Row = {
   address_unconfirmed: false,
   departure: { zone_id: "z1", zone_name: "Tunis" },
   arrival: { zone_id: "z2", zone_name: "Sfax" },
+  pickup_slot: {
+    start_at: MORNING.toISOString(),
+    end_at: new Date(MORNING.getTime() + 2 * 3_600_000).toISOString(),
+  },
   status: "confirmed",
   service: "express",
   payment_mode: "cashPickup",

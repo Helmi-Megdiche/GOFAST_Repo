@@ -332,6 +332,92 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
     expect(other.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
   });
 
+  // #139: a deadlock forced once in the order's transaction (a trigger raises 40P01 on the first insert only: a sequence
+  // is not rolled back with the transaction). The retry of Db.withActor re-runs the transaction, not the service: the
+  // proof was spent once, before it, so the order is created. A retry around the service would spend the proof again
+  // and answer 422 phone_check_id invalid (the twin).
+  it("#139: a deadlock in the order's transaction is retried once, the order is created once, and the proof is spent once", async () => {
+    ip = "10.20.1.9";
+    await q(`create sequence public.t139_once`);
+    await q(`create function public.t139_deadlock_once() returns trigger language plpgsql security definer as $$
+      begin
+        if nextval('public.t139_once') = 1 then raise exception 'forced deadlock' using errcode = '40P01'; end if;
+        return new;
+      end $$`);
+    await q(
+      `create trigger t139_deadlock before insert on core.orders for each row execute function public.t139_deadlock_once()`,
+    );
+    try {
+      const who = await customer(false);
+      const check = await proof(who.phone, "order");
+      const before = await orders();
+      const res = await place(who, orderBody(await newQuote(), who, { phone_check_id: check }));
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      expect(await orders()).toBe(before + 1);
+      expect(Number((await q(`select last_value from public.t139_once`)).rows[0].last_value)).toBe(
+        2,
+      );
+    } finally {
+      await q(`drop trigger t139_deadlock on core.orders`);
+      await q(`drop function public.t139_deadlock_once()`);
+      await q(`drop sequence public.t139_once`);
+    }
+  });
+
+  it("#139: a lock not given in time on cancel (a definer route) answers 409 busy AND writes the db_busy line with the operation", async () => {
+    ip = "10.20.1.11";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await q(`create function public.t139_busy_upd() returns trigger language plpgsql security definer as $$
+      begin raise exception 'forced lock timeout' using errcode = '55P03'; end $$`);
+    await q(
+      `create trigger t139_busy_upd before update on core.orders for each row execute function public.t139_busy_upd()`,
+    );
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    try {
+      const r = await call("POST", `/v1/orders/${order.id}/cancel`, {
+        body: { accepted_fee: "none" },
+        cookie: who.cookie,
+      });
+      expect(r.statusCode).toBe(409);
+      expect(r.json().error).toMatchObject({
+        code: "STATE_CONFLICT",
+        fields: [{ name: "request", reason: "busy" }],
+      });
+      const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("db_busy"));
+      expect(lines.map((l) => JSON.parse(l))).toEqual([
+        expect.objectContaining({ event: "db_busy", code: "55P03", operation: "cancelOrder" }),
+      ]);
+    } finally {
+      warn.mockRestore();
+      await q(`drop trigger t139_busy_upd on core.orders`);
+      await q(`drop function public.t139_busy_upd()`);
+    }
+  });
+
+  it("#139: a lock not given in time (55P03) answers 409 busy and writes nothing", async () => {
+    ip = "10.20.1.10";
+    await q(`create function public.t139_busy() returns trigger language plpgsql security definer as $$
+      begin raise exception 'forced lock timeout' using errcode = '55P03'; end $$`);
+    await q(
+      `create trigger t139_busy before insert on core.orders for each row execute function public.t139_busy()`,
+    );
+    try {
+      const who = await customer();
+      const before = await orders();
+      const res = await place(who, orderBody(await newQuote(), who));
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toMatchObject({
+        code: "STATE_CONFLICT",
+        fields: [{ name: "request", reason: "busy" }],
+      });
+      expect(await orders()).toBe(before);
+    } finally {
+      await q(`drop trigger t139_busy on core.orders`);
+      await q(`drop function public.t139_busy()`);
+    }
+  });
+
   it("R203: a tracking number already used is drawn again, in a savepoint, and the order is still created once", async () => {
     ip = "10.20.1.6";
     const who = await customer();
@@ -978,6 +1064,46 @@ describe("GH-22 RV-22: every database check the input can reach is answered firs
 });
 
 describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
+  it("GH-120 120b: GET /v1/orders/{id} carries the order's own events, oldest first, status and time only; the list carries none", async () => {
+    ip = "10.20.3.4";
+    const a = await customer();
+    const b = await customer();
+    const order = (await place(a, orderBody(await newQuote(), a))).json();
+    const canceled = await call("POST", `/v1/orders/${order.id}/cancel`, {
+      body: { accepted_fee: "none" },
+      cookie: a.cookie,
+    });
+    expect(canceled.statusCode, JSON.stringify(canceled.json())).toBe(200);
+    // an event of another subject (a parcel) must not show among the order's events
+    await q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at)
+       select o.id, 'parcel', p.id, 'received', 'canceled', now() from core.orders o join core.parcels p on p.order_id = o.id where o.id = $1 limit 1`,
+      [order.id],
+    );
+    const stored = (
+      await q(
+        `select to_status, occurred_at from core.status_events where order_id = $1 and subject_type = 'order' order by occurred_at, seq`,
+        [order.id],
+      )
+    ).rows;
+    expect(stored.length).toBeGreaterThanOrEqual(2);
+    const read = await call("GET", `/v1/orders/${order.id}`, { cookie: a.cookie });
+    expect(read.statusCode).toBe(200);
+    const detail = read.json();
+    expect(detail.events).toEqual(
+      stored.map((e) => ({ status: e.to_status, at: new Date(e.occurred_at).toISOString() })),
+    );
+    expect(detail.events[0].status).toBe("received");
+    expect(detail.events.at(-1).status).toBe("canceled");
+    // RV-18: never who made a change, or where
+    expect(JSON.stringify(detail)).not.toMatch(/actor_id|location|subject_id/);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === order.id)).not.toHaveProperty("events");
+    expect((await call("GET", `/v1/orders/${order.id}`, { cookie: b.cookie })).statusCode).toBe(
+      404,
+    );
+  });
+
   it("each customer lists and reads only their own orders, newest first, with a cursor; another's order is 404", async () => {
     ip = "10.20.3.1";
     const a = await customer();
@@ -1020,6 +1146,48 @@ describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
         .statusCode,
     ).toBe(400);
     expect((await call("GET", "/v1/orders")).statusCode).toBe(401);
+  });
+
+  it("GH-140: the pickup window sent at creation comes back unchanged from the create, GET /v1/orders/{id} and the list", async () => {
+    ip = "10.20.3.3";
+    const a = await customer();
+    const body = orderBody(await newQuote(), a);
+    const created = await place(a, body);
+    expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+    const slot = body.sender.slot;
+    expect(created.json().pickup_slot).toEqual(slot);
+    const one = (await call("GET", `/v1/orders/${created.json().id}`, { cookie: a.cookie })).json();
+    expect(one.pickup_slot).toEqual(slot);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === created.json().id).pickup_slot).toEqual(
+      slot,
+    );
+  });
+
+  it("GH-140: a window sent with a +01:00 offset (Tunis time) comes back as the same two instants in UTC, from the create, the read and the list", async () => {
+    ip = "10.20.3.4";
+    const a = await customer();
+    const body = orderBody(await newQuote(), a);
+    const utc = body.sender.slot as { start_at: string; end_at: string };
+    // The same two instants, written the way a browser in Tunis may write them.
+    const tunis = (iso: string) =>
+      new Date(Date.parse(iso) + 3_600_000).toISOString().replace("Z", "+01:00");
+    body.sender.slot = { start_at: tunis(utc.start_at), end_at: tunis(utc.end_at) };
+    const created = await place(a, body);
+    expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+    const expected = {
+      start_at: new Date(utc.start_at).toISOString(),
+      end_at: new Date(utc.end_at).toISOString(),
+    };
+    const one = (await call("GET", `/v1/orders/${created.json().id}`, { cookie: a.cookie })).json();
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie }))
+      .json()
+      .items.find((o: { id: string }) => o.id === created.json().id);
+    for (const slot of [created.json().pickup_slot, one.pickup_slot, listed.pickup_slot]) {
+      expect(slot).toEqual(expected);
+      expect(slot.start_at, "UTC, written with Z").toMatch(/Z$/);
+      expect(slot.end_at, "UTC, written with Z").toMatch(/Z$/);
+    }
   });
 
   it("a page of orders reads its parcels in one query, not one per order", async () => {
@@ -1236,8 +1404,17 @@ async function staffSession(role: "agent" | "customer_service" = "agent"): Promi
   const { SessionStore } = await import("../auth/sessions.ts");
   return new SessionStore(redis).create(id, true, validFrom);
 }
-const cancelCall = (who: { cookie: string }, id: string, accepted_fee: string) =>
-  call("POST", `/v1/orders/${id}/cancel`, { body: { accepted_fee }, cookie: who.cookie });
+/** RV-05 (GH-152): `applies` carries the amount shown, by default the PROVISIONAL 5000 of the test database. */
+const cancelCall = (
+  who: { cookie: string },
+  id: string,
+  accepted_fee: string,
+  amount: number | null = accepted_fee === "applies" ? 5000 : null,
+) =>
+  call("POST", `/v1/orders/${id}/cancel`, {
+    body: { accepted_fee, ...(amount === null ? {} : { accepted_fee_millimes: amount }) },
+    cookie: who.cookie,
+  });
 const statusOf = async (id: string) =>
   (await q("select status from core.orders where id = $1", [id])).rows[0].status as string;
 const eventCount = async (id: string) =>
@@ -1388,6 +1565,70 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     ).toEqual({ status: "finished", end_reason: "orderCanceled" });
   });
 
+  it("GH-152 RV-05: the fee setting changes after the client read it: 422 on accepted_fee_millimes, nothing written; the amount read again cancels", async () => {
+    ip = "10.20.8.9";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await q("update core.orders set status = 'assigned' where id = $1", [order.id]);
+    await q(
+      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      [order.id],
+    );
+    const shown = (await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).json()
+      .cancel_option;
+    expect(shown).toMatchObject({ option: "withFee", fee_millimes: 5000 });
+    const row = () =>
+      q(
+        "select o.status, o.cancel_fee, o.cancel_fee_millimes, o.canceled_at, (select count(*) from core.status_events e where e.order_id = o.id) as events, (select status from core.missions m where m.order_id = o.id) as mission from core.orders o where o.id = $1",
+        [order.id],
+      ).then((r) => r.rows[0]);
+    const before = await row();
+    try {
+      await q("update core.pricing_settings set cancel_fee_millimes = 7000");
+      for (const [accepted, amount] of [
+        ["applies", 5000], // the amount the client saw, no longer the one that applies
+        ["applies", null], // no amount
+        ["none", 0], // an amount without a fee (the fee check comes first: none is not the fee here)
+      ] as const) {
+        const res = await cancelCall(who, order.id, accepted, amount);
+        expect(res.statusCode).toBe(422);
+        expect(res.json().error.code).toBe("RULE_REFUSED");
+      }
+      expect((await cancelCall(who, order.id, "applies", 5000)).json().error.fields).toEqual([
+        { name: "accepted_fee_millimes", reason: "feeRequired" },
+      ]);
+      expect(await row()).toEqual(before);
+      const again = (await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).json();
+      expect(again.cancel_option.fee_millimes).toBe(7000);
+      expect((await cancelCall(who, order.id, "applies", 7000)).json()).toEqual({
+        status: "canceled",
+        fee: "applies",
+      });
+      expect((await row()).cancel_fee_millimes).toBe("7000");
+      // R202 replay by state: the stored fee, whatever amount comes with it, no new event
+      const events = (await row()).events;
+      expect((await cancelCall(who, order.id, "applies", 1)).json()).toEqual({
+        status: "canceled",
+        fee: "applies",
+      });
+      expect((await row()).events).toBe(events);
+    } finally {
+      await q("update core.pricing_settings set cancel_fee_millimes = 5000");
+    }
+  });
+
+  it("GH-152 RV-05: a free cancel with an amount is refused on accepted_fee_millimes and writes nothing", async () => {
+    ip = "10.20.8.10";
+    const who = await customer();
+    const order = await unpinnedOrder(who);
+    const res = await cancelCall(who, order.id, "none", 0);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.fields).toEqual([
+      { name: "accepted_fee_millimes", reason: "feeRequired" },
+    ]);
+    expect(await statusOf(order.id)).toBe("received");
+  });
+
   it("a failed pickup: the back office decides (no amount); the pickup on: claimOnly; a final state: notCancellable (409, field status)", async () => {
     ip = "10.20.8.4";
     const who = await customer();
@@ -1444,6 +1685,11 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
       "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
       [chosen.id],
     );
+    const noAmount = await cancelCall(agent, chosen.id, "applies", null); // Q10 staff send the amount too
+    expect(noAmount.statusCode).toBe(422);
+    expect(noAmount.json().error.fields).toEqual([
+      { name: "accepted_fee_millimes", reason: "feeRequired" },
+    ]);
     expect((await cancelCall(agent, chosen.id, "applies")).json()).toEqual({
       status: "canceled",
       fee: "applies",

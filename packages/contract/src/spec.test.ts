@@ -895,8 +895,20 @@ describe("generated types", () => {
 });
 
 describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
-  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
-  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  // A schema written as `allOf` of local refs (Order = allOf [OrderFields], 120b) is read through its parts, so a test
+  // never reads an empty `properties` and passes by accident.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
   const op = (id: string) => operations.find((o) => o.id === id);
 
   it("R201_T04: POST /v1/zone-checks is a public, limited addition", () => {
@@ -987,6 +999,30 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
   });
 
+  it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
+    const schemaOf = (id: string, status: string) =>
+      (
+        (
+          ((operations.find((o) => o.id === id)?.op as Json).responses as Record<string, Json>)[
+            status
+          ]!.content as Record<string, Json>
+        )["application/json"]!.schema as Json
+      ).$ref;
+    expect(schemaOf("getOrder", "200")).toBe("#/components/schemas/OrderDetail");
+    expect(schemaOf("createOrder", "201")).toBe("#/components/schemas/Order");
+    expect(schemaOf("confirmOrder", "200")).toBe("#/components/schemas/Order");
+    expect(props("Order").events).toBeUndefined();
+    expect(required("OrderDetail")).toEqual(
+      expect.arrayContaining(["events", "id", "status", "cancel_option"]),
+    );
+    expect(schemas.Order?.unevaluatedProperties).toBe(false);
+    expect(schemas.OrderDetail?.unevaluatedProperties).toBe(false);
+    // only the status and the time of each event: never who made the change, or where (RV-18)
+    const item = (props("OrderDetail").events as Json).items as Json;
+    expect(Object.keys(item.properties as Json).sort()).toEqual(["at", "status"]);
+    expect(item.additionalProperties).toBe(false);
+  });
+
   it("GH-22 RV-05 R607: createOrder lists the 422 reasons it can answer", () => {
     const op = operations.find((o) => o.id === "createOrder")?.op as Json;
     for (const reason of [
@@ -1017,6 +1053,13 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(String(confirm.description)).toContain("notWaitingForConfirmation");
     const fee = (schemas.CancelRequest?.properties as Record<string, Json>).accepted_fee as Json;
     expect(String(fee.description)).toMatch(/staff/i);
+  });
+
+  it("GH-152 RV-05: CancelRequest.accepted_fee_millimes is Money (the amount shown), optional", () => {
+    const cancel = schemas.CancelRequest as Json;
+    const amount = (cancel.properties as Record<string, Json>).accepted_fee_millimes as Json;
+    expect(amount.$ref).toBe("#/components/schemas/Money");
+    expect(cancel.required as string[]).not.toContain("accepted_fee_millimes");
   });
 
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {

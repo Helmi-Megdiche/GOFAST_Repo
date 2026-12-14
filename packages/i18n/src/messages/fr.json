@@ -1952,7 +1952,7 @@
       "keypad": "Clavier numérique",
       "erase": "Effacer",
       "submit": "Valider",
-      "wrong": "Code incorrect. Essais restants : {count}.",
+      "wrong": "Code incorrect.",
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
       "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable."
     },
@@ -1979,7 +1979,9 @@
       "sendOffer": "Envoyer une nouvelle offre",
       "offerSent": "Offre envoyée. Elle expire à la fin du délai d'acceptation.",
       "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
-      "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté."
+      "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté.",
+      "sendOfferNoDelay": "Envoyer une offre sans délai",
+      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours."
     },
     "missions": {
       "header": "En service",
@@ -2001,7 +2003,8 @@
       "routeWazeLabel": "Itinéraire Waze : {street}",
       "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
       "emptyTitle": "Aucune mission pour le moment",
-      "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées."
+      "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
+      "noCash": "Sans encaissement"
     },
     "alert": {
       "title": "Nouvelle mission",

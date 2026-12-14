@@ -1,0 +1,48 @@
+import { Logger } from "@nestjs/common";
+import { describe, expect, it, vi } from "vitest";
+import type { Db } from "./db/index.ts";
+import { startWorkerLoops } from "./worker-loops.ts";
+
+// #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
+// because its message could hold a phone.
+describe("#139: worker passes and the database limits", () => {
+  const passWith = async (code: string) => {
+    const failing = {
+      withWorker: () =>
+        Promise.reject(
+          new Error("Failed query +21620111001", {
+            cause: Object.assign(new Error("x"), { code }),
+          }),
+        ),
+    } as unknown as Db;
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const loops = startWorkerLoops(
+      failing,
+      { sender: { send: vi.fn() } as never },
+      {
+        smsMs: 5,
+        quotesMs: 1_000_000,
+        idempotencyMs: 1_000_000,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    return lines;
+  };
+
+  it.each([["55P03"], ["57014"]])(
+    "%s: one line per pass with the job and the code, nothing else",
+    async (code) => {
+      const lines = await passWith(code);
+      expect(lines.length).toBeGreaterThan(0);
+      expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "sms", code });
+      expect(lines.join("\n")).not.toContain("+216");
+    },
+  );
+
+  it("another failure (a unique violation) leaves no line", async () => {
+    expect(await passWith("23505")).toEqual([]);
+  });
+});

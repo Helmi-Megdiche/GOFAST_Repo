@@ -13,6 +13,8 @@ import {
   type PriceTable,
   type ServiceCode,
 } from "@fastgo/domain";
+import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
+import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
@@ -39,7 +41,29 @@ export type ZoneCheckRequest = Schemas["ZoneCheckRequest"];
 export type ZoneCheckOut = Schemas["ZoneCheck"];
 type LineOut = QuoteOut["lines"][number];
 
-/** PROVISIONAL (not in the cahier): the limit of the two public routes that cost a lookup, per IP. */
+// The four governorates of the zones (migration 0008 CHECK), named as packages/i18n names them (order.address.governorates, approved in #165).
+const GOVERNORATE_KEYS = {
+  Tunis: "tunis",
+  Ariana: "ariana",
+  "Ben Arous": "benArous",
+  Manouba: "manouba",
+} as const;
+
+/** `governorate_ar` and `governorate_en` for a zone; a governorate outside the four keeps its stored name (nothing is invented). */
+export function governorateNames(governorate: string | null): {
+  governorate_ar: string;
+  governorate_en: string;
+} {
+  const key =
+    governorate === null ? undefined : (GOVERNORATE_KEYS as Record<string, string>)[governorate];
+  if (key === undefined)
+    return { governorate_ar: governorate ?? "", governorate_en: governorate ?? "" };
+  const names = (m: typeof en) =>
+    (m.order.address.governorates as Record<string, string>)[key] ?? "";
+  return { governorate_ar: names(ar), governorate_en: names(en) };
+}
+
+/** PROVISIONAL (not in the cahier): the default limit of the two public routes that cost a lookup, per caller (account if signed in, else IP). The setting is PRICING_LIMIT_PER_MINUTE. */
 export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
 
 export type ZoneRow = {
@@ -121,11 +145,14 @@ export type Deps = {
   store: PricingStore;
   keys: Keys;
   limiter: RateLimiter;
+  /** The limit of the two lookup routes; defaults to `PRICING_LIMITS.perIp` (120 per minute). */
+  limit?: { limit: number; windowMs: number };
   /** The clock: the only source of time of the module. */
   now?: () => Date;
   newId?: () => string;
 };
-export type Ctx = { ip: string; requestId: string };
+/** `accountId` is set when the caller is signed in: it is then counted by account, not by address (GH-161 point 5). */
+export type Ctx = { ip: string; requestId: string; accountId?: string };
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
@@ -154,12 +181,10 @@ export class PricingService {
   }
 
   private async limit(scope: string, ctx: Ctx): Promise<void> {
-    const key = `rl:${scope}:${this.d.keys.mac(scope, ipKey(ctx.ip))}`;
-    const r = await this.d.limiter.hit(
-      key,
-      PRICING_LIMITS.perIp.limit,
-      PRICING_LIMITS.perIp.windowMs,
-    );
+    const subject = ctx.accountId ? `account:${ctx.accountId}` : ipKey(ctx.ip);
+    const key = `rl:${scope}:${this.d.keys.mac(scope, subject)}`;
+    const { limit, windowMs } = this.d.limit ?? PRICING_LIMITS.perIp;
+    const r = await this.d.limiter.hit(key, limit, windowMs);
     if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
   }
 
@@ -205,6 +230,7 @@ export class PricingService {
           name_ar: z.nameAr,
           name_en: z.nameEn,
           governorate: z.governorate ?? "",
+          ...governorateNames(z.governorate),
         })),
       };
     });

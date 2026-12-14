@@ -3,6 +3,7 @@ node_modules/
 .turbo/
 dist/
 dist-e2e/
+dist-devapk/
 .env
 .env.local
 .env.*.local
@@ -17,3 +18,5 @@ __pycache__/
 blob-report/
 .next-api/
 playwright-report-api/
+playwright-report-smoke/
+apps/web/e2e-smoke/.auth/

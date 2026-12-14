@@ -608,7 +608,9 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
 | `driverApp.dev.offerOffDuty` | أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً. | Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord. | [ ] |
 | `driverApp.dev.offerSent` | تم إرسال العرض. ينتهي عند انتهاء مهلة القبول. | Offre envoyée. Elle expire à la fin du délai d'acceptation. | [ ] |
+| `driverApp.dev.offerSentNoDelay` | تم إرسال العرض. لا تنتهي صلاحيته: بدون عدّ تنازلي. | Offre envoyée. Elle n'expire pas : aucun compte à rebours. | [ ] |
 | `driverApp.dev.sendOffer` | إرسال عرض جديد | Envoyer une nouvelle offre | [ ] |
+| `driverApp.dev.sendOfferNoDelay` | إرسال عرض بدون مهلة | Envoyer une offre sans délai | [ ] |
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
@@ -639,6 +641,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
 | `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
 | `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
+| `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
 | `driverApp.missions.route` | المسار | Itinéraire | [ ] |
 | `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
@@ -664,7 +667,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
 | `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
 | `driverApp.signIn.submit` | تأكيد | Valider | [ ] |
-| `driverApp.signIn.wrong` | الرمز غير صحيح. المحاولات المتبقية: {count}. | Code incorrect. Essais restants : {count}. | [ ] |
+| `driverApp.signIn.wrong` | الرمز غير صحيح. | Code incorrect. | [ ] |
 | `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
 | `driverApp.sound.enable` | تفعيل الصوت | Activer le son | [ ] |
 | `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |

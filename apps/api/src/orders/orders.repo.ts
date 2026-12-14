@@ -1,7 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { cancelFeeOf, cancelOption, cashOrderBlocked, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
-import type { Db, Tx } from "../db/index.ts";
+import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
@@ -13,6 +13,7 @@ import {
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
+  type OrderDetailOut,
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
@@ -56,7 +57,9 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   const code = e.cause?.code ?? e.code;
   if (code === "P0002") return new ApiError("NOT_FOUND");
   if (code === "42501") return new ApiError("ACCESS_DENIED");
-  if (code === "40001" || code === "40P01") return new ApiError("STATE_CONFLICT");
+  if (code === "40001") return new ApiError("STATE_CONFLICT");
+  // #139: 40P01 (a deadlock after its one retry) and 55P03 (a lock not given in time) are NOT mapped here: they reach the
+  // error filter as they are, which answers 409 `busy` AND writes the `db_busy` line with the operation (change 3).
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
   if (code === "55000")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
@@ -66,7 +69,7 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
 const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
-  o.sender_name, o.sender_phone, o.address_unconfirmed,
+  o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
   pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
@@ -87,6 +90,11 @@ export class OrdersRepo implements OrdersPort {
 
   private run<T>(actor: Actor | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return actor ? this.db.withActor(actor, fn) : this.db.withNoActor(fn);
+  }
+
+  /** #139: a write of `DEADLOCK_RETRY` (db/retry.ts): a deadlock re-runs `fn` once, on a fresh transaction. */
+  private runRetry<T>(op: DeadlockRetryOp, actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.withActor(actor, fn, op);
   }
 
   async findByScope(
@@ -147,7 +155,7 @@ export class OrdersRepo implements OrdersPort {
       actor.role === "merchant"
         ? { account: null, company: actor.accountId }
         : { account: actor.userId, company: null };
-    return this.run(actor, async (tx) => {
+    return this.runRetry("createOrder", actor, async (tx) => {
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).
@@ -422,10 +430,26 @@ export class OrdersRepo implements OrdersPort {
     return { items, more };
   }
 
-  async get(actor: Actor, id: string): Promise<OrderOut | null> {
+  async get(actor: Actor, id: string): Promise<OrderDetailOut | null> {
     return this.run(actor, async (tx) => {
       const order = (await this.read(tx, sql`o.id = ${id}::uuid`))[0];
-      return order ? stripCursor(order) : null;
+      if (!order) return null;
+      // 120b: the order's own events (not those of its parcels or missions), oldest first. Only the status and the
+      // time are named: never `actor_id` or `location` (the app may select every column, RV-18).
+      const events = (
+        await tx.execute(
+          sql`select e.to_status, e.occurred_at from core.status_events e
+               where e.order_id = ${id}::uuid and e.subject_type = 'order'
+               order by e.occurred_at, e.seq`,
+        )
+      ).rows as Raw[];
+      return {
+        ...stripCursor(order),
+        events: events.map((e) => ({
+          status: e.to_status as OrderDetailOut["events"][number]["status"],
+          at: iso(e.occurred_at),
+        })),
+      };
     });
   }
 
@@ -503,7 +527,7 @@ export class OrdersRepo implements OrdersPort {
     now: () => Date,
   ): Promise<CancelResultOut> {
     return this.definer(() =>
-      this.run(actor, async (tx) => {
+      this.runRetry("cancelOrder", actor, async (tx) => {
         const decision = decide(await this.lock(tx, id, "cancel"));
         if (decision.kind === "replay") return { status: "canceled" as const, fee: decision.fee };
         await tx.execute(
@@ -521,7 +545,7 @@ export class OrdersRepo implements OrdersPort {
     now: () => Date,
   ): Promise<OrderOut> {
     return this.definer(() =>
-      this.run(actor, async (tx) => {
+      this.runRetry("confirmOrder", actor, async (tx) => {
         if (decide(await this.lock(tx, id, "confirm")) === "confirm") {
           await tx.execute(
             sql`select core.confirm_order(${id}::uuid, ${now().toISOString()}::timestamptz)`,
@@ -552,8 +576,19 @@ export class OrdersRepo implements OrdersPort {
 const stripCursor = ({ cursor: _cursor, ...order }: OrderOut & { cursor: string }): OrderOut =>
   order;
 
+function pickupSlot(r: Raw): OrderOut["pickup_slot"] {
+  if (r.pickup_slot_start == null || r.pickup_slot_end == null) {
+    // RV-28: a row from before 0011 has no window. The read fails with the standard body and says which order (the id only), as F1 of 120a does.
+    new Logger("orders").error(
+      `the order ${String(r.id)} has no pickup window (made before 0011): the read cannot answer for it`,
+    );
+    throw new ApiError("INTERNAL_ERROR");
+  }
+  return { start_at: iso(r.pickup_slot_start), end_at: iso(r.pickup_slot_end) };
+}
+
 /** The contract's Order from a row and its parcels. The money is integer millimes. */
-function toOrder(
+export function toOrder(
   r: Raw,
   parcels: Raw[],
   proofAt: Map<string, string>,
@@ -577,6 +612,8 @@ function toOrder(
     address_unconfirmed: Boolean(r.address_unconfirmed),
     departure: zone(r.departure_zone_id, r.departure_zone_name),
     arrival: zone(r.arrival_zone_id, r.arrival_zone_name),
+    // Every order the API creates has its window (0011 orders_pickup_slot); a row from before 0011 has none: an error, not a made-up window.
+    pickup_slot: pickupSlot(r),
     sender: {
       name: (r.sender_name as string | null) ?? null,
       phone: (r.sender_phone as string | null) ?? null,

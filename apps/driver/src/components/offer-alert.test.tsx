@@ -4,7 +4,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import { FIXTURE_MISSIONS } from "@/lib/data/fixtures/missions";
-import type { DriverEvent, Mission, MissionResult } from "@/lib/data";
+import type { Mission, MissionResult, RefuseResult } from "@/lib/data";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,8 +12,8 @@ const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
 const t = messages.fr.driverApp;
 
 const port = {
-  accept: vi.fn<(id: string, event: DriverEvent) => Promise<MissionResult>>(),
-  refuse: vi.fn<(id: string, reason: string, event: DriverEvent) => Promise<MissionResult>>(),
+  accept: vi.fn<(id: string) => Promise<MissionResult>>(),
+  refuse: vi.fn<(id: string, reason: string) => Promise<RefuseResult>>(),
   expireDue: vi.fn<(now: number) => Promise<string[]>>(),
 };
 const SNAPSHOT = { status: "playing", unlocked: true } as const;
@@ -40,7 +40,7 @@ vi.mock("@/components/missions-provider", () => ({ useMissions: () => provider }
 const { OfferAlerts } = await import("./offer-alert");
 
 const base = FIXTURE_MISSIONS[0] as Mission;
-const offer = (id: string, offeredAtMs: number, delayMs = 120_000): Mission => {
+const offer = (id: string, offeredAtMs: number, delayMs: number | null = 120_000): Mission => {
   const { driverId: _d, ...rest } = FIXTURE_MISSIONS[0] as Mission & { driverId: string };
   void _d;
   return {
@@ -49,16 +49,25 @@ const offer = (id: string, offeredAtMs: number, delayMs = 120_000): Mission => {
     status: "proposed",
     trackingCode: `FG-${id.toUpperCase().padEnd(4, "0").slice(0, 4)}-AAAA`,
     offeredAt: new Date(offeredAtMs).toISOString(),
-    expiresAt: new Date(offeredAtMs + delayMs).toISOString(),
+    // the offer view shows no recipient name: the server holds it back until the mission is accepted
+    delivery: { ...rest.delivery, name: null },
+    expiresAt: delayMs === null ? null : new Date(offeredAtMs + delayMs).toISOString(),
   };
 };
 const serverNow = () => new Date(Date.now()).toISOString();
+const refusedOk = (id = "a1"): RefuseResult => ({
+  ok: true,
+  refused: { id, status: "refused" },
+  serverNow: serverNow(),
+});
 const ok = (m: Mission): MissionResult => ({
   ok: true,
   mission: { ...m, status: "accepted" },
   serverNow: serverNow(),
 });
-const refused = (reason: Extract<MissionResult, { ok: false }>["reason"]): MissionResult => ({
+const refused = (
+  reason: Extract<MissionResult, { ok: false }>["reason"],
+): Extract<MissionResult, { ok: false }> => ({
   ok: false,
   reason,
   serverNow: serverNow(),
@@ -155,26 +164,16 @@ describe("AL05 alert component (LIV-03)", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("a retry after a storage problem reuses the same event id and time (R402); the next offer gets its own", async () => {
+  it("a storage problem shows the error line and the next click sends the same accept again (the server replays by state)", async () => {
     port.accept.mockResolvedValueOnce(refused("unavailable"));
     port.accept.mockImplementation(() => Promise.resolve(ok(base)));
     await render();
     await click(button(t.alert.accept));
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.genericError);
     expect(dialog()).not.toBeNull();
-    vi.setSystemTime(T0 + 5000);
     await click(button(t.alert.accept));
-    expect(port.accept).toHaveBeenCalledTimes(2);
-    const [first, second] = port.accept.mock.calls.map((c) => c[1]);
-    expect(second).toEqual(first);
-    expect(first?.eventId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(port.accept.mock.calls).toEqual([["a1"], ["a1"]]);
     expect(dialog()).toBeNull();
-
-    // another offer: a new event
-    provider.offers = [offer("b2", T0)];
-    await render();
-    await click(button(t.alert.accept));
-    expect(port.accept.mock.calls[2]?.[1].eventId).not.toBe(first?.eventId);
   });
 
   it("an exception from the port is an error line, not a crash, and the next click retries", async () => {
@@ -188,11 +187,7 @@ describe("AL05 alert component (LIV-03)", () => {
   });
 
   it("refuse: a reason that is too short or only spaces sends nothing and shows the error; a good one is trimmed and sent", async () => {
-    port.refuse.mockResolvedValue({
-      ok: true,
-      mission: { ...base, status: "refused" },
-      serverNow: serverNow(),
-    });
+    port.refuse.mockResolvedValue(refusedOk());
     await render();
     await click(button(t.alert.refuse));
     expect(sound.stop).toHaveBeenCalled();
@@ -209,30 +204,26 @@ describe("AL05 alert component (LIV-03)", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("a different reason after a lost answer is a new event; the same reason keeps its event", async () => {
+  it("a refusal after a storage problem sends the reason again, trimmed, and the dialog closes on the answer {id, status}", async () => {
     port.refuse.mockResolvedValueOnce(refused("unavailable"));
-    port.refuse.mockResolvedValueOnce(refused("unavailable"));
-    port.refuse.mockResolvedValue({
-      ok: true,
-      mission: { ...base, status: "refused" },
-      serverNow: serverNow(),
-    });
+    port.refuse.mockResolvedValue(refusedOk());
     await render();
     await click(button(t.alert.refuse));
-    await typeReason("Trop loin");
+    await typeReason("  Trop loin ");
     await click(button(t.alert.send));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.genericError);
     await click(button(t.alert.send));
-    await typeReason("Trop loin pour moi");
-    await click(button(t.alert.send));
-    const ids = port.refuse.mock.calls.map((c) => c[2].eventId);
-    expect(ids[1]).toBe(ids[0]);
-    expect(ids[2]).not.toBe(ids[0]);
+    expect(port.refuse.mock.calls).toEqual([
+      ["a1", "Trop loin"],
+      ["a1", "Trop loin"],
+    ]);
+    expect(dialog()).toBeNull();
   });
 
   it.each([
     ["expired", t.alert.expiredTitle],
     ["offDuty", t.alert.offDutyTitle],
-    ["illegalMove", t.alert.goneTitle],
+    ["notOffered", t.alert.goneTitle],
     ["notFound", t.alert.goneTitle],
   ] as const)(
     "a port answer of %s shows its message and OK closes the alert",
@@ -341,7 +332,7 @@ describe("AL05 alert component (LIV-03)", () => {
     const describedBy = d?.getAttribute("aria-describedby") ?? "";
     expect(describedBy).not.toBe("");
     const target = d?.ownerDocument.getElementById(describedBy);
-    expect(target?.textContent).toContain((FIXTURE_MISSIONS[0] as Mission).pickup.name);
+    expect(target?.textContent).toContain((FIXTURE_MISSIONS[0] as Mission).pickup.name ?? "");
     expect(d?.querySelector("section svg")).not.toBeNull();
   });
 
@@ -385,6 +376,55 @@ describe("AL05 alert component (LIV-03)", () => {
     provider.offers = [];
     await render();
     expect(host.querySelectorAll('dialog, [role="alertdialog"]')).toHaveLength(0);
+  });
+
+  it("the offer shows no recipient name when the delivery name is null, and no placeholder word either", async () => {
+    await render();
+    const text = dialog()?.textContent ?? "";
+    expect(text).toContain("Boutique Yasmine");
+    expect(text).not.toContain("Amel B.");
+    expect(text).not.toMatch(/null|undefined/);
+    // the delivery stop is its label and its address only: no empty element where the name would be
+    const lis = dialog()?.querySelectorAll("section ul > li") ?? [];
+    expect(lis[0]?.querySelectorAll("span")).toHaveLength(3);
+    // label, address and the landmark note: no element for the name
+    expect(lis[1]?.querySelectorAll("span")).toHaveLength(3);
+    expect(lis[1]?.querySelector(".font-display")).toBeNull();
+  });
+
+  describe("an offer with expires_at null (no delay set)", () => {
+    beforeEach(() => {
+      provider.offers = [offer("n0", T0 - 1000, null)];
+    });
+
+    it("shows no countdown and no progress bar, but still Accepter and Refuser", async () => {
+      await render();
+      expect(dialog()?.querySelector('[role="timer"]')).toBeNull();
+      expect(dialog()?.querySelector(".bg-navy-deep")).toBeNull();
+      expect(button(t.alert.accept)).toBeDefined();
+      expect(button(t.alert.refuse)).toBeDefined();
+    });
+
+    it("stays open and answerable however late it is: no expiry view, the port is never asked to expire it", async () => {
+      await render();
+      await act(async () => {
+        vi.setSystemTime(T0 + 10 * 86_400_000);
+        vi.advanceTimersByTime(1000);
+      });
+      expect(dialog()?.querySelector("h1")?.textContent).toBe(t.alert.title);
+      expect(port.expireDue).not.toHaveBeenCalled();
+      port.accept.mockResolvedValue(ok(base));
+      await click(button(t.alert.accept));
+      expect(port.accept).toHaveBeenCalledWith("n0");
+      expect(dialog()).toBeNull();
+    });
+
+    it("going off duty or the port no longer listing it still closes it", async () => {
+      await render();
+      provider.offers = [];
+      await render();
+      expect(dialog()).toBeNull();
+    });
   });
 
   it("Escape does not dismiss the alert", async () => {

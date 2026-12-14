@@ -27,7 +27,7 @@ export const differences = (contract: readonly string[], domain: readonly string
 describe("the contract copies the domain's enums", () => {
   it("Order.cancel_option.option is the domain's CancelOption, value for value", () => {
     const values = resolve(
-      resolve(resolve(schemas.Order).properties.cancel_option).properties.option,
+      resolve(resolve(schemas.OrderFields).properties.cancel_option).properties.option,
     ).enum as string[];
     expect(values, "the contract enum").toBeDefined();
     expect(differences(values, CANCEL_OPTIONS)).toEqual({ extra: [], missing: [] });

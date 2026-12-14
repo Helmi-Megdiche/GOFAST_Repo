@@ -3,7 +3,6 @@ import {
   afterPinAttempt,
   isPinFormat,
   pinLock,
-  remainingPinAttempts,
   type PinState,
 } from "@fastgo/domain";
 import { now } from "../../clock";
@@ -116,7 +115,8 @@ export function createMockAuthPort(): DriverAuthPort {
       }
       const afterLock = pinLock(after, at);
       if (afterLock.locked) return { ok: false, reason: "locked", lockedUntil: afterLock.until };
-      return { ok: false, reason: "wrong", attemptsLeft: remainingPinAttempts(after, at) };
+      // The count stays on the server side of the mock (it still locks); the phone is told nothing about it.
+      return { ok: false, reason: "wrong" };
     },
 
     currentSession,

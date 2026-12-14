@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { SessionResolver } from "../http/session.ts";
 import {
   type CatalogOut,
   type Ctx,
@@ -11,12 +12,31 @@ import {
   type ZoneCheckRequest,
 } from "./pricing.service.ts";
 
-const ctxOf = (req: FastifyRequest): Ctx => ({ ip: req.ip, requestId: String(req.id) });
+const base = (req: FastifyRequest): Ctx => ({ ip: req.ip, requestId: String(req.id) });
 
 /** The four public routes of issue #10. The guard has already checked the body against the contract. */
 @Controller("v1")
 export class PricingController {
-  constructor(@Inject(PricingService) private readonly pricing: PricingService) {}
+  constructor(
+    @Inject(PricingService) private readonly pricing: PricingService,
+    @Inject(SessionResolver) private readonly sessions: SessionResolver,
+  ) {}
+
+  /**
+   * GH-161 point 5: the two lookup routes are public, so the guard reads no session. A signed-in caller is counted by account;
+   * if the session store fails the caller is counted by address, and the route still answers.
+   */
+  private async ctxOf(req: FastifyRequest): Promise<Ctx> {
+    const ctx = base(req);
+    try {
+      const actor = await this.sessions.resolve(
+        (req.cookies ?? {}) as Record<string, string | undefined>,
+      );
+      return actor ? { ...ctx, accountId: actor.accountId } : ctx;
+    } catch {
+      return ctx;
+    }
+  }
 
   @Get("services")
   @HttpCode(200)
@@ -28,18 +48,18 @@ export class PricingController {
   @Post("zone-checks")
   @HttpCode(200)
   @Operation("createZoneCheck")
-  createZoneCheck(
+  async createZoneCheck(
     @Body() body: ZoneCheckRequest,
     @Req() req: FastifyRequest,
   ): Promise<ZoneCheckOut> {
-    return this.pricing.createZoneCheck(body, ctxOf(req));
+    return this.pricing.createZoneCheck(body, await this.ctxOf(req));
   }
 
   @Post("quotes")
   @HttpCode(201)
   @Operation("createQuote")
-  createQuote(@Body() body: QuoteRequest, @Req() req: FastifyRequest): Promise<QuoteOut> {
-    return this.pricing.createQuote(body, ctxOf(req));
+  async createQuote(@Body() body: QuoteRequest, @Req() req: FastifyRequest): Promise<QuoteOut> {
+    return this.pricing.createQuote(body, await this.ctxOf(req));
   }
 
   @Get("quotes/:id")

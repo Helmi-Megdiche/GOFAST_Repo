@@ -46,7 +46,8 @@ function CurrentCard({ mission }: { mission: Mission }) {
   const stop = stepStop(mission);
   return (
     <article
-      aria-labelledby="current-mission"
+      aria-labelledby={stop.name === null ? undefined : "current-mission"}
+      aria-label={stop.name === null ? mission.trackingCode : undefined}
       className="flex flex-col gap-3 rounded-xl border-2 border-orange bg-surface p-4"
     >
       <div className="flex items-center justify-between gap-2">
@@ -56,9 +57,11 @@ function CurrentCard({ mission }: { mission: Mission }) {
       <p className="text-sm text-muted">
         {mission.kind === "pickup" ? t("stepPickup") : t("stepDelivery")}
       </p>
-      <h2 id="current-mission" className="font-display text-xl font-semibold">
-        {stop.name}
-      </h2>
+      {stop.name === null ? null : (
+        <h2 id="current-mission" className="font-display text-xl font-semibold">
+          {stop.name}
+        </h2>
+      )}
       <p className="text-muted">
         {t("address", { street: stop.street, delegation: stop.delegation })}
       </p>
@@ -94,11 +97,15 @@ function NextItem({ mission }: { mission: Mission }) {
       </p>
       <p className="text-sm text-muted">
         {mission.cashMillimes === null
-          ? t("itemNoCash", { name: stop.name })
-          : t.rich("itemCash", {
-              name: stop.name,
-              amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
-            })}
+          ? stop.name === null
+            ? t("noCash")
+            : t("itemNoCash", { name: stop.name })
+          : stop.name === null
+            ? t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })
+            : t.rich("itemCash", {
+                name: stop.name,
+                amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
+              })}
       </p>
       <Directions mission={mission} />
     </li>

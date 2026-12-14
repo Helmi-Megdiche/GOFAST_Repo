@@ -51,6 +51,8 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
       name_ar: "باب البحر",
       name_en: "Bab Bhar",
       governorate: "Tunis",
+      governorate_ar: "تونس",
+      governorate_en: "Tunis",
     },
     {
       id: ZONES.marsa,
@@ -58,6 +60,8 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
       name_ar: "المرسى",
       name_en: "La Marsa",
       governorate: "Tunis",
+      governorate_ar: "تونس",
+      governorate_en: "Tunis",
     },
     {
       id: ZONES.outside,
@@ -65,6 +69,8 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
       name_ar: "منطقة تجريبية",
       name_en: "Test Zone",
       governorate: "Ariana",
+      governorate_ar: "أريانة",
+      governorate_en: "Ariana",
     },
   ],
   ...over,

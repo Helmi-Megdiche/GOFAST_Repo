@@ -404,8 +404,8 @@ describe("GH-120a: the definer caps its array at the list maximum, and the list 
     ).rows[0].id as string;
     const max = 100; // the `limit` maximum of the contract (listOrders)
     await q(
-      `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
-       select 'FG-L' || lpad(g::text, 3, '0') || '-0000', $1, $2, 'standard', 'cashPickup', 'sender', 5000, $3, $4, 'assigned' from generate_series(1, $5::int) g`,
+      `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+       select 'FG-L' || lpad(g::text, 3, '0') || '-0000', $1, $2, 'standard', 'cashPickup', 'sender', 5000, $3, $4, 'assigned', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z' from generate_series(1, $5::int) g`,
       [company, who.id, address, recipient, max + 1],
     );
     await q(

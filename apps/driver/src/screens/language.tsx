@@ -22,7 +22,7 @@ export function LanguageScreen() {
       : `/${current}`;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-surface">
+    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-surface pt-[var(--inset-top)]">
       <header className="flex min-h-16 items-center gap-2 px-2">
         <Link
           to={from}
@@ -51,7 +51,7 @@ export function LanguageScreen() {
         </fieldset>
         <p className="text-xs text-muted">{t("rtlHint")}</p>
       </main>
-      <footer className="flex-none border-t border-line px-4 pt-3 pb-4">
+      <footer className="flex-none border-t border-line px-4 pt-3 pb-[calc(1rem+var(--inset-bottom))]">
         <Button
           size="lg"
           fullWidth
