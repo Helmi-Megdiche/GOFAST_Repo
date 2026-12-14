@@ -411,9 +411,12 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
       // Before the sign-in the list is closed.
       expect((await agent.get("/v1/orders")).status(), "no session, no list").toBe(401);
 
-      // A wrong password or a wrong code is the same 401 (T60); one try each, the limits allow 5.
+      // A wrong password or a wrong code is the same 401 (T60); one try, the limits allow 5. The wrong code is derived from
+      // the real one, so it can never be the right one by chance.
+      const realCode = await staffCode(staff.totpSecret);
+      const wrongCode = String((Number(realCode) + 500000) % 1e6).padStart(6, "0");
       const wrong = await agent.post("/v1/staff/sessions", {
-        data: { identifier: staff.agent.email, password: staff.password, code: "000000" },
+        data: { identifier: staff.agent.email, password: staff.password, code: wrongCode },
       });
       expect(wrong.status(), "a wrong code is refused").toBe(401);
 
@@ -446,7 +449,10 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
 
     // The customer still sees their own order, and another customer (SMK-01's account) does not see it.
     expect((await orderByNumber(page, number)).tracking_number).toBe(number);
-    test.skip(!existsSync(SIGNUP_STATE), "SMK-01 saved no account, no second customer to compare");
+    if (!existsSync(SIGNUP_STATE)) {
+      test.info().annotations.push({ type: "skipped part", description: "SMK-01 saved no account, no second customer to compare" });
+      return;
+    }
     const other = await savedSession(browser, baseURL, SIGNUP_STATE);
     try {
       const res = await other.page.request.get(`/v1/orders?tracking=${number}`);

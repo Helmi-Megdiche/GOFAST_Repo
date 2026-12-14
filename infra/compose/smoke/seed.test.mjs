@@ -233,6 +233,41 @@ describe("seedStaff (GH-224)", () => {
     assert.equal(db.log.length, 0);
   });
 
+  const STAGING = { SITE_URL: "https://staging.gofast.test", APP_ENV: "development" };
+  const SMOKE = { SITE_URL: SITE, COMPOSE_PROFILES: "setup", APP_ENV: "development" };
+  const envOf = (values) => (key) => values[key];
+
+  it("refuses an env file whose SITE_URL is not a localhost origin (staging host, 127.0.0.1 api)", async () => {
+    const db = stubDb();
+    const env = envOf({ ...SMOKE, SITE_URL: STAGING.SITE_URL });
+    await assert.rejects(seedStaff(staffOptions(db, { base: "http://127.0.0.1:14000", env })), /SITE_URL .* not a localhost origin/);
+    await assert.rejects(seed({ base: "http://127.0.0.1:1", services: nodocker, code, env }), /SITE_URL .* not a localhost origin/);
+    assert.equal(db.log.length, 0);
+  });
+
+  it("refuses an env file without the setup compose profile (the staging example has none)", async () => {
+    const db = stubDb();
+    for (const profiles of [undefined, "", "monitoring"]) {
+      const env = envOf({ ...SMOKE, COMPOSE_PROFILES: profiles });
+      await assert.rejects(seedStaff(staffOptions(db, { env })), /COMPOSE_PROFILES .* setup/);
+      await assert.rejects(seed({ base: "http://127.0.0.1:1", services: nodocker, code, env }), /COMPOSE_PROFILES .* setup/);
+    }
+    await seedStaff(staffOptions(db, { env: envOf({ ...SMOKE, COMPOSE_PROFILES: "monitoring, setup" }) }));
+  });
+
+  it("refuses APP_ENV=production read from the env file itself, in both seeds", async () => {
+    const original = readFileSync(envFile, "utf8");
+    writeFileSync(envFile, original.replace("APP_ENV=development", "APP_ENV=production"));
+    try {
+      const db = stubDb();
+      await assert.rejects(seedStaff(staffOptions(db)), /APP_ENV=production/);
+      await assert.rejects(seed({ base: "http://127.0.0.1:1", services: nodocker, code }), /APP_ENV=production/);
+      assert.equal(db.log.length, 0);
+    } finally {
+      writeFileSync(envFile, original);
+    }
+  });
+
   it("refuses a hash that is not an argon2id string", async () => {
     const db = stubDb();
     await assert.rejects(seedStaff(staffOptions(db, { hash: async () => "x'; drop table core.accounts; --" })), /hash shape/);

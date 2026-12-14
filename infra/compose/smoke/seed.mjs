@@ -34,8 +34,8 @@ export const SMOKE_ACCOUNT = Object.freeze({
  */
 export const SMOKE_STAFF = Object.freeze({
   password: "smoke-fake-staff-password-1",
-  // 20 bytes, the size of a real secret. Fake, public: gitleaks:allow
-  totpSecret: Buffer.from("smoke-fake-totp-key!", "ascii"), // gitleaks:allow
+  // 20 bytes, the size of a real secret. Fake, public.
+  totpSecret: Buffer.from("smoke-fake-totp-key!", "ascii"),
   admin: Object.freeze({
     id: "5a0c0000-0000-4000-8000-0000000000a1",
     role: "admin",
@@ -108,16 +108,27 @@ function request(apiBase, method, path, body) {
   });
 }
 
+/**
+ * execFileSync with a short error: the message names the step and the exit status, never the command line or the SQL (they can
+ * hold a password hash or a secret), and the child's stderr is not passed through.
+ */
+function run(step, command, args, options = {}) {
+  try {
+    return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
+  } catch (error) {
+    throw new Error(`${step} failed${error?.status != null ? ` (exit ${error.status})` : ""}`);
+  }
+}
+
 function smsCode(phone, purpose) {
   // Through bash, not the script itself: Windows cannot run a .sh file directly (spawn EFTYPE); Git Bash's bash can.
-  return execFileSync("bash", [join(here, "sms-code.sh"), phone, purpose, envFile], { encoding: "utf8" }).trim();
+  return run("reading the SMS code", "bash", [join(here, "sms-code.sh"), phone, purpose, envFile]).trim();
 }
 
 /** The services running in this compose project; throws when docker cannot answer (then nothing is seeded). */
 function runningServices() {
-  const out = execFileSync("docker", ["compose", "--env-file", envFile, "ps", "--status", "running", "--services"], {
+  const out = run("docker compose ps", "docker", ["compose", "--env-file", envFile, "ps", "--status", "running", "--services"], {
     cwd: composeDir,
-    encoding: "utf8",
   });
   return out.split("\n").map((line) => line.trim()).filter(Boolean);
 }
@@ -129,20 +140,21 @@ function psql(user, sql) {
   const password = { postgres: envValue("POSTGRES_PASSWORD"), fastgo_migrator: envValue("FASTGO_MIGRATOR_PASSWORD") }[user];
   if (!password) throw new Error(`no password for ${user} in ${envFile}`);
   const host = "postgres"; // direct to PostgreSQL, like the migrate service: never PgBouncer for the operator
-  return execFileSync(
+  // The password goes through the environment of the docker client (a bare `-e PGPASSWORD`), never through the arguments.
+  return run(
+    `the database step as ${user}`,
     "docker",
-    ["compose", "--env-file", envFile, "run", "--rm", "-T", "--no-deps", "-e", `PGPASSWORD=${password}`, "--entrypoint", "psql",
+    ["compose", "--env-file", envFile, "run", "--rm", "-T", "--no-deps", "-e", "PGPASSWORD", "--entrypoint", "psql",
       "db-setup", "-h", host, "-U", user, "-d", "fastgo", "-v", "ON_ERROR_STOP=1", "-Atc", sql],
-    { cwd: composeDir, encoding: "utf8" },
+    { cwd: composeDir, env: { ...process.env, PGPASSWORD: password } },
   );
 }
 
 /** APP_ENV of the running api, "" when docker cannot say. */
 function runningApiEnv() {
   try {
-    return execFileSync("docker", ["compose", "--env-file", envFile, "exec", "-T", "api", "printenv", "APP_ENV"], {
+    return run("docker compose exec", "docker", ["compose", "--env-file", envFile, "exec", "-T", "api", "printenv", "APP_ENV"], {
       cwd: composeDir,
-      encoding: "utf8",
     }).trim();
   } catch {
     return "";
@@ -152,8 +164,13 @@ function runningApiEnv() {
 /** The api code that makes a password hash and a stored TOTP secret: the real modules, loaded only when staff is created. */
 async function apiCode() {
   const src = (file) => pathToFileURL(resolve(here, "../../../apps/api/src/auth", file)).href;
-  const { Passwords } = await import(src("password.ts"));
-  const { encryptSecret, parseTotpKey } = await import(src("totp.ts"));
+  let Passwords, encryptSecret, parseTotpKey;
+  try {
+    ({ Passwords } = await import(src("password.ts")));
+    ({ encryptSecret, parseTotpKey } = await import(src("totp.ts")));
+  } catch {
+    throw new Error("the staff seed needs Node 24 (type stripping) and pnpm install");
+  }
   const passwords = new Passwords();
   return {
     hash: (password) => passwords.hash(password),
@@ -166,10 +183,31 @@ function answered(step, status) {
   return new Error(status === 429 ? `${step} answered 429: rate limited, wait a minute and run again` : `${step} answered ${status}`);
 }
 
+/**
+ * The guard of both seeds: only the local smoke stack. The env file must say SITE_URL is a localhost origin and that the
+ * `setup` compose profile is on (the smoke env has it; the staging example does not, and 127.0.0.1 passes on the staging
+ * host), the api address must be local, and APP_ENV must not be production (file or running api).
+ * `env(key)` reads the env file; `appEnv()` asks the running api. Both are injectable for the tests.
+ */
+function assertLocalSmoke(apiBase, env = envValue, appEnv = runningApiEnv) {
+  if (!LOCAL_HOSTS.includes(new URL(apiBase).hostname)) throw new Error(`refused: ${apiBase} is not a local address`);
+  let siteHost = "";
+  try {
+    siteHost = new URL(env("SITE_URL") ?? "").hostname;
+  } catch {
+    // not a URL: refused below
+  }
+  if (!LOCAL_HOSTS.includes(siteHost)) throw new Error("refused: SITE_URL in the env file is not a localhost origin");
+  const profiles = (env("COMPOSE_PROFILES") ?? "").split(",").map((p) => p.trim());
+  if (!profiles.includes("setup")) throw new Error("refused: COMPOSE_PROFILES in the env file does not include setup (not the smoke stack)");
+  if (/^production$/i.test(env("APP_ENV") ?? "") || appEnv() === "production") throw new Error("refused: APP_ENV=production");
+}
+
 /** `options` exist for the tests (a stub api, no docker); a run from the command line uses the defaults. */
 export async function seed(options = {}) {
   const { phone, password, name } = SMOKE_ACCOUNT;
-  const { base: apiBase = base, services = runningServices, code: readCode = smsCode } = options;
+  const { base: apiBase = base, services = runningServices, code: readCode = smsCode, env = envValue, appEnv = () => "" } = options;
+  assertLocalSmoke(apiBase, env, appEnv);
   const call = (method, path, body) => request(apiBase, method, path, body);
   if (services().includes("worker")) {
     throw new Error("the worker is running: stop it (--scale worker=0), or the code would go to a real phone");
@@ -203,15 +241,11 @@ export async function seed(options = {}) {
  * --by, as the first setup; the agent by the admin). `staff:totp enrol` itself makes a random secret; the smoke test must know
  * the secret, so the same definer is called with the fixed fake one, encrypted by the same api code. No API route, no change to
  * the sign-in. The password hash is made by the api's own Passwords class. Run twice, it changes nothing.
- * `options` exist for the tests: `sql(user, statement)`, `hash`, `encrypt`, `appEnv`.
+ * `options` exist for the tests: `sql(user, statement)`, `hash`, `encrypt`, `appEnv`, `env`.
  */
 export async function seedStaff(options = {}) {
-  const { base: apiBase = base, sql = psql, appEnv = runningApiEnv } = options;
-  // The same guard as the customer seed and sms-code.sh: only the local smoke stack, never a production one.
-  if (!LOCAL_HOSTS.includes(new URL(apiBase).hostname)) throw new Error(`refused: ${apiBase} is not a local address`);
-  if (/^production$/i.test(envValue("APP_ENV") ?? "") || appEnv() === "production") {
-    throw new Error("refused: APP_ENV=production");
-  }
+  const { base: apiBase = base, sql = psql, appEnv = runningApiEnv, env = envValue } = options;
+  assertLocalSmoke(apiBase, env, appEnv);
   const { admin, agent, password, totpSecret } = SMOKE_STAFF;
   const ids = [admin.id, agent.id];
   const state = new Map(
@@ -255,11 +289,10 @@ export async function seedStaff(options = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  seed().then(
-    async (r) => console.log(JSON.stringify({ ...r, staff: await seedStaff() })),
-    (e) => {
+  seed()
+    .then(async (r) => console.log(JSON.stringify({ ...r, staff: await seedStaff() })))
+    .catch((e) => {
       console.error(`seed: ${e.message}`);
       process.exit(1);
-    },
-  );
+    });
 }
