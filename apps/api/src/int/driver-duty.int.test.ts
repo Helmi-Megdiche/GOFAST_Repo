@@ -69,7 +69,11 @@ afterAll(async () => {
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 type Res = { statusCode: number; headers: Record<string, unknown>; json: () => any; body: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Opts = { body?: unknown; cookie?: string; bearer?: string; headers?: Record<string, string> };
-const call = (method: "GET" | "PUT" | "DELETE", url: string, opts: Opts = {}): Promise<Res> =>
+const call = (
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  url: string,
+  opts: Opts = {},
+): Promise<Res> =>
   app.inject({
     method,
     url,
@@ -743,7 +747,9 @@ describe("GH-205 DA2 S1: going on duty needs a phone, and races a phone removal 
     const on = await appConnection({ user: d.id, role: "driver" });
     const rm = await appConnection({ user: log.id, role: "logistics" });
     try {
-      expect((await on.c.query("select * from core.set_driver_duty(true, $1)", [iso()])).rows[0].on_duty).toBe(true);
+      expect(
+        (await on.c.query("select * from core.set_driver_duty(true, $1)", [iso()])).rows[0].on_duty,
+      ).toBe(true);
       const removal = rm.c.query("select core.remove_driver_device($1, $2)", [d.device, iso()]);
       await waitsOnLock(rm.pid);
       await on.c.query("commit");
