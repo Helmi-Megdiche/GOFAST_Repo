@@ -1,5 +1,5 @@
 -- GH-212 (R103, T07): Google sign-in. Plan 7664720376, answers 7675323573, plan v2 7675669478.
--- Numbered 0025 (0017–0024 are reserved by open branches); renumbered at the merge if needed.
+-- Numbered 0025 at first, renumbered 0030 when the PR opened (rule of 14 Dec: above the highest on main, 0028; #182 takes 0029).
 --
 -- * `core.accounts.terms_accepted_at`: when a new account accepted the terms (Helmi, 13 Dec). Filled by the Google sign-up here; the
 --   phone sign-up fills it in #214.
