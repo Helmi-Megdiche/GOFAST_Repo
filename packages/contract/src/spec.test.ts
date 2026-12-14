@@ -897,8 +897,20 @@ describe("generated types", () => {
 });
 
 describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
-  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
-  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  // A schema written as `allOf` of local refs (Order = allOf [OrderFields], 120b) is read through its parts, so a test
+  // never reads an empty `properties` and passes by accident.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
   const op = (id: string) => operations.find((o) => o.id === id);
 
   it("R201_T04: POST /v1/zone-checks is a public, limited addition", () => {
@@ -989,6 +1001,30 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
   });
 
+  it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
+    const schemaOf = (id: string, status: string) =>
+      (
+        (
+          ((operations.find((o) => o.id === id)?.op as Json).responses as Record<string, Json>)[
+            status
+          ]!.content as Record<string, Json>
+        )["application/json"]!.schema as Json
+      ).$ref;
+    expect(schemaOf("getOrder", "200")).toBe("#/components/schemas/OrderDetail");
+    expect(schemaOf("createOrder", "201")).toBe("#/components/schemas/Order");
+    expect(schemaOf("confirmOrder", "200")).toBe("#/components/schemas/Order");
+    expect(props("Order").events).toBeUndefined();
+    expect(required("OrderDetail")).toEqual(
+      expect.arrayContaining(["events", "id", "status", "cancel_option"]),
+    );
+    expect(schemas.Order?.unevaluatedProperties).toBe(false);
+    expect(schemas.OrderDetail?.unevaluatedProperties).toBe(false);
+    // only the status and the time of each event: never who made the change, or where (RV-18)
+    const item = (props("OrderDetail").events as Json).items as Json;
+    expect(Object.keys(item.properties as Json).sort()).toEqual(["at", "status"]);
+    expect(item.additionalProperties).toBe(false);
+  });
+
   it("GH-22 RV-05 R607: createOrder lists the 422 reasons it can answer", () => {
     const op = operations.find((o) => o.id === "createOrder")?.op as Json;
     for (const reason of [
@@ -1023,8 +1059,19 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
 });
 
 describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
-  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
-  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  // Order and OrderDetail are `allOf` of OrderFields (120b), so the helpers read a schema through its parts.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
   const money = "#/components/schemas/Money";
   const createOp = () => operations.find((o) => o.id === "createOrder")?.op as Json;
 
@@ -1042,11 +1089,15 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     expect(props("OrderParcel").cod_millimes).toMatchObject({ $ref: money });
     expect(required("Order")).toContain("cod_total_millimes");
     expect(props("Order").cod_total_millimes).toMatchObject({ $ref: money });
-    // create, list and read all answer the Order schema, so all three carry the total
-    for (const id of ["createOrder", "getOrder"]) {
+    // create and list answer Order, the read answers OrderDetail; both are built on OrderFields, so all three carry the total
+    expect(required("OrderDetail")).toContain("cod_total_millimes");
+    for (const [id, code, schema] of [
+      ["createOrder", "201", "Order"],
+      ["getOrder", "200", "OrderDetail"],
+    ] as const) {
       const op = operations.find((o) => o.id === id)?.op as Json;
-      const ok = (op.responses as Json)[id === "createOrder" ? "201" : "200"] as Json;
-      expect(JSON.stringify(ok), id).toContain('#/components/schemas/Order"');
+      const ok = (op.responses as Json)[code] as Json;
+      expect(JSON.stringify(ok), id).toContain(`#/components/schemas/${schema}"`);
     }
     expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
     // review S1: the total is the cash still to collect, so the text says canceled parcels are left out

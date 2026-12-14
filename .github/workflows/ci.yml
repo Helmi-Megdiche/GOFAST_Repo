@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   # What a change needs, decided by .github/scripts/changes.sh (rules and tests are there, #114):
-  # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards.
+  # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards,
+  # `smoke` = the full-stack smoke job (GH-183).
   # A push to main is always everything. Plain git and bash, no third-party action.
   changes:
     name: Changed files
@@ -26,6 +27,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       api: ${{ steps.diff.outputs.api }}
       web: ${{ steps.diff.outputs.web }}
+      smoke: ${{ steps.diff.outputs.smoke }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -544,6 +546,106 @@ jobs:
           if [ "$INT" = "skipped" ] && [ "$API" = "false" ]; then exit 0; fi
           echo "API integration tests did not pass."
           exit 1
+
+  # GH-183: the full-stack smoke. The real stack (infra/compose: postgres, pgbouncer, redis, api, ws, web, Caddy) is built and
+  # started, seeded with one fake account, and about 8 Playwright tests drive the website against the real API through Caddy
+  # (apps/web/playwright.smoke.config.ts). It catches what two green CIs missed in #157: no order could be placed.
+  # NOT a required check and NOT part of the "E2E" summary below: a red smoke does not block a merge until the team decides.
+  # The worker is not started (`--scale worker=0`): the SMS codes then stay in core.outbox, where sms-code.sh reads them.
+  # No image layer cache for now: the first CI runs give the build time (Task 3b decides). Fake data only.
+  e2e-smoke:
+    name: E2E full stack (smoke)
+    needs: [changes]
+    if: ${{ needs.changes.outputs.smoke == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Playwright version
+        id: pw
+        working-directory: apps/web
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium and its system libraries
+        working-directory: apps/web
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+
+      # Plain build, no layer cache (review S3): the first CI runs give the build time, then 3b decides whether a cache pays.
+      # The web is built with the API domains and the site URL of the smoke env file inlined.
+      - name: Build the images
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env build api web
+
+      # No worker: it would send the SMS and empty the code from core.outbox (smoke/sms-code.sh). --wait: every service healthy.
+      - name: Start the stack
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
+
+      - name: Seed the smoke account
+        working-directory: infra/compose
+        run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
+
+      - name: Run the smoke tests
+        run: pnpm --filter @fastgo/web test:e2e:smoke
+
+      - name: Upload the report, traces and screenshots
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-smoke-failures
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report-smoke
+          retention-days: 14
+
+      - name: Container logs
+        if: ${{ failure() || cancelled() }}
+        working-directory: infra/compose
+        run: |
+          docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+
+      - name: Upload the container logs
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-compose-logs
+          path: smoke-compose.log
+          retention-days: 14
+
+      - name: Stop the stack and erase its data
+        if: ${{ always() }}
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env down -v
 
   # Server scripts and workflows (#14 PR 4): shell only, no pnpm, about a minute. Linters and the base image are
   # pinned by digest. The deploy tests use fake docker, curl and git; the setup test changes users, so it runs

@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:api": "playwright test -c playwright.api.config.ts"
+    "test:e2e:api": "playwright test -c playwright.api.config.ts",
+    "test:e2e:smoke": "playwright test -c playwright.smoke.config.ts"
   },
   "dependencies": {
     "@fastgo/domain": "workspace:*",
