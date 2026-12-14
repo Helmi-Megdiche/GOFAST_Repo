@@ -260,8 +260,7 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(main).toContainText("Yasmine B.");
   await expect(main).toContainText("Rim A."); // the recipient too
   await expect(main).toContainText("Lac 2, immeuble Omega");
-  await expect(main).toContainText("+216 20 ••• 000"); // masked, as the mockup
-  await expect(main).not.toContainText("+216 20 123 000");
+  await expect(main).toContainText("+216 20 123 000"); // full in the detail (Helmi, 14 Dec: agents call)
   await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-1/ })).toContainText("En route");
   await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-2/ })).toContainText("Remis");
   await expect(main).toContainText("Prix et règlement");

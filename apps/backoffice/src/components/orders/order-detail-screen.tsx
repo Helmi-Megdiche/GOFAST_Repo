@@ -17,7 +17,7 @@ import {
   TimelineItem,
   Tr,
 } from "@fastgo/ui";
-import { FINAL_ORDER_STATES, formatKg, maskPhone, type ProofLevel } from "@fastgo/domain";
+import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
@@ -212,7 +212,7 @@ function PartyBlock({
       {party.phone ? (
         <p className="text-sm">
           <span className="sr-only">{t("phone")} </span>
-          <Ltr>{maskPhone(party.phone)}</Ltr>
+          <Ltr>{formatPhone(party.phone) || party.phone}</Ltr>
         </p>
       ) : null}
       {children}
