@@ -1,0 +1,617 @@
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { Keys } from "../auth/crypto.ts";
+import { Passwords } from "../auth/password.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { Db } from "../db/index.ts";
+import { enrol } from "../driver/enrol-cli.ts";
+import { driverOptions } from "../driver/wiring.ts";
+import { meOptions } from "../me/wiring.ts";
+import { ordersOptions } from "../orders/wiring.ts";
+import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import {
+  KNOWN_FINDINGS,
+  ROWS,
+  SIGNED_IN_ROLES,
+  cahierRoles,
+  mappedOperations,
+} from "./rights-matrix.ts";
+import { stagingEnrol, startPgBouncer, startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// GH-54 T29: every mapped route of the cahier's matrix (rights-matrix.ts) is called as each of the 11 signed-in roles and with no session,
+// against the real API, PostgreSQL behind PgBouncer, and Redis. The letters are the cahier's, not the contract's: a role the cahier allows
+// gets the success code, any other signed-in role 403 ACCESS_DENIED with nothing written, no session 401. A write call gets a fresh fixture;
+// the reads share theirs. The EX rows add the owner rule: another owner's resource is a 404 identical to an unknown id.
+// "A" (acts in their own work) is tested as the role only; the scope rule is the route's own PR (supervisor answer 2).
+
+const ORIGIN = "https://gofast.example";
+const SECRET = "s".repeat(40);
+const PIN = "4821";
+const WEB = "https://app.gofast.example";
+
+let testDb: TestDb;
+let stopBouncer: () => Promise<void>;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let db: Db;
+let migrator: pg.Client;
+let app: NestFastifyApplication;
+const passwords = new Passwords();
+// The driver routes read this clock, ahead of the database's now(), so removed_at is never before enrolled_at (as driver-signin.int.test.ts).
+const clock = { now: Date.now() + 3_600_000 };
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+const square = (lon: number, lat: number) =>
+  `ST_Multi(ST_GeomFromText('POLYGON((${lon} ${lat}, ${lon + 0.1} ${lat}, ${lon + 0.1} ${lat + 0.1}, ${lon} ${lat + 0.1}, ${lon} ${lat}))', 4326))::geography`;
+const ZONES = { alpha: randomUUID(), bravo: randomUUID() };
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  const bouncer = await startPgBouncer(testDb);
+  stopBouncer = bouncer.stop;
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redis = createRedis(r.url);
+  // The app goes through PgBouncer in transaction mode, as in production; seeding and the enrolment command use their own logins.
+  db = new Db(bouncer.url, 4);
+  migrator = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
+  await migrator.connect();
+  await stagingEnrol(testDb.superClient);
+  await q(
+    `insert into core.zones (id, name, name_ar, name_en, governorate, area, active) values
+       ($1, 'Alpha', 'ألفا', 'Alpha town', 'Tunis', ${square(10, 36)}, true),
+       ($2, 'Bravo', 'برافو', 'Bravo town', 'Ariana', ${square(10.1, 36)}, true)`,
+    [ZONES.alpha, ZONES.bravo],
+  );
+  const deps = { db, redis, authSecret: SECRET, totpKey: Buffer.alloc(32, 6), passwords };
+  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  const merged = mergeOptions(
+    auth,
+    pricingOptions({ ...deps, limitPerMinute: 10_000 }),
+    ordersOptions({ ...deps, webUrl: WEB }),
+    meOptions(deps),
+    driverOptions({ ...deps, now: () => new Date(clock.now) }),
+  );
+  app = await createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers },
+  );
+  await seedShared();
+}, 300_000);
+
+afterAll(async () => {
+  await app?.close();
+  await migrator?.end().catch(() => undefined);
+  redis?.disconnect();
+  await db?.close().catch(() => undefined);
+  await stopBouncer?.();
+  await stopRedis?.();
+  await testDb?.stop();
+});
+
+type Res = { statusCode: number; headers: Record<string, unknown>; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+let ipSeq = 0;
+/** Each call comes from its own address: the per-IP limits (guest quotes, sign-in) are not what this file tests. */
+const freshIp = () =>
+  `10.${Math.floor(++ipSeq / 60000)}.${Math.floor(ipSeq / 250) % 250}.${ipSeq % 250}`;
+const call = (
+  method: "GET" | "POST" | "DELETE",
+  url: string,
+  opts: { body?: unknown; cookie?: string; key?: string; headers?: Record<string, string> } = {},
+): Promise<Res> =>
+  app.inject({
+    method,
+    url,
+    remoteAddress: freshIp(),
+    payload: opts.body as object | undefined,
+    headers: {
+      ...(opts.cookie ? { cookie: `session=${opts.cookie}`, origin: ORIGIN } : {}),
+      ...(opts.key ? { "idempotency-key": opts.key } : {}),
+      ...opts.headers,
+    },
+  }) as unknown as Promise<Res>;
+const cookieOf = (res: Res): string => {
+  const m = [res.headers["set-cookie"]]
+    .flat()
+    .join(";")
+    .match(/session=([^;]+)/);
+  if (!m?.[1]) throw new Error("no session cookie");
+  return m[1];
+};
+
+// ---- the people ---------------------------------------------------------------------------------------------------------------------
+
+type Actor = { role: string; id: string; cookie: string; phone?: string; company?: string };
+let seq = 0;
+const validFromOf = async (id: string) =>
+  (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+
+/** A signed-in account of any role but driver, seeded as superuser (fake name, Tunisian-format fake phone). */
+async function account(role: string, company?: string): Promise<Actor> {
+  seq += 1;
+  const phone = `+2162054${String(1000 + seq)}`;
+  const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at)
+       values ($1, $2, 'Compte Test', $3, now()) returning id`,
+      [kind, role, phone],
+    )
+  ).rows[0].id as string;
+  let companyId = company;
+  if (role === "merchant") {
+    companyId ??= (
+      await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+    ).rows[0].id as string;
+    await q(
+      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
+      [companyId, id],
+    );
+  }
+  const fixed = kind === "staff";
+  const cookie = await new SessionStore(redis).create(id, fixed, await validFromOf(id));
+  return { role, id, cookie, phone, company: companyId };
+}
+
+/** A driver and their enrolled phone, made by the staging command's own code. */
+async function driverPhone() {
+  seq += 1;
+  const done = await enrol(
+    migrator,
+    new Keys(SECRET),
+    passwords,
+    { name: "Mohamed Ben Ali", phone: `+2165${String(3000000 + seq)}`, label: "Samsung A14" },
+    PIN,
+  );
+  const device = (
+    await q("select id from core.driver_devices where driver_id = $1 and removed_at is null", [
+      done.driverId,
+    ])
+  ).rows[0].id as string;
+  return { ...done, device };
+}
+async function driverActor(): Promise<Actor & { device: string }> {
+  const d = await driverPhone();
+  const res = await call("POST", "/v1/driver/sessions", {
+    body: { device_id: d.deviceId, pin: PIN },
+    headers: { origin: ORIGIN },
+  });
+  expect(res.statusCode).toBe(201);
+  return { role: "driver", id: d.driverId, cookie: cookieOf(res), device: d.device };
+}
+
+// ---- the orders ---------------------------------------------------------------------------------------------------------------------
+
+const quoteBody = (over: Record<string, unknown> = {}) => ({
+  service: "standard",
+  parcel_type: "small",
+  parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+  departure: { text: "12 Rue du Test", pin: { x: 10.05, y: 36.05 } },
+  arrival: { text: "34 Avenue du Test", pin: { x: 10.15, y: 36.05 } },
+  ...over,
+});
+const newQuote = async (over: Record<string, unknown> = {}) => {
+  const res = await call("POST", "/v1/quotes", { body: quoteBody(over) });
+  expect(res.statusCode).toBe(201);
+  return res.json();
+};
+const hoursAhead = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const orderBody = (quote: any, phone: string, over: Record<string, unknown> = {}) => ({
+  quote_id: quote.id,
+  accepted_total_millimes: quote.total_millimes,
+  sender: {
+    name: "Expéditeur Test",
+    phone,
+    address: { text: "12 Rue du Test", pin: { x: 10.05, y: 36.05 } },
+    slot: { start_at: hoursAhead(24), end_at: hoursAhead(26) },
+  },
+  recipient: {
+    name: "Destinataire Test",
+    phone: "+21620999001",
+    address: { text: "34 Avenue du Test", pin: { x: 10.15, y: 36.05 } },
+    instructions: "Sonner deux fois",
+    sms_locale: "fr",
+    save: false,
+  },
+  parcel: {
+    type: "small",
+    parcels: [{ weight_g: 1000 }, { weight_g: 3500 }],
+    content: "Documents",
+    fragile: false,
+    packaging: false,
+  },
+  service: { code: "standard" },
+  payment_mode: "cashPickup",
+  terms_accepted: true,
+  ...over,
+});
+/** An order placed through the API by `owner`. `pending`: an address with no pin, so the order waits to be confirmed (R209). */
+async function newOrder(owner: Actor, pending = false) {
+  const quote = await newQuote(
+    pending ? { departure: { text: "Rue sans repère", zone_id: ZONES.alpha } } : {},
+  );
+  const body = orderBody(
+    quote,
+    owner.phone!,
+    pending
+      ? {
+          sender: {
+            ...orderBody(quote, owner.phone!).sender,
+            address: { text: "Rue sans repère", zone_id: ZONES.alpha },
+          },
+        }
+      : {},
+  );
+  const res = await call("POST", "/v1/orders", { body, cookie: owner.cookie, key: randomUUID() });
+  expect(res.statusCode).toBe(201);
+  return res.json() as { id: string; status: string; tracking_number: string };
+}
+const orderRows = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
+const orderState = async (id: string) =>
+  JSON.stringify([
+    (await q("select status, canceled_at from core.orders where id = $1", [id])).rows,
+    (await q("select count(*) as n from core.status_events where order_id = $1", [id])).rows,
+  ]);
+
+// What every role signs in with, and what the reads share.
+const actors: Record<string, Actor> = {};
+let shared: {
+  individualOrder: Awaited<ReturnType<typeof newOrder>>;
+  merchantOrder: Awaited<ReturnType<typeof newOrder>>;
+  quote: { id: string };
+};
+async function seedShared() {
+  for (const role of SIGNED_IN_ROLES) {
+    actors[role] = role === "driver" ? await driverActor() : await account(role);
+  }
+  shared = {
+    individualOrder: await newOrder(actors.individual!),
+    merchantOrder: await newOrder(actors.merchant!),
+    quote: await newQuote(),
+  };
+}
+
+// ---- how each mapped operation is called ---------------------------------------------------------------------------------------------
+
+type Prepared = {
+  method: "GET" | "POST" | "DELETE";
+  url: string;
+  body?: unknown;
+  key?: string;
+  /** The session to use when the role's own one cannot be reused (a driver who removes their own phone ends it). */
+  cookie?: string;
+  /** What a refused call must leave as it was; for an allowed call it must change. Reads have none. */
+  snapshot?: () => Promise<string>;
+};
+type Def = { success: number; prepare: (actor: Actor) => Promise<Prepared> };
+
+/** The order a role works on: a customer their own, staff the individual's. */
+const ownerOf = (actor: Actor) =>
+  actor.role === "merchant" ? actor : actor.role === "individual" ? actor : actors.individual!;
+
+const DEFS: Record<string, Def> = {
+  listOrders: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/orders" }) },
+  getOrder: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}`,
+    }),
+  },
+  confirmOrder: {
+    success: 200,
+    prepare: async () => {
+      const order = await newOrder(actors.individual!, true);
+      expect(order.status).toBe("received");
+      return {
+        method: "POST",
+        url: `/v1/orders/${order.id}/confirm`,
+        snapshot: () => orderState(order.id),
+      };
+    },
+  },
+  cancelOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      const order = await newOrder(ownerOf(actor));
+      return {
+        method: "POST",
+        url: `/v1/orders/${order.id}/cancel`,
+        body: { accepted_fee: "none" },
+        snapshot: () => orderState(order.id),
+      };
+    },
+  },
+  createOrder: {
+    success: 201,
+    prepare: async (actor) => {
+      const quote = await newQuote();
+      return {
+        method: "POST",
+        url: "/v1/orders",
+        body: orderBody(quote, actor.phone ?? actors.individual!.phone!),
+        key: randomUUID(),
+        snapshot: async () => String(await orderRows()),
+      };
+    },
+  },
+  listServices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/services" }) },
+  createZoneCheck: {
+    success: 200,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/zone-checks",
+      body: { pin: { x: 10.05, y: 36.05 } },
+    }),
+  },
+  getTracking: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/tracking/${shared.individualOrder.tracking_number}`,
+    }),
+  },
+  createQuote: {
+    success: 201,
+    prepare: async () => ({ method: "POST", url: "/v1/quotes", body: quoteBody() }),
+  },
+  getQuote: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/quotes/${shared.quote.id}` }),
+  },
+  listDevices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/devices" }) },
+  deleteDevice: {
+    success: 204,
+    prepare: async (actor) => {
+      // A driver removes their own phone (cahier p.60); everyone else removes a driver's.
+      const own = actor.role === "driver" ? await driverActor() : undefined;
+      const device = own ? own.device : (await driverPhone()).device;
+      return {
+        method: "DELETE",
+        url: `/v1/devices/${device}`,
+        cookie: own?.cookie,
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select removed_at is null as live from core.driver_devices where id = $1", [
+                device,
+              ])
+            ).rows,
+          ),
+      };
+    },
+  },
+};
+
+/** What the matrix expects of one role on one operation: the cahier's answer, or today's answer where a finding is known. */
+type Expect = { outcome: "allow" | "deny"; finding?: string };
+function expectation(operation: string, role: string): Expect {
+  const cahier = cahierRoles(operation);
+  const allowed = cahier.includes("public") || cahier.includes(role);
+  const finding = KNOWN_FINDINGS.find((f) => f.operation === operation && f.role === role);
+  if (!finding) return { outcome: allowed ? "allow" : "deny" };
+  return {
+    outcome: finding.direction === "allowedButRefused" ? "deny" : "allow",
+    finding: finding.reason,
+  };
+}
+
+const sameError = (a: Res, b: Res) => {
+  const strip = (r: Res) => {
+    const rest = { ...r.json().error, trace_id: undefined };
+    return { status: r.statusCode, error: rest };
+  };
+  return [strip(a), strip(b)] as const;
+};
+
+// ---- T29: every mapped operation, every role -----------------------------------------------------------------------------------------
+
+describe("T29 the cahier's matrix is wired: every mapped route, every role", () => {
+  it("every mapped operation has a call here (a new row cannot slip in uncalled)", () => {
+    expect(Object.keys(DEFS).sort()).toEqual([...mappedOperations().keys()].sort());
+  });
+});
+
+for (const [operation, { rows }] of mappedOperations()) {
+  const def = DEFS[operation];
+  if (!def) continue;
+  const cahier = cahierRoles(operation);
+  const isPublic = cahier.includes("public");
+  describe(`${rows.join(" ")} ${operation}`, () => {
+    for (const role of SIGNED_IN_ROLES) {
+      const want = expectation(operation, role);
+      const label = want.finding
+        ? `FINDING (${KNOWN_FINDINGS.find((f) => f.operation === operation && f.role === role)!.direction}): ${role} gets ${want.outcome === "allow" ? def.success : "403"} today`
+        : want.outcome === "allow"
+          ? `${role} gets ${def.success}`
+          : `${role} gets 403 ACCESS_DENIED and nothing is written`;
+      it(`${rows.join(" ")} ${operation}: ${label}`, async () => {
+        const actor = actors[role]!;
+        const prepared = await def.prepare(actor);
+        const before = await prepared.snapshot?.();
+        const res = await call(prepared.method, prepared.url, {
+          body: prepared.body,
+          cookie: prepared.cookie ?? actor.cookie,
+          key: prepared.key,
+        });
+        if (want.outcome === "allow") {
+          expect(res.statusCode, `${role} on ${operation}`).toBe(def.success);
+          if (prepared.snapshot)
+            expect(await prepared.snapshot(), "the write happened").not.toBe(before);
+        } else {
+          expect(res.statusCode, `${role} on ${operation}`).toBe(403);
+          expect(res.json().error.code).toBe("ACCESS_DENIED");
+          if (prepared.snapshot)
+            expect(await prepared.snapshot(), "nothing was written").toBe(before);
+        }
+      });
+    }
+    it(`${rows.join(" ")} ${operation}: no session gets ${isPublic ? def.success : "401 AUTH_REQUIRED"}`, async () => {
+      const prepared = await def.prepare(actors.individual!);
+      const before = await prepared.snapshot?.();
+      const res = await call(prepared.method, prepared.url, {
+        body: prepared.body,
+        key: prepared.key,
+      });
+      if (isPublic) {
+        expect(res.statusCode).toBe(def.success);
+      } else {
+        expect(res.statusCode).toBe(401);
+        expect(res.json().error.code).toBe("AUTH_REQUIRED");
+        if (prepared.snapshot)
+          expect(await prepared.snapshot(), "nothing was written").toBe(before);
+      }
+    });
+  });
+}
+
+// ---- EX: own data only, another's is a 404 identical to an unknown id ---------------------------------------------------------------------
+
+describe("EX06 EX07: an owner sees and cancels their own orders, another's is a 404 like an unknown id", () => {
+  async function pair(role: "individual" | "merchant") {
+    const a = await account(role);
+    const b = await account(role);
+    return { a, b };
+  }
+
+  for (const role of ["individual", "merchant"] as const) {
+    it(`EX06 ${role}: B reads A's order (404, same body as an unknown id) and A's order is not in B's list`, async () => {
+      const { a, b } = await pair(role);
+      const order = await newOrder(a);
+      const own = await call("GET", `/v1/orders/${order.id}`, { cookie: a.cookie });
+      expect(own.statusCode).toBe(200);
+      expect(own.json().id).toBe(order.id);
+      const other = await call("GET", `/v1/orders/${order.id}`, { cookie: b.cookie });
+      const unknown = await call("GET", `/v1/orders/${randomUUID()}`, { cookie: b.cookie });
+      const [x, y] = sameError(other, unknown);
+      expect(x.status).toBe(404);
+      expect(x).toEqual(y);
+      const list = await call("GET", "/v1/orders?limit=100", { cookie: b.cookie });
+      expect(list.statusCode).toBe(200);
+      expect((list.json().items as { id: string }[]).map((i) => i.id)).not.toContain(order.id);
+      // the same A's list does hold it, so the line above can fail (RV-12)
+      const mine = await call("GET", "/v1/orders?limit=100", { cookie: a.cookie });
+      expect((mine.json().items as { id: string }[]).map((i) => i.id)).toContain(order.id);
+    });
+
+    it(`EX07 ${role}: B cancels A's order (404, same body as an unknown id, the order is unchanged); A cancels their own`, async () => {
+      const { a, b } = await pair(role);
+      const order = await newOrder(a);
+      const before = await orderState(order.id);
+      const cancel = (cookie: string, id: string) =>
+        call("POST", `/v1/orders/${id}/cancel`, { cookie, body: { accepted_fee: "none" } });
+      const [x, y] = sameError(
+        await cancel(b.cookie, order.id),
+        await cancel(b.cookie, randomUUID()),
+      );
+      expect(x.status).toBe(404);
+      expect(x).toEqual(y);
+      expect(await orderState(order.id)).toBe(before);
+      expect((await cancel(a.cookie, order.id)).statusCode).toBe(200);
+      expect(await orderState(order.id)).not.toBe(before);
+    });
+  }
+
+  it("EX06 EX07: an individual cannot reach a merchant's order, nor a merchant an individual's (404, nothing changed)", async () => {
+    const individual = await account("individual");
+    const merchant = await account("merchant");
+    const mine = await newOrder(individual);
+    const theirs = await newOrder(merchant);
+    const before = [await orderState(mine.id), await orderState(theirs.id)];
+    for (const [who, order] of [
+      [individual, theirs],
+      [merchant, mine],
+    ] as const) {
+      expect((await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).statusCode).toBe(
+        404,
+      );
+      expect(
+        (
+          await call("POST", `/v1/orders/${order.id}/cancel`, {
+            cookie: who.cookie,
+            body: { accepted_fee: "none" },
+          })
+        ).statusCode,
+      ).toBe(404);
+    }
+    expect([await orderState(mine.id), await orderState(theirs.id)]).toEqual(before);
+  });
+
+  it("EX06 EX07: a member of the company reads and cancels the company's order; another company's member gets 404", async () => {
+    const owner = await account("merchant");
+    const colleague = await account("merchant", owner.company);
+    const stranger = await account("merchant");
+    expect(colleague.company).toBe(owner.company);
+    // The colleague places an order for the company (EX06): the row belongs to the company, not to the person.
+    const placed = await newOrder(colleague);
+    expect(
+      (await q("select owner_company_id from core.orders where id = $1", [placed.id])).rows[0]
+        .owner_company_id,
+    ).toBe(owner.company);
+    expect(
+      (await call("GET", `/v1/orders/${placed.id}`, { cookie: owner.cookie })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call("GET", `/v1/orders/${placed.id}`, { cookie: stranger.cookie })).statusCode,
+    ).toBe(404);
+    const order = await newOrder(owner);
+    expect(
+      (await call("GET", `/v1/orders/${order.id}`, { cookie: colleague.cookie })).statusCode,
+    ).toBe(200);
+    const list = await call("GET", "/v1/orders?limit=100", { cookie: colleague.cookie });
+    expect((list.json().items as { id: string }[]).map((i) => i.id)).toContain(order.id);
+    expect(
+      (await call("GET", `/v1/orders/${order.id}`, { cookie: stranger.cookie })).statusCode,
+    ).toBe(404);
+    const cancel = (cookie: string) =>
+      call("POST", `/v1/orders/${order.id}/cancel`, { cookie, body: { accepted_fee: "none" } });
+    expect((await cancel(stranger.cookie)).statusCode).toBe(404);
+    expect(await orderState(order.id)).toContain("confirmed");
+    expect((await cancel(colleague.cookie)).statusCode).toBe(200);
+  });
+});
+
+describe("EX02: a tracking number out of scope is a 404", () => {
+  it("EX02: an unknown number is 404 with no session, and a known one is 200 (the check can fail)", async () => {
+    const known = await call("GET", `/v1/tracking/${shared.individualOrder.tracking_number}`);
+    expect(known.statusCode).toBe(200);
+    const unknown = await call("GET", "/v1/tracking/FG-ZZZZ-ZZZZ");
+    expect(unknown.statusCode).toBe(404);
+  });
+});
+
+describe("DR20: a driver's own phone only", () => {
+  it("DR20: a driver removing another driver's phone gets a 404 like an unknown id, and the phone stays", async () => {
+    const a = await driverActor();
+    const b = await driverPhone();
+    const other = await call("DELETE", `/v1/devices/${b.device}`, { cookie: a.cookie });
+    const unknown = await call("DELETE", `/v1/devices/${randomUUID()}`, { cookie: a.cookie });
+    const [x, y] = sameError(other, unknown);
+    expect(x.status).toBe(404);
+    expect(x).toEqual(y);
+    expect(
+      (await q("select removed_at from core.driver_devices where id = $1", [b.device])).rows[0]
+        .removed_at,
+    ).toBeNull();
+  });
+});
+
+// ---- the rows with no route yet (or a part with none) -------------------------------------------------------------------------------------
+
+describe("rows with no route yet", () => {
+  for (const row of ROWS) {
+    if (row.operations.length === 0) it.todo(`${row.id} no route yet: ${row.blockedBy}`);
+    if (row.missing)
+      it.todo(`${row.id} ${row.missing.what} no route yet: ${row.missing.blockedBy}`);
+  }
+});
