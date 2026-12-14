@@ -105,7 +105,7 @@ function Found({ order }: { order: OrderDetail }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card as="section" aria-labelledby="parties-title" className="flex flex-col gap-4">
             <h2 id="parties-title" className="sr-only">
-              {t("pickup")} / {t("delivery")}
+              {t("parties")}
             </h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <PartyBlock title={t("pickup")} party={order.sender} zone={order.departure.zone_name}>
@@ -123,7 +123,7 @@ function Found({ order }: { order: OrderDetail }) {
               >
                 {showEta ? (
                   <p className="text-sm text-muted">
-                    {t("eta")} : <DateTime value={order.eta_at!} />
+                    {t.rich("eta", { date: () => <DateTime value={order.eta_at!} /> })}
                   </p>
                 ) : null}
               </PartyBlock>
@@ -199,14 +199,16 @@ function PartyBlock({
 }) {
   const t = useTranslations("backoffice.orders.detail");
   const account = useTranslations("account");
+  const locale = useLocale();
+  const place = new Intl.ListFormat(locale, { style: "narrow", type: "unit" }).format(
+    [party.city, zone].filter((v, i, a): v is string => !!v && a.indexOf(v) === i),
+  );
   return (
     <section className="flex min-w-0 flex-col gap-1">
       <h3 className="text-xs font-semibold text-muted uppercase">{title}</h3>
       <p className="font-semibold">{party.name ?? account("closedName")}</p>
       {party.address ? <p className="text-sm">{party.address}</p> : null}
-      <p className="text-sm text-muted">
-        {[party.city, zone].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")}
-      </p>
+      <p className="text-sm text-muted">{place}</p>
       {party.phone ? (
         <p className="text-sm">
           <span className="sr-only">{t("phone")} </span>
@@ -223,8 +225,9 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
   const types = useTranslations("order.parcel.types");
   const statuses = useTranslations("parcels.status");
   const review = useTranslations("order.review.proofs");
+  const orders = useTranslations("orders");
   const locale = useLocale() as Locale;
-  const kg = (g: number) => <Ltr>{`${formatKg(g, locale)} kg`}</Ltr>;
+  const kg = (g: number) => <Ltr>{orders("detail.weightKg", { kg: formatKg(g, locale) })}</Ltr>;
   return (
     <Table label={t("parcelsCaption")} caption={t("parcelsCaption")} stacked>
       <THead>

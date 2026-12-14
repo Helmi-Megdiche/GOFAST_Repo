@@ -9,7 +9,9 @@ export type Order = components["schemas"]["Order"];
 export type OrderDetail = components["schemas"]["OrderDetail"];
 
 export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
-export type OrdersAnswer = { status: "ok"; items: Order[]; nextCursor: string | null } | Failure;
+/** `rejected` is a 400: the query was refused (a stale or bad cursor), so a retry must not send the same cursor. */
+export type OrdersAnswer =
+  { status: "ok"; items: Order[]; nextCursor: string | null } | { status: "rejected" } | Failure;
 export type OrderAnswer = { status: "ok"; order: OrderDetail } | { status: "notFound" } | Failure;
 
 const failure = (code: number): Failure["status"] =>
@@ -24,6 +26,7 @@ export async function fetchOrders(client: ApiClient, query: OrdersQuery): Promis
     });
     if (response.ok && data)
       return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+    if (response.status === 400) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };

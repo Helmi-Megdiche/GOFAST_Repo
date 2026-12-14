@@ -42,7 +42,7 @@ describe("fetchOrders", () => {
   it.each([
     [401, "unauthorized"],
     [403, "forbidden"],
-    [400, "unavailable"],
+    [400, "rejected"],
     [404, "unavailable"],
     [500, "unavailable"],
     [503, "unavailable"],
@@ -83,6 +83,19 @@ describe("fetchOrders", () => {
 
 describe("fetchOrder", () => {
   const id = "0b9c0d54-6c3a-4d8e-9d1c-3f6a5a1b2c3d";
+  it("a timeout is unavailable", async () => {
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      timeoutMs: 20,
+      fetch: (request) =>
+        new Promise((_resolve, reject) =>
+          request.signal.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          ),
+        ),
+    });
+    expect(await fetchOrder(client, id)).toEqual({ status: "unavailable" });
+  });
   it("asks for the order by its id", async () => {
     const { client, seen } = answering(200, { id });
     expect(await fetchOrder(client, id)).toEqual({ status: "ok", order: { id } });

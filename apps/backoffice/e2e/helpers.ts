@@ -42,6 +42,12 @@ const unauthorized = {
   },
 };
 
+/** An error answer in the contract shape, never a bare status. */
+export const apiError = (status: number, code: string): Reply => ({
+  status,
+  body: { error: { code, message: "SERVER TEXT, never shown", fields: [], trace_id: "tr-e2e" } },
+});
+
 /**
  * A fake /v1: GET /v1/me answers the person of `state.me` (401 when null), POST /v1/staff/sessions answers `state.signIn` (and the person
  * becomes `state.me` on a 201), DELETE /v1/sessions ends it (`state.signOut`: 204 by default; a 2xx or a 401 ends the session, anything else keeps it). Every call is recorded; anything else is a failure of the test.

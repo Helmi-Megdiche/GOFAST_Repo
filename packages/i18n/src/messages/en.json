@@ -1935,15 +1935,14 @@
           "total": "Total incl. VAT"
         },
         "route": "{from} → {to}",
-        "count": "{count, plural, one {# order on this page} other {# orders on this page}}",
         "pagination": "Order pages",
         "previous": "Previous",
         "next": "Next",
-        "page": "Page {page}",
         "loading": "Loading orders…",
         "empty": "No order matches these filters.",
         "error": "Orders could not be loaded.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}"
       },
       "detail": {
         "back": "Orders",
@@ -1955,7 +1954,7 @@
           "text": "This order does not exist or was removed."
         },
         "created": "Created <date></date>",
-        "eta": "Estimated arrival",
+        "eta": "Estimated arrival: <date></date>",
         "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
         "canceled": "Canceled on <date></date>",
         "cancelFee": {
@@ -1967,8 +1966,6 @@
         "delivery": "Delivery",
         "slot": "Window: <start></start> to <end></end>",
         "phone": "Phone",
-        "city": "City",
-        "zone": "Zone",
         "parcels": "Parcels ({count})",
         "parcelsCaption": "Parcels of the order and the state of each",
         "parcelColumns": {
@@ -1994,7 +1991,8 @@
         "fragile": "Fragile",
         "yes": "Yes",
         "total": "Total incl. VAT",
-        "lineNotConfirmed": "To be confirmed"
+        "lineNotConfirmed": "To be confirmed",
+        "parties": "Pickup and delivery"
       }
     }
   },

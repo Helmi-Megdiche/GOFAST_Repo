@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
 import { ID_A, ID_B, ID_C, ITEMS, LAST_ITEM, ORDER_A, order } from "./orders-fixtures";
 
 // 26c-1 BO-03, DR03 (A02 list, A03 detail): read only, against a faked /v1. The fake answers are typed on the contract (orders-fixtures.ts).
@@ -71,7 +71,7 @@ for (const role of OTHER_ROLES) {
   });
 }
 
-test("DR03 the list shows both parties' order, route, offer, payment, status, amount and links to the detail", async ({
+test("DR03 the list shows order, route, offer, payment, status, amount and links to the detail", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("agent"), orders: pages, order: { status: 200, body: ORDER_A } });
@@ -113,10 +113,9 @@ test("DR03 filters are written to the address and sent to the API; a new filter 
   await expect(page).toHaveURL(
     /status=received&status=delivered&from=2026-12-01&tracking=FG-7K4M-2QXP$/,
   );
-  const last = api.calls.filter((c) => c.path === "/v1/orders").at(-1)!;
-  expect(last.search).toBe(
-    "?status=received&status=delivered&from=2026-12-01&tracking=FG-7K4M-2QXP",
-  );
+  await expect
+    .poll(() => api.calls.filter((c) => c.path === "/v1/orders").at(-1)?.search)
+    .toBe("?status=received&status=delivered&from=2026-12-01&tracking=FG-7K4M-2QXP");
   await page.getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page).toHaveURL(/\/fr\/commandes$/);
 });
@@ -154,6 +153,35 @@ test("DR03 a malformed tracking number says why and changes nothing", async ({ p
   expect(api.calls.length).toBe(before);
 });
 
+test("DR03 a malformed tracking number in the address stays in the field, says why and asks for no list", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages });
+  await page.goto("/fr/commandes?tracking=FG-12");
+  await expect(page.getByLabel("Numéro de suivi")).toHaveValue("FG-12");
+  await expect(page.getByText("Format attendu : FG-XXXX-XXXX.")).toBeVisible();
+  await expect(page.getByText("Aucune commande ne correspond à ces filtres.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toHaveCount(0);
+  expect(api.calls.filter((c) => c.path === "/v1/orders")).toEqual([]);
+});
+
+test("DR03 a refused cursor (400) shows the error and Réessayer starts again from page 1", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    orders: (query) => (query.get("cursor") ? apiError(400, "VALIDATION_ERROR") : firstPage),
+  });
+  await page.goto("/fr/commandes?cursor=stale");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Impossible de charger les commandes." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page).toHaveURL(/\/fr\/commandes$/);
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  expect(api.calls.filter((c) => c.path === "/v1/orders").at(-1)!.search).toBe("");
+});
+
 test("DR03 next and previous walk the cursors kept in the address", async ({ page }) => {
   const api = await fakeApi(page, { me: me("agent"), orders: pages });
   await page.goto("/fr/commandes");
@@ -165,7 +193,7 @@ test("DR03 next and previous walk the cursors kept in the address", async ({ pag
   await expect(page.getByRole("link", { name: "FG-D7WS-3KCN" })).toBeVisible();
   await expect(page.getByText("Compte fermé")).toBeVisible(); // R105: a closed account has no name
   await expect(next).toBeDisabled();
-  expect(api.calls.at(-1)!.search).toBe("?cursor=cur-1");
+  await expect.poll(() => api.calls.at(-1)?.search).toBe("?cursor=cur-1");
   await previous.click();
   await expect(page).toHaveURL(/\/fr\/commandes$/);
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
@@ -212,7 +240,7 @@ test("DR03 a 401 on the list reads the session again and sends the person to sig
 test("DR03 a 500 on the list says the service does not answer, and Réessayer reads again", async ({
   page,
 }) => {
-  const api = await fakeApi(page, { me: me("agent"), orders: { status: 500 } });
+  const api = await fakeApi(page, { me: me("agent"), orders: apiError(500, "INTERNAL") });
   await page.goto("/fr/commandes");
   await expect(
     page.getByRole("alert").filter({ hasText: "Impossible de charger les commandes." }),
@@ -230,6 +258,7 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   const main = page.locator("main");
   await expect(main.getByRole("heading", { name: "Collecte", exact: true })).toBeVisible();
   await expect(main).toContainText("Yasmine B.");
+  await expect(main).toContainText("Rim A."); // the recipient too
   await expect(main).toContainText("Lac 2, immeuble Omega");
   await expect(main).toContainText("+216 20 ••• 000"); // masked, as the mockup
   await expect(main).not.toContainText("+216 20 123 000");
@@ -280,10 +309,10 @@ test("DR03 404 on the detail is 'not found'; 403 is no access; 500 offers a retr
   });
   await page.goto(`/fr/commandes/${ID_C}`);
   await expect(page.locator("main h1")).toHaveText("Commande introuvable");
-  api.order = { status: 403 };
+  api.order = apiError(403, "ACCESS_DENIED");
   await page.reload();
   await expect(page.locator("main h1")).toHaveText("Accès refusé");
-  api.order = { status: 500 };
+  api.order = apiError(500, "INTERNAL");
   await page.reload();
   await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
   api.order = { status: 200, body: ORDER_A };

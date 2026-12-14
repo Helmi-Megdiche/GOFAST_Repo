@@ -22,6 +22,7 @@ describe("parseOrderFilters", () => {
       from: null,
       to: null,
       tracking: null,
+      trackingRaw: null,
       cursors: [],
       errors: { tracking: false, range: false },
     });
@@ -52,6 +53,9 @@ describe("parseOrderFilters", () => {
     const bad = parse("tracking=FG-12");
     expect(bad.tracking).toBeNull();
     expect(bad.errors.tracking).toBe(true);
+    expect(bad.trackingRaw).toBe("FG-12"); // kept for the field, never sent
+    expect(filtersToApiQuery(bad)).toEqual({});
+    expect(withFilters(bad, { status: ["received"] }).trackingRaw).toBeNull();
   });
 
   it("keeps the cursor stack in the order of the address and ignores empty ones", () => {

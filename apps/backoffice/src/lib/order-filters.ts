@@ -29,6 +29,8 @@ export type OrderFilters = {
   to: string | null;
   /** Normalized FG-XXXX-XXXX. */
   tracking: string | null;
+  /** The value of the address when it is not a tracking number, kept to show in the field (never sent). */
+  trackingRaw: string | null;
   /** The cursors of the pages already walked; the last one is the page shown. Empty is the first page. */
   cursors: string[];
   errors: { tracking: boolean; range: boolean };
@@ -60,6 +62,7 @@ export function parseOrderFilters(params: URLSearchParams): OrderFilters {
     from,
     to,
     tracking: trackingOk ? normalizeTrackingCode(rawTracking) : null,
+    trackingRaw: trackingGiven && !trackingOk ? rawTracking : null,
     cursors: params.getAll("cursor").filter((c) => c !== ""),
     errors: {
       tracking: trackingGiven && !trackingOk,
@@ -98,7 +101,7 @@ export function withFilters(
   f: OrderFilters,
   change: Partial<Pick<OrderFilters, "status" | "from" | "to" | "tracking">>,
 ): OrderFilters {
-  const next = { ...f, ...change, cursors: [] };
+  const next = { ...f, ...change, trackingRaw: null, cursors: [] };
   return {
     ...next,
     errors: {

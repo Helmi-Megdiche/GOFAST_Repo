@@ -30,7 +30,7 @@ import {
   withFilters,
   type OrderFilters,
 } from "@/lib/order-filters";
-import { fetchOrders, type Order } from "@/lib/orders";
+import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
 import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
@@ -55,7 +55,19 @@ export function OrdersScreen() {
   };
 
   const query = filtersToApiQuery(filters);
-  const { answer, reload } = useRead((client) => fetchOrders(client, query), search);
+  // A malformed tracking number matches no order: nothing is asked, so the list never shows orders the person did not filter on.
+  const { answer, reload } = useRead(
+    (client) =>
+      filters.errors.tracking
+        ? Promise.resolve<OrdersAnswer>({ status: "ok", items: [], nextCursor: null })
+        : fetchOrders(client, query),
+    search,
+  );
+  // A refused page (stale or bad cursor) retries from the first page; any other failure retries as it is.
+  const retry = () =>
+    answer?.status === "rejected" && filters.cursors.length > 0
+      ? go({ ...filters, cursors: [] })
+      : reload();
 
   // The API's 403 is the no-access page alone: no title, no filters.
   if (answer?.status === "forbidden") return <ForbiddenPage />;
@@ -66,7 +78,7 @@ export function OrdersScreen() {
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
-        <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
+        <ReadError message={t("error")} retry={t("retry")} onRetry={retry} />
       ) : (
         <Card flush className="flex flex-col">
           {answer.items.length === 0 ? (
@@ -94,8 +106,7 @@ export function OrdersScreen() {
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
             <p className="text-sm text-muted">
-              {t("count", { count: answer.items.length })} ·{" "}
-              {t("page", { page: filters.cursors.length + 1 })}
+              {t("summary", { count: answer.items.length, page: filters.cursors.length + 1 })}
             </p>
             <nav aria-label={t("pagination")} className="flex gap-2">
               <Button
@@ -165,7 +176,7 @@ function FilterBar({
   const status = useTranslations("orders.status");
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
-  const [tracking, setTracking] = useState(filters.tracking ?? "");
+  const [tracking, setTracking] = useState(filters.tracking ?? filters.trackingRaw ?? "");
   const [trackingError, setTrackingError] = useState(filters.errors.tracking);
   const submit = (event: FormEvent) => {
     event.preventDefault();
