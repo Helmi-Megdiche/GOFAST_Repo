@@ -203,6 +203,19 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
+| `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.incidents.pickups.cancelLabel` | إلغاء الطلب {code} | Annuler la commande {code} | [ ] |
+| `backoffice.incidents.pickups.cancelShort` | إلغاء | Annuler | [ ] |
+| `backoffice.incidents.pickups.caption` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.incidents.pickups.empty` | لا توجد عمليات استلام فاشلة للمعالجة. | Aucune collecte ratée à traiter. | [ ] |
+| `backoffice.incidents.pickups.error` | تعذّر تحميل عمليات الاستلام الفاشلة. | Impossible de charger les collectes ratées. | [ ] |
+| `backoffice.incidents.pickups.intro` | كل طلب ينتظر قرارًا: نافذة استلام جديدة أو الإلغاء. | Chaque commande attend une décision : une nouvelle fenêtre de collecte, ou l'annulation. | [ ] |
+| `backoffice.incidents.pickups.loading` | جارٍ تحميل عمليات الاستلام الفاشلة… | Chargement des collectes ratées… | [ ] |
+| `backoffice.incidents.pickups.open` | عرض | Voir | [ ] |
+| `backoffice.incidents.pickups.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
+| `backoffice.incidents.pickups.rescheduleLabel` | نافذة جديدة للطلب {code} | Nouvelle fenêtre pour la commande {code} | [ ] |
+| `backoffice.incidents.pickups.rescheduleShort` | نافذة جديدة | Nouvelle fenêtre | [ ] |
+| `backoffice.incidents.pickups.window` | النافذة المقررة | Fenêtre prévue | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |
@@ -267,6 +280,21 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.outcome.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
 | `backoffice.orders.actions.outcome.notWaitingForConfirmation` | هذا الطلب لم يعد بانتظار التأكيد. تمت إعادة تحميله. | Cette commande n'attend plus de confirmation. Elle a été rechargée. | [ ] |
 | `backoffice.orders.actions.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.orders.actions.outcome.rescheduled` | تم حفظ النافذة الجديدة. الطلب «مؤكد» من جديد وينتظر سائقًا. | Nouvelle fenêtre enregistrée. La commande est de nouveau « Confirmée » et attend un livreur. | [ ] |
+| `backoffice.orders.actions.outcome.staleFrom` | لم يعد هذا الطلب استلامًا فاشلًا. تمت إعادة تحميله. | Cette commande n'est plus une collecte ratée. Elle a été rechargée. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.date` | تاريخ الاستلام (توقيت تونس) | Date de collecte (heure de Tunis) | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.deliverySlotOver` | انتهت فترة التسليم المحددة لهذا الطلب. لا يمكن تحديد نافذة جديدة: ألغِ الطلب. | Le créneau de livraison de cette commande est déjà passé. Une nouvelle fenêtre n'est pas possible : annulez la commande. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.end` | نهاية النافذة | Fin de la fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.incomplete` | أدخل التاريخ والوقتين. | Renseignez la date et les deux heures. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.keep` | رجوع | Retour | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.reason` | السبب (اختياري، داخلي) | Motif (facultatif, interne) | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.reasonHint` | لا يظهر للعميل ولا للمستلم. | Jamais montré au client ni au destinataire. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotInvalid` | رفض الخادم هذه النافذة. اختر نافذة أخرى. | Le serveur refuse cette fenêtre. Choisissez-en une autre. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.start` | بداية النافذة | Début de la fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.submit` | تحديد هذه النافذة | Donner cette fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.text` | يعود الطلب إلى حالة «مؤكد» بهذه النافذة للاستلام ويرجع إلى قائمة التوزيع. | La commande repasse à « Confirmée » avec cette fenêtre de collecte et retourne dans la file du dispatch. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.title` | نافذة جديدة للطلب <code></code> | Nouvelle fenêtre pour la commande <code></code> | [ ] |
 | `backoffice.orders.actions.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
 | `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |

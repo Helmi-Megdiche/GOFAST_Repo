@@ -2032,7 +2032,24 @@
           "feeRequired": "Les frais ont changé. Vérifiez-les, puis recommencez.",
           "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
           "notFound": "Cette commande n'existe plus.",
-          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
+          "rescheduled": "Nouvelle fenêtre enregistrée. La commande est de nouveau « Confirmée » et attend un livreur.",
+          "staleFrom": "Cette commande n'est plus une collecte ratée. Elle a été rechargée."
+        },
+        "rescheduleDialog": {
+          "title": "Nouvelle fenêtre pour la commande <code></code>",
+          "text": "La commande repasse à « Confirmée » avec cette fenêtre de collecte et retourne dans la file du dispatch.",
+          "date": "Date de collecte (heure de Tunis)",
+          "start": "Début de la fenêtre",
+          "end": "Fin de la fenêtre",
+          "reason": "Motif (facultatif, interne)",
+          "reasonHint": "Jamais montré au client ni au destinataire.",
+          "incomplete": "Renseignez la date et les deux heures.",
+          "slotInvalid": "Le serveur refuse cette fenêtre. Choisissez-en une autre.",
+          "deliverySlotOver": "Le créneau de livraison de cette commande est déjà passé. Une nouvelle fenêtre n'est pas possible : annulez la commande.",
+          "submit": "Donner cette fenêtre",
+          "busy": "Envoi…",
+          "keep": "Retour"
         }
       },
       "toConfirm": {
@@ -2046,6 +2063,23 @@
         "confirmLabel": "Confirmer la commande {code}",
         "confirmShort": "Confirmer",
         "order": "Les plus récentes d'abord."
+      }
+    },
+    "incidents": {
+      "pickups": {
+        "caption": "Collectes ratées",
+        "intro": "Chaque commande attend une décision : une nouvelle fenêtre de collecte, ou l'annulation.",
+        "loading": "Chargement des collectes ratées…",
+        "empty": "Aucune collecte ratée à traiter.",
+        "error": "Impossible de charger les collectes ratées.",
+        "actions": "Actions",
+        "window": "Fenêtre prévue",
+        "rescheduleShort": "Nouvelle fenêtre",
+        "rescheduleLabel": "Nouvelle fenêtre pour la commande {code}",
+        "cancelShort": "Annuler",
+        "cancelLabel": "Annuler la commande {code}",
+        "open": "Voir",
+        "openLabel": "Voir la commande {code}"
       }
     }
   },

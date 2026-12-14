@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Dialog, Ltr, RadioCard } from "@fastgo/ui";
+import { Alert, Button, Dialog, Field, Input, Ltr, RadioCard, Textarea } from "@fastgo/ui";
 import { isBackofficeRole, type BackofficeRole } from "@fastgo/domain";
 import {
   cancelChoices,
   cancelOrder,
   confirmOrder,
+  rescheduleOrder,
   type CancelChoice,
   type Refusal,
 } from "@/lib/order-actions";
+import { rescheduleWindow } from "@/lib/incidents";
 import type { OrderDetail } from "@/lib/orders";
 import { Money } from "../format";
 import { useSession } from "../session";
@@ -19,8 +21,8 @@ import { useSession } from "../session";
 // it runs. What the server answered is an `Outcome`: the screen shows it as text and reads the order again.
 
 export type Outcome =
-  | { kind: "confirmed" | "canceled" | "forbidden" | "notFound" | "rejected" }
-  | { kind: "refused"; reason: Refusal };
+  | { kind: "confirmed" | "canceled" | "rescheduled" | "forbidden" | "notFound" | "rejected" }
+  | { kind: "refused"; reason: Exclude<Refusal, "slotInvalid" | "deliverySlotOver"> };
 
 /** The role of the signed-in person, null while the session is not read. */
 export function useRole(): BackofficeRole | null {
@@ -32,7 +34,10 @@ export function useRole(): BackofficeRole | null {
 export function OutcomeNotice({ outcome }: { outcome: Outcome }) {
   const t = useTranslations("backoffice.orders.actions.outcome");
   const key = outcome.kind === "refused" ? outcome.reason : outcome.kind;
-  const tone = outcome.kind === "confirmed" || outcome.kind === "canceled" ? "success" : "warning";
+  const tone =
+    outcome.kind === "confirmed" || outcome.kind === "canceled" || outcome.kind === "rescheduled"
+      ? "success"
+      : "warning";
   // After an action the list or the order is read again and its content unmounts: the focus would fall to the page. The notice takes it.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -61,9 +66,11 @@ function useRun(
     | { status: "refused"; reason: Refusal }
     | { status: "forbidden" | "notFound" | "rejected" | "unauthorized" | "unavailable" }
   >,
-  done: "confirmed" | "canceled",
+  done: "confirmed" | "canceled" | "rescheduled",
   onOutcome: (outcome: Outcome) => void,
   onBusy?: (busy: boolean) => void,
+  /** Returns true when the screen keeps the answer itself (a refusal shown in the dialog, which stays open). */
+  keep?: (answer: Awaited<ReturnType<typeof send>>) => boolean,
 ): Run {
   const { reload } = useSession();
   const [busy, setBusy] = useState(false);
@@ -78,11 +85,15 @@ function useRun(
     setUnavailable(false);
     void send().then((answer) => {
       setBusy(false);
+      if (keep?.(answer)) return;
       switch (answer.status) {
         case "ok":
           return onOutcome({ kind: done });
         case "refused":
-          return onOutcome({ kind: "refused", reason: answer.reason });
+          // The slot refusals are kept by the reschedule dialog (`keep`); they never reach here.
+          return answer.reason === "slotInvalid" || answer.reason === "deliverySlotOver"
+            ? onOutcome({ kind: "rejected" })
+            : onOutcome({ kind: "refused", reason: answer.reason });
         case "forbidden":
         case "notFound":
         case "rejected":
@@ -218,6 +229,128 @@ export function CancelDialog({
           />
         ))}
       </fieldset>
+      {run.unavailable ? (
+        <Alert tone="error" className="mt-3">
+          {t("unavailable")}
+        </Alert>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/**
+ * "New window" for a failed pickup: a date and two times in Tunis time, an optional reason, then POST /reschedule. The window rules are the
+ * server's: its 422 stays in the dialog as text so the window can be changed. A cut or a busy answer keeps the dialog and the same body.
+ */
+export function RescheduleDialog({
+  order,
+  open,
+  onClose,
+  onOutcome,
+}: {
+  order: { id: string; tracking_number: string };
+  open: boolean;
+  onClose: () => void;
+  onOutcome: (outcome: Outcome) => void;
+}) {
+  const t = useTranslations("backoffice.orders.actions");
+  const { client } = useSession();
+  const [date, setDate] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const [slotRefusal, setSlotRefusal] = useState<"slotInvalid" | "deliverySlotOver" | null>(null);
+  const slot = rescheduleWindow(date, start, end);
+  const run = useRun(
+    () =>
+      slot
+        ? rescheduleOrder(client, order.id, slot, reason)
+        : Promise.resolve({ status: "rejected" as const }),
+    "rescheduled",
+    (o) => {
+      onClose();
+      onOutcome(o);
+    },
+    undefined,
+    (answer) => {
+      if (answer.status === "refused" && answer.reason !== "staleFrom") {
+        const why = answer.reason;
+        if (why === "slotInvalid" || why === "deliverySlotOver") {
+          setSlotRefusal(why);
+          return true;
+        }
+      }
+      return false;
+    },
+  );
+  const submit = () => {
+    setTried(true);
+    setSlotRefusal(null);
+    if (slot) run.start();
+  };
+  const incomplete = tried && !slot ? t("rescheduleDialog.incomplete") : undefined;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      locked={run.busy}
+      title={t.rich("rescheduleDialog.title", {
+        code: () => <Ltr mono>{order.tracking_number}</Ltr>,
+      })}
+      actions={
+        <>
+          <Button type="submit" variant="ghost" autoFocus disabled={run.busy}>
+            {t("rescheduleDialog.keep")}
+          </Button>
+          <Button onClick={submit} disabled={run.busy} aria-busy={run.busy}>
+            {run.busy ? t("rescheduleDialog.busy") : t("rescheduleDialog.submit")}
+          </Button>
+        </>
+      }
+    >
+      <p>{t("rescheduleDialog.text")}</p>
+      <div className="mt-3 flex flex-col gap-3">
+        <Field label={t("rescheduleDialog.date")} error={incomplete} required>
+          <Input
+            type="date"
+            value={date}
+            disabled={run.busy}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t("rescheduleDialog.start")} required>
+            <Input
+              type="time"
+              value={start}
+              disabled={run.busy}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </Field>
+          <Field label={t("rescheduleDialog.end")} required>
+            <Input
+              type="time"
+              value={end}
+              disabled={run.busy}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field label={t("rescheduleDialog.reason")} hint={t("rescheduleDialog.reasonHint")}>
+          <Textarea
+            value={reason}
+            maxLength={500}
+            disabled={run.busy}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+      </div>
+      {slotRefusal ? (
+        <Alert tone="warning" className="mt-3">
+          {t(`rescheduleDialog.${slotRefusal}`)}
+        </Alert>
+      ) : null}
       {run.unavailable ? (
         <Alert tone="error" className="mt-3">
           {t("unavailable")}
