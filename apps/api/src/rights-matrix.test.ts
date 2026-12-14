@@ -106,7 +106,7 @@ describe("T29 every cahier role has a contract code, except the pending ones", (
         expect(
           PENDING_ROLES[role],
           `${role} (${code}) has no contract code and is not pending`,
-        ).toMatch(/^#\d+$/);
+        ).toBeGreaterThan(0);
     }
     expect(Object.keys(PENDING_ROLES)).toEqual(["RH"]);
     expect(PENDING_ROLES.RH).toBe(227); // issue number, "hr role"
