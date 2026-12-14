@@ -1,5 +1,6 @@
 -- GH-182 (R605): the return balance of a private customer, and the cash-order refusal it causes. Decisions: plan on #182 and the
--- supervisor's review 7589641157 (revised plan 7592532129). Numbered 0020 (0017 26a, 0018 26b, 0019 #181); renumbered at the merge if needed.
+-- supervisor's review 7589641157 (revised plan 7592532129). Numbered 0020 at first, renumbered 0029 when the PR opened (rule of 14 Dec:
+-- above the highest on main, then 0028).
 --
 -- One row per returned parcel whose fee the customer owes (G-35: per parcel, PROVISIONAL). The amount is the one announced when the order
 -- was placed (R504), frozen by the writer. THIS MIGRATION HAS NO WRITER: the return flow (26b, driver work) inserts the rows through its own
