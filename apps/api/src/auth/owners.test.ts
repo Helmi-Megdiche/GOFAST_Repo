@@ -24,6 +24,21 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each([
+    "declareLoss",
+    "validateLoss",
+    "retryParcel",
+    "foundParcel",
+    "returnParcel",
+    "assignMission",
+    "unassignMission",
+  ])(
+    "GH-26: %s (staff incidents) is on the allow-list (the contract roles and the definers decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
@@ -67,12 +82,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-eight of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these thirty-six of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
+      "assignMission",
       "cancelOrder",
       "closeMe",
       "confirmOrder",
@@ -82,10 +98,12 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createQuote",
       "createRecipient",
       "createZoneCheck",
+      "declareLoss",
       "deleteAddress",
       "deleteDevice",
       "deleteRecipient",
       "deleteSession",
+      "foundParcel",
       "getDriverDevice",
       "getDriverDuty",
       "getDriverSession",
@@ -97,10 +115,15 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listOrders",
       "listRecipients",
       "listServices",
+      "rescheduleOrder",
+      "retryParcel",
+      "returnParcel",
       "setDriverDuty",
+      "unassignMission",
       "updateAddress",
       "updateMe",
       "updateRecipient",
+      "validateLoss",
     ]);
   });
 });

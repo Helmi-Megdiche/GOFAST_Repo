@@ -155,23 +155,22 @@ const EXPECTED: Record<string, Expect> = {
         "weight_declared_g",
       ],
       UPDATE: [
-        "attempts",
         "barcode",
-        "cod_millimes",
         "declared_value_millimes",
         "proof_level",
         "size",
         "weight_declared_g",
         "weight_measured_g",
-      ], // GH-22 RV-01: no `status`, the definers move it
+      ], // GH-22 RV-01: no `status`, the definers move it; GH-187 (0023): no `cod_millimes`, frozen at order time; `proof_level` stays, the CHECK parcels_cod_proof_level keeps COD at the strongest
     },
     ro: "no-hash",
     rls: true,
   },
-  "core.missions": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true }, // GH-22 RV-01: no UPDATE, the definers move a mission
+  "core.missions": { app: ["SELECT"], ro: "no-hash", rls: true }, // GH-22 RV-01: no UPDATE; GH-26 S4: no INSERT either, the definers (assign_mission, unassign_mission) write a mission
   // GH-96: no table-level SELECT, so the driver's position and the actor stay hidden from the app.
+  // GH-26 S4 (0028): no INSERT for the app any more; every event is written by a definer.
   "core.status_events": {
-    app: ["INSERT"],
+    app: [],
     appCols: {
       SELECT: [
         "event_id",
@@ -203,6 +202,8 @@ const EXPECTED: Record<string, Expect> = {
   },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
+  // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
+  "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
@@ -366,25 +367,49 @@ const ORDER_WRITER: Record<string, Rights> = {
         "canceled_at",
         "created_at",
         "created_by",
+        "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
+        "delivery_slot_start",
         "id",
         "lines",
         "owner_account_id",
         "owner_company_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
         "recipient_id",
         "recipient_locale",
+        "service",
         "status",
         "total_millimes",
         "tracking_number",
       ],
-      UPDATE: ["cancel_fee", "cancel_fee_millimes", "canceled_at", "canceled_by", "status"],
+      UPDATE: [
+        "cancel_fee",
+        "cancel_fee_millimes",
+        "canceled_at",
+        "canceled_by",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "status",
+      ],
     },
   },
-  "core.parcels": { c: { SELECT: ["id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 (0028): `attempts` is read by lock_parcel (the API decides on it).
+  "core.parcels": { c: { SELECT: ["attempts", "id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 R1 (0028): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
+  "core.loss_declarations": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["validated_at", "validated_by"] },
+  },
+  // GH-26 (0028): the declaration and the validation of a loss are audited (Q7); nothing else of 26a.
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   "core.missions": {
     c: {
       SELECT: [
         "arrived_at",
         "created_at",
+        "driver_id",
         "end_reason",
         "id",
         "kind",
@@ -392,6 +417,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
+      INSERT: ["driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -406,6 +432,8 @@ const ORDER_WRITER: Record<string, Rights> = {
         "from_status",
         "occurred_at",
         "order_id",
+        "reason_code", // GH-26 R3 (0028)
+        "reason_note",
         "subject_id",
         "subject_type",
         "to_status",

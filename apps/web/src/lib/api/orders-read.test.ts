@@ -41,6 +41,7 @@ const PARCEL: Order["parcels"][number] = {
   proof_at: null,
   status: "to_collect",
   attempts: 0,
+  cod_millimes: 0,
 };
 
 /** The API's `cancel_option`: an amount for `withFee` only (7500, never the mock's constant). */
@@ -66,6 +67,7 @@ function apiOrder(over: Partial<Order> = {}): Order {
     payment_mode: "cashPickup",
     freight_payer: "sender",
     total_millimes: 12500,
+    cod_total_millimes: 0,
     lines: [
       { kind: "base", unit_millimes: 8000, count: 1, millimes: 8000 },
       { kind: "vat", unit_millimes: null, count: 1, millimes: null },
