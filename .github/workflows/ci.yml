@@ -548,7 +548,8 @@ jobs:
           exit 1
 
   # GH-183: the full-stack smoke. The real stack (infra/compose: postgres, pgbouncer, redis, api, ws, web, Caddy) is built and
-  # started, seeded with one fake account, and about 8 Playwright tests drive the website against the real API through Caddy
+  # started, seeded with one fake customer account and two fake staff accounts (an admin and an agent, GH-224), and 10
+  # Playwright tests (setup, SMK-01 to SMK-09) drive the website and the staff routes against the real API through Caddy
   # (apps/web/playwright.smoke.config.ts). It catches what two green CIs missed in #157: no order could be placed.
   # NOT a required check and NOT part of the "E2E" summary below: a red smoke does not block a merge until the team decides.
   # The worker is not started (`--scale worker=0`): the SMS codes then stay in core.outbox, where sms-code.sh reads them.
@@ -610,7 +611,7 @@ jobs:
         working-directory: infra/compose
         run: docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
 
-      - name: Seed the smoke account
+      - name: Seed the smoke account and the fake staff (GH-224)
         working-directory: infra/compose
         run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
 
@@ -632,7 +633,7 @@ jobs:
         working-directory: infra/compose
         run: |
           docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
-          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
 
       - name: Upload the container logs
         if: ${{ failure() || cancelled() }}
