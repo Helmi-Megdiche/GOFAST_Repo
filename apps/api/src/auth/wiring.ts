@@ -58,7 +58,12 @@ export function authOptions(
   return {
     controllers: [AuthController],
     providers: [{ provide: AuthService, useValue: service }],
-    sessions: new RedisSessions(store, deps.db, cookieName) satisfies SessionResolver,
+    sessions: new RedisSessions(
+      store,
+      deps.db,
+      cookieName,
+      deps.now ? () => deps.now!().getTime() : undefined,
+    ) satisfies SessionResolver,
     owners: new AuthOwners() satisfies OwnerCheck,
     csrf: { cookieName, allowedOrigins: config.allowedOrigins },
   };

@@ -29,9 +29,10 @@ export class PricingController {
   private async ctxOf(req: FastifyRequest): Promise<Ctx> {
     const ctx = base(req);
     try {
-      const actor = await this.sessions.resolve(
-        (req.cookies ?? {}) as Record<string, string | undefined>,
-      );
+      const actor = await this.sessions.resolve({
+        cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
+        bearer: null,
+      });
       return actor ? { ...ctx, accountId: actor.accountId } : ctx;
     } catch {
       return ctx;

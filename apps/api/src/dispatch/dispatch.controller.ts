@@ -1,0 +1,119 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { Operation } from "../http/operation.ts";
+import {
+  DispatchService,
+  type AssignmentEndOut,
+  type AssignmentIn,
+  type AssignmentOut,
+  type UnassignQuery,
+  type LossDeclarationIn,
+  type LossDeclarationOut,
+  type LossValidateIn,
+  type ParcelMoveIn,
+  type ParcelMoveOut,
+  type ParcelReturnIn,
+  type RescheduleIn,
+  type RescheduleOut,
+} from "./dispatch.service.ts";
+
+/** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
+@Controller("v1")
+export class DispatchController {
+  constructor(@Inject(DispatchService) private readonly dispatch: DispatchService) {}
+
+  @Post("parcels/:id/loss-declarations")
+  @Operation("declareLoss")
+  async declareLoss(
+    @Param("id") id: string,
+    @Body() body: LossDeclarationIn,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<LossDeclarationOut> {
+    const { declaration, created } = await this.dispatch.declareLoss(req.actor!, id, body);
+    void reply.status(created ? 201 : 200);
+    return declaration;
+  }
+
+  @Post("loss-declarations/:id/validate")
+  @HttpCode(200)
+  @Operation("validateLoss")
+  validateLoss(
+    @Param("id") id: string,
+    @Body() body: LossValidateIn,
+    @Req() req: FastifyRequest,
+  ): Promise<LossDeclarationOut> {
+    return this.dispatch.validateLoss(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/retry")
+  @HttpCode(200)
+  @Operation("retryParcel")
+  retryParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelMoveIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.retry(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/found")
+  @HttpCode(200)
+  @Operation("foundParcel")
+  foundParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelMoveIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.found(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/return")
+  @HttpCode(200)
+  @Operation("returnParcel")
+  returnParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelReturnIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.returnParcel(req.actor!, id, body);
+  }
+
+  @Post("dispatch/assignments")
+  @Operation("assignMission")
+  assignMission(@Body() body: AssignmentIn, @Req() req: FastifyRequest): Promise<AssignmentOut> {
+    return this.dispatch.assign(req.actor!, body);
+  }
+
+  @Delete("dispatch/assignments")
+  @HttpCode(200)
+  @Operation("unassignMission")
+  unassignMission(
+    @Query() query: UnassignQuery,
+    @Req() req: FastifyRequest,
+  ): Promise<AssignmentEndOut> {
+    return this.dispatch.unassign(req.actor!, query);
+  }
+
+  @Post("orders/:id/reschedule")
+  @HttpCode(200)
+  @Operation("rescheduleOrder")
+  rescheduleOrder(
+    @Param("id") id: string,
+    @Body() body: RescheduleIn,
+    @Req() req: FastifyRequest,
+  ): Promise<RescheduleOut> {
+    return this.dispatch.reschedule(req.actor!, id, body);
+  }
+}
