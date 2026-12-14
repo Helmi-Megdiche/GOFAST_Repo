@@ -62,6 +62,11 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** POST /v1/orders/{id}/confirm and /cancel (26c-2): a reply, or a function of the id and the body. Not given: a failure of the test. */
+    confirm?: Reply | ((id: string, body: unknown) => Reply);
+    cancel?: Reply | ((id: string, body: unknown) => Reply);
+    /** Wait this long before answering a POST of an order action, to see the busy state. */
+    actionDelayMs?: number;
   } = {},
 ) {
   const state = {
@@ -74,6 +79,8 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    confirm: initial.confirm,
+    cancel: initial.cancel,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -123,6 +130,16 @@ export async function fakeApi(
           : pick;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
+    }
+    const action = /^\/v1\/orders\/([^/]+)\/(confirm|cancel)$/.exec(path);
+    if (request.method() === "POST" && action) {
+      const pick = action[2] === "confirm" ? state.confirm : state.cancel;
+      if (pick !== undefined) {
+        const reply = typeof pick === "function" ? pick(action[1]!, body) : pick;
+        if (initial.actionDelayMs) await new Promise((r) => setTimeout(r, initial.actionDelayMs));
+        if (reply === "abort") return route.abort("connectionfailed");
+        return json(reply);
+      }
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });
