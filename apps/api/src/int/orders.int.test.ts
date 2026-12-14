@@ -302,6 +302,7 @@ describe("definer functions", () => {
       "rehash_password",
       "remove_driver_device",
       "session_account",
+      "set_driver_duty",
       "set_password",
       "sms_tracking_payload",
       "staff_totp_enrol",
@@ -348,11 +349,14 @@ describe("definer functions", () => {
         "driver_enrol",
         "driver_create_account",
         "driver_devices_driver_check",
+        "set_driver_duty",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_driver_writer",
-          app: ["remove_driver_device", "touch_driver_device"].includes(f.proname),
+          app: ["remove_driver_device", "touch_driver_device", "set_driver_duty"].includes(
+            f.proname,
+          ),
           ro: false,
           worker: false,
         });

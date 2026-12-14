@@ -317,6 +317,46 @@ export class DriverService {
     }
   }
 
+  /**
+   * `GET /v1/driver/duty` (LIV-02): the caller's own row under the RLS (a driver reads only their own). No row is "off, never set".
+   */
+  async duty(actor: Actor): Promise<Schemas["DutyState"]> {
+    const row = (
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select on_duty, since from core.driver_duty where driver_id = ${actor.userId}::uuid`,
+        ),
+      )
+    ).rows[0] as { on_duty: boolean; since: string | Date | null } | undefined;
+    return row
+      ? { on_duty: row.on_duty, since: row.since === null ? null : iso(row.since) }
+      : { on_duty: false, since: null };
+  }
+
+  /**
+   * `PUT /v1/driver/duty` (LIV-02): the definer takes the driver from the request's actor, never from a parameter, and decides (replay by
+   * state, 55000 for an `accepted` or `arrived` mission). The clock is the injected one (RV-08).
+   */
+  async setDuty(actor: Actor, on: boolean): Promise<Schemas["DutyState"]> {
+    try {
+      const row = (
+        await this.d.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select on_duty, since from core.set_driver_duty(${on}::boolean, ${this.now().toISOString()}::timestamptz)`,
+          ),
+        )
+      ).rows[0] as { on_duty: boolean; since: string | Date | null };
+      return { on_duty: row.on_duty, since: row.since === null ? null : iso(row.since) };
+    } catch (error) {
+      const e = error as { code?: string; cause?: { code?: string } };
+      const code = e.cause?.code ?? e.code;
+      if (code === "55000")
+        throw new ApiError("STATE_CONFLICT", [{ name: "on_duty", reason: "activeMission" }]);
+      if (code === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
   private tooMany(retryAfterMs: number): ApiError {
     return new ApiError("TOO_MANY_ATTEMPTS", [], secs(retryAfterMs));
   }
