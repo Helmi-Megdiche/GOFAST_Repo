@@ -83,6 +83,8 @@ paths:
     $ref: paths/order-confirm.yaml
   /v1/orders/{id}/cancel:
     $ref: paths/order-cancel.yaml
+  /v1/customers:
+    $ref: paths/customers.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
   /v1/driver/devices/{device_id}:

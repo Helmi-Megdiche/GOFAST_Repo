@@ -1,0 +1,28 @@
+get:
+  operationId: findCustomer
+  summary: Find a customer account by phone
+  description: >-
+    Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to
+    use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2
+    (#221).
+  tags: [orders]
+  x-roles: [management, operations, agent, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: phone
+      in: query
+      required: true
+      description: The customer's phone, E.164.
+      schema: { $ref: "../schemas/common.yaml#/PhoneE164" }
+  responses:
+    "200":
+      description: The account.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/CustomerLookup" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

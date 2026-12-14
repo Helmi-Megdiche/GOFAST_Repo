@@ -22,9 +22,16 @@ post:
     KEY_REUSED. A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
-    also names staff; creating an order on behalf of a customer is not in this version.
+    also names staff.
+
+    Phone order (BO-04, DR04): an agent, an operations or an admin account creates an order on behalf of a customer. `customer_id`
+    is required for staff and refused for customers (400 VALIDATION_FAILED). The customer is an existing account only: staff find it
+    with `GET /v1/customers?phone=`. Every rule above applies to the customer's account, not the agent's: the quote and the total
+    (R204 to R206, RV-05), the phone check (R102: an unverified phone sends its SMS code to the customer during the call, with no
+    staff bypass), the contract for `account` (R104), COD for merchants only, and the automatic confirmation (R209). The `created`
+    event's actor is the agent and `staff.channel` is `phone`. The API does this from P2 (#221); until then a staff call is not served.
   tags: [orders]
-  x-roles: [individual, merchant]
+  x-roles: [individual, merchant, agent, operations, admin]
   x-replay: key
   x-cahier: cahier
   parameters:
@@ -54,6 +61,10 @@ get:
   description: >-
     A customer or merchant sees their own account's orders. Staff see all of them (Agent,
     Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
+
+    The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. A customer or merchant
+    who sends any of them gets 400 VALIDATION_FAILED, reason `staffOnly` on that field (never silently ignored). The API serves
+    them from P2 (#221).
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
   x-replay: none
@@ -79,6 +90,48 @@ get:
       in: query
       description: Exact tracking number.
       schema: { $ref: "../schemas/common.yaml#/TrackingNumber" }
+    - name: q
+      in: query
+      description: >-
+        Staff only (400 `staffOnly` for a customer). The search box of the list (A02, "numéro, client, téléphone"): a tracking
+        number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters).
+      x-cahier: addition
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: service
+      in: query
+      description: Staff only (400 `staffOnly` for a customer). Repeatable. Keeps the orders of any of these services.
+      x-cahier: addition
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/common.yaml#/ServiceCode" }
+    - name: zone
+      in: query
+      description: >-
+        Staff only (400 `staffOnly` for a customer). A délégation id: keeps the orders that leave from it or arrive in it
+        (`departure` or `arrival`).
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: driver_id
+      in: query
+      description: Staff only (400 `staffOnly` for a customer). Keeps the orders whose active mission belongs to this driver.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: unassigned
+      in: query
+      description: >-
+        Staff only (400 `staffOnly` for a customer). With `true`, keeps the `confirmed` orders that have no active pickup mission
+        ("Sans livreur"). `false` or absent: no filter.
+      x-cahier: addition
+      schema: { type: boolean }
+    - name: late
+      in: query
+      description: >-
+        Staff only (400 `staffOnly` for a customer). With `true`, keeps the orders whose `eta_at` is past and that are not in a final
+        state. No threshold is added. `false` or absent: no filter.
+      x-cahier: addition
+      schema: { type: boolean }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

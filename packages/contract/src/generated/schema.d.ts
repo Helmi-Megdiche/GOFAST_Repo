@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a customer account by phone
+         * @description Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2 (#221).
+         */
+        get: operations["findCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -382,12 +402,14 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. A customer or merchant who sends any of them gets 400 VALIDATION_FAILED, reason `staffOnly` on that field (never silently ignored). The API serves them from P2 (#221).
          */
         get: operations["listOrders"];
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
+         *     Phone order (BO-04, DR04): an agent, an operations or an admin account creates an order on behalf of a customer. `customer_id` is required for staff and refused for customers (400 VALIDATION_FAILED). The customer is an existing account only: staff find it with `GET /v1/customers?phone=`. Every rule above applies to the customer's account, not the agent's: the quote and the total (R204 to R206, RV-05), the phone check (R102: an unverified phone sends its SMS code to the customer during the call, with no staff bypass), the contract for `account` (R104), COD for merchants only, and the automatic confirmation (R209). The `created` event's actor is the agent and `staff.channel` is `phone`. The API does this from P2 (#221); until then a staff call is not served.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -736,6 +758,14 @@ export interface components {
             /** @enum {string} */
             status: "canceled";
         };
+        /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
+        CustomerLookup: {
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "customer" | "merchant";
+            name: string;
+            phone_verified: boolean;
+        };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
@@ -1029,6 +1059,8 @@ export interface components {
         /** @description What "Valider la commande" sends. The server recomputes everything from the quote and the settings (RV-05): `accepted_total_millimes` must equal the total the customer saw, or the answer is QUOTE_EXPIRED (410) or RULE_REFUSED `quoteChanged`. */
         OrderCreate: {
             accepted_total_millimes: components["schemas"]["Money"];
+            /** @description Phone order (BO-04, DR04). The account the order is for, an existing account only (find it with `GET /v1/customers?phone=`). Required for staff (agent, operations, admin), refused for customers (400 VALIDATION_FAILED). Every rule of the order applies to this account, not to the agent's. */
+            customer_id?: components["schemas"]["ResourceId"];
             /**
              * @description R607. True only when the sender accepts the freight-due terms (payment `cashDelivery`).
              * @default false
@@ -1066,11 +1098,20 @@ export interface components {
         };
         /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
         OrderDetail: components["schemas"]["OrderFields"] & {
-            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never where. `actor` (who) is for staff only. */
             events: {
+                /** @description Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+                actor?: components["schemas"]["OrderEventActor"] | null;
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
+        OrderEventActor: {
+            /** @enum {string} */
+            kind: "system" | "customer" | "staff" | "driver";
+            /** @description Null for `system`. */
+            name: string | null;
         };
         /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
         OrderFields: {
@@ -1100,6 +1141,8 @@ export interface components {
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
+            /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+            staff?: components["schemas"]["OrderStaff"] | null;
             status: components["schemas"]["OrderStatus"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -1155,6 +1198,30 @@ export interface components {
             name: string;
             phone: components["schemas"]["PhoneE164"];
             slot: components["schemas"]["TimeWindow"];
+        };
+        /** @description What only staff see on an order (BO-03). */
+        OrderStaff: {
+            /** @description The active mission. Null when there is none. */
+            active_mission: components["schemas"]["OrderStaffMission"] | null;
+            /**
+             * @description How the order was placed. `phone` is a phone order (BO-04).
+             * @enum {string}
+             */
+            channel: "web" | "phone" | "api";
+            /** @description The driver of the active mission. Null when there is none. */
+            driver: components["schemas"]["OrderStaffDriver"] | null;
+        };
+        /** @description The driver of the active mission, as staff see it. */
+        OrderStaffDriver: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description The active mission of the order (not `refused`, `expired` or `canceled`). */
+        OrderStaffMission: {
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["MissionKind"];
+            status: components["schemas"]["MissionStatus"];
         };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
@@ -1622,6 +1689,34 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    findCustomer: {
+        parameters: {
+            query: {
+                /** @description The customer's phone, E.164. */
+                phone: components["schemas"]["PhoneE164"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2250,16 +2345,28 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only (400 `staffOnly` for a customer). Keeps the orders whose active mission belongs to this driver. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
+                /** @description Staff only (400 `staffOnly` for a customer). With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description Staff only (400 `staffOnly` for a customer). The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters). */
+                q?: string;
+                /** @description Staff only (400 `staffOnly` for a customer). Repeatable. Keeps the orders of any of these services. */
+                service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
                 /** @description Last creation date to keep, a UTC date. */
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
+                /** @description Staff only (400 `staffOnly` for a customer). With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). `false` or absent: no filter. */
+                unassigned?: boolean;
+                /** @description Staff only (400 `staffOnly` for a customer). A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                zone?: components["schemas"]["ResourceId"];
             };
             header?: never;
             path?: never;
