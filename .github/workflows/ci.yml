@@ -668,7 +668,8 @@ jobs:
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
-          infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh
+          infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
+          infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
@@ -681,6 +682,8 @@ jobs:
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
           bash infra/proof/test/staging-only.test.sh
+          bash infra/proof/test/backup.test.sh
+          bash infra/proof/test/restore-test.test.sh
 
       - name: actionlint (all workflows)
         run: >-

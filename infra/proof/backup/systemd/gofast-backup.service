@@ -1,0 +1,14 @@
+# Staging backup (H1 T57, #235). Install with README "Backups on staging": copy to /etc/systemd/system/, then
+# `systemctl daemon-reload && systemctl enable --now gofast-backup.timer`. Runs as root: it needs docker and /opt/gofast/secrets.
+[Unit]
+Description=GoFast staging backup (restic)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gofast/repo/infra/proof/backup/backup.sh
+# One run at a time and not for ever: a hung SFTP connection must not pile up runs. [À FIXER] with Helmi if a backup can take longer.
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
