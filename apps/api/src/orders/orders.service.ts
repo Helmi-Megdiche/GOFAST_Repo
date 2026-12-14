@@ -279,16 +279,16 @@ export class OrdersService {
     // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof.
     const account = await port.readAccount(actor);
     if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
+    // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
+    const returnFeeApplies = actor.role === "individual";
+    if (returnFeeApplies && cashOrderBlocked(body.payment_mode, await port.returnBalance(actor)))
+      throw refuse("payment_mode", "returnFeeDue");
+
     // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified.
     const needsProof = !(account.phoneVerified && account.phone === body.sender.phone);
     const proofId = body.phone_check_id ?? null;
     if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
-
-    // 5b. R605 (GH-182, B1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the proof is
-    // spent, so the refusal costs nothing; the insert reads it again under the account lock (the last line).
-    const returnFeeApplies = actor.role === "individual";
-    if (returnFeeApplies && cashOrderBlocked(body.payment_mode, await port.returnBalance(actor)))
-      throw refuse("payment_mode", "returnFeeDue");
 
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
     // account is marked verified only when the proved phone is the account's own.

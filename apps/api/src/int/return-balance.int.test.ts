@@ -433,6 +433,25 @@ describe("GH-182 R605 B1: a cash order is refused while a return fee is owed, re
     expect(ok.statusCode, JSON.stringify(ok.json())).toBe(201);
   });
 
+  it("S1: an unverified customer with a balance and NO proof gets returnFeeDue (not phoneRequired); no SMS, no outbox row, no order", async () => {
+    ip = "10.82.2.5";
+    const a = await customer(false);
+    await q("update core.accounts set phone_verified_at = now() where id = $1", [a.id]);
+    const r = await returnedOrder(a);
+    await q("update core.accounts set phone_verified_at = null where id = $1", [a.id]);
+    await charge(a, r.order, r.parcels[0]!);
+    const outbox = async () => Number((await q("select count(*) as n from core.outbox")).rows[0].n);
+    const before = await orders();
+    const sent = await outbox();
+    const res = await place(a, orderBody(await newQuote(), a));
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      422,
+      [{ name: "payment_mode", reason: "returnFeeDue" }],
+    ]);
+    expect(await orders()).toBe(before);
+    expect(await outbox()).toBe(sent);
+  });
+
   it("a payment on account is refused for what it is today (contractRequired), not for the balance", async () => {
     ip = "10.82.2.2";
     const a = await customer();

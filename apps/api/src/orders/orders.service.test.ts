@@ -766,6 +766,19 @@ describe("GH-182 R605: a return balance refuses a cash order before the proof is
     }
   });
 
+  it("S1: an unverified customer with a balance and NO proof gets returnFeeDue, not phoneRequired (no SMS for nothing)", async () => {
+    const t = build({
+      returnBalance: 5000,
+      account: { status: "active", phone: "+21620000001", phoneVerified: false },
+    });
+    expect(await reasonOf(t.service.create(actor, body(), { scope: null }))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+  });
+
   it("a balance of 0: the order goes through, and the insert is told to read the balance again (returnFeeApplies)", async () => {
     const t = build({ returnBalance: 0 });
     await t.service.create(actor, withProof(), { scope: null });
