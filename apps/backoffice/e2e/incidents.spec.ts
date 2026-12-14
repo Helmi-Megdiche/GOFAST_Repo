@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
 import { ID_B, ID_C, failedPickup } from "./orders-fixtures";
 
-// 26c-5 BO-08 BO-09 DR09 DR10 DR11: A09, the failed pickups (new window, cancel), against a faked /v1.
+// 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups (new window, cancel), against a faked /v1.
 // The "Remises ratées" tab is not built: its read route does not exist (#26 plan 26c-5).
 
 const ITEMS = [
@@ -139,6 +139,7 @@ test("DR10 new window: Tunis times go as UTC, from is pickup_failed, one POST, t
   await expect(page.getByText("FG-7K4M-2QXP")).toHaveCount(0);
   const posts = api.calls.filter((c) => c.method === "POST");
   expect(posts).toHaveLength(1);
+  expect(posts[0]!.headers["idempotency-key"]).toBeUndefined(); // x-replay is state: no key
   expect(posts[0]).toMatchObject({
     path: `/v1/orders/${ID_B}/reschedule`,
     body: {
@@ -155,6 +156,28 @@ test("DR10 an incomplete window sends nothing and says what is missing", async (
   await open(page);
   await send(page).click();
   await expect(dialog(page)).toContainText("Renseignez la date et les deux heures.");
+  await expect(dialog(page).getByLabel("Date de collecte (heure de Tunis)")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog(page).getByLabel("Début de la fenêtre")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await fill(page, "2026-12-15", "09:00", "");
+  await send(page).click();
+  await expect(dialog(page).getByLabel("Date de collecte (heure de Tunis)")).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog(page).getByLabel("Début de la fenêtre")).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog(page).getByLabel("Fin de la fenêtre")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
 });
 
@@ -181,6 +204,16 @@ test("DR10 422 slotInvalid: the server's reason is said in the step, the window 
   await fill(page, "2026-12-15", "11:00", "09:00");
   await send(page).click();
   await expect(dialog(page)).toContainText("Le serveur refuse cette fenêtre");
+  await expect(dialog(page).getByLabel("Fin de la fenêtre")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog(page).getByLabel("Début de la fenêtre")).toHaveAttribute(
+    "aria-describedby",
+    /.+/,
+  );
+  await dialog(page).getByLabel("Fin de la fenêtre").fill("12:00");
+  await expect(dialog(page)).not.toContainText("Le serveur refuse cette fenêtre");
   await fill(page, "2026-12-15", "09:00", "11:00");
   await send(page).click();
   await expect(
@@ -275,6 +308,24 @@ test("DR10 403 and 404 and 400 on the action are said as text", async ({ page })
     await send(page).click();
     await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
   }
+});
+
+test("DR10 a 401 on the reschedule reads the session again and sends the person to sign-in", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    orders: queue,
+    reschedule: () => {
+      api.me = null;
+      return apiError(401, "AUTH_REQUIRED");
+    },
+  });
+  await page.goto("/fr/incidents");
+  await open(page);
+  await fill(page);
+  await send(page).click();
+  await expect(page).toHaveURL(/\/fr\/connexion/);
 });
 
 test("DR10 Escape does not close the step while the request runs; the button is busy and one POST goes", async ({

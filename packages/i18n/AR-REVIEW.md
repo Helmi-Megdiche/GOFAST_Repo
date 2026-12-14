@@ -216,6 +216,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.pickups.rescheduleLabel` | نافذة جديدة للطلب {code} | Nouvelle fenêtre pour la commande {code} | [ ] |
 | `backoffice.incidents.pickups.rescheduleShort` | نافذة جديدة | Nouvelle fenêtre | [ ] |
 | `backoffice.incidents.pickups.window` | النافذة المقررة | Fenêtre prévue | [ ] |
+| `backoffice.incidents.pickups.windowRange` | <start></start>، حتى <end></end> | <start></start>, jusqu'à <end></end> | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |

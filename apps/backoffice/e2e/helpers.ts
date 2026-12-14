@@ -31,7 +31,13 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
-export type Call = { method: string; path: string; search: string; body: unknown };
+export type Call = {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+  headers: Record<string, string>;
+};
 
 const unauthorized = {
   error: {
@@ -97,7 +103,10 @@ export async function fakeApi(
     } catch {
       body = undefined;
     }
-    state.calls.push({ method: request.method(), path, search: url.search, body });
+    const call: Call = { method: request.method(), path, search: url.search, body, headers: {} };
+    // Not enumerable: specs that compare whole calls with toEqual keep working; a spec that wants a header reads it.
+    Object.defineProperty(call, "headers", { value: request.headers(), enumerable: false });
+    state.calls.push(call);
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({
         status: reply.status,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Dialog, Field, Input, Ltr, RadioCard, Textarea } from "@fastgo/ui";
 import { isBackofficeRole, type BackofficeRole } from "@fastgo/domain";
@@ -12,7 +12,7 @@ import {
   type CancelChoice,
   type Refusal,
 } from "@/lib/order-actions";
-import { rescheduleWindow } from "@/lib/incidents";
+import { rescheduleProblems, rescheduleWindow } from "@/lib/incidents";
 import type { OrderDetail } from "@/lib/orders";
 import { Money } from "../format";
 import { useSession } from "../session";
@@ -289,7 +289,22 @@ export function RescheduleDialog({
     setSlotRefusal(null);
     if (slot) run.start();
   };
-  const incomplete = tried && !slot ? t("rescheduleDialog.incomplete") : undefined;
+  const problems = tried ? rescheduleProblems(date, start, end) : [];
+  const incomplete = (field: "date" | "start" | "end") =>
+    problems.includes(field) ? t("rescheduleDialog.incomplete") : undefined;
+  const windowId = useId();
+  const startBad = problems.includes("start") || slotRefusal !== null;
+  const endBad = problems.includes("end") || slotRefusal !== null;
+  // One message for the two times: the server's refusal of the window, or what is missing. Both inputs point at it.
+  const windowError = slotRefusal
+    ? t(`rescheduleDialog.${slotRefusal}`)
+    : problems.includes("start") || problems.includes("end")
+      ? t("rescheduleDialog.incomplete")
+      : undefined;
+  const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setSlotRefusal(null);
+  };
   return (
     <Dialog
       open={open}
@@ -311,32 +326,41 @@ export function RescheduleDialog({
     >
       <p>{t("rescheduleDialog.text")}</p>
       <div className="mt-3 flex flex-col gap-3">
-        <Field label={t("rescheduleDialog.date")} error={incomplete} required>
-          <Input
-            type="date"
-            value={date}
-            disabled={run.busy}
-            onChange={(e) => setDate(e.target.value)}
-          />
+        <Field label={t("rescheduleDialog.date")} error={incomplete("date")} required>
+          <Input type="date" value={date} disabled={run.busy} onChange={edit(setDate)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("rescheduleDialog.start")} required>
-            <Input
-              type="time"
-              value={start}
-              disabled={run.busy}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </Field>
-          <Field label={t("rescheduleDialog.end")} required>
-            <Input
-              type="time"
-              value={end}
-              disabled={run.busy}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </Field>
+          {(
+            [
+              ["start", start, setStart, startBad],
+              ["end", end, setEnd, endBad],
+            ] as const
+          ).map(([name, value, set, bad]) => (
+            <div key={name} className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={`${windowId}-${name}`} className="text-xs font-medium text-ink">
+                {t(`rescheduleDialog.${name}`)}
+                <span aria-hidden="true" className="ms-0.5 text-danger">
+                  *
+                </span>
+              </label>
+              <Input
+                id={`${windowId}-${name}`}
+                type="time"
+                required
+                value={value}
+                disabled={run.busy}
+                aria-invalid={bad ? true : undefined}
+                aria-describedby={bad && windowError ? `${windowId}-error` : undefined}
+                onChange={edit(set)}
+              />
+            </div>
+          ))}
         </div>
+        {windowError ? (
+          <p id={`${windowId}-error`} className="text-2xs font-medium text-danger">
+            {windowError}
+          </p>
+        ) : null}
         <Field label={t("rescheduleDialog.reason")} hint={t("rescheduleDialog.reasonHint")}>
           <Textarea
             value={reason}
@@ -346,11 +370,6 @@ export function RescheduleDialog({
           />
         </Field>
       </div>
-      {slotRefusal ? (
-        <Alert tone="warning" className="mt-3">
-          {t(`rescheduleDialog.${slotRefusal}`)}
-        </Alert>
-      ) : null}
       {run.unavailable ? (
         <Alert tone="error" className="mt-3">
           {t("unavailable")}

@@ -2079,7 +2079,8 @@
         "cancelShort": "Annuler",
         "cancelLabel": "Annuler la commande {code}",
         "open": "Voir",
-        "openLabel": "Voir la commande {code}"
+        "openLabel": "Voir la commande {code}",
+        "windowRange": "<start></start>, jusqu'à <end></end>"
       }
     }
   },

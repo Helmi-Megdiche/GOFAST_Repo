@@ -2079,7 +2079,8 @@
         "cancelShort": "إلغاء",
         "cancelLabel": "إلغاء الطلب {code}",
         "open": "عرض",
-        "openLabel": "عرض الطلب {code}"
+        "openLabel": "عرض الطلب {code}",
+        "windowRange": "<start></start>، حتى <end></end>"
       }
     }
   },

@@ -218,9 +218,9 @@ describe("cancelOrder", () => {
       reason: "feeRequired",
     });
   });
-  it("a 422 with another reason is a fault, not a fee question", async () => {
+  it("a 422 with another reason is rejected like a 400, not a fee question", async () => {
     const { client } = answering(422, refusal("RULE_REFUSED", [{ name: "x", reason: "other" }]));
-    expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "unavailable" });
+    expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "rejected" });
   });
   it.each([
     [401, "unauthorized"],
@@ -273,6 +273,10 @@ describe("rescheduleOrder (DR10, 26a)", () => {
       status: "refused",
       reason: "deliverySlotOver",
     });
+  });
+  it("a 422 with an unknown reason is rejected, like a 400", async () => {
+    const { client } = answering(422, refusal("RULE_REFUSED", [{ name: "x", reason: "other" }]));
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({ status: "rejected" });
   });
   it("409 staleFrom", async () => {
     const { client } = answering(

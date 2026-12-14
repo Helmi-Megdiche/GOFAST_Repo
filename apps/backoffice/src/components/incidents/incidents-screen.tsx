@@ -86,7 +86,10 @@ export function IncidentsScreen() {
                       })}
                     </Td>
                     <Td label={t("window")}>
-                      <DateTime value={order.pickup_slot.start_at} />
+                      {t.rich("windowRange", {
+                        start: () => <DateTime value={order.pickup_slot.start_at} />,
+                        end: () => <DateTime value={order.pickup_slot.end_at} style="time" />,
+                      })}
                     </Td>
                     <Td label={t("actions")}>
                       <span className="flex flex-wrap gap-2">

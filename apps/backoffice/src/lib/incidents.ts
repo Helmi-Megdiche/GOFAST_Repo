@@ -21,16 +21,33 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
  * The window typed on the screen (a Tunis date and two Tunis times) as two UTC instants. Only the shape is checked here: whether the window
  * is valid (ends after it starts, not over, before the delivery slot) is the server's rule, and its 422 is shown.
  */
+export type WindowField = "date" | "start" | "end";
+
+/** The fields of the window that are missing or not a real date or time (shape only). */
+export function rescheduleProblems(date: string, start: string, end: string): WindowField[] {
+  const bad: WindowField[] = [];
+  const d = DATE.exec(date);
+  const valid =
+    d !== null &&
+    (() => {
+      const [year, month, day] = [Number(d[1]), Number(d[2]), Number(d[3])];
+      const noon = new Date(Date.UTC(year, month - 1, day, 12));
+      return noon.getUTCMonth() === month - 1 && noon.getUTCDate() === day;
+    })();
+  if (!valid) bad.push("date");
+  if (!TIME.test(start)) bad.push("start");
+  if (!TIME.test(end)) bad.push("end");
+  return bad;
+}
+
 export function rescheduleWindow(
   date: string,
   start: string,
   end: string,
 ): { start_at: string; end_at: string } | null {
-  const d = DATE.exec(date);
-  if (!d || !TIME.test(start) || !TIME.test(end)) return null;
-  const [year, month, day] = [Number(d[1]), Number(d[2]), Number(d[3])];
-  const noon = new Date(Date.UTC(year, month - 1, day, 12));
-  if (noon.getUTCMonth() !== month - 1 || noon.getUTCDate() !== day) return null;
+  if (rescheduleProblems(date, start, end).length > 0) return null;
+  const d = DATE.exec(date)!;
+  const noon = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12));
   const at = (time: string) => new Date(tunisTimeToUtc(noon.getTime(), 0, time)).toISOString();
   return { start_at: at(start), end_at: at(end) };
 }

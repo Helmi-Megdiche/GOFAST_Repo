@@ -134,6 +134,7 @@ export async function cancelOrder(
       };
     if (response.status === 422 && fields.some((f) => f.reason === "feeRequired"))
       return { status: "refused", reason: "feeRequired" };
+    if (response.status === 422) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };
@@ -177,6 +178,7 @@ export async function rescheduleOrder(
         status: "refused",
         reason: fields.some((f) => f.name === "service.slot") ? "deliverySlotOver" : "slotInvalid",
       };
+    if (response.status === 422) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };

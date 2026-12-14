@@ -2079,7 +2079,8 @@
         "cancelShort": "Cancel",
         "cancelLabel": "Cancel order {code}",
         "open": "View",
-        "openLabel": "View order {code}"
+        "openLabel": "View order {code}",
+        "windowRange": "<start></start>, until <end></end>"
       }
     }
   },
