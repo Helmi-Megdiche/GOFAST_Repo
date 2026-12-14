@@ -301,7 +301,7 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
   "core.recipient_links": { t: ["SELECT"] },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
-  // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0025): link_google sets google_sub.
+  // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0025): link_google sets google_sub; GH-214 (0026): mark_signed_up sets phone_verified_at and terms_accepted_at together.
   "core.accounts": {
     t: ["INSERT", "SELECT"],
     c: {

@@ -922,12 +922,43 @@ describe("GH-214: the phone sign-up stores when the terms were accepted", () => 
     ).rows[0];
     expect(row.terms_accepted_at).toBeInstanceOf(Date);
     expect(row.terms_accepted_at).toEqual(row.phone_verified_at);
-    await q("select core.mark_terms_accepted($1, now() + interval '1 day')", [row.id]);
+    // M1: the terms time and the phone verified time come from one definer, and only for an account whose phone is not verified yet.
+    const times = async (id: string) =>
+      (
+        await q("select terms_accepted_at, phone_verified_at from core.accounts where id = $1", [
+          id,
+        ])
+      ).rows[0];
+    const before = await times(row.id);
     expect(
-      (await q("select terms_accepted_at from core.accounts where id = $1", [row.id])).rows[0]
-        .terms_accepted_at,
-    ).toEqual(row.terms_accepted_at);
-    await expect(q("select core.mark_terms_accepted(null, now())")).rejects.toMatchObject({
+      (await q("select core.mark_signed_up($1, now() + interval '1 day') as done", [row.id]))
+        .rows[0].done,
+    ).toBe(false);
+    expect(await times(row.id)).toEqual(before);
+    // an account that signed up before 0026 (phone verified, no terms time): the definer does not write a consent for it
+    await q("update core.accounts set terms_accepted_at = null where id = $1", [row.id]);
+    await q("select core.mark_signed_up($1, now() + interval '1 day')", [row.id]);
+    expect(await times(row.id)).toEqual({
+      terms_accepted_at: null,
+      phone_verified_at: before.phone_verified_at,
+    });
+    // an account whose phone is not verified yet gets both times, equal, once
+    const fresh = (
+      await q(
+        "select new_account_id as id from core.create_account('individual', 'Test Fake', '+21620111215', null, 'x', 'fr', null)",
+      )
+    ).rows[0].id as string;
+    expect(await times(fresh)).toEqual({ terms_accepted_at: null, phone_verified_at: null });
+    await q("select core.mark_signed_up($1, '2026-12-01T10:00:00Z')", [fresh]);
+    const stamped = await times(fresh);
+    expect(stamped.terms_accepted_at).toEqual(new Date("2026-12-01T10:00:00Z"));
+    expect(stamped.terms_accepted_at).toEqual(stamped.phone_verified_at);
+    await q("select core.mark_signed_up($1, '2026-12-02T10:00:00Z')", [fresh]);
+    expect(await times(fresh)).toEqual(stamped);
+    await expect(q("select core.mark_signed_up(null, now())")).rejects.toMatchObject({
+      code: "22004",
+    });
+    await expect(q("select core.mark_signed_up($1, null)", [row.id])).rejects.toMatchObject({
       code: "22004",
     });
   });
