@@ -1,7 +1,7 @@
 import {
+  CLAIM_MESSAGE_MAX_CHARS,
   canReopen,
   canReply,
-  claimMessageProblem,
   isClaimCategory,
   isValidTrackingCode,
   normalizeTrackingCode,
@@ -85,12 +85,15 @@ function detailOf(ticket: Detail): ClaimDetail {
   };
 }
 
-/** The 400 of a message: blank is "required", a NUL or a text over the cap is "invalid". */
-function messageRefusal(error: unknown): "messageRequired" | "messageInvalid" | null {
+/** The 400 of a message: blank is "required", over the cap is "too long", a NUL or anything else is "invalid". */
+function messageRefusal(
+  error: unknown,
+): "messageRequired" | "messageTooLong" | "messageInvalid" | null {
   const fields = asErrorBody(error)?.error.fields ?? [];
   const field = fields.find((f) => f.name === "message");
   if (!field) return null;
-  return field.reason === "minLength" ? "messageRequired" : "messageInvalid";
+  if (field.reason === "minLength") return "messageRequired";
+  return field.reason === "maxLength" ? "messageTooLong" : "messageInvalid";
 }
 
 function stateReason(error: unknown): string | null {
@@ -115,7 +118,8 @@ export function createApiClaims(client: Client): ClaimsPort {
   return {
     kind: "api",
     attachmentsAvailable: false,
-    messageProblem: (message) => (claimMessageProblem(message) === "maxLength" ? "tooLong" : null),
+    // S2: the contract caps the text as sent (code points, as the API's Ajv counts them), not the trimmed text.
+    messageProblem: (message) => ([...message].length > CLAIM_MESSAGE_MAX_CHARS ? "tooLong" : null),
 
     async list() {
       const { data, error, response } = await client.GET("/v1/tickets", { cache: "no-store" });
@@ -181,6 +185,7 @@ export function createApiClaims(client: Client): ClaimsPort {
         const message = messageRefusal(error);
         if (message) return { status: "refused", error: message };
       }
+      if (response.status === 403) return { status: "refused", error: "accessDenied" };
       return fail(response.status, error);
     },
 
@@ -202,17 +207,22 @@ export function createApiClaims(client: Client): ClaimsPort {
         const message = messageRefusal(error);
         if (message) return { status: "refused", error: message };
       }
+      if (response.status === 403) return { status: "refused", error: "accessDenied" };
       return fail(response.status, error);
     },
 
     async reopen(_session, ref): Promise<ReopenResult> {
       if (!REF.test(ref)) return { status: "notFound" };
-      // Replay by state (x-replay: state): no key. 200 is "as it is now": the screen reads it again.
-      const { error, response } = await client.POST("/v1/tickets/{id}/reopen", {
+      // Replay by state (x-replay: state): no key. 200 is "as it is now", so the state in the answer says
+      // whether it is open (reopened) or the claim was not resolved (to_complete: notClosed, as the mock).
+      const { data, error, response } = await client.POST("/v1/tickets/{id}/reopen", {
         params: { path: { id: ref } },
       });
-      if (response.ok) return { status: "reopened" };
+      if (response.ok && data) {
+        return data.state === "open" ? { status: "reopened" } : { status: "notClosed" };
+      }
       if (response.status === 404) return { status: "notFound" };
+      if (response.status === 403) return { status: "denied" };
       if (response.status === 409 && stateReason(error) === "archived") {
         return { status: "archived" };
       }

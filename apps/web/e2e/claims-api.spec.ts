@@ -60,13 +60,42 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   reopenable_until: null,
   ...over,
 });
-const order = (code: string, service: Order["service"] = "express") =>
-  ({
-    id: `0b6f7f0e-1111-4222-8333-${code.replace(/\D/g, "").padEnd(12, "0")}`,
-    tracking_number: code,
-    service,
-    created_at: "2026-11-30T08:00:00.000Z",
-  }) as Order;
+const order = (code: string, service: Order["service"] = "express"): Order => ({
+  id: `0b6f7f0e-1111-4222-8333-${code.replace(/\D/g, "").padEnd(12, "0")}`,
+  tracking_number: code,
+  address_unconfirmed: false,
+  departure: { zone_id: "z1", zone_name: "Tunis" },
+  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  pickup_slot: { start_at: "2026-12-01T08:00:00Z", end_at: "2026-12-01T10:00:00Z" },
+  status: "confirmed",
+  service,
+  payment_mode: "cashPickup",
+  freight_payer: "sender",
+  total_millimes: 12500,
+  lines: [{ kind: "base", unit_millimes: 8000, count: 1, millimes: 8000 }],
+  created_at: "2026-11-30T08:00:00.000Z",
+  eta_at: "2026-12-01T12:00:00Z",
+  sender: { name: "Amel Test", phone: "+21698000001", address: "1 rue A", city: "Tunis" },
+  recipient: { name: "Sami Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
+  parcels: [
+    {
+      id: "p1",
+      index: 1,
+      barcode: "BC-1",
+      type: "medium",
+      weight_declared_g: 1500,
+      weight_measured_g: null,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
+      status: "to_collect",
+      attempts: 0,
+    },
+  ],
+  loss_reported: false,
+  cancel: null,
+  cancel_option: { option: "free", fee_millimes: null },
+  fragile: false,
+});
 
 async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
   const state = { calls: [] as Call[], unexpected: [] as string[] };
@@ -449,22 +478,239 @@ test("EX10 C07 detail: a claim that is not hers (404) is not found, and a mock c
   await expect(main(page).getByText("FG-5A1P-0006")).toHaveCount(0);
 });
 
-for (const [name, path] of [
-  ["C06", "/fr/compte/reclamations"],
-  ["C07 new", `/fr/compte/reclamations/nouvelle?commande=${ORDER}`],
-  ["C07 detail", "/fr/compte/reclamations/T-3001"],
-] as const) {
-  test(`${name}: axe and no horizontal scroll at 360 px`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await fakeApi(page, {
-      "GET /v1/tickets": () => ok([summary()]),
-      "GET /v1/tickets/T-3001": () => ok(detail()),
-      "GET /v1/orders": () => orders(ORDER),
+for (const locale of ["fr", "ar"] as const) {
+  for (const [name, path] of [
+    ["C06", `/${locale}/compte/reclamations`],
+    ["C07 new", `/${locale}/compte/reclamations/nouvelle?commande=${ORDER}`],
+    ["C07 detail", `/${locale}/compte/reclamations/T-3001`],
+  ] as const) {
+    test(`${name} (${locale}): axe and no horizontal scroll at 360 px`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await fakeApi(page, {
+        "GET /v1/tickets": () => ok([summary()]),
+        "GET /v1/tickets/T-3001": () => ok(detail()),
+        "GET /v1/orders": () => orders(ORDER),
+      });
+      await page.goto(path);
+      await expect(main(page).locator("h1, h2").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page)).toEqual([]);
     });
-    await page.goto(path);
-    await expect(main(page).locator("h1, h2").first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
-    expect(await axe(page)).toEqual([]);
-  });
+  }
 }
+
+const SEND_NEW = "Envoyer la réclamation";
+
+test("S1 C07 detail: the same reply sent twice, with a success between, is two requests with two keys", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "GET /v1/tickets/T-3001": () => ok(detail()),
+    "POST /v1/tickets/T-3001/messages": () => ({ status: 201, body: detail().messages[0] }),
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  const box = main(page).getByLabel("Votre réponse");
+  for (let i = 1; i <= 2; i += 1) {
+    await box.fill("OK");
+    await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
+    await expect.poll(() => api.calls("POST /v1/tickets/T-3001/messages").length).toBe(i);
+    await expect(box).toHaveValue("");
+  }
+  const [first, second] = api.calls("POST /v1/tickets/T-3001/messages");
+  expect(first?.body).toEqual(second?.body);
+  expect(first?.key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second?.key).not.toBe(first?.key);
+});
+
+test("S1 RV-39 C07 detail: a reply lost then sent again keeps its key; another text gets a new key", async ({
+  page,
+}) => {
+  let n = 0;
+  const api = await fakeApi(page, {
+    "GET /v1/tickets/T-3001": () => ok(detail()),
+    "POST /v1/tickets/T-3001/messages": () =>
+      ++n <= 2 ? "abort" : { status: 201, body: detail().messages[0] },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  const box = main(page).getByLabel("Votre réponse");
+  const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+  await box.fill("Un");
+  await send.click();
+  await expect(main(page).getByText("La demande n'a pas pu être envoyée.")).toBeVisible();
+  await send.click();
+  await expect.poll(() => api.calls("POST /v1/tickets/T-3001/messages").length).toBe(2);
+  await box.fill("Deux");
+  await send.click();
+  await expect.poll(() => api.calls("POST /v1/tickets/T-3001/messages").length).toBe(3);
+  const [a, b, c] = api.calls("POST /v1/tickets/T-3001/messages");
+  expect(b?.key).toBe(a?.key);
+  expect(c?.key).not.toBe(a?.key);
+});
+
+test("S4 RV-39 C07 new: a changed message or category after a lost answer is a new request with a new key", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "GET /v1/orders": () => orders(ORDER),
+    "POST /v1/tickets": () => "abort",
+  });
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await page.waitForLoadState("networkidle");
+  const send = () => page.getByRole("button", { name: SEND_NEW }).click();
+  await page.getByLabel("Sujet").selectOption("damage");
+  await page.getByLabel("Votre message").fill("Premier texte.");
+  await send();
+  await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(1);
+  await expect(main(page).getByText("La demande n'a pas pu être envoyée.")).toBeVisible();
+  await page.getByLabel("Votre message").fill("Second texte.");
+  await send();
+  await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(2);
+  await page.getByLabel("Sujet").selectOption("loss");
+  await send();
+  await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(3);
+  const keys = api.calls("POST /v1/tickets").map((c) => c.key);
+  expect(new Set(keys).size).toBe(3);
+});
+
+test("S2 C07 new: 1995 characters and 10 trailing newlines are over the cap as the API counts it: refused in the form", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { "GET /v1/orders": () => orders(ORDER) });
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Sujet").selectOption("damage");
+  await page.getByLabel("Votre message").fill("x".repeat(1995) + "\n".repeat(10));
+  await page.getByRole("button", { name: SEND_NEW }).click();
+  await expect(
+    main(page).getByText("Votre message est trop long : 2000 caractères au maximum."),
+  ).toBeVisible();
+  expect(api.calls("POST /v1/tickets")).toHaveLength(0);
+});
+
+test("S2 C07 new and reply: a server 400 maxLength on the message marks the field as too long", async ({
+  page,
+}) => {
+  const tooLong = () => ({
+    status: 400,
+    body: err("VALIDATION_FAILED", [{ name: "message", reason: "maxLength" }]),
+  });
+  await fakeApi(page, {
+    "GET /v1/orders": () => orders(ORDER),
+    "POST /v1/tickets": tooLong,
+    "GET /v1/tickets/T-3001": () => ok(detail()),
+    "POST /v1/tickets/T-3001/messages": tooLong,
+  });
+  const text = "Votre message est trop long : 2000 caractères au maximum.";
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Sujet").selectOption("damage");
+  await page.getByLabel("Votre message").fill("Bonjour.");
+  await page.getByRole("button", { name: SEND_NEW }).click();
+  await expect(main(page).getByText(text)).toBeVisible();
+  await expect(main(page).getByText("La demande a été refusée.")).toHaveCount(0);
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByLabel("Votre réponse").fill("Bonjour.");
+  await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(main(page).getByText(text)).toBeVisible();
+});
+
+test("M4 C07: a 403 on a write shows the refusal text, never the network text", async ({
+  page,
+}) => {
+  const denied = () => ({ status: 403, body: err("ACCESS_DENIED") });
+  await fakeApi(page, {
+    "GET /v1/orders": () => orders(ORDER),
+    "POST /v1/tickets": denied,
+    "GET /v1/tickets/T-3001": () => ok(detail()),
+    "POST /v1/tickets/T-3001/messages": denied,
+    "GET /v1/tickets/T-3002": () =>
+      ok(
+        detail({
+          ref: "T-3002",
+          state: "resolved",
+          reopenable_until: "2027-01-01T09:00:00.000Z",
+        }),
+      ),
+    "POST /v1/tickets/T-3002/reopen": denied,
+  });
+  const refused = main(page).getByText("La demande a été refusée.");
+  const network = main(page).getByText("La demande n'a pas pu être envoyée.");
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Sujet").selectOption("damage");
+  await page.getByLabel("Votre message").fill("Bonjour.");
+  await page.getByRole("button", { name: SEND_NEW }).click();
+  await expect(refused).toBeVisible();
+  await expect(network).toHaveCount(0);
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByLabel("Votre réponse").fill("Bonjour.");
+  await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(refused).toBeVisible();
+  await expect(network).toHaveCount(0);
+  await page.goto("/fr/compte/reclamations/T-3002");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByRole("button", { name: "Rouvrir la réclamation" }).click();
+  await expect(refused).toBeVisible();
+  await expect(network).toHaveCount(0);
+});
+
+test("M1 C07 detail: a reopen answered 200 for a claim that is not open says it was not closed", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    "GET /v1/tickets/T-3001": () =>
+      ok(detail({ state: "resolved", reopenable_until: "2027-01-01T09:00:00.000Z" })),
+    "POST /v1/tickets/T-3001/reopen": () => ok(summary({ state: "to_complete" })),
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByRole("button", { name: "Rouvrir la réclamation" }).click();
+  await expect(main(page).getByText("Cette réclamation n'est plus close.")).toBeVisible();
+});
+
+test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of the form kept", async ({
+  page,
+}) => {
+  const gone = () => ({ status: 401, body: err("AUTH_REQUIRED") });
+  await fakeApi(page, {
+    "GET /v1/orders": () => orders(ORDER),
+    "POST /v1/tickets": gone,
+    "GET /v1/tickets/T-3001": () => ok(detail()),
+    "POST /v1/tickets/T-3001/messages": gone,
+    "GET /v1/tickets/T-3002": () =>
+      ok(
+        detail({
+          ref: "T-3002",
+          state: "resolved",
+          reopenable_until: "2027-01-01T09:00:00.000Z",
+        }),
+      ),
+    "POST /v1/tickets/T-3002/reopen": gone,
+  });
+  // create: the path and its ?commande come back after sign-in
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Sujet").selectOption("damage");
+  await page.getByLabel("Votre message").fill("Bonjour.");
+  await page.getByRole("button", { name: SEND_NEW }).click();
+  await page.waitForURL(/\/fr\/connexion\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(
+    `/compte/reclamations/nouvelle?commande=${ORDER}`,
+  );
+  // reply
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByLabel("Votre réponse").fill("Bonjour.");
+  await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
+  await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Freclamations%2FT-3001/);
+  // reopen
+  await page.goto("/fr/compte/reclamations/T-3002");
+  await page.waitForLoadState("networkidle");
+  await main(page).getByRole("button", { name: "Rouvrir la réclamation" }).click();
+  await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Freclamations%2FT-3002/);
+});

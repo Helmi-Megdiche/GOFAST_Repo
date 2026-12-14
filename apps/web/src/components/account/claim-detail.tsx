@@ -212,7 +212,7 @@ function ReplyForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const attachmentsProblem = attachmentMessage(problemOf(files));
-  const keyFor = useRequestKey();
+  const keys = useRequestKey();
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -229,6 +229,7 @@ function ReplyForm({
     setError(undefined);
     if (attachmentsProblem) return;
     setBusy(true);
+    const fingerprint = JSON.stringify([reference, message, files.map((f) => [f.name, f.size])]);
     try {
       const result = await port.postMessage(
         session,
@@ -237,14 +238,18 @@ function ReplyForm({
           message,
           attachments: files.map((f) => ({ name: f.name, sizeBytes: f.size, type: f.type })),
         },
-        keyFor(JSON.stringify([reference, message, files.map((f) => [f.name, f.size])])),
+        keys.keyFor(fingerprint),
       );
       if (result.status === "sent") {
+        // S1: a success ends this request; the same text sent again later is a new one.
+        keys.forget(fingerprint);
         setMessage("");
         setFiles([]);
         onChanged();
       } else if (result.status === "closed" || result.status === "archived") {
         onStale("closedNow");
+      } else if (result.status === "refused" && result.error === "messageTooLong") {
+        setError(e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }));
       } else {
         setProblem(e("refused"));
       }
@@ -305,6 +310,7 @@ function ReopenBlock({
     try {
       const result = await claimsPort().reopen(session, claim.ref);
       if (result.status === "reopened") onChanged();
+      else if (result.status === "denied") setProblem(e("refused"));
       else onStale("notClosed");
     } catch (error) {
       if (error instanceof AuthRequiredError) {

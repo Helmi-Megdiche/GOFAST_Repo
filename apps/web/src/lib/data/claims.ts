@@ -242,8 +242,12 @@ export type ClaimError =
   | "invoiceNotFound"
   | "categoryInvalid"
   | "messageRequired"
-  /** Api: a NUL character or a text over the cap (400 on `message`). */
+  /** Api: a NUL character (400 on `message`). */
   | "messageInvalid"
+  /** Api: the text as sent is over the cap (400 maxLength on `message`). */
+  | "messageTooLong"
+  /** Api: 403, the account may not do this (closed during the request). */
+  | "accessDenied"
   | "idempotencyConflict"
   | `attachment.${AttachmentError}`;
 
@@ -402,7 +406,9 @@ export type ReopenResult =
   | { status: "reopened" }
   | { status: "notFound" }
   | { status: "notClosed" }
-  | { status: "archived" };
+  | { status: "archived" }
+  /** Api: 403. */
+  | { status: "denied" };
 
 /** Mock of the reopen route: allowed while the claim is closed and the window has not passed (R804). */
 export async function reopenClaim(session: Session, ref: string): Promise<ReopenResult> {

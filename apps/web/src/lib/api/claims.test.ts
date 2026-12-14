@@ -81,6 +81,16 @@ describe("api claims adapter: capabilities (RV-28)", () => {
     expect(claims.messageProblem("x".repeat(2000))).toBeNull();
     expect(claims.messageProblem("x".repeat(2001))).toBe("tooLong");
   });
+
+  it("S2: the cap counts the text as sent (the contract's maxLength), not the trimmed text", () => {
+    const { claims } = setup(() => json(500, {}));
+    expect(claims.messageProblem("x".repeat(1995) + "\n".repeat(10))).toBe("tooLong");
+    expect(claims.messageProblem(`  ${"x".repeat(2000)}`)).toBe("tooLong");
+    expect(claims.messageProblem("x".repeat(1990) + "\n".repeat(10))).toBeNull();
+    // Code points, as the API's Ajv counts them: 2000 emoji are 4000 UTF-16 units and still fit.
+    expect(claims.messageProblem("😀".repeat(2000))).toBeNull();
+    expect(claims.messageProblem("😀".repeat(2001))).toBe("tooLong");
+  });
 });
 
 describe("api claims adapter, list (C06, GET /v1/tickets)", () => {
@@ -208,14 +218,43 @@ describe("api claims adapter, detail (C07, GET /v1/tickets/{ref})", () => {
 });
 
 describe("api claims adapter, context (C07 opening)", () => {
-  const order = (over: Partial<Order> = {}) =>
-    ({
-      id: "0b6f7f0e-1111-4222-8333-0000000000aa",
-      tracking_number: CODE,
-      service: "express",
-      created_at: "2026-11-30T08:00:00.000Z",
-      ...over,
-    }) as Order;
+  const order = (over: Partial<Order> = {}): Order => ({
+    id: "0b6f7f0e-1111-4222-8333-0000000000aa",
+    tracking_number: CODE,
+    address_unconfirmed: false,
+    departure: { zone_id: "z1", zone_name: "Tunis" },
+    arrival: { zone_id: "z2", zone_name: "Sfax" },
+    pickup_slot: { start_at: "2026-12-01T08:00:00Z", end_at: "2026-12-01T10:00:00Z" },
+    status: "confirmed",
+    service: "express",
+    payment_mode: "cashPickup",
+    freight_payer: "sender",
+    total_millimes: 12500,
+    lines: [{ kind: "base", unit_millimes: 8000, count: 1, millimes: 8000 }],
+    created_at: "2026-11-30T08:00:00.000Z",
+    eta_at: "2026-12-01T12:00:00Z",
+    sender: { name: "Amel Test", phone: "+21698000001", address: "1 rue A", city: "Tunis" },
+    recipient: { name: "Sami Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
+    parcels: [
+      {
+        id: "p1",
+        index: 1,
+        barcode: "BC-1",
+        type: "medium",
+        weight_declared_g: 1500,
+        weight_measured_g: null,
+        proof_level: "codeOrPhotoWithPosition",
+        proof_at: null,
+        status: "to_collect",
+        attempts: 0,
+      },
+    ],
+    loss_reported: false,
+    cancel: null,
+    cancel_option: { option: "free", fee_millimes: null },
+    fragile: false,
+    ...over,
+  });
 
   it("an invoice is never hers on the api (invoices stay hidden): notFound, no call", async () => {
     const { claims, calls } = setup(() => json(500, {}));
@@ -304,7 +343,7 @@ describe("api claims adapter, create (POST /v1/tickets)", () => {
     });
   });
 
-  it("400 names the field: category, a blank or a bad message", async () => {
+  it("400 names the field: category, a blank, a too long or a bad message", async () => {
     const bad = (name: string, reason: string) =>
       setup(() => json(400, err("VALIDATION_FAILED", [{ name, reason }]))).claims.create(
         SESSION,
@@ -321,21 +360,32 @@ describe("api claims adapter, create (POST /v1/tickets)", () => {
     });
     expect(await bad("message", "maxLength")).toEqual({
       status: "refused",
-      error: "messageInvalid",
+      error: "messageTooLong",
     });
     expect(await bad("message", "invalid")).toEqual({ status: "refused", error: "messageInvalid" });
   });
 
-  it("409 KEY_REUSED is idempotencyConflict; 401 throws; 403, 5xx and a cut do not read as refused", async () => {
+  it("S4: a 400 on a field the form never sends (or none) throws, it is not a message problem", async () => {
+    for (const fields of [[{ name: "invoice_number", reason: "invalid" }], []]) {
+      await expect(
+        setup(() => json(400, err("VALIDATION_FAILED", fields))).claims.create(SESSION, input, "k"),
+      ).rejects.toBeInstanceOf(ServerError);
+    }
+  });
+
+  it("M4: a 403 is a refusal the screen words as such, not the network text", async () => {
+    expect(
+      await setup(() => json(403, err("ACCESS_DENIED"))).claims.create(SESSION, input, "k"),
+    ).toEqual({ status: "refused", error: "accessDenied" });
+  });
+
+  it("409 KEY_REUSED is idempotencyConflict; 401 throws; 5xx and a cut do not read as refused", async () => {
     expect(
       await setup(() => json(409, err("KEY_REUSED"))).claims.create(SESSION, input, "k"),
     ).toEqual({ status: "refused", error: "idempotencyConflict" });
     await expect(
       setup(() => json(401, err("AUTH_REQUIRED"))).claims.create(SESSION, input, "k"),
     ).rejects.toBeInstanceOf(AuthRequiredError);
-    await expect(
-      setup(() => json(403, err("ACCESS_DENIED"))).claims.create(SESSION, input, "k"),
-    ).rejects.toBeInstanceOf(ServerError);
     await expect(
       setup(() => json(500, err("INTERNAL_ERROR"))).claims.create(SESSION, input, "k"),
     ).rejects.toBeInstanceOf(ServerError);
@@ -387,6 +437,34 @@ describe("api claims adapter, reply (POST /v1/tickets/{ref}/messages)", () => {
     ).toEqual({ status: "refused", error: "idempotencyConflict" });
   });
 
+  it("S4: 409 busy (field request) and a 409 with another reason throw: never read as closed", async () => {
+    const conflict = (name: string, reason: string) =>
+      setup(() => json(409, err("STATE_CONFLICT", [{ name, reason }]))).claims.postMessage(
+        SESSION,
+        "T-2041",
+        input,
+        "k",
+      );
+    await expect(conflict("request", "busy")).rejects.toBeInstanceOf(ServerError);
+    await expect(conflict("status", "open")).rejects.toBeInstanceOf(ServerError);
+  });
+
+  it("S2 M4: a 400 maxLength on the message is too long; a 403 is a refusal", async () => {
+    expect(
+      await setup(() =>
+        json(400, err("VALIDATION_FAILED", [{ name: "message", reason: "maxLength" }])),
+      ).claims.postMessage(SESSION, "T-2041", input, "k"),
+    ).toEqual({ status: "refused", error: "messageTooLong" });
+    expect(
+      await setup(() => json(403, err("ACCESS_DENIED"))).claims.postMessage(
+        SESSION,
+        "T-2041",
+        input,
+        "k",
+      ),
+    ).toEqual({ status: "refused", error: "accessDenied" });
+  });
+
   it("404 notFound, 400 on the message, 401 throws, 5xx throws", async () => {
     expect(
       await setup(() => json(404, err("NOT_FOUND"))).claims.postMessage(
@@ -422,7 +500,7 @@ describe("api claims adapter, reply (POST /v1/tickets/{ref}/messages)", () => {
 
 describe("api claims adapter, reopen (POST /v1/tickets/{ref}/reopen)", () => {
   it("200 is reopened; no key, no body (replay by state)", async () => {
-    const { claims, calls } = setup(() => json(200, summary()));
+    const { claims, calls } = setup(() => json(200, summary({ state: "open" })));
     expect(await claims.reopen(SESSION, "T-2041")).toEqual({ status: "reopened" });
     expect(calls[0]).toMatchObject({
       method: "POST",
@@ -430,6 +508,27 @@ describe("api claims adapter, reopen (POST /v1/tickets/{ref}/reopen)", () => {
       key: null,
       body: "",
     });
+  });
+
+  it("M1: a 200 for a claim that is not open (as it is now, replay by state) is notClosed, not reopened", async () => {
+    for (const state of ["to_complete", "resolved", "archived"] as const) {
+      const { claims } = setup(() => json(200, summary({ state })));
+      expect(await claims.reopen(SESSION, "T-2041")).toEqual({ status: "notClosed" });
+    }
+  });
+
+  it("S4 M4: a 409 for another reason than archived throws; a 403 is denied", async () => {
+    await expect(
+      setup(() =>
+        json(409, err("STATE_CONFLICT", [{ name: "request", reason: "busy" }])),
+      ).claims.reopen(SESSION, "T-2041"),
+    ).rejects.toBeInstanceOf(ServerError);
+    await expect(
+      setup(() => json(409, err("STATE_CONFLICT"))).claims.reopen(SESSION, "T-2041"),
+    ).rejects.toBeInstanceOf(ServerError);
+    expect(
+      await setup(() => json(403, err("ACCESS_DENIED"))).claims.reopen(SESSION, "T-2041"),
+    ).toEqual({ status: "denied" });
   });
 
   it("409 archived is archived, 404 notFound, 401 throws", async () => {

@@ -177,7 +177,7 @@ function ClaimForm({ context }: { context: Ready }) {
 
   const categories = CLAIM_CATEGORIES.filter((value) => (value === "billing") === fromInvoice);
   const attachmentsProblem = attachmentMessage(problemOf(files));
-  const keyFor = useRequestKey();
+  const keys = useRequestKey();
 
   // After a failed submit the focus goes to the first field in error.
   useEffect(() => {
@@ -205,6 +205,13 @@ function ClaimForm({ context }: { context: Ready }) {
       return;
     }
     setBusy(true);
+    const fingerprint = JSON.stringify([
+      orderCode,
+      category,
+      context.invoiceNumber,
+      message,
+      files.map((f) => [f.name, f.size]),
+    ]);
     try {
       const result = await port.create(
         session,
@@ -215,21 +222,18 @@ function ClaimForm({ context }: { context: Ready }) {
           message,
           attachments: files.map((f) => ({ name: f.name, sizeBytes: f.size, type: f.type })),
         },
-        keyFor(
-          JSON.stringify([
-            orderCode,
-            category,
-            context.invoiceNumber,
-            message,
-            files.map((f) => [f.name, f.size]),
-          ]),
-        ),
+        keys.keyFor(fingerprint),
       );
       if (result.status === "created") {
+        keys.forget(fingerprint);
         router.push(`/compte/reclamations/${result.ref}`);
         return;
       }
-      setProblem(e("refused"));
+      if (result.error === "messageTooLong") {
+        // The server counts the text as sent: the field says so, as the form would have.
+        setErrors({ message: e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }) });
+        setFocusNonce((n) => n + 1);
+      } else setProblem(e("refused"));
     } catch (error) {
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
