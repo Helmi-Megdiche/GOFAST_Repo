@@ -324,7 +324,12 @@ const PUBLIC_READER: Record<string, Rights> = {
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
-    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+    c: {
+      SELECT: ["id", "role", "status"],
+      INSERT: ["full_name", "kind", "phone_e164", "role"],
+      // DA3 round 1 S2 (0029): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
+      UPDATE: ["updated_at"],
+    },
   },
   // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
   "core.driver_duty": {
@@ -397,6 +402,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "client_event_id",
         "occurred_at",
         "order_id",
+        "received_at",
         "subject_id",
         "subject_type",
         "to_status",
