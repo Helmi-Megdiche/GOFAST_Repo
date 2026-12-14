@@ -1,4 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
+import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
+import type { components } from "@fastgo/contract";
 import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
 import {
   fillParcel,
@@ -9,7 +12,7 @@ import {
   fillSender,
   typeAddress,
 } from "./flow";
-import { funnelReply, ZONES } from "./funnel-api";
+import { funnelReply, orderFor, ZONES } from "./funnel-api";
 
 /**
  * The address book and saved recipients on the API adapter (#20, 20-e): C08 and the saved pickers
@@ -20,15 +23,20 @@ import { funnelReply, ZONES } from "./funnel-api";
 
 type Row = Record<string, unknown>;
 type Call = { method: string; path: string; body: Row | null };
-type Reply = { status: number; body?: unknown } | "abort";
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 
-const err = (code: string, fields: { name: string; reason: string }[] = []) => ({
-  error: { code, message: "SERVER TEXT, never shown", fields, trace_id: "tr-e2e" },
-});
+/** The contract error body for `status`, with a server text the page must never show. */
+const err = (status: number, fields: { name: string; reason: string }[] = []) => {
+  const body = apiError(status, fields);
+  body.error.message = "SERVER TEXT, never shown";
+  return body;
+};
+
+const ACCOUNT_ID = uuid(1);
 
 const me = {
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: ACCOUNT_ID,
+  user_id: ACCOUNT_ID,
   kind: "customer",
   role: null,
   contract: null,
@@ -38,14 +46,14 @@ const me = {
   email: null,
   google: false,
   locale: "fr",
-  notifications: { sms: true, email: false, offers: false },
+  notifications: NOTIFICATIONS,
 };
 
 const MOCK_ADDRESS_LABEL = "Maison fixture";
 const MOCK_RECIPIENT_NAME = "Mock Fixture Recipient";
 
 let seq = 0;
-const nextId = () => `0b6f7f0e-1111-4222-8333-${String(++seq).padStart(12, "0")}`;
+const nextId = () => uuid(1000 + ++seq);
 
 /** A fake /v1 with a stateful book. `fail` lets a test make one route answer something else once. */
 async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[] } = {}) {
@@ -57,12 +65,12 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
     next: new Map<string, Reply>(),
   };
   await page.addInitScript(
-    ({ label, name }) => {
+    ({ label, name, accountId }) => {
       localStorage.setItem(
         "fg.mock.session",
         JSON.stringify({
-          accountId: "acc-customer",
-          userId: "acc-customer",
+          accountId,
+          userId: accountId,
           role: null,
           kind: "customer",
           contract: null,
@@ -76,7 +84,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
         JSON.stringify({
           "mock-a": {
             id: "mock-a",
-            accountId: "acc-customer",
+            accountId,
             label,
             text: "Rue Mock 1",
             landmark: "",
@@ -88,7 +96,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
         JSON.stringify({
           "mock-r": {
             id: "mock-r",
-            accountId: "acc-customer",
+            accountId,
             name,
             phone: "+21620000999",
             address: "Rue Mock 2",
@@ -98,7 +106,7 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
         }),
       );
     },
-    { label: MOCK_ADDRESS_LABEL, name: MOCK_RECIPIENT_NAME },
+    { label: MOCK_ADDRESS_LABEL, name: MOCK_RECIPIENT_NAME, accountId: ACCOUNT_ID },
   );
 
   await page.route("**/v1/**", async (route: Route) => {
@@ -114,13 +122,16 @@ async function fakeApi(page: Page, opts: { addresses?: Row[]; recipients?: Row[]
       if (planned === "abort") return route.abort("failed");
       return route.fulfill({
         status: planned.status,
+        headers: planned.headers,
         contentType: "application/json",
         body: planned.body === undefined ? undefined : JSON.stringify(planned.body),
       });
     }
-    const reply = funnelReply(key, body) ?? answer(state, request.method(), path, body);
+    const reply: { status: number; body?: unknown; headers?: Record<string, string> } =
+      funnelReply(key, body) ?? answer(state, request.method(), path, body);
     return route.fulfill({
       status: reply.status,
+      headers: reply.headers,
       contentType: "application/json",
       body: reply.body === undefined ? undefined : JSON.stringify(reply.body),
     });
@@ -138,7 +149,7 @@ function answer(
   method: string,
   path: string,
   body: Row | null,
-): { status: number; body?: unknown } {
+): { status: number; body?: unknown; headers?: Record<string, string> } {
   if (method === "GET" && path === "/v1/me") return { status: 200, body: me };
   // The order code (GH-125): the sender phone of these orders is not the account one.
   if (method === "POST" && path === "/v1/phone-checks") {
@@ -146,11 +157,17 @@ function answer(
     return { status: 202, body: { expires_at: at(300_000), resend_at: at(60_000) } };
   }
   if (method === "POST" && path === "/v1/phone-checks/verify") {
-    return { status: 200, body: { phone_check_id: "5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11" } };
+    return {
+      status: 200,
+      body: {
+        phone_check_id: "5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11",
+        valid_until: new Date(MORNING.getTime() + 600_000).toISOString(),
+      },
+    };
   }
   if (path === "/v1/me/addresses") {
     if (method === "GET") return { status: 200, body: state.addresses };
-    const row = { id: nextId(), ...(body as Row) };
+    const row = { id: nextId(), landmark: "", ...(body as Row) };
     state.addresses.push(row);
     return { status: 201, body: row };
   }
@@ -164,7 +181,7 @@ function answer(
   if (item) {
     const list = item[1] === "addresses" ? state.addresses : state.recipients;
     const at = list.findIndex((r) => r.id === item[2]);
-    if (at < 0) return { status: 404, body: err("NOT_FOUND") };
+    if (at < 0) return { status: 404, body: err(404) };
     if (method === "DELETE") {
       list.splice(at, 1);
       return { status: 204 };
@@ -188,22 +205,25 @@ function answer(
         locale: recipient.sms_language ?? "fr",
       });
     }
-    return { status: 201, body: { tracking_number: "FG-5A1C-0007" } };
+    return { status: 201, body: orderFor(body as components["schemas"]["OrderCreate"]) };
   }
-  return { status: 501 };
+  return {
+    status: 501,
+    headers: offContract("501 'not faked by this spec' fallback"),
+  };
 }
 
 const main = (page: Page) => page.locator("main");
 // The form has three textboxes (name, address, landmark); the accessible name of the address one carries the required mark.
 const textField = (page: Page) => main(page).getByRole("textbox").nth(1);
 const OFFICE = {
-  id: "a-1",
+  id: uuid(501),
   label: "Bureau Lac",
   text: "Avenue Habib Bourguiba",
   landmark: "Face à la poste",
 };
 const KARIM = {
-  id: "r-1",
+  id: uuid(601),
   name: "Karim Sassi",
   phone: "+21622000110",
   address: "Rue Ibn Khaldoun",
@@ -285,7 +305,7 @@ test("C08: two recipients with the same phone are two rows (the API does not ded
   page,
 }) => {
   await fakeApi(page, {
-    recipients: [KARIM, { ...KARIM, id: "r-2", name: "Karim Sassi (bureau)" }],
+    recipients: [KARIM, { ...KARIM, id: uuid(602), name: "Karim Sassi (bureau)" }],
   });
   await openBook(page);
   await expect(main(page).getByText("Karim Sassi", { exact: true })).toBeVisible();
@@ -302,7 +322,7 @@ test("C08: a 400 on the label shows an inline error on that field and keeps the 
   await textField(page).fill("5 Rue des Entrepreneurs");
   api.plan("POST /v1/me/addresses", {
     status: 400,
-    body: err("VALIDATION_FAILED", [{ name: "label", reason: "minLength" }]),
+    body: err(400, [{ name: "label", reason: "minLength" }]),
   });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(main(page).getByLabel("Nom de l'adresse")).toHaveAttribute("aria-invalid", "true");
@@ -319,7 +339,7 @@ test("C08: a 5xx or a cut connection on save keeps the form filled and says so",
   await main(page).getByRole("button", { name: "Ajouter" }).click();
   await main(page).getByLabel("Nom de l'adresse").fill("Entrepôt");
   await textField(page).fill("5 Rue des Entrepreneurs");
-  for (const reply of [{ status: 500, body: err("INTERNAL") }, "abort"] as Reply[]) {
+  for (const reply of [{ status: 500, body: err(500) }, "abort"] as Reply[]) {
     api.plan("POST /v1/me/addresses", reply);
     await main(page).getByRole("button", { name: "Enregistrer" }).click();
     await expect(main(page).getByText("L'enregistrement a échoué. Réessayez.")).toBeVisible();
@@ -362,7 +382,7 @@ test("C08: if either list fails the whole screen shows the error with retry (RV-
   page,
 }) => {
   const api = await fakeApi(page, { addresses: [OFFICE], recipients: [KARIM] });
-  api.plan("GET /v1/me/recipients", { status: 500, body: err("INTERNAL") });
+  api.plan("GET /v1/me/recipients", { status: 500, body: err(500) });
   await page.goto("/fr/compte/adresses");
   await expect(main(page).getByText("Impossible de charger vos adresses.")).toBeVisible();
   await expect(main(page).getByText("Bureau Lac")).toHaveCount(0);
@@ -374,7 +394,7 @@ test("C08: if either list fails the whole screen shows the error with retry (RV-
 
 test("C08: a 401 goes to sign-in with the page to come back to", async ({ page }) => {
   const api = await fakeApi(page);
-  api.plan("GET /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
+  api.plan("GET /v1/me/addresses", { status: 401, body: err(401) });
   await page.goto("/fr/compte/adresses");
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
 });
@@ -417,7 +437,7 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   await main(page).getByRole("button", { name: "Ajouter" }).click();
   await main(page).getByLabel("Nom de l'adresse").fill("Entrepôt");
   await textField(page).fill("5 Rue des Entrepreneurs");
-  api.plan("POST /v1/me/addresses", { status: 403, body: err("ACCESS_DENIED") });
+  api.plan("POST /v1/me/addresses", { status: 403, body: err(403) });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(
     main(page).getByText("Vous n'avez pas le droit d'effectuer cette action."),
@@ -425,7 +445,7 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   await page.evaluate(() => {
     sessionStorage.setItem("armed", "1");
   });
-  api.plan("POST /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
+  api.plan("POST /v1/me/addresses", { status: 401, body: err(401) });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => api.calls("POST", "/v1/me/addresses").length).toBe(2);
   // The 401 is answered by the redirect alone: the old page stays up for this wait and shows nothing new.
@@ -466,7 +486,7 @@ test("N2: after sign-out, Back shows no book row, and the book is asked again", 
     .click();
   await expect(page).toHaveURL(/\/fr\/connexion/);
   // The session is gone: the API now refuses the book.
-  api.plan("GET /v1/me/addresses", { status: 401, body: err("UNAUTHENTICATED") });
+  api.plan("GET /v1/me/addresses", { status: 401, body: err(401) });
   const before = api.calls("GET", "/v1/me/addresses").length;
   await page.goBack();
   await expect(page.locator("body")).not.toContainText("Bureau Lac");
