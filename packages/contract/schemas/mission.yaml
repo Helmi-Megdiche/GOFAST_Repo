@@ -104,8 +104,10 @@ Mission:
       description: >-
         The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the
         order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg
-        collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it
-        carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3).
+        collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08,
+        `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is
+        `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the
+        sum is 0.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:
       description: >-

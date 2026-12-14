@@ -908,7 +908,7 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the sum is 0. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -1080,7 +1080,7 @@ export interface components {
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
             cancel_option: components["schemas"]["OrderCancelOption"];
-            /** @description The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */

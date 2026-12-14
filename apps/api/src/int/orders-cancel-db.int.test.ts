@@ -66,7 +66,7 @@ async function newOrder(extra: Record<string, unknown> = {}): Promise<string> {
 }
 const mission = (order: string, status: string, arrived = false) =>
   q(
-    `insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', $2, ${arrived ? "now()" : "null"}) returning id`,
+    `insert into core.missions (order_id, kind, status, arrived_at, accepted_at, refusal_reason) values ($1, 'pickup', $2, ${arrived ? "now()" : "null"}, '2000-01-01T00:00:00Z', case when $2::text = 'refused' then 'indisponible' end) returning id`,
     [order, status],
   );
 const one = async (text: string, values: unknown[] = []) => (await q(text, values)).rows[0];
@@ -719,15 +719,15 @@ describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
     });
     const id = await newOrder({ status: "assigned" });
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at, end_reason) values ($1, 'pickup', 'arrived', now() - interval '1 hour', 'driverRemoved')",
+      "insert into core.missions (order_id, kind, status, arrived_at, end_reason, accepted_at) values ($1, 'pickup', 'arrived', now() - interval '1 hour', 'driverRemoved', '2000-01-01T00:00:00Z')",
       [id],
     ); // ended early
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'refused', now())",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at, refusal_reason) values ($1, 'pickup', 'refused', now(), '2000-01-01T00:00:00Z', 'indisponible')",
       [id],
     ); // refused
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'accepted', null)",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'accepted', null, '2000-01-01T00:00:00Z')",
       [id],
     ); // not arrived yet: NULL
     const g = (
@@ -737,7 +737,7 @@ describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
     ).rows[0] as { f: Record<string, unknown> };
     expect(g.f.pickup_arrived_at).toBeNull();
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', '2026-11-20T09:00:00Z')",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'arrived', '2026-11-20T09:00:00Z', '2000-01-01T00:00:00Z')",
       [id],
     );
     const h = (
@@ -753,7 +753,7 @@ describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
   it("cancel_order: a mission that ended early (end_reason set) is left as it was; only the active ones are finished", async () => {
     const id = await newOrder({ status: "assigned" });
     await q(
-      "insert into core.missions (order_id, kind, status, end_reason) values ($1, 'pickup', 'accepted', 'driverRemoved')",
+      "insert into core.missions (order_id, kind, status, end_reason, accepted_at) values ($1, 'pickup', 'accepted', 'driverRemoved', '2000-01-01T00:00:00Z')",
       [id],
     );
     await q(

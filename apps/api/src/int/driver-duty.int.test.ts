@@ -174,7 +174,7 @@ async function order() {
 const mission = async (driverId: string, status: string) =>
   (
     await q(
-      `insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'pickup', $3) returning id`,
+      `insert into core.missions (order_id, driver_id, kind, status, accepted_at, refusal_reason) values ($1, $2, 'pickup', $3, case when $3::text in ('accepted', 'arrived') then now() end, case when $3::text = 'refused' then 'indisponible' end) returning id`,
       [await order(), driverId, status],
     )
   ).rows[0].id as string;
@@ -585,7 +585,7 @@ describe("GH-205 DA2 LIV-02: the race with an accept (two connections, both orde
     await put(d, { on_duty: true });
     const m = await mission(d.id, "proposed");
     // stand-in for DA3's accept, committed before the duty change starts
-    await q("update core.missions set status = 'accepted' where id = $1", [m]);
+    await q("update core.missions set status = 'accepted', accepted_at = now() where id = $1", [m]);
     const before = await stored(d.id);
     const r = await put(d, { on_duty: false });
     expect([r.statusCode, r.json().error.fields]).toEqual([
@@ -617,7 +617,10 @@ describe("GH-205 DA2 LIV-02: the race with an accept (two connections, both orde
         );
         await waitsOnLock(pid);
         // the accept commits while the duty change waits
-        await h.query("update core.missions set status = 'accepted' where id = $1", [m]);
+        await h.query(
+          "update core.missions set status = 'accepted', accepted_at = now() where id = $1",
+          [m],
+        );
         await h.query("commit");
         expect(await outcome).toBe("55000");
       } finally {
