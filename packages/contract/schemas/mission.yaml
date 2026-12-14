@@ -104,7 +104,8 @@ Mission:
       description: >-
         The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the
         order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg
-        collect it. The COD amount of a merchant order (PRO-04, LIV-08) is not added yet: no route sets it (#187).
+        collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it
+        carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3).
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:
       description: >-

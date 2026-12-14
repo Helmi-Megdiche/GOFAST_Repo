@@ -128,7 +128,7 @@ describe("own-only seam", () => {
       }
     }
     class Who extends SessionResolver {
-      override async resolve(c: Record<string, string | undefined>) {
+      override async resolve({ cookies: c }: { cookies: Record<string, string | undefined> }) {
         return c.session ? { accountId: "a", userId: "u", role: c.session as "individual" } : null;
       }
     }

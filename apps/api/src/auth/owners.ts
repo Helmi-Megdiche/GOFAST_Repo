@@ -35,10 +35,45 @@ const ADDRESS_BOOK = new Set([
   "deleteRecipient",
 ]);
 
+/**
+ * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
+ * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
+ */
+const DISPATCH = new Set([
+  "declareLoss",
+  "validateLoss",
+  "retryParcel",
+  "foundParcel",
+  "returnParcel",
+  "assignMission",
+  "unassignMission",
+  "rescheduleOrder",
+]);
+
+/**
+ * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
+ * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
+ * role and the owner itself and answers "not found" for another driver's phone.
+ */
+const DRIVER = new Set([
+  "getDriverSession",
+  "getDriverDevice",
+  "createDriverSession",
+  "listDevices",
+  "deleteDevice",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
-    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id) || ADDRESS_BOOK.has(id);
+    return (
+      OWN_PROFILE.has(id) ||
+      PRICING.has(id) ||
+      ORDERS.has(id) ||
+      ADDRESS_BOOK.has(id) ||
+      DISPATCH.has(id) ||
+      DRIVER.has(id)
+    );
   }
 }
