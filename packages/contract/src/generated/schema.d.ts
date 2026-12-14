@@ -403,7 +403,7 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
-         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. Until the API of P2 (#221) ships, the API accepts and ignores these parameters; from P2 a customer or merchant sending one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
@@ -2351,17 +2351,17 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
                 driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, an E.164 phone (exact, sender or recipient), or a name (contains, at least 3 characters). A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
                 q?: string;
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). Repeatable. Keeps the orders of any of these services. */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */
                 service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
@@ -2369,9 +2369,9 @@ export interface operations {
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
                 unassigned?: boolean;
-                /** @description Staff only (until the API of P2 (#221) ships it ignores this parameter; from P2 a customer gets 400 VALIDATION_FAILED `staffOnly`). A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
                 zone?: components["schemas"]["ResourceId"];
             };
             header?: never;

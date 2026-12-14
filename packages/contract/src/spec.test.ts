@@ -1172,7 +1172,7 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     });
     expect((query("listOrders", "unassigned")?.schema as Json).type).toBe("boolean");
     expect((query("listOrders", "late")?.schema as Json).type).toBe("boolean");
-    expect(String(query("listOrders", "q")?.description)).toMatch(/at least 3/);
+    expect(String(query("listOrders", "q")?.description)).toMatch(/at least 3 characters, trigram index\) are searched from P2/);
   });
 
   it("BO-03: `q` of 1 or 2 characters that is not a tracking prefix answers an empty page, no 400", () => {
@@ -1181,7 +1181,7 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     );
   });
 
-  it("BO-03: the staff parameters say the API ignores them until P2 (#221), then 400 staffOnly (no false 'never ignored')", () => {
+  it("BO-03: the staff parameters say a customer gets 400 staffOnly from P2 (#221), never 'ignore' wording", () => {
     const o = op("listOrders");
     const texts = [
       String(o.description),
@@ -1190,9 +1190,16 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
       ),
     ];
     expect(String(o.description)).not.toMatch(/never silently ignored/);
-    expect(String(o.description)).toMatch(/accepts and ignores/);
-    expect(String(o.description)).toMatch(/#221/);
-    for (const t of texts) expect(t).not.toMatch(/never silently ignored/);
+    expect(String(o.description)).toMatch(/From P2 \(#221\)/);
+    expect(String(o.description)).toMatch(/staffOnly/);
+    for (const t of texts) {
+      expect(t).not.toMatch(/never silently ignored/);
+      expect(t).not.toMatch(/ignore/i);
+    }
+    for (const n of ["q", "service", "zone", "driver_id", "unassigned", "late"])
+      expect(String(query("listOrders", n)?.description)).toMatch(
+        /Staff only\. From P2 \(#221\), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`\./,
+      );
   });
 
   it("BO-03: the active mission is MISSION_ACTIVE (proposed, accepted, arrived); a proposed one has a driver and is not 'Sans livreur'", () => {
