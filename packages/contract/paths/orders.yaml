@@ -22,16 +22,9 @@ post:
     KEY_REUSED. A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
-    also names staff.
-
-    Phone order (BO-04, DR04): an agent, an operations or an admin account creates an order on behalf of a customer. `customer_id`
-    is required for staff and refused for customers (400 VALIDATION_FAILED). The customer is an existing account only: staff find it
-    with `GET /v1/customers?phone=`. Every rule above applies to the customer's account, not the agent's: the quote and the total
-    (R204 to R206, RV-05), the phone check (R102: an unverified phone sends its SMS code to the customer during the call, with no
-    staff bypass), the contract for `account` (R104), COD for merchants only, and the automatic confirmation (R209). The `created`
-    event's actor is the agent and `staff.channel` is `phone`. The API does this from P2 (#221); until then a staff call is not served.
+    also names staff; creating an order on behalf of a customer is not in this version.
   tags: [orders]
-  x-roles: [individual, merchant, agent, operations, admin]
+  x-roles: [individual, merchant]
   x-replay: key
   x-cahier: cahier
   parameters:

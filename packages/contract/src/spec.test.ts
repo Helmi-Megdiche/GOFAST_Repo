@@ -789,8 +789,7 @@ describe("the cahier", () => {
     "POST /v1/sessions": "the caller has no session; any account may sign in",
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
-    "POST /v1/orders":
-      "staff (agent, operations, admin) create an order for a customer by phone (BO-04, DR04)",
+    "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
   };
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
@@ -1216,33 +1215,6 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect((actor.properties as Json).kind).toMatchObject({
       enum: ["system", "customer", "staff", "driver"],
     });
-  });
-
-  it("DR04 BO-04: createOrder is open to agent, operations and admin on top of the customers", () => {
-    expect([...(op("createOrder")["x-roles"] as string[])].sort()).toEqual(
-      ["admin", "agent", "individual", "merchant", "operations"].sort(),
-    );
-    expect(String(op("createOrder").description)).toMatch(/phone order|by phone/i);
-    expect(String(op("createOrder").description)).toContain("customer_id");
-  });
-
-  it("BO-04: OrderCreate.customer_id is optional in the schema, required for staff and refused for customers (400)", () => {
-    expect(required("OrderCreate")).not.toContain("customer_id");
-    expect(props("OrderCreate").customer_id).toMatchObject({
-      $ref: "#/components/schemas/ResourceId",
-    });
-    const text =
-      String(op("createOrder").description) + String(props("OrderCreate").customer_id?.description);
-    expect(text).toMatch(/required for staff/i);
-    expect(text).toMatch(/refused for customers/i);
-    expect(text).toMatch(/existing account/i);
-  });
-
-  it("BO-04: createOrder says every rule applies to the customer's account, with no staff bypass", () => {
-    const text = String(op("createOrder").description);
-    expect(text).toMatch(/customer's account/);
-    expect(text).toMatch(/no staff bypass/i);
-    expect(text).toContain("R102");
   });
 
   it("DR12 BO-04: GET /v1/customers is an addition for Dir, Ops, Agt, SC, Cpt, Adm; phone is required", () => {

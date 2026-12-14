@@ -4,7 +4,8 @@ get:
   description: >-
     Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to
     use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2
-    (#221).
+    (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never
+    lets staff create an order the handler does not understand.
   tags: [orders]
   x-roles: [management, operations, agent, customer_service, accountant, admin]
   x-replay: none

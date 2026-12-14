@@ -45,13 +45,6 @@ OrderCreate:
   properties:
     quote_id: { $ref: "common.yaml#/ResourceId" }
     accepted_total_millimes: { $ref: "common.yaml#/Money" }
-    customer_id:
-      description: >-
-        Phone order (BO-04, DR04). The account the order is for, an existing account only (find it with `GET /v1/customers?phone=`).
-        Required for staff (agent, operations, admin), refused for customers (400 VALIDATION_FAILED). Every rule of the order applies
-        to this account, not to the agent's.
-      x-cahier: addition
-      $ref: "common.yaml#/ResourceId"
     phone_check_id:
       description: >-
         Proof that the sender's phone was verified for the purpose `order` (R102). Needed only while
