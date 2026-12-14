@@ -6,7 +6,7 @@ import type { Locale } from "@fastgo/i18n";
 import { Alert } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import { sharedAuthPort } from "@/lib/data";
-import { startFlow } from "@/lib/auth/flow";
+import { clearGoogleNotice, googleNotice, startFlow } from "@/lib/auth/flow";
 import { loadGis } from "@/lib/auth/gis";
 import { afterSignInPath, withNext } from "@/lib/auth/next";
 import { useGoogleMessage } from "./google-error";
@@ -19,6 +19,7 @@ import { useGoogleMessage } from "./google-error";
  */
 export function GoogleApiButton({ next }: { next: string | null }) {
   const apiErrors = useTranslations("apiErrors");
+  const g = useTranslations("auth.google");
   const unavailable = apiErrors("PROVIDER_UNAVAILABLE");
   const message = useGoogleMessage();
   const router = useRouter();
@@ -26,12 +27,18 @@ export function GoogleApiButton({ next }: { next: string | null }) {
   const port = sharedAuthPort();
   const slot = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
+  const noticeRead = useRef<boolean | undefined>(undefined);
   const busy = useRef(false);
   const onCredential = useRef<(credential: string) => Promise<void>>(async () => undefined);
 
   const handle = async (credential: string) => {
     if (busy.current) return;
     busy.current = true;
+    // A new attempt: the old messages go.
+    setProblem(null);
+    setExpired(false);
+    clearGoogleNotice();
     try {
       const result = await port.googleSession({ credential, locale });
       if (result.status === "ok") {
@@ -54,6 +61,14 @@ export function GoogleApiButton({ next }: { next: string | null }) {
   useEffect(() => {
     onCredential.current = handle;
   });
+
+  useEffect(() => {
+    // The token expired in the middle of a flow: this screen says to sign in with Google again.
+    // Read once per mount (a ref survives a strict-mode replay).
+    noticeRead.current ??= googleNotice() === "expired";
+    if (noticeRead.current) setExpired(true);
+    return clearGoogleNotice;
+  }, []);
 
   const clientId = port.googleClientId;
   useEffect(() => {
@@ -96,7 +111,10 @@ export function GoogleApiButton({ next }: { next: string | null }) {
   return (
     <div className="flex flex-col gap-3">
       <div ref={slot} dir="ltr" className="flex min-h-11 w-full justify-center" />
-      <div aria-live="polite">{problem ? <Alert tone="error">{problem}</Alert> : null}</div>
+      <div aria-live="polite">
+        {expired ? <Alert tone="warning">{g("expired")}</Alert> : null}
+        {problem ? <Alert tone="error">{problem}</Alert> : null}
+      </div>
     </div>
   );
 }

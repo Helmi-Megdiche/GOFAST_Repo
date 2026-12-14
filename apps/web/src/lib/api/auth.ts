@@ -238,12 +238,13 @@ export function createApiAuth(
 
     googleSession: (input: GoogleSessionInput): Promise<GoogleSessionResult> =>
       guard(async () => {
+        const phone = input.phone === undefined ? undefined : normalizePhone(input.phone);
+        // Never send a raw phone: a field error, nothing goes out.
+        if (phone === null) return { status: "phoneInvalid" } as const;
         const { data, error, response } = await client.POST("/v1/sessions/google", {
           body: {
             credential: input.credential,
-            ...(input.phone !== undefined
-              ? { phone: normalizePhone(input.phone) ?? input.phone }
-              : {}),
+            ...(phone !== undefined ? { phone } : {}),
             ...(input.phoneCheckId !== undefined ? { phone_check_id: input.phoneCheckId } : {}),
             ...(input.termsAccepted !== undefined ? { terms_accepted: input.termsAccepted } : {}),
             ...(input.linkCode !== undefined ? { link_code: input.linkCode } : {}),

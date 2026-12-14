@@ -155,6 +155,8 @@ native-speaker review before release (CLAUDE.md).
 | `auth.google.close` | إغلاق | Fermer | [ ] |
 | `auth.google.connectedAs` | {email}، متصل عبر Google | {email}, connecté avec Google | [ ] |
 | `auth.google.continue` | المتابعة عبر Google | Continuer avec Google | [ ] |
+| `auth.google.expired` | انتهت صلاحية تسجيل الدخول عبر Google. سجّل الدخول عبر Google من جديد. | La connexion avec Google a expiré. Continuez avec Google à nouveau. | [ ] |
+| `auth.google.forbidden` | تسجيل الدخول عبر Google مخصص لحسابات العملاء والتجار. | La connexion avec Google est réservée aux comptes client et commerçant. | [ ] |
 | `auth.googlePhone.changePhone` | تغيير الرقم | Changer de numéro | [ ] |
 | `auth.googlePhone.emailSubmit` | احصل على الرمز بالبريد الإلكتروني | Recevoir le code par e-mail | [ ] |
 | `auth.googlePhone.knownEmail` | لهذا البريد الإلكتروني حساب GOFAST. أكّده بالرمز المرسل بالبريد الإلكتروني، ثم أضف هاتفك. | Cet e-mail a déjà un compte GOFAST. Confirmez-le avec le code envoyé par e-mail, puis ajoutez votre téléphone. | [ ] |

@@ -211,6 +211,8 @@ export type GoogleSessionResult =
   | { status: "phoneTaken" }
   /** 422 phone_check_id invalid: the proof is spent, expired or for another phone. */
   | { status: "phoneCheckInvalid" }
+  /** The phone cannot be normalized to E.164: nothing was sent. */
+  | { status: "phoneInvalid" }
   /** 403: a staff or driver account. */
   | { status: "forbidden" }
   /** 401: the token is refused (expired, wrong audience, e-mail not verified). */

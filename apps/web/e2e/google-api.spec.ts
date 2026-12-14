@@ -318,7 +318,7 @@ test.describe("T07 Google sign-in on the API (ESP-09, R103)", () => {
     [
       "403 staff or driver",
       { status: 403, body: failure("ACCESS_DENIED") },
-      "Vous n'avez pas le droit d'effectuer cette action.",
+      "La connexion avec Google est réservée aux comptes client et commerçant.",
     ],
     [
       "401 bad token",
@@ -391,5 +391,176 @@ test.describe("T07 Google sign-in on the API (ESP-09, R103)", () => {
     await expect(page.getByRole("button", { name: "Continuer avec Google" })).toBeVisible();
     await page.getByRole("radio", { name: /Commerçant/ }).check({ force: true });
     await expect(page.getByRole("button", { name: "Continuer avec Google" })).toHaveCount(0);
+  });
+
+  test.describe("review round 1", () => {
+    const home = (page: Page) => page.locator('header a[href="/fr"]').first();
+    const google = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+      api.calls("POST /v1/sessions/google");
+
+    for (const [name, reply, text] of [
+      [
+        "403",
+        { status: 403, body: failure("ACCESS_DENIED") },
+        /réservée aux comptes client et commerçant/,
+      ],
+      [
+        "otherGoogleAccount",
+        { status: 422, body: refused("credential", "otherGoogleAccount") },
+        /déjà lié à un autre compte Google/,
+      ],
+    ] as [string, Reply, RegExp][]) {
+      test(`S1 ${name} on the code step: the token is dropped, coming back replays nothing`, async ({
+        page,
+      }) => {
+        await fakeGoogle(page);
+        const api = await fakeApi(page);
+        await newPersonToCode(page, api);
+        api.state.google.push(reply);
+        await typeCode(page, "123456");
+        await expect(page.locator("main").getByText(text)).toBeVisible();
+        await home(page).click();
+        await expect(page).toHaveURL(/\/fr$/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/fr\/inscription$/);
+        expect(google(api)).toHaveLength(2);
+      });
+    }
+
+    test("S1 leaving the flow (logo, then back) drops the token; the planned hop keeps it", async ({
+      page,
+    }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      await newPersonToCode(page, api);
+      await home(page).click();
+      await expect(page).toHaveURL(/\/fr$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/fr\/inscription$/);
+      expect(google(api)).toHaveLength(1);
+    });
+
+    test("S1 cancel: back to W22 keeps the token, back to the sign-in page drops it", async ({
+      page,
+    }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      await newPersonToCode(page, api);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/fr\/google-telephone$/);
+      await expect(page.locator('main input[name="phone"]')).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/fr\/connexion$/);
+      await page.goForward();
+      await expect(page).toHaveURL(/\/fr\/google-telephone$/);
+      await expect(page.locator('main input[name="phone"]')).toHaveCount(0);
+    });
+
+    test("S1 success: the token is gone, back to the code step starts over", async ({ page }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      await newPersonToCode(page, api);
+      api.state.google.push({ status: 201, body: me() });
+      await typeCode(page, "123456");
+      await expect(page).toHaveURL(/\/fr\/compte$/);
+      await page.goBack();
+      await expect(page).not.toHaveURL(/\/code$/);
+      expect(google(api)).toHaveLength(2);
+    });
+
+    test("S2 an expired token on the phone step: back to the sign-in page, Google button, message, flow cleared", async ({
+      page,
+    }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      await newPersonToCode(page, api);
+      api.state.google.push({ status: 401, body: failure("AUTH_REQUIRED", "invalidCredentials") });
+      await typeCode(page, "123456");
+      await expect(page).toHaveURL(/\/fr\/connexion$/);
+      await expect(page.getByText(/connexion avec Google a expiré/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continuer avec Google" })).toBeVisible();
+      // A new click starts from the token alone: nothing of the old flow is sent.
+      api.state.google.push({ status: 422, body: refused("phone_check_id", "phoneRequired") });
+      await page.getByRole("button", { name: "Continuer avec Google" }).click();
+      await expect(page).toHaveURL(/\/fr\/google-telephone$/);
+      expect(google(api)[2]).toEqual({ credential: TOKEN, locale: "fr" } satisfies Request);
+    });
+
+    test("S2 an expired token on the link-code step: same way back", async ({ page }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      api.state.google.push({ status: 422, body: refused("credential", "linkCodeRequired") });
+      await clickGoogle(page);
+      await expect(page).toHaveURL(/\/fr\/code$/);
+      api.state.google.push({ status: 401, body: failure("AUTH_REQUIRED", "invalidCredentials") });
+      await typeCode(page, "123456");
+      await expect(page).toHaveURL(/\/fr\/connexion$/);
+      await expect(page.getByText(/connexion avec Google a expiré/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continuer avec Google" })).toBeVisible();
+    });
+
+    test("S3 a 500 on the new-person call keeps the verified code and retries", async ({
+      page,
+    }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      await newPersonToCode(page, api);
+      api.state.google.push({ status: 500, body: failure("INTERNAL_ERROR") });
+      await typeCode(page, "123456");
+      await expect(page.getByText(/Le service ne répond pas/)).toBeVisible();
+      api.state.google.push({ status: 503, body: failure("PROVIDER_UNAVAILABLE") });
+      await page.getByRole("button", { name: "Réessayer" }).click();
+      await expect(page.getByText(/Le service ne répond pas/)).toBeVisible();
+      api.state.google.push({ status: 201, body: me() });
+      await page.getByRole("button", { name: "Réessayer" }).click();
+      await expect(page).toHaveURL(/\/fr\/compte$/);
+    });
+
+    test("S3 a 500 and a 503 on the link code keep the form and the input", async ({ page }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      api.state.google.push({ status: 422, body: refused("credential", "linkCodeRequired") });
+      await clickGoogle(page);
+      await expect(page).toHaveURL(/\/fr\/code$/);
+      for (const reply of [
+        { status: 500, body: failure("INTERNAL_ERROR") },
+        { status: 503, body: failure("PROVIDER_UNAVAILABLE") },
+      ]) {
+        api.state.google.push(reply);
+        await typeCode(page, "123456");
+        await expect(page.getByText(/Le service ne répond pas/)).toBeVisible();
+        await expect(page.locator('main input[autocomplete="one-time-code"]')).toBeVisible();
+      }
+      api.state.google.push({ status: 201, body: me() });
+      await typeCode(page, "123456");
+      await expect(page).toHaveURL(/\/fr\/compte$/);
+    });
+
+    test("S3 a resend refused for good shows its own reason, not 'unavailable'", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      api.state.google.push({ status: 422, body: refused("credential", "linkCodeRequired") });
+      await clickGoogle(page);
+      await expect(page).toHaveURL(/\/fr\/code$/);
+      await page.clock.fastForward(61_000);
+      api.state.google.push({ status: 422, body: refused("credential", "otherGoogleAccount") });
+      await page.getByRole("button", { name: "Renvoyer le code" }).click();
+      await expect(page.getByText(/déjà lié à un autre compte Google/)).toBeVisible();
+      await expect(page.getByText(/Le service ne répond pas/)).toHaveCount(0);
+    });
+
+    test("M5 an old error is cleared when a new attempt starts", async ({ page }) => {
+      await fakeGoogle(page);
+      const api = await fakeApi(page);
+      api.state.google.push({ status: 403, body: failure("ACCESS_DENIED") });
+      await clickGoogle(page);
+      await expect(page.getByText(/réservée aux comptes client et commerçant/)).toBeVisible();
+      api.state.google.push({ status: 201, body: me() });
+      await page.getByRole("button", { name: "Continuer avec Google" }).click();
+      await expect(page).toHaveURL(/\/fr\/compte$/);
+    });
   });
 });

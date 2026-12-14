@@ -1126,7 +1126,9 @@
       "chooserTitle": "اختر حساب Google (محاكاة)",
       "chooserText": "محاكاة: تسجيل الدخول الحقيقي عبر Google لاحقًا.",
       "close": "إغلاق",
-      "connectedAs": "{email}، متصل عبر Google"
+      "connectedAs": "{email}، متصل عبر Google",
+      "forbidden": "تسجيل الدخول عبر Google مخصص لحسابات العملاء والتجار.",
+      "expired": "انتهت صلاحية تسجيل الدخول عبر Google. سجّل الدخول عبر Google من جديد."
     },
     "signIn": {
       "title": "تسجيل الدخول إلى حسابك",

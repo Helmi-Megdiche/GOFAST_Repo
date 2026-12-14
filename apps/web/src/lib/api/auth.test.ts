@@ -572,6 +572,19 @@ describe("api auth adapter: Google sign-in (ESP-09, T07, R103)", () => {
     } satisfies Body);
   });
 
+  it("a phone that cannot be normalized is never sent: phoneInvalid, no call", async () => {
+    const { auth, sent } = google(() => json(201, me()));
+    const result = await auth.googleSession({
+      credential: TOKEN,
+      locale: "fr",
+      phone: "12 34",
+      phoneCheckId: CHECK_ID,
+      termsAccepted: true,
+    });
+    expect(result).toEqual({ status: "phoneInvalid" });
+    expect(sent()).toEqual([]);
+  });
+
   it("a known e-mail: 422 credential linkCodeRequired, then the same credential with link_code", async () => {
     let n = 0;
     const { auth, fetchImpl } = google(() =>

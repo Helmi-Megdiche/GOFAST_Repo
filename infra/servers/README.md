@@ -126,6 +126,8 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 `GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.
 
+The web build's `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (repo variable `GOOGLE_CLIENT_ID` of `deploy.yml`) must be one of the ids listed in the api `GOOGLE_CLIENT_ID`: a different id makes every click answer 401 (audience), and a web id with no id on the api makes it answer 503. The web build does not refuse a `fake-` id, so check the variable before a release.
+
 ## Secrets and backups on the host
 
 Checklist for each host. Open choices are marked `[À FIXER]`.

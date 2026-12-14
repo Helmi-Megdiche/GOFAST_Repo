@@ -1126,7 +1126,9 @@
       "chooserTitle": "Choisir un compte Google (simulation)",
       "chooserText": "Simulation : la vraie connexion Google arrive plus tard.",
       "close": "Fermer",
-      "connectedAs": "{email}, connecté avec Google"
+      "connectedAs": "{email}, connecté avec Google",
+      "forbidden": "La connexion avec Google est réservée aux comptes client et commerçant.",
+      "expired": "La connexion avec Google a expiré. Continuez avec Google à nouveau."
     },
     "signIn": {
       "title": "Connexion à votre compte",

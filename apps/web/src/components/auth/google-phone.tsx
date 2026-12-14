@@ -9,7 +9,13 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { pendingGoogle } from "@/lib/data/google";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { sharedAuthPort } from "@/lib/data";
-import { currentFlow, patchGoogleFlow, startFlow } from "@/lib/auth/flow";
+import {
+  currentFlow,
+  handoffGoogleFlow,
+  holdGoogleFlow,
+  patchGoogleFlow,
+  startFlow,
+} from "@/lib/auth/flow";
 import { withNext } from "@/lib/auth/next";
 import { googlePhoneSchema } from "@/lib/order/schemas";
 
@@ -159,6 +165,8 @@ function GooglePhoneApi({ next }: { next: string | null }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount
     setFlow(currentFlow());
+    // Leaving the flow (not the hop to the code step) drops the token.
+    return holdGoogleFlow();
   }, []);
 
   const heading = <h1 className="text-d3">{t("title")}</h1>;
@@ -186,6 +194,7 @@ function GooglePhoneApi({ next }: { next: string | null }) {
 
   const onSubmit = handleSubmit((values) => {
     patchGoogleFlow({ phone: values.phone, proofInvalid: false });
+    handoffGoogleFlow();
     router.push(withNext("/code", next));
   });
 

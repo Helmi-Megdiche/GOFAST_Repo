@@ -1126,7 +1126,9 @@
       "chooserTitle": "Choose a Google account (simulation)",
       "chooserText": "Simulation: the real Google sign-in comes later.",
       "close": "Close",
-      "connectedAs": "{email}, signed in with Google"
+      "connectedAs": "{email}, signed in with Google",
+      "forbidden": "Google sign-in is for client and merchant accounts.",
+      "expired": "The Google sign-in has expired. Sign in with Google again."
     },
     "signIn": {
       "title": "Sign in to your account",

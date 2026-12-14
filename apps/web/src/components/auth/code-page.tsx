@@ -11,10 +11,18 @@ import { clearPendingGoogle, markGoogleEmailVerified, pendingGoogle } from "@/li
 import { consumeVerification } from "@/lib/data/otp";
 import { sharedAuthPort } from "@/lib/data";
 import { getSession, setSession } from "@/lib/data/session";
-import { currentFlow, endFlow, patchGoogleFlow, type AuthFlow } from "@/lib/auth/flow";
+import {
+  currentFlow,
+  endFlow,
+  handoffGoogleFlow,
+  holdGoogleFlow,
+  patchGoogleFlow,
+  setGoogleNotice,
+  type AuthFlow,
+} from "@/lib/auth/flow";
 import { afterSignInPath, withNext } from "@/lib/auth/next";
 import { safeNext, maskEmail, maskPhone, normalizePhone } from "@fastgo/domain";
-import { CODE_RESEND_DELAY_MS } from "@fastgo/domain";
+import { CODE_RESEND_DELAY_MS, CODE_VALIDITY_MS } from "@fastgo/domain";
 import type { AuthPort, GoogleSessionResult } from "@/lib/data/ports";
 import { AccountExists, CodeVerification } from "./code-verification";
 import { useGoogleMessage } from "./google-error";
@@ -279,9 +287,20 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
   const [linking, setLinking] = useState(flow.linkRequired);
   const heading = <h1 className="text-d3">{t("title")}</h1>;
 
+  // Leaving the flow (not the hop to W22) drops the token.
+  useEffect(() => holdGoogleFlow(), []);
+
+  /** The token is refused (expired mid-flow): back to the sign-in screen, which says to start again. */
+  const expired = () => {
+    endFlow();
+    setGoogleNotice("expired");
+    router.replace(withNext("/connexion", next));
+  };
+
   useEffect(() => {
     // A new person who has not typed the phone yet starts at W22.
     if (!flow.linkRequired && !flow.phone) {
+      handoffGoogleFlow();
       router.replace(withNext("/google-telephone", next));
     }
   }, [flow, router, next]);
@@ -302,6 +321,7 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
           intro={e("linkCodeRequired")}
           alreadySent
           onDone={done}
+          onExpired={expired}
         />
       </>
     );
@@ -323,10 +343,19 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
         return;
       case "phoneTaken":
         return <AccountExists signInHref={signInHref} />;
+      case "phoneInvalid":
+        patchGoogleFlow({ phone: undefined });
+        handoffGoogleFlow();
+        router.replace(withNext("/google-telephone", next));
+        return;
+      case "invalidCredential":
+        expired();
+        return;
       case "phoneRequired":
       case "phoneCheckInvalid":
         // The proof is spent, expired or for another phone: ask the phone check again from W22.
         patchGoogleFlow({ phone: undefined, proofInvalid: true });
+        handoffGoogleFlow();
         router.replace(withNext("/google-telephone", next));
         return;
       case "linkCodeRequired":
@@ -335,6 +364,8 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
         return;
       case "wait":
       case "unavailable":
+      case "providerUnavailable":
+        // Nothing final: the verified code is kept and the person retries.
         return (
           <SignUpRetry
             wait={result.status === "wait" ? Date.parse(result.retryAt) : null}
@@ -342,6 +373,8 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
           />
         );
       default:
+        // A final refusal (403, another Google account, terms): the token goes.
+        endFlow();
         return <Alert tone="error">{message(result)}</Alert>;
     }
   }
@@ -373,6 +406,7 @@ function GoogleLinkCode({
   intro,
   alreadySent,
   onDone,
+  onExpired,
 }: {
   flow: GoogleTokenFlow;
   port: AuthPort;
@@ -380,13 +414,21 @@ function GoogleLinkCode({
   intro: string;
   alreadySent: boolean;
   onDone: (result: Extract<GoogleSessionResult, { status: "ok" }>) => void;
+  onExpired: () => void;
 }) {
   const message = useGoogleMessage();
+  const [final, setFinal] = useState<GoogleSessionResult | null>(null);
+  /** Final refusals end the step and the token; 500, 503 and a cut leave the form for a retry. */
+  const refuse = (result: GoogleSessionResult) => {
+    endFlow();
+    if (result.status === "invalidCredential") onExpired();
+    else setFinal(result);
+  };
   const first = useRef(alreadySent);
   const outcome = useRef<GoogleSessionResult | null>(null);
   const sentAt = () => ({
     status: "sent" as const,
-    expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+    expiresAt: new Date(Date.now() + CODE_VALIDITY_MS).toISOString(),
     resendAt: new Date(Date.now() + CODE_RESEND_DELAY_MS).toISOString(),
   });
   const shim: Pick<AuthPort, "sendCode" | "verifyCode"> = {
@@ -402,6 +444,10 @@ function GoogleLinkCode({
         outcome.current = result;
         return sentAt();
       }
+      if (result.status === "unavailable" || result.status === "providerUnavailable") {
+        return { status: "unavailable" };
+      }
+      refuse(result);
       return { status: "unavailable" };
     },
     async verifyCode(_phone, _purpose, code) {
@@ -420,12 +466,19 @@ function GoogleLinkCode({
           return { status: "noCode" };
         case "wait":
           return { status: "locked", retryAt: result.retryAt };
-        default:
+        case "unavailable":
+        case "providerUnavailable":
+          return { status: "unavailable" };
+        case "ok":
           outcome.current = result;
+          return { status: "ok" };
+        default:
+          refuse(result);
           return { status: "ok" };
       }
     },
   };
+  if (final) return <Alert tone="error">{message(final)}</Alert>;
   return (
     <CodeVerification
       target={{ channel: "sms", value: "" }}
@@ -435,11 +488,7 @@ function GoogleLinkCode({
       auth={{ port: shim, purpose: "googlePhone" }}
       onVerified={async () => {
         const result = outcome.current;
-        if (result?.status === "ok") {
-          onDone(result);
-          return;
-        }
-        return <Alert tone="error">{result ? message(result) : null}</Alert>;
+        if (result?.status === "ok") onDone(result);
       }}
     />
   );

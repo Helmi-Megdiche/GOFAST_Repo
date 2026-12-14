@@ -9,10 +9,11 @@ import type { GoogleSessionResult } from "@/lib/data/ports";
 export function useGoogleMessage() {
   const apiErrors = useTranslations("apiErrors");
   const notices = useTranslations("auth.notices");
+  const google = useTranslations("auth.google");
   return (result: GoogleSessionResult): string | null => {
     switch (result.status) {
       case "forbidden":
-        return apiErrors("ACCESS_DENIED");
+        return google("forbidden");
       case "invalidCredential":
         return apiErrors("AUTH_REQUIRED");
       case "providerUnavailable":
