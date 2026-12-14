@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "./app.ts";
 import { Operation } from "./http/operation.ts";
-import { type Actor, SessionResolver } from "./http/session.ts";
+import { type Actor, type Credentials, SessionResolver } from "./http/session.ts";
 import { bundledSpecPath } from "./http/spec.ts";
 
 const KEY = randomUUID();
@@ -40,7 +40,7 @@ class StubController {
 
 class FakeSessions extends SessionResolver {
   /** The cookie value is the role, and the account is named after it plus an optional suffix. */
-  override async resolve(cookies: Record<string, string | undefined>): Promise<Actor | null> {
+  override async resolve({ cookies }: Credentials): Promise<Actor | null> {
     const raw = cookies.session;
     if (!raw) return null;
     const [role = "", account = role] = raw.split(":");

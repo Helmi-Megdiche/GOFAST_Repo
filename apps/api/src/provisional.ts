@@ -10,6 +10,8 @@ export const PROVISIONAL = {
   customerSessionMaxDays: 90,
   /** Staff session (hours). */
   staffSessionHours: 12,
+  /** GH-205: driver session (hours), fixed: one shift, the PIN each day. Team decision #189 (like staff), not in the cahier. */
+  driverSessionHours: 12,
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */
