@@ -380,6 +380,8 @@ export const tickets = core.table("tickets", {
   category: text("category").notNull(),
   status: text("status").notNull().default("open"),
   closedAt: tstz("closed_at"),
+  // GH-24 S3 (0021): the FIRST closing time, set once by a trigger and never cleared; the R804 window starts here.
+  firstClosedAt: tstz("first_closed_at"),
   archivedAt: tstz("archived_at"),
   createdAt: createdAt(),
   // GH-24 (0021): `T-` and at least 4 digits, set by the database (default core.ticket_ref(nextval(...))); the app never writes it.
@@ -398,6 +400,6 @@ export const ticketMessages = core.table("ticket_messages", {
   body: text("body").notNull(),
   isInternal: boolean("is_internal").notNull().default(false),
   createdAt: createdAt(),
-  // GH-24 (0021): who wrote it, `client` or `staff`; an answer never carries a staff id or name.
-  authorKind: text("author_kind").notNull().default("client"),
+  // GH-24 (0021): who wrote it, `client` or `staff`; an answer never carries a staff id or name. No default (S2): the writer says which.
+  authorKind: text("author_kind").notNull(),
 });

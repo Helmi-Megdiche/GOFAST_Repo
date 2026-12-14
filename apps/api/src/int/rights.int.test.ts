@@ -403,8 +403,9 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
 };
 
-// GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `author_kind`, `archived_at`, the category after
-// the creation, or another column of the account than the lock column.
+// GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the
+// trigger only), the category after the creation, or another column of the account than the lock column. `author_kind` is insertable (S2, no
+// default: the definers write 'client' and the insert policy forces it); the app has no INSERT at all.
 const CLAIM_WRITER: Record<string, Rights> = {
   "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
@@ -416,6 +417,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
       SELECT: [
         "closed_at",
         "created_at",
+        "first_closed_at",
         "id",
         "opened_by",
         "order_id",
@@ -430,7 +432,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "core.ticket_messages": {
     c: {
       SELECT: ["author_id", "created_at", "id", "ticket_id"],
-      INSERT: ["author_id", "body", "created_at", "ticket_id"],
+      INSERT: ["author_id", "author_kind", "body", "created_at", "ticket_id"],
     },
   },
 };

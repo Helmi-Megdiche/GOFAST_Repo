@@ -156,7 +156,7 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
       )
     ).rows[0].id as string;
     await db.superClient.query(
-      `insert into core.ticket_messages (ticket_id, author_id, body) values ($1, $2, 'Mon colis est en retard')`,
+      `insert into core.ticket_messages (ticket_id, author_id, body, author_kind) values ($1, $2, 'Mon colis est en retard', 'client')`,
       [ticket, ids.userA],
     );
     await db.superClient.query(
