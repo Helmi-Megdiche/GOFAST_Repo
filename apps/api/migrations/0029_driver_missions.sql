@@ -39,6 +39,9 @@ alter table core.missions
     and (refusal_reason is null or (char_length(refusal_reason) between 1 and 2000 and refusal_reason ~ '[^[:space:]]'
                                     and refusal_reason !~ '^[[:space:]]|[[:space:]]$')));
 
+-- The read-only login reads every column but the hashes (the rule of core.protect, as 0011 did for its columns).
+grant select (accepted_at, refusal_reason) on core.missions to fastgo_readonly;
+
 -- The contract scopes the event ids of a driver per driver (`event_id` of the envelope): the stored `event_id` stays a server id.
 alter table core.status_events
   add column client_event_id uuid,
