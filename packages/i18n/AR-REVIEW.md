@@ -161,6 +161,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.googlePhone.missing` | لا يوجد تسجيل دخول جارٍ عبر Google. | Aucune connexion Google en cours. | [ ] |
 | `auth.googlePhone.phone` | الهاتف | Téléphone | [ ] |
 | `auth.googlePhone.phoneMismatch` | هذا الرقم ليس رقم حسابك. أدخل الهاتف المسجّل في حسابك على GOFAST. | Ce numéro n'est pas celui de votre compte. Saisissez le téléphone enregistré sur votre compte GOFAST. | [ ] |
+| `auth.googlePhone.proofInvalid` | لم يعد التحقق من هاتفك صالحًا. أعد التحقق للمتابعة عبر Google. | La vérification de votre téléphone n'est plus valable. Recommencez-la pour continuer avec Google. | [ ] |
 | `auth.googlePhone.submit` | احصل على الرمز | Recevoir le code | [ ] |
 | `auth.googlePhone.text` | يحتاجه السائق والتتبع. نتحقق منه مرة واحدة برسالة نصية. | Le livreur et le suivi en ont besoin. Nous le vérifions une seule fois par SMS. | [ ] |
 | `auth.googlePhone.title` | الخطوة الأخيرة: هاتفك | Dernière étape : votre téléphone | [ ] |

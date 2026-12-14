@@ -6,6 +6,8 @@ import type {
   AuthPurpose,
   AuthSendResult,
   AuthVerifyResult,
+  GoogleSessionInput,
+  GoogleSessionResult,
   ResetResult,
   SignInResult,
   SignUpResult,
@@ -41,8 +43,13 @@ function firstField(value: unknown) {
  * for display and is kept in step from Me. Instance state: the proofs of resets that ended
  * "unavailable" (Change A), so use one instance per page load (see authPort).
  */
-export function createApiAuth(client: Client, options: { now?: () => number } = {}): AuthPort {
+export function createApiAuth(
+  client: Client,
+  options: { now?: () => number; googleClientId?: string } = {},
+): AuthPort {
   const now = options.now ?? Date.now;
+  // An empty or blank id is no id: no button (ESP-09).
+  const googleClientId = options.googleClientId?.trim() || null;
   const unavailable = { status: "unavailable" } as const;
   const maybeDone = new Set<string>();
 
@@ -100,7 +107,8 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
 
   return {
     kind: "api",
-    googleAvailable: false,
+    googleAvailable: googleClientId !== null,
+    googleClientId,
     rememberMe: false,
 
     signIn: (identifier, password): Promise<SignInResult> =>
@@ -227,6 +235,65 @@ export function createApiAuth(client: Client, options: { now?: () => number } = 
         return unavailable;
       }
     },
+
+    googleSession: (input: GoogleSessionInput): Promise<GoogleSessionResult> =>
+      guard(async () => {
+        const { data, error, response } = await client.POST("/v1/sessions/google", {
+          body: {
+            credential: input.credential,
+            ...(input.phone !== undefined
+              ? { phone: normalizePhone(input.phone) ?? input.phone }
+              : {}),
+            ...(input.phoneCheckId !== undefined ? { phone_check_id: input.phoneCheckId } : {}),
+            ...(input.termsAccepted !== undefined ? { terms_accepted: input.termsAccepted } : {}),
+            ...(input.linkCode !== undefined ? { link_code: input.linkCode } : {}),
+            locale: input.locale,
+          },
+        });
+        if (response.status === 201 && data) {
+          const session = toSession(data);
+          if (!session) {
+            // A staff cookie must not stay in this browser (as sign-in).
+            await client.DELETE("/v1/sessions").catch(() => undefined);
+            clearSessionCopy();
+            return { status: "forbidden" } as const;
+          }
+          adoptSession(session);
+          return { status: "ok", session, locale: data.locale as Locale } as const;
+        }
+        if (response.status === 403) return { status: "forbidden" } as const;
+        if (response.status === 401) return { status: "invalidCredential" } as const;
+        if (response.status === 503) return { status: "providerUnavailable" } as const;
+        if (response.status === 429) return wait(response);
+        if (response.status === 422) {
+          const field = firstField(error);
+          const key = `${field?.name}/${field?.reason}`;
+          switch (key) {
+            case "phone_check_id/phoneRequired":
+              return { status: "phoneRequired" } as const;
+            case "credential/linkCodeRequired":
+              return { status: "linkCodeRequired" } as const;
+            case "credential/otherGoogleAccount":
+              return { status: "otherGoogleAccount" } as const;
+            case "terms_accepted/termsRequired":
+              return { status: "termsRequired" } as const;
+            case "phone/phoneTaken":
+              return { status: "phoneTaken" } as const;
+            case "phone_check_id/invalid":
+              return { status: "phoneCheckInvalid" } as const;
+            case "link_code/wrong":
+              return {
+                status: "linkWrong",
+                attemptsLeft: field?.details?.attempts_left ?? 0,
+              } as const;
+            case "link_code/expired":
+              return { status: "linkExpired" } as const;
+            case "link_code/noCode":
+              return { status: "linkNoCode" } as const;
+          }
+        }
+        return unavailable;
+      }),
 
     refreshSession,
 

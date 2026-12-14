@@ -1224,7 +1224,8 @@
       "emailSubmit": "Recevoir le code par e-mail",
       "missing": "Aucune connexion Google en cours.",
       "phoneMismatch": "Ce numéro n'est pas celui de votre compte. Saisissez le téléphone enregistré sur votre compte GOFAST.",
-      "changePhone": "Changer de numéro"
+      "changePhone": "Changer de numéro",
+      "proofInvalid": "La vérification de votre téléphone n'est plus valable. Recommencez-la pour continuer avec Google."
     },
     "noJs": "Cette page a besoin de JavaScript. Activez-le dans votre navigateur."
   },

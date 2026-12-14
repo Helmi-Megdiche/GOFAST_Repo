@@ -123,6 +123,13 @@ apps/web/
 - `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the test shows the violation.
 - Import `z` from `@/lib/zod`, never from `"zod"` (ESLint `no-restricted-imports` fails otherwise): it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
 
+## Google sign-in on the API (ESP-09, #222)
+
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (build arg of `web.Dockerfile`, repo variable `GOOGLE_CLIENT_ID` in `deploy.yml`, fake value in `.env.example`). Empty: `googleAvailable` false, no button, and no Google host in the CSP. Mock mode ignores it and keeps its chooser.
+- The button is Google Identity Services (`lib/auth/gis.ts`, popup, ID token, no redirect URI), loaded only when `GoogleApiButton` shows, with the page language. The token goes to `port.googleSession` and, if a step is missing, waits in `AuthFlow` kind `googleToken` (module memory: never storage, URL or log; a reload forgets it).
+- New person: 422 `phoneRequired` -> W22 -> SMS check purpose `googlePhone` -> same token + `phone`, `phone_check_id`, `terms_accepted`, `locale`. Known e-mail: 422 `linkCodeRequired` (the SMS is already sent to the account's phone) -> code step -> same token + `link_code`. Messages come from `apiErrors` (403, 401, 503, `otherGoogleAccount`, `termsRequired`); no button on the merchant tab (a Google account is an individual, #189).
+- CSP: `src/csp.ts` adds the four GIS sources only with a client id. The api e2e build sets a fake id and stubs the script (`e2e/google-api.spec.ts`); its browser cannot resolve `accounts.google.com`.
+
 ## Styling rules (enforced by `pnpm lint`)
 
 - Logical classes only: `ms-* me-* ps-* pe-* start-* end-* text-start text-end`. Never `ml-* mr-* left-* right-*`.

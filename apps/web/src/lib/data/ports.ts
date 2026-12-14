@@ -148,7 +148,7 @@ export interface PricingPort {
 }
 
 /** The code purposes of the auth port: sign-up, password reset and the order code. */
-export type AuthPurpose = "signUp" | "reset" | "order";
+export type AuthPurpose = "signUp" | "reset" | "order" | "googlePhone";
 
 /** One wait for every 429 (countdown message): retryAt is an ISO time. */
 export type AuthWait = { status: "wait"; retryAt: string };
@@ -185,6 +185,41 @@ export type SignUpResult =
   | AuthWait
   | AuthUnavailable;
 
+/**
+ * ESP-09 (#222): one call of POST /v1/sessions/google. The ID token is the caller's, held in memory only.
+ * A new person adds `phone`, `phoneCheckId` and `termsAccepted`; a known e-mail adds `linkCode` on the second call.
+ */
+export type GoogleSessionInput = {
+  credential: string;
+  locale: Locale;
+  phone?: string;
+  phoneCheckId?: string;
+  termsAccepted?: boolean;
+  linkCode?: string;
+};
+export type GoogleSessionResult =
+  | { status: "ok"; session: Session; locale: Locale }
+  /** 422 phone_check_id phoneRequired: a new person, the phone comes next. */
+  | { status: "phoneRequired" }
+  /** 422 credential linkCodeRequired: the code was sent by SMS to the phone of the existing account. */
+  | { status: "linkCodeRequired" }
+  | { status: "linkWrong"; attemptsLeft: number }
+  | { status: "linkExpired" }
+  | { status: "linkNoCode" }
+  | { status: "otherGoogleAccount" }
+  | { status: "termsRequired" }
+  | { status: "phoneTaken" }
+  /** 422 phone_check_id invalid: the proof is spent, expired or for another phone. */
+  | { status: "phoneCheckInvalid" }
+  /** 403: a staff or driver account. */
+  | { status: "forbidden" }
+  /** 401: the token is refused (expired, wrong audience, e-mail not verified). */
+  | { status: "invalidCredential" }
+  /** 503: Google's keys cannot be read. */
+  | { status: "providerUnavailable" }
+  | AuthWait
+  | AuthUnavailable;
+
 export type ResetResult =
   | { status: "ok" }
   | { status: "tooShort" }
@@ -212,8 +247,10 @@ export interface OrderAccountPort {
 
 export interface AuthPort {
   readonly kind: "mock" | "api";
-  /** Google sign-in stays mock-only (4a-2): false on the api so no mock session mixes with a cookie. */
+  /** Mock: the account chooser. Api: true only when NEXT_PUBLIC_GOOGLE_CLIENT_ID is set (ESP-09); no mock session mixes with a cookie. */
   readonly googleAvailable: boolean;
+  /** The OAuth client id of the Google button (api only, NEXT_PUBLIC_GOOGLE_CLIENT_ID). Null: no button. */
+  readonly googleClientId: string | null;
   /** The "remember me" box: the api slides the session itself, so it is hidden there. */
   readonly rememberMe: boolean;
   signIn(identifier: string, password: string): Promise<SignInResult>;
@@ -222,6 +259,8 @@ export interface AuthPort {
   /** `checkId` is the proof from verifyCode (api); undefined on mock. */
   signUp(input: SignUpInput, checkId: string | undefined): Promise<SignUpResult>;
   resetPassword(phone: string, checkId: string | undefined, password: string): Promise<ResetResult>;
+  /** Api only (ESP-09): the Google ID token for a session. The mock never calls it: its chooser is separate. */
+  googleSession(input: GoogleSessionInput): Promise<GoogleSessionResult>;
   /** Always clears the local copy, even when the server call fails. */
   signOut(): Promise<void>;
   /** Api: GET /v1/me, keeps the copy in step. Mock: the stored session. */

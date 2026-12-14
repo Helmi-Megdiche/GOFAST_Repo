@@ -1224,7 +1224,8 @@
       "emailSubmit": "Get the code by email",
       "missing": "No Google sign-in in progress.",
       "phoneMismatch": "This number is not the one on your account. Enter the phone saved on your GOFAST account.",
-      "changePhone": "Change number"
+      "changePhone": "Change number",
+      "proofInvalid": "Your phone check is no longer valid. Do it again to continue with Google."
     },
     "noJs": "This page needs JavaScript. Turn it on in your browser."
   },

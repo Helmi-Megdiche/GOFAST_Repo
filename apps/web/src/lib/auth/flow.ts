@@ -19,7 +19,21 @@ export type AuthFlow =
     }
   | { kind: "reset"; phone: string; next: string; phoneCheckId?: string }
   | { kind: "googleEmail"; next: string }
-  | { kind: "googlePhone"; phone: string; next: string };
+  | { kind: "googlePhone"; phone: string; next: string }
+  /**
+   * Google on the api (ESP-09): the ID token, in this variable only (never storage, URL or log).
+   * `linkRequired`: a known e-mail, the code was sent by SMS to the phone of its account.
+   * Otherwise a new person: `phone` is typed on W22, then verified (purpose googlePhone).
+   */
+  | {
+      kind: "googleToken";
+      credential: string;
+      linkRequired: boolean;
+      phone?: string;
+      /** The phone proof was refused (spent or expired): W22 says so and asks again. */
+      proofInvalid?: boolean;
+      next: string;
+    };
 
 let current: AuthFlow | null = null;
 
@@ -33,4 +47,12 @@ export function currentFlow(): AuthFlow | null {
 
 export function endFlow(): void {
   current = null;
+}
+
+/** Changes the Google step in progress (the phone typed, a refused proof). A no-op for any other step. */
+export function patchGoogleFlow(patch: {
+  phone?: string | undefined;
+  proofInvalid?: boolean;
+}): void {
+  if (current?.kind === "googleToken") current = { ...current, ...patch };
 }
