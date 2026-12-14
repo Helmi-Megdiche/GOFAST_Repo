@@ -147,7 +147,7 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
   it("the customer reads the public message only; the agent reads both", async () => {
     const app = open(db.url("fastgo_app"));
     const me = merchant(ids.userA, ids.companyA);
-    // GH-24 B1 (0021): the app login writes neither table any more (the client goes through core.create_claim, the staff side through
+    // GH-24 B1 (0031): the app login writes neither table any more (the client goes through core.create_claim, the staff side through
     // its own definers with #44), so the superuser writes the two rows here; this test is about who READS them.
     const ticket = (
       await db.superClient.query(

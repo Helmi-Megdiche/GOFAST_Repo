@@ -1,6 +1,8 @@
 -- GH-24 (ESP-06, R801-R804): the client's claims. Decisions: plan 7589071720, supervisor's review 7589640587, revised plan 7592532533.
--- Numbered 0021 (0017 26a, 0018 26b, 0019 #181, 0020 #182); renumbered at the merge if needed. Built on #182: close_account below is
--- 0020's version line for line plus the open-claim check, so this migration must run after 0020.
+-- Numbered 0021 at first, renumbered 0031 when the PR opened (rule of 14 Dec: above the highest on main; #182 is 0029, #212 0030).
+-- Built on #182: close_account below is 0029's version line for line plus the open-claim check, so this migration must run after 0029.
+-- Close audit (supervisor, #24 round 2): the staff close definer of #44 writes the previous `closed_at` in the close audit's details
+-- (`{"previous_closed_at": ...}`), as reopen_claim does here; no claim close exists in this migration.
 --
 -- B1 (RV-21): the app login writes NEITHER table any more. Create, reply and reopen are three SECURITY DEFINER functions owned by the new
 --   NOLOGIN role fastgo_claim_writer (pinned search_path, EXECUTE revoked from PUBLIC, granted to the app only). Each reads the stored
@@ -281,7 +283,7 @@ revoke create on schema core from fastgo_claim_writer;
 grant select (opened_by, status) on core.tickets to fastgo_account_eraser;
 create policy eraser_select on core.tickets for select to fastgo_account_eraser using (opened_by = core.app_user_id());
 
--- 0020, line for line, with the open-claim check after the amount due. Owned by fastgo_account_eraser: drop and create, rights given back.
+-- 0029, line for line, with the open-claim check after the amount due. Owned by fastgo_account_eraser: drop and create, rights given back.
 drop function core.close_account();
 create function core.close_account() returns text
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$

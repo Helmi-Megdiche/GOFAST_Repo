@@ -7,7 +7,7 @@ import { ClaimsRepo } from "../claims/claims.repo.ts";
 import { Db } from "../db/index.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// GH-24 (0021): the claims in the database. B1 (RV-21): the app writes neither table, the three definers do. B2 (RV-20): each reads the
+// GH-24 (0031): the claims in the database. B1 (RV-21): the app writes neither table, the three definers do. B2 (RV-20): each reads the
 // account FOR SHARE first. B3: an unresolved claim blocks the close. B4 / RV-23: the CHECKs as the last line. S4: who reads what. R804: the
 // window, compared with packages/domain. The HTTP side is in claims.int.test.ts.
 

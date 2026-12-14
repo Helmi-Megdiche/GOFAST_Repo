@@ -36,7 +36,7 @@ export type ClaimMessageRow = {
 };
 
 /**
- * What the service asks of the database. Every call runs under the actor. The writes are the definers of 0021 (create_claim, reply_claim,
+ * What the service asks of the database. Every call runs under the actor. The writes are the definers of 0031 (create_claim, reply_claim,
  * reopen_claim), which read the stored account FOR SHARE first (B2) and decide the state under the ticket lock; the service's own checks are
  * the early answer (RV-22).
  */

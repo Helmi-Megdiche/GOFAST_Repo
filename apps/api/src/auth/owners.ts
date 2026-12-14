@@ -37,7 +37,7 @@ const ADDRESS_BOOK = new Set([
 
 /**
  * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
- * or company), and create, reply and reopen ask the definers of 0021, which read the stored account and answer "not found" for any other.
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
  */
 const CLAIMS = new Set([
   "createTicket",

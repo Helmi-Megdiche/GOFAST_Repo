@@ -193,7 +193,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_codes": { app: ["INSERT"], ro: "none", rls: true },
   "core.recipient_links": { app: ["INSERT"], ro: "none", rls: true },
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
-  // GH-24 B1 (RV-21, 0021): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
+  // GH-24 B1 (RV-21, 0031): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
   // fastgo_claim_writer.
   "core.tickets": { app: ["SELECT"], ro: "none", rls: true },
   "core.ticket_messages": { app: ["SELECT"], ro: "none", rls: true },
