@@ -1036,6 +1036,23 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(String(op.description), reason).toContain(reason);
   });
 
+  it("GH-212 R103: createGoogleSession lists the reasons it can answer", () => {
+    const op = operations.find((o) => o.id === "createGoogleSession")?.op as Json;
+    for (const reason of [
+      "phoneRequired",
+      "invalid",
+      "termsRequired",
+      "phoneTaken",
+      "linkCodeRequired",
+      "wrong",
+      "expired",
+      "noCode",
+      "otherGoogleAccount",
+      "invalidCredentials",
+    ])
+      expect(String(op.description), reason).toContain(reason);
+  });
+
   it("GH-22 R209 R212: confirmOrder names its 409 reason, and CancelRequest says what accepted_fee means for staff", () => {
     const confirm = operations.find((o) => o.id === "confirmOrder")?.op as Json;
     expect(String(confirm.description)).toContain("notWaitingForConfirmation");

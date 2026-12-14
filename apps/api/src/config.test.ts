@@ -109,6 +109,25 @@ describe("loadConfig", () => {
       ),
     ).toBe(true);
   });
+  it("GH-212 M2: production refuses a GOOGLE_CLIENT_ID that starts with fake-, in any entry of the list; development accepts it", () => {
+    const prod = {
+      NODE_ENV: "production",
+      SMS_PROVIDER: "fake",
+      PUBLIC_WEB_URL: "https://gofast.example",
+      TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+    } as const;
+    const fake = "fake-client-id.apps.googleusercontent.com";
+    expect(() => loadConfig({ ...prod, GOOGLE_CLIENT_ID: fake })).toThrow(/GOOGLE_CLIENT_ID/);
+    expect(() =>
+      loadConfig({ ...prod, GOOGLE_CLIENT_ID: `real.apps.googleusercontent.com, ${fake}` }),
+    ).toThrow(/GOOGLE_CLIENT_ID/);
+    // CONTROL: a real id passes that check (the next refusal is the fake SMS sender); unset passes too (503 at sign-in, optional setting)
+    expect(() =>
+      loadConfig({ ...prod, GOOGLE_CLIENT_ID: "real.apps.googleusercontent.com" }),
+    ).toThrow(/SMS_PROVIDER/);
+    expect(() => loadConfig({ ...prod })).toThrow(/SMS_PROVIDER/);
+    expect(loadConfig({ GOOGLE_CLIENT_ID: fake }).googleClientIds).toEqual([fake]);
+  });
   it("GH-25: the api cannot start without TOTP_KEY", () => {
     const base = loadConfig({
       DATABASE_URL: "postgres://x",

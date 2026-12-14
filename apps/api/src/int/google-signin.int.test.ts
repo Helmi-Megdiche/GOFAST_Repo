@@ -291,7 +291,7 @@ describe("GH-212 T07 R103: a new person", () => {
     });
     expect(purpose.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
     const taken = await phoneAccount(`taken-${sub}@example.tn`);
-    // review S4: a taken phone is refused before the phone check is looked at (even a check id that does not exist)
+    // review B1: no phone lookup for a caller without a proof of that phone: a random check id gives `invalid`, taken phone or not
     const first = await google({
       credential,
       phone: taken.phone,
@@ -300,19 +300,29 @@ describe("GH-212 T07 R103: a new person", () => {
     });
     expect([first.statusCode, first.json().error.fields]).toEqual([
       422,
-      [{ name: "phone", reason: "phoneTaken" }],
+      [{ name: "phone_check_id", reason: "invalid" }],
     ]);
-    const check = await verifiedCheck(taken.phone, "googlePhone");
-    const dup = await google({
+    const free = await google({
       credential,
-      phone: taken.phone,
-      phone_check_id: check,
+      phone: nextPhone(),
+      phone_check_id: crypto.randomUUID(),
       terms_accepted: true,
     });
-    expect([dup.statusCode, dup.json().error.fields]).toEqual([
-      422,
-      [{ name: "phone", reason: "phoneTaken" }],
-    ]);
+    expect(free.json().error.fields).toEqual(first.json().error.fields);
+    // a valid proof of the taken phone: `phoneTaken`, and the proof is not spent (the second identical call says the same)
+    const check = await verifiedCheck(taken.phone, "googlePhone");
+    for (let i = 0; i < 2; i++) {
+      const dup = await google({
+        credential,
+        phone: taken.phone,
+        phone_check_id: check,
+        terms_accepted: true,
+      });
+      expect([dup.statusCode, dup.json().error.fields]).toEqual([
+        422,
+        [{ name: "phone", reason: "phoneTaken" }],
+      ]);
+    }
     expect(await accounts(email)).toEqual([]);
   });
 });

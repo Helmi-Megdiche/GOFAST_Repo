@@ -112,6 +112,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: TOTP_KEY is the example key of .env.example: set a real one (T60)",
     );
   }
+  // GH-212 M2: the example client id ("fake-...") of the env examples would answer 401 to every Google sign-in, which reads as a user
+  // error. Production refuses it, as it refuses the example TOTP_KEY.
+  const googleClientIds = (e.GOOGLE_CLIENT_ID ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (e.NODE_ENV === "production" && googleClientIds.some((id) => id.startsWith("fake-"))) {
+    throw new Error(
+      "Invalid environment: GOOGLE_CLIENT_ID is the example value of the env files: set the real client id (R103)",
+    );
+  }
   if (e.PUBLIC_WEB_URL !== undefined) {
     let url: URL | undefined;
     try {
@@ -148,10 +159,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedOrigins,
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
-    googleClientIds: (e.GOOGLE_CLIENT_ID ?? "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean),
+    googleClientIds,
     smsProvider: e.SMS_PROVIDER,
     dbTimeouts: {
       lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,

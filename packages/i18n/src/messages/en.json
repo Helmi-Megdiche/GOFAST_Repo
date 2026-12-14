@@ -1811,7 +1811,10 @@
     "claimOnly": "The parcel has already been picked up: open a claim.",
     "notCancellable": "This order can no longer be canceled.",
     "notWaitingForConfirmation": "This order is not waiting for confirmation.",
-    "activeOrder": "An order is still in progress. You can close your account once it is over."
+    "activeOrder": "An order is still in progress. You can close your account once it is over.",
+    "termsRequired": "Accept the terms and conditions to create your account.",
+    "otherGoogleAccount": "This GOFAST account is already linked to another Google account.",
+    "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account."
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",

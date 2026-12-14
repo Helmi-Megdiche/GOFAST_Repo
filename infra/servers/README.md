@@ -116,6 +116,10 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 - When `TOTP_KEY` changes, the stored secrets cannot be decrypted. Every enrolled account must be reset (`reset`) and enrolled again (`enrol`) with the new key. Plan this before rotating the key.
 - The migrator login can `SET ROLE fastgo_staff_auth`, so the "second admin" check on `reset` is a trace, not a control against the operator: whoever holds that login can reach the definers' data without a second person. Only the audit row and the access to the login protect it.
 
+## Google sign-in (GH-212)
+
+`GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.
+
 ## Secrets and backups on the host
 
 Checklist for each host. Open choices are marked `[À FIXER]`.

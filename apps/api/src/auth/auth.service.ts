@@ -200,7 +200,7 @@ export class AuthService {
    * The order of the plan (#212 v2): the per-IP limit, the token (401, or 503 when Google's keys cannot be read), then the account the
    * identity points to. A known `sub` signs in; a known e-mail joins after the SMS code to its phone; a new person needs the terms, a
    * phone check of `phone` (googlePhone) and a free phone. Staff and drivers are refused (403), a closed account is 401. Every refusal
-   * comes before any write, and the phone check is spent only after the terms are given.
+   * comes before any write; the phone check is looked at first (peek), then the taken phone, and spent only just before the create.
    */
   async googleSignIn(
     body: components["schemas"]["GoogleSignInRequest"],
@@ -264,13 +264,18 @@ export class AuthService {
     const phone = this.phoneOf(body.phone);
     if (body.terms_accepted !== true)
       throw new ApiError("RULE_REFUSED", [{ name: "terms_accepted", reason: "termsRequired" }]);
-    // RV-22 (review S4): a taken phone is refused before the phone check is spent, not by the unique index after it.
+    // Peek, then refuse, then spend (RV-22 and review B1). The proof is looked at first, without spending it, so the answer for a
+    // taken phone is never given to a caller who does not hold a proof of that phone (no phone lookup); the taken phone is refused
+    // while the proof is still unspent; the proof is spent just before the create.
+    if (!(await this.d.checks.peek(body.phone_check_id, phone, "googlePhone")))
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     const taken = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(sql`select 1 from core.login_account(${phone}, null)`),
       )
     ).rows.length;
     if (taken > 0) throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    // A lost race on the proof (two calls with the same id) is still `invalid` for the one that loses.
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "googlePhone")))
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     const locale = body.locale ?? ctx.locale ?? "fr";

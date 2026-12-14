@@ -1811,7 +1811,10 @@
     "claimOnly": "Le colis est déjà pris en charge : faites une réclamation.",
     "notCancellable": "Cette commande ne peut plus être annulée.",
     "notWaitingForConfirmation": "Cette commande n'attend pas de confirmation.",
-    "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée."
+    "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée.",
+    "termsRequired": "Acceptez les conditions générales pour créer votre compte.",
+    "otherGoogleAccount": "Ce compte GOFAST est déjà lié à un autre compte Google.",
+    "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",

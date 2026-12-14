@@ -151,6 +151,15 @@ export class PhoneChecks {
   }
 
   /**
+   * Looks at a verified check without using it: true when it is still valid for this phone and purpose (same binding as
+   * `consume`). Nothing is deleted, so a later refusal does not cost the person a new SMS code (RV-22, GH-212 B1).
+   */
+  async peek(checkId: string, phone: string, purpose: Purpose, scope = ""): Promise<boolean> {
+    const stored = await this.redis.get(verifiedKey(checkId));
+    return stored !== null && stored === this.slot(phone, purpose, scope).binding;
+  }
+
+  /**
    * Uses a verified check, once. It is burnt even when it does not match this phone and purpose
    * (a `signUp` check cannot reset a password, and cannot be tried again for something else).
    */
