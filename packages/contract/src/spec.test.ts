@@ -51,6 +51,10 @@ const cahierErrors = new Set(
   [...technique.matchAll(/^\| (\d{3}) \| ([A-Z_]+) \|/gm)].map((m) => `${m[1]} ${m[2]}`),
 );
 const refName = (ref: string) => ref.split("/").pop() as string;
+/** The only responses with two error bodies for one status, by name, with the codes they pin in order (supervisor, 26a round 1). */
+const TWO_BODY_403: Record<string, string[]> = {
+  AccessDeniedOrSameActor: ["ACCESS_DENIED", "SAME_ACTOR"],
+};
 const parametersOf = (op: Json): Json[] =>
   ((op.parameters as Json[] | undefined) ?? []).map((p) =>
     p.$ref
@@ -165,6 +169,17 @@ describe("operations", () => {
     },
   );
 
+  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss only", () => {
+    const users = operations
+      .filter(({ op }) =>
+        Object.values(op.responses as Record<string, Json>).some(
+          (r) => typeof r.$ref === "string" && refName(r.$ref) in TWO_BODY_403,
+        ),
+      )
+      .map(({ op }) => op.operationId);
+    expect(users).toEqual(["validateLoss"]);
+  });
+
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
     "%s lists its errors with the shared body",
     (_name, { op }) => {
@@ -180,6 +195,26 @@ describe("operations", () => {
           ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
           : raw;
         const content = (response.content as Json)["application/json"] as Json;
+        // The one listed exception to "one body per status" (supervisor, round 1 of 26a): a 403 with two bodies of the
+        // cahier's table, each pinning its own code. The test below keeps it on validateLoss only.
+        const exception = raw.$ref ? TWO_BODY_403[refName(raw.$ref as string)] : undefined;
+        if (exception) {
+          expect(status).toBe("403");
+          expect(String(response.description)).toMatch(
+            new RegExp(`^403 ${exception.join(" or ")}\\.`),
+          );
+          const bodies = ((content.schema as Json).oneOf as Json[]).map(
+            (b) => schemas[refName(b.$ref as string)] ?? {},
+          );
+          const codes = bodies.map((body) => {
+            const error = (body.properties as Json).error as Json;
+            expect(error.unevaluatedProperties).toBe(false);
+            return (((error.allOf as Json[])[1]?.properties as Json).code as Json).const;
+          });
+          expect(codes).toEqual(exception);
+          for (const code of codes) expect(cahierErrors.has(`403 ${code}`)).toBe(true);
+          continue;
+        }
         // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for. A route that can answer two codes under
         // one status (a keyed route that also refuses a state) says "409 STATE_CONFLICT or KEY_REUSED." and lists one pinned body each.
         const [, list] =
@@ -214,7 +249,9 @@ describe("operations", () => {
     for (const { method, path, op } of operations) {
       const names = parametersOf(op).map((p) => p.name);
       if (op["x-replay"] === "key") {
-        expect(method, path).toBe("POST");
+        // POST, or the DELETE of the cahier row `/v1/dispatch/assignments | POST, DELETE | Key` (technique-api.md:33).
+        expect(["POST", "DELETE"], `${method} ${path}`).toContain(method);
+        if (method === "DELETE") expect(path).toBe("/v1/dispatch/assignments");
         expect(names, path).toContain("Idempotency-Key");
         expect(Object.keys(op.responses as Json), path).toContain("409");
       } else {
@@ -341,11 +378,17 @@ describe("GH-49 driver routes", () => {
     expect(positions?.[1].roles).toEqual(["driver"]);
   });
 
-  it("the public routes are limited by attempts (429 with Retry-After) and never answer 403", () => {
+  it("the public routes are limited by attempts (429 with Retry-After); 403 only for the cookie sign-in's Origin rule", () => {
     for (const id of ["getDriverDevice", "createDriverSession"]) {
       const responses = op(id)?.op.responses as Record<string, Json>;
       expect(Object.keys(responses), id).toEqual(expect.arrayContaining(["404", "429"]));
-      expect(Object.keys(responses), id).not.toContain("403");
+      // GH-205 (supervisor, 13 Dec): the cookie sign-in is a session opener, so a missing or foreign Origin is 403 (login CSRF,
+      // #192). The device hint stays without 403.
+      if (id === "getDriverDevice") expect(Object.keys(responses), id).not.toContain("403");
+      else
+        expect(String((op(id)?.op as Json).description), id).toMatch(
+          /allowed `Origin`.*403 ACCESS_DENIED/s,
+        );
       const raw = responses["429"] as Json;
       const full = raw.$ref
         ? ((components.responses as Record<string, Json>)[refName(raw.$ref as string)] as Json)
@@ -872,6 +915,8 @@ describe("conventions", () => {
     const ref = (name: string) => `#/components/schemas/${name}`;
     const isMoney = (schema: Json): boolean =>
       schema.$ref === ref("Money") ||
+      // GH-187: one amount per item (`parcel.cod_millimes`), each one Money
+      (schema.type === "array" && isMoney(schema.items as Json)) ||
       (Array.isArray(schema.oneOf) &&
         (schema.oneOf as Json[]).some((s) => s.$ref === ref("Money")));
     const bad: string[] = [];
@@ -1283,5 +1328,89 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     expect(props("ContactRequestCreated").reference).toMatchObject({
       $ref: "#/components/schemas/TicketRef",
     });
+  });
+});
+
+describe("R4: unassign is on the cahier path (technique-api.md:33)", () => {
+  it("the route is /v1/dispatch/assignments with POST and DELETE, the mission in the query, and no route has {missionId} or an extra assignment path", () => {
+    const paths = operations.map((o) => `${o.method} ${o.path}`);
+    expect(paths).toContain("POST /v1/dispatch/assignments");
+    expect(paths).toContain("DELETE /v1/dispatch/assignments");
+    expect(paths.filter((p) => /assignment/i.test(p)).sort()).toEqual([
+      "DELETE /v1/dispatch/assignments",
+      "POST /v1/dispatch/assignments",
+    ]);
+    expect(paths.filter((p) => /\{(mission|missionId|mission_id)\}/.test(p))).toEqual([]);
+    const del = operations.find((o) => o.id === "unassignMission")?.op as Json;
+    const names = parametersOf(del).map((p) => `${String(p.in)}:${String(p.name)}`);
+    expect(names).toEqual(
+      expect.arrayContaining(["query:mission_id", "query:from", "header:Idempotency-Key"]),
+    );
+    expect(del["x-cahier"]).toBe("cahier");
+  });
+});
+
+describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
+  // Order and OrderDetail are `allOf` of OrderFields (120b), so the helpers read a schema through its parts.
+  const parts = (name: string): Json[] => {
+    const s = schemas[name] as Json | undefined;
+    if (!s) return [];
+    const all = (s.allOf ?? []) as Json[];
+    return [
+      s,
+      ...all.flatMap((x) => (typeof x.$ref === "string" ? parts(x.$ref.split("/").pop()!) : [x])),
+    ];
+  };
+  const props = (name: string) =>
+    Object.assign({}, ...parts(name).map((s) => s.properties ?? {})) as Record<string, Json>;
+  const required = (name: string) => parts(name).flatMap((s) => (s.required ?? []) as string[]);
+  const money = "#/components/schemas/Money";
+  const createOp = () => operations.find((o) => o.id === "createOrder")?.op as Json;
+
+  it("OrderCreate.parcel.cod_millimes is an optional array of Money, one per parcel, at most as many as the parcels", () => {
+    const parcel = props("OrderCreate").parcel as Json;
+    const cod = (parcel.properties as Record<string, Json>).cod_millimes as Json;
+    expect(cod).toMatchObject({ type: "array", items: { $ref: money }, maxItems: 10 });
+    expect(parcel.required as string[]).not.toContain("cod_millimes");
+    expect(String(cod.description)).toMatch(/one per parcel/i);
+    expect(String(cod.description)).toMatch(/0 = no COD/);
+  });
+
+  it("OrderParcel.cod_millimes is Money (0 when none) and the Order answers its cod_total_millimes", () => {
+    expect(required("OrderParcel")).toContain("cod_millimes");
+    expect(props("OrderParcel").cod_millimes).toMatchObject({ $ref: money });
+    expect(required("Order")).toContain("cod_total_millimes");
+    expect(props("Order").cod_total_millimes).toMatchObject({ $ref: money });
+    // create and list answer Order, the read answers OrderDetail; both are built on OrderFields, so all three carry the total
+    expect(required("OrderDetail")).toContain("cod_total_millimes");
+    for (const [id, code, schema] of [
+      ["createOrder", "201", "Order"],
+      ["getOrder", "200", "OrderDetail"],
+    ] as const) {
+      const op = operations.find((o) => o.id === id)?.op as Json;
+      const ok = (op.responses as Json)[code] as Json;
+      expect(JSON.stringify(ok), id).toContain(`#/components/schemas/${schema}"`);
+    }
+    expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
+    // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
+  });
+
+  it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
+    const text = String(createOp().description);
+    expect(text).toContain("parcel.cod_millimes");
+    expect(text).toMatch(/400[^.]*`length`/);
+    expect(text).toContain("codMerchantOnly");
+    expect(text).toContain("codAboveCeiling");
+    expect(text).toMatch(/codAboveCeiling[^.]*#189/);
+    expect(text).toContain("cash_ceiling_b2b_millimes");
+    expect(text).not.toMatch(/settable/);
+    expect(text).toMatch(/cashDelivery[^.]*cashPickup|cashPickup[^.]*cashDelivery/);
+  });
+
+  it("Mission.cash_to_collect_millimes: the delivery leg collects the COD of its parcels", () => {
+    const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
+    expect(text).not.toContain("not added yet");
+    expect(text).toMatch(/delivery leg[^"]*COD/);
   });
 });

@@ -31,7 +31,12 @@ class QuoteStub {
   }
 }
 class OneSession extends SessionResolver {
-  override async resolve(c: Record<string, string | undefined>): Promise<Actor | null> {
+  // GH-205 DA1: the resolver takes the cookies and an optional bearer.
+  override async resolve({
+    cookies: c,
+  }: {
+    cookies: Record<string, string | undefined>;
+  }): Promise<Actor | null> {
     return c.session ? { accountId: "a", userId: "a", role: "individual" } : null;
   }
 }

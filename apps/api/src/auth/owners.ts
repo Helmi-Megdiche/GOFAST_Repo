@@ -37,7 +37,7 @@ const ADDRESS_BOOK = new Set([
 
 /**
  * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
- * or company), and create, reply and reopen ask the definers of 0021, which read the stored account and answer "not found" for any other.
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
  */
 const CLAIMS = new Set([
   "createTicket",
@@ -53,6 +53,34 @@ const CLAIMS = new Set([
  */
 const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
 
+/**
+ * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
+ * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
+ */
+const DISPATCH = new Set([
+  "declareLoss",
+  "validateLoss",
+  "retryParcel",
+  "foundParcel",
+  "returnParcel",
+  "assignMission",
+  "unassignMission",
+  "rescheduleOrder",
+]);
+
+/**
+ * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
+ * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
+ * role and the owner itself and answers "not found" for another driver's phone.
+ */
+const DRIVER = new Set([
+  "getDriverSession",
+  "getDriverDevice",
+  "createDriverSession",
+  "listDevices",
+  "deleteDevice",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -63,7 +91,9 @@ export class AuthOwners extends OwnerCheck {
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
       CLAIMS.has(id) ||
-      CONTACT.has(id)
+      CONTACT.has(id) ||
+      DISPATCH.has(id) ||
+      DRIVER.has(id)
     );
   }
 }

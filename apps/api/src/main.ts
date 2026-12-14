@@ -6,6 +6,8 @@ import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
+import { dispatchOptions } from "./dispatch/wiring.ts";
+import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
@@ -42,7 +44,10 @@ await files
     ),
   );
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
-const merged = mergeOptions(auth, pricing, orders, me, claims, contact);
+const dispatch = dispatchOptions({ db });
+// GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
+const drivers = driverOptions({ db, redis, authSecret });
+const merged = mergeOptions(auth, pricing, orders, me, claims, dispatch, drivers, contact);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, {

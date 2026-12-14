@@ -72,10 +72,15 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_account_eraser to fastgo_migrator with inherit false, set true",
   );
-  // Migration 0021 (GH-24) hands the claim definers (create, reply, reopen) to this role; the same lines are in infra/servers/db-setup.sql.
+  // Migration 0031 (GH-24) hands the claim definers (create, reply, reopen) to this role; the same lines are in infra/servers/db-setup.sql.
   await superClient.query("create role fastgo_claim_writer nologin");
   await superClient.query(
     "grant fastgo_claim_writer to fastgo_migrator with inherit false, set true",
+  );
+  // Migration 0022 (GH-205 DA1) hands the driver definers (remove, touch, enrol) to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_driver_writer nologin");
+  await superClient.query(
+    "grant fastgo_driver_writer to fastgo_migrator with inherit false, set true",
   );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
@@ -252,4 +257,23 @@ export async function startS3(): Promise<{
       await container.stop();
     },
   };
+}
+
+/**
+ * GH-205: turn on the staging-only switch of the driver enrolment definers (`fastgo.staging_enrol`, a database setting set by hand on
+ * staging) for a test database. `on = false` takes it away again.
+ */
+export async function stagingEnrol(
+  superClient: { query(text: string): Promise<unknown> },
+  on = true,
+): Promise<void> {
+  const r = (await superClient.query("select current_database() as d")) as {
+    rows: { d: string }[];
+  };
+  const name = r.rows[0]!.d.replace(/"/g, '""');
+  await superClient.query(
+    on
+      ? `alter database "${name}" set fastgo.staging_enrol = on`
+      : `alter database "${name}" reset fastgo.staging_enrol`,
+  );
 }

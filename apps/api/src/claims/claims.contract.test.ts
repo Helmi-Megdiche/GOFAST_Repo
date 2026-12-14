@@ -5,7 +5,7 @@ import { parse } from "yaml";
 import { bundledSpecPath, loadOperations } from "../http/spec.ts";
 
 // GH-24: packages/contract does not depend on packages/domain, so the two values the contract repeats are compared here (one rule, S1).
-// The database CHECK (0021, 2 000) is compared in claims-db.int.test.ts.
+// The database CHECK (0031, 2 000) is compared in claims-db.int.test.ts.
 describe("GH-24: the contract repeats the domain's cap and categories", () => {
   const ops = loadOperations();
 

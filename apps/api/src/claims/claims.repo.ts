@@ -54,7 +54,7 @@ const listClaimsQuery = (actor: Actor) =>
       where t.category <> 'contact' and ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
 
 /**
- * GH-24: reads under the actor (RLS), writes through the definers of 0021 only (the app login has no INSERT or UPDATE on either table,
+ * GH-24: reads under the actor (RLS), writes through the definers of 0031 only (the app login has no INSERT or UPDATE on either table,
  * B1). The time of every write is the API clock (`p_at`, RV-08).
  */
 export class ClaimsRepo implements ClaimsPort {

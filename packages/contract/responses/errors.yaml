@@ -14,6 +14,17 @@ AccessDenied:
   content:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/AccessDeniedBody" }
+AccessDeniedOrSameActor:
+  description: >-
+    403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates
+    their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's
+    error table; used by `validateLoss` only (the contract test lists this exception).
+  content:
+    application/json:
+      schema:
+        oneOf:
+          - $ref: "../schemas/error.yaml#/AccessDeniedBody"
+          - $ref: "../schemas/error.yaml#/SameActorBody"
 NotFound:
   description: 404 NOT_FOUND. The resource is missing or belongs to someone else (regles.md:153).
   content:
