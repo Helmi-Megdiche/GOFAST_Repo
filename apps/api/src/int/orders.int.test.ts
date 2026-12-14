@@ -594,14 +594,18 @@ describe("RV-21: protected columns", () => {
     await q(
       `insert into core.orders (id, tracking_number, owner_company_id, service, payment_mode, freight_payer,
                                 total_millimes, pickup_address_id, recipient_id, status)
-       values ($1, $2, $3, 'standard', 'cashPickup', 'sender', 48500, $4, $5, $6)`,
-      [order, tracking, company, address, recipient, status],
+       values ($1, $2, $3, 'standard', 'cashPickup', 'sender', 48500, $4, $5, 'received')`,
+      [order, tracking, company, address, recipient],
     );
+    // GH-187 (0023): a COD parcel is inserted while its order is `received` (S2) and has the strongest proof level (S3), as
+    // createOrder writes it; the order moves to the asked status after.
     await q(
       `insert into core.parcels (id, order_id, size, weight_declared_g, cod_millimes, declared_value_millimes, proof_level)
-       values ($1, $2, 'small', 800, 20000, 30000, 'codeOrPhotoWithPosition')`,
+       values ($1, $2, 'small', 800, 20000, 30000, 'codeOrAgentPhoneWithSignatureAndPhoto')`,
       [parcel, order],
     );
+    if (status !== "received")
+      await q("update core.orders set status = $2 where id = $1", [order, status]);
     return { order, parcel, tracking };
   };
   const orderRow = async (id: string) =>
@@ -837,7 +841,7 @@ describe("RV-21: protected columns", () => {
       ["weight_declared_g", "1", true],
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
-      ["cod_millimes", "1", true],
+      ["cod_millimes", "1", false], // GH-187 (0023): frozen at order time, no UPDATE grant
       ["proof_level", "'codeOrPhotoWithPosition'", true],
       ["attempts", "1", true],
       ["updated_at", "now() + interval '1 day'", false],
@@ -912,12 +916,16 @@ describe("RV-21: protected columns", () => {
     it("staff cannot change the money of a parcel once the order is confirmed, and a parcel never changes order", async () => {
       const { order, parcel } = await fresh("confirmed");
       const before = await parcelRow(parcel);
-      for (const set of ["cod_millimes = 5", "declared_value_millimes = 5"]) {
+      // GH-187 (0023): the COD has no UPDATE grant any more, whatever the state; the declared value is frozen by parcels_freeze.
+      for (const [set, refusal] of [
+        ["cod_millimes = 5", /permission denied/],
+        ["declared_value_millimes = 5", /frozen/],
+      ] as const) {
         await expectDbError(
           app().withActor(staff("agent"), (tx) =>
             tx.execute(sql.raw(`update core.parcels set ${set} where id = '${parcel}'`)),
           ),
-          /frozen/,
+          refusal,
         );
       }
       const other = await fresh("received");
@@ -925,12 +933,20 @@ describe("RV-21: protected columns", () => {
         q("update core.parcels set order_id = $1 where id = $2", [other.order, parcel]),
       ).rejects.toThrow(/stays on its order/);
       expect(await parcelRow(parcel)).toEqual(before);
-      // CONTROL: before confirmation the same change is allowed.
+      // CONTROL: before confirmation the declared value may change; the COD may not (GH-187: set at order time only).
       const open1 = await fresh("received");
       const ok = await app().withActor(staff("agent"), (tx) =>
-        tx.execute(sql`update core.parcels set cod_millimes = 5 where id = ${open1.parcel}`),
+        tx.execute(
+          sql`update core.parcels set declared_value_millimes = 5 where id = ${open1.parcel}`,
+        ),
       );
       expect(rowCount(ok)).toBe(1);
+      await expectDbError(
+        app().withActor(staff("agent"), (tx) =>
+          tx.execute(sql`update core.parcels set cod_millimes = 5 where id = ${open1.parcel}`),
+        ),
+        /permission denied/,
+      );
       expect(order).toBeTruthy();
     });
   });

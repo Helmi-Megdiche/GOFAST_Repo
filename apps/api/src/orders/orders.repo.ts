@@ -127,12 +127,13 @@ export class OrdersRepo implements OrdersPort {
   async readAccount(actor: Actor): Promise<AccountRow | null> {
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
-        sql`select status, phone_e164, phone_verified_at from core.accounts where id = ${actor.userId}::uuid`,
+        sql`select status, role, phone_e164, phone_verified_at from core.accounts where id = ${actor.userId}::uuid`,
       );
       const a = (r.rows as Raw[])[0];
       return a
         ? {
             status: a.status as string,
+            role: a.role as string,
             phone: (a.phone_e164 as string | null) ?? null,
             phoneVerified: a.phone_verified_at != null,
           }
@@ -211,10 +212,10 @@ export class OrdersRepo implements OrdersPort {
       );
       const values = body.parcel.parcels.map(
         (p, i) =>
-          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevel})`,
+          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
       );
       await tx.execute(
-        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level) values ${sql.join(values, sql`, `)}`,
+        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
       );
       await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
       if (plan.markPhoneVerified) {
@@ -344,7 +345,7 @@ export class OrdersRepo implements OrdersPort {
     );
     const parcels = (
       await tx.execute(
-        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts from core.parcels
+        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts, cod_millimes from core.parcels
              where order_id in (${ids}) order by order_id, position nulls last, created_at, id`,
       )
     ).rows as Raw[];
@@ -623,7 +624,14 @@ export function toOrder(
       proof_at: proofAt.get(p.id as string) ?? null,
       status: p.status as OrderOut["parcels"][number]["status"],
       attempts: int(p.attempts),
+      cod_millimes: int(p.cod_millimes),
     })),
+    // GH-187 (review S1): the cash still to collect, so a `canceled` parcel does not count (its own cod_millimes keeps the amount set
+    // at order time). A canceled order answers 0.
+    cod_total_millimes: parcels.reduce(
+      (sum, p) => (p.status === "canceled" ? sum : sum + int(p.cod_millimes)),
+      0,
+    ),
     loss_reported: parcels.some((p) => p.status === "lost"),
     cancel: r.canceled_at
       ? {

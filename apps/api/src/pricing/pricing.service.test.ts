@@ -43,6 +43,7 @@ const SETTINGS: Settings = {
   rainActive: false,
   rainSurchargeMillimes: null,
   rainCeilingMillimes: null,
+  cashCeilingB2bMillimes: 1_000_000,
 };
 const T0 = Date.parse("2026-11-20T10:00:00.000Z");
 const d = (s: string) => new Date(s);
