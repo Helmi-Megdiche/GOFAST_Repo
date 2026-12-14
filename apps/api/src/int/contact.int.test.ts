@@ -356,7 +356,9 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
     }
   });
 
-  it("review S2: the store started with no bucket after the api booted: the first upload makes it and still succeeds (201), the next one finds it", async () => {
+  // The retry itself is shown in src/files/file-store.test.ts (SeaweedFS makes a missing bucket on its own at the first PUT, so this
+  // route-level test cannot fail without the fix; it checks the whole route with a bucket nobody made).
+  it("review S2: the store started with no bucket after the api booted: the first upload still succeeds (201), the next one too", async () => {
     const late = new S3FileStore({
       ...(real as unknown as { config: ConstructorParameters<typeof S3FileStore>[0] }).config,
       bucket: `late-${ipSeq}`, // never made by ensureBucket: the boot-time call "failed"
