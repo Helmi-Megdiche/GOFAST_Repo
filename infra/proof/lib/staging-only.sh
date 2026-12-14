@@ -6,9 +6,11 @@
 #   STAGING_DOMAIN resolves (getent ahosts) to STAGING_HOST and to nothing else; the name does not end in .tn
 #   (the production domain is .tn, not known yet). There is no default target and no host name in the repo.
 # The reasons never print a host name or an address.
+# Second argument "local" (scripts that run ON the staging host: backup, restore test): STAGING_HOST must also be an
+# address of this machine (`ip -o addr`). Without it, a copy of restic.env on another machine would pass.
 
 staging_only_guard() {
-  local target="${1:-}" domain host addr n=0 why="" out
+  local target="${1:-}" mode="${2:-}" domain host addr n=0 why="" out here=0
   domain=$(printf '%s' "${STAGING_DOMAIN:-}" | tr '[:upper:]' '[:lower:]'); domain=${domain%.}
   target=$(printf '%s' "$target" | tr '[:upper:]' '[:lower:]'); target=${target%.}
   host="${STAGING_HOST:-}"
@@ -26,6 +28,12 @@ staging_only_guard() {
       [ "$addr" = "$host" ] || why="STAGING_DOMAIN resolves to an address that is not STAGING_HOST" # MUT-resolve
     done <<< "$out"
     [ "$n" -gt 0 ] || why="STAGING_DOMAIN does not resolve" # MUT-noresolve
+  fi
+  if [ -z "$why" ] && [ "$mode" = local ]; then # MUT-local
+    while read -r addr; do
+      [ "$addr" != "$host" ] || here=1
+    done < <(ip -o addr 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "inet" || $i == "inet6") { split($(i + 1), p, "/"); print p[1] }}')
+    [ "$here" = 1 ] || why="STAGING_HOST is not an address of this machine"
   fi
   if [ -n "$why" ]; then
     echo "staging-only: refused: $why" >&2

@@ -9,6 +9,9 @@ PROJECT="gofast" # the running staging project (name: in compose.yaml); the rest
 # Read restic.env as data (never sourced). Only these keys are taken. Refuses unless root-owned (the caller's uid) and mode 600.
 load_restic_env() {
   local f="$SEC/restic.env" line k v
+  # The environment of the caller (a shell, a unit, a CI job) never decides where this runs: the three guard values
+  # come from restic.env only.
+  unset GOFAST_ENV STAGING_HOST STAGING_DOMAIN # MUT-inherit
   [ -f "$f" ] || { echo "refused: $f is missing" >&2; return 1; }
   [ "$(stat -c '%a' "$f")" = 600 ] || { echo "refused: $f must be mode 600" >&2; return 1; } # MUT-mode
   [ "$(stat -c '%u' "$f")" = "$(id -u)" ] || { echo "refused: $f must belong to the user running this script (root)" >&2; return 1; }
@@ -25,8 +28,9 @@ load_restic_env() {
 }
 
 # docker compose against the running staging stack (same files and env file as deploy.sh). No host port is used.
+# -p is explicit: an exported COMPOSE_PROJECT_NAME must not aim these scripts at another project.
 gcompose() {
-  docker compose --project-directory "$REPO/infra/compose" \
+  docker compose -p "$PROJECT" --project-directory "$REPO/infra/compose" \
     -f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml" \
     --env-file "$SEC/staging.env" "$@"
 }

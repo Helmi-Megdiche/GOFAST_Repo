@@ -28,13 +28,21 @@ echo "getent $*" >> "$CALLS"
 [ -n "${FAKE_GETENT:-}" ] || exit 2
 for a in $FAKE_GETENT; do printf '%s STREAM %s\n%s DGRAM\n%s RAW\n' "$a" "$2" "$a" "$a"; done
 EOF2
-chmod +x "$TMP/bin/getent"
+# FAKE_IP: addresses of this machine for `ip -o addr` (loopback always there).
+cat > "$TMP/bin/ip" <<'EOF2'
+#!/usr/bin/env bash
+printf '1: lo    inet 127.0.0.1/8 scope host lo\n'
+for a in $FAKE_IP; do
+  case "$a" in *:*) printf '2: eth0    inet6 %s/64 scope global\n' "$a" ;; *) printf '2: eth0    inet %s/24 brd 192.0.2.255 scope global eth0\n' "$a" ;; esac
+done
+EOF2
+chmod +x "$TMP/bin/getent" "$TMP/bin/ip"
 
 # run_guard script target [VAR=value ...]: runs the guard in a fresh shell with a clean environment.
 run_guard() {
   local script="$1" target="$2"; shift 2
   CALLS="$TMP/calls"; : > "$CALLS"
-  OUT=$(env -i PATH="$TMP/bin:$PATH" CALLS="$CALLS" "$@" bash -c '. "$1"; staging_only_guard "$2"; echo PASSED' _ "$script" "$target" 2>&1); RC=$?
+  OUT=$(env -i PATH="$TMP/bin:$PATH" CALLS="$CALLS" "$@" bash -c '. "$1"; staging_only_guard "$2" "$3"; echo PASSED' _ "$script" "$target" "${MODE:-}" 2>&1); RC=$?
 }
 GOOD=(GOFAST_ENV=staging "STAGING_DOMAIN=$D" "STAGING_HOST=$H" "FAKE_GETENT=$H")
 without() { local v="$1" x; for x in "${GOOD[@]}"; do [ "${x%%=*}" = "$v" ] || printf '%s\n' "$x"; done; }
@@ -87,6 +95,21 @@ suite() { # guard script
     run_guard "$s" "$v" GOFAST_ENV=staging "STAGING_DOMAIN=$v" "STAGING_HOST=$H" "FAKE_GETENT=$H"
     check "refuse: odd name [$v]" refused
   done
+  # Host-run mode ("local"): STAGING_HOST must also be an address of this machine.
+  MODE=local run_guard "$s" "$D" "${GOOD[@]}" "FAKE_IP=$H"
+  check "local: pass when STAGING_HOST is on this machine" bash -c '[ "$1" = 0 ] && [ "$2" = PASSED ]' _ "$RC" "$OUT"
+  MODE=local run_guard "$s" "$D" "${GOOD[@]}" "FAKE_IP=$OTHER"
+  check "local: refuse when STAGING_HOST is not on this machine" refused
+  MODE=local run_guard "$s" "$D" "${GOOD[@]}" "FAKE_IP="
+  check "local: refuse when the machine has only loopback" refused
+  MODE=local run_guard "$s" "$D" "${GOOD[@]}"
+  check "local: refuse when ip gives nothing for the address (FAKE_IP unset)" refused
+  MODE=local run_guard "$s" "$D" "${GOOD[@]}" "FAKE_IP=$OTHER"
+  check "local: no host name or address in the reason" no_leak
+  MODE=local run_guard "$s" "$D" "${GOOD[@]/FAKE_GETENT=*/FAKE_GETENT=$OTHER}" "FAKE_IP=$H"
+  check "local: a bad resolution is still refused" refused
+  run_guard "$s" "$D" "${GOOD[@]}" "FAKE_IP=$OTHER"
+  check "not local mode: the machine addresses are not looked at" bash -c '[ "$1" = 0 ]' _ "$RC"
   run_guard "$s" "$D" "${GOOD[@]/FAKE_GETENT=*/FAKE_GETENT=$OTHER}"
   check "no host name or address in any reason" no_leak
 }
@@ -122,6 +145,7 @@ declare -a TWINS=(
   'tn|  elif false; then why=x'
   'resolve|      :'
   'noresolve|    :'
+  'local|  if false; then'
 )
 for t in "${TWINS[@]}"; do
   name=${t%%|*}; repl=${t#*|}
