@@ -27,6 +27,10 @@ export class FileStoreUnavailable extends Error {
   }
 }
 
+const isNoSuchBucket = (error: unknown): boolean =>
+  (error as { name?: string; Code?: string }).name === "NoSuchBucket" ||
+  (error as { Code?: string }).Code === "NoSuchBucket";
+
 export const newFileKey = (prefix: string): string => `${prefix}/${randomUUID()}`;
 
 export type S3Config = {
@@ -62,8 +66,8 @@ export class S3FileStore implements FileStore {
   }
 
   async put(key: string, bytes: Buffer, contentType: string): Promise<void> {
-    try {
-      await this.client.send(
+    const send = () =>
+      this.client.send(
         new PutObjectCommand({
           Bucket: this.config.bucket,
           Key: key,
@@ -72,8 +76,18 @@ export class S3FileStore implements FileStore {
           ContentLength: bytes.length,
         }),
       );
+    try {
+      await send();
     } catch (error) {
-      throw new FileStoreUnavailable(error);
+      // Review S2: the bucket may be missing (the store was not ready at boot, or its volume was made again while the api ran):
+      // make it once and send the object once more. Any other failure, and a second failure, is the store being unavailable.
+      if (!isNoSuchBucket(error)) throw new FileStoreUnavailable(error);
+      try {
+        await this.ensureBucket();
+        await send();
+      } catch (retry) {
+        throw new FileStoreUnavailable(retry);
+      }
     }
   }
 
@@ -86,8 +100,9 @@ export class S3FileStore implements FileStore {
   }
 
   /**
-   * Review B1: the bucket exists before the first upload. Called once at boot: a missing bucket is created (idempotent; staging and
-   * the laptop start with none); a store that cannot be reached is logged by the caller, and uploads answer 503 until it is back.
+   * Review B1: the bucket exists before the first upload. Called at boot and again by `put` when the store answers NoSuchBucket: a missing bucket is
+   * created (idempotent; staging and the laptop start with none); a store that cannot be reached is logged by the caller, and uploads
+   * answer 503 until it is back.
    */
   async ensureBucket(): Promise<"exists" | "created"> {
     try {

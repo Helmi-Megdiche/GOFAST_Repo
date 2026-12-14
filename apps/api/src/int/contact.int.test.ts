@@ -356,6 +356,27 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
     }
   });
 
+  it("review S2: the store started with no bucket after the api booted: the first upload makes it and still succeeds (201), the next one finds it", async () => {
+    const late = new S3FileStore({
+      ...(real as unknown as { config: ConstructorParameters<typeof S3FileStore>[0] }).config,
+      bucket: `late-${ipSeq}`, // never made by ensureBucket: the boot-time call "failed"
+    });
+    store.target = late;
+    try {
+      const first = await send(multipartForm(fields(await solved()), [jpeg(2000)]));
+      expect(first.statusCode, JSON.stringify(first.json())).toBe(201);
+      const second = await send(multipartForm(fields(await solved()), [jpeg(2000)]));
+      expect(second.statusCode).toBe(201);
+      const keys = (await q("select storage_key from core.files order by created_at desc limit 2"))
+        .rows;
+      expect(keys).toHaveLength(2);
+      for (const row of keys) expect(await late.exists(row.storage_key)).toBe(true);
+    } finally {
+      store.target = real;
+      late.destroy();
+    }
+  });
+
   it("422 tracking code, nothing stored, and the same answer works once the code is fixed (given back, RV-22)", async () => {
     const answer = await solved();
     await refusedWithNothingStored(

@@ -115,7 +115,8 @@ services:
     ports:
       - "127.0.0.1:${S3_PORT:-18333}:8333"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      # Review S2: the S3 gateway itself (8333) answers, not only the master (9333). Without keys it answers 403: that is "up".
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -qE 'HTTP/1.[01] [234]'"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -151,6 +152,9 @@ services:
       pgbouncer:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      # Review S2: the file store is up before the api boots (the bucket is made at boot, and again on the first upload if needed).
+      s3:
         condition: service_healthy
     environment: &api-env
       NODE_ENV: ${APP_ENV:-development}
