@@ -113,6 +113,18 @@ describe("GH-27 FE-06: POST /v1/contact-requests (multipart)", () => {
     expect([...files.objects.values()][0]?.bytes.length).toBe(MAX_ATTACHMENT_BYTES);
   });
 
+  it("S5: a form sent with no file chosen (an empty file part, as a browser writes it) is 201 with no file", async () => {
+    const form = multipartForm(fields(), [
+      { filename: "", type: "application/octet-stream", bytes: Buffer.alloc(0) },
+    ]);
+    expect(form.payload.toString()).toContain('filename=""');
+    const res = await send(form);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.file).toBeNull();
+    expect(files.objects.size).toBe(0);
+  });
+
   it("5 MB + 1 byte: 400 file tooLarge from the parser, nothing stored", async () => {
     const res = await send(multipartForm(fields(), [jpeg(MAX_ATTACHMENT_BYTES + 1)]));
     expect([res.statusCode, res.json().error.fields]).toEqual([

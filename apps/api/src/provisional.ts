@@ -37,6 +37,17 @@ export const PROVISIONAL = {
   /** GH-27 (team decision, provisional, #189): per IP, new captcha challenges, and contact forms that reach the captcha check. */
   captchaChallengesPerIp: { limit: 30, windowMs: 10 * 60_000 },
   contactRequestsPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  /**
+   * GH-27 review S1 (a), (b), (c) (technical caps, not business rules, provisional, #189; source: the review of 14 Dec 2026, S1):
+   * - `multipartMaxInFlight`: multipart bodies read or handled at the same time by one api process (12 x about 10 MB held at most);
+   * - `multipartReadDeadlineMs`: a body must arrive within this time, else the request is destroyed (a 5 MB file in 60 s is
+   *   about 85 kbit/s, a poor mobile link);
+   * - `multipartReadsPerIp`: multipart POSTs per IP before the body is read, valid or not. Higher than `contactRequestsPerIp`
+   *   (10 per hour) so the service's own 400-then-429 order holds for normal use.
+   */
+  multipartMaxInFlight: 12,
+  multipartReadDeadlineMs: 60_000,
+  multipartReadsPerIp: { limit: 60, windowMs: 60 * 60_000 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

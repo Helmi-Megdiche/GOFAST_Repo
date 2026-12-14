@@ -9,7 +9,21 @@ import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { errorMessage } from "./http/messages.ts";
 import { requestLogHook } from "./http/request-log.ts";
 import { registerMultipart } from "./http/multipart.ts";
-import { OPERATIONS, type Operation } from "./http/tokens.ts";
+import {
+  MULTIPART_IP_GATE,
+  type MultipartIpGate,
+  OPERATIONS,
+  type Operation,
+} from "./http/tokens.ts";
+import { PROVISIONAL } from "./provisional.ts";
+
+/** The per-IP gate a module gave as a provider (review S1 b), if any. */
+function gateOf(options: AppOptions): MultipartIpGate | undefined {
+  const given = (options.providers ?? []).find(
+    (p) => typeof p === "object" && "provide" in p && p.provide === MULTIPART_IP_GATE,
+  );
+  return given && "useValue" in given ? (given.useValue as MultipartIpGate) : undefined;
+}
 
 /** The HTTP app of the `api` process. Tests build it with their own module options. */
 export async function createApp(
@@ -55,6 +69,10 @@ export async function createApp(
     {
       maxFileBytes: MAX_ATTACHMENT_BYTES,
       maxFieldBytes: 16 * 1024,
+      // Review S1: the caps on reading (PROVISIONAL, with their source lines), each one replaceable by the tests through `options`.
+      maxInFlight: options.multipart?.maxInFlight ?? PROVISIONAL.multipartMaxInFlight,
+      readDeadlineMs: options.multipart?.readDeadlineMs ?? PROVISIONAL.multipartReadDeadlineMs,
+      ipGate: gateOf(options),
     },
   );
   await app.register(fastifyHelmet);

@@ -114,4 +114,73 @@ describe("GH-27: the multipart parser enforces its own limits while reading", ()
       { fields: [{ name: "body", reason: "invalidBody" }] },
     ]);
   });
+
+  // Review S5: a browser sends a file input with no file chosen as a part `filename=""` with no bytes and `application/octet-stream`.
+  // Two shapes are tried: the one the platform's own FormData writes (undici drops an empty filename, so the part has none: a field
+  // named like the file field with an empty value) and the one the browsers write (`filename=""`, written by hand).
+  async function browserForm(build: (fd: FormData) => void) {
+    const fd = new FormData();
+    build(fd);
+    const res = new Response(fd);
+    return {
+      payload: Buffer.from(await res.arrayBuffer()),
+      headers: { "content-type": res.headers.get("content-type") ?? "" },
+    };
+  }
+  const emptyFilename = (first: boolean) => {
+    const f = multipartForm({}, [
+      { filename: "", type: "application/octet-stream", bytes: Buffer.alloc(0) },
+    ]);
+    const text = multipartForm({ a: "1" });
+    const boundary = (h: Record<string, string>) => /boundary=(.*)$/.exec(h["content-type"]!)![1]!;
+    // one body, one boundary: the text part and the empty file part, in the order asked
+    const b = boundary(f.headers);
+    const textPart = `--${b}\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n`;
+    const filePart = `--${b}\r\nContent-Disposition: form-data; name="file"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n`;
+    void text;
+    return {
+      payload: Buffer.from(`${first ? filePart + textPart : textPart + filePart}--${b}--\r\n`),
+      headers: f.headers,
+    };
+  };
+
+  it.each([
+    [
+      "platform FormData (no filename in the part)",
+      async () =>
+        browserForm((fd) => {
+          fd.append("a", "1");
+          fd.append("file", new File([], ""));
+        }),
+    ],
+    ['browser shape, filename="", file part last', async () => emptyFilename(false)],
+    ['browser shape, filename="", file part first', async () => emptyFilename(true)],
+  ])("S5: an empty file part is no file, not a 400: %s", async (_name, make) => {
+    seen = [];
+    const form = await make();
+    const res = await post("/up", form);
+    expect([res.statusCode, seen]).toEqual([200, [{ body: { a: "1" }, sizes: [] }]]);
+  });
+
+  it("S5: a real file next to the form still passes", async () => {
+    seen = [];
+    const chosen = await browserForm((fd) => {
+      fd.append("a", "1");
+      fd.append("file", new File([Buffer.from("hello")], "h.txt"));
+    });
+    expect((await post("/up", chosen)).statusCode).toBe(200);
+    expect(seen).toEqual([{ body: { a: "1" }, sizes: [5] }]);
+  });
+
+  it("S5: an empty-named part with bytes is still a file (and over the limit refused), not dropped", async () => {
+    seen = [];
+    const form = await browserForm((fd) => {
+      fd.append("file", new File([Buffer.alloc(MAX + 1, 0x20)], ""));
+    });
+    const res = await post("/up", form);
+    expect([res.statusCode, res.json()]).toEqual([
+      400,
+      { fields: [{ name: "file", reason: "tooLarge" }] },
+    ]);
+  });
 });
