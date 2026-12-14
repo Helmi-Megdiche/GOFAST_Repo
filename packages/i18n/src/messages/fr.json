@@ -1932,7 +1932,8 @@
           "payment": "Règlement",
           "status": "Statut",
           "created": "Créée le",
-          "total": "Total TTC"
+          "total": "Total TTC",
+          "cod": "Contre-remb."
         },
         "route": "{from} → {to}",
         "pagination": "Pages des commandes",
@@ -1975,7 +1976,8 @@
           "measured": "Poids mesuré",
           "status": "Statut",
           "attempts": "Tentatives",
-          "proof": "Preuve"
+          "proof": "Preuve",
+          "cod": "Contre-remboursement"
         },
         "proofCaptured": "Reçue le <date></date>",
         "proofNone": "Pas encore",
@@ -1992,7 +1994,9 @@
         "yes": "Oui",
         "total": "Total TTC",
         "lineNotConfirmed": "À confirmer",
-        "parties": "Collecte et livraison"
+        "parties": "Collecte et livraison",
+        "codNone": "Aucun",
+        "codTotal": "Contre-remboursement à encaisser"
       }
     }
   },

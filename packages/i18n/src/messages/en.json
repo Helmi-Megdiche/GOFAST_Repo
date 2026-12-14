@@ -1932,7 +1932,8 @@
           "payment": "Payment",
           "status": "Status",
           "created": "Created",
-          "total": "Total incl. VAT"
+          "total": "Total incl. VAT",
+          "cod": "COD"
         },
         "route": "{from} → {to}",
         "pagination": "Order pages",
@@ -1975,7 +1976,8 @@
           "measured": "Measured weight",
           "status": "Status",
           "attempts": "Attempts",
-          "proof": "Proof"
+          "proof": "Proof",
+          "cod": "Cash on delivery"
         },
         "proofCaptured": "Captured on <date></date>",
         "proofNone": "Not yet",
@@ -1992,7 +1994,9 @@
         "yes": "Yes",
         "total": "Total incl. VAT",
         "lineNotConfirmed": "To be confirmed",
-        "parties": "Pickup and delivery"
+        "parties": "Pickup and delivery",
+        "codNone": "None",
+        "codTotal": "Cash on delivery to collect"
       }
     }
   },

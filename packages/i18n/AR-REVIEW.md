@@ -245,6 +245,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
 | `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
 | `backoffice.orders.detail.canceled` | أُلغي في <date></date> | Annulée le <date></date> | [ ] |
+| `backoffice.orders.detail.codNone` | لا يوجد | Aucun | [ ] |
+| `backoffice.orders.detail.codTotal` | المبلغ المطلوب تحصيله عند الاستلام | Contre-remboursement à encaisser | [ ] |
 | `backoffice.orders.detail.created` | أُنشئ في <date></date> | Créée le <date></date> | [ ] |
 | `backoffice.orders.detail.delivery` | التسليم | Livraison | [ ] |
 | `backoffice.orders.detail.error` | تعذّر تحميل الطلب. | Impossible de charger la commande. | [ ] |
@@ -259,6 +261,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
 | `backoffice.orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
 | `backoffice.orders.detail.parcelColumns.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.orders.detail.parcelColumns.cod` | الدفع عند الاستلام | Contre-remboursement | [ ] |
 | `backoffice.orders.detail.parcelColumns.code` | الرمز | Code | [ ] |
 | `backoffice.orders.detail.parcelColumns.measured` | الوزن المقاس | Poids mesuré | [ ] |
 | `backoffice.orders.detail.parcelColumns.proof` | الإثبات | Preuve | [ ] |
@@ -281,6 +284,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
 | `backoffice.orders.list.apply` | تصفية | Filtrer | [ ] |
 | `backoffice.orders.list.caption` | قائمة الطلبات | Liste des commandes | [ ] |
+| `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
 | `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
 | `backoffice.orders.list.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
 | `backoffice.orders.list.columns.offer` | العرض | Offre | [ ] |

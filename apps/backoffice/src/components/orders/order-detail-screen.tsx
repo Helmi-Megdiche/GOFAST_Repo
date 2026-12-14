@@ -37,7 +37,7 @@ const PROOF_TEXT = {
 
 /**
  * A03 (BO-03, DR03): one order, read only. Both parties, the parcels with their states, the price lines and the history from `events`.
- * Not drawn, because the API does not return them: the driver and the cash, the COD amount, lateness, who made each step, the
+ * Not drawn, because the API does not return them: the driver and the cash, lateness, who made each step, the
  * internal note, and every action (confirm, assign, cancel come with 26c-2).
  */
 export function OrderDetailScreen({ id }: { id: string }) {
@@ -174,6 +174,15 @@ function Found({ order }: { order: OrderDetail }) {
                   ),
               })),
               { term: <b>{t("total")}</b>, value: <Money millimes={order.total_millimes} /> },
+              {
+                term: t("codTotal"),
+                value:
+                  order.cod_total_millimes > 0 ? (
+                    <Money millimes={order.cod_total_millimes} />
+                  ) : (
+                    t("codNone")
+                  ),
+              },
               { term: t("service"), value: offers(`${order.service}.name`) },
               { term: t("payment"), value: payments(`${order.payment_mode}.title`) },
               { term: t("freightPayer"), value: t(`freightPayers.${order.freight_payer}`) },
@@ -239,6 +248,7 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
           <Th>{t("parcelColumns.status")}</Th>
           <Th>{t("parcelColumns.attempts")}</Th>
           <Th>{t("parcelColumns.proof")}</Th>
+          <Th alignEnd>{t("parcelColumns.cod")}</Th>
         </Tr>
       </THead>
       <TBody>
@@ -269,6 +279,9 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
                     : t("proofNone")}
                 </span>
               </span>
+            </Td>
+            <Td alignEnd label={t("parcelColumns.cod")}>
+              {p.cod_millimes > 0 ? <Money millimes={p.cod_millimes} /> : "–"}
             </Td>
           </Tr>
         ))}

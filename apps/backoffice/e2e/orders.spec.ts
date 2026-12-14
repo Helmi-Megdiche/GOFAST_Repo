@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
-import { ID_A, ID_B, ID_C, ITEMS, LAST_ITEM, ORDER_A, order } from "./orders-fixtures";
+import { ID_A, ID_B, ID_C, ITEMS, LAST_ITEM, ORDER_A, ORDER_NO_COD, order } from "./orders-fixtures";
 
 // 26c-1 BO-03, DR03 (A02 list, A03 detail): read only, against a faked /v1. The fake answers are typed on the contract (orders-fixtures.ts).
 
@@ -266,12 +266,35 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(main).toContainText("Prix et règlement");
   await expect(main).toContainText("À confirmer"); // the VAT line is not confirmed yet
   await expect(main).toContainText("16,660 TND");
+  // COD (#187): the parcel that has one shows it, the other shows a dash; the order total is the sum.
+  await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-1/ })).toContainText("48,500 TND");
+  await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-2/ })).not.toContainText("TND");
+  await expect(main).toContainText("Contre-remboursement à encaisser");
+  await expect(main.locator("aside")).toContainText("48,500 TND");
   const history = main.getByRole("list").last().getByRole("listitem");
   await expect(history).toHaveCount(3);
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
   // Read only: no confirm, cancel, assign or note button anywhere in the page.
   await expect(main.getByRole("button")).toHaveCount(0);
+});
+
+test("DR03 an order without COD shows no COD amount", async ({ page }) => {
+  await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_NO_COD } });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  const main = page.locator("main");
+  await expect(main.locator("aside")).toContainText("Contre-remboursement à encaisser");
+  await expect(main.locator("aside")).toContainText("Aucun");
+  await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-1/ })).not.toContainText("48,500");
+  await expect(main.getByRole("row", { name: /FG-R9XT-4MLA-2/ })).not.toContainText("48,500");
+  await expect(main).not.toContainText("48,500 TND");
+});
+
+test("DR03 the list shows the COD total of an order, and a dash when it is 0", async ({ page }) => {
+  await fakeApi(page, { me: me("agent"), orders: pages });
+  await page.goto("/fr/commandes");
+  await expect(page.getByRole("row", { name: /FG-R9XT-4MLA/ })).toContainText("48,500 TND");
+  await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).not.toContainText("48,500");
 });
 
 test("DR03 a canceled order shows the cancellation and its fee", async ({ page }) => {

@@ -95,6 +95,7 @@ export function OrdersScreen() {
                   <Th>{t("columns.status")}</Th>
                   <Th>{t("columns.created")}</Th>
                   <Th alignEnd>{t("columns.total")}</Th>
+                  <Th alignEnd>{t("columns.cod")}</Th>
                 </Tr>
               </THead>
               <TBody>
@@ -159,6 +160,9 @@ function OrderRow({ order }: { order: Order }) {
       </Td>
       <Td alignEnd label={t("columns.total")}>
         <Money millimes={order.total_millimes} />
+      </Td>
+      <Td alignEnd label={t("columns.cod")}>
+        {order.cod_total_millimes > 0 ? <Money millimes={order.cod_total_millimes} /> : "–"}
       </Td>
     </Tr>
   );

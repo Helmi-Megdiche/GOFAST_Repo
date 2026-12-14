@@ -24,6 +24,7 @@ export const order = (
   payment_mode: "cashPickup",
   freight_payer: "sender",
   total_millimes: 16660,
+  cod_total_millimes: 48500,
   lines: [
     { kind: "base", unit_millimes: 12000, count: 1, millimes: 12000 },
     { kind: "distance", unit_millimes: 3000, count: 1, millimes: 3000 },
@@ -55,6 +56,7 @@ export const order = (
       proof_at: null,
       status: "in_transit",
       attempts: 0,
+      cod_millimes: 48500,
     },
     {
       id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c02",
@@ -67,6 +69,7 @@ export const order = (
       proof_at: "2026-12-10T11:00:00Z",
       status: "handed_over",
       attempts: 1,
+      cod_millimes: 0,
     },
   ],
   loss_reported: false,
@@ -94,6 +97,16 @@ export const listItem = (
   ...over,
 });
 
+/** An order with no cash on delivery on any parcel (cod_total_millimes = 0). */
+export const ORDER_NO_COD = order({
+  id: ID_B,
+  tracking_number: "FG-7K4M-2QXP",
+  cod_total_millimes: 0,
+  parcels: order({ id: ID_B, tracking_number: "FG-7K4M-2QXP" }).parcels.map((p) => ({
+    ...p,
+    cod_millimes: 0,
+  })),
+});
 export const ORDER_A = order({ id: ID_A, tracking_number: "FG-R9XT-4MLA" });
 export const ITEMS = [
   listItem({ id: ID_A, tracking_number: "FG-R9XT-4MLA" }),
@@ -103,6 +116,7 @@ export const ITEMS = [
     status: "received",
     service: "standard",
     payment_mode: "account",
+    cod_total_millimes: 0,
     sender: { name: "Amel B.", phone: "+21620123456", address: "Rue de Marseille", city: "Tunis" },
   }),
 ];
