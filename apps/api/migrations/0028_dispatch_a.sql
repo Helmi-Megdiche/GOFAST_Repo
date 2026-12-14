@@ -1,7 +1,8 @@
 -- GH-26 (26a): dispatch and incidents. Staff assign and unassign a driver, reschedule a failed pickup, retry, return or find a parcel, and
 -- declare then validate a loss. Decisions: PLAN-PR-26.md (section 4, R1 to R8), supervisor review 7518706371 (Plan OK, 7 Dec 2026).
 -- Where a rule has no value from the cahier or from GOFAST, the column or the setting stays NULL and says so in a comment (PROVISIONAL).
--- Numbered 0017 on top of 0016 (#23); renumbered at the merge if the order changes.
+-- Numbered 0017 at first, renumbered 0028 when the PR opened (rule of 14 Dec: above the highest on main, 0023; 0024 to 0027 are
+-- taken by open branches).
 --
 -- Parts, in order: rights (R8, S2), events (R3), parcels (R2, R5), missions (B1, R4), loss (R1), orders (reschedule), revokes (S4),
 -- ownership of the definers.

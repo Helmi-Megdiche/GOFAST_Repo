@@ -13,7 +13,7 @@ import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-26 (26a): migration 0017 at the database level, ruling by ruling (PLAN-PR-26.md, section 4; supervisor review 7518706371).
+// GH-26 (26a): migration 0028 at the database level, ruling by ruling (PLAN-PR-26.md, section 4; supervisor review 7518706371).
 // The HTTP behaviour is in dispatch.int.test.ts.
 
 let db: TestDb;
@@ -95,7 +95,7 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("GH-26 R8 S2: 0017 re-creates assert_order_actor from 0016 and adds core.order_mode_allows", () => {
+describe("GH-26 R8 S2: 0028 re-creates assert_order_actor from 0016 and adds core.order_mode_allows", () => {
   // mode of order_mode_allows -> the row of the rights matrix and what a cell must be for the role to pass
   const MODES: { mode: string; row: RightRow; only?: "D" }[] = [
     { mode: "confirm", row: "DR05" },

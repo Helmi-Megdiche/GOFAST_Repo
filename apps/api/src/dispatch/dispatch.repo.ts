@@ -26,7 +26,7 @@ import type {
 
 type Json = Record<string, unknown>;
 
-/** What a definer or a constraint of 0017 raises, as the API's own error. The other refusals are `definerErrorOf`'s. */
+/** What a definer or a constraint of 0028 raises, as the API's own error. The other refusals are `definerErrorOf`'s. */
 export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   const e = error as {
     code?: string;
@@ -89,7 +89,7 @@ const windowOf = (start: unknown, end: unknown) =>
 const first = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Json> =>
   ((await tx.execute(query)).rows as { r: Json }[])[0]!.r;
 
-/** The writes of 26a. Every call runs under the actor; the locks and the rights are the definers' (0017), the decisions the service's. */
+/** The writes of 26a. Every call runs under the actor; the locks and the rights are the definers' (0028), the decisions the service's. */
 export class DispatchRepo implements DispatchPort {
   constructor(private readonly db: Db) {}
 

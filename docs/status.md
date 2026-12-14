@@ -31,7 +31,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #20 | Web on the real API | Helmi | Issue open. 20-d (#126), 20-e (#133), the order flow (#138, #165) and close account (#172) are merged |
 | #33 | Client space and public pages on the real API | Helmi | The rest waits on Ala's routes |
 | #22, #120 | Orders, states, public tracking, cancel; read gaps | Ala | 120a merged (#147). 120b open |
-| #26 | Dispatch and incidents (26a: declare, validate, retry, return, assign, unassign, reschedule; 0017) | Ala | 26a PR open (supervisor final 14 Dec). Picked up, delivered and failed are driver moves: #49/#50. 26b and 26c (back-office screens) next |
+| #26 | Dispatch and incidents (26a: declare, validate, retry, return, assign, unassign, reschedule; 0028) | Ala | 26a PR open (supervisor final 14 Dec). Picked up, delivered and failed are driver moves: #49/#50. 26b and 26c (back-office screens) next |
 | #140 | API and contract return the pickup window | Ala | Open |
 | #152, #161 | Cancel amount check; findings from the local API run (#157) | Ala | Open |
 | #125 | Order flow reads | Ala | Phone check moved (#138). Balance and e-mail routes wait for the API |

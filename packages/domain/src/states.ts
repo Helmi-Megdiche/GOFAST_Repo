@@ -193,7 +193,7 @@ export function checkPublicEndReason(endReason: EndReason | undefined): MoveResu
 
 /**
  * R1 (technique-api.md:65, 403 SAME_ACTOR): a loss is validated by someone other than the person who declared it. Compared on the ids of
- * the accounts, exactly. The caller answers 403 SAME_ACTOR before any write; the table also refuses it (CHECK of 0017).
+ * the accounts, exactly. The caller answers 403 SAME_ACTOR before any write; the table also refuses it (CHECK of 0028).
  */
 export function checkLossValidation(declaredBy: string, validatedBy: string): MoveResult {
   if (validatedBy === "") return { refused: "noActor" };

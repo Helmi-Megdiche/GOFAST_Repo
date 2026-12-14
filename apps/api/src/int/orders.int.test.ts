@@ -287,7 +287,7 @@ describe("definer functions", () => {
       "account_for_login",
       "address_book_backfill",
       "assert_order_actor",
-      "assign_mission", // GH-26 (0017): the staff definers of dispatch and incidents, owned by fastgo_order_writer
+      "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
@@ -873,9 +873,9 @@ describe("RV-21: protected columns", () => {
       ["weight_declared_g", "1", true],
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
-      ["cod_millimes", "1", false], // GH-26 RV-21 (0017) and GH-187 (0023): no UPDATE grant, frozen at order time
+      ["cod_millimes", "1", false], // GH-26 RV-21 (0028) and GH-187 (0023): no UPDATE grant, frozen at order time
       ["proof_level", "'codeOrPhotoWithPosition'", true],
-      ["attempts", "1", false], // GH-26 R5 (0017): only the trigger counts, the login has no right on it
+      ["attempts", "1", false], // GH-26 R5 (0028): only the trigger counts, the login has no right on it
       ["updated_at", "now() + interval '1 day'", false],
       ["status", "'delivered'", false], // GH-22 RV-01: no longer granted: the definers move it
       ["position", "9", false], // GH-22: set once, at creation

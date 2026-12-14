@@ -149,7 +149,7 @@ describe("GH-120a pickup_arrivals: what it returns", () => {
     });
     await mission(o, { kind: "delivery", arrivedAgo: "20 minutes", offeredAgo: "5 minutes" });
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).toBeNull(); // nothing counts: not arrived
-    // GH-26 B1 (0017): one ACTIVE pickup mission per order, so the older mission that counts is a finished one (a pickup that was done: a rescheduled order).
+    // GH-26 B1 (0028): one ACTIVE pickup mission per order, so the older mission that counts is a finished one (a pickup that was done: a rescheduled order).
     await mission(o, { status: "finished", arrivedAgo: "15 minutes", offeredAgo: "10 minutes" });
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).not.toBeNull();
     await mission(o, { offeredAgo: "1 minutes" }); // a newer mission that has not arrived replaces it, as in lock_order
