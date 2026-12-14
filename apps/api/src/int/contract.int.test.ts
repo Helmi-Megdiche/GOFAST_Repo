@@ -7,13 +7,17 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { Keys } from "../auth/crypto.ts";
+import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
+import { enrol } from "../driver/enrol-cli.ts";
+import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 process.env.MSYS_NO_PATHCONV = "1";
 const run = promisify(execFile);
@@ -28,6 +32,8 @@ let holderAccount = "";
 let holderCookie = "";
 let sessionCookie = "";
 let staffCookie = "";
+let driverBearer = "";
+let logisticsCookie = "";
 const ORIGIN = "https://gofast.example";
 // The tracking number the contract gives as an example (common.yaml): Schemathesis tries examples first, so with this order in
 // the database the 200 answer is tested too, not only the 404.
@@ -133,6 +139,7 @@ beforeAll(async () => {
     ordersOptions(deps),
     meOptions(deps),
     claimsOptions(deps),
+    driverOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -202,6 +209,40 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   holderCookie = await new SessionStore(redis).create(holderAccount, false, holderFrom);
+  await stagingEnrol(testDb.superClient);
+  // GH-205: a driver with a phone (the staging command's code), signed in with the bearer, and a Logistique member with the cookie.
+  const enrolled = await enrol(
+    testDb.superClient,
+    new Keys(deps.authSecret),
+    new Passwords(),
+    { name: "Chauffeur Contrat", phone: "+21620777009", label: "Phone Contrat" },
+    "4821",
+  );
+  const driverFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [enrolled.driverId],
+    )
+  ).rows[0].v as string;
+  const phone = (
+    await q("select id from core.driver_devices where driver_id = $1", [enrolled.driverId])
+  ).rows[0].id as string;
+  driverBearer = await new SessionStore(redis).create(enrolled.driverId, true, driverFrom, {
+    deviceId: phone,
+    bearer: true,
+  });
+  const logistics = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('staff', 'logistics', 'Logistique Contrat') returning id`,
+    )
+  ).rows[0].id as string;
+  const logisticsFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [logistics],
+    )
+  ).rows[0].v as string;
+  logisticsCookie = await new SessionStore(redis).create(logistics, true, logisticsFrom);
   await app.listen(0, "0.0.0.0");
   port = (app.getHttpServer().address() as AddressInfo).port;
 });
@@ -351,6 +392,38 @@ describe("Schemathesis against the contract", () => {
       ["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-205 DA1: the two public driver routes answer 404 to a schema-valid body or id that is not an enrolled phone (and 429 after the
+  // limits), which Schemathesis reads as "rejected" (`positive_data_acceptance`); both are in the contract. The success paths, the lock
+  // and the rights are in driver-signin.int.test.ts.
+  it("finds no difference on the driver sign-in and the device hint (public)", async () => {
+    await schemathesis(
+      ["getDriverDevice", "createDriverSession"],
+      ["unsupported_method", "positive_data_acceptance"],
+      // the cookie sign-in needs an allowed Origin (login CSRF, supervisor on #205); without it every call is 403
+      [`Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-205: the signed-in driver routes with `Authorization: Bearer` (the Android app), then the phones as Logistique with the cookie.
+  // A deleteDevice id made by Schemathesis is 404 (documented); the fixed header means no request lacks the session, so
+  // `negative_data_rejection` is off like for the order routes. `ignored_auth` is off on the bearer run only: these routes list the
+  // cookie OR the bearer, and Schemathesis checks the cookie by sending a broken one beside the fixed (valid) bearer, which wins by
+  // design. The opposite (a broken bearer beside a valid cookie is 401) runs in the Logistique run below and in driver-signin.int.test.ts.
+  it("finds no difference on the driver session and the phones, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverSession", "listDevices", "deleteDevice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  it("finds no difference on the phones, signed in as Logistique", async () => {
+    await schemathesis(
+      ["listDevices", "deleteDevice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
     );
   });
 

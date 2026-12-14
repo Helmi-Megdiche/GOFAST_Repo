@@ -67,6 +67,8 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
     await make("rv_in_eraser", "", "grant fastgo_account_eraser to rv_in_eraser");
     // GH-24 S5: a login in the claim writer could write any person's claim or a staff answer.
     await make("rv_in_claim_writer", "", "grant fastgo_claim_writer to rv_in_claim_writer");
+    // GH-205: a login in the driver writer could remove any phone or enrol one.
+    await make("rv_in_driver_writer", "", "grant fastgo_driver_writer to rv_in_driver_writer");
     try {
       const url = (user: string) =>
         db.url("fastgo_app").replace(/\/\/[^:]+:[^@]+@/, `//${user}:pw@`);
@@ -89,6 +91,9 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
       await expect(open(url("rv_in_claim_writer")).assertSafeRole()).rejects.toThrow(
         /fastgo_claim_writer/,
       );
+      await expect(open(url("rv_in_driver_writer")).assertSafeRole()).rejects.toThrow(
+        /fastgo_driver_writer/,
+      );
       // CONTROL: the same helper builds a url the check accepts for a clean login.
       await db.superClient.query("create role rv_clean login password 'pw'");
       await expect(open(url("rv_clean")).assertSafeRole()).resolves.toBeUndefined();
@@ -101,6 +106,7 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
         "rv_in_order_writer",
         "rv_in_eraser",
         "rv_in_claim_writer",
+        "rv_in_driver_writer",
         "rv_clean",
       ]) {
         await db.superClient.query(`drop role if exists ${r}`);

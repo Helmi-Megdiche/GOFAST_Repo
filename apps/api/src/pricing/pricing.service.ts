@@ -99,6 +99,8 @@ export type Settings = {
   rainActive: boolean;
   rainSurchargeMillimes: number | null;
   rainCeilingMillimes: number | null;
+  /** GH-187 (R304, team decision #189): the B2B cash ceiling of an order, an admin setting (0023). Default 1 000 DT. */
+  cashCeilingB2bMillimes: number;
 };
 /** A quote as it is kept (`core.quotes`): zone ids and keyed hashes, never an address text. */
 export type StoredQuote = {
