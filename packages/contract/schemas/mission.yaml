@@ -17,7 +17,9 @@ MissionStop:
       description: The délégation, in French, as `QuoteZone.zone_name`.
     note:
       type: [string, "null"]
-      description: The landmark or instruction of the address. Null when there is none.
+      description: >-
+        The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on
+        both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none.
     latitude:
       type: [number, "null"]
       minimum: -90

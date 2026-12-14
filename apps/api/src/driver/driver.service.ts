@@ -407,14 +407,26 @@ export class DriverService {
 
   // ---- missions (GH-205 DA3, LIV-03, LIV-04) ---------------------------------------------------------------------------------------
 
-  /** One mission of the caller, live ones only (the definer reads the driver from the actor: another driver's is no row). */
-  private async oneMission(tx: Tx, id: string): Promise<Schemas["Mission"] | undefined> {
+  /**
+   * One mission of the caller, in ANY state (the definer reads the driver from the actor: another driver's is no row). `at` is the
+   * request's one clock reading (N6). `acceptedAt` is internal: the API checks `occurred_at` against it first (RV-22) and never sends it.
+   */
+  private async oneMission(
+    tx: Tx,
+    id: string,
+    at: Date,
+  ): Promise<{ mission: Schemas["Mission"]; acceptedAt: Date | null } | undefined> {
     const row = (
       await tx.execute(
-        sql`select * from core.driver_missions(null::text[], null::timestamptz, null::uuid, 1, ${this.now().toISOString()}::timestamptz, ${id}::uuid)`,
+        sql`select * from core.driver_missions(null::text[], null::timestamptz, null::uuid, 1, ${at.toISOString()}::timestamptz, ${id}::uuid)`,
       )
     ).rows[0] as MissionRow | undefined;
-    return row ? toMission(row) : undefined;
+    return row
+      ? {
+          mission: toMission(row),
+          acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
+        }
+      : undefined;
   }
 
   /** `GET /v1/missions` (LIV-04): live missions, oldest offer first, keyset cursor on (offered_at, id). */
@@ -462,9 +474,8 @@ export class DriverService {
 
   /** The database's refusals, in the contract's words. The reason of a 55000 or a 22023 is in the hint. */
   private missionError(error: unknown): never {
-    const e = error as { code?: string; hint?: string; cause?: { code?: string; hint?: string } };
-    const code = e.cause?.code ?? e.code;
-    const hint = e.cause?.hint ?? e.hint;
+    const code = pgCode(error);
+    const hint = pgHint(error);
     if (code === "P0002") throw new ApiError("NOT_FOUND");
     if (code === "42501") throw new ApiError("ACCESS_DENIED");
     if (code === "55000" && (hint === "expired" || hint === "notOffered" || hint === "illegalMove"))
@@ -480,14 +491,15 @@ export class DriverService {
 
   /** `POST /v1/missions/{id}/accept`: the definer decides (replay by state, expired, notOffered, offDuty), under the locks. */
   async acceptMission(actor: Actor, id: string): Promise<Schemas["Mission"]> {
+    const at = this.now();
     try {
       return await this.d.db.withActor(actor, async (tx) => {
         await tx.execute(
-          sql`select core.accept_mission(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+          sql`select core.accept_mission(${id}::uuid, ${at.toISOString()}::timestamptz)`,
         );
-        const m = await this.oneMission(tx, id);
+        const m = await this.oneMission(tx, id, at);
         if (!m) throw new ApiError("NOT_FOUND");
-        return m;
+        return m.mission;
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -523,9 +535,10 @@ export class DriverService {
   }
 
   /**
-   * `POST /v1/missions/{id}/events`, type `arrived`. The domain's `checkMissionMove` runs first; the definer checks the move again
-   * (two layers). A mission that is already `arrived` goes to the definer, which answers the replay of the same event (200) and refuses
-   * any other (illegalMove). `occurred_at` before the acceptance is the definer's 400 (the service does not read `accepted_at`).
+   * `POST /v1/missions/{id}/events`, type `arrived`. THE ORDER OF THE ANSWERS (the same as in `core.mission_arrived`): 400 on the body
+   * (`occurred_at` unreadable, ahead of the skew, or before the acceptance), then 404 (not his mission), then for a mission that can never
+   * arrive (proposed, refused, expired) 409 illegalMove, then the database: the replay of the same event (200, even when the mission has
+   * moved on, e.g. finished by a cancel), 409 eventReused, 409 illegalMove for the other states. The mission is read in any state (S1).
    */
   async createMissionEvent(
     actor: Actor,
@@ -539,8 +552,11 @@ export class DriverService {
       throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "inTheFuture" }]);
     try {
       return await this.d.db.withActor(actor, async (tx) => {
-        const mission = await this.oneMission(tx, id);
-        if (!mission) throw new ApiError("NOT_FOUND");
+        const read = await this.oneMission(tx, id, received);
+        if (!read) throw new ApiError("NOT_FOUND");
+        const { mission } = read;
+        // An `arrived` or `finished` mission may be a replay: the definer answers it first.
+        const maybeReplay = mission.status === "arrived" || mission.status === "finished";
         const verdict = checkMissionMove(
           { kind: mission.kind, status: mission.status as MissionStatus },
           "arrived",
@@ -548,14 +564,21 @@ export class DriverService {
           [],
           "public",
         );
-        if (!("ok" in verdict) && mission.status !== "arrived")
+        if (!("ok" in verdict) && !maybeReplay)
           throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "illegalMove" }]);
+        // RV-22: the arrival before the acceptance is refused here first; the definer keeps the same check as the last line.
+        if (
+          mission.status === "accepted" &&
+          read.acceptedAt !== null &&
+          Date.parse(body.occurred_at) < read.acceptedAt.getTime()
+        )
+          throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
         await tx.execute(
           sql`select core.mission_arrived(${id}::uuid, ${body.event_id}::uuid, ${body.occurred_at}::timestamptz, ${received.toISOString()}::timestamptz)`,
         );
-        const after = await this.oneMission(tx, id);
+        const after = await this.oneMission(tx, id, received);
         if (!after) throw new ApiError("NOT_FOUND");
-        return after;
+        return after.mission;
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;

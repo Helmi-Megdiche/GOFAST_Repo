@@ -38,6 +38,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
+| #205 | Driver API: DA2 duty (0027), DA3 missions (0029, LIV-03, LIV-04) | Ala | Under review. **Known gap (N7):** the cash ceiling R304 is NOT checked when a driver accepts a mission: there is no cash module yet. Do not mark LIV-03 done against R304 until it exists |
 | #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: green on Helmi's PC 11 Dec (9/9); pending the first green CI run. Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
 
 ## Waiting for a decision

@@ -159,6 +159,9 @@ type PlaceOpts = {
   parcels?: ParcelSpec[];
   pin?: [number, number] | null;
   landmark?: string;
+  destLandmark?: string;
+  /** The recipient has no address and the order no arrival zone (an order with no quote): the delivery zone is unknown (N3). */
+  noArrival?: boolean;
   service?: string;
 };
 /** An order with its owner, both addresses, the recipient and its parcels. Fake names, fake phones. */
@@ -190,14 +193,14 @@ async function place(o: PlaceOpts = {}) {
   ).rows[0].id as string;
   const dest = (
     await q(
-      `insert into core.addresses (owner_account_id, owner_company_id, line, landmark, zone_id) values ($1, $2, 'Avenue de l''Arrivée 9', '', $3) returning id`,
-      [...own, zones[1]!.id],
+      `insert into core.addresses (owner_account_id, owner_company_id, line, landmark, zone_id) values ($1, $2, 'Avenue de l''Arrivée 9', $4, $3) returning id`,
+      [...own, zones[1]!.id, o.destLandmark ?? ""],
     )
   ).rows[0].id as string;
   const recipient = (
     await q(
       `insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id) values ($1, $2, 'Leila Destinataire', $3, $4) returning id`,
-      [...own, `+2162099${String(1000 + seq)}`, dest],
+      [...own, `+2162099${String(1000 + seq)}`, o.noArrival ? null : dest],
     )
   ).rows[0].id as string;
   const order = (
@@ -474,6 +477,9 @@ describe("GH-205 DA3 LIV-04: the list", () => {
     const p = await place({
       payment: "cashPickup",
       total: 12000,
+      // N4: a landmark is free text and can hold a phone number: it is not sent while the mission is proposed (both legs)
+      landmark: "Près du café, sonner chez Sami 20 555 000",
+      destLandmark: "Face à la pharmacie, appeler Leila 20 999 111",
       parcels: [
         { size: "medium", weight: 700 },
         { size: "small", weight: 300 },
@@ -498,7 +504,7 @@ describe("GH-205 DA3 LIV-04: the list", () => {
         street: "Rue du Départ 1",
         zone_id: p.zones[0]!.id,
         zone_name: p.zones[0]!.name,
-        note: "Près du café",
+        note: null,
         latitude: 36.8,
         longitude: 10.18,
         window: { start_at: "2026-11-20T08:00:00.000Z", end_at: "2026-11-20T10:00:00.000Z" },
@@ -517,11 +523,15 @@ describe("GH-205 DA3 LIV-04: the list", () => {
       cash_to_collect_millimes: 12000,
       proof_level: "codeOrPhotoWithPosition",
     });
-    expect(r.body).not.toMatch(/\+216|phone|Leila/);
-    // once accepted the recipient's name shows
+    expect(r.body).not.toMatch(/\+216|phone|Leila|555 000|999 111/);
+    // once accepted the recipient's name and both landmarks show
     await accept(d, m.id);
     const after = (await list(d)).json().items.find((x: { id: string }) => x.id === m.id);
     expect(after.delivery.name).toBe("Leila Destinataire");
+    expect([after.pickup.note, after.delivery.note]).toEqual([
+      "Près du café, sonner chez Sami 20 555 000",
+      "Face à la pharmacie, appeler Leila 20 999 111",
+    ]);
     expect(after.status).toBe("accepted");
   });
 
@@ -1265,8 +1275,8 @@ describe("GH-205 DA3 RV-21 RV-23: the app cannot write missions; every new CHECK
   });
 
   it("a reason of MAX code points passes the table, MAX+1 does not; NULL is allowed where nothing is said (proposed, accepted, arrived at the acceptance)", async () => {
-    const p = await place();
-    const ins = (
+    // one order per row: 0028 allows one active pickup mission per order
+    const ins = async (
       status: string,
       accepted: string | null,
       arrived: string | null,
@@ -1274,7 +1284,7 @@ describe("GH-205 DA3 RV-21 RV-23: the app cannot write missions; every new CHECK
     ) =>
       q(
         `insert into core.missions (order_id, kind, status, accepted_at, arrived_at, refusal_reason) values ($1, 'pickup', $2, $3, $4, $5)`,
-        [p.order, status, accepted, arrived, reason],
+        [(await place()).order, status, accepted, arrived, reason],
       );
     await ins("refused", null, null, "😀".repeat(MISSION_REFUSAL_REASON_MAX_CODE_POINTS));
     await expect(
@@ -1514,5 +1524,322 @@ describe("GH-205 DA3: the locks (order, then mission, then duty) and the race wi
     const [x, y] = await Promise.all([arrive(d, m.id, body), arrive(d, m.id, body, "bearer")]);
     expect([x.statusCode, y.statusCode]).toEqual([200, 200]);
     expect((await events(m.order)).length).toBe(1);
+  });
+});
+
+// ---- review round 1 of DA3 ---------------------------------------------------------------------------------------------------------
+const ENDED = ["delivered", "partially_delivered", "returned", "lost", "canceled"] as const;
+
+describe("GH-205 DA3 round 1 S1: the event route and the read after it find the caller's mission in any state", () => {
+  it("arrived, then the customer cancels (the pickup is finished), then the phone retries the same event: 200 with the mission, nothing written", async () => {
+    const d = await driver();
+    const p = await place();
+    const m = await offer(d.id, { order: p.order });
+    await accept(d, m.id);
+    tick(1000);
+    const body = { event_id: randomUUID(), occurred_at: iso() };
+    const first = await arrive(d, m.id, body);
+    expect(first.statusCode).toBe(200);
+    await as(
+      { user: p.owner, role: "individual" },
+      "select core.cancel_order($1, 'assigned', 'none', null, $2)",
+      [p.order, at()],
+    );
+    expect((await missionRow(m.id)).status).toBe("finished");
+    const before = await missionRow(m.id);
+    const evBefore = await events(p.order);
+    tick(5000);
+    const again = await arrive(d, m.id, body);
+    expect([again.statusCode, again.json().status, again.json().id]).toEqual([
+      200,
+      "finished",
+      m.id,
+    ]);
+    expect(await missionRow(m.id)).toEqual(before);
+    expect(await events(p.order)).toEqual(evBefore);
+    // a NEW event id on the finished mission is an illegal move (409), not a 404
+    const other = await arrive(d, m.id, { event_id: randomUUID(), occurred_at: iso() });
+    expect([other.statusCode, other.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "illegalMove" }],
+    ]);
+  });
+});
+
+describe("GH-205 DA3 round 1 N5: the order of the answers of the arrived event", () => {
+  it("a mission that can never arrive (proposed, refused, expired): illegalMove first, even when the event id was used on another mission; the id stays free", async () => {
+    const d = await driver();
+    const used = await offer(d.id, { status: "accepted" });
+    const id = randomUUID();
+    expect((await arrive(d, used.id, { event_id: id, occurred_at: iso() })).statusCode).toBe(200);
+    for (const status of ["proposed", "refused", "expired"]) {
+      const m = await offer(d.id, { status });
+      const r = await arrive(d, m.id, { event_id: id, occurred_at: iso() });
+      expect([status, r.statusCode, r.json().error.fields]).toEqual([
+        status,
+        409,
+        [{ name: "status", reason: "illegalMove" }],
+      ]);
+    }
+  });
+
+  it("an accepted mission with an event id used on another mission: eventReused", async () => {
+    const d = await driver();
+    const used = await offer(d.id, { status: "accepted" });
+    const next = await offer(d.id, { status: "accepted" });
+    const id = randomUUID();
+    await arrive(d, used.id, { event_id: id, occurred_at: iso() });
+    const r = await arrive(d, next.id, { event_id: id, occurred_at: iso() });
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      409,
+      [{ name: "event_id", reason: "eventReused" }],
+    ]);
+    expect((await missionRow(next.id)).status).toBe("accepted");
+  });
+
+  it("an arrived mission: the same id with another time is eventReused, a NEW id is illegalMove (the event is looked at before the state)", async () => {
+    const d = await driver();
+    const m = await offer(d.id, { status: "accepted" });
+    const id = randomUUID();
+    await arrive(d, m.id, { event_id: id, occurred_at: iso() });
+    const reused = await arrive(d, m.id, {
+      event_id: id,
+      occurred_at: new Date(clock.now - 1000).toISOString(),
+    });
+    expect([reused.statusCode, reused.json().error.fields]).toEqual([
+      409,
+      [{ name: "event_id", reason: "eventReused" }],
+    ]);
+    const illegal = await arrive(d, m.id, { event_id: randomUUID(), occurred_at: iso() });
+    expect([illegal.statusCode, illegal.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "illegalMove" }],
+    ]);
+  });
+
+  it("the definer, called directly, gives the same order: proposed with a used id is illegalMove; arrived with another time is eventReused", async () => {
+    const d = await driver();
+    const used = await offer(d.id, { status: "accepted" });
+    const proposed = await offer(d.id);
+    const id = randomUUID();
+    const caller = { user: d.id, role: "driver" };
+    await as(caller, "select core.mission_arrived($1, $2, $3, $3)", [used.id, id, at()]);
+    expect(
+      await code(
+        as(caller, "select core.mission_arrived($1, $2, $3, $3)", [proposed.id, id, at()]),
+      ),
+    ).toBe("55000/illegalMove");
+    expect(
+      await code(
+        as(caller, "select core.mission_arrived($1, $2, $3, $4)", [
+          used.id,
+          id,
+          new Date(clock.now - 5000).toISOString(),
+          at(),
+        ]),
+      ),
+    ).toBe("55000/eventReused");
+  });
+});
+
+describe("GH-205 DA3 round 1 N2: the history keeps the phone's time clamped to the reception time", () => {
+  it("a phone 4 minutes ahead: the event is stored at the reception time, arrived_at keeps the phone's time, the replay is 200, a later accept is not pushed into the future", async () => {
+    const d = await driver();
+    const p = await place();
+    const pickup = await offer(d.id, { status: "accepted", order: p.order });
+    const delivery = await offer(d.id, { kind: "delivery", order: p.order });
+    const phone = new Date(clock.now + 4 * 60_000).toISOString();
+    const body = { event_id: randomUUID(), occurred_at: phone };
+    const r = await arrive(d, pickup.id, body);
+    expect([r.statusCode, r.json().arrived_at]).toEqual([200, phone]);
+    const ev = await one(
+      "select occurred_at, received_at from core.status_events where subject_id = $1 and to_status = 'arrived'",
+      [pickup.id],
+    );
+    expect([ev.occurred_at.toISOString(), ev.received_at.toISOString()]).toEqual([iso(), iso()]);
+    tick(30_000);
+    const again = await arrive(d, pickup.id, body); // same id and phone time, later: still the replay
+    expect([again.statusCode, again.json().arrived_at]).toEqual([200, phone]);
+    tick(1000);
+    expect((await accept(d, delivery.id)).statusCode).toBe(200);
+    const acc = await one(
+      "select occurred_at from core.status_events where subject_id = $1 and to_status = 'accepted'",
+      [delivery.id],
+    );
+    expect(acc.occurred_at.toISOString()).toBe(iso()); // not the phone's +4 minutes
+  });
+});
+
+describe("GH-205 DA3 round 1 N1: the expiry edge, one rule everywhere", () => {
+  it("at expires_at exactly the offer is listed and can be accepted; one millisecond after it is not listed and is 409 expired", async () => {
+    const d = await driver();
+    const atEdge = await offer(d.id, { expiresAt: new Date(clock.now) });
+    const late = await offer(d.id, { expiresAt: new Date(clock.now) });
+    expect((await list(d)).json().items.map((m: { id: string }) => m.id)).toEqual(
+      expect.arrayContaining([atEdge.id, late.id]),
+    );
+    expect((await accept(d, atEdge.id)).statusCode).toBe(200);
+    expect((await refuse(d, late.id, "indisponible")).statusCode).toBe(200); // refuse agrees at the edge
+    const after = await offer(d.id, { expiresAt: new Date(clock.now) });
+    tick(1);
+    expect((await list(d)).json().items.map((m: { id: string }) => m.id)).not.toContain(after.id);
+    const r = await accept(d, after.id);
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "expired" }],
+    ]);
+  });
+
+  it("N5: expired is answered before offDuty (a delay that has passed, for a driver who is off duty)", async () => {
+    const off = await driver(false);
+    const m = await offer(off.id, { expiresAt: new Date(clock.now - 1000) });
+    const r = await accept(off, m.id);
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "expired" }],
+    ]);
+  });
+});
+
+describe("GH-205 DA3 round 1 S4: a delivery mission on an order that has ended is not on offer", () => {
+  it.each(ENDED)(
+    "order %s: the delivery accept is 409 notOffered, nothing written; the offer is not listed",
+    async (state) => {
+      const d = await driver();
+      const p = await place({ status: state });
+      const m = await offer(d.id, { kind: "delivery", order: p.order });
+      const before = await missionRow(m.id);
+      const evBefore = await events(p.order);
+      expect((await list(d)).json().items.map((x: { id: string }) => x.id)).not.toContain(m.id);
+      const r = await accept(d, m.id);
+      expect([r.statusCode, r.json().error.fields]).toEqual([
+        409,
+        [{ name: "status", reason: "notOffered" }],
+      ]);
+      expect(await missionRow(m.id)).toEqual(before);
+      expect(await events(p.order)).toEqual(evBefore);
+      expect(await orderStatus(p.order)).toBe(state);
+    },
+  );
+
+  it("a delivery mission on an order still on its way is listed and accepted (the control)", async () => {
+    const d = await driver();
+    const p = await place({ status: "in_transit" });
+    const m = await offer(d.id, { kind: "delivery", order: p.order });
+    expect((await list(d)).json().items.map((x: { id: string }) => x.id)).toContain(m.id);
+    expect((await accept(d, m.id)).statusCode).toBe(200);
+  });
+});
+
+describe("GH-205 DA3 round 1 N3: a mission whose delivery zone is unknown is not read and not accepted", () => {
+  it("an order with no quote and a recipient with no address: not listed, accept is 409 notOffered with nothing written; the event route is 404", async () => {
+    const d = await driver();
+    const p = await place({ noArrival: true });
+    const m = await offer(d.id, { order: p.order });
+    expect((await list(d)).json().items.map((x: { id: string }) => x.id)).not.toContain(m.id);
+    const before = await missionRow(m.id);
+    const r = await accept(d, m.id);
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "notOffered" }],
+    ]);
+    expect(await missionRow(m.id)).toEqual(before);
+    expect(await orderStatus(p.order)).toBe("confirmed");
+    expect(await events(p.order)).toEqual([]);
+    expect((await arrive(d, m.id, {})).statusCode).toBe(404);
+  });
+});
+
+describe("GH-205 DA3 round 1 S2 (RV-20): the three writers lock the driver's account row FOR SHARE first", () => {
+  const closeHeld = async (id: string) => {
+    const h = new pg.Client({ connectionString: testDb.url("postgres") });
+    await h.connect();
+    await h.query("begin");
+    await h.query(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null where id = $1",
+      [id],
+    );
+    return h;
+  };
+  const cases: [string, (d: Driver) => Promise<{ sql: string; args: unknown[]; m: string }>][] = [
+    [
+      "accept_mission",
+      async (d) => {
+        const m = await offer(d.id);
+        return { sql: "select core.accept_mission($1, $2)", args: [m.id, at()], m: m.id };
+      },
+    ],
+    [
+      "refuse_mission",
+      async (d) => {
+        const m = await offer(d.id);
+        return {
+          sql: "select core.refuse_mission($1, 'indisponible', $2)",
+          args: [m.id, at()],
+          m: m.id,
+        };
+      },
+    ],
+    [
+      "mission_arrived",
+      async (d) => {
+        const m = await offer(d.id, { status: "accepted" });
+        return {
+          sql: "select core.mission_arrived($1, $2, $3, $3)",
+          args: [m.id, randomUUID(), at()],
+          m: m.id,
+        };
+      },
+    ],
+  ];
+  it.each(cases)(
+    "%s: a close held open, then the call: it waits, then refuses (42501) and writes nothing",
+    async (_name, make) => {
+      const d = await driver();
+      const c = await make(d);
+      const before = await missionRow(c.m);
+      const h = await closeHeld(d.id);
+      const drv = await appConnection({ user: d.id, role: "driver" });
+      try {
+        const outcome = settle(drv.c.query(c.sql, c.args));
+        await waitsOnLock(drv.pid);
+        await h.query("commit");
+        expect(await outcome).toEqual({ ok: false, code: "42501" });
+      } finally {
+        await drv.c.query("rollback").catch(() => undefined);
+        await drv.c.end();
+        await h.end();
+      }
+      expect(await missionRow(c.m)).toEqual(before);
+    },
+  );
+
+  it("the account lock lets nothing through: the writer role cannot change an account (WITH CHECK false), and only its own row is lockable", async () => {
+    const d = await driver();
+    const other = await driver();
+    const c = new pg.Client({ connectionString: testDb.url("postgres") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role fastgo_driver_writer");
+      await c.query("select set_config('app.user_id', $1, true)", [d.id]);
+      await expect(
+        c.query("update core.accounts set updated_at = now() where id = $1", [d.id]),
+      ).rejects.toMatchObject({
+        code: "42501",
+      });
+      await c.query("rollback");
+      await c.query("begin");
+      await c.query("set local role fastgo_driver_writer");
+      await c.query("select set_config('app.user_id', $1, true)", [d.id]);
+      // another driver's row: the update policy hides it, so the lock finds no row
+      expect(
+        (await c.query("select id from core.accounts where id = $1 for share", [other.id]))
+          .rowCount,
+      ).toBe(0);
+      await c.query("rollback");
+    } finally {
+      await c.end();
+    }
   });
 });
