@@ -102,7 +102,7 @@ async function driver() {
   const store = new SessionStore(redis);
   const cookie = await store.create(done.driverId, true, from, { deviceId: device, bearer: false });
   const bearer = await store.create(done.driverId, true, from, { deviceId: device, bearer: true });
-  return { id: done.driverId, device, cookie, bearer };
+  return { id: done.driverId, deviceId: done.deviceId, device, cookie, bearer };
 }
 async function validFrom(id: string) {
   return (
@@ -430,6 +430,50 @@ describe("GH-205 DA2 LIV-02: who may call", () => {
     expect(await stored(closed.id)).toBeUndefined();
     expect(await stored(demoted.id)).toBeUndefined();
   });
+
+  it("answer 2: a real customer's cookie session id sent as `Authorization: Bearer` is 401 on the read and the write; nothing written", async () => {
+    const customer = await other("individual");
+    // the id of a live cookie session (not a made-up token) presented in the bearer form
+    expect((await call("GET", "/v1/driver/session", { cookie: customer.cookie })).statusCode).toBe(
+      403,
+    ); // the cookie itself is a live session
+    const get = await call("GET", "/v1/driver/duty", { bearer: customer.cookie });
+    const set = await call("PUT", "/v1/driver/duty", {
+      bearer: customer.cookie,
+      body: { on_duty: true },
+    });
+    expect([get.statusCode, set.statusCode]).toEqual([401, 401]);
+    expect(set.headers.date).toBeTruthy();
+    expect(
+      (await q("select 1 from core.driver_duty where driver_id = $1", [customer.id])).rowCount,
+    ).toBe(0);
+  });
+
+  it("S2 (plan answer 2): ending the sessions (cookie and bearer) does not touch the duty row; after signing in again the driver is still on duty", async () => {
+    const d = await driver();
+    tick();
+    const on = await put(d, { on_duty: true });
+    const before = await stored(d.id);
+    // sign out, each transport on its own
+    expect((await call("DELETE", "/v1/sessions", { cookie: d.cookie })).statusCode).toBe(204);
+    expect((await call("DELETE", "/v1/sessions", { bearer: d.bearer })).statusCode).toBe(204);
+    for (const via of ["cookie", "bearer"] as const) {
+      expect([via, (await put(d, { on_duty: true }, via)).statusCode]).toEqual([via, 401]);
+    }
+    // ending a session wrote nothing: same row version, same value, same `since`
+    expect(await stored(d.id)).toEqual(before);
+    tick();
+    const signedIn = await call("POST", "/v1/driver/sessions", {
+      body: { device_id: d.deviceId, pin: PIN, transport: "bearer" },
+    });
+    expect(signedIn.statusCode).toBe(201);
+    const read = await call("GET", "/v1/driver/duty", {
+      bearer: signedIn.json().session_token as string,
+    });
+    expect([read.statusCode, read.json()]).toEqual([200, on.json()]);
+    expect(read.json().on_duty).toBe(true);
+    expect(await stored(d.id)).toEqual(before);
+  });
 });
 
 // ---- the database ------------------------------------------------------------------------------------------------------------------
@@ -658,6 +702,68 @@ describe("GH-205 DA2 LIV-02: the race with an accept (two connections, both orde
       await c.end();
       await accept.end();
     }
+  });
+});
+
+describe("GH-205 DA2 S1: going on duty needs a phone, and races a phone removal (device lock, then duty lock)", () => {
+  it("a removal held open, PUT on, the removal commits: refused (42501, 403), and no `on_duty = true` row is ever written", async () => {
+    const d = await driver();
+    const log = await other("logistics");
+    // the removal (staff, as DELETE /v1/devices does): holds the device row until it commits
+    const rm = await appConnection({ user: log.id, role: "logistics" });
+    try {
+      await rm.c.query("select core.remove_driver_device($1, $2)", [d.device, iso()]);
+      // the duty call comes while the removal is open: it waits for the device row
+      const on = await appConnection({ user: d.id, role: "driver" });
+      try {
+        const outcome = on.c.query("select * from core.set_driver_duty(true, $1)", [iso()]).then(
+          () => "ok",
+          (e: { code?: string }) => e.code,
+        );
+        await waitsOnLock(on.pid);
+        await rm.c.query("commit");
+        expect(await outcome).toBe("42501");
+      } finally {
+        await on.c.query("rollback").catch(() => undefined);
+        await on.c.end();
+      }
+    } finally {
+      await rm.c.query("rollback").catch(() => undefined);
+      await rm.c.end();
+    }
+    expect(await stored(d.id)).toBeUndefined();
+    expect(
+      (await q("select 1 from core.driver_duty where driver_id = $1 and on_duty", [d.id])).rowCount,
+    ).toBe(0);
+  });
+
+  it("the other order: the call goes on duty first (holding the phone FOR SHARE), the removal waits, commits, and puts the driver off", async () => {
+    const d = await driver();
+    const log = await other("logistics");
+    const on = await appConnection({ user: d.id, role: "driver" });
+    const rm = await appConnection({ user: log.id, role: "logistics" });
+    try {
+      expect((await on.c.query("select * from core.set_driver_duty(true, $1)", [iso()])).rows[0].on_duty).toBe(true);
+      const removal = rm.c.query("select core.remove_driver_device($1, $2)", [d.device, iso()]);
+      await waitsOnLock(rm.pid);
+      await on.c.query("commit");
+      await removal;
+      await rm.c.query("commit");
+    } finally {
+      await on.c.query("rollback").catch(() => undefined);
+      await rm.c.query("rollback").catch(() => undefined);
+      await on.c.end();
+      await rm.c.end();
+    }
+    expect((await stored(d.id))!.on_duty).toBe(false);
+  });
+
+  it("no active phone at all (removed earlier, no race): PUT on through the definer is 42501 and writes nothing; going off needs no phone", async () => {
+    const d = await driver();
+    await q("update core.driver_devices set removed_at = now() where id = $1", [d.device]);
+    expect(await code(setDuty({ user: d.id, role: "driver" }, true))).toBe("42501");
+    expect(await stored(d.id)).toBeUndefined();
+    expect(await code(setDuty({ user: d.id, role: "driver" }, false))).toBe("ok");
   });
 });
 

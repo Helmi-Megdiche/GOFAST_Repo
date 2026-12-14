@@ -53,6 +53,18 @@ begin
   if not exists (select 1 from core.accounts a where a.id = v_actor and a.role = 'driver' and a.status = 'active') then
     raise exception 'forbidden' using errcode = 'insufficient_privilege';
   end if;
+  -- Known gap, for DR19 (closing a driver): this account check takes no lock, and no route closes a driver today. When one does, it must
+  -- also put the driver off duty (and lock the account row first, as assert_order_actor does in 0028).
+
+  -- Going on needs a phone (review round 1, S1). Lock order is the phone FIRST, then the duty row, here and in remove_driver_device (it
+  -- locks the device row FOR UPDATE before it writes the duty row): so a removal that commits first leaves no active phone and the
+  -- call is refused (42501, 403), and one that comes after waits for this transaction and then puts the driver off duty. Without this
+  -- a PUT on could pass its session check, the removal commit (its duty update matches no row while off), and then write on_duty = true
+  -- for a driver with no phone. Off duty needs no phone (removing the phone already put the driver off).
+  if p_on then
+    perform 1 from core.driver_devices dv where dv.driver_id = v_actor and dv.removed_at is null for share;
+    if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  end if;
 
   -- The duty row, locked. No row yet is "off, never set": going off writes nothing; going on creates it (a concurrent first call waits
   -- on the insert, then takes the lock below).
