@@ -7,6 +7,7 @@ import {
   ORDER_CLAIM_ONLY,
   ORDER_CONFIRMED,
   ORDER_DELIVERED,
+  ORDER_MAY_HAVE_FEE,
   ORDER_RECEIVED,
   ORDER_WITH_FEE,
   listItem,
@@ -45,7 +46,7 @@ const feeRequired = (name: string) => ({
 
 const DR05_ROLES = ["operations", "agent", "admin"] as const;
 const NOT_DR05 = ["management", "logistics", "customer_service", "accountant", "cashier"] as const;
-// The API's cancel roles; logistics is "A" in DR06 (a guess, see order-actions.ts).
+// The API's cancel roles; logistics is "A" in DR06: the button is shown because the API decides (Ala, 14 Dec, #26).
 const CANCEL_ROLES = ["operations", "agent", "logistics", "admin"] as const;
 
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -74,6 +75,22 @@ for (const locale of LOCALES) {
       await page.goto(`/${locale.code}/commandes/${ID_A}`);
       await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
       await page.locator("main").getByRole("button").last().click();
+      await expect(dialog(page)).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+
+    test(`DR05 the confirm dialog in ${locale.code} at ${viewport.width}px: axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { me: me("agent"), orders: queue });
+      await page.goto(`/${locale.code}/a-confirmer`);
+      await page
+        .getByRole("row", { name: /FG-7K4M-2QXP/ })
+        .getByRole("button")
+        .first()
+        .click();
       await expect(dialog(page)).toBeVisible();
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
@@ -414,6 +431,150 @@ for (const [name, reply] of [
     await expect(dialog(page).getByRole("button", { name: "Confirmer la commande" })).toBeEnabled();
     await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Commande confirmée." })).toBeVisible();
-    expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(2);
+    const posts = api.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
   });
 }
+
+const BUSY_409 = {
+  status: 409,
+  body: {
+    error: {
+      code: "STATE_CONFLICT",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name: "request", reason: "busy" }],
+      trace_id: "tr-e2e",
+    },
+  },
+};
+for (const [name, reply] of [
+  ["a 500", apiError(500, "INTERNAL_ERROR")],
+  ["a cut connection", "abort"],
+  ["a 409 request busy (#139)", BUSY_409],
+] as const) {
+  test(`DR06 ${name} on cancel keeps the step, and the retry sends the same body (fee and amount)`, async ({
+    page,
+  }) => {
+    let answers = 0;
+    const api = await fakeApi(page, {
+      me: me("agent"),
+      order: { status: 200, body: ORDER_WITH_FEE },
+      cancel: () =>
+        answers++ === 0 ? reply : { status: 200, body: { status: "canceled", fee: "applies" } },
+    });
+    await page.goto(`/fr/commandes/${ID_A}`);
+    await page.getByRole("button", { name: "Annuler la commande", exact: true }).click();
+    await dialog(page)
+      .getByRole("radio", { name: /Avec frais d'annulation/ })
+      .check();
+    await dialog(page).getByRole("button", { name: "Annuler la commande" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole("alert")).toContainText("ne répond pas");
+    await expect(
+      dialog(page).getByRole("radio", { name: /Avec frais d'annulation/ }),
+    ).toBeChecked();
+    await dialog(page).getByRole("button", { name: "Annuler la commande" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Commande annulée." })).toBeVisible();
+    const posts = api.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.body).toEqual({ accepted_fee: "applies", accepted_fee_millimes: 5000 });
+    expect(posts[1]?.body).toEqual(posts[0]?.body);
+  });
+}
+
+test("DR06 mayHaveFee: 'frais à décider' is offered, and goes as accepted_fee backOfficeDecides with no amount", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("operations"),
+    order: { status: 200, body: ORDER_MAY_HAVE_FEE },
+    cancel: { status: 200, body: { status: "canceled", fee: "backOfficeDecides" } },
+  });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await page.getByRole("button", { name: "Annuler la commande", exact: true }).click();
+  await expect(dialog(page).getByRole("radio")).toHaveCount(2);
+  await dialog(page)
+    .getByRole("radio", { name: /Frais à décider ensuite/ })
+    .check();
+  await dialog(page).getByRole("button", { name: "Annuler la commande" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Commande annulée." })).toBeVisible();
+  const body = api.calls.find((c) => c.method === "POST")?.body;
+  expect(body).toEqual({ accepted_fee: "backOfficeDecides" });
+  expect(body).not.toHaveProperty("accepted_fee_millimes");
+});
+
+test("DR05 a 400 on the action is said as a refused request (reload the page), not as a retry", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: { status: 200, body: ORDER_RECEIVED },
+    confirm: apiError(400, "VALIDATION_FAILED"),
+  });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "La demande a été refusée" }),
+  ).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+});
+
+test("DR05 A05 a 409 notWaitingForConfirmation says so and the list is read again", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    orders: queue,
+    confirm: conflict("notWaitingForConfirmation"),
+  });
+  await page.goto("/fr/a-confirmer");
+  await page.getByRole("button", { name: "Confirmer la commande FG-7K4M-2QXP" }).click();
+  const reads = api.calls.filter((c) => c.path === "/v1/orders").length;
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Cette commande n'attend plus de confirmation." }),
+  ).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+  await expect
+    .poll(() => api.calls.filter((c) => c.path === "/v1/orders").length)
+    .toBeGreaterThan(reads);
+});
+
+test("DR05 Escape does not close the step while the request runs, and the other rows cannot confirm", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    orders: queue,
+    confirm: OK,
+    actionDelayMs: 800,
+  });
+  await page.goto("/fr/a-confirmer");
+  await page.getByRole("button", { name: "Confirmer la commande FG-7K4M-2QXP" }).click();
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Confirmation…" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Confirmer la commande FG-D7WS-3KCN" }),
+  ).toBeDisabled();
+  await expect(page.getByRole("status").filter({ hasText: "Commande confirmée." })).toBeVisible();
+  expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+});
+
+test("DR05 DR06 after an action the focus is on the notice, not lost on the page", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: queue,
+    confirm: OK,
+  });
+  await page.goto("/fr/a-confirmer");
+  await page.getByRole("button", { name: "Confirmer la commande FG-7K4M-2QXP" }).click();
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
+  const notice = page.locator("main div[tabindex='-1']").filter({ hasText: "Commande confirmée." });
+  await expect(notice).toBeFocused();
+});

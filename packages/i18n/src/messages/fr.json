@@ -2002,14 +2002,14 @@
         "confirm": "Confirmer",
         "cancel": "Annuler la commande",
         "confirmDialog": {
-          "title": "Confirmer la commande {code} ?",
+          "title": "Confirmer la commande <code></code> ?",
           "text": "La commande passera à « Confirmée » et pourra être affectée à un livreur.",
           "submit": "Confirmer la commande",
           "busy": "Confirmation…",
           "keep": "Retour"
         },
         "cancelDialog": {
-          "title": "Annuler la commande {code} ?",
+          "title": "Annuler la commande <code></code> ?",
           "text": "Choisissez les frais à enregistrer pour cette annulation.",
           "legend": "Frais d'annulation",
           "none": "Sans frais",
@@ -2031,7 +2031,8 @@
           "notCancellable": "Cette commande ne peut plus être annulée.",
           "feeRequired": "Les frais ont changé. Vérifiez-les, puis recommencez.",
           "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
-          "notFound": "Cette commande n'existe plus."
+          "notFound": "Cette commande n'existe plus.",
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
         }
       },
       "toConfirm": {

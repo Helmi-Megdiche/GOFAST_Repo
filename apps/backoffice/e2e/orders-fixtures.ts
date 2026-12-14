@@ -165,3 +165,10 @@ export const ORDER_DELIVERED = order({
   status: "delivered",
   cancel_option: { option: "none", fee_millimes: null },
 });
+/** Pickup failed: the fee is for the back-office to decide, no amount is on the order. */
+export const ORDER_MAY_HAVE_FEE = order({
+  id: ID_A,
+  tracking_number: "FG-R9XT-4MLA",
+  status: "pickup_failed",
+  cancel_option: { option: "mayHaveFee", fee_millimes: null },
+});

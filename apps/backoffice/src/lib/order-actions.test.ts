@@ -141,7 +141,7 @@ describe("confirmOrder", () => {
     [401, "unauthorized"],
     [403, "forbidden"],
     [404, "notFound"],
-    [400, "unavailable"],
+    [400, "rejected"],
     [500, "unavailable"],
     [503, "unavailable"],
   ])("%i is %s", async (code, expected) => {

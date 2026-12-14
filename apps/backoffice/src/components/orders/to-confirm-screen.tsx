@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Card, Ltr, PageHeader, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
@@ -24,6 +24,8 @@ export function ToConfirmScreen() {
   const [cursors, setCursors] = useState<string[]>([]);
   const [target, setTarget] = useState<Order | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [sending, setSending] = useState(false);
+  const onBusy = useCallback((busy: boolean) => setSending(busy), []);
   const cursor = cursors.at(-1);
   const { answer, reload } = useRead(
     (client) => fetchOrders(client, { status: ["received"], ...(cursor ? { cursor } : {}) }),
@@ -87,6 +89,7 @@ export function ToConfirmScreen() {
                         {role && canConfirm(role, order.status) ? (
                           <Button
                             size="sm"
+                            disabled={sending}
                             onClick={() => setTarget(order)}
                             aria-label={t("confirmLabel", { code: order.tracking_number })}
                           >
@@ -134,7 +137,13 @@ export function ToConfirmScreen() {
         </Card>
       )}
       {target ? (
-        <ConfirmDialog order={target} open onClose={() => setTarget(null)} onOutcome={acted} />
+        <ConfirmDialog
+          order={target}
+          open
+          onClose={() => setTarget(null)}
+          onOutcome={acted}
+          onBusy={onBusy}
+        />
       ) : null}
     </>
   );

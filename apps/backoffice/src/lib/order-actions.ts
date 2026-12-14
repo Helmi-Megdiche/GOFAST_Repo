@@ -55,7 +55,8 @@ export function cancelBody(choice: CancelChoice): CancelRequest {
 
 /** A refusal of the server: shown as text, then the order is read again. */
 export type Refusal = "notWaitingForConfirmation" | "claimOnly" | "notCancellable" | "feeRequired";
-type Failure = { status: "unauthorized" | "forbidden" | "notFound" | "unavailable" };
+/** `rejected` is a 400: the request itself was refused, so sending it again changes nothing (the screen says to reload). */
+type Failure = { status: "unauthorized" | "forbidden" | "notFound" | "rejected" | "unavailable" };
 export type ConfirmAnswer = { status: "ok" } | { status: "refused"; reason: Refusal } | Failure;
 export type CancelAnswer =
   | { status: "ok"; fee: components["schemas"]["CancelFee"] }
@@ -69,7 +70,9 @@ const failure = (code: number): Failure["status"] =>
       ? "forbidden"
       : code === 404
         ? "notFound"
-        : "unavailable";
+        : code === 400
+          ? "rejected"
+          : "unavailable";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,7 +89,9 @@ const fieldsOf = (error: unknown): { name: string; reason: string }[] => {
 export async function confirmOrder(client: ApiClient, id: string): Promise<ConfirmAnswer> {
   if (!UUID.test(id)) return { status: "notFound" };
   try {
-    const { error, response } = await client.POST("/v1/orders/{id}/confirm", { params: { path: { id } } });
+    const { error, response } = await client.POST("/v1/orders/{id}/confirm", {
+      params: { path: { id } },
+    });
     if (response.ok) return { status: "ok" };
     if (response.status === 409)
       return isBusy(fieldsOf(error))

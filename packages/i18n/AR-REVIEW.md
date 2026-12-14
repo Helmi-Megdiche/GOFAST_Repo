@@ -251,13 +251,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.cancelDialog.noneText` | يُسجَّل الإلغاء مجانًا. | L'annulation est enregistrée gratuite. | [ ] |
 | `backoffice.orders.actions.cancelDialog.submit` | إلغاء الطلب | Annuler la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.text` | اختر الرسوم التي ستُسجَّل لهذا الإلغاء. | Choisissez les frais à enregistrer pour cette annulation. | [ ] |
-| `backoffice.orders.actions.cancelDialog.title` | إلغاء الطلب {code}؟ | Annuler la commande {code} ? | [ ] |
+| `backoffice.orders.actions.cancelDialog.title` | إلغاء الطلب <code></code>؟ | Annuler la commande <code></code> ? | [ ] |
 | `backoffice.orders.actions.confirm` | تأكيد | Confirmer | [ ] |
 | `backoffice.orders.actions.confirmDialog.busy` | جارٍ التأكيد… | Confirmation… | [ ] |
 | `backoffice.orders.actions.confirmDialog.keep` | رجوع | Retour | [ ] |
 | `backoffice.orders.actions.confirmDialog.submit` | تأكيد الطلب | Confirmer la commande | [ ] |
 | `backoffice.orders.actions.confirmDialog.text` | سيصبح الطلب «مؤكَّدًا» ويمكن إسناده إلى سائق. | La commande passera à « Confirmée » et pourra être affectée à un livreur. | [ ] |
-| `backoffice.orders.actions.confirmDialog.title` | تأكيد الطلب {code}؟ | Confirmer la commande {code} ? | [ ] |
+| `backoffice.orders.actions.confirmDialog.title` | تأكيد الطلب <code></code>؟ | Confirmer la commande <code></code> ? | [ ] |
 | `backoffice.orders.actions.outcome.canceled` | تم إلغاء الطلب. | Commande annulée. | [ ] |
 | `backoffice.orders.actions.outcome.claimOnly` | تم استلام الطرد بالفعل: لم يعد الإلغاء ممكنًا، يلزم تقديم مطالبة. | Le colis est déjà collecté : l'annulation n'est plus possible, une réclamation est nécessaire. | [ ] |
 | `backoffice.orders.actions.outcome.confirmed` | تم تأكيد الطلب. | Commande confirmée. | [ ] |
@@ -266,6 +266,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.outcome.notCancellable` | لم يعد بالإمكان إلغاء هذا الطلب. | Cette commande ne peut plus être annulée. | [ ] |
 | `backoffice.orders.actions.outcome.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
 | `backoffice.orders.actions.outcome.notWaitingForConfirmation` | هذا الطلب لم يعد بانتظار التأكيد. تمت إعادة تحميله. | Cette commande n'attend plus de confirmation. Elle a été rechargée. | [ ] |
+| `backoffice.orders.actions.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
 | `backoffice.orders.actions.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
 | `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |

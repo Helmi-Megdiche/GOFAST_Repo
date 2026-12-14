@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Dialog, RadioCard } from "@fastgo/ui";
+import { Alert, Button, Dialog, Ltr, RadioCard } from "@fastgo/ui";
 import { isBackofficeRole, type BackofficeRole } from "@fastgo/domain";
 import {
   cancelChoices,
@@ -19,7 +19,7 @@ import { useSession } from "../session";
 // it runs. What the server answered is an `Outcome`: the screen shows it as text and reads the order again.
 
 export type Outcome =
-  | { kind: "confirmed" | "canceled" | "forbidden" | "notFound" }
+  | { kind: "confirmed" | "canceled" | "forbidden" | "notFound" | "rejected" }
   | { kind: "refused"; reason: Refusal };
 
 /** The role of the signed-in person, null while the session is not read. */
@@ -33,7 +33,17 @@ export function OutcomeNotice({ outcome }: { outcome: Outcome }) {
   const t = useTranslations("backoffice.orders.actions.outcome");
   const key = outcome.kind === "refused" ? outcome.reason : outcome.kind;
   const tone = outcome.kind === "confirmed" || outcome.kind === "canceled" ? "success" : "warning";
-  return <Alert tone={tone}>{t(key)}</Alert>;
+  // After an action the list or the order is read again and its content unmounts: the focus would fall to the page. The notice takes it.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => ref.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [outcome]);
+  return (
+    <div ref={ref} tabIndex={-1}>
+      <Alert tone={tone}>{t(key)}</Alert>
+    </div>
+  );
 }
 
 type Run = {
@@ -49,13 +59,18 @@ function useRun(
   send: () => Promise<
     | { status: "ok" }
     | { status: "refused"; reason: Refusal }
-    | { status: "forbidden" | "notFound" | "unauthorized" | "unavailable" }
+    | { status: "forbidden" | "notFound" | "rejected" | "unauthorized" | "unavailable" }
   >,
   done: "confirmed" | "canceled",
   onOutcome: (outcome: Outcome) => void,
+  onBusy?: (busy: boolean) => void,
 ): Run {
   const { reload } = useSession();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onBusy?.(busy);
+    return () => onBusy?.(false);
+  }, [busy, onBusy]);
   const [unavailable, setUnavailable] = useState(false);
   const start = () => {
     if (busy) return;
@@ -70,6 +85,7 @@ function useRun(
           return onOutcome({ kind: "refused", reason: answer.reason });
         case "forbidden":
         case "notFound":
+        case "rejected":
           return onOutcome({ kind: answer.status });
         case "unauthorized":
           return reload();
@@ -87,11 +103,14 @@ export function ConfirmDialog({
   open,
   onClose,
   onOutcome,
+  onBusy,
 }: {
   order: { id: string; tracking_number: string };
   open: boolean;
   onClose: () => void;
   onOutcome: (outcome: Outcome) => void;
+  /** Told while a request runs (A05 disables the other rows). */
+  onBusy?: (busy: boolean) => void;
 }) {
   const t = useTranslations("backoffice.orders.actions");
   const { client } = useSession();
@@ -102,12 +121,14 @@ export function ConfirmDialog({
       onClose();
       onOutcome(o);
     },
+    onBusy,
   );
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={t("confirmDialog.title", { code: order.tracking_number })}
+      locked={run.busy}
+      title={t.rich("confirmDialog.title", { code: () => <Ltr mono>{order.tracking_number}</Ltr> })}
       actions={
         <>
           <Button type="submit" variant="ghost" autoFocus disabled={run.busy}>
@@ -162,7 +183,8 @@ export function CancelDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={t("cancelDialog.title", { code: order.tracking_number })}
+      locked={run.busy}
+      title={t.rich("cancelDialog.title", { code: () => <Ltr mono>{order.tracking_number}</Ltr> })}
       actions={
         <>
           <Button type="submit" variant="ghost" autoFocus disabled={run.busy}>
