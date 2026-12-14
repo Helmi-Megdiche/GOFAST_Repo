@@ -585,6 +585,28 @@ describe("GH-205 DA2 RV-21 RV-19: the definer is the only writer, and the caller
     }
   });
 
+  it("S3 (DA3 review): the writer role itself reads only its caller's own missions, not another driver's accepted or arrived ones", async () => {
+    const a = await driver();
+    const b = await driver();
+    await mission(a.id, "accepted");
+    await mission(b.id, "arrived");
+    const c = new pg.Client({ connectionString: testDb.url("postgres") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role fastgo_driver_writer");
+      await c.query("select set_config('app.user_id', $1, true)", [a.id]);
+      const read = "select driver_id, status from core.missions where driver_id = any($1)";
+      const seen = (await c.query(read, [[a.id, b.id]])).rows;
+      expect(seen).toEqual([{ driver_id: a.id, status: "accepted" }]);
+      await c.query("select set_config('app.user_id', $1, true)", [randomUUID()]);
+      expect((await c.query(read, [[a.id, b.id]])).rowCount).toBe(0);
+      await c.query("rollback");
+    } finally {
+      await c.end();
+    }
+  });
+
   it("p_on and p_at are required (null refused, nothing written)", async () => {
     const d = await driver();
     const me: Caller = { user: d.id, role: "driver" };

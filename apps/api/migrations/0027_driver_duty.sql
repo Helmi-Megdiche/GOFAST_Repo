@@ -18,10 +18,12 @@ begin
 end $$;
 
 -- ---- what the writer may read and write -----------------------------------------------------------------------------------------
--- Missions: two columns, and only the rows that block going off duty (accepted, arrived). It reads no order, address or time.
+-- Missions: two columns, and only the caller's OWN rows (review round 1 of DA3, S3: a policy that said only `status in (accepted, arrived)`
+-- let the writer read every driver's active missions; DA3 reads more columns of the same rows, under this one policy). It reads no order,
+-- address or time.
 grant select (driver_id, status) on core.missions to fastgo_driver_writer;
-create policy driver_writer_select on core.missions for select to fastgo_driver_writer
-  using (status in ('accepted', 'arrived'));
+create policy driver_writer_select_mine on core.missions for select to fastgo_driver_writer
+  using (driver_id = core.app_user_id());
 
 -- Duty: a new driver gets a row (insert of the id alone: off duty, no start), the value and its start move by update.
 grant select (driver_id, on_duty, since) on core.driver_duty to fastgo_driver_writer;
