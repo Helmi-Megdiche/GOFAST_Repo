@@ -1,8 +1,11 @@
 // Seed of the full-stack smoke run (GH-183). Fake data only. It creates, through the real API, the one account the
 // smoke tests sign in with, and does nothing if that account already signs in (run it twice: same state).
 // The code is read from the outbox with sms-code.sh, so the stack runs without the worker (`--scale worker=0`).
+// GH-224: it also creates two fake staff accounts (an admin and an agent) with a password and a second factor, for the
+// real-stack tests of the staff routes (T60, DR03). See seedStaff below.
 // Usage: node smoke/seed.mjs [api base, default http://127.0.0.1:14000] [env file, default .env.example]
-// Prints one JSON line: { "phone", "password", "created" }. The values are fake and public (this repo is public).
+// Prints one JSON line: { "phone", "password", "created", "staff": { "admin": { id, email, created }, "agent": {...} } }.
+// The values are fake and public (this repo is public); the TOTP secret is not printed.
 // NEVER run the seed with the worker running or a real SMS provider: +21621 is a real Tunisian mobile range, and only
 // the stopped worker keeps the code in the outbox instead of sending it. The seed checks the worker first and stops.
 import { execFileSync } from "node:child_process";
@@ -10,7 +13,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const base = process.argv[2] ?? "http://127.0.0.1:14000";
@@ -23,6 +26,41 @@ export const SMOKE_ACCOUNT = Object.freeze({
   password: "smoke-fake-password-1",
   name: "Client Smoke",
 });
+
+/**
+ * GH-224: the fake staff of the smoke stack. Fixed ids, so a second run finds them (and `--by` names the admin). The password
+ * and the TOTP secret are fake and public (this repo is public); the secret is encrypted with the smoke env's own fake
+ * TOTP_KEY, which production refuses. The e-mail domain is the reserved @fastgo.example.
+ */
+export const SMOKE_STAFF = Object.freeze({
+  password: "smoke-fake-staff-password-1",
+  // 20 bytes, the size of a real secret. Fake, public: gitleaks:allow
+  totpSecret: Buffer.from("smoke-fake-totp-key!", "ascii"), // gitleaks:allow
+  admin: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a1",
+    role: "admin",
+    name: "Admin Smoke",
+    email: "admin.smoke@fastgo.example",
+  }),
+  agent: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a2",
+    role: "agent",
+    name: "Agent Smoke",
+    email: "agent.smoke@fastgo.example",
+  }),
+});
+
+/** The value of KEY in the env file (compose syntax: no export, optional quotes, trailing comment after a space). */
+function envValue(key) {
+  const line = readFileSync(resolve(composeDir, envFile), "utf8")
+    .split(/\r?\n/)
+    .find((l) => new RegExp(`^\\s*${key}\\s*=`).test(l));
+  return line
+    ?.slice(line.indexOf("=") + 1)
+    .replace(/\s+#.*$/, "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+}
 
 /**
  * The site origin the api expects on a write (#192): SITE_URL of the env file, which is also the browser's address.
@@ -84,6 +122,45 @@ function runningServices() {
   return out.split("\n").map((line) => line.trim()).filter(Boolean);
 }
 
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** One SQL statement through psql in the compose network, as `user` (fake password from the env file). Returns stdout. */
+function psql(user, sql) {
+  const password = { postgres: envValue("POSTGRES_PASSWORD"), fastgo_migrator: envValue("FASTGO_MIGRATOR_PASSWORD") }[user];
+  if (!password) throw new Error(`no password for ${user} in ${envFile}`);
+  const host = "postgres"; // direct to PostgreSQL, like the migrate service: never PgBouncer for the operator
+  return execFileSync(
+    "docker",
+    ["compose", "--env-file", envFile, "run", "--rm", "-T", "--no-deps", "-e", `PGPASSWORD=${password}`, "--entrypoint", "psql",
+      "db-setup", "-h", host, "-U", user, "-d", "fastgo", "-v", "ON_ERROR_STOP=1", "-Atc", sql],
+    { cwd: composeDir, encoding: "utf8" },
+  );
+}
+
+/** APP_ENV of the running api, "" when docker cannot say. */
+function runningApiEnv() {
+  try {
+    return execFileSync("docker", ["compose", "--env-file", envFile, "exec", "-T", "api", "printenv", "APP_ENV"], {
+      cwd: composeDir,
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** The api code that makes a password hash and a stored TOTP secret: the real modules, loaded only when staff is created. */
+async function apiCode() {
+  const src = (file) => pathToFileURL(resolve(here, "../../../apps/api/src/auth", file)).href;
+  const { Passwords } = await import(src("password.ts"));
+  const { encryptSecret, parseTotpKey } = await import(src("totp.ts"));
+  const passwords = new Passwords();
+  return {
+    hash: (password) => passwords.hash(password),
+    encrypt: (secret, accountId) => encryptSecret(secret, parseTotpKey(envValue("TOTP_KEY") ?? ""), accountId),
+  };
+}
+
 /** A 429 means several runs in a minute: say so plainly in the smoke job's log. */
 function answered(step, status) {
   return new Error(status === 429 ? `${step} answered 429: rate limited, wait a minute and run again` : `${step} answered ${status}`);
@@ -119,9 +196,67 @@ export async function seed(options = {}) {
   return { phone, password, created: true };
 }
 
+/**
+ * GH-224: the two staff accounts, only through operator paths that exist: the superuser of the compose database (the login that
+ * db-setup uses) inserts the account rows, because the app and the migrator have no INSERT right on core.accounts (no policy);
+ * the migrator login enrols them with core.staff_totp_enrol, the definer that `staff:totp enrol` calls (the admin first, with no
+ * --by, as the first setup; the agent by the admin). `staff:totp enrol` itself makes a random secret; the smoke test must know
+ * the secret, so the same definer is called with the fixed fake one, encrypted by the same api code. No API route, no change to
+ * the sign-in. The password hash is made by the api's own Passwords class. Run twice, it changes nothing.
+ * `options` exist for the tests: `sql(user, statement)`, `hash`, `encrypt`, `appEnv`.
+ */
+export async function seedStaff(options = {}) {
+  const { base: apiBase = base, sql = psql, appEnv = runningApiEnv } = options;
+  // The same guard as the customer seed and sms-code.sh: only the local smoke stack, never a production one.
+  if (!LOCAL_HOSTS.includes(new URL(apiBase).hostname)) throw new Error(`refused: ${apiBase} is not a local address`);
+  if (/^production$/i.test(envValue("APP_ENV") ?? "") || appEnv() === "production") {
+    throw new Error("refused: APP_ENV=production");
+  }
+  const { admin, agent, password, totpSecret } = SMOKE_STAFF;
+  const ids = [admin.id, agent.id];
+  const state = new Map(
+    sql(
+      "postgres",
+      `select a.id || ' ' || (t.account_id is not null) from core.accounts a left join core.staff_totp t on t.account_id = a.id where a.id in ('${ids.join("','")}')`,
+    )
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => line.split(" ")),
+  );
+  const result = {};
+  if ([admin, agent].every((who) => state.get(who.id) === "true")) {
+    return { admin: { id: admin.id, email: admin.email, created: false }, agent: { id: agent.id, email: agent.email, created: false } };
+  }
+  const code = options.hash && options.encrypt ? options : await apiCode();
+  for (const who of [admin, agent]) {
+    const exists = state.has(who.id);
+    result[who.role] = { id: who.id, email: who.email, created: !exists || state.get(who.id) !== "true" };
+    if (!exists) {
+      const hash = await code.hash(password);
+      if (!/^\$argon2id\$[A-Za-z0-9$=,+/]+$/.test(hash)) throw new Error("unexpected password hash shape");
+      sql(
+        "postgres",
+        `insert into core.accounts (id, kind, role, full_name, email, password_hash, phone_verified_at, status) values ('${who.id}', 'staff', '${who.role}', '${who.name}', '${who.email}', '${hash}', now(), 'active') on conflict (id) do nothing`,
+      );
+    }
+  }
+  // Admin first, with no --by (the first setup); the agent by the admin. An account already enrolled is left alone.
+  for (const [who, by] of [[admin, null], [agent, admin.id]]) {
+    if (state.get(who.id) === "true") continue;
+    const secretHex = code.encrypt(totpSecret, who.id).toString("hex");
+    if (!/^[0-9a-f]+$/.test(secretHex)) throw new Error("unexpected encrypted secret shape");
+    sql(
+      "fastgo_migrator",
+      `select core.staff_totp_enrol('${who.id}'::uuid, decode('${secretHex}', 'hex'), ${by ? `'${by}'::uuid` : "null::uuid"})`,
+    );
+  }
+  return result;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   seed().then(
-    (r) => console.log(JSON.stringify(r)),
+    async (r) => console.log(JSON.stringify({ ...r, staff: await seedStaff() })),
     (e) => {
       console.error(`seed: ${e.message}`);
       process.exit(1);

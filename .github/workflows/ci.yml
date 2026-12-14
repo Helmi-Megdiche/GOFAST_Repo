@@ -610,7 +610,7 @@ jobs:
         working-directory: infra/compose
         run: docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
 
-      - name: Seed the smoke account
+      - name: Seed the smoke account and the fake staff (GH-224)
         working-directory: infra/compose
         run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
 
