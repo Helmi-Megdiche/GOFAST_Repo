@@ -1,0 +1,538 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Ltr,
+  PageHeader,
+  Select,
+  Table,
+  TBody,
+  Td,
+  Textarea,
+  Th,
+  THead,
+  Tr,
+} from "@fastgo/ui";
+import { hasAccess, isBackofficeRole } from "@fastgo/domain";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import {
+  SERVICES,
+  filtersToQueueQuery,
+  filtersToSearch,
+  goNext,
+  goPrevious,
+  parseDispatchFilters,
+  select,
+  withFilters,
+  type DispatchFilters,
+} from "@/lib/dispatch-filters";
+import {
+  assign,
+  assignBody,
+  atRefusalAlert,
+  fetchQueue,
+  isFinal,
+  refusalKeyOf,
+  type AssignmentCreate,
+  type DispatchDriver,
+  type QueueItem,
+  type Via,
+} from "@/lib/dispatch";
+import { DateTime, Money } from "../format";
+import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
+import { useRead } from "../orders/use-read";
+import { useSession } from "../session";
+import { DriversPanel } from "./drivers-panel";
+
+type Notice = { tone: "success" | "error"; text: string };
+type Confirm = { driver: DispatchDriver; via: Via };
+type Attempt = { key: string; body: AssignmentCreate };
+
+/**
+ * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver, oldest slot first, and the drivers of the chosen order. The address is
+ * the source of truth (zone, service, cursors, order). Every role of DR07 reads the queue; the drivers (they carry phones) and the two
+ * ways to assign (offer in the app, assigned by phone) are for the DR08 roles. A confirm step comes before each assignment, and the same
+ * Idempotency-Key and body go again until the API gives a final answer. No map and no live update (phase 2).
+ */
+export function DispatchScreen() {
+  const t = useTranslations("backoffice.dispatch");
+  const nav = useTranslations("backoffice.nav.items");
+  const { state } = useSession();
+  const role =
+    state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
+  const canAssign = role !== null && hasAccess(role, ["DR08"]);
+
+  const params = useSearchParams();
+  const search = params.toString();
+  const filters = parseDispatchFilters(new URLSearchParams(search));
+  const router = useRouter();
+  const pathname = usePathname();
+  const go = (next: DispatchFilters) => {
+    const q = filtersToSearch(next);
+    router.push(q ? `${pathname}?${q}` : pathname);
+  };
+
+  const queueKey = filtersToSearch({ ...filters, order: null });
+  // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
+  const [zones, setZones] = useState<Record<string, string>>({});
+  const { answer, reload } = useRead(async (client) => {
+    const read = await fetchQueue(client, filtersToQueueQuery(filters));
+    if (read.status === "ok")
+      setZones((known) => {
+        const next = { ...known };
+        for (const item of read.queue.items)
+          next[item.departure.zone_id] = item.departure.zone_name;
+        return Object.keys(next).length === Object.keys(known).length ? known : next;
+      });
+    // `at` is when the queue was read: the waiting times are counted from here, not from each render.
+    return { ...read, at: Date.now() };
+  }, queueKey);
+  const now = answer?.at ?? 0;
+  const { client, reload: reloadSession } = useSession();
+
+  // The drivers panel is read again by changing its key after an action.
+  const [round, setRound] = useState(0);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [reason, setReason] = useState("");
+  const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
+  const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
+
+  // Focus goes to the status notice after an action.
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
+
+  const selected: QueueItem | null =
+    answer?.status === "ok"
+      ? (answer.queue.items.find((i) => i.order_id === filters.order) ?? null)
+      : null;
+  const attemptId = (c: Confirm) => `${filters.order}|${c.driver.driver_id}|${c.via}`;
+  const pending = confirm ? attempts[attemptId(confirm)] : undefined;
+
+  const choose = (driver: DispatchDriver, via: Via) => {
+    setNotice(null);
+    setReason("");
+    setConfirm({ driver, via });
+  };
+  const cancel = () => {
+    if (running) return;
+    setConfirm(null);
+  };
+
+  const send = async () => {
+    if (!confirm || !filters.order || running) return;
+    const id = attemptId(confirm);
+    let attempt = attempts[id];
+    if (!attempt) {
+      attempt = {
+        key: crypto.randomUUID(),
+        body: assignBody({
+          orderId: filters.order,
+          driverId: confirm.driver.driver_id,
+          via: confirm.via,
+          reason,
+        }),
+      };
+      const made = attempt;
+      setAttempts((all) => ({ ...all, [id]: made }));
+    }
+    setRunning(true);
+    const result = await assign(client, attempt.key, attempt.body);
+    setRunning(false);
+    if (result.status === "unauthorized") {
+      reloadSession();
+      return;
+    }
+    if (isFinal(result))
+      setAttempts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
+    if (result.status === "created") {
+      setNotice({
+        tone: "success",
+        text: t(confirm.via === "phone" ? "result.assigned" : "result.offered", {
+          name: confirm.driver.name,
+        }),
+      });
+    } else {
+      setNotice({ tone: "error", text: t(`refusals.${refusalKeyOf(result)}`) });
+    }
+    if (isFinal(result)) {
+      // The order may have moved: read the queue and the drivers again, whatever the answer.
+      setConfirm(null);
+      if (result.status === "created") go(select(filters, null));
+      setRound((n) => n + 1);
+      reload();
+    }
+  };
+
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  const alertAfter = answer?.status === "ok" ? answer.queue.refusals_alert_after : null;
+  const zoneOptions = { ...zones };
+  if (filters.zone && !(filters.zone in zoneOptions))
+    zoneOptions[filters.zone] = t("filters.zoneOther");
+  const retry = () =>
+    answer?.status === "rejected" && filters.cursors.length > 0
+      ? go({ ...filters, cursors: [] })
+      : reload();
+
+  return (
+    <>
+      <PageHeader
+        title={nav("dispatch")}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setNotice(null);
+              reload();
+              setRound((n) => n + 1);
+            }}
+          >
+            {t("refresh")}
+          </Button>
+        }
+      />
+      <div
+        ref={noticeRef}
+        tabIndex={-1}
+        aria-live="polite"
+        className="outline-offset-2 focus-visible:outline-2"
+      >
+        {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+      </div>
+      {answer?.status === "ok" ? (
+        <p className="text-sm text-muted">
+          {t("counts", {
+            waiting: answer.queue.counts.waiting,
+            onRun: answer.queue.counts.drivers_on_run,
+            available: answer.queue.counts.drivers_available,
+          })}
+        </p>
+      ) : null}
+      <Card as="section" aria-label={t("filters.label")} className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("filters.zone")}>
+          <Select
+            value={filters.zone ?? ""}
+            onChange={(e) => go(withFilters(filters, { zone: e.target.value || null }))}
+          >
+            <option value="">{t("filters.zoneAll")}</option>
+            {Object.entries(zoneOptions).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <ServiceField filters={filters} onChange={go} />
+      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="dispatch-queue" className="flex min-w-0 flex-col gap-3">
+          <h2 id="dispatch-queue" className="text-h4">
+            {t("queue.title")}
+          </h2>
+          {answer === null ? (
+            <Loading>{t("loading")}</Loading>
+          ) : answer.status !== "ok" ? (
+            <ReadError message={t("error")} retry={t("retry")} onRetry={retry} />
+          ) : (
+            <Card flush className="flex flex-col">
+              {answer.queue.items.length === 0 ? (
+                <p className="p-5 text-muted">{t("queue.empty")}</p>
+              ) : (
+                <Table label={t("queue.caption")} caption={t("queue.caption")} stacked>
+                  <THead>
+                    <Tr>
+                      <Th>{t("queue.columns.code")}</Th>
+                      <Th>{t("queue.columns.waiting")}</Th>
+                      <Th>{t("queue.columns.service")}</Th>
+                      <Th>{t("queue.columns.parcels")}</Th>
+                      <Th alignEnd>{t("queue.columns.cod")}</Th>
+                      <Th>{t("queue.columns.slot")}</Th>
+                      <Th>{t("queue.columns.route")}</Th>
+                      <Th>{t("queue.columns.refusals")}</Th>
+                      {canAssign ? <Th>{t("queue.columns.action")}</Th> : null}
+                    </Tr>
+                  </THead>
+                  <TBody>
+                    {answer.queue.items.map((item) => (
+                      <QueueRow
+                        now={now}
+                        key={item.order_id}
+                        item={item}
+                        alertAfter={alertAfter}
+                        canAssign={canAssign}
+                        selected={item.order_id === filters.order}
+                        onSelect={() => {
+                          setConfirm(null);
+                          go(select(filters, item.order_id));
+                        }}
+                      />
+                    ))}
+                  </TBody>
+                </Table>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+                <p className="text-sm text-muted">
+                  {t("queue.summary", {
+                    count: answer.queue.items.length,
+                    page: filters.cursors.length + 1,
+                  })}
+                </p>
+                <nav aria-label={t("queue.pagination")} className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={filters.cursors.length === 0}
+                    onClick={() => go(goPrevious(filters))}
+                  >
+                    {t("queue.previous")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={answer.queue.next_cursor === null}
+                    onClick={() =>
+                      answer.queue.next_cursor && go(goNext(filters, answer.queue.next_cursor))
+                    }
+                  >
+                    {t("queue.next")}
+                  </Button>
+                </nav>
+              </div>
+            </Card>
+          )}
+        </section>
+        <section aria-labelledby="dispatch-drivers" className="flex min-w-0 flex-col gap-3">
+          {!canAssign ? (
+            <>
+              <h2 id="dispatch-drivers" className="sr-only">
+                {t("queue.title")}
+              </h2>
+              {role ? <p className="text-muted">{t("drivers.agentNote")}</p> : null}
+            </>
+          ) : !filters.order ? (
+            <>
+              <h2 id="dispatch-drivers" className="sr-only">
+                {t("queue.title")}
+              </h2>
+              <p className="text-muted">{t("drivers.prompt")}</p>
+            </>
+          ) : (
+            <>
+              <h2 id="dispatch-drivers" className="text-h4">
+                {t.rich("drivers.title", {
+                  code: () => <Ltr mono>{selected?.tracking_number ?? ""}</Ltr>,
+                })}
+              </h2>
+              {confirm ? (
+                <ConfirmPanel
+                  confirm={confirm}
+                  code={selected?.tracking_number ?? ""}
+                  reason={pending ? (pending.body.reason ?? "") : reason}
+                  locked={pending !== undefined}
+                  running={running}
+                  retry={pending !== undefined}
+                  onReason={setReason}
+                  onConfirm={() => void send()}
+                  onCancel={cancel}
+                />
+              ) : null}
+              <DriversPanel
+                key={`${filters.order}#${round}`}
+                orderId={filters.order}
+                busy={running || confirm !== null}
+                onChoose={choose}
+              />
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function ServiceField({
+  filters,
+  onChange,
+}: {
+  filters: DispatchFilters;
+  onChange: (next: DispatchFilters) => void;
+}) {
+  const t = useTranslations("backoffice.dispatch.filters");
+  const offers = useTranslations("offers");
+  return (
+    <Field label={t("service")}>
+      <Select
+        value={filters.service ?? ""}
+        onChange={(e) =>
+          onChange(
+            withFilters(filters, { service: SERVICES.find((s) => s === e.target.value) ?? null }),
+          )
+        }
+      >
+        <option value="">{t("serviceAll")}</option>
+        {SERVICES.map((s) => (
+          <option key={s} value={s}>
+            {offers(`${s}.name`)}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+function Waiting({ since, now }: { since: string; now: number }) {
+  const t = useTranslations("backoffice.dispatch.queue");
+  const total = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
+  return (
+    <span>
+      {total >= 60
+        ? t("waitingHours", { hours: Math.floor(total / 60), minutes: total % 60 })
+        : t("waitingMinutes", { minutes: total })}
+    </span>
+  );
+}
+
+function QueueRow({
+  now,
+  item,
+  alertAfter,
+  canAssign,
+  selected,
+  onSelect,
+}: {
+  now: number;
+  item: QueueItem;
+  alertAfter: number | null;
+  canAssign: boolean;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const t = useTranslations("backoffice.dispatch.queue");
+  const offers = useTranslations("offers");
+  const alerted = atRefusalAlert(item.refusals, alertAfter);
+  return (
+    <Tr tone={selected ? "highlight" : alerted ? "error" : "default"}>
+      <Td label={t("columns.code")}>
+        <Ltr mono>{item.tracking_number}</Ltr>
+      </Td>
+      <Td label={t("columns.waiting")}>
+        <Waiting since={item.waiting_since} now={now} />
+      </Td>
+      <Td label={t("columns.service")}>
+        <span className="flex flex-wrap items-center gap-1.5">
+          {offers(`${item.service}.name`)}
+          {item.bulky ? <Badge tone="warning">{t("bulky")}</Badge> : null}
+          {item.fragile ? <Badge tone="neutral">{t("fragile")}</Badge> : null}
+        </span>
+      </Td>
+      <Td label={t("columns.parcels")}>{t("parcels", { count: item.parcel_count })}</Td>
+      <Td alignEnd label={t("columns.cod")}>
+        {item.cod_total_millimes > 0 ? <Money millimes={item.cod_total_millimes} /> : "–"}
+      </Td>
+      <Td label={t("columns.slot")}>
+        {t.rich("slot", {
+          from: () => <DateTime value={item.pickup_slot.start_at} />,
+          to: () => <DateTime value={item.pickup_slot.end_at} style="time" />,
+        })}
+      </Td>
+      <Td label={t("columns.route")}>
+        {t("route", { from: item.departure.zone_name, to: item.arrival.zone_name })}
+      </Td>
+      <Td label={t("columns.refusals")}>
+        <span className="flex flex-wrap items-center gap-1.5">
+          {t("refusals", { count: item.refusals })}
+          {alerted ? <Badge tone="danger">{t("alert")}</Badge> : null}
+        </span>
+      </Td>
+      {canAssign ? (
+        <Td label={t("columns.action")}>
+          <Button
+            size="sm"
+            variant={selected ? "primary" : "secondary"}
+            aria-pressed={selected}
+            aria-label={t("selectAria", { code: item.tracking_number })}
+            onClick={onSelect}
+          >
+            {t("select")}
+          </Button>
+        </Td>
+      ) : null}
+    </Tr>
+  );
+}
+
+function ConfirmPanel({
+  confirm,
+  code,
+  reason,
+  locked,
+  running,
+  retry,
+  onReason,
+  onConfirm,
+  onCancel,
+}: {
+  confirm: Confirm;
+  code: string;
+  reason: string;
+  /** The request of a first try is kept for the retry: its reason cannot change. */
+  locked: boolean;
+  running: boolean;
+  retry: boolean;
+  onReason: (value: string) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("backoffice.dispatch.confirm");
+  const phone = confirm.via === "phone";
+  return (
+    <Card
+      as="section"
+      aria-label={t(phone ? "titlePhone" : "titleOffer")}
+      className="flex flex-col gap-3 border-orange"
+      onKeyDown={(e: React.KeyboardEvent) => {
+        // Escape cancels the step, except while a request runs: the answer must be read first.
+        if (e.key === "Escape") {
+          e.preventDefault();
+          if (!running) onCancel();
+        }
+      }}
+    >
+      <h3 className="text-h4">{t(phone ? "titlePhone" : "titleOffer")}</h3>
+      <p className="text-sm">
+        {t.rich(phone ? "textPhone" : "textOffer", {
+          name: confirm.driver.name,
+          code: () => <Ltr mono>{code}</Ltr>,
+        })}
+      </p>
+      {phone ? (
+        <Field label={t("reason")} hint={t("reasonHint")}>
+          <Textarea
+            value={reason}
+            maxLength={500}
+            disabled={locked || running}
+            onChange={(e) => onReason(e.target.value)}
+          />
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={running} onClick={onConfirm}>
+          {running ? t("sending") : retry ? t("retry") : t("confirm")}
+        </Button>
+        <Button variant="ghost" disabled={running} autoFocus onClick={onCancel}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </Card>
+  );
+}

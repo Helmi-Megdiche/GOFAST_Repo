@@ -201,6 +201,118 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.dispatch.confirm.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.dispatch.confirm.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.dispatch.confirm.reason` | السبب (اختياري) | Motif (facultatif) | [ ] |
+| `backoffice.dispatch.confirm.reasonHint` | 500 حرف كحد أقصى. لا يظهر للعميل أبدًا. | 500 caractères au plus. Jamais montré au client. | [ ] |
+| `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
+| `backoffice.dispatch.confirm.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.dispatch.confirm.textOffer` | اقتراح الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
+| `backoffice.dispatch.confirm.textPhone` | تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا. | Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée. | [ ] |
+| `backoffice.dispatch.confirm.titleOffer` | تأكيد العرض | Confirmer l'offre | [ ] |
+| `backoffice.dispatch.confirm.titlePhone` | تأكيد التعيين عبر الهاتف | Confirmer l'affectation par téléphone | [ ] |
+| `backoffice.dispatch.counts` | في الانتظار: {waiting} · في مهمة: {onRun} · متاحون: {available} | En attente : {waiting} · En course : {onRun} · Disponibles : {available} | [ ] |
+| `backoffice.dispatch.drivers.agentNote` | دورك يسمح بعرض قائمة الانتظار فقط. اختيار السائق مخصص للوجستيات والعمليات والإدارة. | Votre rôle consulte la file. Le choix du livreur est réservé à la logistique, aux opérations et à l'administration. | [ ] |
+| `backoffice.dispatch.drivers.call` | اتصال | Appeler | [ ] |
+| `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
+| `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
+| `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
+| `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.lastSeen` | آخر نشاط: <date></date> | Dernière activité : <date></date> | [ ] |
+| `backoffice.dispatch.drivers.lastSeenNone` | لا نشاط | Aucune activité | [ ] |
+| `backoffice.dispatch.drivers.list` | السائقون مرتبون | Livreurs classés | [ ] |
+| `backoffice.dispatch.drivers.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.dispatch.drivers.missions` | {count, plural, zero {لا مهام جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهام جارية} many {# مهمة جارية} other {# مهمة جارية}} | {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
+| `backoffice.dispatch.drivers.notAssignable` | هذا الطلب لم يعد ينتظر سائقًا. | Cette commande n'attend plus de livreur. | [ ] |
+| `backoffice.dispatch.drivers.notEligible` | لا عرض عبر التطبيق | Pas d'offre par l'application | [ ] |
+| `backoffice.dispatch.drivers.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
+| `backoffice.dispatch.drivers.offer` | اقتراح | Proposer | [ ] |
+| `backoffice.dispatch.drivers.offerAria` | اقتراح على {name} | Proposer à {name} | [ ] |
+| `backoffice.dispatch.drivers.phone` | تعيين عبر الهاتف | Affecté par téléphone | [ ] |
+| `backoffice.dispatch.drivers.phoneAria` | تعيين عبر الهاتف: {name} | Affecté par téléphone : {name} | [ ] |
+| `backoffice.dispatch.drivers.position` | آخر موقع: <date></date> | Dernière position : <date></date> | [ ] |
+| `backoffice.dispatch.drivers.positionNone` | لا موقع | Aucune position | [ ] |
+| `backoffice.dispatch.drivers.prompt` | اختر طلبًا من القائمة لعرض السائقين. | Choisissez une commande dans la file pour voir les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.title` | السائقون للطلب <code></code> | Livreurs pour <code></code> | [ ] |
+| `backoffice.dispatch.drivers.vehicle` | المركبة: {vehicle} | Véhicule : {vehicle} | [ ] |
+| `backoffice.dispatch.drivers.vehicleNone` | المركبة غير محددة | Véhicule non renseigné | [ ] |
+| `backoffice.dispatch.drivers.vehicleNote` | المركبة معروضة للعلم فقط: الاختيار يدوي. | Le véhicule est indiqué à titre d'information : vous choisissez à la main. | [ ] |
+| `backoffice.dispatch.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
+| `backoffice.dispatch.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
+| `backoffice.dispatch.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `backoffice.dispatch.drivers.vehicles.voiture` | سيارة | Voiture | [ ] |
+| `backoffice.dispatch.error` | تعذّر تحميل قائمة الانتظار. | Impossible de charger la file. | [ ] |
+| `backoffice.dispatch.filters.label` | تصفية قائمة الانتظار | Filtrer la file | [ ] |
+| `backoffice.dispatch.filters.service` | العرض | Offre | [ ] |
+| `backoffice.dispatch.filters.serviceAll` | كل العروض | Toutes les offres | [ ] |
+| `backoffice.dispatch.filters.zone` | منطقة الاستلام | Zone de collecte | [ ] |
+| `backoffice.dispatch.filters.zoneAll` | كل المناطق | Toutes les zones | [ ] |
+| `backoffice.dispatch.filters.zoneOther` | المنطقة المحددة | Zone du filtre | [ ] |
+| `backoffice.dispatch.loading` | جارٍ تحميل التوزيع… | Chargement du dispatch… | [ ] |
+| `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
+| `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
+| `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
+| `backoffice.dispatch.queue.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.dispatch.queue.columns.cod` | الدفع عند التسليم | Contre-remb. | [ ] |
+| `backoffice.dispatch.queue.columns.code` | الرقم | Numéro | [ ] |
+| `backoffice.dispatch.queue.columns.parcels` | الطرود | Colis | [ ] |
+| `backoffice.dispatch.queue.columns.refusals` | الرفض | Refus | [ ] |
+| `backoffice.dispatch.queue.columns.route` | المسار | Trajet | [ ] |
+| `backoffice.dispatch.queue.columns.service` | العرض | Offre | [ ] |
+| `backoffice.dispatch.queue.columns.slot` | فترة الاستلام | Créneau de collecte | [ ] |
+| `backoffice.dispatch.queue.columns.waiting` | الانتظار | Attente | [ ] |
+| `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
+| `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
+| `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
+| `backoffice.dispatch.queue.parcels` | {count, plural, zero {# طرد} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {count, plural, one {# colis} other {# colis}} | [ ] |
+| `backoffice.dispatch.queue.previous` | السابق | Précédent | [ ] |
+| `backoffice.dispatch.queue.refusals` | {count, plural, zero {لا رفض} one {رفض واحد} two {رفضان} few {# حالات رفض} many {# حالة رفض} other {# رفض}} | {count, plural, one {# refus} other {# refus}} | [ ] |
+| `backoffice.dispatch.queue.route` | {from} → {to} | {from} → {to} | [ ] |
+| `backoffice.dispatch.queue.select` | عرض السائقين | Voir les livreurs | [ ] |
+| `backoffice.dispatch.queue.selectAria` | عرض السائقين، الطلب {code} | Voir les livreurs, commande {code} | [ ] |
+| `backoffice.dispatch.queue.selected` | الطلب المحدد | Commande choisie | [ ] |
+| `backoffice.dispatch.queue.slot` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
+| `backoffice.dispatch.queue.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
+| `backoffice.dispatch.queue.title` | قائمة الانتظار | File d'attente | [ ] |
+| `backoffice.dispatch.queue.waitingHours` | {hours} س {minutes} د | {hours} h {minutes} min | [ ] |
+| `backoffice.dispatch.queue.waitingMinutes` | {minutes} د | {minutes} min | [ ] |
+| `backoffice.dispatch.reasons.busy` | في مهمة | Mission en cours | [ ] |
+| `backoffice.dispatch.reasons.callOnly` | اتصال فقط | Appel seulement | [ ] |
+| `backoffice.dispatch.reasons.cashCeiling` | بلغ سقف النقد | Plafond d'espèces atteint | [ ] |
+| `backoffice.dispatch.reasons.cashNotRemitted` | لم يسلّم الصندوق | Caisse non remise | [ ] |
+| `backoffice.dispatch.reasons.free` | متاح | Libre | [ ] |
+| `backoffice.dispatch.reasons.inspectionExpired` | الفحص الفني منتهٍ | Visite technique à renouveler | [ ] |
+| `backoffice.dispatch.reasons.insuranceExpired` | التأمين منتهٍ | Assurance à renouveler | [ ] |
+| `backoffice.dispatch.reasons.notAvailable` | لا إشارة حديثة | Aucun signe récent | [ ] |
+| `backoffice.dispatch.reasons.offDuty` | خارج الخدمة | Hors service | [ ] |
+| `backoffice.dispatch.reasons.onDuty` | في الخدمة | En service | [ ] |
+| `backoffice.dispatch.reasons.positionLost` | فُقد الموقع (آيفون) | Position perdue (iPhone) | [ ] |
+| `backoffice.dispatch.reasons.zoneNotCovered` | المنطقة غير مغطاة | Zone non couverte | [ ] |
+| `backoffice.dispatch.refresh` | تحديث | Actualiser | [ ] |
+| `backoffice.dispatch.refusals.alreadyAssigned` | لدى سائق هذا الاستلام بالفعل. | Un livreur a déjà cette collecte. | [ ] |
+| `backoffice.dispatch.refusals.busy` | الخدمة مشغولة: لم يُكتب شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
+| `backoffice.dispatch.refusals.callOnly` | لا يمكن لهذا السائق تلقي عرض في التطبيق: اتصل به. | Ce livreur ne peut pas recevoir d'offre dans l'application : appelez-le. | [ ] |
+| `backoffice.dispatch.refusals.cashCeiling` | بلغ هذا السائق سقف النقد. | Ce livreur a atteint son plafond d'espèces. | [ ] |
+| `backoffice.dispatch.refusals.cashNotRemitted` | لم يسلّم هذا السائق الصندوق في الوقت. | Ce livreur n'a pas remis sa caisse à temps. | [ ] |
+| `backoffice.dispatch.refusals.forbidden` | دورك لا يسمح بتعيين سائق. | Votre rôle ne peut pas affecter de livreur. | [ ] |
+| `backoffice.dispatch.refusals.inspectionExpired` | الفحص الفني لهذا السائق غير محدّث. | La visite technique de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.dispatch.refusals.insuranceExpired` | تأمين هذا السائق غير محدّث. | L'assurance de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.dispatch.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
+| `backoffice.dispatch.refusals.keyReused` | أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file. | [ ] |
+| `backoffice.dispatch.refusals.notADriver` | هذا الحساب ليس سائقًا. | Ce compte n'est pas un livreur. | [ ] |
+| `backoffice.dispatch.refusals.notAssignable` | لم يعد هذا الطلب قابلًا للتعيين (غير مؤكد). | Cette commande n'est plus à affecter (elle n'est pas confirmée). | [ ] |
+| `backoffice.dispatch.refusals.notAvailable` | هذا السائق في الخدمة لكن دون إشارة حديثة. | Ce livreur est en service mais n'a donné aucun signe récent. | [ ] |
+| `backoffice.dispatch.refusals.notFound` | هذا الطلب أو السائق لم يعد موجودًا. | Cette commande ou ce livreur n'existe plus. | [ ] |
+| `backoffice.dispatch.refusals.offDuty` | هذا السائق ليس في الخدمة. | Ce livreur n'est pas en service. | [ ] |
+| `backoffice.dispatch.refusals.positionLost` | فُقد موقع هذا السائق (آيفون): اتصل به. | La position de ce livreur iPhone est perdue : appelez-le. | [ ] |
+| `backoffice.dispatch.refusals.reloaded` | أُعيد تحميل القائمة والسائقين. | La file et les livreurs ont été rechargés. | [ ] |
+| `backoffice.dispatch.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
+| `backoffice.dispatch.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
+| `backoffice.dispatch.refusals.zoneNotCovered` | هذا السائق لا يغطي منطقة الاستلام. | Ce livreur ne couvre pas la zone de collecte. | [ ] |
+| `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
+| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
+| `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |

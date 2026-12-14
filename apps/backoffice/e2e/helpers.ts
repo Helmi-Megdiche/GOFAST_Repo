@@ -31,7 +31,14 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
-export type Call = { method: string; path: string; search: string; body: unknown };
+export type Call = {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+  /** The Idempotency-Key header, when sent. */
+  key: string | null;
+};
 
 const unauthorized = {
   error: {
@@ -62,6 +69,12 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** GET /v1/dispatch/queue: a reply, or a function of the query. */
+    queue?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/dispatch/drivers: a reply, or a function of the query. */
+    drivers?: Reply | ((query: URLSearchParams) => Reply);
+    /** POST /v1/dispatch/assignments: a reply, or a function of the call number (0 is the first). */
+    assign?: Reply | ((n: number) => Reply);
   } = {},
 ) {
   const state = {
@@ -74,6 +87,14 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    queue:
+      initial.queue ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    drivers:
+      initial.drivers ??
+      ({ status: 200, body: { items: [] } } as Reply | ((query: URLSearchParams) => Reply)),
+    assign: initial.assign ?? ({ status: 201, body: {} } as Reply | ((n: number) => Reply)),
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -87,7 +108,13 @@ export async function fakeApi(
     } catch {
       body = undefined;
     }
-    state.calls.push({ method: request.method(), path, search: url.search, body });
+    state.calls.push({
+      method: request.method(),
+      path,
+      search: url.search,
+      body,
+      key: request.headers()["idempotency-key"] ?? null,
+    });
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({
         status: reply.status,
@@ -121,6 +148,25 @@ export async function fakeApi(
               (path === "/v1/orders" ? url.searchParams : path.split("/").pop()) as never,
             )
           : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dispatch/queue") {
+      const reply = typeof state.queue === "function" ? state.queue(url.searchParams) : state.queue;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dispatch/drivers") {
+      const reply =
+        typeof state.drivers === "function" ? state.drivers(url.searchParams) : state.drivers;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "POST" && path === "/v1/dispatch/assignments") {
+      const n =
+        state.calls.filter((c) => c.method === "POST" && c.path === "/v1/dispatch/assignments")
+          .length - 1;
+      const reply = typeof state.assign === "function" ? state.assign(n) : state.assign;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }
