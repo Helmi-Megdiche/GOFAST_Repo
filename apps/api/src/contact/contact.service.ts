@@ -178,6 +178,11 @@ export class ContactService {
         // No row points at the object: delete it (an orphan would be a stored file nobody can find or erase).
         if (file) {
           const key = file.key;
+          // Review M5: the error may come from the COMMIT after the server kept the transaction (a cut connection): the key is logged
+          // before the object goes, so a ticket whose file row points at a deleted object can be found. No personal data in it.
+          this.log.error(
+            `ticket insert failed, removing the object (a commit may have succeeded): ${key}`,
+          );
           await this.d.files
             .delete(key)
             // The key is random (no personal data): logged so the object can be removed by hand.

@@ -34,7 +34,11 @@ export const PROVISIONAL = {
    * (50 000 SHA-256, well under a second on a phone); raise it if spam gets through.
    */
   captchaMaxNumber: 100_000,
-  /** GH-27 (team decision, provisional, #189): per IP, new captcha challenges, and contact forms that reach the captcha check. */
+  /**
+   * GH-27 (team decision, provisional, #189): per IP, new captcha challenges, and contact forms that reach the captcha check.
+   * Review M6: Tunisian mobile carriers put many people behind one IPv4 (CGNAT), so these per-IP values (and `multipartReadsPerIp`
+   * below) may refuse a real person on a busy evening: GOFAST can raise them (listed in #189 with the other provisional values).
+   */
   captchaChallengesPerIp: { limit: 30, windowMs: 10 * 60_000 },
   contactRequestsPerIp: { limit: 10, windowMs: 60 * 60_000 },
   /**

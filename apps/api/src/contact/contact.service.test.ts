@@ -1,5 +1,6 @@
 import { CONTACT_NAME_MAX_CHARS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
-import { describe, expect, it } from "vitest";
+import { Logger } from "@nestjs/common";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -222,6 +223,19 @@ describe("GH-27 FE-06: the contact service", () => {
     expect(calls.port).toHaveLength(1);
     expect(files.objects.size).toBe(0);
     expect(captcha.spent.size).toBe(0);
+  });
+
+  it("M5: a failed insert logs the key of the object it removes, at error level", async () => {
+    const error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      const { service, calls } = setup({ portFails: true });
+      await expect(service.create(input(), [upload(SAMPLES["image/webp"])], ctx)).rejects.toThrow();
+      const logged = error.mock.calls.map((c) => String(c[0]));
+      expect(logged.some((l) => /contact\/[0-9a-f-]{36}/.test(l))).toBe(true);
+      expect(calls.port).toHaveLength(1);
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it("5. a failed insert whose clean-up also fails still answers the insert's error", async () => {
