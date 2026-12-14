@@ -204,6 +204,10 @@ const EXPECTED: Record<string, Expect> = {
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
+  // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
+  "core.driver_devices": { app: [], ro: "none", rls: true },
+  "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
 };
 
 // What the worker and the public reader (owner of the definer functions) may do. A table that is not
@@ -308,6 +312,27 @@ const PUBLIC_READER: Record<string, Rights> = {
   },
   "core.companies": { t: ["INSERT"] },
   "core.company_members": { t: ["INSERT", "SELECT"] },
+  // GH-205 (0022): the pre-session reads of the driver sign-in (the hint, the sign-in row, the session's phone check).
+  "core.driver_devices": {
+    c: { SELECT: ["device_hash", "driver_id", "id", "pin_hash", "removed_at"] },
+  },
+  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
+};
+
+// GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
+// back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
+const DRIVER_WRITER: Record<string, Rights> = {
+  "core.accounts": {
+    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+  },
+  "core.driver_devices": {
+    c: {
+      SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
+      INSERT: ["device_hash", "driver_id", "enrolled_at", "label", "pin_hash"],
+      UPDATE: ["last_seen_at", "removed_at"],
+    },
+  },
+  "gestion.audit_events": { t: ["INSERT"] },
 };
 
 // GH-25: the owner of the second-factor definers (staff_totp_*). It reads and writes the secrets table and nothing else, and audits.
@@ -551,6 +576,26 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(ORDER_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-205: fastgo_driver_writer (owner of the driver writes) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_driver_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = DRIVER_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_driver_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(DRIVER_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
+  it("GH-205: the migrator may SET ROLE to the driver writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_driver_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_driver_writer', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
   it("app, worker and readonly belong to no role; no login has a dangerous attribute", async () => {
     const members = await roleList(["fastgo_app", "fastgo_worker", "fastgo_readonly"]);
     expect(members).toEqual([
@@ -574,6 +619,7 @@ describe("grant test: every table, as it is in the database", () => {
     expect(attrs).toEqual([
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
+      { rolname: "fastgo_driver_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
       { rolname: "fastgo_order_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_public_reader", rolcanlogin: false, ...safe },

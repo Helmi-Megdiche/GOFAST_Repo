@@ -1,0 +1,93 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { components } from "@fastgo/contract";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { type CsrfOptions, CSRF_OPTIONS } from "../auth/csrf.ts";
+import { driverCookieOptions } from "../auth/sessions.ts";
+import { ApiError } from "../http/errors.ts";
+import { Operation } from "../http/operation.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { DriverService } from "./driver.service.ts";
+
+type Schemas = components["schemas"];
+type Signed = NonNullable<FastifyRequest["actor"]>;
+
+/** GH-205 DA1: LIV-01 sign-in by phone and PIN, DR19 and DR20 the phones. The sign-out is `DELETE /v1/sessions` (auth). */
+@Controller("v1")
+export class DriverController {
+  constructor(
+    @Inject(DriverService) private readonly drivers: DriverService,
+    @Inject(CSRF_OPTIONS) private readonly cookie: CsrfOptions,
+  ) {}
+
+  @Get("driver/devices/:device_id")
+  @HttpCode(200)
+  @Operation("getDriverDevice")
+  getDriverDevice(
+    @Param("device_id") deviceId: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverDeviceHint"]> {
+    return this.drivers.hint(deviceId, req.ip);
+  }
+
+  @Post("driver/sessions")
+  @HttpCode(201)
+  @Operation("createDriverSession")
+  async createDriverSession(
+    @Body() body: Schemas["DriverSignInRequest"],
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Schemas["DriverSignedIn"]> {
+    // Login CSRF (supervisor on #205, 13 Dec): the cookie transport opens a website session, so it needs an allowed Origin and a
+    // JSON body even without a cookie, like the other session openers (#192). The Android app (bearer) sends no cookie.
+    if (body.transport !== "bearer") {
+      const origin = req.headers.origin;
+      const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
+      if (!origin || !this.cookie.allowedOrigins.includes(origin) || !json)
+        throw new ApiError("ACCESS_DENIED");
+    }
+    const previousSession = (req.cookies ?? {})[this.cookie.cookieName];
+    const s = await this.drivers.signIn(body, { ip: req.ip, previousSession });
+    if (s.cookie) void reply.setCookie(this.cookie.cookieName, s.sessionId, driverCookieOptions());
+    return s.body;
+  }
+
+  @Get("driver/session")
+  @HttpCode(200)
+  @Operation("getDriverSession")
+  getDriverSession(@Req() req: FastifyRequest): Promise<Schemas["DriverMe"]> {
+    return this.drivers.me(req.actor as Signed);
+  }
+
+  @Get("devices")
+  @HttpCode(200)
+  @Operation("listDevices")
+  listDevices(
+    @Req() req: FastifyRequest,
+    @Query() query: { cursor?: string; limit?: number | string },
+  ): Promise<Schemas["DeviceList"]> {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.drivers.list(req.actor as Signed, { cursor: query.cursor, limit });
+  }
+
+  @Delete("devices/:id")
+  @HttpCode(204)
+  @Operation("deleteDevice")
+  async deleteDevice(@Param("id") id: string, @Req() req: FastifyRequest): Promise<void> {
+    await this.drivers.remove(req.actor as Signed, id);
+  }
+}
