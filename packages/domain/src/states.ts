@@ -5,6 +5,8 @@
  * "Le serveur refuse tout autre changement d'état."
  */
 
+import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
+
 export type OrderStatus =
   | "received"
   | "confirmed"
@@ -33,7 +35,11 @@ export type ParcelStatus =
 export type MissionStatus =
   "proposed" | "accepted" | "refused" | "expired" | "arrived" | "finished";
 
-export type EndReason = null | "driverRemoved" | "pickupFailed" | "orderCanceled";
+/**
+ * `withdrawn` (R4): staff took back a `proposed` pickup mission before the driver answered. The order did not move, so it is neither
+ * `driverRemoved` (an order change) nor a cancel. Like the others it is internal: a public call never sets it.
+ */
+export type EndReason = null | "driverRemoved" | "pickupFailed" | "orderCanceled" | "withdrawn";
 
 export type DerivedOutcome =
   "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost";
@@ -127,11 +133,14 @@ export const SCAN_ALLOWED: readonly OrderStatus[] = Object.freeze([
 ] as const);
 
 export type Refusal =
+  | "attemptsExhausted"
   | "illegalTransition"
   | "derivedState"
   | "orderNotAssigned"
   | "noParcelTaken"
   | "endReasonInternal"
+  | "sameActor"
+  | "noActor"
   | "notFound";
 
 export type MoveResult = { ok: true } | { refused: Refusal; from?: string; to?: string };
@@ -180,6 +189,110 @@ export function deriveOrderOutcome(
  */
 export function checkPublicEndReason(endReason: EndReason | undefined): MoveResult {
   return endReason != null ? { refused: "endReasonInternal" } : OK;
+}
+
+/**
+ * R1 (technique-api.md:65, 403 SAME_ACTOR): a loss is validated by someone other than the person who declared it. Compared on the ids of
+ * the accounts, exactly. The caller answers 403 SAME_ACTOR before any write; the table also refuses it (CHECK of 0028).
+ */
+export function checkLossValidation(declaredBy: string, validatedBy: string): MoveResult {
+  if (validatedBy === "") return { refused: "noActor" };
+  return declaredBy === validatedBy ? { refused: "sameActor" } : OK;
+}
+
+/**
+ * R2, DR10: the moves staff make on a parcel, with the state each starts from and the one it ends in. Under the decision of Q1 (no delivery
+ * mission in 26) a parcel that is `in_transit` has a driver; so a retry goes back to the depot (`at_depot`), never to `in_transit`: the next
+ * delivery leaves with a driver (#49, #50).
+ */
+export const STAFF_PARCEL_MOVES = Object.freeze({
+  retry: Object.freeze({
+    from: Object.freeze(["delivery_failed"] as const),
+    to: "at_depot" as const,
+  }),
+  return: Object.freeze({
+    from: Object.freeze(["at_depot", "delivery_failed"] as const),
+    to: "returning" as const,
+  }),
+  found: Object.freeze({ from: Object.freeze(["lost"] as const), to: "at_depot" as const }),
+});
+export type StaffParcelMove = keyof typeof STAFF_PARCEL_MOVES;
+
+/**
+ * A staff move on a parcel: the state must be one the move starts from, and a retry needs an attempt left (R501: DELIVERY_ATTEMPTS_MAX).
+ * A return is allowed at any count (Q8, with a reason the route requires).
+ */
+export function checkStaffParcelMove(
+  kind: StaffParcelMove,
+  parcel: { status: ParcelStatus; attempts: number },
+): MoveResult {
+  const move = STAFF_PARCEL_MOVES[kind];
+  if (!(move.from as readonly ParcelStatus[]).includes(parcel.status))
+    return illegal(parcel.status, move.to);
+  if (kind === "retry" && parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
+    return { refused: "attemptsExhausted" };
+  return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);
+}
+
+/**
+ * R4, DR08: staff take back a proposal. Only a pickup mission that is `proposed` and has not ended; it finishes `withdrawn`.
+ * An `accepted` or `arrived` mission is not a proposal: it goes through the order change (checkUnassign).
+ */
+export function checkWithdrawProposal(mission: {
+  kind: "pickup" | "delivery";
+  status: MissionStatus;
+  endReason: EndReason;
+}): MoveResult {
+  if (mission.kind !== "pickup" || mission.status !== "proposed" || mission.endReason !== null)
+    return illegal(mission.status, "finished");
+  return checkMissionMove(mission, "finished", "withdrawn", [], "cascade");
+}
+
+const refuse = (from: string, to: string): UnassignDecision => ({
+  refused: "illegalTransition",
+  from,
+  to,
+});
+
+export type UnassignDecision =
+  | {
+      ok: true;
+      endReason: "withdrawn" | "driverRemoved";
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+    }
+  | { refused: Refusal; from?: string; to?: string };
+
+/**
+ * R4, DR08: what unassigning a pickup mission does. A `proposed` mission is withdrawn and the order (`confirmed`) stays as it is. An `accepted` or
+ * `arrived` one ends `driverRemoved` through the order change `assigned → confirmed` (checkOrderMove, cascadesOf). Anything else is refused.
+ */
+export function checkUnassign(
+  mission: { kind: "pickup" | "delivery"; status: MissionStatus; endReason: EndReason },
+  orderStatus: OrderStatus,
+): UnassignDecision {
+  if (mission.kind !== "pickup" || mission.endReason !== null)
+    return refuse(mission.status, "finished");
+  if (mission.status === "proposed") {
+    if (orderStatus !== "confirmed") return refuse(orderStatus, orderStatus);
+    const verdict = checkWithdrawProposal(mission);
+    return "ok" in verdict
+      ? { ok: true, endReason: "withdrawn", orderFrom: "confirmed", orderTo: "confirmed" }
+      : refuse(mission.status, "finished");
+  }
+  if (mission.status === "accepted" || mission.status === "arrived") {
+    const verdict = checkOrderMove(orderStatus, "confirmed");
+    if (!("ok" in verdict) || orderStatus !== "assigned") return refuse(orderStatus, "confirmed");
+    const reason = cascadesOf({
+      type: "order",
+      from: orderStatus,
+      to: "confirmed",
+    }).endPickupMission;
+    if (reason !== "driverRemoved")
+      throw new Error("checkUnassign: the cascade of assigned -> confirmed changed");
+    return { ok: true, endReason: reason, orderFrom: "assigned", orderTo: "confirmed" };
+  }
+  return refuse(mission.status, "finished");
 }
 
 /** A direct order change (a client, an agent): derived states are never set by hand. */
