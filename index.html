@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GOFAST delivery tracker</title>
+<meta name="claude:search" content="Progress dashboard for a delivery platform build: countdown to delivery, actions waiting on the lead, scope areas with progress bars, open pull requests and recent merges. A project status board, like a release tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef3f5);--mute:light-dark(#4a5a62,#a9b8bf);
+--panel:light-dark(#e3ecf0,#1b2a32);--line:light-dark(#c9d7dd,#2c3e47);
+--red:light-dark(#e3120b,#ff5a52);--slate:light-dark(#2e6f8e,#7bb6d3);--green:light-dark(#1d7a3e,#52c47a);--amber:light-dark(#9a5b00,#f0b24a);
+--amberbg:light-dark(#fbefd5,#3a2d12);--redbg:light-dark(#fbe3e2,#3b1917);--greenbg:light-dark(#dcefe2,#14301f);
+--serif:"Source Serif 4",Georgia,serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10191e;--ink:#eef3f5;--mute:#a9b8bf;--panel:#1b2a32;--line:#2c3e47;--red:#ff5a52;--slate:#7bb6d3;--green:#52c47a;--amber:#f0b24a;--amberbg:#3a2d12;--redbg:#3b1917;--greenbg:#14301f}
+:root[data-theme=light]{color-scheme:light;--bg:#fff;--ink:#121212;--mute:#4a5a62;--panel:#e3ecf0;--line:#c9d7dd;--red:#e3120b;--slate:#2e6f8e;--green:#1d7a3e;--amber:#9a5b00;--amberbg:#fbefd5;--redbg:#fbe3e2;--greenbg:#dcefe2}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--sans);overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+@media(min-width:720px){main{padding:40px 32px 64px}}
+h1,h2{font-family:var(--serif);font-weight:600;margin:0}
+h1{font-size:1.125rem;color:var(--mute);font-family:var(--sans);font-weight:500}
+h2{font-size:1.375rem;line-height:1.25;margin:0 0 12px}
+section{margin-top:36px}
+a{color:var(--slate);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+.count{font-family:var(--serif);font-weight:600;font-size:clamp(2.5rem,11vw,4.5rem);line-height:1.05;margin:8px 0 4px}
+.sub{color:var(--mute);margin:0}
+.pill{display:inline-block;margin-top:16px;padding:10px 16px;border-radius:12px;font-weight:500;border:1px solid currentColor;max-width:60ch}
+.pill b{font-weight:600}
+.on-track{background:var(--greenbg);color:var(--green)}.at-risk{background:var(--amberbg);color:var(--amber)}.off-track{background:var(--redbg);color:var(--red)}
+.pill span.t{color:var(--ink)}
+.tag{display:inline-block;font-size:.8125rem;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-inline-start:6px;white-space:nowrap}
+.read{margin-top:20px;font-size:.9375rem;color:var(--mute)}.read.old{color:var(--amber);font-weight:500}
+.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:20px}
+.rbar .read{margin:0}
+.rbtn{min-height:44px;min-width:44px;padding:8px 18px;border-radius:12px;border:1px solid var(--slate);background:var(--panel);color:var(--ink);font:500 .9375rem var(--sans);cursor:pointer}
+.rbtn:hover{background:var(--line)}
+.rbtn:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.rbtn[disabled]{cursor:progress;opacity:.8}
+.rnote{margin:8px 0 0;font-size:.875rem;color:var(--mute);max-width:60ch}
+/* timeline */
+.tl{display:flex;flex-direction:column;position:relative;padding-inline-start:4px}
+.tl li{position:relative;padding:0 0 18px 28px}
+.tl li::before{content:"";position:absolute;left:5px;top:20px;bottom:-2px;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl .dot{position:absolute;left:0;top:5px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.tl .done .dot{background:var(--green);border-color:var(--green)}
+.tl .active .dot{background:var(--slate);border-color:var(--slate);box-shadow:0 0 0 4px var(--panel)}
+.tl .d{font-size:.875rem;color:var(--mute)}.tl .l{display:block}
+.tl .done .l{color:var(--mute)}.tl .active .l{font-weight:600}
+.tl .today{padding:0 0 18px 28px;position:relative;color:var(--red);font-weight:600;font-size:.9375rem}
+.tl .today::before{content:"";position:absolute;left:0;top:11px;width:12px;height:2px;background:var(--red);border:0}
+.tl .today::after{content:"";position:absolute;left:12px;top:11px;width:14px;height:2px;background:var(--red)}
+@media(min-width:600px){
+.tl{flex-direction:row;padding:28px 0 0}
+.tl li{flex:1 1 0;padding:22px 8px 0 0}
+.tl li::before{left:12px;right:0;top:5px;bottom:auto;width:auto;height:2px}
+.tl li:last-child::before{display:none}
+.tl .dot{top:0}
+.tl .today{flex:0 0 auto;padding:22px 12px 0 0;align-self:flex-start;position:relative;width:auto}
+.tl .today::before{left:0;top:-4px;width:2px;height:22px}
+.tl .today::after{display:none}
+.tl .today{padding-top:22px}
+}
+/* cards */
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:720px){.cards{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){.cards{grid-template-columns:1fr 1fr 1fr}}
+.card{background:var(--panel);border-radius:12px;padding:14px 16px;border-inline-start:4px solid transparent;display:block}
+.card.urgent{border-inline-start-color:var(--red)}
+.card .w{font-weight:600;display:block}.card .y{color:var(--mute);font-size:.9375rem;display:block;margin-top:2px}
+.urg{color:var(--red);font-size:.875rem;font-weight:600;display:block}
+.ala li{border-top:1px solid var(--line);padding:4px 0}
+.ala li:last-child{border-bottom:1px solid var(--line)}
+.ala a,.ala span.x{display:block;padding:8px 0;min-height:44px}
+.ala span.x{display:flex;align-items:center}
+/* areas */
+.area{padding:14px 0;border-top:1px solid var(--line);display:grid;gap:6px 16px;grid-template-columns:1fr auto}
+.area:last-child{border-bottom:1px solid var(--line)}
+.area .n{font-weight:600}.area .now{grid-column:1/-1;color:var(--mute);font-size:.9375rem;margin:0}
+.area .due{color:var(--mute);font-size:.875rem;text-align:end;white-space:nowrap}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+.track{flex:1;height:10px;border-radius:5px;background:var(--panel);overflow:hidden}
+.fill{height:100%;background:var(--slate);border-radius:5px}
+.pct{font-variant-numeric:tabular-nums;font-size:.875rem;width:3ch;text-align:end}
+.pct{width:4ch}
+.chip{display:inline-block;font-size:.875rem;font-weight:500;padding:1px 10px;border-radius:999px;background:var(--panel);color:var(--ink);margin-inline-start:8px;vertical-align:1px}
+.chip.almost{background:var(--greenbg);color:var(--green)}.chip.active{background:var(--slate);color:#fff}
+.chip.review{background:var(--amberbg);color:var(--amber)}.chip.blocked{background:var(--redbg);color:var(--red);border:1px solid var(--red)}
+:root[data-theme=dark] .chip.active{color:#10191e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chip.active{color:#10191e}}
+.area.blocked .fill{background:var(--red)}.area.blocked .n{color:var(--red)}
+@media(min-width:720px){
+.area{grid-template-columns:minmax(150px,1.1fr) 2.4fr 90px;align-items:center}
+.area .head{grid-column:1}.area .now{grid-column:2;grid-row:1/3}.area .bar{grid-column:1;grid-row:2}
+.area .due{grid-column:3;grid-row:1/3}
+}
+.area .head{grid-column:1/-1}
+@media(min-width:720px){.area .head{grid-column:1}}
+/* prs */
+.pr{padding:12px 0;border-top:1px solid var(--line)}
+.pr:last-of-type{border-bottom:1px solid var(--line)}
+.pr .top{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.pr a{display:inline-flex;align-items:center;min-height:44px;padding-inline-end:4px;font-weight:600}
+.pr .m{color:var(--mute);font-size:.9375rem;margin:0}
+.cs{font-size:.875rem;font-weight:500;padding:1px 10px;border-radius:999px;background:var(--panel)}
+.cs.green{background:var(--greenbg);color:var(--green)}.cs.running{background:var(--amberbg);color:var(--amber)}.cs.red{background:var(--redbg);color:var(--red)}
+.main{margin-top:12px;font-size:.9375rem}
+.merged li{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line);align-items:baseline;flex-wrap:wrap}
+.merged .when{color:var(--mute);font-size:.875rem;white-space:nowrap;margin-inline-start:auto}
+.merged a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.merged .tt{flex:1 1 200px}
+.th li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;margin-bottom:6px;background:var(--panel)}
+.th li.need{background:var(--redbg);border-inline-start:4px solid var(--red);font-weight:500}
+.th .s{white-space:nowrap;font-size:.875rem;color:var(--mute)}.th .need .s{color:var(--red);font-weight:600}
+
+/* glance */
+.glance{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
+@media(min-width:720px){.glance{grid-template-columns:repeat(4,1fr)}}
+a.tile{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+a.tile .num{font-family:var(--serif);font-weight:600;font-size:clamp(2rem,9vw,2.75rem);line-height:1.1;font-variant-numeric:tabular-nums}
+a.tile .num small{font-size:.5em;color:var(--mute);font-weight:600}
+a.tile .lab{font-size:.9375rem;font-weight:500;color:var(--mute)}
+a.tile:hover{border-color:var(--slate)}
+a.tile.hot{background:var(--redbg);border-color:var(--red);border-inline-start-width:6px}
+a.tile.hot .num,a.tile.hot .lab{color:var(--red)}
+a.tile:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+/* section nav */
+.snav{display:none}
+@media(min-width:900px){
+.snav{display:block;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.snav ul{display:flex;gap:4px;white-space:nowrap}
+.snav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-weight:500;text-decoration:none}
+.snav a:hover{text-decoration:underline}
+}
+section,details.sec{scroll-margin-top:56px}
+/* changes */
+.chg{list-style:disc;padding-inline-start:1.25rem}
+.chg li{padding:3px 0;max-width:80ch}
+/* needs: numbered */
+.card{position:relative}
+.card .no{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:600;font-size:.875rem;margin-inline-end:8px;vertical-align:1px}
+.card .w a{display:inline-flex;align-items:center;min-height:44px}
+.code{margin-top:10px;display:flex;gap:8px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.code code{flex:1;font:400 .8125rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap;user-select:all}
+.cbtn{min-height:44px;min-width:76px;padding:6px 12px;border-radius:8px;border:1px solid var(--slate);background:var(--panel);color:var(--ink);font:500 .875rem var(--sans);cursor:pointer;flex:none}
+.cbtn:hover{background:var(--line)}
+.cbtn:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+/* pr groups */
+.pg{margin:18px 0 4px;font:600 1rem var(--sans);color:var(--mute)}
+.pg:first-child{margin-top:0}
+.pr .au{color:var(--mute);font-size:.9375rem}
+.pr .tt{flex:1 1 180px}
+.pl{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;font-weight:600;font-size:.875rem}
+/* details */
+details.sec{margin-top:36px;border-top:1px solid var(--line)}
+details.sec>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font:600 1.375rem/1.25 var(--serif);padding:8px 0;list-style-position:inside}
+details.sec>summary:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+details.sec>summary .cnt{font:500 .9375rem var(--sans);color:var(--mute);margin-inline-start:10px}
+details.sec[open]>summary{margin-bottom:8px}
+/* thread chips */
+.th .tl2{display:flex;flex-direction:column}
+.th .nt{color:var(--mute);font-size:.9375rem;font-weight:400}
+.th .s{align-self:flex-start;padding:1px 10px;border-radius:999px;background:var(--bg);font-weight:500}
+.th .s.st-needs{background:var(--redbg);color:var(--red);font-weight:600;border:1px solid var(--red)}
+.th .s.st-working{background:var(--amberbg);color:var(--amber)}
+.th .s.st-ready{background:var(--panel);color:var(--slate);border:1px solid var(--slate)}
+.th .s.st-done{background:var(--greenbg);color:var(--green)}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--mute);font-size:.9375rem}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+.err{color:var(--red)}
+.vnote{color:var(--mute);font-size:.9375rem;margin-top:4px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="application/json" id="data">{
+  "readAt": "2026-12-15T13:45:55Z",
+  "repo": "https://github.com/Helmi-Megdiche/GOFAST_Repo",
+  "planUrl": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
+  "delivery": "2027-01-15",
+  "freeze": "2027-01-08",
+  "verdict": {
+    "state": "on-track",
+    "inferred": true,
+    "text": "On track. 9 PRs merged since last night (client space, contact form, driver sign-in, WAF, backups). The queue is now Ala's approvals: 5 of 6 open PRs wait on him.",
+    "at": "2026-12-15T13:45:00Z"
+  },
+  "milestones": [
+    {
+      "date": "2026-12-18",
+      "label": "Driver sign-in and COD on main",
+      "state": "done"
+    },
+    {
+      "date": "2026-12-21",
+      "label": "Dispatch contract approved (P1a, P1b)",
+      "state": "active"
+    },
+    {
+      "date": "2026-12-23",
+      "label": "Orders list live in the back office",
+      "state": "active"
+    },
+    {
+      "date": "2026-12-31",
+      "label": "Client space fully on the API",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-04",
+      "label": "Driver app gate",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-05",
+      "label": "Dispatch API merged",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-08",
+      "label": "Freeze",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-15",
+      "label": "Delivery to GOFAST",
+      "state": "todo"
+    }
+  ],
+  "needsYou": [
+    {
+      "id": "staging",
+      "what": "Order the staging server",
+      "why": "Contabo 6 vCPU / 12 GB EU + Hetzner BX11. Backups and WAF are merged and wait for a real server.",
+      "link": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
+      "urgent": true
+    },
+    {
+      "id": "k6",
+      "what": "Give the k6 load figures",
+      "why": "Peak orders per day, peak factor and p95 target. Asked in the proof thread.",
+      "urgent": true
+    },
+    {
+      "id": "a1b",
+      "what": "Pick the Android token storage plugin (driver app A1b)",
+      "why": "Asked in the driver thread."
+    },
+    {
+      "id": "cash3",
+      "what": "Confirm 3 cash values (or keep the defaults)",
+      "why": "Defaults in use: warning at 80 %, late handover 18:00 next day, Logistique allows going over.",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/234"
+    },
+    {
+      "id": "ruleset",
+      "what": "Apply the main ruleset once #243 merges",
+      "why": "Command is in the plan thread.",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/243"
+    },
+    {
+      "id": "notice",
+      "what": "Send the notice to GOFAST",
+      "why": "Draft ready. Dated, by e-mail and registered post.",
+      "link": "https://claude.ai/artifact/PNDMzXF1BudeWQcHNFookM",
+      "inferred": true
+    }
+  ],
+  "waitsOnAla": [
+    {
+      "what": "Approve #243 CODEOWNERS (unblocks the ruleset)",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/243"
+    },
+    {
+      "what": "Approve #244 process changes, answer #245",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/244"
+    },
+    {
+      "what": "Approve #228 contract for staff orders",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/228"
+    },
+    {
+      "what": "Final on #232 orders list and on the incidents screen",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/232"
+    },
+    {
+      "what": "Fix conflicts in #238 Google sign-in",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/238"
+    },
+    {
+      "what": "Open the DA2 and DA3 PRs, and the driver:offer plan",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/205"
+    },
+    {
+      "what": "OK on #234 cash plan and #223 dispatch contract",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/234"
+    }
+  ],
+  "areas": [
+    {
+      "name": "Public site",
+      "state": "almost",
+      "pct": 98,
+      "now": "Contact form on the real API (#248 merged).",
+      "due": "2026-12-31",
+      "links": [
+        248
+      ]
+    },
+    {
+      "name": "Client space",
+      "state": "almost",
+      "pct": 92,
+      "now": "Claims on the real API (#247 merged). Google sign-in #238 waits on conflict fix.",
+      "due": "2026-12-31",
+      "links": [
+        238
+      ]
+    },
+    {
+      "name": "Back office orders",
+      "state": "review",
+      "pct": 55,
+      "now": "#232 green, waits on Ala's final.",
+      "due": "2026-12-30",
+      "links": [
+        232
+      ]
+    },
+    {
+      "name": "Dispatch",
+      "state": "active",
+      "pct": 30,
+      "now": "Contract P1b (#223) waits on Ala. Screen after the API.",
+      "due": "2027-01-07",
+      "links": [
+        228
+      ]
+    },
+    {
+      "name": "Incidents",
+      "state": "review",
+      "pct": 40,
+      "now": "Short version built. Waits on Ala's final.",
+      "due": "2027-01-08",
+      "links": []
+    },
+    {
+      "name": "Dispatch and missions API",
+      "state": "active",
+      "pct": 45,
+      "now": "DA2 and DA3 reviewed, PRs not opened yet. #228 waits on Ala.",
+      "due": "2027-01-08",
+      "links": [
+        228
+      ]
+    },
+    {
+      "name": "Driver side",
+      "state": "active",
+      "pct": 35,
+      "now": "Driver app signs in on the real API (#249 merged). Token storage choice open.",
+      "due": "2027-01-08",
+      "inferred": true,
+      "links": [
+        249
+      ]
+    },
+    {
+      "name": "Cash and COD",
+      "state": "active",
+      "pct": 20,
+      "now": "Plan #234 waits on Ala's OK. 3 values on defaults.",
+      "due": "2027-01-08",
+      "links": []
+    },
+    {
+      "name": "Staging and hardening",
+      "state": "active",
+      "pct": 35,
+      "now": "Guard, backups and WAF merged (#236, #246, #250). Needs the server.",
+      "due": "2027-01-08",
+      "links": [
+        236,
+        246,
+        250
+      ]
+    },
+    {
+      "name": "Delivery report",
+      "state": "active",
+      "pct": 20,
+      "now": "Skeleton with evidence map. Needs k6 figures.",
+      "due": "2027-01-15",
+      "links": []
+    }
+  ],
+  "threads": [
+    {
+      "title": "Prepare proof for 15 Jan delivery",
+      "state": "needs you",
+      "note": "k6 figures"
+    },
+    {
+      "title": "Put a driver on the real API",
+      "state": "needs you",
+      "note": "token storage plugin"
+    },
+    {
+      "title": "Build cash sessions and COD tracking",
+      "state": "needs you",
+      "note": "3 cash values"
+    },
+    {
+      "title": "Build back-office orders and dispatch screens",
+      "state": "working",
+      "note": "waits on Ala"
+    }
+  ],
+  "holidays": [
+    "2026-12-17",
+    "2027-01-01"
+  ],
+  "changes": [
+    "Merged: #237, #240, #242 (client space API), #247, #248 (claims and contact form on the web), #249 (driver app sign-in on the real API).",
+    "Merged: #236 (staging guard and backups), #246 and #250 (WAF in Caddy).",
+    "Still no ruleset on main: #243 (CODEOWNERS) waits on Ala.",
+    "#238 Google sign-in needs its conflicts fixed by Ala."
+  ],
+  "waitsOnLead": [],
+  "autoEveryMin": 60,
+  "prs": [
+    {
+      "n": 244,
+      "title": "GH-process: draft PR at first push, fresh reviewers, verdict line, main CI per commit, migration number test",
+      "author": "Helmi (lead)",
+      "checks": "green",
+      "detail": "16 of 16 passed",
+      "group": "approval",
+      "gate": "Ala's approval"
+    },
+    {
+      "n": 243,
+      "title": "R3 R6: CODEOWNERS names Helmi and Ala on every path",
+      "author": "Helmi (lead)",
+      "checks": "green",
+      "detail": "16 of 16 passed",
+      "group": "approval",
+      "gate": "Ala's approval, then you apply the ruleset"
+    },
+    {
+      "n": 238,
+      "title": "GH-212 R103 T07: Google sign-in on the API (hidden on the web until phase 2)",
+      "author": "Ala",
+      "checks": "green",
+      "detail": "17 of 17 passed",
+      "group": "approval",
+      "gate": "Ala fixes conflicts, then merge"
+    },
+    {
+      "n": 232,
+      "title": "BO-03 DR03: back-office orders list and order detail (26c-1)",
+      "author": "Helmi (lead)",
+      "checks": "green",
+      "detail": "17 of 17 passed",
+      "group": "approval",
+      "gate": "Ala's final, then merge"
+    },
+    {
+      "n": 228,
+      "title": "BO-03 DR04 GH-221: contract for staff orders (list filters, staff block, event actor, customer lookup)",
+      "author": "Helmi (lead)",
+      "checks": "green",
+      "detail": "16 of 16 passed",
+      "group": "approval",
+      "gate": "Ala's approval"
+    },
+    {
+      "n": 217,
+      "title": "GH-183: api-mode fakes checked against the contract (A1 change 2)",
+      "author": "Helmi (lead)",
+      "checks": "green",
+      "detail": "16 of 16 passed",
+      "group": "approval",
+      "gate": "Final, then merge",
+      "inferred": true
+    }
+  ],
+  "mainChecks": {
+    "state": "green",
+    "detail": "18 passed, 0 running on 4fca1a2 (Merge pull request #250 from Helmi-Megdiche/claude/project-t)"
+  },
+  "merged": [
+    {
+      "n": 250,
+      "title": "H1 GH-235: deploy ships the WAF Caddy image by digest (three-image deploy)",
+      "at": "2026-12-15T13:26:23Z"
+    },
+    {
+      "n": 246,
+      "title": "H1 T58 GH-235: Coraza WAF with OWASP CRS in Caddy, smoke in blocking mode, t58.sh",
+      "at": "2026-12-15T10:47:25Z"
+    },
+    {
+      "n": 249,
+      "title": "LIV-01 GH-49: driver app sign-in on the real API (A1, cookie transport)",
+      "at": "2026-12-15T10:37:55Z"
+    },
+    {
+      "n": 248,
+      "title": "FE-06 GH-33: contact form on the real API (ticket, self-hosted captcha, 5 MB file)",
+      "at": "2026-12-15T10:37:51Z"
+    },
+    {
+      "n": 247,
+      "title": "ESP-06 GH-33: client claims C06 C07 on the real API",
+      "at": "2026-12-15T09:52:09Z"
+    },
+    {
+      "n": 242,
+      "title": "GH-27 FE-06: the contact form opens a ticket (self-hosted captcha, multipart upload limited before reading, S3 store)",
+      "at": "2026-12-15T01:48:29Z"
+    },
+    {
+      "n": 240,
+      "title": "GH-24 ESP-06 R801-R804: client claims (create, list, read, reply, reopen within 30 days of the first close)",
+      "at": "2026-12-15T01:27:38Z"
+    },
+    {
+      "n": 237,
+      "title": "GH-182 R605: return balance blocks a cash order; account close refuses an open balance",
+      "at": "2026-12-15T01:06:28Z"
+    }
+  ]
+}</script>
+<script>
+{
+const D0 = JSON.parse(document.getElementById('data').textContent);
+let D = D0;
+const TZ = 'Africa/Tunis';
+const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const add = (p, ...k) => { k.forEach(c => c && p.append(c)); return p; };
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+const link = (u, c, x) => { const a = $('a', c, x); a.href = safeUrl(u) || '#'; a.rel = 'noopener'; return a; };
+const tag = t => $('span', 'tag', t);
+const fmt = (o, d) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: TZ }, o)).format(d);
+const parts = d => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d).filter(p => p.type !== 'literal').map(p => [p.type, +p.value]));
+const ymd = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const dayLabel = (s, wd) => { const t = new Date(ymd(s)); return (wd ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short' }).format(t) + ' ' : '') + new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(t); };
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const stamp = iso => { const d = new Date(iso); return fmt({ weekday: 'short' }, d) + ' ' + fmt({ day: 'numeric', month: 'short' }, d) + ', ' + fmt({ hour: '2-digit', minute: '2-digit', hour12: false }, d); };
+
+const app = document.getElementById('app');
+let render = function () {
+const scrollY0 = window.scrollY; const openIds = new Set([...document.querySelectorAll('details.sec[open]')].map(d => d.id));
+app.textContent = '';
+const now = new Date();
+const p = parts(now);
+const todayStr = p.year + '-' + String(p.month).padStart(2, '0') + '-' + String(p.day).padStart(2, '0');
+const todayU = Date.UTC(p.year, p.month - 1, p.day);
+const DAY = 864e5;
+const daysTo = s => Math.round((ymd(s) - todayU) / DAY);
+function workDays(s) { let n = 0; for (let t = todayU + DAY; t <= ymd(s); t += DAY) { const w = new Date(t).getUTCDay(); if (w && w < 6 && !(D.holidays||[]).some(h => ymd(h) === t)) n++; } return n; }
+
+const hdr = $('header');
+add(hdr, $('h1', null, 'GOFAST delivery tracker'));
+const dd = daysTo(D.delivery);
+add(hdr, $('p', 'count', dd >= 0 ? plural(dd, 'day') + ' to delivery' : plural(-dd, 'day') + ' past delivery'));
+const fz = workDays(D.freeze);
+add(hdr, $('p', 'sub', (daysTo(D.freeze) >= 0 ? plural(fz, 'working day') + ' to freeze' : 'Freeze passed') + ' (' + dayLabel(D.freeze, true) + ')'));
+const v = D.verdict || {};
+const st = ['on-track', 'at-risk', 'off-track'].includes(v.state) ? v.state : 'at-risk';
+const pill = $('p', 'pill ' + st);
+pill.append($('span', 't', v.text || ''));
+if (v.inferred) pill.append(tag('inferred'));
+add(hdr, pill);
+{
+  const atOk = v.at && !isNaN(new Date(v.at));
+  add(hdr, $('p', 'vnote', atOk ? "Lead's note, " + stamp(v.at).replace(/^(\w+ )(\d+ \w+), /, '$1$2, ') : "Lead's note"));
+  if (D.live && Array.isArray(D.prs)) {
+    const real = D.prs.filter(x => !x.draft);
+    const nA = real.filter(x => x.group === 'approval' || (x.group === 'red' && x.login !== 'Helmi-Megdiche')).length;
+    const nY = real.filter(x => x.group === 'ready' || (x.group === 'red' && x.login === 'Helmi-Megdiche')).length;
+    const nR = real.filter(x => x.group === 'red').length;
+    add(hdr, $('p', 'vnote', 'From GitHub: ' + nA + ' PRs wait on Ala, ' + nY + ' wait on you, ' + nR + ' with red checks.'));
+  }
+}
+add(hdr, rbar);
+app.append(hdr);
+
+const order = [];
+function sec(title, id) { const s = $('section'); s.id = id; s.append($('h2', null, title)); app.append(s); order.push([title, id]); return s; }
+function fold(title, id, n) { const d = $('details', 'sec'); d.id = id; const sm = $('summary', null, title); if (n != null) sm.append($('span', 'cnt', String(n))); d.append(sm); app.append(d); order.push([title, id]); return d; }
+const arr = k => Array.isArray(D[k]) ? D[k] : [];
+const grpOf = x => ['ready', 'approval', 'running', 'red'].includes(x.group) ? x.group : (x.checks === 'red' ? 'red' : x.checks === 'running' ? 'running' : 'approval');
+const prs = arr('prs');
+const needs = arr('needsYou').map((x, i) => [x, i]).sort((a, b) => (!!b[0].urgent - !!a[0].urgent) || a[1] - b[1]);
+const ala = arr('waitsOnAla'), lead = arr('waitsOnLead'), chg = arr('changes');
+const nReady = prs.filter(x => grpOf(x) === 'ready').length;
+const nGreen = prs.filter(x => x.checks === 'green').length;
+
+// at a glance
+{
+  const g = $('nav', 'glance'); g.setAttribute('aria-label', 'At a glance');
+  const tile = (href, n, lab, hot, small) => { const a = $('a', 'tile' + (hot ? ' hot' : '')); a.href = href; const nm = $('span', 'num', String(n)); if (small) nm.append($('small', null, small)); add(a, nm, $('span', 'lab', lab)); return a; };
+  add(g, tile('#needs', needs.length, 'Needs you', needs.length > 0), tile('#ala', ala.length, 'Waits on Ala'), tile('#prs', nReady, 'Ready to merge'), tile('#prs', nGreen, 'Open PRs, green', false, ' / ' + prs.length));
+  app.append(g);
+}
+const navSlot = $('div'); app.append(navSlot);
+// what changed
+if (D.live && D.liveChanged) {
+  const s = sec('What changed', 'changed');
+  const lst = (title, items, empty) => {
+    s.append($('h3', 'pg', title)); const ul = $('ul', 'chg');
+    items.forEach(x => ul.append($('li', null, '#' + x.n + ' ' + x.title)));
+    if (!items.length) ul.append($('p', 'sub', empty));
+    s.append(ul);
+  };
+  lst('Merged in the last 24 hours', D.liveChanged.merged, 'Nothing merged.');
+  lst('Opened in the last 24 hours', D.liveChanged.opened, 'Nothing opened.');
+} else if (chg.length) {
+  const s = sec(D.readAt ? 'Notes from ' + dayLabel(fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }, new Date(D.readAt)).split('/').reverse().join('-')) : 'What changed', 'changed'); const ul = $('ul', 'chg');
+  chg.forEach(x => ul.append($('li', null, x)));
+  s.append(ul);
+}
+// needs you
+{
+  const s = sec('Needs you now', 'needs'); const g = $('div', 'cards');
+  needs.forEach(([x], i) => {
+    const c = $('div', 'card');
+    if (x.urgent) { c.classList.add('urgent'); c.append($('span', 'urg', 'Urgent')); }
+    const w = $('span', 'w'); w.append($('span', 'no', String(i + 1)));
+    const u = safeUrl(x.link);
+    w.append(u ? link(u, null, x.what) : document.createTextNode(x.what || ''));
+    if (x.inferred) w.append(tag('inferred'));
+    if (x.auto) w.append(tag('from GitHub'));
+    add(c, w, x.why ? $('span', 'y', x.why) : null);
+    if (x.cmd) {
+      const box = $('div', 'code'); const code = $('code', null, x.cmd);
+      const b = $('button', 'cbtn', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy command for: ' + (x.what || ''));
+      b.addEventListener('click', () => {
+        const ok = () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); };
+        const fail = () => { const r = document.createRange(); r.selectNodeContents(code); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); b.textContent = 'Select and copy'; setTimeout(() => { b.textContent = 'Copy'; }, 3000); };
+        try { navigator.clipboard.writeText(x.cmd).then(ok, fail); } catch (e) { fail(); }
+      });
+      add(box, code, b); c.append(box);
+    }
+    g.append(c);
+  });
+  if (!needs.length) g.append($('p', 'sub', 'Nothing waits on you.'));
+  s.append(g);
+}
+// ala + lead
+function plain(title, id, items) {
+  const s = sec(title, id); const ul = $('ul', 'ala');
+  items.forEach(x => { const li = $('li'); li.append(safeUrl(x.link) ? link(x.link, null, x.what) : $('span', 'x', x.what)); if (x.auto) li.append(tag('from GitHub')); ul.append(li); });
+  if (!items.length) ul.append($('p', 'sub', 'Nothing.'));
+  s.append(ul);
+}
+plain('Waits on Ala', 'ala', ala);
+if (lead.length) plain('Waits on lead review', 'lead', lead);
+// timeline
+{
+  const s = sec('Milestones', 'milestones'); const ul = $('ul', 'tl'); let placed = false;
+  const mk = () => { const t = $('li', 'today'); t.textContent = 'Today, ' + dayLabel(todayStr, true); return t; };
+  const ms = arr('milestones').slice().sort((a, b) => a.date < b.date ? -1 : 1);
+  ms.forEach(m => {
+    if (!placed && m.date > todayStr) { ul.append(mk()); placed = true; }
+    const li = $('li', ['done', 'active'].includes(m.state) ? m.state : 'todo');
+    add(li, $('span', 'dot'), $('span', 'd', dayLabel(m.date, true)), $('span', 'l', m.label));
+    ul.append(li);
+  });
+  if (!placed) ul.append(mk());
+  s.append(ul);
+}
+// areas
+{
+  const s = sec('Scope for 15 Jan', 'areas');
+  arr('areas').forEach(a => {
+    const pc = Math.max(0, Math.min(100, +a.pct || 0));
+    const r = $('div', 'area' + (a.state === 'blocked' ? ' blocked' : ''));
+    const h = $('div', 'head'); add(h, $('span', 'n', a.name), $('span', 'chip ' + a.state, a.state));
+    const bar = $('div', 'bar'); const tr = $('div', 'track'); tr.setAttribute('role', 'progressbar'); tr.setAttribute('aria-label', a.name); tr.setAttribute('aria-valuenow', pc); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', 100);
+    const f = $('div', 'fill'); f.style.width = pc + '%'; tr.append(f); add(bar, tr, $('span', 'pct', pc + '%'));
+    const now = $('p', 'now', a.now);
+    (Array.isArray(a.links) ? a.links : []).forEach(n => { if (Number.isFinite(+n)) { now.append(document.createTextNode(' ')); const l = link(D.repo + '/pull/' + (+n), 'pl', '#' + (+n)); l.setAttribute('aria-label', 'Pull request ' + (+n)); now.append(l); } });
+    add(r, h, bar, now, $('span', 'due', 'by ' + dayLabel(a.due)));
+    s.append(r);
+  });
+}
+// prs
+{
+  const s = sec('Open PRs', 'prs'); const box = $('div');
+  [['ready', 'Ready to merge'], ['approval', 'Waiting for approval'], ['running', 'Checks running'], ['red', 'Red checks']].forEach(([k, lab]) => {
+    const list = prs.filter(x => grpOf(x) === k); if (!list.length) return;
+    box.append($('h3', 'pg', lab + ' (' + list.length + ')'));
+    list.forEach(x => {
+      const r = $('div', 'pr'); const top = $('div', 'top');
+      const cs = $('span', 'cs ' + x.checks, 'checks ' + x.checks); if (x.detail) cs.title = x.detail;
+      add(top, link(D.repo + '/pull/' + x.n, null, '#' + x.n), $('span', 'tt', x.title), x.author ? $('span', 'au', x.author) : null, cs);
+      if (x.inferred) top.append(tag('inferred'));
+      add(r, top, x.gate ? $('p', 'm', 'Gate: ' + x.gate) : null);
+      box.append(r);
+    });
+  });
+  if (!prs.length) box.append($('p', 'sub', 'No open PRs.'));
+  const mc = D.mainChecks;
+  if (mc) { const m = $('p', 'main'); add(m, document.createTextNode('Main branch checks: '), $('span', 'cs ' + mc.state, mc.state), document.createTextNode(' ' + (mc.detail || ''))); box.append(m); }
+  s.append(box);
+}
+// merged
+{
+  const items = arr('merged'); const s = fold('Merged recently', 'merged', items.length); const ul = $('ul', 'merged');
+  items.forEach(x => { const li = $('li'); add(li, link(D.repo + '/pull/' + x.n, null, '#' + x.n), $('span', 'tt', x.title), $('span', 'when', stamp(x.at))); ul.append(li); });
+  s.append(ul);
+}
+// threads
+{
+  const items = arr('threads'); const s = fold('Threads at work', 'threads', items.length); const ul = $('ul', 'th');
+  const cls = { 'needs you': 'st-needs', working: 'st-working', ready: 'st-ready', done: 'st-done' };
+  items.forEach(x => {
+    const need = x.state === 'needs you'; const li = $('li', need ? 'need' : '');
+    const l = $('span', 'tl2'); l.append($('span', null, x.title)); if (x.note) l.append($('span', 'nt', x.note));
+    add(li, l, $('span', 's ' + (cls[x.state] || ''), x.state));
+    ul.append(li);
+  });
+  s.append(ul);
+}
+// section nav (wide screens only; tiles are the nav on phones)
+{
+  const n = $('nav', 'snav scroll'); n.setAttribute('aria-label', 'Sections'); const ul = $('ul');
+  order.forEach(([t, id]) => { const li = $('li'); const a = $('a', null, t); a.href = '#' + id; li.append(a); ul.append(li); });
+  n.append(ul); navSlot.replaceWith(n);
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const d = document.getElementById(a.getAttribute('href').slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; });
+// footer
+{
+  const f = $('footer'); const pa = $('p'); pa.append(link(D.planUrl, null, 'Open the plan'));
+  add(f, pa, $('p', null, 'Inferred items are marked. Figures come from GitHub and the plan.'));
+  app.append(f);
+}
+for (const id of openIds) { const d = document.getElementById(id); if (d) d.open = true; }
+window.scrollTo(0, scrollY0);
+}
+// ---- live mode: reads GitHub's public REST API in the browser ----
+const KEY = 'gofast-dash-live-v1', COOL = 30;
+const slug = String(D0.repo || '').replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+const API = 'https://api.github.com/repos/' + slug;
+const WHO = { 'Helmi-Megdiche': 'Helmi (lead)', AlaaSalem12: 'Ala' };
+const curGate = {};
+arr0('prs').forEach(x => { if (x && x.gate && x.gate !== 'Review') curGate[x.n] = x.gate; });
+Object.entries(D0.prGates || {}).forEach(([k, g]) => { curGate[k] = g; });
+function arr0(k) { return Array.isArray(D0[k]) ? D0[k] : []; }
+let remaining = null, resetAt = null, calls = 0, mode = 'snapshot', failReason = '', busy = false, cool = 0, timer = null;
+async function gh(path) {
+  calls++;
+  const r = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json' } });
+  const rem = r.headers.get('x-ratelimit-remaining'), rs = r.headers.get('x-ratelimit-reset');
+  if (rem != null && rem !== '') remaining = +rem;
+  if (rs) resetAt = new Date(+rs * 1000);
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+const summarize = runs => {
+  const failed = runs.filter(r => ['failure', 'cancelled', 'timed_out', 'action_required'].includes(r.conclusion)).length;
+  const running = runs.filter(r => r.status !== 'completed').length;
+  const passed = runs.filter(r => r.status === 'completed' && ['success', 'neutral', 'skipped'].includes(r.conclusion)).length;
+  if (failed) return { state: 'red', detail: failed + ' failed, ' + passed + ' passed', passed, running };
+  if (running) return { state: 'running', detail: passed + ' passed, ' + running + ' running', passed, running };
+  return { state: 'green', detail: passed + ' of ' + runs.length + ' passed', passed, running };
+};
+const runsOf = async ref => { const r = await gh('/commits/' + ref + '/check-runs?per_page=100'); return Array.isArray(r.check_runs) ? r.check_runs : []; };
+const optional = p => p.catch(e => (e && e.status) ? null : Promise.reject(e));
+async function fetchLive() {
+  calls = 0;
+  const [pulls, closed, rulesets, openIssues] = await Promise.all([
+    gh('/pulls?state=open&per_page=100'),
+    gh('/pulls?state=closed&sort=updated&direction=desc&per_page=30'),
+    optional(gh('/rulesets')),
+    optional(gh('/issues?state=open&per_page=100'))
+  ]);
+  const [sums, mainRuns] = await Promise.all([
+    Promise.all(pulls.map(p => runsOf(p.head.sha).then(summarize))),
+    runsOf('main')
+  ]);
+  const d = JSON.parse(JSON.stringify(D0));
+  d.readAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const openNums = new Set(pulls.map(p => p.number));
+  d.prs = pulls.map((p, i) => {
+    const s = sums[i], login = p.user && p.user.login || '?', mine = login === 'Helmi-Megdiche';
+    const group = s.state === 'red' ? 'red' : s.state === 'running' ? 'running' : mine ? 'approval' : 'ready';
+    let gate = s.state === 'red' ? 'Fix red checks (' + (mine ? 'you' : WHO[login] || login) + ')' : s.state === 'running' ? 'Checks running' : mine ? 'Waits on Ala: approval' : 'Ready: review and merge (you)';
+    if (curGate[p.number]) gate += '. Note: ' + curGate[p.number];
+    return { n: p.number, title: String(p.title) + (p.draft ? ' (draft)' : ''), author: WHO[login] || login, login, draft: !!p.draft, checks: s.state, detail: s.detail, group, gate, auto: true };
+  });
+  const H24 = Date.now() - 864e5;
+  d.live = true;
+  d.liveChanged = {
+    merged: closed.filter(x => x && x.merged_at && new Date(x.merged_at) >= H24).sort((a, b) => new Date(b.merged_at) - new Date(a.merged_at)).slice(0, 10).map(x => ({ n: x.number, title: String(x.title) })),
+    opened: pulls.filter(x => new Date(x.created_at) >= H24).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10).map(x => ({ n: x.number, title: String(x.title) + (x.draft ? ' (draft)' : '') }))
+  };
+  const sha = mainRuns[0] && mainRuns[0].head_sha ? mainRuns[0].head_sha.slice(0, 7) : null;
+  const ms = summarize(mainRuns);
+  d.mainChecks = { state: ms.state, detail: ms.passed + ' passed, ' + ms.running + ' running' + (sha ? ' on ' + sha : '') };
+  d.merged = closed.filter(x => x && x.merged_at).sort((a, b) => new Date(b.merged_at) - new Date(a.merged_at)).slice(0, 8)
+    .map(x => ({ n: x.number, title: String(x.title), at: new Date(x.merged_at).toISOString().replace(/\.\d+Z$/, 'Z') }));
+  // curated items: drop those whose PR or issue is closed or merged
+  const issueOpen = Array.isArray(openIssues) && openIssues.length < 100 ? new Set(openIssues.map(x => x.number)) : null;
+  let extra = 0;
+  const base = slug.toLowerCase();
+  const stillOpen = async it => {
+    if (it.id === 'ruleset') return true;
+    const m = /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/(pull|issues)\/(\d+)/i.exec(it.link || '');
+    if (!m || m[1].toLowerCase() !== base) return true;
+    const n = +m[3];
+    if (openNums.has(n)) return true;
+    if (m[2] === 'pull') return false;
+    if (issueOpen) return issueOpen.has(n);
+    if (extra >= 5) return true;
+    extra++;
+    try { return (await gh('/issues/' + n)).state !== 'closed'; } catch (e) { return true; }
+  };
+  const keep = async list => (await Promise.all((list || []).map(async it => [it, await stillOpen(it)]))).filter(x => x[1]).map(x => x[0]);
+  d.needsYou = await keep(d.needsYou);
+  d.waitsOnAla = await keep(d.waitsOnAla);
+  if (Array.isArray(rulesets) && rulesets.length > 0) d.needsYou = d.needsYou.filter(x => x.id !== 'ruleset');
+  // who each PR waits on
+  const has = (list, n) => list.some(x => new RegExp('/pull/' + n + '(\\D|$)').test(x.link || ''));
+  const url = n => D0.repo + '/pull/' + n;
+  d.prs.forEach(x => {
+    if (x.draft) return;
+    const mine = x.login === 'Helmi-Megdiche';
+    if (x.group === 'ready' && !has(d.needsYou, x.n)) d.needsYou.push({ what: 'Review and merge #' + x.n + ' ' + x.title, why: 'Opened by ' + x.author + ', checks green.', link: url(x.n), auto: true });
+    if (x.group === 'red' && mine && !has(d.needsYou, x.n)) d.needsYou.push({ what: 'Fix red checks on #' + x.n + ' ' + x.title, why: x.detail, link: url(x.n), auto: true });
+    if (x.group === 'approval' && !has(d.waitsOnAla, x.n)) d.waitsOnAla.push({ what: 'Approve #' + x.n + ' ' + x.title, link: url(x.n), auto: true });
+    if (x.group === 'red' && !mine && !has(d.waitsOnAla, x.n)) d.waitsOnAla.push({ what: 'Fix red checks on #' + x.n + ' ' + x.title, link: url(x.n), auto: true });
+  });
+  return d;
+}
+// persistent refresh bar
+const read = $('p', 'read'), note = $('p', 'rnote');
+const rbar = $('div', 'rbar');
+const btn = $('button', 'rbtn', 'Refresh'); btn.type = 'button';
+add(rbar, read, btn);
+const hhmm = d => fmt({ hour: '2-digit', minute: '2-digit', hour12: false }, d);
+function setStatus() {
+  const left = remaining != null ? ' ' + remaining + ' GitHub API calls left this hour' + (remaining < 15 && resetAt ? ' (resets ' + hhmm(resetAt) + ')' : '') + '.' : '';
+  read.classList.remove('old');
+  if (mode === 'live') { read.textContent = 'Live from GitHub, ' + hhmm(new Date(D.readAt)) + '.' + left; note.textContent = 'Refresh reads GitHub now.'; }
+  else {
+    read.textContent = (mode === 'cache' ? 'Cached live data from ' : 'Snapshot from ') + stamp(D.readAt) + ' Tunis.' + (failReason ? ' Live data unavailable here (' + failReason + ').' : ' Loading live data...') + left;
+    if (failReason && (Date.now() - new Date(D.readAt)) > 6 * 36e5) read.classList.add('old');
+    note.textContent = '';
+  }
+  if (!rbar.parentNode || !note.parentNode) { /* header rebuilt by render() */ }
+}
+function setBtn() {
+  btn.disabled = busy || cool > 0;
+  btn.textContent = busy ? 'Loading...' : cool > 0 ? 'Refresh (' + cool + ' s)' : 'Refresh';
+}
+const reason = e => {
+  if (e && e.status === 403 || e && e.status === 429) return 'rate limit reached' + (resetAt ? ', resets ' + hhmm(resetAt) : '');
+  if (e && e.status) return 'GitHub answered ' + e.status;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  return 'network blocked or offline';
+};
+async function refresh() {
+  if (busy || cool > 0) return;
+  busy = true; setBtn();
+  try {
+    const d = await fetchLive();
+    D = d; mode = 'live'; failReason = '';
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { }
+    render();
+  } catch (e) { failReason = reason(e); }
+  busy = false; cool = COOL; setStatus(); setBtn();
+  clearInterval(timer);
+  timer = setInterval(() => { cool--; if (cool <= 0) { cool = 0; clearInterval(timer); } setBtn(); }, 1000);
+}
+btn.addEventListener('click', refresh);
+// the header is rebuilt by render(): keep the status note after the bar
+const _render = render;
+render = function () { _render(); const h = app.querySelector('header'); if (h) h.append(note); setStatus(); setBtn(); };
+try {
+  const c = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (c && Array.isArray(c.prs) && new Date(c.readAt) > new Date(D0.readAt)) { D = c; mode = 'cache'; }
+} catch (e) { }
+render();
+refresh();
+
+}
+</script>
+</body>
+</html>
