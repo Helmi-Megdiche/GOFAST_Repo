@@ -6,7 +6,7 @@ get:
     slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered
     by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter
     of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
-  tags: [driver]
+  tags: [pricing]
   x-roles: [admin, operations, logistics, management]
   x-replay: none
   x-cahier: cahier

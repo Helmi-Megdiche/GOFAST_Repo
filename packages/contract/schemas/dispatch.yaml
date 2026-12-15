@@ -309,7 +309,7 @@ DispatchDriver:
       description: The last request the driver's devices made. Null when none.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     device_platform:
-      description: The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled.
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). Null when no device is enrolled.
       oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
     active_missions:
       type: integer

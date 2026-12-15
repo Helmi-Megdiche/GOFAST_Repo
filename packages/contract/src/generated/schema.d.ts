@@ -261,7 +261,7 @@ export interface paths {
         };
         /**
          * List the driver accounts with the state of their papers
-         * @description Addition to the cahier (BO-11, GES-03; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`): `expiresSoon` is 30 days or less, and the 7-day alert of GES-03 is a notification (alerts), not a state of this list. A paper that is `expired` or `missing` blocks assignment (R302). The row shows the server-made `active_device_id`, never the phone's secret `device_id` (RV-45).
+         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`: `ok`, `expired`, `missing`, from R302 "avec assurance et visite à jour"). A paper that is `expired` or `missing` blocks assignment (R302). `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
          */
         get: operations["listDrivers"];
         put?: never;
@@ -1285,7 +1285,7 @@ export interface components {
             active_missions: number;
             /** @description Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A, January); the shape is then added in a later version. */
             cash: null;
-            /** @description The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
+            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`. */
@@ -1363,9 +1363,7 @@ export interface components {
         };
         /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
         DriverListItem: {
-            /** @description The `id` of the driver's active `Device` (the id made by the server, the `{id}` of `DELETE /v1/devices/{id}`). It is never the phone's secret `device_id`, which no route returns (RV-45). Null when no device is enrolled. */
-            active_device_id: components["schemas"]["ResourceId"] | null;
-            /** @description The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
+            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description As in `DriverProfile`. Null until set. */
@@ -1381,7 +1379,7 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             /** @description From the driver profile. Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
-            /** @description The délégations the driver covers (the `id` of the zones of `GET /v1/zones`). */
+            /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
             zones: components["schemas"]["ResourceId"][];
         };
         /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
@@ -1404,7 +1402,7 @@ export interface components {
             insurance_until: string | null;
             /** @description Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
-            /** @description The délégations the driver covers (the `zone_id` of `QuoteZone`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
+            /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
             zones: components["schemas"]["ResourceId"][];
         };
         /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the profile already has changes nothing and answers 200. */
@@ -1846,10 +1844,10 @@ export interface components {
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
         /**
-         * @description The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis (GES-03, R302). `missing`: no date set. `expired`: the date is before today (the driver is refused for assignment, R302). `expiresSoon`: valid, and 30 days or less remain (the last day included). `ok`: more than 30 days remain. The 7-day alert of GES-03 ("alertes à 30 et 7 jours") is a notification (alerts), not a state of this list: a paper 7 days from expiry is still `expiresSoon` here.
+         * @description The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. `expired` and `missing` block assignment (R302).
          * @enum {string}
          */
-        PaperState: "ok" | "expiresSoon" | "expired" | "missing";
+        PaperState: "ok" | "expired" | "missing";
         /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
         ParcelMove: {
             from: components["schemas"]["ParcelStatus"];

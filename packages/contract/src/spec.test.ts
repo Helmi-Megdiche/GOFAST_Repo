@@ -1735,9 +1735,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(String(o.op.description)).toContain("DR19");
   });
 
-  it("BO-11 GH-223: a driver row has the profile fields, the paper states and the server-made device id, never the phone's secret", () => {
+  it("BO-11 GH-223: a driver row has the profile fields and the paper states, no device id", () => {
     expect(Object.keys(props("DriverListItem")).sort()).toEqual([
-      "active_device_id",
       "device_platform",
       "driver_id",
       "inspection_until",
@@ -1751,22 +1750,43 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "zones",
     ]);
     expect(Object.keys(props("DriverListItem"))).not.toContain("device_id");
-    expect(String(props("DriverListItem").active_device_id?.description)).toContain("RV-45");
-    expect(text(props("DriverListItem").active_device_id)).toContain('"null"');
+    expect(text(props("DriverListItem").device_platform)).toContain("last_seen_at");
+    expect(text(props("DriverListItem").device_platform)).toContain('"null"');
     expect(text(props("DriverListItem").last_seen_at)).toContain('"null"');
     expect(text(props("DriverListItem").vehicle_kind)).toContain("VehicleKind");
     expect(text(props("DriverListItem").insurance_until)).toContain('"format":"date"');
     expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
   });
 
-  it("GES-03 GH-223: paper states are ok, expiresSoon (30 days or less), expired, missing; the 7-day alert is a notification", () => {
-    expect(schemas.PaperState?.enum).toEqual(["ok", "expiresSoon", "expired", "missing"]);
+  it("R302 GH-223: paper states are ok, expired, missing; expired and missing block assignment; GES-03 is L2", () => {
+    expect(schemas.PaperState?.enum).toEqual(["ok", "expired", "missing"]);
     const d = String(schemas.PaperState?.description);
-    expect(d).toContain("30 days");
-    expect(d).toContain("7");
-    expect(d).toContain("notification");
+    expect(d).toContain("R302");
+    expect(d).not.toMatch(/GES-03|30 days|expiresSoon/);
+    const desc = String(find("listDrivers").op.description);
+    expect(desc).toContain("missing");
+    expect(desc).toContain("R302");
+    expect(desc).not.toMatch(/GES-03|expiresSoon/);
+    expect(desc).toContain("DR19");
+    expect(desc).toMatch(/`phone`[^.]*DR19[^.]*dispatch-drivers/s);
     expect(Object.keys(props("DriverPapers")).sort()).toEqual(["inspection", "insurance"]);
     expect(schemas.DriverPapers?.required).toEqual(["insurance", "inspection"]);
+  });
+
+  it("GH-223: no active_device_id in the drivers schemas; device_platform is the device with the latest last_seen_at", () => {
+    for (const n of ["DriverListItem", "DriverProfile", "DispatchDriver"]) {
+      if (schemas[n]) expect(text(schemas[n]), n).not.toContain("active_device_id");
+    }
+    for (const n of ["DriverListItem", "DispatchDriver"]) {
+      expect(text(props(n).device_platform), n).toContain("most recent `last_seen_at`");
+      expect(text(props(n).device_platform), n).not.toContain("latest device");
+    }
+    expect(text(props("DriverListItem").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
+    expect(text(props("DriverProfile").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
+  });
+
+  it("GH-223: the zones route uses the same tag as zone-checks", () => {
+    expect(find("listZones").op.tags).toEqual(find("createZoneCheck")?.op.tags ?? ["pricing"]);
   });
 
   it("DR18 GH-223: GET /v1/zones is the cahier route, read by Admin, Ops, Log, Dir, no replay, no write here", () => {
@@ -1777,18 +1797,16 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(o.op["x-replay"]).toBe("none");
     expect(operations.filter((x) => x.path === "/v1/zones").map((x) => x.method)).toEqual(["GET"]);
     expect(String(o.op.description)).toContain("Agent");
-    expect(Object.keys(props("ZoneStaff"))).toEqual(
-      expect.arrayContaining([
-        "id",
-        "name",
-        "name_ar",
-        "name_en",
-        "governorate",
-        "governorate_ar",
-        "governorate_en",
-        "active",
-      ]),
-    );
+    expect(Object.keys(props("ZoneStaff")).sort()).toEqual([
+      "active",
+      "governorate",
+      "governorate_ar",
+      "governorate_en",
+      "id",
+      "name",
+      "name_ar",
+      "name_en",
+    ]);
     expect(schemas.ZoneStaff?.required).toContain("active");
   });
 });
