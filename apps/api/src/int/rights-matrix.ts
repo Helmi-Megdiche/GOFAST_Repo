@@ -190,10 +190,15 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    operations: [read("listDevices")],
-    missing: { what: "drivers and vehicles (only the phones list exists)", blockedBy: BO },
+    operations: [],
+    blockedBy: `drivers and vehicles: ${BO}`,
   },
-  { id: "DR20", letters: { Log: "G", Adm: "G" }, operations: [write("deleteDevice")] },
+  {
+    id: "DR20",
+    letters: { Log: "G", Adm: "G" },
+    // The phones list (technique-api.md:20, /v1/devices: "Driver (own), Logistique, Admin") is the read of DR20, not of DR19 (B1, round 1 of #273).
+    operations: [read("listDevices"), write("deleteDevice")],
+  },
   {
     id: "DR21",
     letters: { Dir: "V", Ops: "G", Agt: "A", Log: "V", SC: "G", Cpt: "V", Adm: "G" },
@@ -400,22 +405,7 @@ export type Finding = {
   reason: string;
 };
 
-export const KNOWN_FINDINGS: Finding[] = [
-  {
-    operation: "listDevices",
-    role: "management",
-    direction: "allowedButRefused",
-    reason:
-      "DR19 gives Dir V (see the phones); the route's x-roles are driver, logistics, admin (noted on #205)",
-  },
-  {
-    operation: "listDevices",
-    role: "operations",
-    direction: "allowedButRefused",
-    reason:
-      "DR19 gives Ops V (see the phones); the route's x-roles are driver, logistics, admin (noted on #205)",
-  },
-];
+export const KNOWN_FINDINGS: Finding[] = [];
 
 /** The contract roles the matrix signs in as (everything but `public`). */
 export const SIGNED_IN_ROLES = [
