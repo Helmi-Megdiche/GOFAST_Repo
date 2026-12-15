@@ -9,8 +9,7 @@ post:
     request); another type or a larger file answers 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`, a
     file the scan refuses 422 RULE_REFUSED on `file` with the reason `infected` (nothing is stored), and an unavailable scan or store
     503 PROVIDER_UNAVAILABLE (send again). The `photo_id` is usable once, in a `pickupFailed` or `deliveryFailed` event of this
-    mission (one photo per parcel); see `PhotoId`. Allowed while the mission is `accepted` or `arrived`, else 409 STATE_CONFLICT
-    with the field `status` and the reason `illegalMove`; another driver's mission answers 404. A photo taken offline is kept on the
+    mission (one photo per parcel); see `PhotoId`. The order of the answers: 400 on the file; 404 for another driver's mission (the mission is found in any state); replay of the `Idempotency-Key` (the first 201 again, before any state check); then the state. Allowed while the mission is `accepted` or `arrived`. A photo that arrives after the order was cancelled, the mission reassigned or `finished` (a queued photo, LIV-10) answers 200 `MissionPhotoNotStored` (`stored` false, reason `missionEnded`), nothing stored, so the phone's queue drains. A mission never `accepted` (`proposed`, `refused`, `expired`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`. A photo taken offline is kept on the
     phone and sent when the network returns (LIV-10; on iPhone, when the app is reopened, R407). `Idempotency-Key` (R202): the same
     key with the same file answers the first 201 again and stores no second photo.
   tags: [missions]
@@ -30,6 +29,11 @@ post:
           file:
             contentType: image/jpeg, image/png
   responses:
+    "200":
+      description: The mission can no longer take the photo (cancel, reassignment, finished); nothing is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/MissionPhotoNotStored" }
     "201":
       description: The photo is scanned and stored.
       content:

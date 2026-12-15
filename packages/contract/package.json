@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@fastgo/config": "workspace:*",
+    "@fastgo/domain": "workspace:*",
     "@redocly/cli": "2.78.0",
     "@types/node": "^24.0.0",
     "eslint": "^10.14.0",

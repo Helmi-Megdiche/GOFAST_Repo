@@ -50,7 +50,7 @@ MissionParcels:
     items:
       description: >-
         P1c: the parcels one by one (barcode and offline check). Not in `required` only so that the API can adopt it in a later
-        slice (additive); once it does, it is always present on an `accepted` or `arrived` mission and may be absent while the
+        slice (additive); once it does, it is always present on an `accepted` or `arrived` mission and absent while the
         mission is `proposed` (an offer shows the totals only).
       type: array
       items: { $ref: "#/MissionParcel" }
@@ -66,7 +66,7 @@ MissionParcel:
       description: The parcel's code-barre (BO-08, one per parcel); what `pickedUp` carries.
     offline_check:
       description: >-
-        R402, the design of 15 Dec (the cahier gives no fingerprint design). Null unless this is a `delivery` mission, owned by
+        R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by
         the signed-in driver, in `accepted` or `arrived`: never in an offer, never in a WebSocket payload, never in a log. Null
         for a pickup mission.
       oneOf: [{ $ref: "#/OfflineCheck" }, { type: "null" }]
@@ -76,37 +76,54 @@ OfflineCheck:
     What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit
     code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts
     it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code,
-    never per mission (two salts would let a driver intersect two buckets). The phone wipes all of it when the server answers
+    never per mission (two salts would let a driver intersect two buckets). Derivation, the same on the phone and on the API:
+    PBKDF2-HMAC-SHA256 with the password the 4-digit code as ASCII bytes, the salt the 16 random bytes of `salt` followed by the 16
+    bytes of `parcel_id` (the UUID without dashes, big-endian, as 16 bytes), `iterations` rounds, a derived key of 32 bytes (there is
+    no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`,
+    salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations:
+    derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers
     a verified proof or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`.
     Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not
     yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and
     the attempt limit of R401 (no value: GOFAST decides).
   required: [alg, salt, iterations, fingerprint, max_attempts, valid_until]
+  example:
+    alg: pbkdf2-sha256-t8
+    salt: AAECAwQFBgcICQoLDA0ODw
+    iterations: 100000
+    fingerprint: b6
+    max_attempts: 2
+    valid_until: "2026-12-15T21:00:00Z"
   additionalProperties: false
   properties:
     alg:
       type: string
       const: pbkdf2-sha256-t8
       description: >-
-        PBKDF2-HMAC-SHA256 of the code with `salt` and the parcel id as `info`, the first 8 bits kept (`t8`), computed by WebCrypto on
-        Android and in the iPhone PWA.
+        PBKDF2-HMAC-SHA256, password = the code as ASCII, salt = `salt` bytes then the 16 bytes of `parcel_id`, dkLen 32, the first
+        byte kept (`t8`, 8 bits), computed by WebCrypto on Android and in the iPhone PWA. Full derivation and a test vector on
+        `OfflineCheck`.
     salt:
       type: string
       description: 16 random bytes, base64url without padding (the encoding is the contract's choice, the cahier gives none).
     iterations:
       type: integer
       minimum: 1
-      description: The PBKDF2 iteration count, a server setting (PROVISIONAL, [À FIXER]).
+      description: >-
+        The PBKDF2 iteration count stored with this fingerprint, the one used to make it. Not the current setting: the setting may
+        change later, this count stays with the code. A server setting at the time of making (PROVISIONAL, [À FIXER]).
     fingerprint:
       type: string
       pattern: "^[0-9a-f]{2}$"
       description: The first 8 bits of the result as two lowercase hexadecimal characters.
     max_attempts:
       type: integer
-      minimum: 0
+      minimum: 1
       description: >-
         The attempts left to the phone: the R401 limit minus the wrong codes already counted by the server at the time of sending
-        (one shared budget). The R401 limit is a server setting with no value yet ([À FIXER], GOFAST decides).
+        (one shared budget). At least 1: when no attempt is left, `offline_check` is null and the code is checked online (agent
+        after the limit). It is the phone's guide only: the server compares with its own count at reception
+        (`POST /v1/parcels/{id}/proofs`), not with this value. The R401 limit is a server setting with no value yet ([À FIXER], GOFAST decides).
     valid_until:
       description: After it the phone wipes the check and the code can only be verified online. A server setting (PROVISIONAL, [À FIXER]).
       $ref: "common.yaml#/UtcTimestamp"
@@ -118,6 +135,14 @@ Mission:
     default; it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when
     R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his
     cash handover) or when the parcel goes through the depot.
+    The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or
+    `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`),
+    which is his departure toward the recipient ("Départ vers le destinataire"), those parcels go `in_transit` and the order goes
+    from `picked_up` (Prise en charge) to `in_transit` (En route: "un colis part vers le destinataire"), in the same transaction; a
+    parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the
+    proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by `deliveryFailed` from the driver or by an
+    agent's decision (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it
+    `delivery_failed`.
     The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
   required:
     - id
@@ -272,8 +297,10 @@ MissionEventPickedUp:
   type: object
   description: >-
     LIV-05, LIV-06, BO-08. Pickup mission, `arrived`. `parcels` are the barcodes scanned, one per parcel; the order becomes
-    `Prise en charge` when at least one is scanned, the scanned parcels become `taken`, the unscanned ones stay `to_collect`,
-    and the pickup mission is `finished`.
+    `Prise en charge` when at least one is scanned (regles.md line 33), the scanned parcels become `taken`, and the pickup mission is
+    `finished`. The parcels not scanned go to `canceled` (Annulé, "colis jamais remis au livreur", regles.md line 53) and take no
+    part in the delivery leg; the order keeps going with the scanned ones. Whether GOFAST wants this for a parcel the sender
+    forgot is for Helmi to confirm; the cahier text is followed.
   required: [event_id, occurred_at, type, parcels]
   additionalProperties: false
   properties:
@@ -312,7 +339,7 @@ FailureReasonCode:
   type: string
   description: >-
     R502, GOFAST's answers of 6 Nov 2026: recipient absent, phone unreachable, recipient refuses the parcel, address incorrect or
-    not found, other. The domain's `FAILURE_REASONS`, copied value for value (a test compares the two lists).
+    not found, other. The domain's `FAILURE_REASONS`, copied value for value (a test imports `FAILURE_REASONS` from `@fastgo/domain` and compares).
   enum: [recipientAbsent, phoneUnreachable, recipientRefused, addressIncorrect, other]
 PhotoId:
   description: >-
@@ -323,7 +350,9 @@ ParcelProofRequest:
   type: object
   description: >-
     LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or
-    offline. The parcel is the path's. Photo and signature proofs are phase 2: the only proof kind is the code. Fields follow the
+    offline. The parcel is the path's. The only proof kind is the code, and every parcel gets one (plan of #230, source of the choice). This is
+    narrower than the cahier's table of proofs (GOFAST answers D8: the code only with COD, a photo with position otherwise; LIV-07 is
+    L1): a gap, noted in the PR, for Helmi and GOFAST to settle. Fields follow the
     `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location`
     (here `position`).
   required: [event_id, occurred_at, client_sent_at, proof]
@@ -354,7 +383,8 @@ DeliveryProof:
       minimum: 0
       description: >-
         The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over
-        the `max_attempts` it was given, together with the proof, is treated as a tampered app (R404): same rejected path.
+        the attempts the server has left for the parcel (not the `max_attempts` the phone was given), together with the proof, is treated
+        as a tampered app (R404): same rejected path.
 ProofStatus:
   type: string
   enum: [verified, rejected]
@@ -362,8 +392,9 @@ ProofRejectReason:
   type: string
   description: >-
     Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
-    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew).
-  enum: [codeInvalid, timeOutOfWindow, clockUntrusted]
+    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the order was cancelled,
+    the mission reassigned or finished, or the parcel no longer `in_transit` when the queued proof arrived).
+  enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded]
 ProofResult:
   type: object
   description: The answer of `POST /v1/parcels/{id}/proofs`.
@@ -382,7 +413,8 @@ ProofResult:
       oneOf: [{ $ref: "#/ProofRejectReason" }, { type: "null" }]
     mission_status:
       description: >-
-        The status of the delivery mission after this proof: `finished` once every parcel has a verified proof or a `deliveryFailed`.
+        The status of the delivery mission after this proof: `finished` once every parcel is settled (a verified proof, a
+        `deliveryFailed` or an agent's decision).
       $ref: "common.yaml#/MissionStatus"
 MissionEventDeliveryFailed:
   type: object
@@ -428,6 +460,16 @@ MissionPhotoInput:
       type: string
       format: binary
       description: One jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes").
+MissionPhotoNotStored:
+  type: object
+  description: >-
+    The answer 200 of `POST /v1/missions/{id}/photos` for a queued photo that arrives after the mission can no longer take it
+    (cancel, reassignment, `finished`): nothing is stored, the phone drops the photo and its queue drains.
+  required: [stored, reason]
+  additionalProperties: false
+  properties:
+    stored: { type: boolean, const: false }
+    reason: { type: string, const: missionEnded }
 MissionPhotoCreated:
   type: object
   required: [photo_id]

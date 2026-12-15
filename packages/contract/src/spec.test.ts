@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { pbkdf2Sync } from "node:crypto";
+import { FAILURE_REASONS } from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -1511,13 +1513,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(props("MissionEventPickupFailed").reason_code).toMatchObject({
       $ref: ref("FailureReasonCode"),
     });
-    expect(schemas.FailureReasonCode?.enum).toEqual([
-      "recipientAbsent",
-      "phoneUnreachable",
-      "recipientRefused",
-      "addressIncorrect",
-      "other",
-    ]);
+    expect(schemas.FailureReasonCode?.enum).toEqual([...FAILURE_REASONS]);
     expect(text(props("MissionEventPickupFailed").reason_note)).toMatch(/`other`/);
   });
 
@@ -1571,6 +1567,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
       "codeInvalid",
       "timeOutOfWindow",
       "clockUntrusted",
+      "missionEnded",
     ]);
     const d = description("createParcelProof");
     expect(d).toMatch(/200 and not 422/);
@@ -1624,6 +1621,75 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(d).toMatch(/5 MB/);
     expect(d).toMatch(/once/);
     expect(d).toMatch(/scanned/);
+  });
+
+  it("GH-230 review: R401 counts rejected offline proofs, then agentRequired before any compare (B2)", () => {
+    const d = description("createParcelProof");
+    expect(d).toMatch(/A rejected offline\s+proof counts as a failure \(R401\), whatever the reason/);
+    expect(d).toMatch(/422 RULE_REFUSED `agentRequired` for any further proof,\s+online or offline, before the code is compared/);
+    expect(d).toMatch(/adds its `offline_failed_attempts`, then its own\s+guess, to the count before the compare/);
+  });
+
+  it("GH-230 review: the error order is written, replay first, offline queue items drain with 200 (B3, S2)", () => {
+    const d = description("createParcelProof");
+    expect(d).toMatch(/The order of the answers, the first that applies/);
+    const at = (s: string) => d.search(new RegExp(s.replace(/ /g, "\\s+")));
+    expect(at("3\\. Replay, before any state check")).toBeGreaterThan(at("2\\. 404"));
+    expect(at("5\\. A state that no longer allows")).toBeGreaterThan(at("3\\. Replay"));
+    expect(at("6\\. The R401 gate")).toBeGreaterThan(at("5\\. A state"));
+    expect(d).toMatch(/found in any state/);
+    expect(d).toMatch(/offline proof answers 200 `rejected` with the reason\s+`missionEnded`/);
+    expect(d).toMatch(/recorded under its `event_id`/);
+    const photo = description("createMissionPhoto");
+    expect(photo).toMatch(/200 `MissionPhotoNotStored`/);
+    expect(photo).toMatch(/replay of the `Idempotency-Key`/);
+    expect(schemas.MissionPhotoNotStored?.required).toEqual(["stored", "reason"]);
+    expect(Object.keys(op("createMissionPhoto")?.op.responses as Json)).toContain("200");
+    expect(description("createMissionEvent")).toMatch(/clockUntrusted/);
+  });
+
+  it("GH-230 review: the delivery leg states and the end path of a rejected parcel are written (B4, S4)", () => {
+    const m = String(schemas.Mission?.description);
+    expect(m).toMatch(/The delivery leg/);
+    expect(m).toMatch(/`taken` or\s+`at_depot`/);
+    expect(m).toMatch(/accepts it/);
+    expect(m).toMatch(/`in_transit`/);
+    expect(description("acceptMission")).toMatch(/`in_transit`/);
+    expect(description("createMissionEvent")).toMatch(/needs each named parcel `in_transit`/);
+    const d = description("createParcelProof");
+    expect(d).toMatch(/driver may still send `deliveryFailed`/);
+    expect(d).toMatch(/settled by an agent/);
+    expect(String(schemas.MissionEventPickedUp?.description)).toMatch(/`canceled`[^.]*jamais remis au livreur/);
+  });
+
+  it("GH-230 review: the offline fingerprint derivation is pinned, with a vector recomputed here (B5, S1)", () => {
+    const text2 = String(schemas.OfflineCheck?.description);
+    const salt = Buffer.from([...Array(16).keys()]);
+    const parcelId = "0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f";
+    const idBytes = Buffer.from(parcelId.replace(/-/g, ""), "hex");
+    expect(idBytes.length).toBe(16);
+    const key = pbkdf2Sync(
+      Buffer.from("4821", "ascii"),
+      Buffer.concat([salt, idBytes]),
+      100_000,
+      32,
+      "sha256",
+    );
+    expect(text2).toContain(key.toString("hex"));
+    expect(text2).toContain(salt.toString("base64url"));
+    expect(text2).toContain(parcelId);
+    expect(key.toString("hex").slice(0, 2)).toBe("b6");
+    expect(text2).toMatch(/fingerprint `b6`/);
+    expect(text2).toMatch(/no\s+`info` input/);
+    expect(text(props("OfflineCheck").alg)).toMatch(/dkLen 32/);
+    expect(text(props("OfflineCheck").iterations)).toMatch(/Not the current setting/);
+    expect(props("OfflineCheck").max_attempts).toMatchObject({ minimum: 1 });
+    expect(text(props("MissionParcel").offline_check)).toMatch(/Null when the parcel has no attempt left/);
+    expect(text(props("OfflineCheck").max_attempts)).toMatch(/server compares with its own count/);
+  });
+
+  it("GH-230 review: gaps are stated, not hidden (S3)", () => {
+    expect(String(schemas.ParcelProofRequest?.description)).toMatch(/plan of #230[^]*gap/);
   });
 
   it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {

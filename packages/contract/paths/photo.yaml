@@ -4,8 +4,7 @@ get:
   description: >-
     Addition to the cahier (plan of #230, "staff photo read"). The photo of `ParcelFailure.photo_id`, the bytes of the jpeg or png. Same
     roles as `GET /v1/parcels`. A photo exists here only after the scan (see `POST /v1/missions/{id}/photos`), so there is no
-    pending state; an unknown id answers 404. The retention of proofs is 12 months, to be confirmed by the legal advisor (GOFAST
-    answers, D9).
+    pending state; an unknown id answers 404. The 12 months of D9 (to be confirmed by the legal advisor) cover the proofs of delivery, not failure photos: the retention of a failure photo has no value yet ([À FIXER]).
   tags: [dispatch]
   x-roles: [operations, agent, logistics, customer_service, admin]
   x-replay: none
