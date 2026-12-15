@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// E2E_PORT lets two worktrees run the suite at the same time (default 3300).
 const PORT = Number(process.env.E2E_PORT ?? 3300);
 
 /**
