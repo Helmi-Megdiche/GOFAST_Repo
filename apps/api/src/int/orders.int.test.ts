@@ -297,6 +297,7 @@ describe("definer functions", () => {
       "cancel_order",
       "claim_actor",
       "claim_for_update",
+      "claim_light_account",
       "close_account",
       "confirm_order",
       "contact_order_id",
@@ -312,6 +313,8 @@ describe("definer functions", () => {
       "driver_me",
       "driver_missions",
       "driver_sign_in_row",
+      "guest_order_owner",
+      "light_account_for_order",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -323,6 +326,7 @@ describe("definer functions", () => {
       "mark_phone_verified",
       "mission_arrived",
       "move_parcel",
+      "order_phone_account",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
@@ -399,6 +403,24 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
           app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-181 (review S2): the light-account definers belong to fastgo_account_writer, not to the public reader; the app calls all four.
+      if (
+        [
+          "claim_light_account",
+          "guest_order_owner",
+          "light_account_for_order",
+          "order_phone_account",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: true,
           ro: false,
           worker: false,
         });

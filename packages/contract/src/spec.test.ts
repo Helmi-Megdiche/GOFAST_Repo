@@ -21,6 +21,7 @@ const technique = read(new URL("../../../docs/spec/technique-api.md", import.met
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 const ROLES = [
   "public",
+  "guest",
   "individual",
   "merchant",
   "agent",
@@ -96,7 +97,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   public: ["public"],
   driver: ["driver"],
   "driver on duty": ["driver"],
-  "any account": ROLES.filter((r) => r !== "public"),
+  "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
   no: "none",
@@ -164,12 +165,15 @@ describe("operations", () => {
   );
 
   // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
-  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the four openers are flagged", () => {
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the five openers are flagged", () => {
     const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
     for (const { method, op, id } of flagged) {
       expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
       expect(method, id).toBe("POST");
-      expect(op["x-roles"], id).toEqual(["public"]);
+      // createOrder is open to a guest and to signed-in roles (#181): its guest branch opens the session.
+      expect(op["x-roles"], id).toEqual(
+        id === "createOrder" ? ["individual", "merchant", "guest"] : ["public"],
+      );
       expect(Object.keys(op.responses as object), id).toContain("403");
     }
     expect(
@@ -177,7 +181,13 @@ describe("operations", () => {
         .filter((o) => o.op["x-opens-session"] === true)
         .map((o) => o.id)
         .sort(),
-    ).toEqual(["createAccount", "createGoogleSession", "createSession", "createStaffSession"]);
+    ).toEqual([
+      "createAccount",
+      "createGoogleSession",
+      "createOrder",
+      "createSession",
+      "createStaffSession",
+    ]);
     expect(
       flagged.filter((o) => o.op["x-opens-session"] === "cookie-transport").map((o) => o.id),
     ).toEqual(["createDriverSession"]);
@@ -190,6 +200,9 @@ describe("operations", () => {
       if (roles.includes("public")) {
         expect(roles).toEqual(["public"]);
         expect(op.security).toEqual([]);
+      } else if (roles.includes("guest")) {
+        // #181: the cookie, or none (a guest)
+        expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -968,7 +981,8 @@ describe("the cahier", () => {
     "POST /v1/sessions": "the caller has no session; any account may sign in",
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
-    "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
+    "POST /v1/orders":
+      "creating an order for a customer (staff) is not in this version; `guest` is CMD-03 (#181)",
     // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
     "POST /v1/tickets": "the staff side of claims comes with #44",
     "GET /v1/tickets": "the staff side of claims comes with #44",
@@ -1003,7 +1017,7 @@ describe("the cahier", () => {
       } else if (DIFFERENT_ROLES[key]) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
         if (!key.startsWith("POST /v1/sessions"))
-          for (const r of roles) expect(allowed, key).toContain(r);
+          for (const r of roles.filter((x) => x !== "guest")) expect(allowed, key).toContain(r);
       } else {
         expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());
       }
@@ -1197,6 +1211,15 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(order.address_unconfirmed).toMatchObject({ type: "boolean" });
     for (const side of ["departure", "arrival"])
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
+  });
+
+  it("#181: only createOrder takes a guest, with the cookie optional and the Set-Cookie of its 201 described", () => {
+    const guests = operations.filter((o) => (o.op["x-roles"] as string[]).includes("guest"));
+    expect(guests.map((o) => o.id)).toEqual(["createOrder"]);
+    const op = guests[0]!.op;
+    const created = (op.responses as Record<string, Json>)["201"] as Json;
+    expect(Object.keys((created.headers ?? {}) as Json)).toEqual(["Set-Cookie"]);
+    expect(String(op.description)).toContain("accountExists");
   });
 
   it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
