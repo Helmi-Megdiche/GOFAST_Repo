@@ -1109,7 +1109,12 @@ describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
     expect(read.statusCode).toBe(200);
     const detail = read.json();
     expect(detail.events).toEqual(
-      stored.map((e) => ({ status: e.to_status, at: new Date(e.occurred_at).toISOString() })),
+      // BO-03 (P2a): a customer's read carries `actor: null` on every event: who made a change is for staff only
+      stored.map((e) => ({
+        status: e.to_status,
+        at: new Date(e.occurred_at).toISOString(),
+        actor: null,
+      })),
     );
     expect(detail.events[0].status).toBe("received");
     expect(detail.events.at(-1).status).toBe("canceled");
