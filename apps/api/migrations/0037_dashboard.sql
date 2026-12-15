@@ -90,6 +90,8 @@ begin
                           where e.order_id = o.id and e.subject_type = 'order' and e.to_status = 'picked_up') pk on true
      where o.status = any (c_open)
   ), unassigned as (
+    -- `since` = the last `confirmed` event. The fallback to `created_at` is not in the contract: an order that is `confirmed` with no such
+    -- event (rows written before status events were kept, or by hand) would otherwise have no wait time and `min(since)` would ignore it.
     select d.id, coalesce((select max(e.occurred_at) from core.status_events e
                             where e.order_id = d.id and e.subject_type = 'order' and e.to_status = 'confirmed'), d.created_at) as since
       from dash_open d where d.status = 'confirmed' and d.no_pickup_mission
@@ -142,6 +144,9 @@ begin
                select distinct on (e.order_id) e.order_id, e.occurred_at
                  from core.status_events e
                 where e.subject_type = 'order' and e.to_status in ('delivered', 'partially_delivered')
+                  and e.order_id in (select x.order_id from core.status_events x
+                                      where x.subject_type = 'order' and x.to_status in ('delivered', 'partially_delivered')
+                                        and x.occurred_at >= v_start and x.occurred_at < p_at)
                 order by e.order_id, e.occurred_at desc
              ), prom as (
                select f.occurred_at,
@@ -183,7 +188,9 @@ begin
   -- drivers: available and offline wait for the presence-window setting [À FIXER]
   select jsonb_build_object(
            'available', null,
-           'on_run', (select count(distinct m.driver_id) from core.missions m where m.status in ('accepted', 'arrived') and m.driver_id is not null),
+           'on_run', (select count(distinct m.driver_id) from core.missions m
+                        join core.accounts a on a.id = m.driver_id and a.role = 'driver' and a.status = 'active'
+                       where m.status in ('accepted', 'arrived')),
            'offline', null)
     into v_drivers;
 

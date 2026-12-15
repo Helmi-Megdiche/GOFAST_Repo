@@ -165,6 +165,7 @@ const event = (
     `insert into core.status_events (order_id, subject_type, subject_id, to_status, occurred_at) values ($1, $2, $3, $4, $5)`,
     [orderId, subject, subjectId, to, at],
   );
+// The checks of 0033: accepted and arrived carry `accepted_at`; a refusal carries its reason (and only a refusal does).
 const mission = (
   orderId: string,
   driver: string,
@@ -173,8 +174,17 @@ const mission = (
   endReason: string | null = null,
 ) =>
   q(
-    `insert into core.missions (order_id, driver_id, kind, status, end_reason) values ($1, $2, $3, $4, $5)`,
-    [orderId, driver, kind, status, endReason],
+    `insert into core.missions (order_id, driver_id, kind, status, end_reason, accepted_at, refusal_reason)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      orderId,
+      driver,
+      kind,
+      status,
+      endReason,
+      status === "accepted" || status === "arrived" ? "2026-12-15T09:00:00Z" : null,
+      status === "refused" ? "Too far" : null,
+    ],
   );
 
 const ALL_STAFF = ["management", "operations", "agent", "logistics", "customer_service", "admin"];
@@ -386,6 +396,101 @@ describe("BO-01: one scenario, block by block", () => {
     cookies.management = management.cookie;
     const b = (await get("/v1/dashboard", management.cookie)).json();
     expect(b.counts.in_progress).toBe(5);
+  });
+});
+
+describe("BO-01 DR01: boundaries of the promise, of the period and of the lists", () => {
+  let base: Json;
+  let id: Record<string, string>;
+  const dash = async () => (await get("/v1/dashboard?period=today", cookies.operations)).json();
+  beforeAll(async () => {
+    base = await dash();
+    const d = (await person("driver")).id;
+    const old = "2026-12-01T08:00:00Z"; // created before every period: orders_created does not move
+    id = {
+      // Express picked up exactly 12 h before now: the promise is now, not past (`<`, not `<=`).
+      at_now: await order("express", "in_transit", old),
+      // Express, promise 10:00Z, delivered exactly at 10:00Z: on time (`<=`).
+      at_promise: await order("express", "delivered", old),
+      // Events before period_start (2026-12-14T23:00Z): a failed pickup, a failed delivery and a last delivery.
+      before: await order("express", "delivered", old),
+      // A `proposed` pickup mission: not unassigned, not at risk.
+      proposed: await order("express", "confirmed", old),
+      // Two `confirmed` events: the wait runs from the last one.
+      twice: await order("express", "confirmed", old),
+      // Two `picked_up` events: the promise runs from the first one (10:00Z), so it is late.
+      first_late: await order("express", "in_transit", old),
+      // First picked_up 21:00Z the day before (promise 09:00Z), a later one at 09:00Z, delivered 10:00Z: late by the first.
+      first_done: await order("express", "delivered", old),
+    };
+    await event(id.at_now!, "order", "picked_up", "2026-12-14T23:00:00Z");
+    await event(id.at_promise!, "order", "picked_up", "2026-12-14T22:00:00Z");
+    await event(id.at_promise!, "order", "delivered", "2026-12-15T10:00:00Z");
+    await event(id.before!, "order", "picked_up", "2026-12-13T08:00:00Z");
+    await event(id.before!, "order", "pickup_failed", "2026-12-14T22:59:59Z");
+    await event(id.before!, "parcel", "delivery_failed", "2026-12-14T22:59:59Z");
+    await event(id.before!, "order", "delivered", "2026-12-14T22:30:00Z");
+    await event(id.proposed!, "order", "confirmed", "2026-12-15T10:45:00Z");
+    await mission(id.proposed!, d, "pickup", "proposed");
+    await event(id.twice!, "order", "confirmed", "2026-12-15T09:00:00Z");
+    await event(id.twice!, "order", "confirmed", "2026-12-15T10:40:00Z");
+    await event(id.first_late!, "order", "picked_up", "2026-12-14T22:00:00Z");
+    await event(id.first_late!, "order", "picked_up", "2026-12-15T10:30:00Z");
+    await event(id.first_done!, "order", "picked_up", "2026-12-14T21:00:00Z");
+    await event(id.first_done!, "order", "picked_up", "2026-12-15T09:00:00Z");
+    await event(id.first_done!, "order", "delivered", "2026-12-15T10:00:00Z");
+  });
+
+  it("DR01 counts.late: a promise equal to generated_at is not late; the first picked_up gives the promise, not a later one", async () => {
+    const b = await dash();
+    // open: at_now, proposed, twice, first_late (4 more); late: only first_late
+    expect(b.counts.in_progress).toBe(base.counts.in_progress + 4);
+    expect(b.counts.late).toBe(base.counts.late + 1);
+    const ids = b.at_risk.map((r: { order_id: string }) => r.order_id);
+    expect(ids).toContain(id.first_late);
+    expect(ids).not.toContain(id.at_now);
+    expect(b.at_risk.find((r: { order_id: string }) => r.order_id === id.first_late)).toMatchObject(
+      {
+        eta_at: "2026-12-15T10:00:00.000Z",
+        minutes_left: -60,
+      },
+    );
+  });
+
+  it("DR01 counts.on_time_delivery: a delivery exactly at the promise is on time; the first picked_up gives the promise", async () => {
+    const b = await dash();
+    // at_promise on time; first_done late by its first pickup; `before` is outside the period
+    expect(b.counts.on_time_delivery).toEqual({
+      part: base.counts.on_time_delivery.part + 1,
+      whole: base.counts.on_time_delivery.whole + 2,
+    });
+  });
+
+  it("DR01 failed_pickups and failed_deliveries: an event before period_start is not counted", async () => {
+    const { counts } = await dash();
+    expect(counts.failed_pickups).toBe(base.counts.failed_pickups);
+    expect(counts.failed_deliveries).toBe(base.counts.failed_deliveries);
+  });
+
+  it("DR01 to_handle.unassigned: a proposed pickup mission removes the order, from the list and from at_risk; the wait runs from the last confirmed event", async () => {
+    const b = await dash();
+    expect(b.to_handle.unassigned).toEqual({
+      count: base.to_handle.unassigned.count + 1, // `twice` only
+      oldest_waiting_since: "2026-12-15T10:30:00.000Z", // not 09:00Z, the first event of `twice`
+    });
+    const ids = b.at_risk.map((r: { order_id: string }) => r.order_id);
+    expect(ids).toContain(id.twice);
+    expect(ids).not.toContain(id.proposed);
+  });
+
+  it("DR01 at_risk: at most 10 rows, the most late first", async () => {
+    for (let i = 0; i < 8; i += 1) {
+      const extra = await order("express", "confirmed", "2026-12-01T08:00:00Z");
+      await event(extra, "order", "confirmed", "2026-12-15T10:50:00Z");
+    }
+    const { at_risk } = await dash();
+    expect(at_risk).toHaveLength(10);
+    expect(at_risk[0].minutes_left).toBeLessThan(0);
   });
 });
 
