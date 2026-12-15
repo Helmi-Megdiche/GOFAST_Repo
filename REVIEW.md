@@ -32,7 +32,7 @@ The author is Claude Code (Sonnet 5.5), the junior engineer. The reviewer is the
 
 ### B. Review effort by risk
 
-- **High risk:** money, order or parcel states, sign-in, rights, personal data, the API contract, DB grants or migrations. Round 1 is a deep review by a separate Opus reviewer with a fresh context. Fix checks in rounds 2 and 3 are done by the lead alone.
+- **High risk:** money, order or parcel states, sign-in, rights, personal data, the API contract, DB grants or migrations. Round 1 is a deep review by a fresh Opus reviewer (a session that neither planned nor built the PR). The author session requests it as soon as CI is green on the head, 4 working hours after the Report at the latest. Rounds 2 and 3 go to a fresh reviewer too, never to the session that built or supervises the work: it gets the diff since round 1, the round 1 findings and the callers the fix touched. It is a Sonnet reviewer by default, and an Opus reviewer when a round 1 Blocking finding was in money, order or parcel states, rights, sign-in or personal data. A reviewer's verdict never counts as the human approval on GitHub. (Helmi, 15 Dec 2026.)
 - **Low risk:** UI, text, docs, config, tests only. One light review by the lead or a Sonnet reviewer. With no Blocking finding, the lead posts final straight away.
 - **When unsure, treat it as high risk.**
 
@@ -62,7 +62,7 @@ Each finding gives the file and line, how to reproduce it, and the expected resu
 
 For each mistake found, in the same round:
 
-1. Add a rule at the end of the list, with the next `RV-` number.
+1. First try to catch the mistake with a test or a lint rule. Add a new RV rule only when no test or lint can catch it, and then merge it into the closest existing rule where one fits, so the list stays short, otherwise use the next `RV-` number at the end of the list. Every Blocking finding still ends as a test, a lint rule or a rule. (Helmi, 15 Dec 2026.)
 2. Say what to check and how, so the check can actually fail. Name the mistake that caused the rule. Keep it to 2 or 3 lines.
 3. If an existing rule already covers the mistake, add the new case to its source line and sharpen the check. Do not add a duplicate.
 
