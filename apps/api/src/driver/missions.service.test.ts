@@ -113,6 +113,26 @@ describe("GH-205 DA3: createMissionEvent, layer one (the domain's move check bef
   });
 });
 
+describe("GH-230 B1: the events route refuses any type but arrived", () => {
+  it("pickedUp, pickupFailed, deliveryFailed and an unknown type are 409 illegalMove on type, and the database is never called", async () => {
+    for (const type of ["pickedUp", "pickupFailed", "deliveryFailed", "bogus"]) {
+      const { s, sent } = service("accepted");
+      const body = { ...(event() as object), type } as never;
+      await expect(s.createMissionEvent(actor, "id", body), type).rejects.toMatchObject({
+        code: "STATE_CONFLICT",
+        fields: [{ name: "type", reason: "illegalMove" }],
+      });
+      expect(sent, type).toEqual([]);
+    }
+  });
+
+  it("arrived still goes to the definer", async () => {
+    const { s, sent } = service("accepted");
+    await s.createMissionEvent(actor, "id", event());
+    expect(sent.some((t) => t.includes("mission_arrived"))).toBe(true);
+  });
+});
+
 describe("GH-205 DA3 round 1: S1, S5, N6, N1", () => {
   it("S5: an occurred_at before the acceptance of an accepted mission is a 400 here, and the arrival definer is never called", async () => {
     const { s, sent } = service("accepted");
