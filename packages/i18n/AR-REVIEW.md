@@ -314,6 +314,107 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
+| `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
+| `backoffice.drivers.detail.devices.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.detail.devices.confirm` | نعم، إلغاء | Oui, révoquer | [ ] |
+| `backoffice.drivers.detail.devices.confirmText` | لن يتمكن الهاتف من تسجيل الدخول وسيصبح السائق خارج الخدمة. يتم تسجيل هذا الإجراء. | Le téléphone ne pourra plus se connecter et le livreur passera hors service. Cette action est enregistrée. | [ ] |
+| `backoffice.drivers.detail.devices.confirmTitle` | إلغاء هذا الهاتف؟ | Révoquer ce téléphone ? | [ ] |
+| `backoffice.drivers.detail.devices.enrolled` | سُجّل في <date></date> | Enregistré le <date></date> | [ ] |
+| `backoffice.drivers.detail.devices.errors.busy` | الخادم مشغول: لم يتغيّر شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
+| `backoffice.drivers.detail.devices.errors.forbidden` | دورك لا يسمح بإلغاء هاتف. | Votre rôle ne permet pas de révoquer un téléphone. | [ ] |
+| `backoffice.drivers.detail.devices.errors.gone` | لم يعد هذا الهاتف موجودًا. تم تحديث القائمة. | Ce téléphone n'existe plus. La liste est mise à jour. | [ ] |
+| `backoffice.drivers.detail.devices.errors.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.devices.errors.unavailable` | الخدمة لا تستجيب: لم يتغيّر شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
+| `backoffice.drivers.detail.devices.errors.unsure` | انقطع الاتصال: قد لا يكون الهاتف قد أُلغي. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : le téléphone n'est peut-être pas révoqué. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.devices.lastSeen` | آخر ظهور: <date></date> | Dernière connexion : <date></date> | [ ] |
+| `backoffice.drivers.detail.devices.loadError` | تعذّر تحميل الهواتف. | Impossible de charger les téléphones. | [ ] |
+| `backoffice.drivers.detail.devices.loading` | جارٍ تحميل الهواتف… | Chargement des téléphones… | [ ] |
+| `backoffice.drivers.detail.devices.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
+| `backoffice.drivers.detail.devices.none` | لا يوجد هاتف نشط. | Aucun téléphone actif. | [ ] |
+| `backoffice.drivers.detail.devices.revoke` | إلغاء هذا الهاتف | Révoquer ce téléphone | [ ] |
+| `backoffice.drivers.detail.devices.revoked` | تم إلغاء الهاتف. السائق خارج الخدمة. | Téléphone révoqué. Le livreur est hors service. | [ ] |
+| `backoffice.drivers.detail.devices.revoking` | جارٍ الإلغاء… | Révocation… | [ ] |
+| `backoffice.drivers.detail.devices.title` | الهواتف | Téléphones | [ ] |
+| `backoffice.drivers.detail.devices.unnamed` | هاتف بلا اسم | Téléphone sans nom | [ ] |
+| `backoffice.drivers.detail.edit.dateHint` | أفرغ الحقل لمحو التاريخ. | Videz le champ pour effacer la date. | [ ] |
+| `backoffice.drivers.detail.edit.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.edit.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
+| `backoffice.drivers.detail.edit.errors.forbidden` | دورك لا يسمح بتعديل هذا الملف. | Votre rôle ne permet pas de modifier cette fiche. | [ ] |
+| `backoffice.drivers.detail.edit.errors.form` | تم رفض بعض القيم. راجع الملف. | Certaines valeurs sont refusées. Vérifiez la fiche. | [ ] |
+| `backoffice.drivers.detail.edit.errors.inspection_until` | تاريخ الفحص غير صالح. | Date de visite invalide. | [ ] |
+| `backoffice.drivers.detail.edit.errors.insurance_until` | تاريخ التأمين غير صالح. | Date d'assurance invalide. | [ ] |
+| `backoffice.drivers.detail.edit.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.edit.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد لا يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.edit.errors.vehicle_kind` | اختر مركبة من القائمة. | Choisissez un véhicule de la liste. | [ ] |
+| `backoffice.drivers.detail.edit.errors.zones` | لا يمكن إسناد منطقة أو أكثر. أزل المناطق المعطّلة وأعد المحاولة. | Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez. | [ ] |
+| `backoffice.drivers.detail.edit.inspection` | الفحص الفني ساري حتى | Visite technique valable jusqu'au | [ ] |
+| `backoffice.drivers.detail.edit.insurance` | التأمين ساري حتى | Assurance valable jusqu'au | [ ] |
+| `backoffice.drivers.detail.edit.noChange` | لا توجد تغييرات للحفظ. | Aucun changement à enregistrer. | [ ] |
+| `backoffice.drivers.detail.edit.retryBusy` | إعادة محاولة الحفظ | Réessayer l'enregistrement | [ ] |
+| `backoffice.drivers.detail.edit.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.drivers.detail.edit.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.drivers.detail.edit.title` | تعديل الملف | Modifier la fiche | [ ] |
+| `backoffice.drivers.detail.edit.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.detail.edit.vehicleNone` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.detail.edit.zones` | المناطق المغطاة | Zones couvertes | [ ] |
+| `backoffice.drivers.detail.edit.zonesError` | تعذّر تحميل المناطق. | Impossible de charger les zones. | [ ] |
+| `backoffice.drivers.detail.edit.zonesHint` | يحلّ الاختيار محلّ القائمة الحالية. لا يمكن إسناد سوى المناطق النشطة. | La sélection remplace la liste actuelle. Seules les zones actives peuvent être données. | [ ] |
+| `backoffice.drivers.detail.edit.zonesLoading` | جارٍ تحميل المناطق… | Chargement des zones… | [ ] |
+| `backoffice.drivers.detail.error` | تعذّر تحميل هذا السائق. | Impossible de charger ce livreur. | [ ] |
+| `backoffice.drivers.detail.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.drivers.detail.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.detail.lastSeen` | آخر ظهور | Dernière connexion | [ ] |
+| `backoffice.drivers.detail.loading` | جارٍ تحميل السائق… | Chargement du livreur… | [ ] |
+| `backoffice.drivers.detail.notFound.text` | هذا السائق غير موجود. | Ce livreur n'existe pas. | [ ] |
+| `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
+| `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
+| `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
+| `backoffice.drivers.detail.until` | ساري حتى <date></date> | Valable jusqu'au <date></date> | [ ] |
+| `backoffice.drivers.detail.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.detail.vehicleTitle` | المركبة والوثائق | Véhicule et papiers | [ ] |
+| `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
+| `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
+| `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
+| `backoffice.drivers.list.columns.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.drivers.list.columns.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.list.columns.name` | السائق | Livreur | [ ] |
+| `backoffice.drivers.list.columns.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.list.columns.state` | الحالة | État | [ ] |
+| `backoffice.drivers.list.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.list.columns.zones` | المناطق | Zones | [ ] |
+| `backoffice.drivers.list.empty` | لا يوجد سائقون حتى الآن. | Aucun livreur pour le moment. | [ ] |
+| `backoffice.drivers.list.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.drivers.list.lastSeen` | آخر ظهور <date></date> | Vu le <date></date> | [ ] |
+| `backoffice.drivers.list.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.drivers.list.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
+| `backoffice.drivers.list.next` | التالي | Suivant | [ ] |
+| `backoffice.drivers.list.notSet` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.list.notice` | لا يمكن إسناد مهمة إلى سائق انتهت صلاحية تأمينه أو فحصه الفني أو لم يُسجَّل (R302). | Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302). | [ ] |
+| `backoffice.drivers.list.offDuty` | خارج الخدمة | Hors service | [ ] |
+| `backoffice.drivers.list.onDuty` | في الخدمة | En service | [ ] |
+| `backoffice.drivers.list.open` | فتح | Ouvrir | [ ] |
+| `backoffice.drivers.list.pagination` | صفحات السائقين | Pages des livreurs | [ ] |
+| `backoffice.drivers.list.previous` | السابق | Précédent | [ ] |
+| `backoffice.drivers.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.list.summary` | {count, plural, =0 {لا سائقين في هذه الصفحة} one {سائق واحد في هذه الصفحة} two {سائقان في هذه الصفحة} few {# سائقين في هذه الصفحة} many {# سائقًا في هذه الصفحة} other {# سائق في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page} | [ ] |
+| `backoffice.drivers.list.zonesCount` | {count, plural, =0 {بلا مناطق} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {count, plural, =0 {Aucune zone} one {# zone} other {# zones}} | [ ] |
+| `backoffice.drivers.papers.expired` | منتهي | Expirée | [ ] |
+| `backoffice.drivers.papers.missing` | غير مسجَّل | Non renseignée | [ ] |
+| `backoffice.drivers.papers.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.platform.android` | أندرويد | Android | [ ] |
+| `backoffice.drivers.platform.ios` | آيفون (يجب أن يبقى التطبيق مفتوحًا) | iPhone (l'application doit rester ouverte) | [ ] |
+| `backoffice.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
+| `backoffice.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
+| `backoffice.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `backoffice.drivers.vehicles.voiture` | سيارة | Voiture | [ ] |
+| `backoffice.drivers.zone.label` | {name}، {governorate} | {name}, {governorate} | [ ] |
+| `backoffice.drivers.zone.labelInactive` | {name}، {governorate} (معطّلة) | {name}, {governorate} (désactivée) | [ ] |
+| `backoffice.drivers.zone.unknown` | … | … | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
 | `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |

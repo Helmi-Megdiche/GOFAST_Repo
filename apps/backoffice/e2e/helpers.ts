@@ -81,6 +81,8 @@ export async function fakeApi(
     reschedule?: Reply | ((id: string, body: unknown) => Reply);
     /** Wait this long before answering a POST of an order action, to see the busy state. */
     actionDelayMs?: number;
+    /** Any other route (drivers, zones, devices): the first handler that answers wins. Gets the call, body included. */
+    handlers?: ((call: Call) => Reply | undefined)[];
   } = {},
 ) {
   const state = {
@@ -104,6 +106,7 @@ export async function fakeApi(
     confirm: initial.confirm,
     cancel: initial.cancel,
     reschedule: initial.reschedule,
+    handlers: initial.handlers ?? [],
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -185,6 +188,11 @@ export async function fakeApi(
         if (reply === "abort") return route.abort("connectionfailed");
         return json(reply);
       }
+    }
+    for (const handler of state.handlers) {
+      const reply = handler(call);
+      if (reply === "abort") return route.abort("connectionfailed");
+      if (reply) return json(reply);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

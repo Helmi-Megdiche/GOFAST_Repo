@@ -2233,6 +2233,133 @@
         "invalid": "The request is invalid.",
         "keyReused": "This request was already sent with other content. Reload the queue."
       }
+    },
+    "drivers": {
+      "list": {
+        "caption": "List of drivers",
+        "loading": "Loading drivers…",
+        "error": "Drivers could not be loaded.",
+        "retry": "Try again",
+        "empty": "No drivers yet.",
+        "notice": "A driver whose insurance or technical inspection is expired or missing cannot be given a mission (R302).",
+        "columns": {
+          "name": "Driver",
+          "phone": "Phone",
+          "state": "Status",
+          "vehicle": "Vehicle",
+          "zones": "Zones",
+          "insurance": "Insurance",
+          "inspection": "Inspection"
+        },
+        "onDuty": "On duty",
+        "offDuty": "Off duty",
+        "lastSeen": "Seen <date></date>",
+        "neverSeen": "Never seen",
+        "notSet": "Not set",
+        "zonesCount": "{count, plural, =0 {No zones} one {# zone} other {# zones}}",
+        "open": "Open",
+        "pagination": "Driver pages",
+        "previous": "Previous",
+        "next": "Next",
+        "summary": "{count, plural, one {# driver on this page} other {# drivers on this page}} · Page {page}"
+      },
+      "platform": {
+        "android": "Android",
+        "ios": "iPhone (the app must stay open)"
+      },
+      "papers": {
+        "ok": "Up to date",
+        "expired": "Expired",
+        "missing": "Missing"
+      },
+      "vehicles": {
+        "scooter": "Scooter",
+        "moto": "Motorbike",
+        "voiture": "Car",
+        "utilitaire_leger": "Light van"
+      },
+      "detail": {
+        "back": "Drivers",
+        "loading": "Loading the driver…",
+        "error": "This driver could not be loaded.",
+        "retry": "Try again",
+        "notFound": {
+          "title": "Driver not found",
+          "text": "This driver does not exist."
+        },
+        "phone": "Phone",
+        "lastSeen": "Last seen",
+        "platform": "Device",
+        "notSet": "Not set",
+        "zonesTitle": "Zones covered",
+        "zonesNone": "No zone: this driver cannot be given any mission.",
+        "vehicleTitle": "Vehicle and papers",
+        "vehicle": "Vehicle",
+        "insurance": "Insurance",
+        "inspection": "Technical inspection",
+        "until": "Valid until <date></date>",
+        "blocked": "Insurance or technical inspection expired or missing: this driver cannot be assigned (R302).",
+        "saved": "Profile saved.",
+        "edit": {
+          "title": "Edit the profile",
+          "zones": "Zones covered",
+          "zonesHint": "The selection replaces the current list. Only active zones can be given.",
+          "zonesLoading": "Loading zones…",
+          "zonesError": "Zones could not be loaded.",
+          "vehicle": "Vehicle",
+          "vehicleNone": "Not set",
+          "insurance": "Insurance valid until",
+          "inspection": "Inspection valid until",
+          "dateHint": "Empty the field to clear the date.",
+          "save": "Save",
+          "saving": "Saving…",
+          "noChange": "Nothing to save.",
+          "retryBusy": "Try saving again",
+          "errors": {
+            "zones": "One or more zones cannot be given. Remove the switched-off zones and try again.",
+            "vehicle_kind": "Choose a vehicle from the list.",
+            "insurance_until": "Invalid insurance date.",
+            "inspection_until": "Invalid inspection date.",
+            "form": "Some values were refused. Check the profile.",
+            "forbidden": "Your role does not allow editing this profile.",
+            "notFound": "This driver no longer exists.",
+            "busy": "The server is busy: nothing was saved. Try again.",
+            "unavailable": "The service does not answer: nothing was saved.",
+            "dateIncomplete": "Incomplete date: finish typing it or clear the field.",
+            "unsure": "The connection dropped: the profile may not have been saved. Try again, it is safe."
+          }
+        },
+        "devices": {
+          "title": "Phones",
+          "loading": "Loading phones…",
+          "loadError": "Phones could not be loaded.",
+          "none": "No active phone.",
+          "unnamed": "Unnamed phone",
+          "enrolled": "Enrolled <date></date>",
+          "lastSeen": "Last seen: <date></date>",
+          "neverSeen": "Never seen",
+          "revoke": "Revoke this phone",
+          "confirmTitle": "Revoke this phone?",
+          "confirmText": "The phone will no longer be able to sign in and the driver will be put off duty. This action is logged.",
+          "confirm": "Yes, revoke",
+          "cancel": "Cancel",
+          "revoking": "Revoking…",
+          "revoked": "Phone revoked. The driver is off duty.",
+          "errors": {
+            "forbidden": "Your role does not allow revoking a phone.",
+            "gone": "This phone no longer exists. The list is refreshed.",
+            "busy": "The server is busy: nothing changed. Try again.",
+            "unavailable": "The service does not answer: nothing changed.",
+            "retry": "Try again",
+            "unsure": "The connection dropped: the phone may not have been revoked. Try again, it is safe."
+          }
+        }
+      },
+      "zone": {
+        "label": "{name}, {governorate}",
+        "labelInactive": "{name}, {governorate} (switched off)",
+        "unknown": "…"
+      }
     }
   },
   "driverApp": {
