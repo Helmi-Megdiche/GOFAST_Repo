@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, test } from "./contract";
+import { uuid } from "./contract-fixtures";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { axe, noOverflow } from "./helpers";
 
@@ -64,8 +66,8 @@ const order = (code: string, service: Order["service"] = "express"): Order => ({
   id: `0b6f7f0e-1111-4222-8333-${code.replace(/\D/g, "").padEnd(12, "0")}`,
   tracking_number: code,
   address_unconfirmed: false,
-  departure: { zone_id: "z1", zone_name: "Tunis" },
-  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  departure: { zone_id: uuid(11), zone_name: "Tunis" },
+  arrival: { zone_id: uuid(12), zone_name: "Sfax" },
   pickup_slot: { start_at: "2026-12-01T08:00:00Z", end_at: "2026-12-01T10:00:00Z" },
   status: "confirmed",
   service,
@@ -79,7 +81,7 @@ const order = (code: string, service: Order["service"] = "express"): Order => ({
   recipient: { name: "Sami Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
   parcels: [
     {
-      id: "p1",
+      id: uuid(301),
       index: 1,
       barcode: "BC-1",
       type: "medium",
@@ -105,8 +107,8 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
     localStorage.setItem(
       "fg.mock.session",
       JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
+        accountId: uuid(7),
+        userId: uuid(7),
         role: null,
         kind: "customer",
         contract: null,
@@ -121,8 +123,8 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
         [mockTicket]: {
           ref: mockTicket,
           orderCode: "FG-5A1P-0006",
-          ownerAccountId: "acc-customer",
-          openedBy: "acc-customer",
+          ownerAccountId: uuid(7),
+          openedBy: uuid(7),
           category: "loss",
           status: "open",
           invoiceNumber: null,
@@ -168,8 +170,8 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
 }
 
 const ME: components["schemas"]["Me"] = {
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: uuid(7),
+  user_id: uuid(7),
   kind: "customer",
   role: null,
   contract: null,
