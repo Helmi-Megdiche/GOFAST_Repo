@@ -290,6 +290,9 @@ describe("GH-118: a real SIGTERM on the api process", () => {
           S3_BUCKET: "gofast-files-test",
           S3_ACCESS_KEY: "test-access",
           S3_SECRET_KEY: "test-secret",
+          // GH-230 (RV-27): the scan is required at boot (no scan, no photo). Nothing connects to it in this test.
+          CLAMAV_HOST: "127.0.0.1",
+          CLAMAV_PORT: "3310",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });

@@ -17,6 +17,7 @@ import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -148,7 +149,11 @@ beforeAll(async () => {
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
     // is tested in contact.int.test.ts).
     contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
-    driverOptions(deps),
+    // GH-230: the failure photo, with a memory store and a fake scan (the real ones are tested in driver-photos.int.test.ts).
+    driverOptions({
+      ...deps,
+      photos: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
     cashOptions(deps),
   );
   app = await createApp(
@@ -550,6 +555,24 @@ describe("Schemathesis against the contract", () => {
       ["listMissions", "acceptMission", "refuseMission", "createMissionEvent"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-230 (LIV-10, R502): the failure photo with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's)
+  // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,
+  // the 200 `stored: false`, the 409, the 422 and the 503 are in driver-photos.int.test.ts. `ignored_auth` as above.
+  it("finds no difference on the failure photo upload, signed in with the bearer", async () => {
+    await schemathesis(
+      ["createMissionPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-230: the staff read of a photo, as Logistique. A photo id made by Schemathesis is 404 (documented); the 200 is in driver-photos.int.test.ts.
+  it("finds no difference on the failure photo read, signed in as Logistique", async () => {
+    await schemathesis(
+      ["getPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
     );
   });
   it("finds no difference on the phones, signed in as Logistique", async () => {
