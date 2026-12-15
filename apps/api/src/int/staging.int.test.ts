@@ -59,11 +59,23 @@ describe("GH-205 S1: GET /v1/staging", () => {
   });
 
   it("a setting of one role (setrole <> 0) does not make it true either", async () => {
-    await testDb.superClient.query("alter role fastgo_app set fastgo.staging_enrol = on");
+    // `alter role X set` (no `in database`) stores setdatabase = 0, which the pg_database join never matches: the test would pass even
+    // without `setrole = 0`. `in database` stores a row with setdatabase = this database and setrole = the role, the case to refuse.
+    const dbName = (
+      (await testDb.superClient.query("select current_database() as d")) as {
+        rows: { d: string }[];
+      }
+    ).rows[0]!.d;
+    const quoted = `"${dbName.replace(/"/g, '""')}"`;
+    await testDb.superClient.query(
+      `alter role fastgo_app in database ${quoted} set fastgo.staging_enrol = on`,
+    );
     try {
       expect(await get()).toEqual({ status: 200, body: { staging_enrol: false } });
     } finally {
-      await testDb.superClient.query("alter role fastgo_app reset fastgo.staging_enrol");
+      await testDb.superClient.query(
+        `alter role fastgo_app in database ${quoted} reset fastgo.staging_enrol`,
+      );
     }
   });
 });

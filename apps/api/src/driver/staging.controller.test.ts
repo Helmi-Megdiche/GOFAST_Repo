@@ -75,4 +75,30 @@ describe("GH-205 S1: GET /v1/staging", () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({ staging_enrol: true });
   });
+
+  it("a database error is a 500 with no detail in the body", async () => {
+    const failing = await createApp(
+      { trustProxy: false },
+      {
+        controllers: [StagingController],
+        providers: [
+          {
+            provide: StagingService,
+            useValue: {
+              enrolOn: async () => {
+                throw new Error("connection refused at 10.0.0.5:5432 password=hunter2");
+              },
+            },
+          },
+        ],
+      },
+    );
+    try {
+      const r = await failing.inject({ method: "GET", url: "/v1/staging" });
+      expect(r.statusCode).toBe(500);
+      expect(r.body).not.toMatch(/10\.0\.0\.5|5432|hunter2|connection refused|staging_enrol/);
+    } finally {
+      await failing.close();
+    }
+  });
 });
