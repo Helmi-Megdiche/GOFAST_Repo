@@ -247,9 +247,64 @@ phase_worker() {
   else row worker list-after-phase "last order listed" "missing ($CODE)"; fi
 }
 
+# ================= phase 4: Redis stops =================
+# Sessions and rate limits live in Redis; the orders are in PostgreSQL. With Redis stopped for STOP_SECONDS an order call may
+# answer 201 (the order exists once), 401 or 503; any other answer (a 500, no answer, a 429) is a FAIL. After the restart:
+# every 201 id is in the database exactly once, the customer has no order more than the 201s explain, and /v1/me answers 200
+# (sessions survived) or 401 (sessions lost with Redis): both are allowed, the row says which.
+phase_redis() {
+  ensure_customer
+  local n i key before after code oc="" mc="" bad_o=0 bad_m=0 n201=0 ids="" id dbn me="" t
+  declare -A ocount=() mcount=()
+  n=$((STOP_SECONDS / (INTERVAL > 0 ? INTERVAL : 1)))
+  for ((i = 0; i < n; i++)); do # the quotes first: the calls during the stop are only the order and /v1/me
+    quote_and_body; [ "$CODE" = 201 ] || stop_here "quote answered $CODE"
+    cp "$WORK/order.json" "$WORK/o$i.json"
+  done
+  before=$(orders_of)
+  TOUCHED=1
+  gcompose stop redis >&2
+  for ((i = 0; i < n; i++)); do
+    key=$(newkey)
+    api POST /v1/orders "$WORK/o$i.json" "$key"; code=$CODE
+    ocount[$code]=$(( ${ocount[$code]:-0} + 1 ))
+    case "$code" in 201) id=$(jfield "$WORK/body" id); ids="$ids$id"$'\n'; n201=$((n201 + 1)) ;; 401 | 503) ;; *) bad_o=$((bad_o + 1)) ;; esac # MUT-allowed
+    api GET /v1/me
+    mcount[$CODE]=$(( ${mcount[$CODE]:-0} + 1 ))
+    case "$CODE" in 200 | 401 | 503) ;; *) bad_m=$((bad_m + 1)) ;; esac
+    [ "$INTERVAL" = 0 ] || sleep "$INTERVAL"
+  done
+  gcompose up -d --no-build --no-recreate --wait redis >&2 # MUT-wait
+  after=$(orders_of)
+  oc=$(for t in "${!ocount[@]}"; do printf '%sx%s\n' "$t" "${ocount[$t]}"; done | sort | tr '\n' ' ' | sed 's/ $//')
+  mc=$(for t in "${!mcount[@]}"; do printf '%sx%s\n' "$t" "${mcount[$t]}"; done | sort | tr '\n' ' ' | sed 's/ $//')
+  row redis order-answers "201, 401 or 503 only" "$oc" "$([ "$bad_o" = 0 ] && echo PASS || echo FAIL)"
+  row redis me-answers "200, 401 or 503 only" "$mc" "$([ "$bad_m" = 0 ] && echo PASS || echo FAIL)"
+  # every 201 order exists once (ids are checked for their shape before they go into SQL)
+  local list="" distinct
+  for id in $ids; do [[ "$id" =~ ^[0-9a-f-]{36}$ ]] && list="$list${list:+,}'$id'"; done
+  distinct=$(printf '%s' "$ids" | sort -u | grep -c . || true)
+  if [ -n "$list" ]; then dbn=$(sql "select count(*) from core.orders where id in ($list)"); else dbn=0; fi
+  row redis orders-2xx-in-db "$n201" "$dbn" "$([ "$dbn" = "$n201" ] && [ "$distinct" = "$n201" ] && echo PASS || echo FAIL)"
+  row redis orders-without-2xx-answer "$n201" "$((after - before))" # the customer's count moved by exactly the 201s
+  # sessions after the restart: wait for the api to talk to Redis again, then say which
+  for ((i = 0; i <= WAIT; i++)); do
+    api GET /v1/me
+    case "$CODE" in 200) me="200 (sessions kept)"; break ;; 401) me="401 (sessions lost with Redis)"; break ;; esac
+    [ "$i" = "$WAIT" ] || sleep 1
+  done
+  [ -n "$me" ] || me="$CODE"
+  row redis me-after-restart "200 or 401" "$me" "$([[ "$me" == 200* || "$me" == 401* ]] && echo PASS || echo FAIL)"
+  [ "$CODE" = 200 ] || sign_in
+  local last; last=$(printf '%s' "$ids" | tail -1); [ -n "$last" ] || last=$LAST_ORDER
+  if list_has "$last"; then row redis list-after-phase "last order listed" "last order listed"
+  else row redis list-after-phase "last order listed" "missing ($CODE)"; fi
+}
+
 phase_copies
 phase_replay
 phase_worker
+phase_redis
 
 # the live screens (WebSocket /v1/live) are phase 2d: nothing to prove yet, never a pass
 row live screens-update-live "ws updates" "not built (phase 2d)" "SKIP (phase 2d: no /v1/live route yet)"

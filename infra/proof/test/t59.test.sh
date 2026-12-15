@@ -40,9 +40,11 @@ if [ "$1" = logs ]; then cat "$ST/log.${*: -1}" 2> /dev/null; exit 0; fi
 args=" $* "
 case "$args" in
   *" up "*)
-    [ -z "${FAKE_UP_FAIL:-}" ] || [ -f "$ST/up_failed_once" ] || { : > "$ST/up_failed_once"; echo "up failed" >&2; exit 1; }
+    case "$args" in *" redis "*)
+      if [ "${FAKE_UP_FAIL:-}" = always ] || { [ "${FAKE_UP_FAIL:-}" = once ] && [ ! -f "$ST/up_failed_once" ]; }; then
+        : > "$ST/up_failed_once"; echo "up failed" >&2; exit 1; fi ;; esac
     for a in "$@"; do case "$a" in api=*) echo "${a#api=}" > "$ST/api" ;; worker=*) echo "${a#worker=}" > "$ST/worker" ;; esac; done
-    case "$args" in *" redis "*) echo up > "$ST/redis" ;; esac ;;
+    case "$args" in *" redis "*) [ "$(cat "$ST/redis")" != stopped ] || : > "$ST/redis_restarted"; echo up > "$ST/redis" ;; esac ;;
   *" stop redis"*) echo stopped > "$ST/redis" ;;
   *" ps -q api"*)
     n=$(cat "$ST/api"); [ -z "${FAKE_ONE_CONTAINER:-}" ] || n=1
@@ -52,6 +54,8 @@ case "$args" in
   *" psql "*)
     sqlq="${*: -1}"
     case "$sqlq" in
+      *"count(*) from core.orders where id in"*)
+        n=0; for id in $(printf '%s' "$sqlq" | grep -o "'[^']*'" | tr -d "'"); do n=$((n + $(grep -c "^$id$" "$ST/orders.ids"))); done; echo "$n" ;;
       *"count(*) from core.orders o join"*) wc -l < "$ST/orders.ids" | tr -d ' ' ;;
       *"payload->>'code'"*) [ -s "$ST/outbox" ] && tail -1 "$ST/outbox" | cut -f3 ;;
       *"select id from core.outbox where topic = 'sms.code'"*) cut -f1 "$ST/outbox" ;;
@@ -164,6 +168,9 @@ suite() { # script
   check "ok: the list read after the phase holds the last order" test "$(verdict replay list-after-phase)" = PASS
   check "ok: worker: two worker containers, one new code row, closed after one attempt, one message in the sender log" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ] && [ "$3" = PASS ] && [ "$4" = PASS ] && [ "$5" = PASS ] && [ "$6" = 1 ]' _ "$(verdict worker worker-containers)" "$(got worker worker-containers)" "$(verdict worker new-outbox-rows)" "$(verdict worker closed-after-one-attempt)" "$(verdict worker sender-messages)" "$(got worker sender-messages)"
   check "ok: worker: scaled to worker=2 with --no-recreate" has_call "--scale api=2 --scale worker=2 api worker"
+  check "ok: redis: only 2xx, 401 or 503 during the stop, every 2xx order once in the DB, none without a 2xx, session read after" bash -c '[ "$1" = PASS ] && [ "$2" = PASS ] && [ "$3" = PASS ] && [ "$4" = PASS ] && [ "$5" = PASS ] && [ "$6" = PASS ]' _ "$(verdict redis order-answers)" "$(verdict redis me-answers)" "$(verdict redis orders-2xx-in-db)" "$(verdict redis orders-without-2xx-answer)" "$(verdict redis me-after-restart)" "$(verdict redis list-after-phase)"
+  check "ok: redis was stopped, then started again and waited for, in the project gofast" bash -c 'grep -q "compose .* stop redis" "$1" && grep "^docker compose" "$1" | grep -q "up -d --no-build --no-recreate --wait redis"' _ "$CALLS"
+  check "ok: during the stop the 503s were counted (6 order calls, 6 /v1/me calls)" bash -c '[ "$1" = "503x6" ] && [ "$2" = "503x6" ]' _ "$(got redis order-answers)" "$(got redis me-answers)"
   check "ok: the live screens row is a SKIP, never a pass" bash -c '[[ "$1" == SKIP* ]]' _ "$(verdict live screens-update-live)"
   check "ok: the count is the customer by phone, never a global count" bash -c 'grep -q "a.phone_e164 = .+21620000059." "$1" && ! grep -q "select count(\*) from core.orders\"" "$1"' _ "$CALLS"
   check "ok: the database is only read: psql runs in a read-only session, as the postgres role, no host port" bash -c '! grep -E " psql " "$1" | grep -qv "default_transaction_read_only = on" && grep -E " psql " "$1" | grep -q -- "-U postgres" && ! grep -E "psql .*( -h | -p )" "$1"' _ "$CALLS"
@@ -197,6 +204,28 @@ suite() { # script
   new_env; EXTRA="FAKE_ONE_CONTAINER=1" run "$s" $FLAG; EXTRA=""
   # (api copies already fail there: the worker phase must not have run)
   check "no worker phase after a failed copies phase" bash -c '[ -z "$1" ]' _ "$(verdict worker new-outbox-rows)"
+
+  # Redis phase: broken stacks and the trap.
+  new_env; EXTRA="FAKE_REDIS_STATUS=500" run "$s" $FLAG; EXTRA=""
+  check "a 500 while Redis is stopped is a FAIL on order-answers and me-answers, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = FAIL ] && [ "$3" = 1 ] && [ "$4" = "500x6" ]' _ "$(verdict redis order-answers)" "$(verdict redis me-answers)" "$RC" "$(got redis order-answers)"
+  new_env; EXTRA="FAKE_REDIS_STATUS=000" run "$s" $FLAG; EXTRA=""
+  check "no answer at all (000) while Redis is stopped is a FAIL" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ]' _ "$(verdict redis order-answers)" "$RC"
+  new_env; EXTRA="FAKE_LOST_ORDER=1 FAKE_REDIS_ORDERS_OK=1" run "$s" $FLAG; EXTRA=""
+  check "a 201 whose order is not in the DB (an order lost): FAIL on orders-2xx-in-db, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 0 ]' _ "$(verdict redis orders-2xx-in-db)" "$RC" "$(got redis orders-2xx-in-db)"
+  new_env; EXTRA="FAKE_GHOST_ORDER=1" run "$s" $FLAG; EXTRA=""
+  check "an order in the DB behind a 503 (written without a 2xx answer): FAIL on orders-without-2xx-answer, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 6 ]' _ "$(verdict redis orders-without-2xx-answer)" "$RC" "$(got redis orders-without-2xx-answer)"
+  new_env; EXTRA="FAKE_REDIS_ORDERS_OK=1" run "$s" $FLAG; EXTRA=""
+  check "orders still accepted during the stop (6 x 201): each exists once, exit 3 (live SKIP only)" bash -c '[ "$1" = PASS ] && [ "$2" = PASS ] && [ "$3" = 6 ] && [ "$4" = 3 ]' _ "$(verdict redis orders-2xx-in-db)" "$(verdict redis orders-without-2xx-answer)" "$(got redis orders-2xx-in-db)" "$RC"
+  new_env; EXTRA="FAKE_SESSIONS_LOST=1" run "$s" $FLAG; EXTRA=""
+  check "sessions lost with Redis (401 after the restart) is allowed and the row says which" bash -c '[ "$1" = PASS ] && [[ "$2" == 401* ]] && [ "$3" = PASS ] && [ "$4" = 3 ]' _ "$(verdict redis me-after-restart)" "$(got redis me-after-restart)" "$(verdict redis list-after-phase)" "$RC"
+  check "sessions kept (200 after the restart): the row says so" bash -c '[[ "$1" == 200* ]]' _ "$(new_env; run "$s" $FLAG; got redis me-after-restart)"
+  # The trap: the script fails while Redis is stopped (its own restart fails once): the trap starts Redis, api=1, worker=1.
+  new_env; EXTRA="FAKE_UP_FAIL=once" run "$s" $FLAG; EXTRA=""
+  check "the restart of Redis fails: exit non-zero, and the trap put Redis up, api=1, worker=1 and said so" bash -c '[ "$1" != 0 ] && [ "$(cat "$2/redis")" = up ] && [ "$(cat "$2/api")" = 1 ] && [ "$(cat "$2/worker")" = 1 ] && [[ "$3" == *"putting the stack back"* ]] && [[ "$3" != *"RESTORE FAILED"* ]]' _ "$RC" "$ST" "$ERR"
+  new_env; EXTRA="FAKE_UP_FAIL=always" run "$s" $FLAG; EXTRA=""
+  check "the trap cannot restore: exit 1 and RESTORE FAILED on stderr (never silent)" bash -c '[ "$1" = 1 ] && [[ "$2" == *"RESTORE FAILED"* ]] && [ "$(cat "$3/redis")" = stopped ]' _ "$RC" "$ERR" "$ST"
+  new_env; EXTRA="FAKE_REDIS_STATUS=500" run "$s" $FLAG; EXTRA=""
+  check "after a FAIL the stack is back too (redis up, api=1, worker=1)" bash -c '[ "$(cat "$1/redis")" = up ] && [ "$(cat "$1/api")" = 1 ] && [ "$(cat "$1/worker")" = 1 ]' _ "$ST"
 
   # 3. The customer does not exist yet: signed up with the worker stopped, code read from the outbox.
   new_env; rm -f "$ST/account"; run "$s" $FLAG
@@ -245,6 +274,11 @@ if [ "${1:-}" != --no-twins ]; then
   twin one-worker 's/compose_up 2 2$/compose_up 2 1/'
   twin unprocessed-passes "s/closed-after-one-attempt '1|t' \"\$got\"/closed-after-one-attempt '1|t' '1|t'/"
   twin sender-not-read 's/sender=\$((sender + \$(docker logs --since "\$since" "\$id" 2>&1 | grep -cE .*/sender=$((sender + 1))/'
+  twin five-hundred-ok 's/\*) bad_o=\$((bad_o + 1)) ;;/*) ;;/'
+  twin redis-not-waited 's/up -d --no-build --no-recreate --wait redis >&2 # MUT-wait/start redis >\&2/'
+  twin delta-not-read '/orders-without-2xx-answer/s/"\$((after - before))"/"$n201"/'
+  twin redis-not-stopped '/^  gcompose stop redis >&2$/d'
+  twin db-count-skipped 's/dbn=\$(sql "select count(\*) from core.orders where id in (\$list)")/dbn=$n201/'
   twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
 fi
 echo "t59.test.sh: $pass passed, $fail failed"
