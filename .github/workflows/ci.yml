@@ -10,8 +10,10 @@ on:
 permissions:
   contents: read
 
+# One group per PR (a new push cancels the old run). Every push to main gets its own group, so a newer
+# main commit never replaces a queued run of an older one (6 of 47 main runs were cancelled before).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -666,7 +668,7 @@ jobs:
           koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
-          .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
+          .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
