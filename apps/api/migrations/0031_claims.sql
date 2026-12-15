@@ -1,5 +1,5 @@
 -- GH-24 (ESP-06, R801-R804): the client's claims. Decisions: plan 7589071720, supervisor's review 7589640587, revised plan 7592532533.
--- Numbered 0021 at first, renumbered 0031 when the PR opened (rule of 14 Dec: above the highest on main; #182 is 0029, #212 0030).
+-- Numbered 0021 at first, renumbered 0031 when the PR opened (rule of 14 Dec: above the highest on main; #182 is 0029, #212 0035).
 -- Built on #182: close_account below is 0029's version line for line plus the open-claim check, so this migration must run after 0029.
 -- Close audit (supervisor, #24 round 2): the staff close definer of #44 writes the previous `closed_at` in the close audit's details
 -- (`{"previous_closed_at": ...}`), as reopen_claim does here; no claim close exists in this migration.
