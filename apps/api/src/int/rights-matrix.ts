@@ -216,7 +216,7 @@ export const ROWS: Row[] = [
     letters: { Dir: "V", Ops: "G", Agt: "A", Log: "V", SC: "G", Cpt: "V", Adm: "G" },
     operations: [],
     blockedBy:
-      "the staff side of /v1/tickets (#NEW-staff-tickets): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
+      "the staff side of /v1/tickets (#275): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
   },
   { id: "DR22", letters: { SC: "A" }, operations: [], blockedBy: `propose a credit note: ${BO}` },
   { id: "DR23", letters: { Ops: "D" }, operations: [], blockedBy: `validate a credit note: ${BO}` },

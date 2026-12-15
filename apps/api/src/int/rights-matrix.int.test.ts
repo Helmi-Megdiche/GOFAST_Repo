@@ -607,7 +607,7 @@ const DEFS: Record<string, Def> = {
     },
   },
 
-  // ---- claims (EX10): a customer's own claims; the staff side is refused by the contract (DR21, #NEW-staff-tickets) ----
+  // ---- claims (EX10): a customer's own claims; the staff side is refused by the contract (DR21, #275) ----
   createTicket: {
     success: 201,
     prepare: async (actor) => {
