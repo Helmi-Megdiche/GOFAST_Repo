@@ -13,6 +13,19 @@ import { ContactRepo } from "./contact.repo.ts";
 import { ContactService } from "./contact.service.ts";
 
 /** What GH-27 adds to the HTTP app: the contact form (FE-06) and its captcha. */
+/** Review S1 (b): the per-IP count of multipart POSTs, made before the body is read; the key is a keyed hash of the IP. */
+export function multipartIpGate(limiter: RateLimiter, keys: Keys): MultipartIpGate {
+  return async (ip) => {
+    const rule = PROVISIONAL.multipartReadsPerIp;
+    const r = await limiter.hit(
+      `rl:multipart-ip:${keys.mac("multipart-ip", ipKey(ip))}`,
+      rule.limit,
+      rule.windowMs,
+    );
+    return { allowed: r.allowed, retryAfterMs: r.retryAfterMs };
+  };
+}
+
 export function contactOptions(deps: {
   db: Db;
   redis: Redis;
@@ -34,15 +47,7 @@ export function contactOptions(deps: {
     });
   const limiter = new RateLimiter(deps.redis);
   // Review S1 (b): counted before the body is read; the key is a keyed hash of the IP (no IP readable in Redis).
-  const ipGate: MultipartIpGate = async (ip) => {
-    const rule = PROVISIONAL.multipartReadsPerIp;
-    const r = await limiter.hit(
-      `rl:multipart-ip:${keys.mac("multipart-ip", ipKey(ip))}`,
-      rule.limit,
-      rule.windowMs,
-    );
-    return { allowed: r.allowed, retryAfterMs: r.retryAfterMs };
-  };
+  const ipGate = multipartIpGate(limiter, keys);
   const service = new ContactService({
     port: new ContactRepo(deps.db),
     files: deps.files,

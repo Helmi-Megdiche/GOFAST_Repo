@@ -1,5 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import type { components } from "@fastgo/contract";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
+import { apiError } from "./contract-fixtures";
+import type { ErrorCode, components } from "@fastgo/contract";
 import { axe, MORNING, noOverflow, shot, watchCspViolations } from "./helpers";
 import {
   chooseStandard,
@@ -12,7 +14,16 @@ import {
   toReview,
   typeAddress,
 } from "./flow";
-import { catalog, funnelReply, quoteFor, ZONES, type QuoteOptions } from "./funnel-api";
+import {
+  ACCOUNTS,
+  catalog,
+  funnelReply,
+  meFor,
+  orderFor,
+  quoteFor,
+  ZONES,
+  type QuoteOptions,
+} from "./funnel-api";
 
 /**
  * GH-158: W11 to W15 on the api adapter (playwright.api.config.ts). Every /v1 call is answered here
@@ -23,16 +34,13 @@ type Row = Record<string, unknown>;
 type Reply = { status: number; body?: unknown } | "abort";
 type QuoteRequest = components["schemas"]["QuoteRequest"];
 
-const NUMBER = "FG-5A1C-0158";
+type OrderCreate = components["schemas"]["OrderCreate"];
 
 const refused = (
   status: number,
-  code: string,
+  code?: ErrorCode,
   fields: { name: string; reason: string }[] = [],
-) => ({
-  status,
-  body: { error: { code, message: "SERVER TEXT", fields, trace_id: "tr-e2e" } },
-});
+) => ({ status, body: apiError(status, fields, code) });
 
 async function fakeApi(page: Page) {
   const state = {
@@ -43,12 +51,12 @@ async function fakeApi(page: Page) {
     catalog: catalog(),
     quote: {} as QuoteOptions,
   };
-  await page.addInitScript(() => {
+  await page.addInitScript((id) => {
     localStorage.setItem(
       "fg.mock.session",
       JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
+        accountId: id,
+        userId: id,
         role: null,
         kind: "customer",
         contract: null,
@@ -56,7 +64,7 @@ async function fakeApi(page: Page) {
         maskedPhone: "+216 ** *** 000",
       }),
     );
-  });
+  }, ACCOUNTS.customer);
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -69,28 +77,11 @@ async function fakeApi(page: Page) {
       if (key === "GET /v1/services") reply = { status: 200, body: state.catalog };
       else if (key === "POST /v1/quotes")
         reply = { status: 201, body: quoteFor(body as unknown as QuoteRequest, state.quote) };
-      else if (key === "GET /v1/me")
-        reply = {
-          status: 200,
-          body: {
-            account_id: "acc-customer",
-            user_id: "acc-customer",
-            kind: "customer",
-            role: null,
-            contract: null,
-            phone_verified: true,
-            name: "Nour H.",
-            phone: "+21620000000",
-            email: null,
-            google: false,
-            locale: "fr",
-            notifications: { sms: true, email: false, offers: false },
-          },
-        };
+      else if (key === "GET /v1/me") reply = { status: 200, body: meFor() };
       else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients")
         reply = { status: 200, body: [] };
       else if (key === "POST /v1/orders")
-        reply = { status: 201, body: { tracking_number: NUMBER } };
+        reply = { status: 201, body: orderFor(body as unknown as OrderCreate) };
       else if (key === "GET /v1/orders")
         reply = { status: 200, body: { items: [], next_cursor: null } };
       else reply = funnelReply(key, body) ?? undefined;
@@ -104,6 +95,9 @@ async function fakeApi(page: Page) {
       status: reply.status,
       contentType: "application/json",
       body: reply.body === undefined ? undefined : JSON.stringify(reply.body),
+      headers: state.unexpected.includes(key)
+        ? offContract("501 fallback: a call this spec does not fake, caught by state.unexpected")
+        : undefined,
     });
   });
   const calls = (key: string) => state.calls.filter((call) => call.key === key);
@@ -128,7 +122,7 @@ test("GH-164 R201 W11: a 429 on the zone check shows the limit text, and a retry
   await start(page);
   await typeAddress(page, "Adresse de collecte", "Avenue Habib Bourguiba");
   await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
-  await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
+  await expect(main(page).getByText("Fake error.")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
@@ -309,7 +303,7 @@ test("a quote that calls an address unconfirmed asks for its délégation again"
 
 test("a quote that fails shows no amount and can be asked again", async ({ page }) => {
   const api = await fakeApi(page);
-  api.plan("POST /v1/quotes", { status: 500 }, "abort");
+  api.plan("POST /v1/quotes", refused(500), "abort");
   await toService(page);
   const alert = main(page)
     .getByRole("alert")
@@ -324,7 +318,7 @@ test("a quote that fails shows no amount and can be asked again", async ({ page 
 
 test("the délégations cannot be read: a message, then a retry", async ({ page }) => {
   const api = await fakeApi(page);
-  api.plan("GET /v1/services", { status: 503 });
+  api.plan("GET /v1/services", refused(500));
   await start(page);
   const alert = main(page).getByRole("alert").filter({ hasText: "La liste des délégations" });
   await expect(alert).toBeVisible();
@@ -369,7 +363,7 @@ test("R202: a 500 keeps the key and bytes and says the service did not answer", 
   page,
 }) => {
   const api = await fakeApi(page);
-  api.plan("POST /v1/orders", { status: 500 });
+  api.plan("POST /v1/orders", refused(500));
   await review(page);
   await validate(page).click();
   await expect(main(page).getByText("Le service n'a pas répondu.")).toBeVisible();

@@ -181,6 +181,9 @@ Mission:
         delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so
         it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer
         does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists.
+        R303: at `expires_at` with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible
+        driver (the worker is not in this version). After 3 refusals the logistics manager is alerted: G-39, a team decision,
+        PROVISIONAL, admin setting `mission_refusals_alert`. There is no second delay setting.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     arrived_at:
       description: >-

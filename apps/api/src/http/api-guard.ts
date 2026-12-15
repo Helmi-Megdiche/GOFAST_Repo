@@ -127,7 +127,19 @@ export class ApiGuard implements CanActivate {
         // GH-27: a multipart route takes nothing else (a JSON body would skip the file rules of the parser).
         fields.push({ name: "body", reason: "invalidBody" });
       } else if (!op.body(req.body)) {
-        fields.push(...toFields(op.body.errors as AjvError[]));
+        // A file part is read into `req.uploads`, not `req.body`: a binary property the schema requires is checked by the
+        // route (GH-230: `file` required, answered 400 by the service), so Ajv's "missing" for it is not a field error.
+        const fileFields = op.multipart?.fileFields;
+        const errors = (op.body.errors as AjvError[]).filter(
+          (e) =>
+            !(
+              fileFields &&
+              e.keyword === "required" &&
+              e.instancePath === "" &&
+              fileFields.has(String(e.params.missingProperty))
+            ),
+        );
+        fields.push(...toFields(errors));
       }
     }
     if (fields.length > 0) {

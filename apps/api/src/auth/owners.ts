@@ -69,6 +69,20 @@ const DISPATCH = new Set([
 ]);
 
 /**
+ * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
+ * (a driver sees their own, staff who read cash see all), `read_cash_session` and the step definers read the stored role and answer "not found"
+ * for a session the caller may not see (EX17), 42501 for a role that does not do the step (DR28, DR29).
+ */
+const CASH = new Set([
+  "listCashSessions",
+  "getCashSession",
+  "declareCashHandover",
+  "countCashSession",
+  "confirmCashCount",
+  "resolveCashGap",
+]);
+
+/**
  * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
  * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
  * role and the owner itself and answers "not found" for another driver's phone.
@@ -93,6 +107,13 @@ const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
  */
 const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
 
+/**
+ * GH-230 (LIV-10, R502): the failure photo. The check is the database, as for the missions: `create_mission_photo` reads the driver from
+ * the request's actor and answers "not found" for another driver's mission; `photo_file` checks the staff role itself and answers "not found"
+ * for an unknown photo. The roles are the contract's (the guard).
+ */
+const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -107,7 +128,9 @@ export class AuthOwners extends OwnerCheck {
       DISPATCH.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
-      MISSIONS.has(id)
+      CASH.has(id) ||
+      MISSIONS.has(id) ||
+      PHOTOS.has(id)
     );
   }
 }

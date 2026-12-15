@@ -196,6 +196,10 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set it in the env file}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set it in the env file}
       S3_REGION: us-east-1
+      # GH-230: the api scans a driver's failure photo with clamd before it stores it (INSTREAM over TCP). No depends_on on purpose:
+      # clamd takes minutes to load its signatures and the api must boot without it; a photo answers 503 until clamd is up.
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       # GH-212: the Google OAuth client ID (not a secret). Empty: the Google sign-in answers 503.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

@@ -436,6 +436,22 @@ export const NO_ROW: Record<string, string> = {
     "staging-only switch read by `driver:sim` before it sends a PIN, public, reveals nothing else; not a cahier route (x-cahier: addition, #205)",
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
+  createMissionPhoto:
+    'driver only (x-roles [driver]; an addition to the cahier, no DR row; EX15 stays for the proofs); `driver-photos.int.test.ts` "LIV-10: no session is 401, a customer and staff (who do not take photos) are 403"',
+  getPhoto:
+    'the staff roles of GET /v1/parcels (operations, agent, logistics, customer_service, admin; DR09 has no route yet); `driver-photos.int.test.ts` "LIV-10: each staff role of GET /v1/parcels reads the bytes"',
+  listCashSessions:
+    'DR27: called as every role in `cash.int.test.ts` "DR27 the list and one session ..."; not in the matrix run yet (GH-234)',
+  getCashSession:
+    'DR27 and EX17: called as every role in `cash.int.test.ts` "DR27 ..." and "EX17 driver A on B\'s session ..."; not in the matrix run yet (GH-234)',
+  declareCashHandover:
+    'the driver\'s own handover (EX17); `cash.int.test.ts` "EX17 driver A on B\'s session: get, handover and confirm are 404"; not in the matrix run yet (GH-234)',
+  countCashSession:
+    'DR28: called as every role in `cash.int.test.ts` "DR28 the nine other roles get 403 ..."; not in the matrix run yet (GH-234)',
+  confirmCashCount:
+    'the driver\'s own confirmation (EX17); `cash.int.test.ts` "T27 ..." and "EX17 ..."; not in the matrix run yet (GH-234)',
+  resolveCashGap:
+    'DR29: called as every role in `cash.int.test.ts` "DR29 accountant and management resolve (200); every other role gets 403 ..."; not in the matrix run yet (GH-234)',
 };
 
 /**

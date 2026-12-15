@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
 import { axe, noOverflow, openForm, watchCspViolations } from "./helpers";
 
@@ -90,7 +91,11 @@ async function fakeApi(page: Page) {
       return route.fulfill({
         status: reply.status,
         contentType: "application/json",
-        headers: reply.headers,
+        // 413 is the proxy's answer to an oversized body, not the API's: off the contract on purpose
+        headers: {
+          ...reply.headers,
+          ...(reply.status === 413 ? offContract("413 comes from the proxy, not the API") : {}),
+        },
         body: JSON.stringify(reply.body ?? {}),
       });
     }

@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   check,
+  doublePrecision,
   integer,
   jsonb,
   pgSchema,
@@ -85,6 +86,10 @@ export const pricingSettings = core.table("pricing_settings", {
   autoConfirmMaxMillimes: millimes("auto_confirm_max_millimes").notNull().default(100000),
   /** GH-187 R304: the B2B cash ceiling of an order (1 000 DT), PROVISIONAL, admin-editable (0023). */
   cashCeilingB2bMillimes: millimes("cash_ceiling_b2b_millimes").notNull().default(1000000),
+  /** GH-234 R304: the B2C cash ceiling (500 DT, sourced), the warning level (80 %) and the handover cutoff hour (18, Africa/Tunis): PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026), admin-editable (0033). */
+  cashCeilingB2cMillimes: millimes("cash_ceiling_b2c_millimes").notNull().default(500000),
+  cashWarnPercent: integer("cash_warn_percent").notNull().default(80),
+  cashHandoverCutoffHour: integer("cash_handover_cutoff_hour").notNull().default(18),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
@@ -135,7 +140,7 @@ export const accounts = core.table("accounts", {
     .default(sql`'epoch'`),
   email: text("email"),
   googleSub: text("google_sub").unique(),
-  // 0035 (GH-212): when a new account accepted the terms. Written by the sign-up definers only.
+  // 0039 (GH-212): when a new account accepted the terms. Written by the sign-up definers only.
   termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   locale: text("locale").notNull().default("fr"),
@@ -321,6 +326,11 @@ export const statusEvents = core.table("status_events", {
   /** GH-26 R3 (0028): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */
   reasonCode: text("reason_code"),
   reasonNote: text("reason_note"),
+  /** GH-230 RV-23 (0037): null = an event of 0033 (`arrived`) or a staff move; else `pickedUp` or `pickupFailed`. */
+  clientEventType: text("client_event_type"),
+  /** Null = no position or no estimate. */
+  accuracyM: doublePrecision("accuracy_m"),
+  clockUntrusted: boolean("clock_untrusted").notNull().default(false),
 });
 
 export const proofs = core.table("proofs", {

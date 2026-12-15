@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
+import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
 
 /**
@@ -11,14 +13,15 @@ const PHONE = "+216 55 123 456";
 const PHONE_E164 = "+21655123456";
 const PASSWORD = "long-enough-pass";
 const CHECK_ID = "5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11";
+const ACCOUNT_ID = uuid(1);
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 type Call = { method: string; path: string; body: unknown };
 type Handler = (call: Call) => Reply;
 
 const me = (over: Record<string, unknown> = {}) => ({
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: ACCOUNT_ID,
+  user_id: ACCOUNT_ID,
   kind: "customer",
   role: null,
   contract: null,
@@ -28,17 +31,19 @@ const me = (over: Record<string, unknown> = {}) => ({
   email: null,
   google: false,
   locale: "fr",
-  notifications: {},
+  notifications: NOTIFICATIONS,
   ...over,
 });
-const refused = (reason: string, details?: Record<string, number>) => ({
-  error: {
-    code: "RULE_REFUSED",
-    message: "SERVER TEXT, never shown",
-    fields: [{ name: "x", reason, ...(details ? { details } : {}) }],
-    trace_id: "tr-e2e",
-  },
-});
+const refused = (reason: string, details?: Record<string, number>) => {
+  const body = apiError(422, [{ name: "x", reason, ...(details ? { details } : {}) }]);
+  body.error.message = "SERVER TEXT, never shown";
+  return body;
+};
+const serverText = (status: number) => {
+  const body = apiError(status);
+  body.error.message = "SERVER TEXT";
+  return body;
+};
 
 /** A fake /v1: what each route answers, every call recorded, anything not planned is a failure. */
 async function fakeApi(page: Page) {
@@ -49,7 +54,8 @@ async function fakeApi(page: Page) {
     on: {} as Record<string, Handler>,
   };
   const defaults: Record<string, Handler> = {
-    "GET /v1/me": () => (state.me ? { status: 200, body: state.me } : { status: 401 }),
+    "GET /v1/me": () =>
+      state.me ? { status: 200, body: state.me } : { status: 401, body: apiError(401) },
     "DELETE /v1/sessions": () => {
       state.me = null;
       return { status: 204 };
@@ -61,7 +67,10 @@ async function fakeApi(page: Page) {
         resend_at: new Date(Date.now() + 60_000).toISOString(),
       },
     }),
-    "POST /v1/phone-checks/verify": () => ({ status: 200, body: { phone_check_id: CHECK_ID } }),
+    "POST /v1/phone-checks/verify": () => ({
+      status: 200,
+      body: { phone_check_id: CHECK_ID, valid_until: new Date(Date.now() + 600_000).toISOString() },
+    }),
     // A customer who signs in or up lands on C01, which reads two order lists (GH-149).
     "GET /v1/orders": () => ({ status: 200, body: { items: [], next_cursor: null } }),
   };
@@ -78,7 +87,12 @@ async function fakeApi(page: Page) {
     const handler = state.on[key] ?? defaults[key];
     if (!handler) {
       state.unexpected.push(key);
-      return route.fulfill({ status: 501 });
+      return route.fulfill({
+        status: 501,
+        headers: offContract(
+          "501 'not faked by this spec' fallback: the test fails on state.unexpected",
+        ),
+      });
     }
     const reply = handler(call);
     if (reply === "abort") return route.abort("failed");
@@ -186,7 +200,7 @@ test("sign-in: sends the identifier and password, keeps only a display copy, ope
     password: PASSWORD,
   });
   const stored = JSON.parse((await copy(page)) ?? "null");
-  expect(stored.accountId).toBe("acc-customer");
+  expect(stored.accountId).toBe(ACCOUNT_ID);
   expect(JSON.stringify(stored)).not.toMatch(/Nour|55123456|long-enough/);
   noUnexpected(api);
 });
@@ -247,7 +261,7 @@ test("sign-in: a refusal shows one message, the same for any reason, and no sess
   const api = await fakeApi(page);
   api.state.on["POST /v1/sessions"] = () => ({
     status: 401,
-    body: { error: { code: "UNAUTHENTICATED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+    body: serverText(401),
   });
   await signIn(page);
   await expect(page.getByText("Identifiant ou mot de passe incorrect.")).toBeVisible();
@@ -261,7 +275,7 @@ test("sign-in: 429 shows one countdown from Retry-After", async ({ page }) => {
   api.state.on["POST /v1/sessions"] = () => ({
     status: 429,
     headers: { "retry-after": "30" },
-    body: { error: { code: "RATE_LIMITED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+    body: serverText(429),
   });
   await signIn(page);
   const message = page.getByText(/Trop de tentatives\. Réessayez dans \d+ s\./);
@@ -277,7 +291,7 @@ test("sign-in (N3): a 429 of 896 s says 15 min, not seconds", async ({ page }) =
   api.state.on["POST /v1/sessions"] = () => ({
     status: 429,
     headers: { "retry-after": "896" },
-    body: { error: { code: "RATE_LIMITED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+    body: serverText(429),
   });
   await signIn(page);
   await expect(page.getByText("Trop de tentatives. Réessayez dans 15 min.")).toBeVisible();
@@ -297,19 +311,21 @@ test("sign-in: a cut connection says the service is unavailable, not a wrong pas
 test("guard: /compte with a refused cookie goes to sign-in with ?next=", async ({ page }) => {
   const api = await fakeApi(page);
   // A stale display copy must not open the page: the cookie decides.
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "fg.mock.session",
-      JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
-        role: null,
-        kind: "customer",
-        contract: null,
-        phoneVerified: true,
-        maskedPhone: "+216 55 ••• 456",
-      }),
-    ),
+  await page.addInitScript(
+    (accountId) =>
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId: accountId,
+          role: null,
+          kind: "customer",
+          contract: null,
+          phoneVerified: true,
+          maskedPhone: "+216 55 ••• 456",
+        }),
+      ),
+    ACCOUNT_ID,
   );
   await page.goto("/fr/compte");
   await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcompte$/);
@@ -380,7 +396,7 @@ test("code: wrong shows the attempts left, locked shows a time, expired asks for
   api.state.on["POST /v1/phone-checks/verify"] = () => ({
     status: 429,
     headers: { "retry-after": "600" },
-    body: { error: { code: "RATE_LIMITED", message: "SERVER TEXT", trace_id: "tr-e2e" } },
+    body: serverText(429),
   });
   await enterCode(page, "000000");
   await expect(page.getByText(/Trop d'essais\. Réessayez à \d{2}\s?h\s?\d{2}\./)).toBeVisible();
