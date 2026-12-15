@@ -89,12 +89,14 @@ const order = (code: string, service: Order["service"] = "express"): Order => ({
       proof_at: null,
       status: "to_collect",
       attempts: 0,
+      cod_millimes: 0,
     },
   ],
   loss_reported: false,
   cancel: null,
   cancel_option: { option: "free", fee_millimes: null },
   fragile: false,
+  cod_total_millimes: 0,
 });
 
 async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
