@@ -604,7 +604,7 @@ jobs:
       # The web is built with the API domains and the site URL of the smoke env file inlined.
       - name: Build the images
         working-directory: infra/compose
-        run: docker compose --env-file smoke/smoke.env build api web
+        run: docker compose --env-file smoke/smoke.env build api web caddy
 
       # No worker: it would send the SMS and empty the code from core.outbox (smoke/sms-code.sh). --wait: every service healthy.
       - name: Start the stack
@@ -615,8 +615,17 @@ jobs:
         working-directory: infra/compose
         run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
 
+      # smoke.env sets WAF_ENGINE=On (GH-235): the smoke tests are the false-positive test of the WAF, a block is a 403 in a test.
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
+
+      # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Not a gate: a 403 already fails a test.
+      - name: WAF hits in the job summary
+        if: ${{ always() }}
+        working-directory: infra/compose
+        run: |
+          n=$(docker compose --env-file smoke/smoke.env logs --no-color caddy 2>/dev/null | grep -c '"transaction"' || true)
+          echo "WAF (WAF_ENGINE=On), audit lines in the smoke run: ${n:-0}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report, traces and screenshots
         if: ${{ failure() || cancelled() }}
