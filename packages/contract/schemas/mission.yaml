@@ -400,8 +400,9 @@ ProofRejectReason:
   description: >-
     Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
     breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; makes no compare), `stateChanged` (the proof was captured before the parcel left
-    `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Neither
-    `missionEnded` nor `stateChanged` counts for R401.
+    `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Only `codeInvalid` counts for R401 and
+    closes the `agentRequired` gate (R401 "codes faux répétés"; R402 asks only for a time check): `timeOutOfWindow`, `clockUntrusted`,
+    `missionEnded` and `stateChanged` do not count and do not close it.
   enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded, stateChanged]
 ProofResult:
   type: object

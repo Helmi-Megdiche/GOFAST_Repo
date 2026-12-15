@@ -1626,7 +1626,9 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
 
   it("GH-230 review: R401 counts rejected offline proofs, then agentRequired before any compare (B2)", () => {
     const d = description("createParcelProof");
-    expect(d).toMatch(/A rejected offline\s+proof \(`codeInvalid`, `timeOutOfWindow`, `clockUntrusted`\) is a rejected proof for the gate/);
+    expect(d).toMatch(/A rejected offline\s+proof with the reason `codeInvalid` is a rejected proof for the gate \(a time rejection is not\)/);
+    expect(d).toMatch(/The gate closes\s+ONLY on a wrong code \(R401/);
+    expect(d).toMatch(/proof rejected with the reason `codeInvalid`, or whose failure count/);
     expect(d).toMatch(/422 RULE_REFUSED `agentRequired` for any further proof,\s+online or offline, before the code is compared/);
     expect(d).toMatch(/adds its `offline_failed_attempts`, then its own\s+guess, to the count before the compare/);
   });
