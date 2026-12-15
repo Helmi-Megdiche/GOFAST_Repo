@@ -19,6 +19,9 @@ export type SignInResult =
   | { ok: false; reason: "locked"; lockedUntil: number }
   | { ok: false; reason: "unknownDevice" | "badFormat" | "unavailable" };
 
+/** `ok: false`: the server did not confirm the end of the session (lost answer, 403, 5xx), so the driver is still signed in. */
+export type SignOutResult = { ok: true } | { ok: false };
+
 /** LIV-01: known device and PIN. */
 export interface DriverAuthPort {
   deviceStatus(): Promise<DeviceStatus>;
@@ -39,8 +42,14 @@ export interface DriverAuthPort {
    * a 401 clears the memory, a network error or a 5xx changes nothing (RV-31: a session is dropped only when the server says so).
    */
   restore(): Promise<DriverSession | null>;
-  /** Ends the session. The device id, the enrolment and the PIN count stay. The API adapter also tells the server and always clears its memory. */
-  signOut(): void | Promise<void>;
+  /**
+   * Ends the session. The device id, the enrolment and the PIN count stay. The API adapter tells the server and leaves only on 204 or
+   * 401 (already over); on a lost answer, a 403 or a 5xx the cookie may still be valid, so the session stays and the result is
+   * `ok: false` (RV-31). The mock always answers `ok: true`.
+   */
+  signOut(): Promise<SignOutResult>;
+  /** Calls `listener` when the session changes here or elsewhere (a sign-in, a sign-out, a 401, another tab). Returns the unsubscribe. */
+  subscribe(listener: () => void): () => void;
 }
 
 export type DutyState = { onDuty: boolean; since: string | null };

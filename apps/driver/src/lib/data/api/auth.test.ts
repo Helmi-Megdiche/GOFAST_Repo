@@ -23,14 +23,18 @@ type Fetch = (request: Request) => Promise<Response>;
 
 function setup(
   handler: Fetch,
-  options: { transport?: "cookie" | "bearer"; onServerTime?: (iso: string) => void } = {},
+  options: {
+    transport?: "cookie" | "bearer";
+    onServerTime?: (iso: string) => void;
+    serverNow?: () => number;
+  } = {},
 ) {
   const fetchImpl = vi.fn(handler);
   const auth = createApiAuth({
     fetch: fetchImpl,
     baseUrl: "http://d.test",
     locale: () => "fr",
-    now: () => Date.now(),
+    serverNow: options.serverNow ?? (() => Date.now()),
     transport: () => options.transport ?? "cookie",
     onServerTime: options.onServerTime,
   });
@@ -199,6 +203,29 @@ describe("signIn (POST /v1/driver/sessions)", () => {
   });
 });
 
+describe("N1: the PIN and the session never reach the console", () => {
+  it("on every cookie path: 201, 401, 429, 500 and a lost answer", async () => {
+    const spies = (["error", "warn", "log", "info", "debug"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => {}),
+    );
+    const answers = [
+      async () => json(201, { ...signedIn, session_token: "secret-token-value" }),
+      async () =>
+        json(401, errorBody("AUTH_REQUIRED", [{ name: "pin", reason: "invalidCredentials" }])),
+      async () => json(429, errorBody("TOO_MANY_ATTEMPTS"), { "retry-after": "900" }),
+      async () => json(500, errorBody("INTERNAL_ERROR")),
+      async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      },
+    ];
+    for (const answer of answers) await setup(answer).auth.signIn(PIN);
+    const logged = JSON.stringify(spies.flatMap((s) => s.mock.calls));
+    expect(logged).not.toContain(PIN);
+    expect(logged).not.toContain("secret-token-value");
+    spies.forEach((s) => s.mockRestore());
+  });
+});
+
 describe("restore (GET /v1/driver/session)", () => {
   it("200: the session, kept in memory", async () => {
     const { auth, fetchImpl } = setup(async () => json(200, me));
@@ -277,12 +304,15 @@ describe("any 401 from a driver route clears the session", () => {
 });
 
 describe("signOut (DELETE /v1/sessions)", () => {
-  it("calls the server, clears memory and keeps the device id", async () => {
-    const { auth, fetchImpl } = setup(async (request) =>
-      request.method === "DELETE" ? new Response(null, { status: 204 }) : json(201, signedIn),
-    );
-    await auth.signIn(PIN);
-    await auth.signOut();
+  const signedInAuth = async (answer: () => Promise<Response>) => {
+    const made = setup(async (request) => (request.method === "DELETE" ? answer() : json(201, signedIn)));
+    await made.auth.signIn(PIN);
+    return made;
+  };
+
+  it("204: the driver leaves, memory is cleared, the device id stays", async () => {
+    const { auth, fetchImpl } = await signedInAuth(async () => new Response(null, { status: 204 }));
+    expect(await auth.signOut()).toEqual({ ok: true });
     const request = fetchImpl.mock.calls[1]![0];
     expect(request.method).toBe("DELETE");
     expect(new URL(request.url).pathname).toBe("/v1/sessions");
@@ -290,15 +320,136 @@ describe("signOut (DELETE /v1/sessions)", () => {
     expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(DEVICE);
   });
 
-  it("clears memory even when the call is lost", async () => {
-    const { auth } = setup(async (request) => {
-      if (request.method === "DELETE") throw new TypeError("fetch failed");
-      return json(201, signedIn);
-    });
-    await auth.signIn(PIN);
-    await expect(auth.signOut()).resolves.toBeUndefined();
+  it("401: the session was already over, so the driver leaves", async () => {
+    const { auth } = await signedInAuth(async () => json(401, errorBody("AUTH_REQUIRED")));
+    expect(await auth.signOut()).toEqual({ ok: true });
     expect(auth.currentSession()).toBeNull();
-    expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(DEVICE);
+  });
+
+  it("B1: a lost answer, a 403 and a 500 keep the session (the cookie may still be valid)", async () => {
+    for (const answer of [
+      async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      },
+      async () => json(403, errorBody("ACCESS_DENIED")),
+      async () => json(500, errorBody("INTERNAL_ERROR")),
+    ]) {
+      const { auth } = await signedInAuth(answer);
+      expect(await auth.signOut()).toEqual({ ok: false });
+      expect(auth.currentSession()?.driverId).toBe(DRIVER);
+      expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(DEVICE);
+    }
+  });
+
+  it("a retry after a lost answer can still sign out", async () => {
+    let lost = true;
+    const { auth } = await signedInAuth(async () => {
+      if (lost) throw new TypeError("fetch failed");
+      return new Response(null, { status: 204 });
+    });
+    expect(await auth.signOut()).toEqual({ ok: false });
+    lost = false;
+    expect(await auth.signOut()).toEqual({ ok: true });
+    expect(auth.currentSession()).toBeNull();
+  });
+});
+
+describe("subscribe (S5)", () => {
+  it("notifies on sign-in, on a 401 from a driver route and on sign-out; stops after unsubscribe", async () => {
+    let route: "ok" | "401" = "ok";
+    const { auth } = setup(async (request) => {
+      if (request.method === "POST") return json(201, signedIn);
+      if (request.method === "DELETE") return new Response(null, { status: 204 });
+      return route === "ok" ? json(200, me) : json(401, errorBody("AUTH_REQUIRED"));
+    });
+    const listener = vi.fn();
+    const off = auth.subscribe(listener);
+    await auth.signIn(PIN);
+    expect(listener).toHaveBeenCalledTimes(1);
+    route = "401";
+    await auth.restore();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(auth.currentSession()).toBeNull();
+    route = "ok";
+    await auth.restore();
+    expect(listener).toHaveBeenCalledTimes(3);
+    await auth.signOut();
+    expect(listener).toHaveBeenCalledTimes(4);
+    off();
+    await auth.signIn(PIN);
+    expect(listener).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("S3: lock times are in server time", () => {
+  const PHONE_AHEAD = 20 * 60_000;
+
+  for (const [name, sign] of [["+20 min", 1], ["-20 min", -1]] as const) {
+    it(`429 with a phone ${name} off: lockedUntil is server now + Retry-After`, async () => {
+      vi.setSystemTime(T0 + sign * PHONE_AHEAD);
+      const clock = createServerClock(() => Date.now());
+      const serverNow = T0;
+      const { auth } = setup(
+        async () =>
+          json(429, errorBody("TOO_MANY_ATTEMPTS"), {
+            "retry-after": "900",
+            date: new Date(serverNow).toUTCString(),
+          }),
+        { onServerTime: (iso) => clock.observe(iso), serverNow: () => clock.nowMs() },
+      );
+      expect(await auth.signIn(PIN)).toEqual({
+        ok: false,
+        reason: "locked",
+        lockedUntil: T0 + 900_000,
+      });
+      expect(await auth.deviceStatus()).toMatchObject({ lockedUntil: T0 + 900_000 });
+    });
+  }
+
+  it("200 locked_until is kept as the server wrote it", async () => {
+    vi.setSystemTime(T0 + PHONE_AHEAD);
+    const until = new Date(T0 + 600_000).toISOString();
+    const { auth } = setup(async () => json(200, { first_name: "Sami", locked_until: until }));
+    expect(await auth.deviceStatus()).toMatchObject({ lockedUntil: T0 + 600_000 });
+  });
+});
+
+describe("S4: a sign-in whose answer was lost asks the server", () => {
+  it("the session was created: restore finds it and the driver is signed in", async () => {
+    const { auth, fetchImpl } = setup(async (request) => {
+      if (request.method === "POST") throw new TypeError("fetch failed");
+      return json(200, me);
+    });
+    expect(await auth.signIn(PIN)).toEqual({
+      ok: true,
+      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE },
+    });
+    expect(new URL(fetchImpl.mock.calls[1]![0].url).pathname).toBe("/v1/driver/session");
+  });
+
+  it("no session on the server (401) or still no answer: unavailable", async () => {
+    for (const second of [
+      async () => json(401, errorBody("AUTH_REQUIRED")),
+      async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      },
+    ]) {
+      const { auth } = setup(async (request) => {
+        if (request.method === "POST") throw new TypeError("fetch failed");
+        return second();
+      });
+      expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
+      expect(auth.currentSession()).toBeNull();
+    }
+  });
+});
+
+describe("N6: bearer transport on the API (Android until A1b)", () => {
+  it("restore and deviceStatus send nothing; deviceStatus rejects, restore gives null", async () => {
+    const { auth, fetchImpl } = setup(async () => json(200, me), { transport: "bearer" });
+    expect(await auth.restore()).toBeNull();
+    await expect(auth.deviceStatus()).rejects.toThrow();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 

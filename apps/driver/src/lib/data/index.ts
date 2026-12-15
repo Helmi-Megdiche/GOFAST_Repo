@@ -41,4 +41,5 @@ export type {
   RefuseResult,
   MissionStop,
   SignInResult,
+  SignOutResult,
 } from "./ports";

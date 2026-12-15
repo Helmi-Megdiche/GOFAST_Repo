@@ -1,16 +1,22 @@
 import type { components } from "@fastgo/contract";
-import { now as clockNow } from "../../clock";
+import { serverClock } from "../../server-clock";
 import { signInTransport } from "../../platform";
 import { getDeviceId } from "../device-id";
-import type { DeviceStatus, DriverAuthPort, DriverSession, SignInResult } from "../ports";
+import type {
+  DeviceStatus,
+  DriverAuthPort,
+  DriverSession,
+  SignInResult,
+  SignOutResult,
+} from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 
 type DriverMe = components["schemas"]["DriverMe"];
 
 export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
-  /** Tests pass a clock; default the app clock. */
-  now?: () => number;
+  /** The server's time in epoch ms (lock times are server time, never the phone's). Tests pass one; default the shared server clock. */
+  serverNow?: () => number;
   /** `bearer` is step A1b: it is refused here. Default `signInTransport()`. */
   transport?: () => "cookie" | "bearer";
   deviceId?: () => string;
@@ -36,16 +42,20 @@ const isMe = (value: unknown): value is DriverMe =>
  * lost answer or a 5xx never does (RV-31).
  */
 export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
-  const now = options.now ?? clockNow;
+  const serverNow = options.serverNow ?? (() => serverClock.nowMs());
   const transport = options.transport ?? signInTransport;
   const deviceId = options.deviceId ?? getDeviceId;
   let session: DriverSession | null = null;
+  const listeners = new Set<() => void>();
+  const setSession = (next: DriverSession | null) => {
+    const changed = next?.driverId !== session?.driverId || (next === null) !== (session === null);
+    session = next;
+    if (changed) listeners.forEach((listener) => listener());
+  };
 
   const client: ApiClient = createApiClient({
     ...options,
-    onUnauthorized: () => {
-      session = null;
-    },
+    onUnauthorized: () => setSession(null),
   });
 
   const toSession = (me: DriverMe): DriverSession => ({
@@ -54,8 +64,22 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     deviceId: deviceId(),
   });
 
+  async function restore(): Promise<DriverSession | null> {
+    if (transport() !== "cookie") return session;
+    try {
+      const { data, response } = await client.GET("/v1/driver/session");
+      if (response.status === 200 && isMe(data)) setSession(toSession(data));
+      else if (response.status === 401) setSession(null);
+    } catch (error) {
+      if (!(error instanceof NetworkError)) throw error;
+    }
+    return session;
+  }
+
   return {
     async deviceStatus(): Promise<DeviceStatus> {
+      // Bearer on Android is step A1b: nothing is sent (the relative /v1 does not reach the API from the WebView). It is shown as a failed lookup.
+      if (transport() !== "cookie") throw new Error("bearer transport is not built (A1b)");
       // A lost answer or an unexpected status throws: it must not be shown as "unknown device" (RV-28).
       const { data, response } = await client.GET("/v1/driver/devices/{device_id}", {
         params: { path: { device_id: deviceId() } },
@@ -72,7 +96,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
       if (response.status === 429) {
         const wait = retryAfterMs(response);
         if (wait !== null) {
-          return { known: true, driver: { firstName: "" }, lockedUntil: now() + wait };
+          return { known: true, driver: { firstName: "" }, lockedUntil: serverNow() + wait };
         }
       }
       throw new Error(`device lookup answered ${response.status}`);
@@ -88,8 +112,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         });
         if (response.status === 201) {
           if (!isMe(data)) return unavailable;
-          session = toSession(data);
-          return { ok: true, session };
+          setSession(toSession(data));
+          return { ok: true, session: toSession(data) };
         }
         if (response.status === 401) {
           const field = asErrorBody(error)?.error.fields[0];
@@ -101,39 +125,38 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           const wait = retryAfterMs(response);
           return wait === null
             ? unavailable
-            : { ok: false, reason: "locked", lockedUntil: now() + wait };
+            : { ok: false, reason: "locked", lockedUntil: serverNow() + wait };
         }
         if (response.status === 404) return { ok: false, reason: "unknownDevice" };
         if (response.status === 400) return { ok: false, reason: "badFormat" };
         return unavailable;
       } catch (error) {
-        if (error instanceof NetworkError) return unavailable;
-        throw error;
+        if (!(error instanceof NetworkError)) throw error;
+        // The answer was lost, but the server may have created the session and the browser may hold the cookie: ask it (RV-35).
+        const found = await restore();
+        return found === null ? unavailable : { ok: true, session: found };
       }
     },
 
     currentSession: () => session,
 
-    async restore(): Promise<DriverSession | null> {
+    restore,
+
+    async signOut(): Promise<SignOutResult> {
       try {
-        const { data, response } = await client.GET("/v1/driver/session");
-        if (response.status === 200 && isMe(data)) session = toSession(data);
-        else if (response.status === 401) session = null;
-      } catch (error) {
-        if (!(error instanceof NetworkError)) throw error;
+        const { response } = await client.DELETE("/v1/sessions");
+        // Only the server ends a session: 204, or 401 (already over). Anything else leaves the cookie possibly valid (RV-31).
+        if (response.status !== 204 && response.status !== 401) return { ok: false };
+        setSession(null);
+        return { ok: true };
+      } catch {
+        return { ok: false };
       }
-      return session;
     },
 
-    async signOut(): Promise<void> {
-      try {
-        await client.DELETE("/v1/sessions");
-      } catch (error) {
-        if (!(error instanceof NetworkError)) throw error;
-      } finally {
-        // The device id stays. If the call was lost, the cookie may still be valid: the next start asks the server again.
-        session = null;
-      }
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
