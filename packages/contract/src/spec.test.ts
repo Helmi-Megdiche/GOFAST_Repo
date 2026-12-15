@@ -1518,7 +1518,7 @@ describe("BO-01 dashboard (26d)", () => {
     const previous = props("OrdersCreated").previous;
     expect(previous).toBeDefined();
     expect(String(previous?.description)).toMatch(/same weekday last week/);
-    expect(String(previous?.description)).toMatch(/ending at `period_start`/);
+    expect(String(previous?.description)).toContain("[period_start - (generated_at - period_start), period_start)");
   });
 
   it("money is optional, x-roles is DR02 within the route roles, and every amount is Money in millimes", () => {
@@ -1557,7 +1557,24 @@ describe("BO-01 dashboard (26d)", () => {
       "minutes_left",
       "driver_name",
     ]);
-    expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last/);
+    expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last, then `created_at` ascending.*then `id` ascending/);
+    expect(String(props("AtRiskOrder").driver_name?.description)).toContain(
+      "of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise",
+    );
+  });
+
+  it("pins the previous span, subject_type and the promise edge cases", () => {
+    expect(JSON.stringify(schemas.OrdersCreated)).toContain("[period_start - (generated_at - period_start), period_start)");
+    expect(JSON.stringify(schemas.OrdersCreated)).toContain("orders.created_at");
+    const c = (n: string) => String(props("DashboardCounts")[n]?.description);
+    expect(c("failed_pickups")).toContain("`subject_type = 'order'`");
+    expect(c("failed_deliveries")).toContain("`subject_type = 'parcel'`");
+    for (const d of [c("late"), c("on_time_delivery"), String(props("AtRiskOrder").eta_at?.description)]) {
+      expect(d).toContain("next Tunis midnight");
+      expect(d).toMatch(/at or before|exactly at that instant is on time/);
+      expect(d).toMatch(/delivery_slot_end/);
+      expect(d).toMatch(/null/);
+    }
   });
 
   it("ratios and counts carry the dashboard prefix and part <= whole", () => {
