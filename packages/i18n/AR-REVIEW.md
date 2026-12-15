@@ -316,6 +316,20 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
+| `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.incidents.pickups.cancelLabel` | إلغاء الطلب {code} | Annuler la commande {code} | [ ] |
+| `backoffice.incidents.pickups.cancelShort` | إلغاء | Annuler | [ ] |
+| `backoffice.incidents.pickups.caption` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.incidents.pickups.empty` | لا توجد عمليات استلام فاشلة للمعالجة. | Aucune collecte ratée à traiter. | [ ] |
+| `backoffice.incidents.pickups.error` | تعذّر تحميل عمليات الاستلام الفاشلة. | Impossible de charger les collectes ratées. | [ ] |
+| `backoffice.incidents.pickups.intro` | كل طلب ينتظر قرارًا: نافذة استلام جديدة أو الإلغاء. | Chaque commande attend une décision : une nouvelle fenêtre de collecte, ou l'annulation. | [ ] |
+| `backoffice.incidents.pickups.loading` | جارٍ تحميل عمليات الاستلام الفاشلة… | Chargement des collectes ratées… | [ ] |
+| `backoffice.incidents.pickups.open` | عرض | Voir | [ ] |
+| `backoffice.incidents.pickups.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
+| `backoffice.incidents.pickups.rescheduleLabel` | نافذة جديدة للطلب {code} | Nouvelle fenêtre pour la commande {code} | [ ] |
+| `backoffice.incidents.pickups.rescheduleShort` | نافذة جديدة | Nouvelle fenêtre | [ ] |
+| `backoffice.incidents.pickups.window` | النافذة المقررة | Fenêtre prévue | [ ] |
+| `backoffice.incidents.pickups.windowRange` | <start></start>، حتى <end></end> | <start></start>, jusqu'à <end></end> | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |
@@ -352,6 +366,50 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
+| `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
+| `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
+| `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
+| `backoffice.orders.actions.cancelDialog.backOfficeDecides` | الرسوم تُحدَّد لاحقًا | Frais à décider ensuite | [ ] |
+| `backoffice.orders.actions.cancelDialog.backOfficeDecidesText` | يقرّر المكتب الخلفي الرسوم بعد فشل الاستلام. | Le back-office décidera des frais après l'échec de la collecte. | [ ] |
+| `backoffice.orders.actions.cancelDialog.busy` | جارٍ الإلغاء… | Annulation… | [ ] |
+| `backoffice.orders.actions.cancelDialog.keep` | إبقاء الطلب | Garder la commande | [ ] |
+| `backoffice.orders.actions.cancelDialog.legend` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `backoffice.orders.actions.cancelDialog.none` | بدون رسوم | Sans frais | [ ] |
+| `backoffice.orders.actions.cancelDialog.noneText` | يُسجَّل الإلغاء مجانًا. | L'annulation est enregistrée gratuite. | [ ] |
+| `backoffice.orders.actions.cancelDialog.submit` | إلغاء الطلب | Annuler la commande | [ ] |
+| `backoffice.orders.actions.cancelDialog.text` | اختر الرسوم التي ستُسجَّل لهذا الإلغاء. | Choisissez les frais à enregistrer pour cette annulation. | [ ] |
+| `backoffice.orders.actions.cancelDialog.title` | إلغاء الطلب <code></code>؟ | Annuler la commande <code></code> ? | [ ] |
+| `backoffice.orders.actions.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.orders.actions.confirmDialog.busy` | جارٍ التأكيد… | Confirmation… | [ ] |
+| `backoffice.orders.actions.confirmDialog.keep` | رجوع | Retour | [ ] |
+| `backoffice.orders.actions.confirmDialog.submit` | تأكيد الطلب | Confirmer la commande | [ ] |
+| `backoffice.orders.actions.confirmDialog.text` | سيصبح الطلب «مؤكَّدًا» ويمكن إسناده إلى سائق. | La commande passera à « Confirmée » et pourra être affectée à un livreur. | [ ] |
+| `backoffice.orders.actions.confirmDialog.title` | تأكيد الطلب <code></code>؟ | Confirmer la commande <code></code> ? | [ ] |
+| `backoffice.orders.actions.outcome.canceled` | تم إلغاء الطلب. | Commande annulée. | [ ] |
+| `backoffice.orders.actions.outcome.claimOnly` | تم استلام الطرد بالفعل: لم يعد الإلغاء ممكنًا، يلزم تقديم مطالبة. | Le colis est déjà collecté : l'annulation n'est plus possible, une réclamation est nécessaire. | [ ] |
+| `backoffice.orders.actions.outcome.confirmed` | تم تأكيد الطلب. | Commande confirmée. | [ ] |
+| `backoffice.orders.actions.outcome.feeRequired` | تغيّرت الرسوم. تحقّق منها ثم أعد المحاولة. | Les frais ont changé. Vérifiez-les, puis recommencez. | [ ] |
+| `backoffice.orders.actions.outcome.forbidden` | لا تملك صلاحية تنفيذ هذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.orders.actions.outcome.notCancellable` | لم يعد بالإمكان إلغاء هذا الطلب. | Cette commande ne peut plus être annulée. | [ ] |
+| `backoffice.orders.actions.outcome.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
+| `backoffice.orders.actions.outcome.notWaitingForConfirmation` | هذا الطلب لم يعد بانتظار التأكيد. تمت إعادة تحميله. | Cette commande n'attend plus de confirmation. Elle a été rechargée. | [ ] |
+| `backoffice.orders.actions.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.orders.actions.outcome.rescheduled` | تم حفظ النافذة الجديدة. الطلب «مؤكد» من جديد وينتظر سائقًا. | Nouvelle fenêtre enregistrée. La commande est de nouveau « Confirmée » et attend un livreur. | [ ] |
+| `backoffice.orders.actions.outcome.staleFrom` | لم يعد هذا الطلب استلامًا فاشلًا. تمت إعادة تحميله. | Cette commande n'est plus une collecte ratée. Elle a été rechargée. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.date` | تاريخ الاستلام (توقيت تونس) | Date de collecte (heure de Tunis) | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.deliverySlotOver` | انتهت فترة التسليم المحددة لهذا الطلب. لا يمكن تحديد نافذة جديدة: ألغِ الطلب. | Le créneau de livraison de cette commande est déjà passé. Une nouvelle fenêtre n'est pas possible : annulez la commande. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.end` | نهاية النافذة | Fin de la fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.incomplete` | أدخل التاريخ والوقتين. | Renseignez la date et les deux heures. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.keep` | رجوع | Retour | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.reason` | السبب (اختياري، داخلي) | Motif (facultatif, interne) | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.reasonHint` | لا يظهر للعميل ولا للمستلم. | Jamais montré au client ni au destinataire. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotInvalid` | رفض الخادم هذه النافذة. اختر نافذة أخرى. | Le serveur refuse cette fenêtre. Choisissez-en une autre. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.start` | بداية النافذة | Début de la fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.submit` | تحديد هذه النافذة | Donner cette fenêtre | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.text` | يعود الطلب إلى حالة «مؤكد» بهذه النافذة للاستلام ويرجع إلى قائمة التوزيع. | La commande repasse à « Confirmée » avec cette fenêtre de collecte et retourne dans la file du dispatch. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.title` | نافذة جديدة للطلب <code></code> | Nouvelle fenêtre pour la commande <code></code> | [ ] |
+| `backoffice.orders.actions.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
 | `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |
 | `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
@@ -423,6 +481,16 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
 | `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |
 | `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
+| `backoffice.orders.toConfirm.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.orders.toConfirm.caption` | الطلبات بانتظار التأكيد | Commandes à confirmer | [ ] |
+| `backoffice.orders.toConfirm.confirmLabel` | تأكيد الطلب {code} | Confirmer la commande {code} | [ ] |
+| `backoffice.orders.toConfirm.confirmShort` | تأكيد | Confirmer | [ ] |
+| `backoffice.orders.toConfirm.empty` | لا يوجد طلب بانتظار التأكيد. | Aucune commande n'attend de confirmation. | [ ] |
+| `backoffice.orders.toConfirm.error` | تعذّر تحميل الطلبات بانتظار التأكيد. | Impossible de charger les commandes à confirmer. | [ ] |
+| `backoffice.orders.toConfirm.loading` | جارٍ تحميل الطلبات بانتظار التأكيد… | Chargement des commandes à confirmer… | [ ] |
+| `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
+| `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
+| `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |

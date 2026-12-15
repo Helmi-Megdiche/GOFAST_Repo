@@ -9,7 +9,7 @@ info:
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
     space and the staff order list need, and the driver's devices, duty and missions up to the
     acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (recipient
-    links, imports, invoices, proofs, positions, cash, dispatch, back-office) join with
+    links, imports, invoices, proofs, positions, cash, back-office) join with
     their lots.
 
     **Conventions.**
@@ -31,7 +31,8 @@ info:
       in its 409 (`StateConflictOrKeyReused`); the other routes do not (one error body per status
       per operation), the body is `StateConflict`'s (#139).
     - A write that carries the session cookie, and every write marked `x-opens-session: true`
-      (createSession, createAccount, createGoogleSession, createStaffSession) even without one,
+      (createSession, createAccount, createGoogleSession, createStaffSession, and createOrder, which
+      opens the light account's session for a guest, #181) even without one,
       need an allowed Origin and a JSON body, checked first; otherwise 403 ACCESS_DENIED (#9,
       #192). The one exception to JSON is the contact form (GH-27), a multipart body on a route
       whose contract takes one, still from an allowed Origin and only with a cookie: a route that
@@ -122,6 +123,12 @@ paths:
     $ref: paths/dispatch-drivers.yaml
   /v1/dispatch/assignments:
     $ref: paths/dispatch-assignments.yaml
+  /v1/drivers:
+    $ref: paths/drivers.yaml
+  /v1/drivers/{id}:
+    $ref: paths/driver.yaml
+  /v1/zones:
+    $ref: paths/zones.yaml
   /v1/drivers/{id}/profile:
     $ref: paths/driver-profile.yaml
   /v1/positions:

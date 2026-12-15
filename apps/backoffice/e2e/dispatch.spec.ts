@@ -237,7 +237,7 @@ test("BO-06 DR08 offer through the app: a confirm step first, then POST via app,
   await expect(notice(page)).toBeFocused();
   expect(posts(api)).toHaveLength(1);
   expect(posts(api)[0]?.body).toEqual({ order_id: ORD_1, driver_id: DRV_OK, via: "app" });
-  expect(posts(api)[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(posts(api)[0]?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
   await expect.poll(() => gets(api, "/v1/dispatch/queue").length).toBeGreaterThan(queueReads);
 });
 
@@ -332,8 +332,8 @@ test("DR08 409 busy: the same request goes again with the same key and the same 
   const sent = posts(api);
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toEqual(sent[0]?.body);
-  expect(sent[1]?.key).toBe(sent[0]?.key);
-  expect(sent[0]?.key).not.toBeNull();
+  expect(sent[1]?.headers["idempotency-key"]).toBe(sent[0]?.headers["idempotency-key"]);
+  expect(sent[0]?.headers["idempotency-key"]).toBeDefined();
 });
 
 test("DR08 a lost answer keeps the key: the retry is the same request", async ({ page }) => {
@@ -347,7 +347,7 @@ test("DR08 a lost answer keeps the key: the retry is the same request", async ({
   await page.getByRole("button", { name: "Renvoyer la même demande" }).click();
   await expect(notice(page)).toContainText("Offre envoyée à Sami T.");
   const sent = posts(api);
-  expect(sent[1]?.key).toBe(sent[0]?.key);
+  expect(sent[1]?.headers["idempotency-key"]).toBe(sent[0]?.headers["idempotency-key"]);
   expect(sent[1]?.body).toEqual(sent[0]?.body);
 });
 
@@ -375,7 +375,7 @@ test("RV-39 DR08 a lost answer then a 403 keeps the key: the next try sends the 
   await expect(notice(page)).toContainText("Offre envoyée à Sami T.");
   const sent = posts(api);
   expect(sent).toHaveLength(3);
-  expect(new Set(sent.map((c) => c.key)).size).toBe(1);
+  expect(new Set(sent.map((c) => c.headers["idempotency-key"] ?? null)).size).toBe(1);
   expect(sent[2]?.body).toEqual(sent[0]?.body);
 });
 
@@ -389,7 +389,7 @@ test("DR08 a new choice after a final answer gets a new key", async ({ page }) =
     await expect.poll(() => posts(api).length).toBe(i + 1);
     await expect(page.getByRole("button", { name: "Proposer à Sami T." })).toBeEnabled();
   }
-  expect(posts(api)[1]?.key).not.toBe(posts(api)[0]?.key);
+  expect(posts(api)[1]?.headers["idempotency-key"]).not.toBe(posts(api)[0]?.headers["idempotency-key"]);
 });
 
 test("DR08 Escape cancels the confirm step, but not while a request runs", async ({ page }) => {

@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up
-         * @description Addition to the cahier. Creates the account and signs it in. The phone must have been verified for the purpose `signUp` (`phone_check_id`), which is checked first. A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101). A refused sign-up uses up its `phone_check_id`, and sign-up attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value), so one verified phone cannot probe e-mails.
+         * @description Addition to the cahier. Creates the account and signs it in. The phone must have been verified for the purpose `signUp` (`phone_check_id`), which is checked first. A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101). A refused sign-up uses up its `phone_check_id`, and sign-up attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value), so one verified phone cannot probe e-mails. **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that account: same orders, a password now, its old sessions ended. A merchant sign-up on such a phone is `phoneTaken`.
          */
         post: operations["createAccount"];
         delete?: never;
@@ -276,7 +276,7 @@ export interface paths {
         put?: never;
         /**
          * Offer a pickup to a driver
-         * @description DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created `accepted` and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker that re-offers it to the next eligible driver and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `offDuty` (not on duty), `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds` (300 s, G-40): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`, `positionLost` (R305, iPhone) and `callOnly` (no device session able to receive an offer): a phone assignment is allowed for these two. Then `cashCeiling` and `cashNotRemitted` (R304, per leg: a mission with cash collects it on the leg that collects. This route creates pickup missions, so they apply when the payment of the order is `cashPickup`, the pickup leg; COD and `cashDelivery` are the delivery leg, and delivery missions follow with P1c (#230). The pickup driver delivers by default; a new dispatch offer goes out instead when the delivery leg collects cash (COD or `cashDelivery`) and the pickup driver is at his cash ceiling or late with his cash handover (R304), or when the parcel passes through the depot. Checked once cash sessions exist, lane A, January; declared now). The codes are those of `DispatchDriverReason`, the same as `GET /v1/dispatch/drivers`. The vehicle is not checked against the parcels (G-41).
+         * @description DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created `accepted`, with `accepted_at` set to the assignment time, and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker that re-offers it to the next eligible driver and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `offDuty` (not on duty), `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds` (300 s, G-40): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`, `positionLost` (R305, iPhone) and `callOnly` (no device session able to receive an offer): a phone assignment is allowed for these two. Then `cashCeiling` and `cashNotRemitted` (R304, per leg: a mission with cash collects it on the leg that collects. This route creates pickup missions, so they apply when the payment of the order is `cashPickup`, the pickup leg; COD and `cashDelivery` are the delivery leg, and delivery missions follow with P1c (#230). The pickup driver delivers by default; a new dispatch offer goes out instead when the delivery leg collects cash (COD or `cashDelivery`) and the pickup driver is at his cash ceiling or late with his cash handover (R304), or when the parcel passes through the depot. Checked once cash sessions exist, lane A, January; declared now). The codes are those of `DispatchDriverReason`, the same as `GET /v1/dispatch/drivers`. The vehicle is not checked against the parcels (G-41).
          */
         post: operations["assignMission"];
         /**
@@ -298,7 +298,7 @@ export interface paths {
         };
         /**
          * The drivers for one order, with the reason for each
-         * @description Addition to the cahier (BO-06 asks for the reason of each choice; the table has no route for it). DR08 roles (Logistique, Opérations, Admin), not DR07: the answer carries the drivers' phones and DR19 refuses Agent. Every active driver account, judged for the order in `order_id` against R302 (available, zone, insurance, inspection), R304 (cash, once cash sessions exist) and R305 (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position within `driver_presence_seconds` (300 s, G-40), DA2. The codes are those of `DispatchDriverReason`. The vehicle is shown, not checked against the parcels (G-41). Ranked as `DispatchDriverList` says. The same checks refuse `POST /v1/dispatch/assignments`, so what is `eligible` here (an app offer) is accepted there. An order that is not `confirmed`, or already has an active pickup mission, answers 409 STATE_CONFLICT, reason `notAssignable`. Unknown order: 404.
+         * @description Addition to the cahier (BO-06 asks for the reason of each choice; the table has no route for it). DR08 roles (Logistique, Opérations, Admin), not DR07: the answer carries the drivers' phones and DR19 refuses Agent. Every active driver account, judged for the order in `order_id` against R302 (available, zone, insurance, inspection), R304 (cash, once cash sessions exist) and R305 (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position within `driver_presence_seconds` (300 s, G-40), DA2. The codes are those of `DispatchDriverReason`. The vehicle is shown, not checked against the parcels (G-41). Ranked as `DispatchDriverList` says. The same checks refuse `POST /v1/dispatch/assignments`, so what is `eligible` here (an app offer) is accepted there. An order that is not `confirmed` answers 409 STATE_CONFLICT, reason `notAssignable`; an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned` (the same codes as `POST /v1/dispatch/assignments`). Unknown order: 404.
          */
         get: operations["listDispatchDrivers"];
         put?: never;
@@ -407,6 +407,46 @@ export interface paths {
          * @description LIV-01, cahier p.54. Signs in and answers the signed-in driver, with the session as a cookie or a token (see Transport below). The checks run in this order: the body (400), for the cookie transport an allowed `Origin` and a JSON body (403 ACCESS_DENIED, the website's rule for a session opener, #192; supervisor on #205, 13 Dec), the device (404 NOT_FOUND for a device that is unknown or revoked, the same answer for both), the limits and the lock (429), then the PIN. A wrong PIN is 401 AUTH_REQUIRED with `fields: [{ name: pin, reason: invalidCredentials }]` (a choice of this contract, like `POST /v1/sessions`). The number of attempts left is not sent (the error body keeps the cahier's shape): the phone shows a generic wrong-PIN message, then the 429 lock with `Retry-After`. A contract choice for the API owner to confirm. Attempts are limited per driver (the count of wrong PINs and the lock, kept by the server, never by the phone), per device and per IP (cahier tools row: per account and per IP); while locked every call answers 429 TOO_MANY_ATTEMPTS with `Retry-After`, even with the right PIN. Every limit and the length of the lock are server settings (G-31, unsourced, setting). The per-driver lock means anyone holding a device id can lock that driver out: accepted. The PIN is hashed (Argon2id, cahier tools row) and never logged. The session is bound to the device that signed in: removing the device (`DELETE /v1/devices/{id}`) ends it, and every driver route then answers 401. Sign-in issues a new session id (no fixation). The driver session lifetime is a server setting (the cahier does not give it). Transport (decided on Ala's review, 10 Dec): with `transport: bearer` (the Android app) the answer carries `session_token` and sets no cookie; otherwise (the iPhone PWA, our own origin) it sets the httpOnly, Secure, SameSite=Strict session cookie with the website's CSRF rule and `session_token` is null. Both are the same Redis session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
          */
         post: operations["createDriverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the driver accounts with the state of their papers
+         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`: `ok`, `expired`, `missing`, from R302 "avec assurance et visite à jour"). A paper that is `expired` or `missing` blocks assignment (R302). `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
+         */
+        get: operations["listDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one driver account with the state of their papers
+         * @description Addition to the cahier (BO-11 driver profile screen; the table has no route for drivers). Returns the same row as one entry of `GET /v1/drivers`. DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404.
+         */
+        get: operations["getDriver"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -672,7 +712,7 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery); `pickedUp` (the parcels not scanned go to `canceled`, regles.md line 53), `pickupFailed` and `deliveryFailed` (P1c, LIV-05, LIV-06) need the mission `arrived`, `pickedUp` and `pickupFailed` on a `pickup` mission and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). `deliveryFailed` needs each named parcel `in_transit` (it goes to `delivery_failed`); a parcel with a `rejected` or `agentRequired` proof is `in_transit`, so the driver may send it. The delivery proof is not an event of this route: it goes to `POST /v1/parcels/{id}/proofs`, and a delivery mission finishes when every parcel has a verified proof or a `deliveryFailed`. Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. `client_sent_at` is optional here; when it is sent and differs from the reception time by more than the skew, the phone's clock is untrusted: the event is kept with that mark (`clockUntrusted`, as on proofs) and is not refused. The driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`). For the three new types the 400 on the body also covers: `reason_note` missing for `other` (`required`), a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another mission or already used (`unknownPhoto`, `photoUsed`), a parcel named twice. A parcel not in the state the type needs (a parcel already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery); `pickedUp` (the parcels not scanned go to `canceled`, regles.md line 53), `pickupFailed` and `deliveryFailed` (P1c, LIV-05, LIV-06) need the mission `arrived`, `pickedUp` and `pickupFailed` on a `pickup` mission and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). `deliveryFailed` needs each named parcel `in_transit` (it goes to `delivery_failed`); a parcel with a `rejected` or `agentRequired` proof is `in_transit`, so the driver may send it. The delivery proof is not an event of this route: it goes to `POST /v1/parcels/{id}/proofs`, and a delivery mission finishes when every parcel has a verified proof or a `deliveryFailed`. Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. `client_sent_at` is optional here; when it is sent and differs from the reception time by more than the skew, the phone's clock is untrusted: the event is kept with that mark (`clockUntrusted`, as on proofs) and is not refused. The driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`); then, for the three new types, the 400s that need the database: a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `photo_id` unknown, of another mission or already used (`unknownPhoto`, `photoUsed`); then the 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove` for a parcel not in the state the type needs (a parcel already `handed_over`, say). These come after the replay and after the mission's own `illegalMove` for two reasons: a replay must answer 200 even when its photo is already used (the photo of a `pickupFailed` is always used by then), and a database answer before the 404 would leak another driver's order. The 400 on the body, first, is the shape only: for the three new types, also `reason_note` missing for `other` (`required`), a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`) and a parcel named twice.
          *     A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here). Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every parcel of the mission is settled (a verified proof, a `deliveryFailed` or an agent's decision); the phone wipes the `offline_check` of the answered parcels.
          */
         post: operations["createMissionEvent"];
@@ -738,7 +778,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version. **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -1042,7 +1082,7 @@ export interface paths {
         put?: never;
         /**
          * Send a batch of positions
-         * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the current `on_duty`. Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). There is no route to read positions yet. The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
+         * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; an `event_id` that appears twice in the same batch is recorded once, and the repeat is counted once in `ignored` (a duplicate `event_id` with other content inside one batch is `eventReused`, as above); the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the current `on_duty`. Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). There is no route to read positions yet. The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
          */
         post: operations["createPositions"];
         delete?: never;
@@ -1310,6 +1350,26 @@ export interface paths {
          * @description Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason` `outOfZone`), not an error. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
          */
         post: operations["createZoneCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the délégations with their names and whether they are active
+         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). This slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
+         */
+        get: operations["listZones"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1761,20 +1821,21 @@ export interface components {
             active_missions: number;
             /** @description Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A, January); the shape is then added in a later version. */
             cash: null;
-            /** @description The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
+            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`. */
             eligible: boolean;
-            /** @description The last request the driver's devices made. Null when none. */
+            /** @description The most recent `driver_devices.last_seen_at` across the driver's enrolled devices (a driver can have several phones; there is no single active phone). Null when none. */
             last_seen_at: components["schemas"]["UtcTimestamp"] | null;
             name: string;
             /** @description LIV-02. Never enough alone (DA2): read it with `last_seen_at` and `position_at`. */
             on_duty: boolean;
             /** @description For the phone fallback (BO-07). Staff only. */
             phone: components["schemas"]["PhoneE164"];
-            /** @description The `occurred_at` of the last position received (`POST /v1/positions`). Null when none. The position itself is not in this answer. */
+            /** @description The latest `occurred_at` among the driver's recorded points (`POST /v1/positions`), each capped at the time the server received that point (reception): never later than reception, so a phone clock ahead never extends presence, and the value never moves backwards: a late batch of older points leaves it where it is. Null when none. Presence (R302, G-40, `driver_presence_seconds`) is judged on this value against server time. The position itself is not in this answer. */
             position_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Every reason that applies, not only the first (it is an array): a stale iPhone driver carries `positionLost` alongside `notAvailable`. */
             reasons: components["schemas"]["DispatchDriverReason"][];
             /** @description From the driver profile. Shown to the dispatcher, who decides by hand; the server does not match it to parcels (G-41). */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
@@ -1784,7 +1845,7 @@ export interface components {
             items: components["schemas"]["DispatchDriver"][];
         };
         /**
-         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read against the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty, a recent request but no recent position, the app is not open); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
+         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
          * @enum {string}
          */
         DispatchDriverReason: "onDuty" | "free" | "busy" | "offDuty" | "notAvailable" | "positionLost" | "callOnly" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted";
@@ -1799,7 +1860,7 @@ export interface components {
         };
         /** @description The figures of the dispatch header ("14 en course, 5 disponibles", mockup A06). */
         DispatchQueueCounts: {
-            /** @description Drivers `eligible` for an app offer before any order is considered (present within `driver_presence_seconds`, no mission in progress). */
+            /** @description Drivers who pass every R302 check (on duty, present within `driver_presence_seconds`, papers valid: insurance and inspection not expired, and at least one zone in the profile) and have no active mission (`proposed`, `accepted` or `arrived`). The papers count. No order is considered, so the pickup zone and the cash reasons are not checked. */
             drivers_available: number;
             /** @description Drivers with a mission `accepted` or `arrived`. */
             drivers_on_run: number;
@@ -1832,12 +1893,42 @@ export interface components {
             /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
             locked_until: components["schemas"]["UtcTimestamp"] | null;
         };
+        DriverList: {
+            items: components["schemas"]["DriverListItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
+        DriverListItem: {
+            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
+            device_platform: ("android" | "ios") | null;
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description As in `DriverProfile`. Null until set. */
+            inspection_until: string | null;
+            /** @description As in `DriverProfile`. Null until set. */
+            insurance_until: string | null;
+            /** @description The last request the driver's devices made. Null when none. */
+            last_seen_at: components["schemas"]["UtcTimestamp"] | null;
+            name: string;
+            /** @description LIV-02. Never enough alone for availability (DA2, G-40): read it with `last_seen_at`. */
+            on_duty: boolean;
+            papers: components["schemas"]["DriverPapers"];
+            phone: components["schemas"]["PhoneE164"];
+            /** @description From the driver profile. Null until set. */
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
+            zones: components["schemas"]["ResourceId"][];
+        };
         /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
         DriverMe: {
             driver_id: components["schemas"]["ResourceId"];
             first_name: string;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+        };
+        DriverPapers: {
+            inspection: components["schemas"]["PaperState"];
+            insurance: components["schemas"]["PaperState"];
         };
         /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
         DriverProfile: {
@@ -1848,7 +1939,7 @@ export interface components {
             insurance_until: string | null;
             /** @description Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
-            /** @description The délégations the driver covers (the `zone_id` of `QuoteZone`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
+            /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
             zones: components["schemas"]["ResourceId"][];
         };
         /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the profile already has changes nothing and answers 200. */
@@ -2469,6 +2560,11 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /**
+         * @description The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. `expired` and `missing` block assignment (R302).
+         * @enum {string}
+         */
+        PaperState: "ok" | "expired" | "missing";
         /** @description The latest failure of a parcel (R502). */
         ParcelFailure: {
             at: components["schemas"]["UtcTimestamp"];
@@ -2951,6 +3047,24 @@ export interface components {
         } | {
             zone_id: components["schemas"]["ResourceId"];
         };
+        ZoneList: {
+            items: components["schemas"]["ZoneStaff"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
+        ZoneStaff: {
+            /** @description Only active zones are offered to customers and can be given to a driver. */
+            active: boolean;
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+        };
     };
     responses: {
         /** @description 403 ACCESS_DENIED. The role lacks the right. */
@@ -3076,7 +3190,7 @@ export interface components {
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
-        /** @description The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`. */
+        /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
         DispatchOrderId: string;
         /** @description Keeps the orders of this service. */
         DispatchService: components["schemas"]["ServiceCode"];
@@ -3459,6 +3573,8 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Optional. Narrows the list to the devices enrolled for that driver. It only filters what the caller may already see (a driver sees only their own devices; Logistique and Admin see any driver's). An unknown driver_id, or a driver passing another driver's id, gets 200 with an empty page, never 403 or 404, so the answer never reveals whether a driver id exists. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
             };
@@ -3581,7 +3697,7 @@ export interface operations {
     listDispatchDrivers: {
         parameters: {
             query: {
-                /** @description The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`. */
+                /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
                 order_id: components["parameters"]["DispatchOrderId"];
             };
             header?: never;
@@ -3769,6 +3885,63 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDrivers: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4435,6 +4608,8 @@ export interface operations {
             /** @description The order exists. A replay with the same key and content answers 201 with the same body. */
             201: {
                 headers: {
+                    /** @description Only for a guest (#181): the session of the light account, the same cookie as a sign-in. A replay sets none. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5323,6 +5498,35 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listZones: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

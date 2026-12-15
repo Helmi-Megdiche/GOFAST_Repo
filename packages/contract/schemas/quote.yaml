@@ -68,6 +68,37 @@ ServiceCatalog:
           governorate_en:
             type: string
             description: The governorate name in English (the names of packages/i18n, order.address.governorates).
+ZoneStaff:
+  type: object
+  description: >-
+    DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`,
+    same names) and `active`, because staff also see the zones that are switched off. No polygon.
+  required: [id, name, name_ar, name_en, governorate, governorate_ar, governorate_en, active]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name:
+      type: string
+      description: The name in French.
+    name_ar: { type: string }
+    name_en: { type: string }
+    governorate: { type: string }
+    governorate_ar: { type: string }
+    governorate_en: { type: string }
+    active:
+      type: boolean
+      description: Only active zones are offered to customers and can be given to a driver.
+ZoneList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/ZoneStaff" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
 ZoneCheckRequest:
   description: Exactly one of `pin` or `zone_id`.
   oneOf:
