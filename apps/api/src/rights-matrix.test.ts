@@ -12,6 +12,7 @@ import {
   EXTRA_ROLES,
   KNOWN_FINDINGS,
   NO_ROW,
+  NO_SESSION_ROLES,
   PENDING_ROLES,
   POST_READS,
   ROWS,
@@ -99,7 +100,11 @@ describe("T29 the matrix data is the cahier's (recette.md)", () => {
 });
 
 describe("T29 every cahier role has a contract code, except the pending ones", () => {
-  const contractRoles = new Set(SIGNED_IN_ROLES as readonly string[]).add("public");
+  const contractRoles = new Set([
+    ...(SIGNED_IN_ROLES as readonly string[]),
+    ...Object.keys(NO_SESSION_ROLES),
+    "public",
+  ]);
 
   it("each role written in recette.md maps to a contract code, or is in PENDING_ROLES with its issue", () => {
     const written = new Set(ROWS.flatMap((r) => Object.keys(r.letters)));
@@ -122,6 +127,10 @@ describe("T29 every cahier role has a contract code, except the pending ones", (
     const seen = new Set([...operations.values()].flatMap((o) => o.roles as string[]));
     for (const role of seen) expect(contractRoles.has(role), role).toBe(true);
     for (const role of SIGNED_IN_ROLES) expect(seen.has(role), role).toBe(true);
+    // a caller with no session has no column to sign in as: it names the operations it reaches, and the contract agrees
+    for (const [role, ids] of Object.entries(NO_SESSION_ROLES))
+      for (const id of ids)
+        expect(operations.get(id)?.roles as string[], `${id} ${role}`).toContain(role);
   });
 });
 
