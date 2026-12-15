@@ -31,7 +31,7 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
-export type Call = { method: string; path: string; body: unknown };
+export type Call = { method: string; path: string; search: string; body: unknown };
 
 const unauthorized = {
   error: {
@@ -42,32 +42,52 @@ const unauthorized = {
   },
 };
 
+/** An error answer in the contract shape, never a bare status. */
+export const apiError = (status: number, code: string): Reply => ({
+  status,
+  body: { error: { code, message: "SERVER TEXT, never shown", fields: [], trace_id: "tr-e2e" } },
+});
+
 /**
  * A fake /v1: GET /v1/me answers the person of `state.me` (401 when null), POST /v1/staff/sessions answers `state.signIn` (and the person
  * becomes `state.me` on a 201), DELETE /v1/sessions ends it (`state.signOut`: 204 by default; a 2xx or a 401 ends the session, anything else keeps it). Every call is recorded; anything else is a failure of the test.
  */
 export async function fakeApi(
   page: Page,
-  initial: { me?: ReturnType<typeof me> | null; signIn?: Reply; signOut?: Reply } = {},
+  initial: {
+    me?: ReturnType<typeof me> | null;
+    signIn?: Reply;
+    signOut?: Reply;
+    /** GET /v1/orders: a reply, or a function of the query (a page per cursor). */
+    orders?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/orders/{id}: a reply, or a function of the id. */
+    order?: Reply | ((id: string) => Reply);
+  } = {},
 ) {
   const state = {
     me: initial.me ?? null,
     signIn: initial.signIn ?? ({ status: 401, body: unauthorized } as Reply),
     // DELETE /v1/sessions: 204 unless the test says otherwise. A 2xx or a 401 ends the session; anything else leaves it alive.
     signOut: initial.signOut ?? ({ status: 204 } as Reply),
+    orders:
+      initial.orders ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
     calls: [] as Call[],
     unexpected: [] as string[],
   };
   await page.route("**/v1/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     let body: unknown;
     try {
       body = request.postDataJSON();
     } catch {
       body = undefined;
     }
-    state.calls.push({ method: request.method(), path, body });
+    state.calls.push({ method: request.method(), path, search: url.search, body });
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({
         status: reply.status,
@@ -92,6 +112,17 @@ export async function fakeApi(
       )
         state.me = null;
       return state.signOut.status === 204 ? route.fulfill({ status: 204 }) : json(state.signOut);
+    }
+    if (request.method() === "GET" && (path === "/v1/orders" || path.startsWith("/v1/orders/"))) {
+      const pick = path === "/v1/orders" ? state.orders : state.order;
+      const reply =
+        typeof pick === "function"
+          ? (pick as (arg: never) => Reply)(
+              (path === "/v1/orders" ? url.searchParams : path.split("/").pop()) as never,
+            )
+          : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

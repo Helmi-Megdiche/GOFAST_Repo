@@ -245,6 +245,77 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
+| `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
+| `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |
+| `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
+| `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
+| `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
+| `backoffice.orders.detail.canceled` | أُلغي في <date></date> | Annulée le <date></date> | [ ] |
+| `backoffice.orders.detail.codNone` | لا يوجد | Aucun | [ ] |
+| `backoffice.orders.detail.codTotal` | المبلغ المطلوب تحصيله عند الاستلام | Contre-remboursement à encaisser | [ ] |
+| `backoffice.orders.detail.created` | أُنشئ في <date></date> | Créée le <date></date> | [ ] |
+| `backoffice.orders.detail.delivery` | التسليم | Livraison | [ ] |
+| `backoffice.orders.detail.error` | تعذّر تحميل الطلب. | Impossible de charger la commande. | [ ] |
+| `backoffice.orders.detail.eta` | الوصول المتوقع: <date></date> | Arrivée estimée : <date></date> | [ ] |
+| `backoffice.orders.detail.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.orders.detail.freightPayer` | رسوم الشحن يدفعها | Port payé par | [ ] |
+| `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
+| `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
+| `backoffice.orders.detail.history` | السجل | Historique | [ ] |
+| `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
+| `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
+| `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
+| `backoffice.orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
+| `backoffice.orders.detail.parcelColumns.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.orders.detail.parcelColumns.cod` | الدفع عند الاستلام | Contre-remboursement | [ ] |
+| `backoffice.orders.detail.parcelColumns.code` | الرمز | Code | [ ] |
+| `backoffice.orders.detail.parcelColumns.measured` | الوزن المقاس | Poids mesuré | [ ] |
+| `backoffice.orders.detail.parcelColumns.proof` | الإثبات | Preuve | [ ] |
+| `backoffice.orders.detail.parcelColumns.status` | الحالة | Statut | [ ] |
+| `backoffice.orders.detail.parcelColumns.type` | النوع | Type | [ ] |
+| `backoffice.orders.detail.parcelColumns.weight` | الوزن المصرّح به | Poids déclaré | [ ] |
+| `backoffice.orders.detail.parcels` | الطرود ({count}) | Colis ({count}) | [ ] |
+| `backoffice.orders.detail.parcelsCaption` | طرود الطلب وحالة كل طرد | Colis de la commande et état de chacun | [ ] |
+| `backoffice.orders.detail.parties` | الاستلام والتسليم | Collecte et livraison | [ ] |
+| `backoffice.orders.detail.payment` | الدفع | Règlement | [ ] |
+| `backoffice.orders.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.orders.detail.pickup` | الاستلام | Collecte | [ ] |
+| `backoffice.orders.detail.price` | السعر والدفع | Prix et règlement | [ ] |
+| `backoffice.orders.detail.proofCaptured` | التُقطت في <date></date> | Reçue le <date></date> | [ ] |
+| `backoffice.orders.detail.proofNone` | لم يتم بعد | Pas encore | [ ] |
+| `backoffice.orders.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.detail.service` | العرض | Offre | [ ] |
+| `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
+| `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
+| `backoffice.orders.list.apply` | تصفية | Filtrer | [ ] |
+| `backoffice.orders.list.caption` | قائمة الطلبات | Liste des commandes | [ ] |
+| `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
+| `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
+| `backoffice.orders.list.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
+| `backoffice.orders.list.columns.offer` | العرض | Offre | [ ] |
+| `backoffice.orders.list.columns.payment` | الدفع | Règlement | [ ] |
+| `backoffice.orders.list.columns.route` | المسار | Trajet | [ ] |
+| `backoffice.orders.list.columns.sender` | المرسل | Expéditeur | [ ] |
+| `backoffice.orders.list.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.columns.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
+| `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
+| `backoffice.orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
+| `backoffice.orders.list.from` | أُنشئت من | Créée à partir du | [ ] |
+| `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
+| `backoffice.orders.list.next` | التالي | Suivant | [ ] |
+| `backoffice.orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |
+| `backoffice.orders.list.previous` | السابق | Précédent | [ ] |
+| `backoffice.orders.list.rangeInvalid` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin précède la date de début. | [ ] |
+| `backoffice.orders.list.reset` | إعادة التعيين | Réinitialiser | [ ] |
+| `backoffice.orders.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.list.route` | {from} ← {to} | {from} → {to} | [ ] |
+| `backoffice.orders.list.statusLabel` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
+| `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
+| `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |
+| `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |

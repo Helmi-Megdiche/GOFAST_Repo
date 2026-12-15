@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -68,6 +69,23 @@ export class DriverController {
   @Operation("getDriverSession")
   getDriverSession(@Req() req: FastifyRequest): Promise<Schemas["DriverMe"]> {
     return this.drivers.me(req.actor as Signed);
+  }
+
+  @Get("driver/duty")
+  @HttpCode(200)
+  @Operation("getDriverDuty")
+  getDriverDuty(@Req() req: FastifyRequest): Promise<Schemas["DutyState"]> {
+    return this.drivers.duty(req.actor as Signed);
+  }
+
+  @Put("driver/duty")
+  @HttpCode(200)
+  @Operation("setDriverDuty")
+  setDriverDuty(
+    @Body() body: Schemas["DutyChange"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DutyState"]> {
+    return this.drivers.setDuty(req.actor as Signed, body.on_duty);
   }
 
   @Get("devices")
