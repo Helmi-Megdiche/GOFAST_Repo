@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
-import { ID_A, ID_B, ID_C, ITEMS, LAST_ITEM, ORDER_A, ORDER_NO_COD, order } from "./orders-fixtures";
+import {
+  ID_A,
+  ID_B,
+  ID_C,
+  ITEMS,
+  LAST_ITEM,
+  ORDER_A,
+  ORDER_NO_COD,
+  order,
+} from "./orders-fixtures";
 
 // 26c-1 BO-03, DR03 (A02 list, A03 detail): read only, against a faked /v1. The fake answers are typed on the contract (orders-fixtures.ts).
 
@@ -250,7 +259,7 @@ test("DR03 a 500 on the list says the service does not answer, and Réessayer re
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
 });
 
-test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no action button", async ({
+test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm, assign or note button", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
@@ -275,8 +284,8 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(history).toHaveCount(3);
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
-  // Read only: no confirm, cancel, assign or note button anywhere in the page.
-  await expect(main.getByRole("button")).toHaveCount(0);
+  // 26c-2: Cancel is the one action (the fixture's cancel_option is withFee, the order is not `received`); no confirm, assign or note.
+  await expect(main.getByRole("button")).toHaveText(["Annuler la commande"]);
 });
 
 test("DR03 an order without COD shows no COD amount", async ({ page }) => {

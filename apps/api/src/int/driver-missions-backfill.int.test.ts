@@ -10,6 +10,7 @@ import { startTestDb, type TestDb } from "./harness.ts";
 // arrival) its acceptance time, `least(offered_at, coalesce(arrived_at, offered_at))`, and adds the refusal CHECK NOT VALID because an old
 // refused row has no reason and the reason is free text with no list to fill it from.
 let db: TestDb;
+let upTo0033 = ""; // R__* and files up to 0033 only: a later migration must not change what this test proves
 const q = (text: string, values: unknown[] = []) => db.superClient.query(text, values);
 const T0 = "2026-12-01T10:00:00.000Z";
 const at = (min: number) => new Date(Date.parse(T0) + min * 60_000).toISOString();
@@ -71,6 +72,10 @@ beforeAll(async () => {
   for (const f of readdirSync(MIGRATIONS_DIR))
     if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0033"))
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
+  upTo0033 = mkdtempSync(join(tmpdir(), "fastgo-mig-0033-"));
+  for (const f of readdirSync(MIGRATIONS_DIR))
+    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) <= "0033"))
+      cpSync(join(MIGRATIONS_DIR, f), join(upTo0033, f));
   db = await startTestDb({ migrationsDir: before });
   await oldMission("accepted", "accepted", 0, null);
   await oldMission("arrivedAfterOffer", "arrived", 0, 20);
@@ -95,7 +100,7 @@ describe("GH-205 DA3 0033: missions made before it", () => {
   });
 
   it("applies 0033 to them without an error", async () => {
-    expect(await migrate(db.url("fastgo_migrator"))).toEqual(["0033_driver_missions.sql"]);
+    expect(await migrate(db.url("fastgo_migrator"), upTo0033)).toEqual(["0033_driver_missions.sql"]);
   });
 
   it("an accepted or arrived mission gets `least(offered_at, coalesce(arrived_at, offered_at))`; one with an arrival too", async () => {

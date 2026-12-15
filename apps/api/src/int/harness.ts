@@ -82,6 +82,12 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_driver_writer to fastgo_migrator with inherit false, set true",
   );
+  // Migration 0034 (GH-181) hands the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
+  // guest_order_owner) to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_account_writer nologin");
+  await superClient.query(
+    "grant fastgo_account_writer to fastgo_migrator with inherit false, set true",
+  );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
   await superClient.query("grant create on database fastgo to fastgo_migrator");

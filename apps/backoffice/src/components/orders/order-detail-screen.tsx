@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
   Badge,
+  Button,
   Card,
   KeyValue,
   Ltr,
@@ -20,8 +22,10 @@ import {
 import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
+import { canCancel, canConfirm } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { DateTime, Money } from "../format";
+import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
@@ -38,16 +42,23 @@ const PROOF_TEXT = {
 /**
  * A03 (BO-03, DR03): one order, read only. Both parties, the parcels with their states, the price lines and the history from `events`.
  * Not drawn, because the API does not return them: the driver and the cash, lateness, who made each step, the
- * internal note, and every action (confirm, assign, cancel come with 26c-2).
+ * internal note, and assign (26c-4). 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request.
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
   const { answer, reload } = useRead((client) => fetchOrder(client, id), id);
+  // What the last action answered. It lives here, not in the order: the order is read again after each action and the notice stays.
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const acted = (next: Outcome) => {
+    setOutcome(next);
+    reload();
+  };
   return (
     <>
       <Link href="/commandes" className="text-sm font-semibold text-orange-dark">
         {t("back")}
       </Link>
+      {outcome ? <OutcomeNotice outcome={outcome} /> : null}
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status === "forbidden" ? (
@@ -62,14 +73,23 @@ export function OrderDetailScreen({ id }: { id: string }) {
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <Found order={answer.order} />
+        <Found order={answer.order} onOutcome={acted} />
       )}
     </>
   );
 }
 
-function Found({ order }: { order: OrderDetail }) {
+function Found({
+  order,
+  onOutcome,
+}: {
+  order: OrderDetail;
+  onOutcome: (outcome: Outcome) => void;
+}) {
   const t = useTranslations("backoffice.orders.detail");
+  const actions = useTranslations("backoffice.orders.actions");
+  const role = useRole();
+  const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const lines = useTranslations("orders.detail.priceLines");
@@ -83,7 +103,33 @@ function Found({ order }: { order: OrderDetail }) {
       <PageHeader
         title={order.tracking_number}
         subtitle={t.rich("created", { date: () => <DateTime value={order.created_at} /> })}
-        actions={<OrderStatusBadge status={order.status} />}
+        actions={
+          <>
+            <OrderStatusBadge status={order.status} />
+            {role && canConfirm(role, order.status) ? (
+              <Button size="sm" onClick={() => setDialog("confirm")}>
+                {actions("confirm")}
+              </Button>
+            ) : null}
+            {role && canCancel(role, order.cancel_option.option) ? (
+              <Button size="sm" variant="danger" onClick={() => setDialog("cancel")}>
+                {actions("cancel")}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <ConfirmDialog
+        order={order}
+        open={dialog === "confirm"}
+        onClose={() => setDialog(null)}
+        onOutcome={onOutcome}
+      />
+      <CancelDialog
+        order={order}
+        open={dialog === "cancel"}
+        onClose={() => setDialog(null)}
+        onOutcome={onOutcome}
       />
       {order.address_unconfirmed ? <Alert tone="warning">{t("addressUnconfirmed")}</Alert> : null}
       {order.loss_reported ? <Alert tone="warning">{orders("detail.lossReported")}</Alert> : null}
