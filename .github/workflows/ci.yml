@@ -619,7 +619,7 @@ jobs:
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
 
-      # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Not a gate: a 403 already fails a test.
+      # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Only WAF hits are logged (blocked 403/413 or a rule matched), not app 4xx/5xx, so the count is WAF hits only. Not a gate: a 403 already fails a test.
       - name: WAF hits in the job summary
         if: ${{ always() }}
         working-directory: infra/compose
@@ -699,6 +699,15 @@ jobs:
       # The WAF (GH-235): builds the Caddy of infra/docker/caddy.Dockerfile with xcaddy (versions read from that file) and
       # runs it against a stub upstream: attacks 403, normal use passes, 5 MB ok and 6 MB 413, /ws, no secrets in the logs.
       # Go 1.26 is what coraza-caddy v2.6.2 needs (the runner's Go is older: the toolchain is fetched, pinned here).
+      # Go modules and build cache: the xcaddy build is about 2 minutes cold. Keyed on the Dockerfile (versions) and the test script.
+      - name: Go cache for the WAF test
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-waf-${{ runner.os }}-${{ hashFiles('infra/docker/caddy.Dockerfile', 'infra/compose/waf.test.sh') }}
+
       - name: WAF tests (Caddy with Coraza, built here)
         timeout-minutes: 10
         env:

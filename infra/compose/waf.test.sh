@@ -35,7 +35,7 @@ fi
 
 freeport() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 
-# --- stub upstream: 200 for everything, 101 for an upgrade; says which path it saw and how many body bytes ----------
+# --- stub upstream: 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; says which path it saw and how many body bytes ----------
 cat > "$tmp/stub.py" <<'PY'
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -52,7 +52,8 @@ class H(BaseHTTPRequestHandler):
             self.send_response(101); self.send_header("Upgrade", "websocket"); self.send_header("Connection", "Upgrade")
             self.send_header("X-Stub-Path", self.path); self.end_headers(); self.wfile.flush(); return
         body = b"stub"
-        self.send_response(200); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
+        code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
+        self.send_response(code); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
@@ -134,6 +135,16 @@ if start On; then
 else
   bad "On: caddy did not start"; tail -n 5 "$tmp/err.log"; stop
 fi
+
+# --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
+if start On; then
+  c=$(code "$(U "/v1/auth/reset?token=fake-reset-token-789&phone=%2B21620123456")"); [ "$c" = 404 ] && ok "On: upstream 404 reaches the client" || bad "On: upstream 404 gave $c"
+  c=$(code "$(U "/v1/boom?token=fake-reset-token-789")"); [ "$c" = 500 ] && ok "On: upstream 500 reaches the client" || bad "On: upstream 500 gave $c"
+  sleep 1
+  n=$(grep -c '^{' "$tmp/out.log"); [ "$n" = 0 ] && ok "On: an app 404 and 500 leave no audit line" || bad "On: $n audit lines for an app 404/500"
+  grep -q -e fake-reset-token-789 -e 21620123456 "$tmp/out.log" "$tmp/err.log" && bad "On: a query string of a normal request is in the logs" || ok "On: no query string of a normal request in the logs"
+  stop
+else bad "On (404/500): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 
 # --- DetectionOnly: nothing blocked, the attack is logged ---------------------------------------------------------------
 if start DetectionOnly; then

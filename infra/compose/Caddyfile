@@ -24,9 +24,13 @@
 # Paranoia level 1, anomaly threshold 5 (the CRS defaults). Order matters: the recommended file sets its own values
 # first, ours come after and win.
 #   Body: SecRequestBodyLimit is 5.5 MiB (5 MiB attachment + multipart overhead); above it the answer is 413.
-#   Non-file body parts (JSON, forms) stay at 128 KiB (SecRequestBodyNoFilesLimit), the recommended value.
-#   Audit log: JSON on stdout, only relevant transactions, parts A (header), H (rule matches), Z (end). No request
-#   headers (B) and no bodies (C, I): no token, cookie, password or phone number reaches the logs (#185).
+#   JSON and form fields have no separate limit: SecRequestBodyNoFilesLimit is not implemented in Coraza, so the 5.5 MiB
+#   total is the only one (the API enforces its own body limits).
+#   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
+#   Parts A (header, holds the URI WITH its query string), H (rule matches, holds the matched value), Z (end). No request
+#   headers (B) and no bodies (C, I): no token or cookie header and no body (password, phone) reaches the logs (#185).
+#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs.
+#   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
 (waf) {
 	coraza_waf {
@@ -42,6 +46,8 @@
 			SecAuditLogFormat JSON
 			SecAuditLogParts AHZ
 			Include @owasp_crs/*.conf
+			SecAuditLogRelevantStatus "^(403|413)$"
+			SecResponseBodyAccess Off
 		`
 	}
 }

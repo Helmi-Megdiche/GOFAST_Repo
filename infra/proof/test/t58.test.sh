@@ -40,6 +40,7 @@ case "$url" in *%27*|*%3Cscript*|*etc/passwd*) attack=1 ;; esac
 [ "$ua" = 0 ] || attack=1
 case "${FAKE_MODE:-blocking}" in
   down) printf '000'; exit 7 ;;
+  unauth) printf '401' ;;
   detection) printf '200' ;;
   leaky) if [ "$attack" = 1 ] || [[ "$*" == *"التوصيل"* ]]; then printf '403'; else printf '200'; fi ;;
   *) if [ "$attack" = 1 ]; then printf '403'; else printf '200'; fi ;;
@@ -100,6 +101,18 @@ suite() { # script
   FAKE_MODE=down run "$S" "$D" detection
   check "no answer (000): exit 1" test "$RC" = 1
   check "no answer (000): the rows say FAIL" bash -c 'printf "%s\n" "$1" | awk -F"\t" "\$1 == \"arabic-text\" && \$4 == \"000\" && \$6 == \"FAIL\" { ok = 1 } END { exit !ok }"' _ "$OUT"
+  # a wrong basic-auth password (401 on every row) is a FAIL even when detection expects "not 403"
+  FAKE_MODE=unauth run "$S" "$D" detection
+  check "401: exit 1 in detection mode" test "$RC" = 1
+  check "401: the rows say FAIL" bash -c 'printf "%s\n" "$1" | awk -F"\t" "\$1 == \"arabic-text\" && \$4 == 401 && \$6 == \"FAIL\" { ok = 1 } END { exit !ok }"' _ "$OUT"
+  check "401: stderr says to check the basic-auth password" grep -q "basic-auth password" "$TMP/err"
+  # the port: default 443 in the URL, HTTPS_PORT when set, a non-number refused before any request
+  FAKE_MODE=blocking run "$S" "$D" blocking
+  check "default port: urls are https://<target>:443/..." bash -c '! grep "^curl" "$1" | grep -v "https://$2:443/" | grep -q . && grep -q "^curl" "$1"' _ "$CALLS" "$D"
+  FAKE_MODE=blocking run "$S" "$D" blocking HTTPS_PORT=8443
+  check "HTTPS_PORT=8443: urls are https://<target>:8443/..." bash -c '! grep "^curl" "$1" | grep -v "https://$2:8443/" | grep -q . && grep -q "^curl" "$1"' _ "$CALLS" "$D"
+  FAKE_MODE=blocking run "$S" "$D" blocking HTTPS_PORT=abc
+  check "HTTPS_PORT=abc: exit 64, no curl" bash -c '[ "$1" = 64 ] && [ ! -s "$2" ]' _ "$RC" "$CALLS"
   # an empty password is refused before any request
   CALLS="$TMP/calls"; : > "$CALLS"
   printf '\n' | env PATH="$BIN:$PATH" CALLS="$CALLS" CFGLOG="$TMP/cfg" GOFAST_ENV=staging STAGING_DOMAIN="$D" STAGING_HOST="$H" FAKE_GETENT="$H" bash "$S" "$D" --expect blocking > /dev/null 2>&1; RC=$?
@@ -121,6 +134,9 @@ if [ "${1:-}" != --no-twins ]; then
   twin no-guard '/MUT-guard/d'
   twin password-in-argv 's|-K <(curlcfg)|-u "$BASIC_USER:$PW"|'
   twin zero-is-pass 's| \&\& \[ "\$1" != 000 \]||'
+  twin ignore-401 '/MUT-401/,+1d;s/^  elif judge/  if judge/'
+  twin port-ignored 's|\$target:\$PORT\$path|$target$path|'
+  twin port-unchecked '/MUT-port/d'
   twin attack-always-pass 's/then ATTACK=403;/then ATTACK="!=403";/'
 fi
 echo "t58.test.sh: $pass passed, $fail failed"

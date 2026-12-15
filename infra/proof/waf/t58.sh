@@ -5,8 +5,9 @@
 #   reaches curl through a config file descriptor, so it shows in no process list. User: $STAGING_USER (default gofast).
 # Refuses unless the staging-only guard passes (operator mode: runs from a PC, no "local"). Nothing is sent before that.
 # Prints a TSV on stdout: case, method, path, status, expected, result. Exit codes:
-#   0 every row passed      1 a row failed      2 refused by the guard      3 no row failed but a row was skipped (no import route yet)
+#   0 every row passed      1 a row failed (a 401 on any row is a FAIL: wrong basic-auth password)      2 refused by the guard      3 no row failed but a row was skipped (no import route yet)
 #   64 usage (bad arguments, empty password)
+# HTTPS_PORT (optional, default 443) is the port of https://<target>, for a staging that does not listen on 443.
 # --expect detection: nothing may be 403 (the WAF only logs). --expect blocking: the attacks must be 403, normal use must not be.
 # A 403 on a normal row can also be the API's own FORBIDDEN: read the Caddy audit log for that request before calling it a false positive.
 # A run from a laptop is a dev test, never T58 evidence: the guard refuses everything but the staging domain.
@@ -26,6 +27,8 @@ staging_only_guard "$target" # MUT-guard
 IFS= read -r PW || true
 [ -n "$PW" ] || { echo "t58: the password must come on stdin (one line)" >&2; exit 64; }
 BASIC_USER="${STAGING_USER:-gofast}"
+PORT="${HTTPS_PORT:-443}"
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "t58: HTTPS_PORT must be a number" >&2; exit 64; } # MUT-port
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 # curl config line for the basic-auth login; backslash and double quote escaped as curl's config format wants
@@ -44,9 +47,11 @@ judge() { # status expect -> 0 if the row passes. 000 (no answer) is never a pas
 }
 row() { # name method path expect [curl args...]
   local name=$1 method=$2 path=$3 expect=$4 st res; shift 4
-  st=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H 'Expect:' -K <(curlcfg) -X "$method" "$@" "https://$target$path" 2>/dev/null) # MUT-cfg
+  st=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H 'Expect:' -K <(curlcfg) -X "$method" "$@" "https://$target:$PORT$path" 2>/dev/null) # MUT-cfg
   [ -n "$st" ] || st=000
-  if judge "$st" "$expect"; then res=PASS; else res=FAIL; fails=$((fails + 1)); fi
+  if [ "$st" = 401 ]; then # MUT-401
+    res=FAIL; fails=$((fails + 1)); echo "t58: 401 on $name: check the basic-auth password (and STAGING_USER)" >&2
+  elif judge "$st" "$expect"; then res=PASS; else res=FAIL; fails=$((fails + 1)); fi
   [ "$expect" = 403 ] || expect='!=403'
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$method" "$path" "$st" "$expect" "$res"
 }
