@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
-import { FULL, MONEY_NULL, RISK_ID_A, SPARSE, WEEK } from "./dashboard-fixtures";
+import { BIG, FULL, MONEY_NULL, RISK_ID_A, SPARSE, WEEK } from "./dashboard-fixtures";
 
 // 26d BO-01, DR01, DR02 (A01): the dashboard, read only, against a faked /v1. The fake answers are typed on the contract.
 
@@ -38,7 +38,7 @@ for (const role of DR01_ROLES) {
     await fakeApi(page, { me: me(role), dashboard: answer });
     await page.goto("/fr/tableau-de-bord");
     await expect(page.locator("main h1")).toHaveText("Tableau de bord");
-    await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+    await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
   });
 }
 
@@ -148,7 +148,7 @@ test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) =
   await expect(page.getByText("Aucune commande à risque.")).toBeVisible();
 });
 
-test("BO-01 to-handle links go to existing screens, and at-risk orders to the detail", async ({
+test("BO-01 to-handle links go to existing screens, at-risk orders to the detail, and rows with no driver to dispatch", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("operations"), dashboard: answer });
@@ -167,11 +167,117 @@ test("BO-01 to-handle links go to existing screens, and at-risk orders to the de
   );
   const row = page.getByRole("row", { name: /FG-R9XT-4MLA/ });
   await expect(row).toContainText("Sami K.");
-  await expect(row).toContainText("Dépassé de");
+  await expect(row).toContainText("Dépassé de 1\u00a0h\u00a020");
   await expect(page.getByRole("row", { name: /FG-2B8D-9WZQ/ })).toContainText(
     "Pas encore d'échéance",
   );
   await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toContainText("Sans livreur");
+  await expect(
+    page
+      .getByRole("row", { name: /FG-7K4M-2QXP/ })
+      .getByRole("link", { name: "Affecter un livreur" }),
+  ).toHaveAttribute("href", "/fr/dispatch");
   await page.getByRole("link", { name: "FG-R9XT-4MLA" }).click();
   await expect(page).toHaveURL(new RegExp(`/fr/commandes/${RISK_ID_A}$`));
+});
+
+test("DR03 DR04 DR06 a role that cannot open an order sees the tracking number as text,", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  const row = page.getByRole("row", { name: /FG-R9XT-4MLA/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("link")).toHaveCount(0);
+});
+
+test("BO-01 the update time is the Tunis time, in the house format", async ({ page }) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(page.locator("main")).toContainText("Mis à jour à 10\u00a0h\u00a020");
+  await page.goto("/en/tableau-de-bord");
+  await expect(page.locator("main")).toContainText("10:20");
+});
+
+test("BO-01 delays read in full in fr, en and ar (two digit minutes, unit outside the digits)", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: BIG } });
+  const lines = {
+    fr: ["Dépassé de 2\u00a0h\u00a000", "Reste 1\u00a0h\u00a005", "Dépassé de 8\u00a0min"],
+    en: ["Over by 2\u00a0h\u00a000", "1\u00a0h\u00a005 left", "Over by 8\u00a0min"],
+    ar: ["تجاوز بـ 2 س 00 د", "المتبقي 1 س 05 د", "تجاوز بـ 8 د"],
+  };
+  for (const [code, expected] of Object.entries(lines)) {
+    await page.goto(`/${code}/tableau-de-bord?period=7d`);
+    const table = page.locator("table").last();
+    await expect(table).toBeVisible();
+    for (const line of expected) await expect(table).toContainText(line);
+    if (code === "ar") {
+      // only the digits sit in left to right runs, the unit stays in the Arabic run
+      const ltr = await table.locator("[dir=ltr]").allTextContents();
+      expect(ltr.some((text) => /[\u0600-\u06FF]/.test(text))).toBe(false);
+    }
+  }
+});
+
+test("BO-01 the comparison with a non-zero previous period, and grouped counts", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: BIG } });
+  const wording = {
+    fr: ["+23 % par rapport à la période précédente", "1\u202f234"],
+    en: ["+23 % compared with the previous period", "1,234"],
+    ar: ["+23 % مقارنة بالفترة السابقة", "1234"],
+  };
+  for (const [code, [compare, grouped]] of Object.entries(wording)) {
+    await page.goto(`/${code}/tableau-de-bord?period=7d`);
+    await expect(page.locator("main")).toContainText(compare!);
+    await expect(page.locator("main")).not.toContainText("Pas de comparaison");
+    expect((await page.locator("main").innerText()).replace(/[\u00a0\u202f,٬ ]/g, "")).toContain(
+      grouped!.replace(/[\u00a0\u202f,٬ ]/g, ""),
+    );
+  }
+});
+
+for (const locale of LOCALES) {
+  test(`DR02 every amount fits its tile at 1440px in ${locale.code}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: BIG } });
+    await page.goto(`/${locale.code}/tableau-de-bord?period=7d`);
+    const money = page.locator("section", { has: page.locator("#money-title") });
+    await expect(money).toBeVisible();
+    const fits = await money.locator("[class*=grid-cols] > div").evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const value = tile.querySelector("span:nth-child(2)") as HTMLElement;
+        return value.scrollWidth <= value.clientWidth && value.scrollWidth <= tile.clientWidth;
+      }),
+    );
+    expect(fits).toEqual([true, true, true]);
+    const text = await money.innerText();
+    expect(text.replace(/[\u00a0\u202f\s٬,.]/g, "")).toContain(
+      "12345678900".replace(/0{3}$/, "000").slice(0, 8),
+    );
+  });
+}
+
+test("BO-01 future hours say so in words, and the chart keeps a fixed height", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await page.getByText("Voir les chiffres heure par heure").click();
+  const table = page.getByRole("table", { name: /Commandes créées par heure/ });
+  await expect(table.getByRole("row", { name: /^12:00/ })).toContainText("À venir");
+  await expect(table).not.toContainText("–");
+  const tall = (await page.getByTestId("hours-plot").boundingBox())!.height;
+  await page.setViewportSize({ width: 360, height: 800 });
+  const small = (await page.getByTestId("hours-plot").boundingBox())!.height;
+  expect(tall).toBeLessThan(220);
+  expect(small).toBe(tall);
+  const size = await page
+    .getByTestId("hours-plot")
+    .locator("span")
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(size).toBeGreaterThanOrEqual(12);
 });

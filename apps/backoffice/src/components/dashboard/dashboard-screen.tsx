@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   Button,
   Card,
@@ -90,7 +90,7 @@ function PeriodTabs({ period }: { period: Period }) {
           href={p === "today" ? "/tableau-de-bord" : `/tableau-de-bord?period=${p}`}
           aria-current={p === period ? "page" : undefined}
         >
-          {t(p)}
+          {t.rich(p, { n })}
         </Chip>
       ))}
     </nav>
@@ -103,10 +103,8 @@ function Body({ data, period }: { data: Dashboard; period: Period }) {
       <ToHandle data={data} />
       <Counts data={data} period={period} />
       {data.by_hour ? <HoursChart hours={data.by_hour} /> : null}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Drivers data={data} />
-        {data.money ? <MoneyBlock money={data.money} /> : null}
-      </div>
+      <Drivers data={data} />
+      {data.money ? <MoneyBlock money={data.money} /> : null}
       <AtRisk orders={data.at_risk} />
     </>
   );
@@ -117,8 +115,14 @@ function Na() {
   return <span className="text-base font-medium text-muted">{t("na")}</span>;
 }
 
+/** A whole number grouped like the ratios (1 234), left to right. */
+function Num({ value }: { value: number }) {
+  const format = useFormatter();
+  return <Ltr>{format.number(value)}</Ltr>;
+}
+
 /** A count, or "not available yet" when the API says null. */
-const count = (value: number | null) => (value === null ? <Na /> : <Ltr>{value}</Ltr>);
+const count = (value: number | null) => (value === null ? <Na /> : <Num value={value} />);
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -149,7 +153,7 @@ function ToHandle({ data }: { data: Dashboard }) {
     {
       key: "unassigned",
       label: t("unassigned"),
-      value: <Ltr>{h.unassigned.count}</Ltr>,
+      value: <Num value={h.unassigned.count} />,
       detail: h.unassigned.oldest_waiting_since
         ? t.rich("unassignedSince", {
             date: () => <DateTime value={h.unassigned.oldest_waiting_since!} />,
@@ -180,9 +184,12 @@ function ToHandle({ data }: { data: Dashboard }) {
             <span className="font-display text-xl font-bold">{r.value}</span>
             {r.detail ? <span className="text-2xs text-muted">{r.detail}</span> : null}
             {r.href ? (
-              <Link href={r.href} className="text-sm font-medium text-orange-dark underline">
+              <Link
+                href={r.href}
+                aria-label={t("openFor", { label: r.label })}
+                className="text-sm font-medium text-orange-dark underline"
+              >
                 {t("open")}
-                <span className="sr-only"> – {r.label}</span>
               </Link>
             ) : null}
           </li>
@@ -209,7 +216,7 @@ function Counts({ data, period }: { data: Dashboard; period: Period }) {
     <section aria-label={t("title")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <KpiTile
         label={t("created")}
-        value={<Ltr>{c.orders_created.current}</Ltr>}
+        value={<Num value={c.orders_created.current} />}
         detail={
           change === null
             ? t("compareNone")
@@ -220,12 +227,12 @@ function Counts({ data, period }: { data: Dashboard; period: Period }) {
       <KpiTile label={t("success")} value={success.value} detail={success.detail} />
       <KpiTile
         label={t("late")}
-        value={<Ltr>{c.late}</Ltr>}
+        value={<Num value={c.late} />}
         detail={t.rich("lateDetail", { count: c.in_progress, n })}
         tone={c.late > 0 ? "alert" : "default"}
       />
-      <KpiTile label={t("failedPickups")} value={<Ltr>{c.failed_pickups}</Ltr>} />
-      <KpiTile label={t("failedDeliveries")} value={<Ltr>{c.failed_deliveries}</Ltr>} />
+      <KpiTile label={t("failedPickups")} value={<Num value={c.failed_pickups} />} />
+      <KpiTile label={t("failedDeliveries")} value={<Num value={c.failed_deliveries} />} />
     </section>
   );
 }
@@ -258,9 +265,20 @@ function MoneyBlock({ money }: { money: NonNullable<Dashboard["money"]> }) {
   );
 }
 
+/** Hours and minutes of a delay; the minutes are two digits once there are hours ("2 h 05"). */
+function duration(minutes: number) {
+  const parts = splitMinutes(minutes);
+  return { ...parts, mm: String(parts.minutes).padStart(2, "0") };
+}
+
 function AtRisk({ orders }: { orders: Dashboard["at_risk"] }) {
   const t = useTranslations("backoffice.dashboard.atRisk");
   const offers = useTranslations("offers");
+  const { state } = useSession();
+  const role = state.phase === "ready" && state.me ? state.me.role : null;
+  const may = (slug: string) => isBackofficeRole(role) && canOpen(role, slug);
+  const mayOpenOrder = may("commandes");
+  const mayDispatch = may("dispatch");
   return (
     <Card as="section" aria-labelledby="risk-title" flush className="flex flex-col">
       <h2 id="risk-title" className="text-h4 px-5 pt-5 pb-3">
@@ -283,26 +301,46 @@ function AtRisk({ orders }: { orders: Dashboard["at_risk"] }) {
             {orders.map((o) => (
               <Tr key={o.order_id}>
                 <Td label={t("code")}>
-                  <Link
-                    href={`/commandes/${o.order_id}`}
-                    className="font-medium text-orange-dark underline"
-                  >
+                  {mayOpenOrder ? (
+                    <Link
+                      href={`/commandes/${o.order_id}`}
+                      className="font-medium text-orange-dark underline"
+                    >
+                      <Ltr mono>{o.tracking_number}</Ltr>
+                    </Link>
+                  ) : (
                     <Ltr mono>{o.tracking_number}</Ltr>
-                  </Link>
+                  )}
                 </Td>
                 <Td label={t("offer")}>{offers(`${o.service}.name`)}</Td>
                 <Td label={t("status")}>
                   <OrderStatusBadge status={o.status} />
                 </Td>
                 <Td label={t("delay")}>
-                  {o.minutes_left === null
-                    ? t("noPromise")
-                    : t.rich(o.minutes_left < 0 ? "late" : "left", {
-                        ...splitMinutes(o.minutes_left),
-                        n,
-                      })}
+                  <span>
+                    {o.minutes_left === null
+                      ? t("noPromise")
+                      : t.rich(o.minutes_left < 0 ? "late" : "left", {
+                          ...duration(o.minutes_left),
+                          n,
+                        })}
+                  </span>
                 </Td>
-                <Td label={t("driver")}>{o.driver_name ?? t("noDriver")}</Td>
+                <Td label={t("driver")}>
+                  {o.driver_name ?? (
+                    <span className="flex flex-col gap-0.5">
+                      {t("noDriver")}
+                      {mayDispatch ? (
+                        <Link
+                          href={pathOf("dispatch")}
+                          className="text-sm font-medium text-orange-dark underline"
+                        >
+                          {t("assign")}
+                        </Link>
+                      ) : null}
+                    </span>
+                  )}
+                </Td>
               </Tr>
             ))}
           </TBody>

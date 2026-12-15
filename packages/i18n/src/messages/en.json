@@ -2027,8 +2027,8 @@
       "periods": {
         "label": "Period",
         "today": "Today",
-        "7d": "7 days",
-        "30d": "30 days"
+        "7d": "<n>7</n> days",
+        "30d": "<n>30</n> days"
       },
       "handle": {
         "title": "To handle now",
@@ -2037,7 +2037,8 @@
         "incidents": "Open incidents",
         "unconfirmed": "Orders waiting too long for confirmation",
         "claims": "Critical claims",
-        "open": "Open"
+        "open": "Open",
+        "openFor": "Open: {label}"
       },
       "counts": {
         "title": "Activity",
@@ -2060,7 +2061,8 @@
         "lastWeek": "Same day last week",
         "chart": "Orders created per hour, today and last week",
         "table": "Show the figures hour by hour",
-        "hour": "Hour"
+        "hour": "Hour",
+        "future": "Not yet"
       },
       "drivers": {
         "title": "Drivers",
@@ -2083,10 +2085,11 @@
         "status": "Status",
         "delay": "Time",
         "driver": "Driver",
-        "late": "Late by {hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}}",
-        "left": "{hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}} left",
+        "late": "Over by {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "left": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} left",
         "noPromise": "No deadline yet",
-        "noDriver": "No driver"
+        "noDriver": "No driver",
+        "assign": "Assign a driver"
       }
     }
   },

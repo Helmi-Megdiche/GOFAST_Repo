@@ -201,13 +201,14 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
 | `backoffice.dashboard.atRisk.delay` | المهلة | Délai | [ ] |
 | `backoffice.dashboard.atRisk.driver` | السائق | Livreur | [ ] |
 | `backoffice.dashboard.atRisk.empty` | لا توجد طلبات في خطر. | Aucune commande à risque. | [ ] |
-| `backoffice.dashboard.atRisk.late` | تجاوز بـ {hours, plural, =0 {<n>{minutes} د</n>} other {<n>{hours} س {minutes}</n>}} | Dépassé de {hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}} | [ ] |
-| `backoffice.dashboard.atRisk.left` | المتبقي {hours, plural, =0 {<n>{minutes} د</n>} other {<n>{hours} س {minutes}</n>}} | Reste {hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}} | [ ] |
+| `backoffice.dashboard.atRisk.late` | تجاوز بـ {hours, plural, =0 {<n>{minutes}</n> د} other {<n>{hours}</n> س <n>{mm}</n> د}} | Dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
+| `backoffice.dashboard.atRisk.left` | المتبقي {hours, plural, =0 {<n>{minutes}</n> د} other {<n>{hours}</n> س <n>{mm}</n> د}} | Reste {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.dashboard.atRisk.noDriver` | بلا سائق | Sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.noPromise` | لا أجل محدد بعد | Pas encore d'échéance | [ ] |
 | `backoffice.dashboard.atRisk.offer` | العرض | Offre | [ ] |
@@ -234,11 +235,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.handle.claims` | شكاوى حرجة | Réclamations critiques | [ ] |
 | `backoffice.dashboard.handle.incidents` | حوادث مفتوحة | Incidents ouverts | [ ] |
 | `backoffice.dashboard.handle.open` | فتح | Ouvrir | [ ] |
+| `backoffice.dashboard.handle.openFor` | فتح: {label} | Ouvrir : {label} | [ ] |
 | `backoffice.dashboard.handle.title` | للمعالجة الآن | À traiter maintenant | [ ] |
 | `backoffice.dashboard.handle.unassigned` | طلبات بلا سائق | Commandes sans livreur | [ ] |
 | `backoffice.dashboard.handle.unassignedSince` | أقدمها في الانتظار منذ <date></date> | La plus ancienne attend depuis <date></date> | [ ] |
 | `backoffice.dashboard.handle.unconfirmed` | طلبات تنتظر التأكيد طويلًا | Commandes à confirmer depuis trop longtemps | [ ] |
 | `backoffice.dashboard.hours.chart` | الطلبات المنشأة في كل ساعة، اليوم والأسبوع الماضي | Commandes créées par heure, aujourd'hui et la semaine dernière | [ ] |
+| `backoffice.dashboard.hours.future` | قريبًا | À venir | [ ] |
 | `backoffice.dashboard.hours.hour` | الساعة | Heure | [ ] |
 | `backoffice.dashboard.hours.lastWeek` | نفس اليوم من الأسبوع الماضي | Même jour la semaine dernière | [ ] |
 | `backoffice.dashboard.hours.table` | عرض الأرقام ساعة بساعة | Voir les chiffres heure par heure | [ ] |
@@ -250,8 +253,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.money.invoiced` | المفوتر في الفترة | Facturé sur la période | [ ] |
 | `backoffice.dashboard.money.title` | الأموال | Argent | [ ] |
 | `backoffice.dashboard.na` | غير متاح بعد | Pas encore disponible | [ ] |
-| `backoffice.dashboard.periods.30d` | 30 يومًا | 30 jours | [ ] |
-| `backoffice.dashboard.periods.7d` | 7 أيام | 7 jours | [ ] |
+| `backoffice.dashboard.periods.30d` | <n>30</n> يومًا | <n>30</n> jours | [ ] |
+| `backoffice.dashboard.periods.7d` | <n>7</n> أيام | <n>7</n> jours | [ ] |
 | `backoffice.dashboard.periods.label` | الفترة | Période | [ ] |
 | `backoffice.dashboard.periods.today` | اليوم | Aujourd'hui | [ ] |
 | `backoffice.dashboard.refresh` | تحديث | Actualiser | [ ] |

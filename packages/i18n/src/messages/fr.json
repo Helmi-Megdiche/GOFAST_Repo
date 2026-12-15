@@ -2027,8 +2027,8 @@
       "periods": {
         "label": "Période",
         "today": "Aujourd'hui",
-        "7d": "7 jours",
-        "30d": "30 jours"
+        "7d": "<n>7</n> jours",
+        "30d": "<n>30</n> jours"
       },
       "handle": {
         "title": "À traiter maintenant",
@@ -2037,7 +2037,8 @@
         "incidents": "Incidents ouverts",
         "unconfirmed": "Commandes à confirmer depuis trop longtemps",
         "claims": "Réclamations critiques",
-        "open": "Ouvrir"
+        "open": "Ouvrir",
+        "openFor": "Ouvrir : {label}"
       },
       "counts": {
         "title": "Activité",
@@ -2060,7 +2061,8 @@
         "lastWeek": "Même jour la semaine dernière",
         "chart": "Commandes créées par heure, aujourd'hui et la semaine dernière",
         "table": "Voir les chiffres heure par heure",
-        "hour": "Heure"
+        "hour": "Heure",
+        "future": "À venir"
       },
       "drivers": {
         "title": "Livreurs",
@@ -2083,10 +2085,11 @@
         "status": "Statut",
         "delay": "Délai",
         "driver": "Livreur",
-        "late": "Dépassé de {hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}}",
-        "left": "Reste {hours, plural, =0 {<n>{minutes} min</n>} other {<n>{hours} h {minutes}</n>}}",
+        "late": "Dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "left": "Reste {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
         "noPromise": "Pas encore d'échéance",
-        "noDriver": "Sans livreur"
+        "noDriver": "Sans livreur",
+        "assign": "Affecter un livreur"
       }
     }
   },

@@ -109,3 +109,21 @@ export const WEEK: Dashboard = {
   by_hour: null,
   counts: { ...FULL.counts, orders_created: { current: 120, previous: 0 } },
 };
+
+/** A 7 day answer with something to compare with, a big count, big amounts and the three delay shapes (2 h 00, 1 h 05, 8 min). */
+export const BIG: Dashboard = {
+  ...FULL,
+  period: "7d",
+  by_hour: null,
+  counts: { ...FULL.counts, orders_created: { current: 1234, previous: 1000 }, late: 1234 },
+  money: {
+    invoiced_millimes: 12345678900,
+    cash_with_drivers_millimes: 4800000,
+    cod_to_pay_out_millimes: 91250000,
+  },
+  at_risk: [
+    { ...FULL.at_risk[0]!, minutes_left: -120 },
+    { ...FULL.at_risk[1]!, order_id: RISK_ID_B, minutes_left: 65 },
+    { ...FULL.at_risk[0]!, order_id: RISK_ID_C, tracking_number: "FG-8H3N-5TVC", minutes_left: -8 },
+  ],
+};
