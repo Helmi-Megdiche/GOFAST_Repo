@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Actor } from "../http/session.ts";
+import { type DeadlockRetryOp, pgCode } from "./retry.ts";
 import * as schema from "./schema/core.ts";
 
 /** What a query function receives: a typed handle that lives for one transaction. */
@@ -17,6 +18,17 @@ export type PoolErrorEntry = {
 /** What is logged when close() gives up: how many clients had still not ended. */
 export type CloseTimeoutEntry = { event: "db_close_timeout"; open: number };
 export type DbLogEntry = PoolErrorEntry | CloseTimeoutEntry;
+
+/**
+ * #139 (PROVISIONAL values, settings DB_LOCK_TIMEOUT_MS and DB_STATEMENT_TIMEOUT_MS; 0 = not set here, the role's or
+ * the database's own value stays). Set per transaction, in the
+ * same `set_config(..., true)` statement as the identity: they die with the transaction (PgBouncer in transaction mode).
+ * A lock not given in time is 55P03, a statement too long is 57014; the error filter answers them.
+ */
+export type DbTimeouts = { lockTimeoutMs: number; statementTimeoutMs: number };
+const NO_TIMEOUTS: DbTimeouts = { lockTimeoutMs: 0, statementTimeoutMs: 0 };
+/** `set_config` takes text; a bare number is read in milliseconds. */
+const ms = (n: number) => `${Math.max(0, Math.trunc(n))}`;
 
 const logger = new Logger("db");
 const logEntry = (entry: DbLogEntry) => logger.error(JSON.stringify(entry));
@@ -34,6 +46,9 @@ export class Db {
   private readonly open = new Map<pg.PoolClient, Promise<void>>();
   private readonly onEntry: (entry: DbLogEntry) => void;
   private readonly closeTimeoutMs: number;
+  private readonly timeouts: DbTimeouts;
+  /** The wait before the one deadlock retry (25 to 75 ms by default): two clients that collided do not collide again at once. */
+  private readonly retryDelay: () => number;
 
   /**
    * `onPoolError` receives the failures of idle connections and of checked-out ones (a database
@@ -48,9 +63,13 @@ export class Db {
     max = 10,
     onPoolError: (entry: DbLogEntry) => void = logEntry,
     closeTimeoutMs = 5_000,
+    timeouts: DbTimeouts = NO_TIMEOUTS,
+    retryDelay: () => number = () => 25 + Math.random() * 50,
   ) {
     this.onEntry = onPoolError;
     this.closeTimeoutMs = closeTimeoutMs;
+    this.timeouts = timeouts;
+    this.retryDelay = retryDelay;
     this.pool = new pg.Pool({ connectionString: url, max });
     // The pool and the client both emit the error of an idle client: log it once.
     const reported = new WeakSet<Error>();
@@ -83,16 +102,33 @@ export class Db {
     });
   }
 
-  /** A request of a signed-in person. RLS sees `actor` and nothing else. */
-  withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /**
+   * A request of a signed-in person. RLS sees `actor` and nothing else. `retry` names a call of `DEADLOCK_RETRY`
+   * (retry.ts): a deadlock then re-runs `fn` once on a fresh transaction.
+   */
+  withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, retry?: DeadlockRetryOp): Promise<T> {
     // A merchant acts for a company: `accountId` is the company then (session.ts).
     const company = actor.role === "merchant" ? actor.accountId : "";
-    return this.run(fn, [actor.userId, company, actor.role]);
+    const identity: [string, string, string] = [actor.userId, company, actor.role];
+    if (!retry) return this.run(fn, identity);
+    return this.run(fn, identity).catch(async (error: unknown) => {
+      // Only a deadlock, and only once: the first transaction is rolled back whole, so the second starts clean.
+      if (pgCode(error) !== "40P01") throw error;
+      await new Promise((resolve) => setTimeout(resolve, this.retryDelay()));
+      return this.run(fn, identity);
+    });
   }
 
   /** A call with nobody behind it (idempotency keys: a table without RLS). RLS tables read nothing. */
-  withNoActor<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.run(fn, ["", "", ""]);
+  withNoActor<T>(fn: (tx: Tx) => Promise<T>, retry?: DeadlockRetryOp): Promise<T> {
+    const identity: [string, string, string] = ["", "", ""];
+    if (!retry) return this.run(fn, identity);
+    // #181: a guest write (the light account and its order, one transaction) gets the same single deadlock retry as withActor.
+    return this.run(fn, identity).catch(async (error: unknown) => {
+      if (pgCode(error) !== "40P01") throw error;
+      await new Promise((resolve) => setTimeout(resolve, this.retryDelay()));
+      return this.run(fn, identity);
+    });
   }
 
   /** A job of the worker process: its own login, its own policies, no person. */
@@ -116,8 +152,9 @@ export class Db {
          case when exists (
            select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
             where m.member = r.oid
-              and g.rolname in ('fastgo_migrator', 'fastgo_public_reader', 'fastgo_staff_auth', 'fastgo_order_writer', 'fastgo_account_eraser')
-         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer or fastgo_account_eraser' end
+              and g.rolname in ('fastgo_migrator', 'fastgo_public_reader', 'fastgo_staff_auth', 'fastgo_order_writer', 'fastgo_account_eraser',
+                                'fastgo_claim_writer', 'fastgo_driver_writer')
+         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer, fastgo_account_eraser, fastgo_claim_writer or fastgo_driver_writer' end
        ], null) as problems
        from pg_roles r where r.rolname = current_user`,
     );
@@ -158,8 +195,11 @@ export class Db {
     try {
       await client.query("begin");
       await client.query(
-        "select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.role', $3, true)",
-        identity,
+        "select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.role', $3, true), " +
+          // 0 = this setting is off here: the value of the role or the database (set by a DBA) stays as it is
+          "set_config('lock_timeout', coalesce(nullif($4, '0'), current_setting('lock_timeout')), true), " +
+          "set_config('statement_timeout', coalesce(nullif($5, '0'), current_setting('statement_timeout')), true)",
+        [...identity, ms(this.timeouts.lockTimeoutMs), ms(this.timeouts.statementTimeoutMs)],
       );
       const result = await fn(drizzle({ client, schema }));
       await client.query("commit");

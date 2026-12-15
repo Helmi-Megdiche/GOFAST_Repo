@@ -1,0 +1,38 @@
+import { defineConfig } from "@playwright/test";
+
+// 3110 in CI. A local run can use another port: DRIVER_E2E_PORT=3112 pnpm test:e2e
+const PORT = Number(process.env.DRIVER_E2E_PORT ?? 3110);
+
+/**
+ * The driver app e2e (GH-49 D0): a production build with VITE_FG_DEV=1 (it has the dev enrolment screen) served by `vite preview` on its
+ * own port. It goes to dist-e2e, never to dist/, which is the folder Capacitor ships (webDir).
+ * Phone only: 360 and 412 px wide. No API: the app is mock-first.
+ */
+const phone = (width: number) => ({
+  viewport: { width, height: 740 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+});
+
+export default defineConfig({
+  testDir: "./e2e",
+  outputDir: "./test-results/artifacts",
+  fullyParallel: true,
+  retries: 0,
+  reporter: process.env.CI
+    ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
+    : [["list"]],
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  projects: [
+    { name: "phone-360", use: { browserName: "chromium", ...phone(360) } },
+    { name: "phone-412", use: { browserName: "chromium", ...phone(412) } },
+  ],
+  webServer: {
+    command: `pnpm exec vite build --outDir dist-e2e && pnpm exec vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --port ${PORT}`,
+    url: `http://127.0.0.1:${PORT}/`,
+    env: { VITE_FG_DEV: "1" },
+    reuseExistingServer: false,
+    timeout: 300_000,
+  },
+});

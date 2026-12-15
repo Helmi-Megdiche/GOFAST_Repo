@@ -21,6 +21,11 @@ const Env = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1).optional(),
   /** Key of the HMACs (codes, phones and identifiers in Redis). At least 32 characters. */
+  /** #139, PROVISIONAL technical defaults (not business values): per transaction, 0 = not set by the API (the role or database value stays). */
+  DB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(0).default(2000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(10000),
+  /** The worker's statement limit: its purges work in batches and may run longer than one request. */
+  DB_WORKER_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(60000),
   AUTH_SECRET: z.string().min(32).optional(),
   /** Origins that may write with a session cookie (CSRF). Comma separated, e.g. https://gofast.tn. */
   ALLOWED_ORIGINS: z.string().default(""),
@@ -28,9 +33,26 @@ const Env = z.object({
   TOTP_KEY: z.string().optional(),
   /** The public web origin, for the link of the tracking SMS (https://gofast.tn). Required in production. */
   PUBLIC_WEB_URL: z.string().optional(),
+  /** The limit of the public price routes (zone check, quote), per minute and per caller (account if signed in, else address). Same default as before (120): no new value. */
+  PRICING_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** GH-27: the HMAC key of the ALTCHA challenges (contact form). At least 32 characters. Required by the api process. */
+  ALTCHA_HMAC_KEY: z.string().min(32).optional(),
+  /** GH-27: the S3-compatible file store (SeaweedFS in infra/compose). Required by the api process. */
+  S3_ENDPOINT: z.url().optional(),
+  S3_BUCKET: z.string().min(3).max(63).optional(),
+  S3_ACCESS_KEY: z.string().min(1).optional(),
+  S3_SECRET_KEY: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).default("us-east-1"),
 });
+
+/**
+ * GH-27 (RV-27): the example values of the two new secrets, in every `.env*.example`. They are public (this repository), so production
+ * refuses them; env-examples.test.ts checks that every example file uses exactly these.
+ */
+export const EXAMPLE_ALTCHA_HMAC_KEY = "fake-altcha-hmac-key-change-me-0123456789";
+export const EXAMPLE_S3_SECRET_KEY = "fakesecretkey-change-me";
 
 export type Config = {
   port: number;
@@ -47,6 +69,19 @@ export type Config = {
   totpKey?: Buffer;
   publicWebUrl?: string;
   smsProvider: "fake";
+  /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
+  dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
+  /** #139: the worker's (a longer statement limit). */
+  dbWorkerTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
+  pricingLimitPerMinute: number;
+  altchaHmacKey?: string;
+  s3: {
+    endpoint?: string;
+    bucket?: string;
+    accessKey?: string;
+    secretKey?: string;
+    region: string;
+  };
 };
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
@@ -95,6 +130,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: TOTP_KEY is the example key of .env.example: set a real one (T60)",
     );
   }
+  // GH-27 (RV-27): checked before the fake SMS sender, which production refuses today whatever the rest says.
+  if (e.NODE_ENV === "production" && e.ALTCHA_HMAC_KEY === EXAMPLE_ALTCHA_HMAC_KEY) {
+    throw new Error(
+      "Invalid environment: ALTCHA_HMAC_KEY is the example key of .env.example: set a real one (GH-27)",
+    );
+  }
+  if (e.NODE_ENV === "production" && e.S3_SECRET_KEY === EXAMPLE_S3_SECRET_KEY) {
+    throw new Error(
+      "Invalid environment: S3_SECRET_KEY is the example key of .env.example: set a real one (GH-27)",
+    );
+  }
   if (e.PUBLIC_WEB_URL !== undefined) {
     let url: URL | undefined;
     try {
@@ -132,6 +178,52 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
     smsProvider: e.SMS_PROVIDER,
+    dbTimeouts: {
+      lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,
+      statementTimeoutMs: e.DB_STATEMENT_TIMEOUT_MS,
+    },
+    dbWorkerTimeouts: {
+      lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,
+      statementTimeoutMs: e.DB_WORKER_STATEMENT_TIMEOUT_MS,
+    },
+    pricingLimitPerMinute: e.PRICING_LIMIT_PER_MINUTE,
+    altchaHmacKey: e.ALTCHA_HMAC_KEY,
+    s3: {
+      endpoint: e.S3_ENDPOINT,
+      bucket: e.S3_BUCKET,
+      accessKey: e.S3_ACCESS_KEY,
+      secretKey: e.S3_SECRET_KEY,
+      region: e.S3_REGION,
+    },
+  };
+}
+
+/** GH-27: what the contact form needs in the `api` process (the captcha key and the file store). Throws at start-up when missing. */
+export function requireContact(config: Config): {
+  altchaHmacKey: string;
+  s3: { endpoint: string; bucket: string; accessKey: string; secretKey: string; region: string };
+} {
+  const missing = (
+    [
+      ["ALTCHA_HMAC_KEY", config.altchaHmacKey],
+      ["S3_ENDPOINT", config.s3.endpoint],
+      ["S3_BUCKET", config.s3.bucket],
+      ["S3_ACCESS_KEY", config.s3.accessKey],
+      ["S3_SECRET_KEY", config.s3.secretKey],
+    ] as const
+  )
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length > 0) throw new Error(`Missing environment: ${missing.join(", ")}`);
+  return {
+    altchaHmacKey: config.altchaHmacKey as string,
+    s3: {
+      endpoint: config.s3.endpoint as string,
+      bucket: config.s3.bucket as string,
+      accessKey: config.s3.accessKey as string,
+      secretKey: config.s3.secretKey as string,
+      region: config.s3.region,
+    },
   };
 }
 

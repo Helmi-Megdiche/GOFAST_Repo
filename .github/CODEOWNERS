@@ -1,10 +1,3 @@
-# Last matching pattern wins: general rules first, specific rules last.
-/packages/          @Helmi-Megdiche @AlaaSalem12
-/apps/api/          @AlaaSalem12 @Helmi-Megdiche
-/apps/web/          @Helmi-Megdiche
-/apps/backoffice/   @AlaaSalem12
-/apps/driver/       @Helmi-Megdiche
-/infra/             @Helmi-Megdiche
-/.github/           @Helmi-Megdiche
-/e2e/               @Helmi-Megdiche
-/tests/             @Helmi-Megdiche
+# Helmi and Ala co-own every path, so each can approve the other's PRs when the main ruleset requires code-owner review.
+# Per-package ownership (who to tell before editing) stays in CLAUDE.md.
+* @Helmi-Megdiche @AlaaSalem12

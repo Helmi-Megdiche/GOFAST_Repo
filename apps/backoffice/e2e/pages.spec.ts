@@ -18,10 +18,10 @@ const PAGES = [
     heading: /Tableau de bord|Dashboard|لوحة القيادة/,
   },
   {
-    name: "a placeholder (agent, commandes)",
-    path: "commandes",
+    name: "a placeholder (agent, a-confirmer)",
+    path: "a-confirmer",
     person: me("agent"),
-    heading: /Commandes|Orders|الطلبات/,
+    heading: /À confirmer|To confirm|بانتظار التأكيد/,
   },
   {
     name: "no access (admin, caisses)",

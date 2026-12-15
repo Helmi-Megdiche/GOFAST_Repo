@@ -10,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Observable, defer, lastValueFrom } from "rxjs";
 import { PROVISIONAL } from "../provisional.ts";
 import { ApiError } from "./errors.ts";
+import "./multipart.ts";
 
 export type Answer = { status: number; body: unknown };
 
@@ -192,7 +193,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const scope = scopeOf(req);
     if (scope === null || !req.operation) return next.handle();
     const op = req.operation;
-    const fp = fingerprint(`${op.method} ${op.path}`, req.params, req.query, req.body);
+    // GH-27: a multipart form counts its files too (their sha256), so the same key with another file is KEY_REUSED.
+    const content =
+      req.uploads === undefined
+        ? req.body
+        : { fields: req.body, files: req.uploads.map((u) => [u.field, u.sha256]) };
+    const fp = fingerprint(`${op.method} ${op.path}`, req.params, req.query, content);
 
     return defer(async () => {
       const giveUpAt = Date.now() + MAX_WAIT_MS;

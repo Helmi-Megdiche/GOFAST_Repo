@@ -608,7 +608,22 @@
       "title": "Your request is registered.",
       "ticket": "Ticket",
       "text": "An acknowledgement is sent to you automatically.",
-      "again": "Send another request"
+      "again": "Send another request",
+      "textApi": "This reference is your acknowledgement. Keep it for any question about your request."
+    },
+    "captcha": {
+      "group": "Anti-robot check",
+      "verified": "Verified",
+      "error": "The check failed. Try again.",
+      "expired": "The check expired. Tick the box again.",
+      "unavailable": "The anti-robot check could not be loaded. Reload the page."
+    },
+    "errors": {
+      "invalid": "Some fields are invalid. Check the form and try again.",
+      "wait": "Too many requests. Try again in {minutes} min.",
+      "waitSoon": "Too many requests. Try again in a few moments.",
+      "unavailable": "The request could not be sent. You can safely try again: it will be saved only once.",
+      "keyReused": "Your request could not be matched with an earlier one. Send it again: you will get a reference."
     }
   },
   "driver": {
@@ -716,7 +731,9 @@
       "codeIncomplete": "Enter the full code.",
       "freightPayerRequired": "Accept these terms to pay on delivery.",
       "documentRequired": "Add this document.",
-      "attachmentBadType": "Only images and PDF files are accepted."
+      "attachmentBadType": "Only images and PDF files are accepted.",
+      "nameTooLong": "The name cannot be longer than 100 characters.",
+      "messageTooLong": "The message cannot be longer than 2,000 characters."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
@@ -1039,7 +1056,7 @@
         "network": "The connection was lost. Try again.",
         "draftChanged": "Your order was changed in another tab. Check it, then confirm.",
         "serviceUnavailable": "This service is no longer available for these addresses. Choose another one.",
-        "returnBalanceDue": "A return fee balance must be settled before a new cash order.",
+        "returnFeeDue": "A return fee balance must be settled before a new cash order.",
         "freightPayerNotAccepted": "Accept the pay-on-delivery terms to confirm.",
         "accountClosed": "This account is closed. Sign in or create an account to order.",
         "orderInvalid": "Some details are not accepted. Check the order.",
@@ -1605,7 +1622,8 @@
         "attachmentTooMany": "{count} files at most.",
         "network": "The request could not be sent. You can safely try again: it will be saved only once.",
         "refused": "The request was refused. Check the fields and try again.",
-        "categoryRequired": "Choose a subject."
+        "categoryRequired": "Choose a subject.",
+        "messageTooLong": "Your message is too long: {max} characters at most."
       },
       "categoryPlaceholder": "Choose a subject"
     },
@@ -1911,7 +1929,228 @@
       "language": "Language",
       "navLabel": "Back-office",
       "user": "Account"
+    },
+    "orders": {
+      "list": {
+        "caption": "List of orders",
+        "filtersLabel": "Filter orders",
+        "statusLabel": "Status",
+        "from": "Created from",
+        "to": "Created until",
+        "tracking": "Tracking number",
+        "trackingInvalid": "Expected format: FG-XXXX-XXXX.",
+        "rangeInvalid": "The end date is before the start date.",
+        "apply": "Filter",
+        "reset": "Reset",
+        "columns": {
+          "code": "Number",
+          "sender": "Sender",
+          "route": "Route",
+          "offer": "Offer",
+          "payment": "Payment",
+          "status": "Status",
+          "created": "Created",
+          "total": "Total incl. VAT",
+          "cod": "COD"
+        },
+        "route": "{from} → {to}",
+        "pagination": "Order pages",
+        "previous": "Previous",
+        "next": "Next",
+        "loading": "Loading orders…",
+        "empty": "No order matches these filters.",
+        "error": "Orders could not be loaded.",
+        "retry": "Try again",
+        "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}"
+      },
+      "detail": {
+        "back": "Orders",
+        "loading": "Loading the order…",
+        "error": "The order could not be loaded.",
+        "retry": "Try again",
+        "notFound": {
+          "title": "Order not found",
+          "text": "This order does not exist or was removed."
+        },
+        "created": "Created <date></date>",
+        "eta": "Estimated arrival: <date></date>",
+        "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
+        "canceled": "Canceled on <date></date>",
+        "cancelFee": {
+          "none": "No fee.",
+          "applies": "Cancellation fee: <amount></amount>.",
+          "backOfficeDecides": "Fee to be decided by the back-office."
+        },
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "slot": "Window: <start></start> to <end></end>",
+        "phone": "Phone",
+        "parcels": "Parcels ({count})",
+        "parcelsCaption": "Parcels of the order and the state of each",
+        "parcelColumns": {
+          "code": "Code",
+          "type": "Type",
+          "weight": "Declared weight",
+          "measured": "Measured weight",
+          "status": "Status",
+          "attempts": "Attempts",
+          "proof": "Proof",
+          "cod": "Cash on delivery"
+        },
+        "proofCaptured": "Captured on <date></date>",
+        "proofNone": "Not yet",
+        "history": "History",
+        "price": "Price and payment",
+        "service": "Offer",
+        "payment": "Payment",
+        "freightPayer": "Freight paid by",
+        "freightPayers": {
+          "sender": "The sender",
+          "recipient": "The recipient"
+        },
+        "fragile": "Fragile",
+        "yes": "Yes",
+        "total": "Total incl. VAT",
+        "lineNotConfirmed": "To be confirmed",
+        "parties": "Pickup and delivery",
+        "codNone": "None",
+        "codTotal": "Cash on delivery to collect"
+      }
     }
+  },
+  "driverApp": {
+    "skip": "Skip to content",
+    "logoAlt": "GOFAST",
+    "tabs": {
+      "label": "Main navigation",
+      "missions": "Missions",
+      "cash": "Cash",
+      "profile": "Profile"
+    },
+    "notYet": {
+      "title": "Not available yet",
+      "body": "This screen will be added in a later version."
+    },
+    "language": {
+      "title": "Language",
+      "back": "Back",
+      "intro": "Mission screens and GOFAST messages will use this language.",
+      "rtlHint": "In Arabic, the screen reads right to left. Your controls and settings do not change.",
+      "save": "Save",
+      "options": {
+        "fr": "Français",
+        "en": "English",
+        "ar": "العربية"
+      }
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or has been moved.",
+      "home": "Back to the home screen"
+    },
+    "loading": "Loading…",
+    "genericError": "Something went wrong. Please try again.",
+    "signIn": {
+      "greeting": "Hello {name}, enter your code",
+      "pinLabel": "{length}-digit PIN",
+      "progress": "Digits entered: {count} of {length}",
+      "keypad": "Numeric keypad",
+      "erase": "Erase",
+      "submit": "Confirm",
+      "wrong": "Wrong code.",
+      "locked": "Too many attempts. Sign-in is locked until <at></at>.",
+      "footer": "Device recognised. Forgot your code? Call your manager.",
+      "greetingNoName": "Hello, enter your code"
+    },
+    "unknownDevice": {
+      "title": "This device is not recognised.",
+      "body": "Call your manager: <phone></phone>."
+    },
+    "home": {
+      "greeting": "Hello {name}",
+      "offTitle": "You are off duty",
+      "offBody": "Go on duty to receive missions. Your position will then be shared.",
+      "goOn": "Go on duty",
+      "goOff": "Go off duty"
+    },
+    "profile": {
+      "signOut": "Sign out"
+    },
+    "dev": {
+      "title": "Development tool",
+      "body": "Marks this device as recognised with a fake driver. Only available in development and in the test build.",
+      "enrol": "Mark this device as known",
+      "done": "This device is now recognised.",
+      "toSignIn": "Go to sign-in",
+      "sendOffer": "Send a new offer",
+      "offerSent": "Offer sent. It expires at the end of the acceptance delay.",
+      "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
+      "offerNoSession": "Sign in first: the offer is made for the signed-in driver.",
+      "sendOfferNoDelay": "Send an offer with no delay",
+      "offerSentNoDelay": "Offer sent. It does not expire: no countdown.",
+      "deviceIdLabel": "Device id (printed by driver:enrol)",
+      "deviceIdSave": "Use this id",
+      "deviceIdSaved": "Id saved on this device.",
+      "deviceIdInvalid": "This is not a valid id (UUID)."
+    },
+    "missions": {
+      "header": "On duty",
+      "current": "In progress",
+      "stepPickup": "Next step: pickup",
+      "stepDelivery": "Next step: delivery",
+      "address": "{street}, {delegation}",
+      "cash": "To collect <amount></amount>",
+      "before": "Before <time></time>",
+      "nextTitle": "Next (<ltr>{count}</ltr>)",
+      "itemPickup": "Pickup, {street}",
+      "itemDelivery": "Delivery, {street}",
+      "itemCash": "{name}, to collect <amount></amount>",
+      "itemNoCash": "{name}, no cash to collect",
+      "route": "Directions",
+      "routeGoogle": "Google Maps",
+      "routeWaze": "Waze",
+      "routeGoogleLabel": "Google Maps directions: {street}",
+      "routeWazeLabel": "Waze directions: {street}",
+      "noCoords": "No coordinates for this mission: no directions.",
+      "emptyTitle": "No missions right now",
+      "emptyBody": "New missions appear here as soon as they are offered to you.",
+      "noCash": "No cash to collect"
+    },
+    "alert": {
+      "title": "New mission",
+      "timeLeft": "Time left: {time}",
+      "pickup": "Pickup",
+      "delivery": "Delivery",
+      "parcels": "Parcels",
+      "parcelsValue": "{type, select, document {{count, plural, one {# document} other {# documents}}} small {{count, plural, one {# small parcel} other {# small parcels}}} medium {{count, plural, one {# medium parcel} other {# medium parcels}}} large {{count, plural, one {# large parcel} other {# large parcels}}} other {{count, plural, one {# parcel} other {# parcels}}}}, {weight} kg",
+      "cash": "To collect",
+      "proof": "Proof",
+      "accept": "Accept",
+      "refuse": "Refuse",
+      "soundOff": "Sound is off on this device.",
+      "refuseTitle": "Refuse the mission",
+      "reasonLabel": "Reason for refusing",
+      "reasonCount": "<ltr>{count} / {max}</ltr>",
+      "reasonError": "Give a reason of <ltr>{min}</ltr> to <ltr>{max}</ltr> characters.",
+      "send": "Send",
+      "back": "Back",
+      "ok": "OK",
+      "expiredTitle": "Mission expired",
+      "expiredBody": "The acceptance time has run out.",
+      "goneTitle": "Mission unavailable",
+      "goneBody": "This mission is no longer available.",
+      "offDutyTitle": "You are off duty",
+      "offDutyBody": "The mission was not accepted."
+    },
+    "sound": {
+      "enable": "Turn on sound"
+    },
+    "proof": {
+      "codeOrPhotoWithPosition": "Code, or photo with position",
+      "codeOrSignatureAndPhoto": "Code, or signature and photo",
+      "codeOrAgentPhoneWithSignatureAndPhoto": "Code required; failing that, phone validation with signature and photo"
+    },
+    "retry": "Try again"
   },
   "pwa": {
     "name": "GOFAST",

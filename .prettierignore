@@ -3,6 +3,9 @@ node_modules
 .next-api
 .turbo
 dist
+dist-e2e
+dist-devapk
+apps/driver/android
 coverage
 test-results
 playwright-report

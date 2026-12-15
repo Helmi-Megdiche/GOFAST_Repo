@@ -239,6 +239,77 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
+| `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
+| `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |
+| `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
+| `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
+| `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
+| `backoffice.orders.detail.canceled` | أُلغي في <date></date> | Annulée le <date></date> | [ ] |
+| `backoffice.orders.detail.codNone` | لا يوجد | Aucun | [ ] |
+| `backoffice.orders.detail.codTotal` | المبلغ المطلوب تحصيله عند الاستلام | Contre-remboursement à encaisser | [ ] |
+| `backoffice.orders.detail.created` | أُنشئ في <date></date> | Créée le <date></date> | [ ] |
+| `backoffice.orders.detail.delivery` | التسليم | Livraison | [ ] |
+| `backoffice.orders.detail.error` | تعذّر تحميل الطلب. | Impossible de charger la commande. | [ ] |
+| `backoffice.orders.detail.eta` | الوصول المتوقع: <date></date> | Arrivée estimée : <date></date> | [ ] |
+| `backoffice.orders.detail.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.orders.detail.freightPayer` | رسوم الشحن يدفعها | Port payé par | [ ] |
+| `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
+| `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
+| `backoffice.orders.detail.history` | السجل | Historique | [ ] |
+| `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
+| `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
+| `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
+| `backoffice.orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
+| `backoffice.orders.detail.parcelColumns.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.orders.detail.parcelColumns.cod` | الدفع عند الاستلام | Contre-remboursement | [ ] |
+| `backoffice.orders.detail.parcelColumns.code` | الرمز | Code | [ ] |
+| `backoffice.orders.detail.parcelColumns.measured` | الوزن المقاس | Poids mesuré | [ ] |
+| `backoffice.orders.detail.parcelColumns.proof` | الإثبات | Preuve | [ ] |
+| `backoffice.orders.detail.parcelColumns.status` | الحالة | Statut | [ ] |
+| `backoffice.orders.detail.parcelColumns.type` | النوع | Type | [ ] |
+| `backoffice.orders.detail.parcelColumns.weight` | الوزن المصرّح به | Poids déclaré | [ ] |
+| `backoffice.orders.detail.parcels` | الطرود ({count}) | Colis ({count}) | [ ] |
+| `backoffice.orders.detail.parcelsCaption` | طرود الطلب وحالة كل طرد | Colis de la commande et état de chacun | [ ] |
+| `backoffice.orders.detail.parties` | الاستلام والتسليم | Collecte et livraison | [ ] |
+| `backoffice.orders.detail.payment` | الدفع | Règlement | [ ] |
+| `backoffice.orders.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.orders.detail.pickup` | الاستلام | Collecte | [ ] |
+| `backoffice.orders.detail.price` | السعر والدفع | Prix et règlement | [ ] |
+| `backoffice.orders.detail.proofCaptured` | التُقطت في <date></date> | Reçue le <date></date> | [ ] |
+| `backoffice.orders.detail.proofNone` | لم يتم بعد | Pas encore | [ ] |
+| `backoffice.orders.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.detail.service` | العرض | Offre | [ ] |
+| `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
+| `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
+| `backoffice.orders.list.apply` | تصفية | Filtrer | [ ] |
+| `backoffice.orders.list.caption` | قائمة الطلبات | Liste des commandes | [ ] |
+| `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
+| `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
+| `backoffice.orders.list.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
+| `backoffice.orders.list.columns.offer` | العرض | Offre | [ ] |
+| `backoffice.orders.list.columns.payment` | الدفع | Règlement | [ ] |
+| `backoffice.orders.list.columns.route` | المسار | Trajet | [ ] |
+| `backoffice.orders.list.columns.sender` | المرسل | Expéditeur | [ ] |
+| `backoffice.orders.list.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.columns.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
+| `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
+| `backoffice.orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
+| `backoffice.orders.list.from` | أُنشئت من | Créée à partir du | [ ] |
+| `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
+| `backoffice.orders.list.next` | التالي | Suivant | [ ] |
+| `backoffice.orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |
+| `backoffice.orders.list.previous` | السابق | Précédent | [ ] |
+| `backoffice.orders.list.rangeInvalid` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin précède la date de début. | [ ] |
+| `backoffice.orders.list.reset` | إعادة التعيين | Réinitialiser | [ ] |
+| `backoffice.orders.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.list.route` | {from} ← {to} | {from} → {to} | [ ] |
+| `backoffice.orders.list.statusLabel` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
+| `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
+| `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |
+| `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |
@@ -331,6 +402,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.attachmentTooMany` | الحد الأقصى {count} ملفات. | {count} fichiers au maximum. | [ ] |
 | `claims.new.errors.categoryRequired` | اختر موضوعًا. | Choisissez un sujet. | [ ] |
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
+| `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |
@@ -392,6 +464,16 @@ native-speaker review before release (CLAUDE.md).
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
+| `contact.captcha.error` | فشل التحقق. حاول مرة أخرى. | La vérification a échoué. Réessayez. | [ ] |
+| `contact.captcha.expired` | انتهت صلاحية التحقق. حدّد المربع مرة أخرى. | La vérification a expiré. Cochez la case à nouveau. | [ ] |
+| `contact.captcha.group` | التحقق من أنك لست روبوتًا | Vérification anti-robot | [ ] |
+| `contact.captcha.unavailable` | تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة. | La vérification anti-robot n'a pas pu être chargée. Rechargez la page. | [ ] |
+| `contact.captcha.verified` | تم التحقق | Vérifié | [ ] |
+| `contact.errors.invalid` | بعض الحقول غير صالحة. تحقق من النموذج وأعد المحاولة. | Certains champs sont invalides. Vérifiez le formulaire et réessayez. | [ ] |
+| `contact.errors.keyReused` | تعذّر ربط طلبك بإرسال سابق. أرسله مرة أخرى وستحصل على مرجع. | Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence. | [ ] |
+| `contact.errors.unavailable` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
+| `contact.errors.wait` | طلبات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `contact.errors.waitSoon` | طلبات كثيرة. أعد المحاولة بعد قليل. | Trop de demandes. Réessayez dans quelques instants. | [ ] |
 | `contact.eyebrow` | اتصل بنا | Contact | [ ] |
 | `contact.form.attach` | إضافة مرفق (5 ميغابايت) | Ajouter une pièce jointe (5 Mo) | [ ] |
 | `contact.form.captcha` | أنا لست روبوتًا | Je ne suis pas un robot | [ ] |
@@ -411,6 +493,7 @@ native-speaker review before release (CLAUDE.md).
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
+| `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |
@@ -578,6 +661,110 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.alert.accept` | قبول | Accepter | [ ] |
+| `driverApp.alert.back` | رجوع | Retour | [ ] |
+| `driverApp.alert.cash` | المبلغ المطلوب تحصيله | À encaisser | [ ] |
+| `driverApp.alert.delivery` | التسليم | Livraison | [ ] |
+| `driverApp.alert.expiredBody` | انتهت مهلة القبول. | Le délai d'acceptation est écoulé. | [ ] |
+| `driverApp.alert.expiredTitle` | انتهت صلاحية المهمة | Mission expirée | [ ] |
+| `driverApp.alert.goneBody` | لم تعد هذه المهمة متاحة. | Cette mission n'est plus disponible. | [ ] |
+| `driverApp.alert.goneTitle` | المهمة غير متاحة | Mission indisponible | [ ] |
+| `driverApp.alert.offDutyBody` | لم يتم قبول المهمة. | La mission n'a pas été acceptée. | [ ] |
+| `driverApp.alert.offDutyTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.alert.ok` | حسنًا | OK | [ ] |
+| `driverApp.alert.parcels` | الطرود | Colis | [ ] |
+| `driverApp.alert.parcelsValue` | {type, select, document {{count, plural, zero {# مستندات} one {مستند واحد} two {مستندان} few {# مستندات} many {# مستندًا} other {# مستند}}} small {{count, plural, zero {# طرود صغيرة} one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, zero {# طرود متوسطة} one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, zero {# طرود كبيرة} one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, zero {# طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، {weight} كغ | {type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, {weight} kg | [ ] |
+| `driverApp.alert.pickup` | الاستلام | Collecte | [ ] |
+| `driverApp.alert.proof` | الإثبات | Preuve | [ ] |
+| `driverApp.alert.reasonCount` | <ltr>{count} / {max}</ltr> | <ltr>{count} / {max}</ltr> | [ ] |
+| `driverApp.alert.reasonError` | اكتب سببًا من <ltr>{min}</ltr> إلى <ltr>{max}</ltr> حرفًا. | Indiquez un motif de <ltr>{min}</ltr> à <ltr>{max}</ltr> caractères. | [ ] |
+| `driverApp.alert.reasonLabel` | سبب الرفض | Motif du refus | [ ] |
+| `driverApp.alert.refuse` | رفض | Refuser | [ ] |
+| `driverApp.alert.refuseTitle` | رفض المهمة | Refuser la mission | [ ] |
+| `driverApp.alert.send` | إرسال | Envoyer | [ ] |
+| `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
+| `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
+| `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
+| `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
+| `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
+| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] bidi: the Latin `driver:enrol` inside RTL parentheses can be reordered by the bidi algorithm; check on a device or wrap it in an isolate (dev screen only) |
+| `driverApp.dev.deviceIdSave` | استخدام هذا المعرّف | Utiliser cet identifiant | [ ] |
+| `driverApp.dev.deviceIdSaved` | تم حفظ المعرّف على هذا الجهاز. | Identifiant enregistré sur cet appareil. | [ ] |
+| `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
+| `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
+| `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
+| `driverApp.dev.offerOffDuty` | أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً. | Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord. | [ ] |
+| `driverApp.dev.offerSent` | تم إرسال العرض. ينتهي عند انتهاء مهلة القبول. | Offre envoyée. Elle expire à la fin du délai d'acceptation. | [ ] |
+| `driverApp.dev.offerSentNoDelay` | تم إرسال العرض. لا تنتهي صلاحيته: بدون عدّ تنازلي. | Offre envoyée. Elle n'expire pas : aucun compte à rebours. | [ ] |
+| `driverApp.dev.sendOffer` | إرسال عرض جديد | Envoyer une nouvelle offre | [ ] |
+| `driverApp.dev.sendOfferNoDelay` | إرسال عرض بدون مهلة | Envoyer une offre sans délai | [ ] |
+| `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
+| `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
+| `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
+| `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
+| `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
+| `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.language.back` | رجوع | Retour | [ ] |
+| `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
+| `driverApp.language.options.ar` | العربية | العربية | [ ] |
+| `driverApp.language.options.en` | English | English | [ ] |
+| `driverApp.language.options.fr` | Français | Français | [ ] |
+| `driverApp.language.rtlHint` | عند اختيار العربية، تُعرض الشاشة من اليمين إلى اليسار. أزرارك وإعداداتك لا تتغير. | En arabe, l'écran passe de droite à gauche. Vos commandes et vos réglages ne changent pas. | [ ] |
+| `driverApp.language.save` | حفظ | Enregistrer | [ ] |
+| `driverApp.language.title` | اللغة | Langue | [ ] |
+| `driverApp.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
+| `driverApp.missions.address` | {street}، {delegation} | {street}, {delegation} | [ ] |
+| `driverApp.missions.before` | قبل <time></time> | Avant <time></time> | [ ] |
+| `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
+| `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
+| `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |
+| `driverApp.missions.emptyTitle` | لا توجد مهام حالياً | Aucune mission pour le moment | [ ] |
+| `driverApp.missions.header` | في الخدمة | En service | [ ] |
+| `driverApp.missions.itemCash` | {name}، المبلغ المطلوب تحصيله <amount></amount> | {name}, à encaisser <amount></amount> | [ ] |
+| `driverApp.missions.itemDelivery` | تسليم، {street} | Livraison, {street} | [ ] |
+| `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
+| `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
+| `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
+| `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
+| `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
+| `driverApp.missions.route` | المسار | Itinéraire | [ ] |
+| `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
+| `driverApp.missions.routeGoogleLabel` | مسار Google Maps: {street} | Itinéraire Google Maps : {street} | [ ] |
+| `driverApp.missions.routeWaze` | Waze | Waze | [ ] |
+| `driverApp.missions.routeWazeLabel` | مسار Waze: {street} | Itinéraire Waze : {street} | [ ] |
+| `driverApp.missions.stepDelivery` | الخطوة التالية: التسليم | Prochaine étape : livraison | [ ] |
+| `driverApp.missions.stepPickup` | الخطوة التالية: الاستلام | Prochaine étape : collecte | [ ] |
+| `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
+| `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
+| `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
+| `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
+| `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
+| `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
+| `driverApp.proof.codeOrSignatureAndPhoto` | رمز، أو توقيع وصورة | Code, ou signature et photo | [ ] |
+| `driverApp.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.signIn.erase` | مسح | Effacer | [ ] |
+| `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
+| `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
+| `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
+| `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
+| `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
+| `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
+| `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
+| `driverApp.signIn.submit` | تأكيد | Valider | [ ] |
+| `driverApp.signIn.wrong` | الرمز غير صحيح. | Code incorrect. | [ ] |
+| `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
+| `driverApp.sound.enable` | تفعيل الصوت | Activer le son | [ ] |
+| `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
+| `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
+| `driverApp.tabs.missions` | المهام | Missions | [ ] |
+| `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
+| `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
+| `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |
@@ -615,6 +802,8 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.documentRequired` | أضف هذه الوثيقة. | Ajoutez ce document. | [ ] |
 | `forms.errors.emailInvalid` | عنوان البريد الإلكتروني غير صالح. | Adresse e-mail invalide. | [ ] |
 | `forms.errors.freightPayerRequired` | اقبل هذه الشروط للدفع عند التسليم. | Acceptez ces conditions pour payer à la livraison. | [ ] |
+| `forms.errors.messageTooLong` | لا يمكن أن تتجاوز الرسالة 2000 حرف. | Le message ne peut pas dépasser 2 000 caractères. | [ ] |
+| `forms.errors.nameTooLong` | لا يمكن أن يتجاوز الاسم 100 حرف. | Le nom ne peut pas dépasser 100 caractères. | [ ] |
 | `forms.errors.parcelTypeRequired` | اختر نوع الشحنة. | Choisissez un type d'envoi. | [ ] |
 | `forms.errors.passwordTooShort` | 10 أحرف على الأقل. | 10 caractères au minimum. | [ ] |
 | `forms.errors.paymentRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
@@ -1062,7 +1251,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.errors.phoneNotVerified` | يجب التحقق من هاتفك برسالة نصية. | Votre téléphone doit être vérifié par SMS. | [ ] |
 | `order.review.errors.quoteExpired` | انتهت صلاحية السعر. أُعيد حسابه. | Le prix a expiré. Il a été recalculé. | [ ] |
 | `order.review.errors.quoteNotAccepted` | اقبل السعر الجديد للمتابعة. | Acceptez le nouveau prix pour continuer. | [ ] |
-| `order.review.errors.returnBalanceDue` | يجب تسوية رصيد رسوم الإرجاع قبل أي طلب نقدي جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces. | [ ] |
+| `order.review.errors.returnFeeDue` | يجب تسوية رصيد رسوم الإرجاع قبل أي طلب نقدي جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces. | [ ] |
 | `order.review.errors.serviceUnavailable` | هذه الخدمة لم تعد متاحة لهذين العنوانين. اختر خدمة أخرى. | Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre. | [ ] |
 | `order.review.errors.slotPast` | انقضى الموعد المختار. اختر موعدًا آخر. | Le créneau choisi est passé. Choisissez-en un autre. | [ ] |
 | `order.review.errors.termsRequired` | وافق على شروط البيع للتأكيد. | Acceptez les CGV pour valider. | [ ] |

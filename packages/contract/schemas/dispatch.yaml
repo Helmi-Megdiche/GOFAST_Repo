@@ -1,0 +1,136 @@
+LossDeclarationCreate:
+  type: object
+  description: >-
+    DR11. `from` is the state of the parcel the agent saw (RV-25): the declaration is refused with 409 STATE_CONFLICT, reason `staleFrom`, when the parcel
+    is elsewhere. `reason` is free text: the cahier gives no list for a loss.
+  required: [from, reason]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+    reason: { $ref: "#/StaffReason" }
+LossValidate:
+  type: object
+  required: [from]
+  additionalProperties: false
+  properties:
+    from:
+      description: The state of the parcel the validator saw (RV-25).
+      $ref: "common.yaml#/ParcelStatus"
+LossDeclaration:
+  type: object
+  description: A declared loss. It is open while `validated_by` is null (RV-23).
+  required: [id, parcel_id, order_id, declared_by, declared_at, reason, validated_by, validated_at]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    parcel_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    declared_by: { type: string, format: uuid }
+    declared_at: { type: string, format: date-time }
+    reason: { type: string }
+    validated_by:
+      description: Null while the declaration is open.
+      type: [string, "null"]
+      format: uuid
+    validated_at:
+      description: Null while the declaration is open.
+      type: [string, "null"]
+      format: date-time
+ParcelMove:
+  type: object
+  description: >-
+    A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the
+    route (a retry goes to `at_depot`, never to `in_transit`, R2).
+  required: [from]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+ParcelMoveResult:
+  type: object
+  required: [id, order_id, status, attempts]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    status: { $ref: "common.yaml#/ParcelStatus" }
+    attempts:
+      description: How many delivery attempts failed so far (R501).
+      type: integer
+      minimum: 0
+ParcelReturn:
+  type: object
+  description: >-
+    DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any
+    attempt count (the cahier gives no list for it; it is stored as a note with no reason code).
+  required: [from, reason]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+    reason: { $ref: "#/StaffReason" }
+AssignmentCreate:
+  type: object
+  description: >-
+    DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission.
+  required: [order_id, driver_id]
+  additionalProperties: false
+  properties:
+    order_id: { type: string, format: uuid }
+    driver_id:
+      { type: string, format: uuid, description: An active account with the role `driver`. }
+Assignment:
+  type: object
+  description: A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version).
+  required: [mission_id, order_id, driver_id, kind, status]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    driver_id: { type: string, format: uuid }
+    kind: { type: string, enum: [pickup] }
+    status: { type: string, enum: [proposed] }
+AssignmentEnd:
+  type: object
+  description: >-
+    A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an
+    accepted or arrived mission (the order goes from `assigned` back to `confirmed`).
+  required: [mission_id, order_id, status, end_reason, order_status]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    status: { type: string, enum: [finished] }
+    end_reason: { type: string, enum: [withdrawn, driverRemoved] }
+    order_status:
+      description: >-
+        The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the
+        order moved since (for example a new assignment). Read the order for its current state.
+      type: string
+      enum: [confirmed]
+StaffReason:
+  description: >-
+    R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or
+    the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400
+    VALIDATION_FAILED (RV-22).
+  type: string
+  minLength: 1
+  maxLength: 500
+OrderReschedule:
+  type: object
+  description: >-
+    B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup
+    window, two UTC instants. `reason` is the staff member's optional reason (R3), stored as the note of the event and never shown to the
+    customer or the recipient (R405).
+  required: [from, slot]
+  additionalProperties: false
+  properties:
+    from: { type: string, enum: [pickup_failed] }
+    slot: { $ref: "common.yaml#/TimeWindow" }
+    reason: { $ref: "#/StaffReason" }
+OrderRescheduled:
+  type: object
+  required: [id, status, pickup_slot]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    status: { type: string, enum: [confirmed] }
+    pickup_slot: { $ref: "common.yaml#/TimeWindow" }

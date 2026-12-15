@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Card, Icon, KeyValue, Ltr, type BadgeTone } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
@@ -15,6 +15,7 @@ import {
   CLAIM_REPORT_DELAY_HOURS,
 } from "@fastgo/domain";
 import type { ClaimOrderInfo, ClaimState } from "@/lib/data/claims";
+import { createRequestKeys } from "@/lib/data/request-keys";
 
 const STATE_LOOK: Record<ClaimState, BadgeTone> = {
   open: "info",
@@ -33,19 +34,13 @@ const MB = 1024 * 1024;
 export const ATTACHMENT_MAX_MB = CLAIM_ATTACHMENT_MAX_BYTES / MB;
 
 /**
- * Gives an Idempotency-Key per request (ADR-6), called from the submit handler: the same request
- * sent again after a lost answer reuses its key, so the claim or message is saved once; a changed
- * request gets a new key.
+ * Gives an Idempotency-Key per attempt (ADR-6), called from the submit handler: the same request sent
+ * again after a lost answer or a cut reuses its key, so the claim or message is saved once; a changed
+ * request gets a new key. `forget` is called after a success: the same text sent later is a new request.
  */
-export function useRequestKey(): (fingerprint: string) => string {
-  const keys = useRef(new Map<string, string>());
-  return (fingerprint) => {
-    const known = keys.current.get(fingerprint);
-    if (known) return known;
-    const key = crypto.randomUUID();
-    keys.current.set(fingerprint, key);
-    return key;
-  };
+export function useRequestKey() {
+  const [keys] = useState(() => createRequestKeys());
+  return keys;
 }
 
 /** The text of an attachment problem (`claims.new.errors.attachment*`). */
@@ -158,7 +153,7 @@ export function ClaimRules({ order }: { order: ClaimOrderInfo | null }) {
     <Card className="flex flex-col gap-3">
       <h3 className="text-h5">{t("title")}</h3>
       <p className="text-sm">{t("reportDelay", { hours: CLAIM_REPORT_DELAY_HOURS })}</p>
-      {order ? (
+      {order && !order.declaredValueUnknown ? (
         <KeyValue
           items={[
             declared !== null

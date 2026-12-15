@@ -8,7 +8,7 @@ The images are built from `infra/docker/` (one image for api, ws, worker and mig
 ```
 cd infra/compose
 docker compose --env-file .env.example up -d --build --wait   # db-setup, then migrate, then api, ws, worker, web
-./check.sh                                                    # 73 checks, exit 1 if one fails
+./check.sh                                                    # 76 checks, exit 1 if one fails
 docker compose --env-file .env.example down -v                # stop and erase the data
 ```
 
@@ -59,6 +59,40 @@ docker compose --env-file .env.local start worker   # it closes the row and empt
 
 A code lasts 5 minutes. Sign-in, sign-up and code sending are rate limited per address (`LIMITS` in `apps/api/src/auth/auth.service.ts`).
 
+### Smoke seed and code helper (#183)
+
+For the full-stack smoke job: start the stack **without the worker** (`--scale worker=0`), so the codes wait in the outbox.
+- `smoke/sms-code.sh +216XXXXXXXX [purpose] [env-file]` prints the latest waiting code for that phone (digits only, exit 1 if none). It refuses to run when the env file or the running `api` says `APP_ENV=production`.
+- `node smoke/seed.mjs [api base] [env-file]` creates the one fake account the smoke tests sign in with, through the real API (`+21621000090`, password `smoke-fake-password-1`, both fake and public). Run twice, it changes nothing the second time.
+- The same seed (GH-224) creates two fake staff accounts: `admin.smoke@fastgo.example` and `agent.smoke@fastgo.example`, password `smoke-fake-staff-password-1`, a fixed fake TOTP secret (`SMOKE_STAFF` in `seed.mjs`, encrypted with the public fake `TOTP_KEY` of the env file, which production refuses). The account rows are inserted by the compose database superuser (the login `db-setup` uses; the app and the migrator have no INSERT right on `core.accounts`), the password hash comes from the api's own `Passwords` class, and the second factor is enrolled by the migrator login through `core.staff_totp_enrol`, the definer behind `staff:totp enrol` (the admin first with no `--by`, the agent by the admin). `staff:totp enrol` itself makes a random secret, so the seed calls the definer with the known one. No API route, no change to the sign-in. The seed (customer and staff) refuses unless the env file's `SITE_URL` is a localhost origin and its `COMPOSE_PROFILES` includes `setup` (the staging example has neither), and it refuses `APP_ENV=production` (file or running api) and any api address that is not local. The smoke admin is enrolled with no `--by` (the first-setup exception), which the database refuses once another admin is enrolled: on a database where an admin was enrolled by hand the seed stops with a short error, so the smoke stack stays on its own fresh database (the agent is enrolled `--by` the smoke admin). it needs `pnpm install` (it loads `apps/api/src/auth/password.ts` and `totp.ts`) and prints the staff ids and e-mails, never the secret.
+- `smoke/totp.mjs` is a small RFC 6238 helper: the smoke test computes the code the authenticator app would show for that secret.
+- `smoke/smoke.env` is `.env.example` plus the three values that put the web on the real API behind Caddy (`API_DOMAINS`, `SITE_URL`, `ALLOWED_ORIGINS`, all `https://localhost:18443`). One file, because the seed and the helper take one env file.
+- `smoke/smoke-helpers.test.sh` tests the helper with a stub docker, `seed.mjs` with a stub api and a stub `psql` (`seed.test.mjs`, also `totp.mjs` against the RFC 6238 values and, where `apps/api` loads, against the api's own TOTP code) and that `smoke.env` agrees with `.env.example` (CI runs it).
+
+### Smoke tests (full stack, #183)
+
+About 9 Playwright tests drive the website against the real API through Caddy (`apps/web/e2e-smoke/`, `apps/web/playwright.smoke.config.ts`). CI runs them in the job `e2e-smoke` (not a required check). To run them on your PC you need Docker Desktop, Node 24 and pnpm (`pnpm install`, then once `pnpm --filter @fastgo/web exec playwright install chromium`). On Windows run the commands below in **Git Bash**: the helpers are `.sh` scripts and the tests start them with `bash`.
+
+```
+cd infra/compose
+docker compose --env-file smoke/smoke.env down -v                                    # a clean start (see below)
+docker compose --env-file smoke/smoke.env up -d --build --wait --scale worker=0     # no worker: the codes stay in the outbox
+node smoke/seed.mjs https://localhost:18443 smoke/smoke.env                          # the fake account; run twice, it changes nothing
+cd ../..
+pnpm --filter @fastgo/web test:e2e:smoke                                             # about 3 minutes once the stack is up
+(cd infra/compose && docker compose --env-file smoke/smoke.env down -v)                  # when done
+```
+
+- **Kept database.** SMK-07 puts the seed account's name back, so a second run on a kept stack starts from the same state (only the rate limits below can stop it). The traces under `apps/web/test-results` hold the fake passwords, SMS codes and phones of the run: never point the suite at a real stack.
+- **`down -v` between runs.** The tests make an account, an order and a cancel in the stack's database, and the API limits sign-ups, sign-ins and codes per address and per phone (`LIMITS` in `apps/api/src/auth/auth.service.ts`: 5 sign-ups per hour, 5 sign-ins per phone per 15 minutes, 10 codes per 15 minutes). A run uses 1 sign-up, 1 sign-in on the seed phone and 1 failed sign-in. Several runs within a quarter of an hour on the same stack can hit a limit: erase and start again, or wait.
+- Start the stack **with `--scale worker=0`**. A running worker sends the SMS and empties the code, and the tests and the seed refuse to continue.
+- A first stack start builds the api and web images (a few minutes). The web is built with the API domains: after a change in `apps/web` build again (`--build`).
+- The Chromium of Playwright does not trust Caddy's own certificate; the config ignores it (`ignoreHTTPSErrors`). Another address: `SMOKE_BASE_URL=https://... pnpm --filter @fastgo/web test:e2e:smoke`; another env file: `SMOKE_ENV_FILE`.
+- A failed run leaves `apps/web/playwright-report-smoke` (open it with `pnpm --filter @fastgo/web exec playwright show-report playwright-report-smoke`) and traces in `apps/web/test-results/artifacts-smoke`. Container logs: `docker compose --env-file smoke/smoke.env logs api web caddy`.
+- Order of the tests: a `setup` test (stack up), then SMK-01 to SMK-09 in one file, top to bottom, one worker. SMK-03 to SMK-06 (quote, order, tracking, cancel) and SMK-09 (the seeded agent signs in with a TOTP code through `POST /v1/staff/sessions` and lists that order with `GET /v1/orders`; another customer does not see it, DR03 and T60 on the real stack, API level) are one serial group: a failure skips the rest of it. SMK-09 runs in that group after SMK-06 and before SMK-07 and SMK-08.
+- A staff code is good once: a second run within the same 30 seconds on a kept stack answers a plain 401 (the API gives the same 401 for every staff sign-in refusal; `replay` is only the reason in the audit log). Wait half a minute, or erase the stack. A failed staff sign-in counts toward the per-account limit, and several wrong codes in a row lock the account (the run makes one).
+
+
 ## Caddy (the only public door)
 
 Caddy is the only service with public ports (80 and 443). Every other port is on 127.0.0.1. Routes, in `Caddyfile`:
@@ -77,11 +111,24 @@ Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`
 
 Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal certificate, `curl -k`). Ports are not 80, 443 or 8080 because those are often taken on a laptop; a server sets `CADDY_BIND=0.0.0.0`, `HTTP_PORT=80`, `HTTPS_PORT=443`.
 
+## WAF (Coraza + OWASP CRS in Caddy)
+
+Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: xcaddy, builder and runtime images by digest, module pinned at v2.6.2). The CRS is embedded in the module. The `waf` snippet in `Caddyfile` runs before every route, `basic_auth` included.
+
+- **`WAF_ENGINE`** is `Off`, `DetectionOnly` or `On`, nothing else. compose has no default for it (a missing value stops the stack) and the image entrypoint refuses any other spelling (`on`, empty): a typo never starts a Caddy with the WAF off.
+- Laptop: `.env.example` says `DetectionOnly` (logs, blocks nothing). The smoke job: `smoke/smoke.env` says `On`, so the 9 smoke tests are the false-positive test on real flows. Staging: set it in the server's env file. Start in `DetectionOnly`, read the logs for a clean week, then `On` ([À FIXER] date with Helmi). The proof is `infra/proof/waf/t58.md`.
+- **Body size**: 5.5 MiB in total (the 5 MiB attachment plus multipart overhead). Above it Caddy answers 413. There is no separate limit for JSON and form fields (`SecRequestBodyNoFilesLimit` is not implemented in Coraza): the API enforces its own.
+- **Audit log**: JSON on stdout (`docker compose logs caddy`), only transactions that were blocked (403, 413) or flagged (a rule matched), never an app 404 or 500 (`SecAuditLogRelevantStatus "^(403|413)$"`; the recommended file would log every 4xx/5xx). Parts `A`, `H`, `Z`: no request headers, no bodies, so no token or cookie header, password or phone number from a body is written (#185). Part `A` of a logged transaction holds the URI with its query string, part `H` holds the matched value: keep secrets out of URLs. Response bodies are not inspected (`SecResponseBodyAccess Off`, so streamed HTML is not held).
+- **Exclusions**: none yet. A CRS rule is never switched off without a comment in `Caddyfile` next to the exclusion, naming the request that triggered it.
+- Test: `bash infra/compose/waf.test.sh` builds Caddy with Go (1.26) and xcaddy, or takes `CADDY_BIN=<caddy with coraza>`, and runs it against a stub upstream. No Docker. CI runs it in the shell job.
+- On staging the image is built by CI (`deploy.yml`, `gofast-caddy`, tag = commit SHA) and `deploy.sh` runs it by digest with `--no-build` (`CADDY_IMAGE`). Locally `docker compose build caddy` builds it.
+- Caddy is 2.11 here, not 2.10: every coraza-caddy v2 release requires Caddy 2.11.
+
 ## Staging override
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 52 checks (laptop: 73)
+./check.sh staging                  # 55 checks (laptop: 76)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.
@@ -89,7 +136,7 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 - **Fake data only on staging.** No `db-setup` profile: `COMPOSE_PROFILES` is not set, the roles are created once by hand (`infra/servers/README.md`). `APP_ENV` is not `production`.
 - Locally: `.env.staging.example` (fake domain `staging.gofast.test`, `CADDY_TLS=internal`, fake password `fake-staging-password`). Start `postgres`, run `db-setup` through the base file (`--profile setup run --rm db-setup`), then `up`. `check.sh staging` finds the domain through `curl --resolve`.
 
-- On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api` and `gofast-web` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE` and `WEB_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally both default to `gofast-*:local` (built by `--build`).
+- On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api`, `gofast-web` and `gofast-caddy` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE`, `WEB_IMAGE` and `CADDY_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally all three default to `gofast-*:local` (built by `--build`).
 
 ## Order (same on staging)
 
@@ -101,3 +148,16 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 ## Pinned images
 
 Every image is pinned by tag and digest. Update the digest on purpose, in a PR.
+
+`clamav/clamav` uses the non-`_base` variant on purpose: it carries a signature database from its build day, so clamd starts without a download. When you bump its digest, the database in the image moves too; on staging freshclam keeps the `clamdb` volume current anyway. A digest bump does not refresh an existing `clamdb` volume (Docker only seeds an empty one): on a laptop, where freshclam is off, run `docker volume rm compose_clamdb` after a bump.
+
+## ClamAV (#215)
+
+`clamav` runs clamd on port 3310 inside the compose network (no host port). The worker reads `CLAMAV_HOST` and `CLAMAV_PORT`; the scan job itself comes with #27. Once #27 lands, uploaded files will keep `scanned_at` null (the column does not exist yet) and will not be served until clamd says clean: unscanned files wait.
+
+- Laptop and CI: `CLAMAV_NO_FRESHCLAMD=true` in the env file, so no signature download on every start (the image's own database is enough for fake data).
+- Staging: the variable is unset, so freshclam updates the signatures 12 times a day into the `clamdb` volume.
+- First start takes a minute or two (signatures load into memory); `start_period` covers it.
+- Memory: about 1.2 GiB once loaded and about 2.4 GiB during a signature reload; `mem_limit` is 3 GiB. On the servers ClamAV runs on P only (stopped on S, started by `failover.sh`), with no host port, so clamd traffic never leaves the host. See `infra/servers/README.md`.
+- The worker does not wait for clamav (no `depends_on`): the SMS jobs keep running while clamd is down; the scan job retries.
+- `./check.sh` checks that clamav is healthy and that the worker gets `PONG` from clamd.

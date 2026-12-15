@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Db, Tx } from "../db/index.ts";
+import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { MePort, SavedAddress, SavedRecipient } from "./me.service.ts";
@@ -78,8 +78,8 @@ class NothingToKeep extends Error {}
 export class MeRepo implements MePort {
   constructor(private readonly db: Db) {}
 
-  private run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.withActor(actor, fn);
+  private run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, retry?: DeadlockRetryOp): Promise<T> {
+    return this.db.withActor(actor, fn, retry);
   }
 
   /**
@@ -87,24 +87,55 @@ export class MeRepo implements MePort {
    * that commits first is seen as closed (nothing is written); a close that comes later waits for this transaction (the account row is always
    * locked first, see close_account in 0016). The check of the service before it is only the early answer.
    */
-  private runWrite<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  private runWrite<T>(
+    actor: Actor,
+    fn: (tx: Tx) => Promise<T>,
+    retry?: DeadlockRetryOp,
+  ): Promise<T> {
+    return this.run(
+      actor,
+      async (tx) => {
+        const r = (
+          await tx.execute(
+            sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+          )
+        ).rows[0] as Raw | undefined;
+        if (!r || r.status !== "active") throw new ApiError("ACCESS_DENIED");
+        return fn(tx);
+      },
+      retry,
+    );
+  }
+
+  /** #139: a write of `DEADLOCK_RETRY` (db/retry.ts): a deadlock re-runs the whole transaction once. */
+  private runWriteRetry<T>(
+    op: DeadlockRetryOp,
+    actor: Actor,
+    fn: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    return this.runWrite(actor, fn, op);
+  }
+
+  private runRetry<T>(op: DeadlockRetryOp, actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.run(actor, fn, op);
+  }
+
+  /** R605 (GH-182): the caller's unpaid return fees, through the one reader (its own rows only, RLS). */
+  async returnBalance(actor: Actor): Promise<number> {
     return this.run(actor, async (tx) => {
-      const r = (
-        await tx.execute(
-          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
-        )
-      ).rows[0] as Raw | undefined;
-      if (!r || r.status !== "active") throw new ApiError("ACCESS_DENIED");
-      return fn(tx);
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      return Number((r.rows[0] as Raw).b);
     });
   }
 
   /** R105: closes the caller's account. The definer decides and returns the outcome; only a close leaves an audit event (no name, no phone). */
-  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder"> {
-    return this.run(actor, async (tx) => {
+  closeAccount(
+    actor: Actor,
+  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim"> {
+    return this.runRetry("closeMe", actor, async (tx) => {
       const outcome = (
         (await tx.execute(sql`select core.close_account() as outcome`)).rows[0] as Raw
-      ).outcome as "closed" | "alreadyClosed" | "activeOrder";
+      ).outcome as "closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim";
       if (outcome === "closed") {
         await tx.execute(
           sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
@@ -169,7 +200,7 @@ export class MeRepo implements MePort {
   }
 
   archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean> {
-    return this.runWrite(actor, async (tx) => {
+    return this.runWriteRetry("deleteAddress", actor, async (tx) => {
       const done = await tx.execute(
         sql`update core.addresses a set archived_at = ${at.toISOString()}::timestamptz
             where a.id = ${id}::uuid and a.archived_at is null and ${notARecipientsAddress}
@@ -259,7 +290,7 @@ export class MeRepo implements MePort {
 
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean> {
     const when = sql`${at.toISOString()}::timestamptz`;
-    return this.runWrite(actor, async (tx) => {
+    return this.runWriteRetry("deleteRecipient", actor, async (tx) => {
       const r = (
         await tx.execute(
           sql`update core.recipients r set archived_at = ${when} where r.id = ${id}::uuid and r.archived_at is null returning r.address_id`,

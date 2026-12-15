@@ -1,0 +1,75 @@
+import { useTranslations } from "use-intl";
+import { Alert, Button, Icon } from "@fastgo/ui";
+import { EnableSound } from "@/components/enable-sound";
+import { MissionsList } from "@/components/missions-list";
+import { useMissions } from "@/components/missions-provider";
+import { useSession } from "@/components/require-session";
+
+/**
+ * The Missions tab. Off duty: AL03 (greeting, "hors service", the switch). On duty: AL04 (LIV-04), the missions list under the
+ * "En service" header. The duty state and the missions come from the provider, so the alert (AL05) sees the same state.
+ * No location and no permission prompt before D6.
+ */
+export function HomeScreen() {
+  const t = useTranslations("driverApp");
+  const { firstName } = useSession();
+  const { duty, failed, busy, missions, setOnDuty } = useMissions();
+  const onDuty = duty?.onDuty === true;
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <h1 className="bg-surface px-4 py-4 text-xl font-semibold">
+        {onDuty ? t("missions.header") : t("home.greeting", { name: firstName })}
+      </h1>
+      <section aria-busy={duty === null && !failed} className="flex flex-1 flex-col justify-start">
+        {duty === null ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+            {failed ? (
+              <Alert tone="error" className="w-full text-start">
+                {t("genericError")}
+              </Alert>
+            ) : (
+              <p role="status" className="text-muted">
+                {t("loading")}
+              </p>
+            )}
+          </div>
+        ) : onDuty ? (
+          <>
+            {failed ? (
+              <Alert tone="error" className="mx-4 mt-4 text-start">
+                {t("genericError")}
+              </Alert>
+            ) : null}
+            <MissionsList missions={missions} />
+          </>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+            <span className="flex size-24 items-center justify-center rounded-full bg-fill">
+              <Icon name="bike" size="xl" />
+            </span>
+            <h2 className="font-display text-xl font-semibold">{t("home.offTitle")}</h2>
+            <p className="text-muted">{t("home.offBody")}</p>
+            {failed ? (
+              <Alert tone="error" className="w-full text-start">
+                {t("genericError")}
+              </Alert>
+            ) : null}
+          </div>
+        )}
+      </section>
+      <div className="flex flex-none flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
+        <EnableSound />
+        <Button
+          size="lg"
+          fullWidth
+          variant={onDuty ? "secondary" : "primary"}
+          disabled={duty === null || busy}
+          onClick={() => void setOnDuty(!onDuty)}
+        >
+          {onDuty ? t("home.goOff") : t("home.goOn")}
+        </Button>
+      </div>
+    </div>
+  );
+}

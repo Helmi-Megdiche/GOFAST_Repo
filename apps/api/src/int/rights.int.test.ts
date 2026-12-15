@@ -155,23 +155,22 @@ const EXPECTED: Record<string, Expect> = {
         "weight_declared_g",
       ],
       UPDATE: [
-        "attempts",
         "barcode",
-        "cod_millimes",
         "declared_value_millimes",
         "proof_level",
         "size",
         "weight_declared_g",
         "weight_measured_g",
-      ], // GH-22 RV-01: no `status`, the definers move it
+      ], // GH-22 RV-01: no `status`, the definers move it; GH-187 (0023): no `cod_millimes`, frozen at order time; `proof_level` stays, the CHECK parcels_cod_proof_level keeps COD at the strongest
     },
     ro: "no-hash",
     rls: true,
   },
-  "core.missions": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true }, // GH-22 RV-01: no UPDATE, the definers move a mission
+  "core.missions": { app: ["SELECT"], ro: "no-hash", rls: true }, // GH-22 RV-01: no UPDATE; GH-26 S4: no INSERT either, the definers (assign_mission, unassign_mission) write a mission
   // GH-96: no table-level SELECT, so the driver's position and the actor stay hidden from the app.
+  // GH-26 S4 (0028): no INSERT for the app any more; every event is written by a definer.
   "core.status_events": {
-    app: ["INSERT"],
+    app: [],
     appCols: {
       SELECT: [
         "event_id",
@@ -194,16 +193,46 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_codes": { app: ["INSERT"], ro: "none", rls: true },
   "core.recipient_links": { app: ["INSERT"], ro: "none", rls: true },
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
-  "core.tickets": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
-  "core.ticket_messages": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // GH-24 B1 (RV-21, 0031): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
+  // fastgo_claim_writer.
+  "core.tickets": { app: ["SELECT"], ro: "none", rls: true },
+  "core.ticket_messages": { app: ["SELECT"], ro: "none", rls: true },
+  // GH-27 (RV-21, 0032): the contact form's tables. The app neither writes nor reads them (core.create_contact_request writes them; the
+  // staff list comes with #44, and no file is read before the virus scan, #215). Nothing for the readonly login (names, phones, e-mails).
+  "core.files": { app: [], ro: "none", rls: true },
+  "core.ticket_files": { app: [], ro: "none", rls: true },
+  "core.ticket_contacts": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
     app: ["DELETE", "INSERT", "SELECT", "UPDATE"],
     ro: "none",
     rls: false,
   },
+  // GH-182 RV-21: the app reads its own return fees, never `settled_by`, and writes none (the return flow will, through a definer).
+  "core.return_charges": {
+    app: [],
+    appCols: {
+      SELECT: [
+        "account_id",
+        "amount_millimes",
+        "created_at",
+        "id",
+        "order_id",
+        "parcel_id",
+        "settled_at",
+      ],
+    },
+    ro: "none",
+    rls: true,
+  },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
+  // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
+  "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
+  // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
+  "core.driver_devices": { app: [], ro: "none", rls: true },
+  "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
 };
 
 // What the worker and the public reader (owner of the definer functions) may do. A table that is not
@@ -273,6 +302,10 @@ const ERASER: Record<string, Rights> = {
     c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
   },
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
+  // GH-182: close_account reads the amount due (core.amount_due), its own rows only.
+  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+  // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
+  "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
@@ -321,6 +354,27 @@ const PUBLIC_READER: Record<string, Rights> = {
   },
   "core.companies": { t: ["INSERT"] },
   "core.company_members": { t: ["INSERT", "SELECT"] },
+  // GH-205 (0022): the pre-session reads of the driver sign-in (the hint, the sign-in row, the session's phone check).
+  "core.driver_devices": {
+    c: { SELECT: ["device_hash", "driver_id", "id", "pin_hash", "removed_at"] },
+  },
+  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
+};
+
+// GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
+// back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
+const DRIVER_WRITER: Record<string, Rights> = {
+  "core.accounts": {
+    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+  },
+  "core.driver_devices": {
+    c: {
+      SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
+      INSERT: ["device_hash", "driver_id", "enrolled_at", "label", "pin_hash"],
+      UPDATE: ["last_seen_at", "removed_at"],
+    },
+  },
+  "gestion.audit_events": { t: ["INSERT"] },
 };
 
 // GH-25: the owner of the second-factor definers (staff_totp_*). It reads and writes the secrets table and nothing else, and audits.
@@ -345,25 +399,49 @@ const ORDER_WRITER: Record<string, Rights> = {
         "canceled_at",
         "created_at",
         "created_by",
+        "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
+        "delivery_slot_start",
         "id",
         "lines",
         "owner_account_id",
         "owner_company_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
         "recipient_id",
         "recipient_locale",
+        "service",
         "status",
         "total_millimes",
         "tracking_number",
       ],
-      UPDATE: ["cancel_fee", "cancel_fee_millimes", "canceled_at", "canceled_by", "status"],
+      UPDATE: [
+        "cancel_fee",
+        "cancel_fee_millimes",
+        "canceled_at",
+        "canceled_by",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "status",
+      ],
     },
   },
-  "core.parcels": { c: { SELECT: ["id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 (0028): `attempts` is read by lock_parcel (the API decides on it).
+  "core.parcels": { c: { SELECT: ["attempts", "id", "order_id", "status"], UPDATE: ["status"] } },
+  // GH-26 R1 (0028): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
+  "core.loss_declarations": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["validated_at", "validated_by"] },
+  },
+  // GH-26 (0028): the declaration and the validation of a loss are audited (Q7); nothing else of 26a.
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   "core.missions": {
     c: {
       SELECT: [
         "arrived_at",
         "created_at",
+        "driver_id",
         "end_reason",
         "id",
         "kind",
@@ -371,6 +449,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
+      INSERT: ["driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -385,12 +464,57 @@ const ORDER_WRITER: Record<string, Rights> = {
         "from_status",
         "occurred_at",
         "order_id",
+        "reason_code", // GH-26 R3 (0028)
+        "reason_note",
         "subject_id",
         "subject_type",
         "to_status",
       ],
     },
   },
+};
+
+// GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the
+// trigger only), the category after the creation, or another column of the account than the lock column. `author_kind` is insertable (S2, no
+// default: the definers write 'client' and the insert policy forces it); the app has no INSERT at all.
+// GH-27: also the owner of create_contact_request (0032).
+const CLAIM_WRITER: Record<string, Rights> = {
+  "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
+  "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
+  "core.orders": {
+    c: { SELECT: ["id", "owner_account_id", "owner_company_id", "tracking_number"] },
+  },
+  "core.tickets": {
+    c: {
+      SELECT: [
+        "closed_at",
+        "created_at",
+        "first_closed_at",
+        "id",
+        "opened_by",
+        "order_id",
+        "ref",
+        "status",
+        "updated_at",
+      ],
+      // GH-27: id and ref too, so create_contact_request makes them and never reads a contact ticket back.
+      INSERT: ["category", "created_at", "id", "opened_by", "order_id", "ref", "updated_at"],
+      UPDATE: ["closed_at", "status", "updated_at"],
+    },
+  },
+  "core.ticket_messages": {
+    c: {
+      SELECT: ["author_id", "created_at", "id", "ticket_id"],
+      // GH-27: author_kind, which the policies hold to `client` (the caller's own message) or `contact` (no author), never `staff`.
+      INSERT: ["author_id", "author_kind", "body", "created_at", "ticket_id"],
+    },
+  },
+  // GH-27: insert only, inside create_contact_request; no read, no change.
+  "core.ticket_contacts": { t: ["INSERT"] },
+  "core.files": { t: ["INSERT"] },
+  "core.ticket_files": { t: ["INSERT"] },
+  // GH-27: the anonymous `contact.created` event only (its policy).
+  "gestion.audit_events": { t: ["INSERT"] },
 };
 
 const TABLE_PRIVS = ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"];
@@ -564,6 +688,38 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(ORDER_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-24: fastgo_claim_writer (owner of the claim definers) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_claim_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = CLAIM_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_claim_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(CLAIM_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
+  it("GH-205: fastgo_driver_writer (owner of the driver writes) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_driver_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = DRIVER_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_driver_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(DRIVER_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
+  it("GH-205: the migrator may SET ROLE to the driver writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_driver_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_driver_writer', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
   it("app, worker and readonly belong to no role; no login has a dangerous attribute", async () => {
     const members = await roleList(["fastgo_app", "fastgo_worker", "fastgo_readonly"]);
     expect(members).toEqual([
@@ -587,6 +743,8 @@ describe("grant test: every table, as it is in the database", () => {
     expect(attrs).toEqual([
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
+      { rolname: "fastgo_claim_writer", rolcanlogin: false, ...safe },
+      { rolname: "fastgo_driver_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
       { rolname: "fastgo_order_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_public_reader", rolcanlogin: false, ...safe },
@@ -616,6 +774,14 @@ describe("grant test: every table, as it is in the database", () => {
     const r = await db.superClient.query(
       `select pg_has_role('fastgo_migrator', 'fastgo_staff_auth', 'SET') as can_set,
               pg_has_role('fastgo_migrator', 'fastgo_staff_auth', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
+  it("GH-24: the migrator may SET ROLE to the claim writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_claim_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_claim_writer', 'USAGE') as inherits`,
     );
     expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
   });

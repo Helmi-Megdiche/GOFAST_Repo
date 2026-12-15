@@ -5,7 +5,12 @@ export type Actor = {
   accountId: string;
   userId: string;
   role: Role;
+  /** GH-205: a driver session is bound to the phone that signed in (`driver_devices.id`). Absent for every other session. */
+  deviceId?: string;
 };
+
+/** GH-205: how the request carries its session. `bearer` only on operations that list `driverBearer`. */
+export type Credentials = { cookies: Record<string, string | undefined>; bearer: string | null };
 
 /**
  * Reads the actor of a request. PR 4a (#9) binds the Redis session. It must read the role and the
@@ -13,7 +18,7 @@ export type Actor = {
  * account applies at once). Until then nobody is signed in.
  */
 export abstract class SessionResolver {
-  abstract resolve(cookies: Record<string, string | undefined>): Promise<Actor | null>;
+  abstract resolve(credentials: Credentials): Promise<Actor | null>;
 }
 
 export class NoSessions extends SessionResolver {

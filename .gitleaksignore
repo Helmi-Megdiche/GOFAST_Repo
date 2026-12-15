@@ -7,3 +7,10 @@
 009d1ea1d37d59c441c536c27d064bb6b95302de:infra/compose/.env.staging.example:generic-api-key:15
 159392e7a5ff65b4e7a31e1416dd00e90937eb27:apps/api/.env.example:generic-api-key:19
 713f75570d68c03be5e33b34ee942cbd91a05885:apps/api/src/env-examples.test.ts:generic-api-key:8
+# GH-183: a comment in changes.test.sh ("...built from, infra/compose") read as a generic key; plain words, no secret.
+f3e33bcb842c2e68cb4238d79a500e54fbb894df:.github/scripts/changes.test.sh:generic-api-key:97
+# GH-235: SNAPID in backup.test.sh is a fake restic snapshot id (64 hex) for the fake restic; not a secret.
+4eb552c90b85236e85d39a71dbe9992b87418fbe:infra/proof/test/backup.test.sh:generic-api-key:14
+# GH-235: waf.test.sh sends a WebSocket upgrade to a local stub; the Sec-WebSocket-Key is the RFC 6455 sample nonce and the curl -H line holds no credential. Not secrets.
+81daa2b3290fa1136ce49880390ee50238a0d07b:infra/compose/waf.test.sh:curl-auth-header:123
+81daa2b3290fa1136ce49880390ee50238a0d07b:infra/compose/waf.test.sh:generic-api-key:124
