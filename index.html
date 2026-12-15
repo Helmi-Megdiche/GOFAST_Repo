@@ -185,7 +185,7 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
 <body>
 <main id="app"></main>
 <script type="application/json" id="data">{
-  "readAt": "2026-12-15T13:50:13Z",
+  "readAt": "2026-12-15T23:30:36Z",
   "repo": "https://github.com/Helmi-Megdiche/GOFAST_Repo",
   "planUrl": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
   "delivery": "2027-01-15",
@@ -278,12 +278,6 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
       "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/234"
     },
     {
-      "id": "ruleset",
-      "what": "Apply the main ruleset once #243 merges",
-      "why": "Command is in the plan thread.",
-      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/243"
-    },
-    {
       "id": "notice",
       "what": "Send the notice to GOFAST",
       "why": "Draft ready. Dated, by e-mail and registered post.",
@@ -292,22 +286,6 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
     }
   ],
   "waitsOnAla": [
-    {
-      "what": "Approve #243 CODEOWNERS (unblocks the ruleset)",
-      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/243"
-    },
-    {
-      "what": "Approve #244 process changes, answer #245",
-      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/244"
-    },
-    {
-      "what": "Approve #228 contract for staff orders",
-      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/228"
-    },
-    {
-      "what": "Final on #232 orders list and on the incidents screen",
-      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/232"
-    },
     {
       "what": "Fix conflicts in #238 Google sign-in",
       "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/238"
@@ -456,8 +434,18 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
   "autoEveryMin": 60,
   "prs": [
     {
-      "n": 253,
-      "title": "BO-09 DR09 DR10: incidents, failed pickups (26c-5) (draft)",
+      "n": 288,
+      "title": "BO-01 DR01 DR02: dashboard screen (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "red",
+      "detail": "3 failed, 12 passed",
+      "group": "red",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 280,
+      "title": "BO-04 DR04 R102 GH-221: phone order by staff (P2c) (draft)",
       "author": "Helmi-Megdiche",
       "checks": "running",
       "detail": "0 passed, 1 running",
@@ -466,8 +454,8 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
       "login": "Helmi-Megdiche"
     },
     {
-      "n": 252,
-      "title": "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4) (draft)",
+      "n": 274,
+      "title": "BO-04 DR04 R102 GH-221: phone order fields on createOrder (P2b, merge with P2c) (draft)",
       "author": "Helmi-Megdiche",
       "checks": "running",
       "detail": "0 passed, 1 running",
@@ -476,121 +464,80 @@ ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
       "login": "Helmi-Megdiche"
     },
     {
-      "n": 251,
-      "title": "BO-03 BO-04 DR05 DR06: orders to confirm and confirm or cancel (26c-2) (draft)",
+      "n": 271,
+      "title": "BO-03 BO-04 DR04 DR12 GH-221: staff order reads and customer lookup (P2a) (draft)",
       "author": "Helmi-Megdiche",
-      "checks": "running",
-      "detail": "0 passed, 1 running",
-      "group": "running",
-      "gate": "Review",
-      "login": "Helmi-Megdiche"
-    },
-    {
-      "n": 244,
-      "title": "GH-process: draft PR at first push, fresh reviewers, verdict line, main CI per commit, migration number test",
-      "author": "Helmi (lead)",
       "checks": "green",
-      "detail": "16 of 16 passed",
+      "detail": "14 of 14 passed",
       "group": "approval",
-      "gate": "Ala's approval",
+      "gate": "Review",
       "login": "Helmi-Megdiche"
     },
     {
-      "n": 243,
-      "title": "R3 R6: CODEOWNERS names Helmi and Ala on every path",
-      "author": "Helmi (lead)",
-      "checks": "green",
-      "detail": "16 of 16 passed",
-      "group": "approval",
-      "gate": "Ala's approval, then you apply the ruleset",
+      "n": 256,
+      "title": "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
+      "author": "Helmi-Megdiche",
+      "checks": "red",
+      "detail": "2 failed, 14 passed",
+      "group": "red",
+      "gate": "Review",
       "login": "Helmi-Megdiche"
     },
     {
       "n": 238,
-      "title": "GH-212 R103 T07: Google sign-in on the API (hidden on the web until phase 2)",
+      "title": "GH-212 R103 T07: Google sign-in on the API (ships 15 Jan; web screens in #222)",
       "author": "Ala",
       "checks": "green",
       "detail": "17 of 17 passed",
       "group": "approval",
       "gate": "Ala fixes conflicts, then merge",
       "login": "AlaaSalem12"
+    }
+  ],
+  "mainChecks": {
+    "state": "running",
+    "detail": "4 passed, 9 running on 9e449f7 (Merge pull request #277 from Helmi-Megdiche/api/GH-26-dashbo)"
+  },
+  "merged": [
+    {
+      "n": 277,
+      "title": "BO-01 DR01 DR02: dashboard API (GET /v1/dashboard)",
+      "at": "2026-12-15T23:27:25Z"
     },
     {
-      "n": 232,
-      "title": "BO-03 DR03: back-office orders list and order detail (26c-1)",
-      "author": "Helmi (lead)",
-      "checks": "green",
-      "detail": "17 of 17 passed",
-      "group": "approval",
-      "gate": "Ala's final, then merge",
-      "login": "Helmi-Megdiche"
+      "n": 260,
+      "title": "BO-11 DR19 DR20 R302: drivers list and profile (26c-6)",
+      "at": "2026-12-15T23:06:00Z"
     },
     {
-      "n": 228,
-      "title": "BO-03 DR04 GH-221: contract for staff orders (list filters, staff block, event actor, customer lookup)",
-      "author": "Helmi (lead)",
-      "checks": "green",
-      "detail": "16 of 16 passed",
-      "group": "approval",
-      "gate": "Ala's approval",
-      "login": "Helmi-Megdiche"
+      "n": 252,
+      "title": "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4)",
+      "at": "2026-12-15T23:05:08Z"
     },
     {
       "n": 217,
       "title": "GH-183: api-mode fakes checked against the contract (A1 change 2)",
-      "author": "Helmi (lead)",
-      "checks": "green",
-      "detail": "16 of 16 passed",
-      "group": "approval",
-      "gate": "Final, then merge",
-      "login": "Helmi-Megdiche",
-      "inferred": true
-    }
-  ],
-  "mainChecks": {
-    "state": "green",
-    "detail": "18 passed, 0 running on 4fca1a2 (Merge pull request #250 from Helmi-Megdiche/claude/project-t)"
-  },
-  "merged": [
-    {
-      "n": 250,
-      "title": "H1 GH-235: deploy ships the WAF Caddy image by digest (three-image deploy)",
-      "at": "2026-12-15T13:26:23Z"
+      "at": "2026-12-15T23:04:45Z"
     },
     {
-      "n": 246,
-      "title": "H1 T58 GH-235: Coraza WAF with OWASP CRS in Caddy, smoke in blocking mode, t58.sh",
-      "at": "2026-12-15T10:47:25Z"
+      "n": 285,
+      "title": "LIV-04 R502 GH-230: pickedUp and pickupFailed events (P1c slice 2)",
+      "at": "2026-12-15T22:28:48Z"
     },
     {
-      "n": 249,
-      "title": "LIV-01 GH-49: driver app sign-in on the real API (A1, cookie transport)",
-      "at": "2026-12-15T10:37:55Z"
+      "n": 282,
+      "title": "LIV-10 R502 GH-230: mission photos API with ClamAV scan (P1c slice 1)",
+      "at": "2026-12-15T21:59:49Z"
     },
     {
-      "n": 248,
-      "title": "FE-06 GH-33: contact form on the real API (ticket, self-hosted captcha, 5 MB file)",
-      "at": "2026-12-15T10:37:51Z"
+      "n": 289,
+      "title": "GH-161 S7: request-log test no longer fails on a random 216 (main red)",
+      "at": "2026-12-15T21:44:35Z"
     },
     {
-      "n": 247,
-      "title": "ESP-06 GH-33: client claims C06 C07 on the real API",
-      "at": "2026-12-15T09:52:09Z"
-    },
-    {
-      "n": 242,
-      "title": "GH-27 FE-06: the contact form opens a ticket (self-hosted captcha, multipart upload limited before reading, S3 store)",
-      "at": "2026-12-15T01:48:29Z"
-    },
-    {
-      "n": 240,
-      "title": "GH-24 ESP-06 R801-R804: client claims (create, list, read, reply, reopen within 30 days of the first close)",
-      "at": "2026-12-15T01:27:38Z"
-    },
-    {
-      "n": 237,
-      "title": "GH-182 R605: return balance blocks a cash order; account close refuses an open balance",
-      "at": "2026-12-15T01:06:28Z"
+      "n": 281,
+      "title": "FIN-06 R304 R701-R705 GH-234: cash sessions API, migration 0034 and reconciliation worker (C3)",
+      "at": "2026-12-15T21:29:43Z"
     }
   ]
 }</script>
@@ -843,7 +790,7 @@ const curGate = {};
 arr0('prs').forEach(x => { if (x && x.gate && x.gate !== 'Review') curGate[x.n] = x.gate; });
 Object.entries(D0.prGates || {}).forEach(([k, g]) => { curGate[k] = g; });
 function arr0(k) { return Array.isArray(D0[k]) ? D0[k] : []; }
-let remaining = null, resetAt = null, calls = 0, mode = 'snapshot', failReason = '', busy = false, cool = 0, timer = null;
+let remaining = null, resetAt = null, calls = 0, mode = 'snapshot', failReason = '', fallbackAt = '', busy = false, cool = 0, timer = null;
 async function gh(path) {
   calls++;
   const r = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json' } });
@@ -935,15 +882,24 @@ const rbar = $('div', 'rbar');
 const btn = $('button', 'rbtn', 'Refresh'); btn.type = 'button';
 add(rbar, read, btn);
 const hhmm = d => fmt({ hour: '2-digit', minute: '2-digit', hour12: false }, d);
+const web = /^https?:$/.test(location.protocol);
+function ageText(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4));
+  return ' Data age: ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min') + '.';
+}
 function setStatus() {
   const left = remaining != null ? ' ' + remaining + ' GitHub API calls left this hour' + (remaining < 15 && resetAt ? ' (resets ' + hhmm(resetAt) + ')' : '') + '.' : '';
   read.classList.remove('old');
-  if (mode === 'live') { read.textContent = 'Live from GitHub, ' + hhmm(new Date(D.readAt)) + '.' + left; note.textContent = 'Refresh reads GitHub now.'; }
+  if (mode === 'live') { read.textContent = 'Live from GitHub, ' + hhmm(new Date(D.readAt)) + '.' + left + ageText(D.readAt); note.textContent = 'Refresh reads GitHub now.'; }
+  else if (mode === 'hourly') {
+    read.textContent = (fallbackAt ? 'GitHub limit reached on this network. Showing the hourly update from ' + hhmm(new Date(fallbackAt)) + '.' : 'Updated from GitHub at ' + hhmm(new Date(D.readAt)) + ' (hourly).') + left + ageText(D.readAt);
+    note.textContent = 'Refresh reads GitHub live; if the limit is reached it shows the hourly update.';
+  }
   else {
-    read.textContent = (mode === 'cache' ? 'Cached live data from ' : 'Snapshot from ') + stamp(D.readAt) + ' Tunis.' + (failReason ? ' Live data unavailable here (' + failReason + ').' : ' Loading live data...') + left;
-    if (failReason && (Date.now() - new Date(D.readAt)) > 6 * 36e5) read.classList.add('old');
+    read.textContent = (mode === 'cache' ? 'Cached live data from ' : 'Snapshot from ') + stamp(D.readAt) + ' Tunis.' + (failReason ? ' Live data unavailable here (' + failReason + ').' : web ? '' : ' Loading live data...') + left + ageText(D.readAt);
     note.textContent = '';
   }
+  if ((Date.now() - new Date(D.readAt)) > 2 * 36e5) read.classList.add('old');
   if (!rbar.parentNode || !note.parentNode) { /* header rebuilt by render() */ }
 }
 function setBtn() {
@@ -956,15 +912,28 @@ const reason = e => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
   return 'network blocked or offline';
 };
+async function loadHourly() {
+  if (!web) return null;
+  try {
+    const r = await fetch('data.json', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && Array.isArray(j.prs) && j.readAt ? j : null;
+  } catch (e) { return null; }
+}
 async function refresh() {
   if (busy || cool > 0) return;
   busy = true; setBtn();
   try {
     const d = await fetchLive();
-    D = d; mode = 'live'; failReason = '';
+    D = d; mode = 'live'; failReason = ''; fallbackAt = '';
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { }
     render();
-  } catch (e) { failReason = reason(e); }
+  } catch (e) {
+    failReason = reason(e);
+    const j = await loadHourly();
+    if (j) { if (new Date(j.readAt) > new Date(D.readAt)) { D = j; } fallbackAt = j.readAt; mode = 'hourly'; render(); }
+  }
   busy = false; cool = COOL; setStatus(); setBtn();
   clearInterval(timer);
   timer = setInterval(() => { cool--; if (cool <= 0) { cool = 0; clearInterval(timer); } setBtn(); }, 1000);
@@ -978,7 +947,11 @@ try {
   if (c && Array.isArray(c.prs) && new Date(c.readAt) > new Date(D0.readAt)) { D = c; mode = 'cache'; }
 } catch (e) { }
 render();
-refresh();
+if (web) {
+  loadHourly().then(j => {
+    if (j && new Date(j.readAt) > new Date(D.readAt)) { D = j; mode = 'hourly'; fallbackAt = ''; render(); } else setStatus();
+  });
+} else refresh();
 
 }
 </script>

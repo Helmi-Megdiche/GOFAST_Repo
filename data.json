@@ -1,0 +1,357 @@
+{
+  "readAt": "2026-12-15T23:30:36Z",
+  "repo": "https://github.com/Helmi-Megdiche/GOFAST_Repo",
+  "planUrl": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
+  "delivery": "2027-01-15",
+  "freeze": "2027-01-08",
+  "verdict": {
+    "state": "on-track",
+    "inferred": true,
+    "text": "On track. 9 PRs merged since last night (client space, contact form, driver sign-in, WAF, backups). The queue is now Ala's approvals: 5 of 6 open PRs wait on him.",
+    "at": "2026-12-15T13:45:00Z"
+  },
+  "away": {
+    "AlaaSalem12": {
+      "name": "Ala",
+      "until": "2026-12-22",
+      "note": "Helmi covers his work meanwhile."
+    }
+  },
+  "reviewCover": null,
+  "milestones": [
+    {
+      "date": "2026-12-18",
+      "label": "Driver sign-in and COD on main",
+      "state": "done"
+    },
+    {
+      "date": "2026-12-21",
+      "label": "Dispatch contract approved (P1a, P1b)",
+      "state": "active"
+    },
+    {
+      "date": "2026-12-23",
+      "label": "Orders list live in the back office",
+      "state": "active"
+    },
+    {
+      "date": "2026-12-31",
+      "label": "Client space fully on the API",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-04",
+      "label": "Driver app gate",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-05",
+      "label": "Dispatch API merged",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-08",
+      "label": "Freeze",
+      "state": "todo"
+    },
+    {
+      "date": "2027-01-15",
+      "label": "Delivery to GOFAST",
+      "state": "todo"
+    }
+  ],
+  "needsYou": [
+    {
+      "id": "cover",
+      "what": "Decide who reviews in Ala's place",
+      "why": "PRs that needed Ala's approval are on hold until you pick review cover.",
+      "urgent": true
+    },
+    {
+      "id": "staging",
+      "what": "Order the staging server",
+      "why": "Contabo 6 vCPU / 12 GB EU + Hetzner BX11. Backups and WAF are merged and wait for a real server.",
+      "link": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
+      "urgent": true
+    },
+    {
+      "id": "k6",
+      "what": "Give the k6 load figures",
+      "why": "Peak orders per day, peak factor and p95 target. Asked in the proof thread.",
+      "urgent": true
+    },
+    {
+      "id": "a1b",
+      "what": "Pick the Android token storage plugin (driver app A1b)",
+      "why": "Asked in the driver thread."
+    },
+    {
+      "id": "cash3",
+      "what": "Confirm 3 cash values (or keep the defaults)",
+      "why": "Defaults in use: warning at 80 %, late handover 18:00 next day, Logistique allows going over.",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/234"
+    },
+    {
+      "id": "notice",
+      "what": "Send the notice to GOFAST",
+      "why": "Draft ready. Dated, by e-mail and registered post.",
+      "link": "https://claude.ai/artifact/PNDMzXF1BudeWQcHNFookM",
+      "inferred": true
+    }
+  ],
+  "waitsOnAla": [
+    {
+      "what": "Fix conflicts in #238 Google sign-in",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/238"
+    },
+    {
+      "what": "Open the DA2 and DA3 PRs, and the driver:offer plan",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/205"
+    },
+    {
+      "what": "OK on #234 cash plan and #223 dispatch contract",
+      "link": "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/234"
+    }
+  ],
+  "areas": [
+    {
+      "name": "Public site",
+      "state": "almost",
+      "pct": 98,
+      "now": "Contact form on the real API (#248 merged).",
+      "due": "2026-12-31",
+      "links": [
+        248
+      ]
+    },
+    {
+      "name": "Client space",
+      "state": "almost",
+      "pct": 92,
+      "now": "Claims on the real API (#247 merged). Google sign-in #238 waits on conflict fix.",
+      "due": "2026-12-31",
+      "links": [
+        238
+      ]
+    },
+    {
+      "name": "Back office orders",
+      "state": "review",
+      "pct": 55,
+      "now": "#232 green, waits on Ala's final.",
+      "due": "2026-12-30",
+      "links": [
+        232
+      ]
+    },
+    {
+      "name": "Dispatch",
+      "state": "active",
+      "pct": 30,
+      "now": "Contract P1b (#223) waits on Ala. Screen after the API.",
+      "due": "2027-01-07",
+      "links": [
+        228
+      ]
+    },
+    {
+      "name": "Incidents",
+      "state": "review",
+      "pct": 40,
+      "now": "Short version built. Waits on Ala's final.",
+      "due": "2027-01-08",
+      "links": []
+    },
+    {
+      "name": "Dispatch and missions API",
+      "state": "active",
+      "pct": 45,
+      "now": "DA2 and DA3 reviewed, PRs not opened yet. #228 waits on Ala.",
+      "due": "2027-01-08",
+      "links": [
+        228
+      ]
+    },
+    {
+      "name": "Driver side",
+      "state": "active",
+      "pct": 35,
+      "now": "Driver app signs in on the real API (#249 merged). Token storage choice open.",
+      "due": "2027-01-08",
+      "inferred": true,
+      "links": [
+        249
+      ]
+    },
+    {
+      "name": "Cash and COD",
+      "state": "active",
+      "pct": 20,
+      "now": "Plan #234 waits on Ala's OK. 3 values on defaults.",
+      "due": "2027-01-08",
+      "links": []
+    },
+    {
+      "name": "Staging and hardening",
+      "state": "active",
+      "pct": 35,
+      "now": "Guard, backups and WAF merged (#236, #246, #250). Needs the server.",
+      "due": "2027-01-08",
+      "links": [
+        236,
+        246,
+        250
+      ]
+    },
+    {
+      "name": "Delivery report",
+      "state": "active",
+      "pct": 20,
+      "now": "Skeleton with evidence map. Needs k6 figures.",
+      "due": "2027-01-15",
+      "links": []
+    }
+  ],
+  "threads": [
+    {
+      "title": "Prepare proof for 15 Jan delivery",
+      "state": "needs you",
+      "note": "k6 figures"
+    },
+    {
+      "title": "Put a driver on the real API",
+      "state": "needs you",
+      "note": "token storage plugin"
+    },
+    {
+      "title": "Build cash sessions and COD tracking",
+      "state": "needs you",
+      "note": "3 cash values"
+    },
+    {
+      "title": "Build back-office orders and dispatch screens",
+      "state": "working",
+      "note": "waits on Ala"
+    }
+  ],
+  "holidays": [
+    "2026-12-17",
+    "2027-01-01"
+  ],
+  "changes": [
+    "Merged: #237, #240, #242 (client space API), #247, #248 (claims and contact form on the web), #249 (driver app sign-in on the real API).",
+    "Merged: #236 (staging guard and backups), #246 and #250 (WAF in Caddy).",
+    "Still no ruleset on main: #243 (CODEOWNERS) waits on Ala.",
+    "#238 Google sign-in needs its conflicts fixed by Ala."
+  ],
+  "waitsOnLead": [],
+  "autoEveryMin": 60,
+  "prs": [
+    {
+      "n": 288,
+      "title": "BO-01 DR01 DR02: dashboard screen (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "red",
+      "detail": "3 failed, 12 passed",
+      "group": "red",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 280,
+      "title": "BO-04 DR04 R102 GH-221: phone order by staff (P2c) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "running",
+      "detail": "0 passed, 1 running",
+      "group": "running",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 274,
+      "title": "BO-04 DR04 R102 GH-221: phone order fields on createOrder (P2b, merge with P2c) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "running",
+      "detail": "0 passed, 1 running",
+      "group": "running",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 271,
+      "title": "BO-03 BO-04 DR04 DR12 GH-221: staff order reads and customer lookup (P2a) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "green",
+      "detail": "14 of 14 passed",
+      "group": "approval",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 256,
+      "title": "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
+      "author": "Helmi-Megdiche",
+      "checks": "red",
+      "detail": "2 failed, 14 passed",
+      "group": "red",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 238,
+      "title": "GH-212 R103 T07: Google sign-in on the API (ships 15 Jan; web screens in #222)",
+      "author": "Ala",
+      "checks": "green",
+      "detail": "17 of 17 passed",
+      "group": "approval",
+      "gate": "Ala fixes conflicts, then merge",
+      "login": "AlaaSalem12"
+    }
+  ],
+  "mainChecks": {
+    "state": "running",
+    "detail": "4 passed, 9 running on 9e449f7 (Merge pull request #277 from Helmi-Megdiche/api/GH-26-dashbo)"
+  },
+  "merged": [
+    {
+      "n": 277,
+      "title": "BO-01 DR01 DR02: dashboard API (GET /v1/dashboard)",
+      "at": "2026-12-15T23:27:25Z"
+    },
+    {
+      "n": 260,
+      "title": "BO-11 DR19 DR20 R302: drivers list and profile (26c-6)",
+      "at": "2026-12-15T23:06:00Z"
+    },
+    {
+      "n": 252,
+      "title": "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4)",
+      "at": "2026-12-15T23:05:08Z"
+    },
+    {
+      "n": 217,
+      "title": "GH-183: api-mode fakes checked against the contract (A1 change 2)",
+      "at": "2026-12-15T23:04:45Z"
+    },
+    {
+      "n": 285,
+      "title": "LIV-04 R502 GH-230: pickedUp and pickupFailed events (P1c slice 2)",
+      "at": "2026-12-15T22:28:48Z"
+    },
+    {
+      "n": 282,
+      "title": "LIV-10 R502 GH-230: mission photos API with ClamAV scan (P1c slice 1)",
+      "at": "2026-12-15T21:59:49Z"
+    },
+    {
+      "n": 289,
+      "title": "GH-161 S7: request-log test no longer fails on a random 216 (main red)",
+      "at": "2026-12-15T21:44:35Z"
+    },
+    {
+      "n": 281,
+      "title": "FIN-06 R304 R701-R705 GH-234: cash sessions API, migration 0034 and reconciliation worker (C3)",
+      "at": "2026-12-15T21:29:43Z"
+    }
+  ]
+}
