@@ -1,6 +1,7 @@
 // The business rules of GOFAST: pure functions and types, no UI, no storage, no framework.
 // Used by apps/web today and by apps/api. See packages/config/eslint/domain.mjs for what is banned.
 export * from "./attachments";
+export * from "./cash/cash";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./claims/state";

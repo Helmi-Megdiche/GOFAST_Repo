@@ -19,6 +19,8 @@
 \set ON_ERROR_STOP on
 
 select :{?pw_migrator} and :{?pw_app} and :{?pw_readonly} and :{?pw_worker} and :{?pw_pgbouncer} as from_vars \gset
+select 'create role fastgo_account_writer nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_account_writer') \gexec
 
 \if :from_vars
   -- Variable mode: no terminal needed.
@@ -87,9 +89,12 @@ grant fastgo_claim_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0022 (GH-205 DA1) hands the driver definers (remove a phone, last seen, staging enrol) to fastgo_driver_writer, with the same
 -- SET-only grant. 0022 stops if this line is missing.
 grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;
+-- Migration 0034 (GH-181, CMD-03) hands the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
+-- guest_order_owner) to fastgo_account_writer, with the same SET-only grant. 0034 stops if this line is missing.
+grant fastgo_account_writer to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;
--- Migration 0034 (GH-221) builds trigram indexes for the staff search by name; the migrator cannot create the extension, so it is made here.
+-- Migration 0036 (GH-221) builds trigram indexes for the staff search by name; the migrator cannot create the extension, so it is made here.
 create extension if not exists pg_trgm;
 grant create on database fastgo to fastgo_migrator;
 grant create on schema public to fastgo_migrator;

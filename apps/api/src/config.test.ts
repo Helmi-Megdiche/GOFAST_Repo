@@ -72,6 +72,7 @@ describe("loadConfig", () => {
     expect(() =>
       loadConfig({
         NODE_ENV: "production",
+        ALLOWED_ORIGINS: "https://gofast.example",
         SMS_PROVIDER: "fake",
         TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
       }),
@@ -101,6 +102,7 @@ describe("loadConfig", () => {
     const example = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString("base64");
     const prod = {
       NODE_ENV: "production",
+      ALLOWED_ORIGINS: "https://gofast.example",
       SMS_PROVIDER: "fake",
       PUBLIC_WEB_URL: "https://gofast.example",
     } as const;
@@ -126,14 +128,37 @@ describe("loadConfig", () => {
   });
   it("refuses the fake SMS sender in production", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", TOTP_KEY: Buffer.alloc(32, 5).toString("base64") }),
+      loadConfig({
+        NODE_ENV: "production",
+        ALLOWED_ORIGINS: "https://gofast.example",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      }),
     ).toThrow(/SMS_PROVIDER/);
+  });
+  it("GH-192 S3: production refuses an empty or http:// ALLOWED_ORIGINS; development accepts both", () => {
+    const prod = { NODE_ENV: "production", TOTP_KEY: Buffer.alloc(32, 5).toString("base64") };
+    expect(() => loadConfig(prod)).toThrow(/ALLOWED_ORIGINS is required in production/);
+    expect(() => loadConfig({ ...prod, ALLOWED_ORIGINS: " , " })).toThrow(
+      /ALLOWED_ORIGINS is required/,
+    );
+    expect(() =>
+      loadConfig({ ...prod, ALLOWED_ORIGINS: "https://gofast.example,http://gofast.example" }),
+    ).toThrow(/ALLOWED_ORIGINS: http:\/\/gofast.example is not https/);
+    // CONTROL: https origins pass this check (the next refusal is the fake SMS sender)
+    expect(() =>
+      loadConfig({ ...prod, ALLOWED_ORIGINS: "https://gofast.example,https://bo.gofast.example" }),
+    ).toThrow(/SMS_PROVIDER/);
+    expect(loadConfig({}).allowedOrigins).toEqual([]);
+    expect(loadConfig({ ALLOWED_ORIGINS: "http://localhost:3000" }).allowedOrigins).toEqual([
+      "http://localhost:3000",
+    ]);
   });
 });
 
 describe("GH-27: the contact form's settings", () => {
   const prod = {
     NODE_ENV: "production",
+    ALLOWED_ORIGINS: "https://gofast.example",
     TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
   } as const;
   const contact = {

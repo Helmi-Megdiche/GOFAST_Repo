@@ -297,6 +297,7 @@ describe("definer functions", () => {
       "cancel_order",
       "claim_actor",
       "claim_for_update",
+      "claim_light_account",
       "close_account",
       "confirm_order",
       "contact_order_id",
@@ -313,6 +314,8 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_sign_in_row",
       "find_customer",
+      "guest_order_owner",
+      "light_account_for_order",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -325,6 +328,7 @@ describe("definer functions", () => {
       "mission_arrived",
       "move_parcel",
       "order_event_actors",
+      "order_phone_account",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
@@ -407,6 +411,24 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GH-181 (review S2): the light-account definers belong to fastgo_account_writer, not to the public reader; the app calls all four.
+      if (
+        [
+          "claim_light_account",
+          "guest_order_owner",
+          "light_account_for_order",
+          "order_phone_account",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // GH-205: the driver writes belong to fastgo_driver_writer (the app calls remove and touch; the staging command, as the migrator,
       // creates and enrols; the trigger function is called by nobody); the pre-session reads to fastgo_public_reader. Checked in full
       // in driver-db.int.test.ts.
@@ -459,7 +481,7 @@ describe("definer functions", () => {
         "lock_reschedule",
         "loss_json",
         "move_parcel",
-        "find_customer", // GH-221 (0034): staff reads, owned by fastgo_order_writer, called by the app
+        "find_customer", // GH-221 (0036): staff reads, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "reschedule_order",
         "unassign_mission",
@@ -892,12 +914,17 @@ describe("RV-21: protected columns", () => {
       const { order } = await fresh("confirmed");
       const before = await orderRow(order);
       expect(before.ended_at).toBeNull();
+      // JS dates keep milliseconds only, Postgres keeps microseconds: two updates in the same millisecond would read
+      // as equal here. Wait a few ms so that "moves" is measurable (flaky on CI otherwise, #269).
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+      await tick();
       // The status is moved by the owner of the tables here (the app login cannot, GH-22 RV-21): the trigger is the same.
       await q("update core.orders set status = 'delivered' where id = $1", [order]);
       const after = await orderRow(order);
       expect(after.ended_at).not.toBeNull();
       expect(after.updated_at.getTime()).toBeGreaterThan(before.updated_at.getTime());
       // A later edit moves updated_at, never ended_at.
+      await tick();
       await app().withActor(staff("agent"), (tx) =>
         tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
       );

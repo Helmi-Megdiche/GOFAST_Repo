@@ -1,5 +1,5 @@
 import type { Mission, MissionStop } from "../ports";
-import { AMINE, SAMI } from "./drivers";
+import { AMINE_ID, SAMI_ID } from "./driver-ids";
 
 /**
  * Fake missions of the mock "server" (CLAUDE.md: fake names only, fake coordinates in the Tunis area, no real person or place of a
@@ -41,7 +41,7 @@ const DEPOT_FAKE = stop("Dépôt fictif", "Rue du Test", "Tunis Ville", 36.8, 10
 export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
   {
     id: "mis-1",
-    driverId: SAMI.id,
+    driverId: SAMI_ID,
     kind: "pickup",
     status: "accepted",
     trackingCode: "FG-7K4M-2QXP",
@@ -56,7 +56,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
   },
   {
     id: "mis-2",
-    driverId: SAMI.id,
+    driverId: SAMI_ID,
     kind: "delivery",
     status: "accepted",
     trackingCode: "FG-3H9D-8WLN",
@@ -71,7 +71,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
   },
   {
     id: "mis-3",
-    driverId: SAMI.id,
+    driverId: SAMI_ID,
     kind: "pickup",
     status: "accepted",
     trackingCode: "FG-5R2T-6BVC",
@@ -87,7 +87,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
   {
     // A mission of another driver: tests that nobody sees or changes it.
     id: "mis-amine",
-    driverId: AMINE.id,
+    driverId: AMINE_ID,
     kind: "pickup",
     status: "accepted",
     trackingCode: "FG-9Z1X-4MKP",

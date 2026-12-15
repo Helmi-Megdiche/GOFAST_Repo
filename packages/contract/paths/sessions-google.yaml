@@ -13,6 +13,7 @@ post:
     when no attempt is left, 429 TOO_MANY_ATTEMPTS.
   tags: [auth]
   x-roles: [public]
+  x-opens-session: true
   x-replay: none
   x-cahier: cahier
   security: []

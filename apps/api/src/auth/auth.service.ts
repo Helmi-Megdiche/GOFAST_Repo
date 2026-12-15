@@ -170,6 +170,29 @@ export class AuthService {
     }
     const hash = await this.d.passwords.hash(body.password);
     const role = body.kind === "merchant" ? "merchant" : "individual";
+    // #181: the phone of a light account (made by a guest order) becomes this account, with its orders: the person has just
+    // proved the phone again. Its old sessions end. A merchant sign-up never takes it (it would need a company): phoneTaken.
+    if (role === "individual") {
+      let claimed: string | null;
+      try {
+        claimed = (
+          (
+            await this.d.db.withNoActor((tx) =>
+              tx.execute(
+                sql`select core.claim_light_account(${phone}, ${body.name}, ${body.email ?? null}, ${hash}, ${body.locale}, ${this.now()}) as id`,
+              ),
+            )
+          ).rows[0] as { id: string | null }
+        ).id;
+      } catch (error) {
+        throw this.duplicate(error);
+      }
+      if (claimed) {
+        await this.d.sessions.destroyAll(claimed);
+        await this.audit(ctx, "account.claimLight", claimed, {});
+        return this.open(claimed, role);
+      }
+    }
     let accountId: string;
     try {
       const rows = (

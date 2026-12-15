@@ -11,7 +11,7 @@ import type { ListQuery } from "../orders/orders.service.ts";
 import { parseSearch } from "../orders/staff-search.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-221 (P2a): migration 0034 and the staff reads at the database level: BO-03 (the list filters, the staff block, the actor of an event),
+// GH-221 (P2a): migration 0036 and the staff reads at the database level: BO-03 (the list filters, the staff block, the actor of an event),
 // DR04 and DR12 (who may look a customer up), BO-04 (the lookup and its audit), R105 (a closed account). Real Postgres, real RLS, the
 // logins of the app. The HTTP behaviour is in staff-orders.int.test.ts. All names and phones are fake.
 
@@ -221,7 +221,7 @@ describe("BO-03 GH-221: the staff filters of the list, against the real database
     expect(await list(as("agent"), { search: parseSearch("K_rim") })).toEqual([]);
   });
 
-  it("BO-03: the trigram indexes of 0034 exist and the planner uses them for the name search", async () => {
+  it("BO-03: the trigram indexes of 0036 exist and the planner uses them for the name search", async () => {
     await q("set enable_seqscan = off");
     try {
       for (const [table, column, index] of [

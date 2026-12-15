@@ -35,7 +35,7 @@ SITE_URL=https://localhost:18443
 ALLOWED_ORIGINS=https://localhost:18443
 ```
 
-`ALLOWED_ORIGINS` must be the address you open: without it the API refuses every write that carries the session cookie.
+`ALLOWED_ORIGINS` must be the address you open: without it the API refuses every write that carries the session cookie. The back-office is another origin: on staging set `BACKOFFICE_DOMAIN` (a host, no scheme) in the env file and `compose.staging.yaml` adds `https://${BACKOFFICE_DOMAIN}` to `ALLOWED_ORIGINS`; unset, only the site is allowed. The smoke stack does not run the back-office (its e2e fakes `/v1`, no Origin check), so `smoke.env` keeps one origin.
 
 ```
 docker compose --env-file .env.local up -d --build --wait
