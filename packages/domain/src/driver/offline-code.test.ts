@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_ITERATIONS } from "./constants";
 import { checkOfflineCode, offlineFingerprint } from "./offline-code";
 
 const SALT = Uint8Array.from({ length: 16 }, (_, i) => i);
@@ -41,6 +42,10 @@ describe("R402 offline fingerprint", () => {
     );
   });
 
+  it("R402 gives the fixed vector 46 for the other parcel", async () => {
+    expect(await offlineFingerprint("4821", SALT, OTHER, ITER, 8)).toBe("46");
+  });
+
   it("R402 accepts upper-case parcel ids the same way", async () => {
     expect(await offlineFingerprint("4821", SALT, PARCEL.toUpperCase(), ITER, 8)).toBe("b6");
   });
@@ -58,6 +63,9 @@ describe("R402 offline fingerprint", () => {
     );
     await expect(offlineFingerprint("4821", SALT, PARCEL, 0, 8)).rejects.toThrow(RangeError);
     await expect(offlineFingerprint("4821", SALT, PARCEL, 1.5, 8)).rejects.toThrow(RangeError);
+    await expect(offlineFingerprint("4821", SALT, PARCEL, MAX_ITERATIONS + 1, 8)).rejects.toThrow(
+      RangeError,
+    );
   });
 
   it("R402 checkOfflineCode is true for the right code and false otherwise", async () => {

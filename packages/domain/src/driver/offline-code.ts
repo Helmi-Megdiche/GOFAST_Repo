@@ -1,3 +1,5 @@
+import { MAX_ITERATIONS, OFFLINE_FINGERPRINT_BITS } from "./constants";
+
 /**
  * R402, offline check of the recipient's delivery code (design of 15 Dec, `OfflineCheck` in packages/contract). The phone
  * derives a truncated fingerprint of the typed code and compares it with the one the server sent. Only 8 bits are kept on
@@ -5,13 +7,9 @@
  * reconnect is what catches a forger. Pure: the salt, parcel, iterations and bits are arguments, WebCrypto does the work.
  */
 
-/** The only fingerprint width the design allows (alg `pbkdf2-sha256-t8`). */
-export const OFFLINE_FINGERPRINT_BITS = 8;
-
 const SALT_BYTES = 16;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^[0-9]{4}$/;
-const MAX_ITERATIONS = 10_000_000;
 
 function parcelUuidBytes(parcelId: string): Uint8Array {
   if (!UUID_PATTERN.test(parcelId)) throw new RangeError("parcelId must be a UUID");
@@ -44,8 +42,14 @@ export async function offlineFingerprint(
   salt.set(parcelUuidBytes(parcelId), SALT_BYTES);
   const password = new Uint8Array(code.length);
   for (let i = 0; i < code.length; i++) password[i] = code.charCodeAt(i);
-  const key = await crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]);
-  const derived = await crypto.subtle.deriveBits(
+  const subtle = crypto?.subtle;
+  if (!subtle) {
+    throw new Error(
+      "WebCrypto (crypto.subtle) is unavailable: it needs a secure context (HTTPS or localhost)",
+    );
+  }
+  const key = await subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]);
+  const derived = await subtle.deriveBits(
     { name: "PBKDF2", hash: "SHA-256", salt, iterations },
     key,
     256,
