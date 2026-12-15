@@ -120,12 +120,22 @@ export class MeRepo implements MePort {
     return this.run(actor, fn, op);
   }
 
+  /** R605 (GH-182): the caller's unpaid return fees, through the one reader (its own rows only, RLS). */
+  async returnBalance(actor: Actor): Promise<number> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      return Number((r.rows[0] as Raw).b);
+    });
+  }
+
   /** R105: closes the caller's account. The definer decides and returns the outcome; only a close leaves an audit event (no name, no phone). */
-  closeAccount(actor: Actor): Promise<"closed" | "alreadyClosed" | "activeOrder"> {
+  closeAccount(
+    actor: Actor,
+  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim"> {
     return this.runRetry("closeMe", actor, async (tx) => {
       const outcome = (
         (await tx.execute(sql`select core.close_account() as outcome`)).rows[0] as Raw
-      ).outcome as "closed" | "alreadyClosed" | "activeOrder";
+      ).outcome as "closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim";
       if (outcome === "closed") {
         await tx.execute(
           sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)

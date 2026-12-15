@@ -147,3 +147,9 @@ DispatchService:
   in: query
   description: Keeps the orders of this service.
   schema: { $ref: "schemas/common.yaml#/ServiceCode" }
+TicketRef:
+  name: id
+  in: path
+  required: true
+  description: The claim's reference `T-NNNN` (the cahier's `{id}`).
+  schema: { $ref: "schemas/claim.yaml#/TicketRef" }

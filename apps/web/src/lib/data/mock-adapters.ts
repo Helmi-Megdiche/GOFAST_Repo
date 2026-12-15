@@ -19,6 +19,7 @@ import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
 import { activePickupMission } from "./states";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupTracking } from "./tracking";
+import { submitContact } from "./contact";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
   addRecipient,
@@ -30,15 +31,25 @@ import {
   updateAddress,
 } from "./address-book";
 import { loadAddressBook } from "./address-book-reader";
+import {
+  createClaim,
+  getClaim,
+  getClaimContext,
+  listClaims,
+  postClaimMessage,
+  reopenClaim,
+} from "./claims";
 import type {
   AddressBookPort,
   AuthPort,
+  ClaimsPort,
   OrderAccountPort,
   OrdersPort,
   PricingPort,
   QuoteAnswer,
   ProfilePort,
   HomePort,
+  ContactPort,
 } from "./ports";
 import {
   getProfile,
@@ -223,5 +234,49 @@ export function createMockOrderAccount(): OrderAccountPort {
       isVerifiedPhoneForSession(draftPhone) ? "verified" : "needsCode",
     returnBalanceMillimes,
     claimPhone: claimOrderPhone,
+  };
+}
+
+/** The mock claims behind ClaimsPort (ESP-06): today's functions, behaviour unchanged. */
+export function createMockClaims(): ClaimsPort {
+  return {
+    kind: "mock",
+    attachmentsAvailable: true,
+    messageProblem: () => null,
+    list: listClaims,
+    get: getClaim,
+    context: getClaimContext,
+    create: createClaim,
+    postMessage: postClaimMessage,
+    reopen: reopenClaim,
+  };
+}
+
+/**
+ * FE-06. The mock server of the contact form: submitContact and the mock captcha behind the port. The
+ * Idempotency-Key is an api notion (the mock opens a ticket on every call).
+ */
+export function createMockContact(): ContactPort {
+  return {
+    kind: "mock",
+    async submit(input) {
+      const result = await submitContact({
+        ...input,
+        attachment: input.attachment
+          ? { name: input.attachment.name, sizeBytes: input.attachment.size }
+          : null,
+        captchaToken: input.captcha,
+      });
+      if (result.status === "created") return result;
+      if (result.code === "captcha-failed") return { status: "captchaFailed" };
+      return {
+        status: "invalid",
+        fields:
+          result.code === "attachment-too-large"
+            ? { attachment: "attachmentTooLarge" }
+            : { trackingCode: "trackingInvalid" },
+        other: false,
+      };
+    },
   };
 }
