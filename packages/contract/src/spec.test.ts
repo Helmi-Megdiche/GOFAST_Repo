@@ -264,6 +264,76 @@ describe("operations", () => {
   });
 });
 
+describe("GH-193: every keyed write declares both of its 409 bodies", () => {
+  const resolve = (node: Json): Json =>
+    typeof node.$ref === "string"
+      ? resolve(
+          ((node.$ref as string).includes("/responses/")
+            ? (components.responses as Json)[refName(node.$ref as string)]
+            : schemas[refName(node.$ref as string)]) as Json,
+        )
+      : node;
+  /** The body schemas of the 409 of one operation: the oneOf branches, or the single schema. */
+  const bodies409 = (op: Json): Json[] => {
+    const response = resolve((op.responses as Json)["409"] as Json);
+    const schema = (((response.content as Json)["application/json"] as Json).schema ?? {}) as Json;
+    return ((schema.oneOf as Json[] | undefined) ?? [schema]).map(resolve);
+  };
+  const codeOf = (body: Json): unknown => {
+    const allOf = ((body.properties as Json).error as Json).allOf as Json[];
+    const pinned = allOf.find((m) => m.properties) as { properties: { code: { const: unknown } } };
+    return pinned.properties.code.const;
+  };
+  /** A small check of a body against a branch: required keys, closed objects, the pinned code. */
+  const accepts = (body: Json, sample: Json): boolean => {
+    if (Object.keys(sample).join() !== "error") return false;
+    const error = sample.error as Json;
+    const info = schemas.ErrorInfo as Json;
+    const known = Object.keys(info.properties as Json);
+    return (
+      (body.required as string[]).every((k) => k in sample) &&
+      (info.required as string[]).every((k) => k in error) &&
+      Object.keys(error).every((k) => known.includes(k)) &&
+      error.code === codeOf(body)
+    );
+  };
+  const error = (code: string, fields: Json[]) => ({
+    error: { code, message: "m", fields, trace_id: "t" },
+  });
+
+  it("answers a STATE_CONFLICT (also request/busy) or a KEY_REUSED body on every x-replay: key operation", () => {
+    const keyed = operations.filter((o) => o.op["x-replay"] === "key");
+    expect(keyed.length).toBeGreaterThanOrEqual(6);
+    const busy = error("STATE_CONFLICT", [{ name: "request", reason: "busy" }]);
+    const reused = error("KEY_REUSED", []);
+    for (const { path, method, op } of keyed) {
+      const bodies = bodies409(op);
+      expect(
+        bodies.some((b) => accepts(b, busy)),
+        `${method} ${path}: 409 request/busy`,
+      ).toBe(true);
+      expect(
+        bodies.some((b) => accepts(b, reused)),
+        `${method} ${path}: 409 KEY_REUSED`,
+      ).toBe(true);
+    }
+  });
+
+  it("the check refuses a body whose code the route does not declare", () => {
+    const bodies = bodies409(operations.find((o) => o.id === "createOrder")?.op as Json);
+    expect(bodies.some((b) => accepts(b, error("NOT_FOUND", [])))).toBe(false);
+  });
+
+  it("the shared answer says request/busy means ask again with the same key", () => {
+    const text = String(
+      ((components.responses as Json).StateConflictOrKeyReused as Json).description,
+    );
+    expect(text).toMatch(/request/);
+    expect(text).toMatch(/busy/);
+    expect(text).toMatch(/same key/);
+  });
+});
+
 describe("GH-25 T60: staff sign-in with a second factor", () => {
   const staff = () => operations.find((o) => o.id === "createStaffSession");
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
@@ -565,6 +635,9 @@ describe("GH-49 driver routes", () => {
       /cashDelivery[^"]*delivery leg/,
     );
     expect(JSON.stringify(mission.proof_level)).toContain("strongest");
+    // GH-205 DA3: the COD joins the delivery leg, the parcels that are not canceled only, and nothing says it is "not added yet"
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).toMatch(/not `canceled`/);
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).not.toMatch(/not added yet/);
     for (const id of ["acceptMission", "refuseMission"])
       expect(description(id), id).toContain(
         "`expires_at` is set and the server's time is after it",
@@ -1398,6 +1471,13 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
     // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
     expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
+    // GH-187 nit: "the COD of the parcels that are not canceled", a delivered parcel still counts, no "cash still to collect"
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(
+      /A delivered parcel still counts/,
+    );
+    expect(String(props("Order").cod_total_millimes?.description)).not.toMatch(
+      /cash still to collect/,
+    );
   });
 
   it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
@@ -1868,6 +1948,177 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "name_en",
     ]);
     expect(schemas.ZoneStaff?.required).toContain("active");
+  });
+});
+
+describe("BO-01 dashboard (26d)", () => {
+  const dash = operations.find((o) => o.id === "getDashboard");
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const nullable = (schema: Json | undefined) => JSON.stringify(schema).includes('"type":"null"');
+  // DR02 (recette.md): Dir, Ops, Cpt, Adm see the money.
+  const DR02 = ["management", "operations", "accountant", "admin"];
+
+  it("DR01 roles, no replay, an addition", () => {
+    expect(dash?.method).toBe("GET");
+    expect(dash?.path).toBe("/v1/dashboard");
+    expect(dash?.op["x-roles"]).toEqual([
+      "management",
+      "operations",
+      "agent",
+      "logistics",
+      "customer_service",
+      "admin",
+    ]);
+    expect(dash?.op["x-roles"]).not.toContain("accountant");
+    expect(dash?.op["x-replay"]).toBe("none");
+    expect(dash?.op["x-cahier"]).toBe("addition");
+    expect(String(dash?.op.description)).not.toMatch(/accountant/);
+    expect(Object.keys(dash?.op.responses as Json)).toEqual(["200", "400", "401", "403", "500"]);
+  });
+
+  it("period is today, 7d or 30d and defaults to today", () => {
+    const period = parametersOf(dash?.op as Json).find((p) => p.name === "period");
+    expect(period?.in).toBe("query");
+    expect(period?.required).toBeFalsy();
+    expect(period?.schema).toMatchObject({ enum: ["today", "7d", "30d"], default: "today" });
+    expect(props("Dashboard").period).toMatchObject({ enum: ["today", "7d", "30d"] });
+  });
+
+  it("what cannot be computed yet is nullable and says why", () => {
+    const counts = (n: string) => props("DashboardCounts")[n];
+    expect(nullable(counts("delivery_success"))).toBe(true);
+    expect(String(counts("delivery_success")?.description)).toMatch(/P1c/);
+    // "Late" follows GOFAST's promises (Helmi, 15 Dec, dashboard card A): late is always computable, on_time_delivery is null only with no delivery.
+    expect(nullable(counts("late"))).toBe(false);
+    expect(counts("late")).toMatchObject({ $ref: "#/components/schemas/DashboardCount" });
+    expect(nullable(counts("on_time_delivery"))).toBe(true);
+    expect(String(counts("on_time_delivery")?.description)).toMatch(/only when no order\s+was delivered/);
+    for (const d of [counts("late"), counts("on_time_delivery"), props("AtRiskOrder").eta_at]) {
+      const text = String(d?.description);
+      expect(text).toContain("delivery_slot_end");
+      expect(text).toContain("first `picked_up`");
+      expect(text).toContain("Helmi, 15 Dec, dashboard card A");
+      expect(text).toContain("reponses-gofast.md:27");
+      expect(text).toContain("+ 12 h");
+    }
+    expect(String(counts("late")?.description)).toContain("FE-02");
+    expect(String(counts("late")?.description)).toMatch(/only to Express and Standard/);
+    expect(String(counts("delivery_success")?.description)).toContain("recipientRefused");
+    expect(String(counts("delivery_success")?.description)).toMatch(/final status event/);
+    expect(String(counts("on_time_delivery")?.description)).toMatch(/final status event/);
+    const finals = ["delivered", "partially_delivered", "returned", "lost", "canceled"];
+    const statuses = (schemas.OrderStatus?.enum ?? []) as string[];
+    const listed = String(counts("in_progress")?.description).match(/`(\w+)`/g)?.map((x) => x.slice(1, -1)) ?? [];
+    const inProgress = statuses.filter((x) => !finals.includes(x));
+    expect(inProgress.length).toBeGreaterThan(0);
+    for (const st of inProgress) expect(listed, st).toContain(st);
+    for (const st of finals) expect(String(counts("in_progress")?.description)).toContain(st);
+    expect(String(props("AtRiskOrder").minutes_left?.description)).toMatch(/floor/);
+    expect(String(props("Dashboard").period_start?.description)).toMatch(/6 days ago[^]*29 days ago/);
+    expect(String(props("HourCount").last_week?.description)).toMatch(/full hour/);
+    expect(String(props("DashboardToHandle").unassigned?.description)).toMatch(/proposed.*accepted.*arrived/);
+    expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
+    expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
+    const handle = props("DashboardToHandle");
+    expect(nullable(handle.unconfirmed_too_long)).toBe(true);
+    expect(String(handle.unconfirmed_too_long?.description)).toContain("[À FIXER]");
+    expect(String(handle.unconfirmed_too_long?.description)).toContain("R210");
+    expect(String(handle.unassigned?.description)).not.toContain("R210");
+    expect(JSON.stringify(handle.unassigned)).not.toContain("[À FIXER]");
+    expect(nullable(handle.critical_claims)).toBe(true);
+    expect(String(handle.critical_claims?.description)).toMatch(/priority/);
+    expect(required("DashboardToHandle")).toContain("open_incidents");
+    expect(nullable(handle.open_incidents)).toBe(false);
+    expect(String(handle.open_incidents?.description)).toMatch(/pickup_failed[^.]*delivery_failed/);
+    const drivers = props("DashboardDrivers");
+    for (const key of ["available", "offline"]) expect(nullable(drivers[key]), key).toBe(true);
+    expect(nullable(drivers.on_run)).toBe(false);
+    expect(String(drivers.on_run?.description)).toMatch(/even if off duty/);
+    expect(String(schemas.DashboardDrivers?.description)).toContain("driver_devices.last_seen_at");
+    expect(JSON.stringify(schemas.DashboardDrivers)).not.toMatch(/G-40|300/);
+    const money = props("DashboardMoney");
+    expect(nullable(money.invoiced_millimes)).toBe(true);
+    expect(String(money.invoiced_millimes?.description)).toContain("reponses-gofast.md:30");
+    for (const key of ["cash_with_drivers_millimes", "cod_to_pay_out_millimes"]) {
+      expect(nullable(money[key]), key).toBe(true);
+      expect(String(money[key]?.description), key).toMatch(/phase 2/);
+    }
+    expect(String(money.cod_to_pay_out_millimes?.description)).toMatch(/R707/);
+    expect(nullable(props("Dashboard").by_hour)).toBe(true);
+    expect(nullable(props("HourCount").current)).toBe(true);
+    expect(nullable(props("HourCount").last_week)).toBe(true);
+  });
+
+  it("comparison is named previous and defined per period", () => {
+    const previous = props("OrdersCreated").previous;
+    expect(previous).toBeDefined();
+    expect(String(previous?.description)).toMatch(/same weekday last week/);
+    expect(String(previous?.description)).toContain("[period_start - (generated_at - period_start), period_start)");
+  });
+
+  it("money is optional, x-roles is DR02 within the route roles, and every amount is Money in millimes", () => {
+    expect(required("Dashboard")).not.toContain("money");
+    expect(props("Dashboard").money).toMatchObject({ $ref: "#/components/schemas/DashboardMoney" });
+    expect(String(props("Dashboard").money?.description)).toMatch(/DR02/);
+    const routeRoles = dash?.op["x-roles"] as string[];
+    const expected = DR02.filter((r) => routeRoles.includes(r));
+    expect(props("Dashboard").money?.["x-roles"]).toEqual(expected);
+    expect(expected).toEqual(["management", "operations", "admin"]);
+    for (const [key, value] of Object.entries(props("DashboardMoney"))) {
+      expect(key).toMatch(/_millimes$/);
+      expect(JSON.stringify(value), key).toContain("#/components/schemas/Money");
+    }
+  });
+
+  it("times are UTC date-times, the interval is half-open and hours are Tunis hours 0 to 23", () => {
+    for (const key of ["period_start", "period_end", "generated_at"]) {
+      expect(JSON.stringify(props("Dashboard")[key]), key).toContain("UtcTimestamp");
+    }
+    expect(String(props("Dashboard").period_end?.description)).toMatch(/half-open/);
+    expect(String(dash?.op.description)).toContain("Africa/Tunis");
+    expect(props("HourCount").hour).toMatchObject({ minimum: 0, maximum: 23 });
+    expect(String(props("HourCount").hour?.description)).toMatch(/Tunis/);
+    expect(JSON.stringify(props("AtRiskOrder").eta_at)).toContain("UtcTimestamp");
+  });
+
+  it("at_risk holds at most 10 orders with the exact keys and no phone or address", () => {
+    expect(props("Dashboard").at_risk).toMatchObject({ maxItems: 10 });
+    expect(Object.keys(props("AtRiskOrder"))).toEqual([
+      "order_id",
+      "tracking_number",
+      "service",
+      "status",
+      "eta_at",
+      "minutes_left",
+      "driver_name",
+    ]);
+    expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last, then `created_at` ascending.*then `id` ascending/);
+    expect(String(props("AtRiskOrder").driver_name?.description)).toContain(
+      "of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise",
+    );
+  });
+
+  it("pins the previous span, subject_type and the promise edge cases", () => {
+    expect(JSON.stringify(schemas.OrdersCreated)).toContain("[period_start - (generated_at - period_start), period_start)");
+    expect(JSON.stringify(schemas.OrdersCreated)).toContain("orders.created_at");
+    const c = (n: string) => String(props("DashboardCounts")[n]?.description);
+    expect(c("failed_pickups")).toContain("`subject_type = 'order'`");
+    expect(c("failed_deliveries")).toContain("`subject_type = 'parcel'`");
+    for (const d of [c("late"), c("on_time_delivery"), String(props("AtRiskOrder").eta_at?.description)]) {
+      expect(d).toContain("next Tunis midnight");
+      expect(d).toMatch(/at or before|exactly at that instant is on time/);
+      expect(d).toContain("when `delivery_slot_end` is null there is no promise");
+    }
+    expect(c("on_time_delivery")).toContain(
+      "is left out of both `part` and `whole`. The ratio is null when `whole` is 0.",
+    );
+  });
+
+  it("ratios and counts carry the dashboard prefix and part <= whole", () => {
+    expect(schemas.DashboardRatio).toBeDefined();
+    expect(schemas.DashboardCount).toBeDefined();
+    expect(String(schemas.DashboardRatio?.description)).toContain("`part` <= `whole`");
   });
 });
 

@@ -7,6 +7,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
 import { DriverController } from "./driver.controller.ts";
 import { DriverService } from "./driver.service.ts";
+import { StagingController, StagingService } from "./staging.controller.ts";
 
 /**
  * GH-205 DA1: the driver routes. The session store is the auth one (same Redis keys), so a driver session is resolved by the same
@@ -29,7 +30,10 @@ export function driverOptions(deps: {
     now: deps.now,
   });
   return {
-    controllers: [DriverController],
-    providers: [{ provide: DriverService, useValue: service }],
+    controllers: [DriverController, StagingController],
+    providers: [
+      { provide: DriverService, useValue: service },
+      { provide: StagingService, useValue: new StagingService(deps.db) },
+    ],
   };
 }

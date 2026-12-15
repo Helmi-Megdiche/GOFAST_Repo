@@ -827,11 +827,11 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     const order = await confirmed();
     const m = await assign(as("operations"), order);
     if (status !== "proposed") {
-      await q("update core.missions set status = $2, arrived_at = $3 where id = $1", [
-        m.mission_id,
-        status,
-        status === "arrived" ? AT : null,
-      ]);
+      // the CHECKs of 0033: an accepted or arrived mission has its acceptance time (before the arrival)
+      await q(
+        "update core.missions set status = $2, accepted_at = $4, arrived_at = $3 where id = $1",
+        [m.mission_id, status, status === "arrived" ? AT : null, "2026-12-30T09:00:00Z"],
+      );
       await q("update core.orders set status = 'assigned' where id = $1", [order]);
     }
     return { order, mission: m.mission_id! };
@@ -908,7 +908,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     await expectDbError(assign(as("operations"), order), /state conflict|already assigned/);
     await expectDbError(
       q(
-        "insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'pickup', 'accepted')",
+        "insert into core.missions (order_id, driver_id, kind, status, accepted_at) values ($1, $2, 'pickup', 'accepted', now())",
         [order, staffIds.driver],
       ),
       /missions_one_active_pickup/,
@@ -922,7 +922,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
       ["finished", "pickupFailed"],
     ] as const)
       await q(
-        "insert into core.missions (order_id, driver_id, kind, status, end_reason) values ($1, $2, 'pickup', $3, $4)",
+        "insert into core.missions (order_id, driver_id, kind, status, end_reason, refusal_reason) values ($1, $2, 'pickup', $3, $4, case when $3::text = 'refused' then 'indisponible' end)",
         [order, staffIds.driver, status, reason],
       );
     await q(
