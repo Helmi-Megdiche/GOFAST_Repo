@@ -15,7 +15,7 @@ import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-205 DA3 (LIV-03, LIV-04, EX14, 0029): the driver's missions, over HTTP (both transports, the rights, the answers) and in the
+// GH-205 DA3 (LIV-03, LIV-04, EX14, 0033): the driver's missions, over HTTP (both transports, the rights, the answers) and in the
 // database (the caller comes from the request, the locks, the checks). Every test says what it protects; the mutations that must turn
 // them red are in the PR report (RV-12).
 

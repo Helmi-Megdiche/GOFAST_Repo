@@ -827,7 +827,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
     const order = await confirmed();
     const m = await assign(as("operations"), order);
     if (status !== "proposed") {
-      // the CHECKs of 0029: an accepted or arrived mission has its acceptance time (before the arrival)
+      // the CHECKs of 0033: an accepted or arrived mission has its acceptance time (before the arrival)
       await q(
         "update core.missions set status = $2, accepted_at = $4, arrived_at = $3 where id = $1",
         [m.mission_id, status, status === "arrived" ? AT : null, "2026-12-30T09:00:00Z"],

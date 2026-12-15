@@ -355,7 +355,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
     c: {
       SELECT: ["id", "role", "status"],
       INSERT: ["full_name", "kind", "phone_e164", "role"],
-      // DA3 round 1 S2 (0029): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
+      // DA3 round 1 S2 (0033): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
       UPDATE: ["updated_at"],
     },
   },
@@ -367,7 +367,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["on_duty", "since"],
     },
   },
-  // GH-205 DA3 (0029): the four mission definers. The refusal reason is written, never read back.
+  // GH-205 DA3 (0033): the four mission definers. The refusal reason is written, never read back.
   "core.missions": {
     c: {
       SELECT: [

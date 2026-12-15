@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// GH-205 DA3, review round 1 (Answer): a database that already holds missions made BEFORE 0029 (no accepted_at, no refusal_reason).
-// Dev data only: no staging or production database exists on 14 Dec 2026. 0029 gives every accepted or arrived mission (or one with an
+// GH-205 DA3, review round 1 (Answer): a database that already holds missions made BEFORE 0033 (no accepted_at, no refusal_reason).
+// Dev data only: no staging or production database exists on 14 Dec 2026. 0033 gives every accepted or arrived mission (or one with an
 // arrival) its acceptance time, `least(offered_at, coalesce(arrived_at, offered_at))`, and adds the refusal CHECK NOT VALID because an old
 // refused row has no reason and the reason is free text with no list to fill it from.
 let db: TestDb;
@@ -69,7 +69,7 @@ const row = async (name: string) =>
 beforeAll(async () => {
   const before = mkdtempSync(join(tmpdir(), "fastgo-mig-"));
   for (const f of readdirSync(MIGRATIONS_DIR))
-    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0029"))
+    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0033"))
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
   await oldMission("accepted", "accepted", 0, null);
@@ -83,8 +83,8 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("GH-205 DA3 0029: missions made before it", () => {
-  it("BEFORE 0029: the old rows are really there, without accepted_at or a refusal reason (the columns do not exist yet)", async () => {
+describe("GH-205 DA3 0033: missions made before it", () => {
+  it("BEFORE 0033: the old rows are really there, without accepted_at or a refusal reason (the columns do not exist yet)", async () => {
     const cols = (
       await q(
         "select column_name from information_schema.columns where table_schema = 'core' and table_name = 'missions' and column_name in ('accepted_at', 'refusal_reason')",
@@ -94,8 +94,8 @@ describe("GH-205 DA3 0029: missions made before it", () => {
     expect((await q("select count(*)::int as n from core.missions")).rows[0].n).toBe(6);
   });
 
-  it("applies 0029 to them without an error", async () => {
-    expect(await migrate(db.url("fastgo_migrator"))).toEqual(["0029_driver_missions.sql"]);
+  it("applies 0033 to them without an error", async () => {
+    expect(await migrate(db.url("fastgo_migrator"))).toEqual(["0033_driver_missions.sql"]);
   });
 
   it("an accepted or arrived mission gets `least(offered_at, coalesce(arrived_at, offered_at))`; one with an arrival too", async () => {

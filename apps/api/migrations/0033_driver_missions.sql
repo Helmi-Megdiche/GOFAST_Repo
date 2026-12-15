@@ -1,5 +1,5 @@
 -- GH-205 DA3 (LIV-03, LIV-04): the driver's missions. Plan 7703126029 (supervisor: plan OK with changes), plan-da3-posted.md.
--- Numbered 0029 (0028 is taken by 26a); renumbered at the merge if needed.
+-- Numbered 0029 at first, then 0033 at the merge with main (main has 0029_return_balance; 0030 to 0032 are taken).
 --
 -- * The driver gets NO right on orders, addresses or recipients. Four definers owned by the NOLOGIN `fastgo_driver_writer` (DA1, DA2)
 --   read and write for him: `driver_missions` (the list and the one mission), `accept_mission`, `refuse_mission`, `mission_arrived`.
