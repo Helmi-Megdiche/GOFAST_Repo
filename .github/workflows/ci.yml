@@ -12,6 +12,7 @@ permissions:
 
 # One group per PR (a new push cancels the old run). Every push to main gets its own group, so a newer
 # main commit never replaces a queued run of an older one (6 of 47 main runs were cancelled before).
+# Main runs can now finish out of order and deploy.sh refuses an older commit, so a deploy run can go red on purpose.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

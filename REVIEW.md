@@ -26,7 +26,7 @@ The author is Claude Code (Sonnet 5.5), the junior engineer. The reviewer is the
 - **Blocking** findings must be fixed and open the next round.
 - **Should fix:** fixed in the same reply if it takes under about 30 minutes. Otherwise the lead opens a GitHub issue with the label `follow-up`, linked from the PR, and it does not hold the merge. Helmi can still ask for one to block.
 - **Minor:** fixed with other fixes or listed in the PR. Never a reason for a round.
-- **No Blocking finding in a round:** the lead posts `Verdict: final @<head SHA> tier:<high|low>` as the first line of that same comment and lists the quick Should fix and Minor items. The author fixes them in a push before the PR leaves draft (a new push voids the final, so the lead confirms with a new final line). The lead checks them when it checks CI, with no new round.
+- **No Blocking finding in a round:** the lead posts `Verdict: final @<full head SHA> tier:<high|low>` as the first line of that same comment and lists the quick Should fix and Minor items. The author fixes them in a push before the PR leaves draft (a new push voids the final, so the lead confirms with a new final line). The lead checks them when it checks CI, with no new round.
 - **Rounds 2 and 3:** check the Blocking fixes and what they touched. A new area is opened only for a Blocking finding.
 - **After round 3:** the reviewer checks only the round 3 fixes and reports to Helmi, with no new prompt for the author. Helmi decides whether to merge, open a follow-up ticket or allow another round.
 

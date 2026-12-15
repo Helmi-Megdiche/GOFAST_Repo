@@ -11,6 +11,8 @@
 #   verdict is the last `Verdict: final|changes @<sha>` line found in the PR's comments, with "(head)" or "(stale)",
 #   or "none". waits: reviewer (no verdict, or the verdict SHA is not the head), author (verdict `changes`, or CI red),
 #   approver/merge (final at the head and CI green), ci (final at the head, CI still running or absent).
+# A `Verdict:` line counts only when its commenter is not the PR's author (comment user.login vs PR user.login),
+# and only with the full 40-char head SHA.
 # Audit mode, one line per merged PR that needs a look: NO-VERDICT or STALE-FINAL (merged head differs from the
 # last final verdict SHA), with the number, title and merged head. These feed the back-review list.
 set -euo pipefail
@@ -40,11 +42,12 @@ api_pages() {
   done
 }
 
-# verdicts <pr>: every `Verdict: final|changes @<sha>` line of the PR's comments, oldest first, as "kind sha".
+# verdicts <pr> <author>: every `Verdict: final|changes @<full sha>` line of the PR's comments, oldest first, as
+# "kind sha". The SHA must be the full 40 hex chars. Comments by the PR's author are ignored.
 verdicts() {
   api_pages "repos/$REPO/issues/$1/comments" '.' |
-    jq -r '.body | split("\n")[]
-           | capture("^Verdict: (?<k>final|changes) @(?<s>[0-9a-f]{7,40})")? | "\(.k) \(.s)"'
+    jq -r --arg a "$2" 'select(.user.login != $a) | (.body // "") | split("\n")[]
+           | capture("^Verdict: (?<k>final|changes) @(?<s>[0-9a-f]{40})(?![0-9a-f])")? | "\(.k) \(.s)"'
 }
 
 # ci_state <sha>: failure, pending, success or none, from the check runs of that commit.
@@ -63,7 +66,7 @@ if [ "$mode" = list ]; then
     jq -s -r 'sort_by(.updated_at)[] | [.number, .draft, .user.login, .head.sha, .updated_at] | @tsv' |
     while IFS=$'\t' read -r num draft author sha updated; do
       ci=$(ci_state "$sha")
-      read -r kind vsha <<<"$(verdicts "$num" | tail -n 1)"
+      read -r kind vsha <<<"$(verdicts "$num" "$author" | tail -n 1)"
       hours=$(jq -n --arg u "$updated" --argjson n "$now" '(($n - ($u | fromdateiso8601)) / 3600) | floor')
       if [ -z "${kind:-}" ]; then
         verdict=none
@@ -91,9 +94,9 @@ else
   while :; do
     raw=$(gh api "repos/$REPO/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$page")
     jq -r --argjson c "$cutoff" '.[] | select(.merged_at != null and (.merged_at | fromdateiso8601) >= $c)
-        | [.number, .head.sha, .merged_at, .title] | @tsv' <<<"$raw" |
-      while IFS=$'\t' read -r num sha merged title; do
-        all=$(verdicts "$num")
+        | [.number, .head.sha, .merged_at, .user.login, .title] | @tsv' <<<"$raw" |
+      while IFS=$'\t' read -r num sha merged author title; do
+        all=$(verdicts "$num" "$author")
         finals=$(grep '^final ' <<<"$all" | tail -n 1 | cut -d' ' -f2 || true)
         if [ -z "$all" ]; then
           printf 'NO-VERDICT\t#%s\tmerged %s\thead %s\t%s\n' "$num" "${merged%%T*}" "${sha:0:7}" "$title"

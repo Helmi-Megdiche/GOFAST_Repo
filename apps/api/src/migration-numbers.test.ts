@@ -51,7 +51,9 @@ describe("migration numbers: no duplicates, and above main", () => {
   check(
     base === null
       ? "migration numbers: a new file is above main's highest (SKIPPED: ref origin/main is missing, fetch it)"
-      : "migration numbers: a file that is not on main has a number above main's highest",
+      : baseVersioned.length === 0
+        ? "migration numbers: a new file is above main's highest (SKIPPED: origin/main lists no versioned files)"
+        : "migration numbers: a file that is not on main has a number above main's highest",
     () => {
       const highest = Math.max(...baseVersioned.map(number));
       const added = onDisk.filter((f) => !baseVersioned.includes(f));
