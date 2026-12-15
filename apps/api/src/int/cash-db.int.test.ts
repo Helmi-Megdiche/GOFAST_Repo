@@ -402,6 +402,28 @@ describe("GH-234 schema: cash_entries (append-only) and cash_receipts", () => {
     await expectDbError(insertEntry(cod), /cash_entries_one_cod/);
   });
 
+  it("R607 one freight entry per order and one cod entry per parcel, whatever the mission (23505)", async () => {
+    const o = await freightOrder();
+    const { session, driver } = await liveSession();
+    const m1 = await seedMission(db, o.id, driver, { kind: "delivery" });
+    const m2 = await seedMission(db, o.id, driver, { kind: "delivery" });
+    await insertEntry(entry(session, driver, o.id, m1, {}));
+    await expectDbError(
+      insertEntry(entry(session, driver, o.id, m2, {})),
+      /cash_entries_one_freight/,
+    );
+    const cod = (m: string) =>
+      entry(session, driver, o.id, m, {
+        kind: "cod",
+        parcel_id: o.parcels[0],
+        expected_millimes: 2000,
+        collected_millimes: 2000,
+      });
+    await insertEntry(cod(m1));
+    await expectDbError(insertEntry(cod(m2)), /cash_entries_one_cod/);
+    expect(await codeOf(insertEntry(entry(session, driver, o.id, m2, {})))).toBe("23505");
+  });
+
   it("an entry goes only to an `open` session of the same driver (trigger)", async () => {
     const o = await freightOrder();
     const declared = await insertSession(

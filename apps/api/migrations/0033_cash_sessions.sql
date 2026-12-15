@@ -127,8 +127,9 @@ create table gestion.cash_entries (
   -- A collected amount that differs from the expected one carries a reason (a NULL reason does not pass).
   constraint cash_entries_gap_reason check (collected_millimes = expected_millimes or (reason is not null and btrim(reason) <> ''))
 );
-create unique index cash_entries_one_freight on gestion.cash_entries (mission_id) where kind = 'freight';
-create unique index cash_entries_one_cod on gestion.cash_entries (mission_id, parcel_id) where kind = 'cod';
+-- R607: the freight once per ORDER and a COD once per PARCEL, whatever the mission (two missions of one order never record them twice).
+create unique index cash_entries_one_freight on gestion.cash_entries (order_id) where kind = 'freight';
+create unique index cash_entries_one_cod on gestion.cash_entries (parcel_id) where kind = 'cod';
 create index cash_entries_session on gestion.cash_entries (session_id);
 
 -- Same wording as audit_events_immutable (0003). Fires for the superuser too.
@@ -378,7 +379,7 @@ end $$;
 -- ---- RV-15: what a mission collects, ONE reader ---------------------------------------------------------------------------------
 -- Freight: the order total, on the pickup leg when the order is `cashPickup`, on the delivery leg when `cashDelivery`; `account` collects none.
 -- COD: one line per parcel with COD above 0, on the delivery leg only.
--- p_collected = false is the OFFER (what the driver would still collect: the parcels left to deliver, not handed over, returned, lost or
+-- p_collected = false is the OFFER (what the driver would still collect: the parcels left to deliver, not handed over, returning, returned, lost or
 -- canceled; used by cash_blocked, before the mission). p_collected = true is the COLLECTION (what a finished mission collected: the parcels
 -- handed over; used by record_cash_collection); on a delivery leg the freight needs at least one parcel handed over. Both variants leave out
 -- what an entry already holds (the freight once per order, a COD once per parcel): a later mission never counts them twice (B1). Invoker rights: only the cash definers (same owner) call it.
@@ -392,14 +393,17 @@ create function core.mission_cash_lines(p_mission uuid, p_collected boolean defa
      and case when m.kind = 'pickup' then o.payment_mode = 'cashPickup'
               -- R607: the delivery-leg freight is collected when the first parcel is handed over (B1: a failed delivery collects nothing)
               else o.payment_mode = 'cashDelivery'
-                   and (not p_collected or exists (select 1 from core.parcels p where p.order_id = o.id and p.status = 'handed_over')) end
+                   -- the offer needs a parcel still to deliver (nothing left to deliver, nothing to collect)
+                   and exists (select 1 from core.parcels p where p.order_id = o.id
+                                  and case when p_collected then p.status = 'handed_over'
+                                           else p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled') end) end
   union all
   select 'cod'::text, p.id, p.cod_millimes
     from core.missions m join core.parcels p on p.order_id = m.order_id
    where m.id = p_mission and m.kind = 'delivery' and p.cod_millimes > 0
      and not exists (select 1 from gestion.cash_entries e where e.parcel_id = p.id and e.kind = 'cod')
      and case when p_collected then p.status = 'handed_over'
-              else p.status not in ('handed_over', 'returned', 'lost', 'canceled') end
+              else p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled') end
 $$;
 
 -- ---- RV-15: the one builder of every answer (CashSession, CashSessionDetail) -------------------------------------------------------
@@ -588,8 +592,10 @@ begin
   select m.order_id, m.driver_id into v_order, v_mdriver from core.missions m where m.id = p_mission;
   if not found then raise exception 'mission not found' using errcode = 'no_data_found'; end if;
   if v_mdriver is distinct from v_actor then raise exception 'forbidden: not the driver of this mission' using errcode = 'insufficient_privilege'; end if;
-  -- lock order: order, mission, parcels (FOR SHARE: a dispatch move in flight holds them FOR NO KEY UPDATE and conflicts), then the driver
-  perform 1 from core.orders o where o.id = v_order for share;
+  -- lock order: order, mission, parcels (a dispatch move in flight holds them FOR NO KEY UPDATE and conflicts), then the driver.
+  -- The order is FOR NO KEY UPDATE: two collections on two missions of one order queue here (one freight per order, R607), while the
+  -- foreign-key checks of a mission insert (FOR KEY SHARE) still pass.
+  perform 1 from core.orders o where o.id = v_order for no key update;
   select m.status, m.end_reason into v_status, v_end from core.missions m where m.id = p_mission for share;
   perform 1 from core.parcels p where p.order_id = v_order order by p.id for share;
   if v_status is distinct from 'finished' or v_end is not null then

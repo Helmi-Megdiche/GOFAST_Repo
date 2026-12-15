@@ -277,6 +277,25 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
     expect(await lines(m, false)).toEqual([["cod", o.parcels[1], 2000]]);
   });
 
+  it("B1 R304 R607 offer: a returning or returned parcel is not offered, and the freight needs a parcel still to deliver", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 5000,
+      parcels: [
+        { cod: 3000, status: "returning" },
+        { cod: 1000, status: "returned" },
+      ],
+    });
+    expect(await lines(await seedMission(db, o.id, d, { kind: "delivery" }), false)).toEqual([]);
+    const o2 = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 5000,
+      parcels: [{ status: "handed_over" }, { status: "lost" }],
+    });
+    expect(await lines(await seedMission(db, o2.id, d, { kind: "delivery" }), false)).toEqual([]);
+  });
+
   it("B1 R304 offer: a mission whose cash is already recorded does not block the driver twice (no over-block at the ceiling)", async () => {
     const d = await account(db, "driver");
     const o = await seedOrder(db, merchants, priv, {
@@ -1495,6 +1514,28 @@ describe("races: two clients, one lock order (account, order, missions, parcels,
       expect(ra.session_id).toBe(rb.session_id);
       expect(await count("gestion.cash_sessions", "driver_id = $1", [d])).toBe(1);
       expect(await count("gestion.cash_entries", "session_id = $1", [ra.session_id])).toBe(2);
+    }
+  });
+
+  it("R607 two collections on two missions of the same order at once: the freight is recorded once", async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const d = await account(db, "driver");
+      const a = await finished(d, {
+        paymentMode: "cashDelivery",
+        total: 4000,
+        kind: "delivery",
+        parcels: [{ status: "handed_over" }, { status: "handed_over" }],
+      });
+      const d2 = await account(db, "driver");
+      const m2 = await seedMission(db, a.order, d2, { kind: "delivery" });
+      const res = await Promise.allSettled([collect(d, a.mission, T0), collect(d2, m2, T0)]);
+      expect(res.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+      expect(
+        await count("gestion.cash_entries", "order_id = $1 and kind = 'freight'", [a.order]),
+      ).toBe(1);
+      expect(await count("gestion.cash_entries", "order_id = $1 and kind = 'cod'", [a.order])).toBe(
+        0,
+      );
     }
   });
 
