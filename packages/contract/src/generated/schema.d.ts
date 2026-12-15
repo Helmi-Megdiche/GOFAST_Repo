@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * The back-office dashboard (screen A01)
-         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now); `counts.orders_created.previous` covers the same span one week earlier. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for the DR02 roles (management, operations, accountant, admin) and is absent for the others, never zero. The `accountant` role has DR02 but not DR01, so it gets 403 on this route: the screen for accountants is a separate route. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is absent for the others, never zero. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
          */
         get: operations["getDashboard"];
         put?: never;
@@ -1057,8 +1057,8 @@ export interface components {
         /** @description An order that is late or has no driver. It carries no phone number or address. */
         AtRiskOrder: {
             /** @description The first name of the driver on the order. Null while no driver is assigned. */
-            driver_name: string | null;
-            /** @description The promised time. Null when the order has none yet. */
+            driver_first_name: string | null;
+            /** @description The promised time. Null until it is defined (decision pending with Helmi, 15 Dec). */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description Whole minutes until `eta_at`, negative when late. Null when `eta_at` is null. */
             minutes_left: number | null;
@@ -1147,11 +1147,10 @@ export interface components {
          * @enum {string}
          */
         ContactRequestType: "question" | "quote" | "claim";
-        Count: number;
         Dashboard: {
-            /** @description Up to 10 orders, late or with no driver, the most late first. */
+            /** @description Up to 10 orders, late or with no driver, ordered by `eta_at` ascending (the most late first), nulls last, then oldest order first. */
             at_risk: components["schemas"]["AtRiskOrder"][];
-            /** @description Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. */
+            /** @description Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. Future hours of today carry null counts. */
             by_hour: components["schemas"]["HourCount"][] | null;
             counts: components["schemas"]["DashboardCounts"];
             drivers: components["schemas"]["DashboardDrivers"];
@@ -1160,52 +1159,63 @@ export interface components {
             money?: components["schemas"]["DashboardMoney"];
             /** @enum {string} */
             period: "today" | "7d" | "30d";
+            /** @description End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`. */
             period_end: components["schemas"]["UtcTimestamp"];
             period_start: components["schemas"]["UtcTimestamp"];
             to_handle: components["schemas"]["DashboardToHandle"];
         };
+        DashboardCount: number;
         DashboardCounts: {
-            /** @description `part` delivered over `whole` finished (delivered, failed or returned), customer refusals left out. Null for now: leaving the refusals out needs the failure reason, which comes with P1c. */
-            delivery_success: components["schemas"]["Ratio"] | null;
-            /** @description Delivery attempts that failed in the period (parcel state `delivery_failed`). */
-            failed_deliveries: components["schemas"]["Count"];
-            /** @description Pickups that failed in the period (order state `pickup_failed`). */
-            failed_pickups: components["schemas"]["Count"];
-            /** @description Orders not in a final state, the whole of the late ones. */
-            in_progress: components["schemas"]["Count"];
-            /** @description Orders whose `eta_at` is past and that are not in a final state. */
-            late: components["schemas"]["Count"];
-            /** @description Orders delivered in the period, `part` of them on time (not after `eta_at`). Null when none was delivered. */
-            on_time_delivery: components["schemas"]["Ratio"] | null;
+            /** @description Per order: `part` delivered over `whole` = delivered + partially_delivered + returned + lost. `canceled` is excluded. Customer refusals are to be excluded too once P1c gives the failure reason: null until then. */
+            delivery_success: components["schemas"]["DashboardRatio"] | null;
+            /** @description Status events with `to_status` `delivery_failed` (parcels) and `occurred_at` in [`period_start`, `period_end`). Each failure counts: a parcel that fails twice counts twice. */
+            failed_deliveries: components["schemas"]["DashboardCount"];
+            /** @description Status events with `to_status` `pickup_failed` (orders) and `occurred_at` in [`period_start`, `period_end`). Each failure counts. */
+            failed_pickups: components["schemas"]["DashboardCount"];
+            /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed` (RV-14: every non-final state, listed here so a new state is a contract change). The late ones are part of it. */
+            in_progress: components["schemas"]["DashboardCount"];
+            /** @description Orders whose promised time (`eta_at`) is past and that are not in a final state. Null until the promised time is defined (decision pending with Helmi, 15 Dec): `eta_at` is not stored yet. */
+            late: components["schemas"]["DashboardCount"] | null;
+            /** @description Orders delivered in the period, `part` of them on time (not after the promised time). Null until the promised time is defined (decision pending with Helmi, 15 Dec), and when none was delivered. */
+            on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state, from their presence (a position or heartbeat inside the window) and their open missions. */
+        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, an admin setting [À FIXER]. Every count is null until that setting exists. */
         DashboardDrivers: {
-            /** @description On duty, present and with no accepted or arrived mission. */
-            available: components["schemas"]["Count"];
-            /** @description Off duty, or not seen inside the window. */
-            offline: components["schemas"]["Count"];
-            /** @description With an accepted or arrived mission. */
-            on_run: components["schemas"]["Count"];
-            /** @description How long after its last signal a driver counts as present (G-40, PROVISIONAL 300 s, admin setting). */
-            presence_window_seconds: number;
+            /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists. */
+            available: components["schemas"]["DashboardCount"] | null;
+            /** @description Off duty, or not seen within the presence window. Null until the presence window setting exists. */
+            offline: components["schemas"]["DashboardCount"] | null;
+            /** @description With an accepted or arrived mission. Null until the presence window setting exists. */
+            on_run: components["schemas"]["DashboardCount"] | null;
         };
-        /** @description DR02. Present in the dashboard only for management, operations, accountant and admin; absent for every other role. */
+        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. */
         DashboardMoney: {
             /** @description R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2). */
             cash_with_drivers_millimes: components["schemas"]["Money"] | null;
-            /** @description COD owed to merchants. Null until cash sessions exist (phase 2). */
+            /** @description COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2). */
             cod_to_pay_out_millimes: components["schemas"]["Money"] | null;
-            /** @description Invoiced in the period, in millimes. */
-            invoiced_millimes: components["schemas"]["Money"];
+            /** @description Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30). */
+            invoiced_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description A part over a whole, `part` <= `whole`. The screen computes the percentage; there is no target (none is in the spec). */
+        DashboardRatio: {
+            part: components["schemas"]["DashboardCount"];
+            whole: components["schemas"]["DashboardCount"];
         };
         DashboardToHandle: {
             /** @description Open claims of critical priority. Null until claims have a priority (no such field exists yet). */
-            critical_claims: components["schemas"]["Count"] | null;
-            /** @description Incidents not yet closed. */
-            open_incidents: components["schemas"]["Count"];
-            /** @description R210. Orders `confirmed` with no driver for longer than the waiting time of the dispatch setting (shorter for Express). Null while no such setting exists: the delay is [À FIXER] (GOFAST gave none) and none is invented. */
-            unassigned_too_long: components["schemas"]["Count"] | null;
+            critical_claims: components["schemas"]["DashboardCount"] | null;
+            /** @description Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`. */
+            open_incidents: components["schemas"]["DashboardCount"];
+            /** @description Orders `confirmed` with no active pickup mission (no driver). All of them are counted, with no threshold. */
+            unassigned: {
+                count: components["schemas"]["DashboardCount"];
+                /** @description Since when the oldest of them has been waiting. Null when `count` is 0. */
+                oldest_waiting_since: components["schemas"]["UtcTimestamp"] | null;
+            };
+            /** @description R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist. */
+            unconfirmed_too_long: components["schemas"]["DashboardCount"] | null;
         };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
@@ -1327,11 +1337,12 @@ export interface components {
             phone_check_id?: components["schemas"]["PhoneCheckId"] | null;
         };
         HourCount: {
-            current: components["schemas"]["Count"];
+            /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). */
+            current: components["schemas"]["DashboardCount"] | null;
             /** @description The Tunis hour (Africa/Tunis), not UTC. */
             hour: number;
-            /** @description The same hour on the same weekday one week earlier. */
-            last_week: components["schemas"]["Count"];
+            /** @description The same hour on the same weekday one week earlier. Null for a future hour of today. */
+            last_week: components["schemas"]["DashboardCount"] | null;
         };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
         InternalErrorBody: {
@@ -1676,9 +1687,9 @@ export interface components {
         };
         /** @description The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0. */
         OrdersCreated: {
-            current: components["schemas"]["Count"];
-            /** @description Orders created in the same span one week earlier. */
-            previous: components["schemas"]["Count"];
+            current: components["schemas"]["DashboardCount"];
+            /** @description Orders created in the previous span. For `today`: the same weekday last week, up to the same clock time (Africa/Tunis). For `7d` and `30d`: the previous span of the same length, ending at `period_start`. */
+            previous: components["schemas"]["DashboardCount"];
         };
         /** @description The pickup. `slot` is the window the driver comes in. */
         OrderSenderInput: {
@@ -1858,11 +1869,6 @@ export interface components {
         QuoteZone: {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
-        };
-        /** @description A part over a whole. The screen computes the percentage; there is no target (none is in the spec). */
-        Ratio: {
-            part: components["schemas"]["Count"];
-            whole: components["schemas"]["Count"];
         };
         /** Format: uuid */
         ResourceId: string;

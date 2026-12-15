@@ -1420,8 +1420,10 @@ describe("BO-01 dashboard (26d)", () => {
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
   const required = (name: string) => (schemas[name]?.required ?? []) as string[];
   const nullable = (schema: Json | undefined) => JSON.stringify(schema).includes('"type":"null"');
+  // DR02 (recette.md): Dir, Ops, Cpt, Adm see the money.
+  const DR02 = ["management", "operations", "accountant", "admin"];
 
-  it("DR01 roles, no replay, an addition, and says accountant gets 403", () => {
+  it("DR01 roles, no replay, an addition", () => {
     expect(dash?.method).toBe("GET");
     expect(dash?.path).toBe("/v1/dashboard");
     expect(dash?.op["x-roles"]).toEqual([
@@ -1435,7 +1437,7 @@ describe("BO-01 dashboard (26d)", () => {
     expect(dash?.op["x-roles"]).not.toContain("accountant");
     expect(dash?.op["x-replay"]).toBe("none");
     expect(dash?.op["x-cahier"]).toBe("addition");
-    expect(String(dash?.op.description)).toMatch(/accountant[^.]*403/);
+    expect(String(dash?.op.description)).not.toMatch(/accountant/);
     expect(Object.keys(dash?.op.responses as Json)).toEqual(["200", "400", "401", "403", "500"]);
   });
 
@@ -1448,46 +1450,92 @@ describe("BO-01 dashboard (26d)", () => {
   });
 
   it("what cannot be computed yet is nullable and says why", () => {
-    const ratioHolder = (n: string) => props("DashboardCounts")[n];
-    expect(nullable(ratioHolder("delivery_success"))).toBe(true);
-    expect(String(ratioHolder("delivery_success")?.description)).toMatch(/P1c/);
-    expect(nullable(ratioHolder("on_time_delivery"))).toBe(true);
+    const counts = (n: string) => props("DashboardCounts")[n];
+    expect(nullable(counts("delivery_success"))).toBe(true);
+    expect(String(counts("delivery_success")?.description)).toMatch(/P1c/);
+    for (const key of ["late", "on_time_delivery"]) {
+      expect(nullable(counts(key)), key).toBe(true);
+      expect(String(counts(key)?.description), key).toContain("decision pending with Helmi, 15 Dec");
+    }
+    expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
+    expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
     const handle = props("DashboardToHandle");
-    expect(nullable(handle.unassigned_too_long)).toBe(true);
-    expect(String(handle.unassigned_too_long?.description)).toContain("[À FIXER]");
+    expect(nullable(handle.unconfirmed_too_long)).toBe(true);
+    expect(String(handle.unconfirmed_too_long?.description)).toContain("[À FIXER]");
+    expect(String(handle.unconfirmed_too_long?.description)).toContain("R210");
+    expect(String(handle.unassigned?.description)).not.toContain("R210");
+    expect(JSON.stringify(handle.unassigned)).not.toContain("[À FIXER]");
     expect(nullable(handle.critical_claims)).toBe(true);
     expect(String(handle.critical_claims?.description)).toMatch(/priority/);
+    expect(required("DashboardToHandle")).toContain("open_incidents");
+    expect(nullable(handle.open_incidents)).toBe(false);
+    expect(String(handle.open_incidents?.description)).toMatch(/pickup_failed[^.]*delivery_failed/);
+    const drivers = props("DashboardDrivers");
+    for (const key of ["available", "on_run", "offline"]) expect(nullable(drivers[key]), key).toBe(true);
+    expect(String(schemas.DashboardDrivers?.description)).toContain("driver_devices.last_seen_at");
+    expect(JSON.stringify(schemas.DashboardDrivers)).not.toMatch(/G-40|300/);
     const money = props("DashboardMoney");
+    expect(nullable(money.invoiced_millimes)).toBe(true);
+    expect(String(money.invoiced_millimes?.description)).toContain("reponses-gofast.md:30");
     for (const key of ["cash_with_drivers_millimes", "cod_to_pay_out_millimes"]) {
       expect(nullable(money[key]), key).toBe(true);
       expect(String(money[key]?.description), key).toMatch(/phase 2/);
     }
+    expect(String(money.cod_to_pay_out_millimes?.description)).toMatch(/R707/);
     expect(nullable(props("Dashboard").by_hour)).toBe(true);
+    expect(nullable(props("HourCount").current)).toBe(true);
+    expect(nullable(props("HourCount").last_week)).toBe(true);
   });
 
-  it("money is optional (DR02 roles only) and every amount is Money in millimes", () => {
+  it("comparison is named previous and defined per period", () => {
+    const previous = props("OrdersCreated").previous;
+    expect(previous).toBeDefined();
+    expect(String(previous?.description)).toMatch(/same weekday last week/);
+    expect(String(previous?.description)).toMatch(/ending at `period_start`/);
+  });
+
+  it("money is optional, x-roles is DR02 within the route roles, and every amount is Money in millimes", () => {
     expect(required("Dashboard")).not.toContain("money");
     expect(props("Dashboard").money).toMatchObject({ $ref: "#/components/schemas/DashboardMoney" });
     expect(String(props("Dashboard").money?.description)).toMatch(/DR02/);
+    const routeRoles = dash?.op["x-roles"] as string[];
+    const expected = DR02.filter((r) => routeRoles.includes(r));
+    expect(props("Dashboard").money?.["x-roles"]).toEqual(expected);
+    expect(expected).toEqual(["management", "operations", "admin"]);
     for (const [key, value] of Object.entries(props("DashboardMoney"))) {
       expect(key).toMatch(/_millimes$/);
       expect(JSON.stringify(value), key).toContain("#/components/schemas/Money");
     }
   });
 
-  it("times are UTC date-times and hours are Tunis hours 0 to 23", () => {
+  it("times are UTC date-times, the interval is half-open and hours are Tunis hours 0 to 23", () => {
     for (const key of ["period_start", "period_end", "generated_at"]) {
       expect(JSON.stringify(props("Dashboard")[key]), key).toContain("UtcTimestamp");
     }
+    expect(String(props("Dashboard").period_end?.description)).toMatch(/half-open/);
+    expect(String(dash?.op.description)).toContain("Africa/Tunis");
     expect(props("HourCount").hour).toMatchObject({ minimum: 0, maximum: 23 });
     expect(String(props("HourCount").hour?.description)).toMatch(/Tunis/);
     expect(JSON.stringify(props("AtRiskOrder").eta_at)).toContain("UtcTimestamp");
   });
 
-  it("at_risk holds at most 10 orders and names no phone or address", () => {
+  it("at_risk holds at most 10 orders with the exact keys and no phone or address", () => {
     expect(props("Dashboard").at_risk).toMatchObject({ maxItems: 10 });
-    const keys = Object.keys(props("AtRiskOrder"));
-    expect(keys).toEqual(expect.arrayContaining(["tracking_number", "service", "driver_name"]));
-    expect(keys.join()).not.toMatch(/phone|address|street/);
+    expect(Object.keys(props("AtRiskOrder"))).toEqual([
+      "order_id",
+      "tracking_number",
+      "service",
+      "status",
+      "eta_at",
+      "minutes_left",
+      "driver_first_name",
+    ]);
+    expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last/);
+  });
+
+  it("ratios and counts carry the dashboard prefix and part <= whole", () => {
+    expect(schemas.DashboardRatio).toBeDefined();
+    expect(schemas.DashboardCount).toBeDefined();
+    expect(String(schemas.DashboardRatio?.description)).toContain("`part` <= `whole`");
   });
 });

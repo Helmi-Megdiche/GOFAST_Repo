@@ -1,25 +1,27 @@
 # BO-01, the back-office dashboard (26d). Read only. Every value that cannot be computed yet is nullable, with the reason in its description.
-Count:
+DashboardCount:
   type: integer
   minimum: 0
-Ratio:
+DashboardRatio:
   type: object
-  description: A part over a whole. The screen computes the percentage; there is no target (none is in the spec).
+  description: A part over a whole, `part` <= `whole`. The screen computes the percentage; there is no target (none is in the spec).
   required: [part, whole]
   additionalProperties: false
   properties:
-    part: { $ref: "#/Count" }
-    whole: { $ref: "#/Count" }
+    part: { $ref: "#/DashboardCount" }
+    whole: { $ref: "#/DashboardCount" }
 OrdersCreated:
   type: object
   description: The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0.
   required: [current, previous]
   additionalProperties: false
   properties:
-    current: { $ref: "#/Count" }
+    current: { $ref: "#/DashboardCount" }
     previous:
-      description: Orders created in the same span one week earlier.
-      $ref: "#/Count"
+      description: >-
+        Orders created in the previous span. For `today`: the same weekday last week, up to the same clock time (Africa/Tunis). For `7d`
+        and `30d`: the previous span of the same length, ending at `period_start`.
+      $ref: "#/DashboardCount"
 HourCount:
   type: object
   required: [hour, current, last_week]
@@ -30,10 +32,12 @@ HourCount:
       minimum: 0
       maximum: 23
       description: The Tunis hour (Africa/Tunis), not UTC.
-    current: { $ref: "#/Count" }
+    current:
+      description: Orders created in this hour today. Null for an hour that has not started yet (future hour).
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
     last_week:
-      description: The same hour on the same weekday one week earlier.
-      $ref: "#/Count"
+      description: The same hour on the same weekday one week earlier. Null for a future hour of today.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
 DashboardCounts:
   type: object
   required:
@@ -48,80 +52,102 @@ DashboardCounts:
   properties:
     orders_created: { $ref: "#/OrdersCreated" }
     late:
-      description: Orders whose `eta_at` is past and that are not in a final state.
-      $ref: "#/Count"
+      description: >-
+        Orders whose promised time (`eta_at`) is past and that are not in a final state. Null until the promised time is defined
+        (decision pending with Helmi, 15 Dec): `eta_at` is not stored yet.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
     in_progress:
-      description: Orders not in a final state, the whole of the late ones.
-      $ref: "#/Count"
+      description: >-
+        Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`,
+        `picked_up`, `in_transit` and `pickup_failed` (RV-14: every non-final state, listed here so a new state is a contract change).
+        The late ones are part of it.
+      $ref: "#/DashboardCount"
     failed_pickups:
-      description: Pickups that failed in the period (order state `pickup_failed`).
-      $ref: "#/Count"
+      description: >-
+        Status events with `to_status` `pickup_failed` (orders) and `occurred_at` in [`period_start`, `period_end`). Each failure counts.
+      $ref: "#/DashboardCount"
     failed_deliveries:
-      description: Delivery attempts that failed in the period (parcel state `delivery_failed`).
-      $ref: "#/Count"
+      description: >-
+        Status events with `to_status` `delivery_failed` (parcels) and `occurred_at` in [`period_start`, `period_end`). Each failure
+        counts: a parcel that fails twice counts twice.
+      $ref: "#/DashboardCount"
     on_time_delivery:
-      description: Orders delivered in the period, `part` of them on time (not after `eta_at`). Null when none was delivered.
-      oneOf: [{ $ref: "#/Ratio" }, { type: "null" }]
+      description: >-
+        Orders delivered in the period, `part` of them on time (not after the promised time). Null until the promised time is defined
+        (decision pending with Helmi, 15 Dec), and when none was delivered.
+      oneOf: [{ $ref: "#/DashboardRatio" }, { type: "null" }]
     delivery_success:
       description: >-
-        `part` delivered over `whole` finished (delivered, failed or returned), customer refusals left out. Null for now: leaving the
-        refusals out needs the failure reason, which comes with P1c.
-      oneOf: [{ $ref: "#/Ratio" }, { type: "null" }]
+        Per order: `part` delivered over `whole` = delivered + partially_delivered + returned + lost. `canceled` is excluded. Customer
+        refusals are to be excluded too once P1c gives the failure reason: null until then.
+      oneOf: [{ $ref: "#/DashboardRatio" }, { type: "null" }]
 DashboardDrivers:
   type: object
-  description: Active driver accounts by state, from their presence (a position or heartbeat inside the window) and their open missions.
-  required: [available, on_run, offline, presence_window_seconds]
+  description: >-
+    Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the
+    presence window, an admin setting [À FIXER]. Every count is null until that setting exists.
+  required: [available, on_run, offline]
   additionalProperties: false
   properties:
     available:
-      description: On duty, present and with no accepted or arrived mission.
-      $ref: "#/Count"
+      description: On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
     on_run:
-      description: With an accepted or arrived mission.
-      $ref: "#/Count"
+      description: With an accepted or arrived mission. Null until the presence window setting exists.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
     offline:
-      description: Off duty, or not seen inside the window.
-      $ref: "#/Count"
-    presence_window_seconds:
-      type: integer
-      minimum: 1
-      description: How long after its last signal a driver counts as present (G-40, PROVISIONAL 300 s, admin setting).
+      description: Off duty, or not seen within the presence window. Null until the presence window setting exists.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
 DashboardToHandle:
   type: object
-  required: [unassigned_too_long, open_incidents, critical_claims]
+  required: [unconfirmed_too_long, unassigned, open_incidents, critical_claims]
   additionalProperties: false
   properties:
-    unassigned_too_long:
+    unconfirmed_too_long:
       description: >-
-        R210. Orders `confirmed` with no driver for longer than the waiting time of the dispatch setting (shorter for Express). Null while
-        no such setting exists: the delay is [À FIXER] (GOFAST gave none) and none is invented.
-      oneOf: [{ $ref: "#/Count" }, { type: "null" }]
+        R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin
+        setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+    unassigned:
+      description: >-
+        Orders `confirmed` with no active pickup mission (no driver). All of them are counted, with no threshold.
+      type: object
+      required: [count, oldest_waiting_since]
+      additionalProperties: false
+      properties:
+        count: { $ref: "#/DashboardCount" }
+        oldest_waiting_since:
+          description: Since when the oldest of them has been waiting. Null when `count` is 0.
+          oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     open_incidents:
-      description: Incidents not yet closed.
-      $ref: "#/Count"
+      description: >-
+        Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`.
+      $ref: "#/DashboardCount"
     critical_claims:
       description: Open claims of critical priority. Null until claims have a priority (no such field exists yet).
-      oneOf: [{ $ref: "#/Count" }, { type: "null" }]
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
 DashboardMoney:
   type: object
   description: >-
-    DR02. Present in the dashboard only for management, operations, accountant and admin; absent for every other role.
+    DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role.
   required: [invoiced_millimes, cash_with_drivers_millimes, cod_to_pay_out_millimes]
   additionalProperties: false
   properties:
     invoiced_millimes:
-      description: Invoiced in the period, in millimes.
-      $ref: "common.yaml#/Money"
+      description: >-
+        Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     cash_with_drivers_millimes:
       description: R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2).
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     cod_to_pay_out_millimes:
-      description: COD owed to merchants. Null until cash sessions exist (phase 2).
+      description: >-
+        COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2).
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
 AtRiskOrder:
   type: object
   description: An order that is late or has no driver. It carries no phone number or address.
-  required: [order_id, tracking_number, service, status, eta_at, minutes_left, driver_name]
+  required: [order_id, tracking_number, service, status, eta_at, minutes_left, driver_first_name]
   additionalProperties: false
   properties:
     order_id: { type: string, format: uuid }
@@ -129,12 +155,12 @@ AtRiskOrder:
     service: { $ref: "common.yaml#/ServiceCode" }
     status: { $ref: "common.yaml#/OrderStatus" }
     eta_at:
-      description: The promised time. Null when the order has none yet.
+      description: The promised time. Null until it is defined (decision pending with Helmi, 15 Dec).
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     minutes_left:
       description: Whole minutes until `eta_at`, negative when late. Null when `eta_at` is null.
       type: [integer, "null"]
-    driver_name:
+    driver_first_name:
       description: The first name of the driver on the order. Null while no driver is assigned.
       type: [string, "null"]
 Dashboard:
@@ -146,11 +172,15 @@ Dashboard:
       type: string
       enum: [today, 7d, 30d]
     period_start: { $ref: "common.yaml#/UtcTimestamp" }
-    period_end: { $ref: "common.yaml#/UtcTimestamp" }
+    period_end:
+      description: End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`.
+      $ref: "common.yaml#/UtcTimestamp"
     generated_at: { $ref: "common.yaml#/UtcTimestamp" }
     counts: { $ref: "#/DashboardCounts" }
     by_hour:
-      description: Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`.
+      description: >-
+        Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. Future hours of today carry
+        null counts.
       oneOf:
         - type: array
           minItems: 24
@@ -161,9 +191,11 @@ Dashboard:
     to_handle: { $ref: "#/DashboardToHandle" }
     money:
       description: DR02 roles only; absent for the others.
+      x-roles: [management, operations, admin]
       $ref: "#/DashboardMoney"
     at_risk:
-      description: Up to 10 orders, late or with no driver, the most late first.
+      description: >-
+        Up to 10 orders, late or with no driver, ordered by `eta_at` ascending (the most late first), nulls last, then oldest order first.
       type: array
       maxItems: 10
       items: { $ref: "#/AtRiskOrder" }
