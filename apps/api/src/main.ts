@@ -5,6 +5,7 @@ import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
+import { dashboardOptions } from "./dashboard/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
@@ -52,6 +53,7 @@ await files
   );
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 const dispatch = dispatchOptions({ db });
+const dashboard = dashboardOptions({ db });
 // GH-234 (C3): the cash sessions (FIN-06).
 const cash = cashOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
@@ -62,7 +64,18 @@ const drivers = driverOptions({
   authSecret,
   photos: { files, scanner: new ClamdScanner(clamd) },
 });
-const merged = mergeOptions(auth, pricing, orders, me, claims, dispatch, cash, drivers, contact);
+const merged = mergeOptions(
+  auth,
+  pricing,
+  orders,
+  me,
+  claims,
+  dispatch,
+  cash,
+  drivers,
+  contact,
+  dashboard,
+);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, {

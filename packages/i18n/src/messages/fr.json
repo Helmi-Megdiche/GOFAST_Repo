@@ -2366,6 +2366,81 @@
         "labelInactive": "{name}, {governorate} (désactivée)",
         "unknown": "…"
       }
+    },
+    "dashboard": {
+      "loading": "Chargement du tableau de bord…",
+      "error": "Le tableau de bord ne répond pas. Réessayez dans un instant.",
+      "retry": "Réessayer",
+      "refresh": "Actualiser",
+      "updated": "Mis à jour à <time></time>",
+      "na": "Pas encore disponible",
+      "periods": {
+        "label": "Période",
+        "today": "Aujourd'hui",
+        "7d": "<n>7</n> jours",
+        "30d": "<n>30</n> jours"
+      },
+      "handle": {
+        "title": "À traiter maintenant",
+        "unassigned": "Commandes sans livreur",
+        "unassignedSince": "La plus ancienne attend depuis <date></date>",
+        "incidents": "Incidents ouverts",
+        "unconfirmed": "Commandes à confirmer depuis trop longtemps",
+        "claims": "Réclamations critiques",
+        "open": "Ouvrir",
+        "openFor": "Ouvrir : {label}"
+      },
+      "counts": {
+        "title": "Activité",
+        "created": "Commandes créées",
+        "compareToday": "<n>{change} %</n> par rapport au même jour la semaine dernière",
+        "compareSpan": "<n>{change} %</n> par rapport à la période précédente",
+        "compareNone": "Pas de comparaison : aucune commande sur la période précédente",
+        "onTime": "Dans le délai promis",
+        "success": "Réussite hors refus client",
+        "percent": "<n>{percent} %</n>",
+        "ratio": "<n>{part}</n> sur <n>{whole}</n>",
+        "late": "En retard",
+        "lateDetail": "Sur <n>{count}</n> en cours",
+        "failedPickups": "Collectes ratées",
+        "failedDeliveries": "Livraisons ratées"
+      },
+      "hours": {
+        "title": "Commandes par heure",
+        "today": "Aujourd'hui",
+        "lastWeek": "Même jour la semaine dernière",
+        "chart": "Commandes créées par heure, aujourd'hui et la semaine dernière",
+        "table": "Voir les chiffres heure par heure",
+        "hour": "Heure",
+        "future": "À venir"
+      },
+      "drivers": {
+        "title": "Livreurs",
+        "available": "Disponibles",
+        "onRun": "En course",
+        "offline": "Hors ligne"
+      },
+      "money": {
+        "title": "Argent",
+        "invoiced": "Facturé sur la période",
+        "cash": "Espèces chez les livreurs",
+        "cod": "COD à reverser"
+      },
+      "atRisk": {
+        "title": "Commandes à risque",
+        "caption": "Commandes en retard ou sans livreur",
+        "empty": "Aucune commande à risque.",
+        "code": "Numéro",
+        "offer": "Offre",
+        "status": "Statut",
+        "delay": "Délai",
+        "driver": "Livreur",
+        "late": "Dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "left": "Reste {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "noPromise": "Pas encore d'échéance",
+        "noDriver": "Sans livreur",
+        "assign": "Affecter un livreur"
+      }
     }
   },
   "driverApp": {
