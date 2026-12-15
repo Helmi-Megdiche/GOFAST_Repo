@@ -151,7 +151,7 @@ export class PhoneChecks {
   }
 
   /**
-   * Looks at a verified check without using it: true when it is still valid for this phone and purpose (same binding as
+   * #181 (the guest order reads it before it decides) and GH-212. Looks at a verified check without using it: true when it is still valid for this phone and purpose (same binding as
    * `consume`). Nothing is deleted, so a later refusal does not cost the person a new SMS code (RV-22, GH-212 B1).
    */
   async peek(checkId: string, phone: string, purpose: Purpose, scope = ""): Promise<boolean> {
