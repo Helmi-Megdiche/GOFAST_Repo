@@ -2,6 +2,7 @@
  * BO-03 (GH-221, P2a): the staff side of the order list and of the order detail, as pure rules. The database part is in
  * `orders.repo.ts`; nothing here reads a table or the clock.
  */
+import { normalizePhone } from "@fastgo/domain";
 
 /** The parameters of `listOrders` that only staff may send (paths/orders.yaml). A customer who sends one gets 400 `staffOnly`. */
 export const STAFF_ONLY_PARAMS = [
@@ -18,8 +19,17 @@ export type StaffOnlyParam = (typeof STAFF_ONLY_PARAMS)[number];
 export const staffOnlyFields = (query: Readonly<Record<string, unknown>>): StaffOnlyParam[] =>
   STAFF_ONLY_PARAMS.filter((p) => query[p] !== undefined);
 
-/** An order is read as staff by every account that is not a customer or a merchant (the guard has checked the contract roles). */
-export const isStaffRole = (role: string): boolean => role !== "individual" && role !== "merchant";
+/** The roles of `core.staff_reads_orders` (migrations/R__access.sql). An allow-list: any other role (driver, accountant, management...) reads no order as staff. */
+export const STAFF_READ_ROLES: readonly string[] = [
+  "agent",
+  "operations",
+  "logistics",
+  "customer_service",
+  "admin",
+];
+
+/** An order is read as staff by the roles that the database lets read every order. */
+export const isStaffRole = (role: string): boolean => STAFF_READ_ROLES.includes(role);
 
 const TRACKING_TEMPLATE = "FG-XXXX-XXXX";
 /** A tracking number or the start of one: `F`, `FG-7K`, `FG-7K4M-2Q`... (R203: FG-XXXX-XXXX, A-Z and 0-9). */
@@ -30,7 +40,6 @@ const isTrackingPrefix = (text: string): boolean =>
     TRACKING_TEMPLATE[i] === "X" ? /^[A-Z0-9]$/.test(c) : c === TRACKING_TEMPLATE[i],
   );
 
-const PHONE_E164 = /^\+216[0-9]{8}$/;
 /** Trigram search needs 3 characters (pg_trgm has nothing to index below that): a shorter name is no search. */
 export const NAME_MIN_LENGTH = 3;
 
@@ -50,7 +59,9 @@ export type Search = {
  */
 export function parseSearch(raw: string): Search {
   const text = raw.trim();
-  if (PHONE_E164.test(text)) return { phone: text, trackingPrefix: null, namePattern: null };
+  // Every form a Tunisian phone is typed in (spaces, 00216, no prefix, Arabic-Indic digits) is the one exact phone search.
+  const phone = normalizePhone(text);
+  if (phone) return { phone, trackingPrefix: null, namePattern: null };
   const upper = text.toUpperCase();
   return {
     phone: null,

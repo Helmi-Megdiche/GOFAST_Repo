@@ -427,6 +427,9 @@ export class OrdersService {
         sent.map((name) => ({ name, reason: "staffOnly" })),
       );
     const q: ListQuery = { ...rest };
+    // RV-22: PostgreSQL text cannot hold a NUL (22021): `q` with one is a 400 here, not a 500 from the query.
+    if (text?.includes("\u0000"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "q", reason: "invalid" }]);
     if (sent.length > 0) {
       const search = text === undefined ? undefined : parseSearch(text);
       // Nothing can answer this `q` (1 or 2 characters, no tracking prefix): an empty page, as the contract says, not a 400.

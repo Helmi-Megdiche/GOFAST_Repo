@@ -1167,6 +1167,19 @@ describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
     expect(q.staff?.at).toBeInstanceOf(Date);
   });
 
+  it.each(["abc\u0000def", "+21620811111\u0000", "\u0000", "a\u0000"])(
+    "BO-03 RV-22 GH-221: a `q` with a NUL character (%j) is 400 VALIDATION_FAILED on q, and nothing is read",
+    async (text) => {
+      const t = withPage();
+      const res = await reasonOf(t.service.list(staff, { limit: 10, q: text }));
+      expect(res).toEqual({
+        code: "VALIDATION_FAILED",
+        fields: [{ name: "q", reason: "invalid" }],
+      });
+      expect(t.port.list).not.toHaveBeenCalled();
+    },
+  );
+
   it("BO-03: a `q` of 1 or 2 characters that is no tracking prefix answers an empty page and does not ask the database", async () => {
     const t = withPage();
     const page = await t.service.list(staff, { limit: 10, q: "sa" });

@@ -40,6 +40,26 @@ describe("BO-03 GH-221: parseSearch (the `q` of the staff list)", () => {
     expect(s.trackingPrefix).toBe("FG-");
     expect(s.namePattern).toBe("%FG-%");
   });
+  it.each([
+    ["20 811 111"],
+    ["20811111"],
+    ["0021620811111"],
+    ["+216 20 811 111"],
+    ["216 20 811 111".replace("216 ", "+216")],
+    ["٢٠ ٨١١ ١١١"],
+    ["+٢١٦٢٠٨١١١١١"],
+    ["20-811-111"],
+  ])("BO-03 GH-221: the phone form %s is the exact phone +21620811111", (text) => {
+    expect(parseSearch(text)).toEqual({
+      phone: "+21620811111",
+      trackingPrefix: null,
+      namePattern: null,
+    });
+  });
+  it("a number that is no Tunisian phone (7 or 9 digits) stays a name search", () => {
+    expect(parseSearch("2081111").phone).toBeNull();
+    expect(parseSearch("208111111").phone).toBeNull();
+  });
   it("the text is trimmed", () => {
     expect(parseSearch("  Sami Test ").namePattern).toBe("%Sami Test%");
   });
@@ -76,11 +96,15 @@ describe("BO-03 DR04 GH-221: staffOnlyFields (what a customer may not send)", ()
 });
 
 describe("BO-03 GH-221: isStaffRole", () => {
-  it("an individual and a merchant are not staff; every back-office role and the driver are", () => {
+  it("an individual and a merchant are not staff; the roles that read orders are", () => {
     expect(isStaffRole("individual")).toBe(false);
     expect(isStaffRole("merchant")).toBe(false);
     for (const r of ["agent", "operations", "logistics", "customer_service", "admin"])
       expect(isStaffRole(r)).toBe(true);
+  });
+  it("it is an allow-list (the roles of core.staff_reads_orders): driver, accountant, management, cashier and unknown roles are not staff", () => {
+    for (const r of ["driver", "cashier", "accountant", "management", "", "root", "Admin"])
+      expect(isStaffRole(r)).toBe(false);
   });
 });
 

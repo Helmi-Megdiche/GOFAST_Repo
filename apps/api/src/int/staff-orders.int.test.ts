@@ -245,6 +245,27 @@ describe("BO-03 DR04 GH-221: listOrders, the staff filters (HTTP)", () => {
     expect(trackings(await get("/v1/orders?q=Nour", agent.cookie))).toEqual([karim.tracking]);
   });
 
+  it("BO-03 RV-22: a q with a NUL character is 400 VALIDATION_FAILED on q, not a 500", async () => {
+    const agent = await person("agent");
+    for (const text of ["abc\u0000def", "+21620811111\u0000"]) {
+      const res = await get(`/v1/orders?q=${encodeURIComponent(text)}`, agent.cookie);
+      expect([text, res.statusCode, res.json().error?.code ?? res.json().code]).toEqual([
+        text,
+        400,
+        "VALIDATION_FAILED",
+      ]);
+    }
+  });
+
+  it("BO-03: a phone typed in another form finds the same order (spaces, 00216, no prefix)", async () => {
+    const agent = await person("agent");
+    for (const text of ["20 811 111", "0021620811111", "+216 20 811 111"])
+      expect([
+        text,
+        trackings(await get(`/v1/orders?q=${encodeURIComponent(text)}`, agent.cookie)),
+      ]).toEqual([text, [samir.tracking]]);
+  });
+
   it("BO-03 q: 1 or 2 characters that are no tracking prefix answer 200 with an empty page, not a 400", async () => {
     const agent = await person("agent");
     for (const text of ["a", "sa", "%_"]) {
