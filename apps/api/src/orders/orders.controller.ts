@@ -1,8 +1,25 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Logger,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { sessionCookieOptions } from "../auth/sessions.ts";
+import { describe } from "../http/error.filter.ts";
+import { ApiError } from "../http/errors.ts";
+import { GUEST_SESSIONS, type GuestSessions } from "./guest-sessions.ts";
 import { Operation } from "../http/operation.ts";
 import { pickLocale } from "../http/messages.ts";
-import { scopeOf } from "../http/idempotency.ts";
+import { guestScopeFor, scopeOf } from "../http/idempotency.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import {
   type CancelRequestIn,
@@ -27,13 +44,49 @@ type ListParams = {
 /** The orders of GH-22 (PR 4b-2a). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
 export class OrdersController {
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  private readonly log = new Logger("orders");
+  constructor(
+    @Inject(OrdersService) private readonly orders: OrdersService,
+    @Optional() @Inject(GUEST_SESSIONS) private readonly guests?: GuestSessions,
+  ) {}
 
   @Post("orders")
   @HttpCode(201)
   @Operation("createOrder")
-  createOrder(@Body() body: OrderCreate, @Req() req: FastifyRequest): Promise<OrderOut> {
-    return this.orders.create(req.actor!, body, { scope: scopeOf(req) });
+  async createOrder(
+    @Body() body: OrderCreate,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<OrderOut> {
+    if (req.actor)
+      return this.orders.create(req.actor, body, {
+        scope: scopeOf(req),
+        guestScope: guestScopeFor(req),
+      });
+    // #181 (CMD-03): no session; the guard checked the Origin and the JSON body.
+    const guests = this.guests;
+    if (!guests) throw new ApiError("AUTH_REQUIRED");
+    const { order, accountId, replay } = await this.orders.createAsGuest(body, {
+      scope: scopeOf(req),
+      locale: pickLocale(req.headers["accept-language"]),
+    });
+    // The stored answer belongs to the new account from now on (closing it erases it, RV-18).
+    req.actor = { userId: accountId, accountId, role: "individual" };
+    // R202: a replay answers the order again and opens no session, like the interceptor's stored answer (the contract:
+    // "A replay sets none"). The way back is the password reset.
+    if (replay) return order;
+    // The order is committed: it is answered 201 whatever happens to the session. Without a cookie the person signs in
+    // later through the password reset (the order's SMS gives the tracking number).
+    try {
+      void reply.setCookie(
+        guests.cookieName,
+        await guests.open(accountId),
+        sessionCookieOptions(false),
+      );
+    } catch (error) {
+      this.log.error(`guest session not opened after order ${order.id}: ${describe(error)}`);
+    }
+    return order;
   }
 
   @Get("orders")

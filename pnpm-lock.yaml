@@ -541,22 +541,29 @@ importers:
         version: 8.72.1(eslint@10.14.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
 
   packages/contract:
-    devDependencies:
-      '@fastgo/config':
-        specifier: workspace:*
-        version: link:../config
-      '@redocly/cli':
-        specifier: 2.78.0
-        version: 2.78.0
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+    dependencies:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
       ajv-formats:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@fastgo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@fastgo/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@redocly/cli':
+        specifier: 2.78.0
+        version: 2.78.0
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
       eslint:
         specifier: ^10.14.0
         version: 10.14.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -569,9 +576,6 @@ importers:
       vitest:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1))
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   packages/domain:
     dependencies:

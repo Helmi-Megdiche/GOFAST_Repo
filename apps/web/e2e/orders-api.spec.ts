@@ -1,5 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
+import { NOTIFICATIONS, uuid } from "./contract-fixtures";
 
 /**
  * Client orders and public tracking on the API adapter (#20, PR 20-c).
@@ -9,6 +11,7 @@ import type { components } from "@fastgo/contract";
 
 const CODE = "FG-5A1C-0002";
 const ID = "0b6f7f0e-1111-4222-8333-444455556666";
+const ACCOUNT_ID = uuid(1);
 
 type Reply = { status: number; body?: unknown } | "abort";
 type Call = {
@@ -21,8 +24,8 @@ type Call = {
 type Handler = (call: Call) => Reply;
 
 const me = {
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: ACCOUNT_ID,
+  user_id: ACCOUNT_ID,
   kind: "customer",
   role: null,
   contract: null,
@@ -32,7 +35,7 @@ const me = {
   email: null,
   google: false,
   locale: "fr",
-  notifications: {},
+  notifications: NOTIFICATIONS,
 };
 
 type Order = components["schemas"]["Order"];
@@ -41,8 +44,8 @@ const order = (over: Partial<Order> = {}): Order => ({
   id: ID,
   tracking_number: CODE,
   address_unconfirmed: false,
-  departure: { zone_id: "z1", zone_name: "Tunis" },
-  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  departure: { zone_id: uuid(11), zone_name: "Tunis" },
+  arrival: { zone_id: uuid(12), zone_name: "Sfax" },
   pickup_slot: { start_at: "2026-11-11T08:00:00Z", end_at: "2026-11-11T10:00:00Z" },
   status: "confirmed",
   service: "express",
@@ -57,7 +60,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   recipient: { name: "Sami Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
   parcels: [
     {
-      id: "p1",
+      id: uuid(21),
       index: 1,
       barcode: "BC-1",
       type: "medium",
@@ -125,25 +128,36 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
         next_cursor: null,
       },
     }),
-    [`GET /v1/orders/${ID}`]: () => ({ status: 200, body: state.order }),
+    [`GET /v1/orders/${ID}`]: () => ({
+      status: 200,
+      body: {
+        ...state.order,
+        events: [
+          { status: "received", at: "2026-11-10T08:00:00Z" },
+          { status: "confirmed", at: "2026-11-10T08:05:00Z" },
+        ],
+      },
+    }),
     [`GET /v1/tracking/${CODE}`]: () => ({
       status: 200,
       body: tracking({ status: state.order.status }),
     }),
   };
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "fg.mock.session",
-      JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
-        role: null,
-        kind: "customer",
-        contract: null,
-        phoneVerified: true,
-        maskedPhone: "+216 55 ••• 456",
-      }),
-    ),
+  await page.addInitScript(
+    (accountId) =>
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId: accountId,
+          role: null,
+          kind: "customer",
+          contract: null,
+          phoneVerified: true,
+          maskedPhone: "+216 55 ••• 456",
+        }),
+      ),
+    ACCOUNT_ID,
   );
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
@@ -159,7 +173,12 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
     const handler = on[key] ?? defaults[key];
     if (!handler) {
       state.unexpected.push(key);
-      return route.fulfill({ status: 501 });
+      return route.fulfill({
+        status: 501,
+        headers: offContract(
+          "501 'not faked by this spec' fallback: the test fails on state.unexpected",
+        ),
+      });
     }
     const reply = handler(state.calls[state.calls.length - 1]!);
     if (reply === "abort") return route.abort("failed");

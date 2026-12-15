@@ -6,7 +6,11 @@ import type { Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
 import { DriverController } from "./driver.controller.ts";
+import type { FileReader, FileStore } from "../files/file-store.ts";
+import type { VirusScanner } from "../files/scan.ts";
 import { DriverService } from "./driver.service.ts";
+import { PhotosController } from "./photos.controller.ts";
+import { MissionPhotosService } from "./photos.service.ts";
 import { StagingController, StagingService } from "./staging.controller.ts";
 
 /**
@@ -19,6 +23,8 @@ export function driverOptions(deps: {
   authSecret: string;
   passwords?: Passwords;
   now?: () => Date;
+  /** GH-230: the failure photo needs the object store and the virus scan; without them the two photo routes are not mounted. */
+  photos?: { files: FileStore & FileReader; scanner: VirusScanner };
 }): Pick<AppOptions, "controllers" | "providers"> {
   const service = new DriverService({
     db: deps.db,
@@ -29,11 +35,15 @@ export function driverOptions(deps: {
     limiter: new RateLimiter(deps.redis),
     now: deps.now,
   });
+  const photos = deps.photos
+    ? new MissionPhotosService({ db: deps.db, ...deps.photos, now: deps.now })
+    : null;
   return {
-    controllers: [DriverController, StagingController],
+    controllers: [DriverController, StagingController, ...(photos ? [PhotosController] : [])],
     providers: [
       { provide: DriverService, useValue: service },
       { provide: StagingService, useValue: new StagingService(deps.db) },
+      ...(photos ? [{ provide: MissionPhotosService, useValue: photos }] : []),
     ],
   };
 }

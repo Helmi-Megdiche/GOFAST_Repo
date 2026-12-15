@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
+import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
 import { OwnerCheck, SessionResolver, type Actor } from "./session.ts";
@@ -74,6 +75,7 @@ export class ApiGuard implements CanActivate {
     @Inject(SessionResolver) private readonly sessions: SessionResolver,
     @Inject(OwnerCheck) private readonly owners: OwnerCheck,
     @Optional() @Inject(ON_INVALID_INPUT) private readonly onInvalid?: InvalidInputHooks,
+    @Optional() @Inject(CSRF_OPTIONS) private readonly csrf?: CsrfOptions,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -92,10 +94,14 @@ export class ApiGuard implements CanActivate {
         cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
         bearer,
       });
-      if (!req.actor) throw new ApiError("AUTH_REQUIRED");
-      if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
-      const params = (req.params ?? {}) as Record<string, unknown>;
-      if (!(await this.owners.allows(req.actor, op, params))) throw new ApiError("NOT_FOUND");
+      // #181: a route open to a guest takes a request with no live session; the handler sees `actor` null.
+      if (!req.actor && op.roles.includes("guest")) req.actor = null;
+      else if (!req.actor) throw new ApiError("AUTH_REQUIRED");
+      else {
+        if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
+        const params = (req.params ?? {}) as Record<string, unknown>;
+        if (!(await this.owners.allows(req.actor, op, params))) throw new ApiError("NOT_FOUND");
+      }
     }
 
     const fields: FieldError[] = [];
@@ -121,12 +127,33 @@ export class ApiGuard implements CanActivate {
         // GH-27: a multipart route takes nothing else (a JSON body would skip the file rules of the parser).
         fields.push({ name: "body", reason: "invalidBody" });
       } else if (!op.body(req.body)) {
-        fields.push(...toFields(op.body.errors as AjvError[]));
+        // A file part is read into `req.uploads`, not `req.body`: a binary property the schema requires is checked by the
+        // route (GH-230: `file` required, answered 400 by the service), so Ajv's "missing" for it is not a field error.
+        const fileFields = op.multipart?.fileFields;
+        const errors = (op.body.errors as AjvError[]).filter(
+          (e) =>
+            !(
+              fileFields &&
+              e.keyword === "required" &&
+              e.instancePath === "" &&
+              fileFields.has(String(e.params.missingProperty))
+            ),
+        );
+        fields.push(...toFields(errors));
       }
     }
     if (fields.length > 0) {
       await this.onInvalid?.[id!]?.(req); // may throw a 429 instead (the tracking counts a malformed number)
       throw new ApiError("VALIDATION_FAILED", fields);
+    }
+    // #181: a guest's answer signs the browser in, so it must come from the site itself, like a write that carries the
+    // cookie (CsrfGuard): an allowed Origin and a JSON body. Here, before the idempotency interceptor, so a replay or a
+    // KEY_REUSED is never answered to another site. No CSRF options (a process without sign-in): no guest.
+    if (req.actor === null && op.roles.includes("guest")) {
+      const origin = req.headers.origin;
+      const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
+      if (!this.csrf || !origin || !this.csrf.allowedOrigins.includes(origin) || !json)
+        throw new ApiError("ACCESS_DENIED");
     }
     return true;
   }

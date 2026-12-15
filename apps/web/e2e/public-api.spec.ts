@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, test } from "./contract";
+import { apiError } from "./contract-fixtures";
 import { axe, LOCALES, noOverflow, shot, VIEWPORTS } from "./helpers";
 import { catalog, funnelReply, ZONES } from "./funnel-api";
 
@@ -23,7 +25,8 @@ async function fakeApi(page: Page) {
       checks.push(body);
       planned = next.shift();
     }
-    const reply = (await planned) ?? funnelReply(key, body) ?? { status: 501 };
+    const known = (await planned) ?? funnelReply(key, body);
+    const reply = known ?? { status: 501 };
     await route.fulfill({
       status: reply.status,
       contentType: "application/json",
@@ -110,11 +113,11 @@ test("GH-164 R201 zones: in zone, out of zone and the limit come from the API", 
   await submit.click();
   await expect(main(page).getByText("Nous n'y livrons pas encore.")).toBeVisible();
 
-  next.push({ status: 429 });
+  next.push({ status: 429, body: apiError(429) });
   await submit.click();
   await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
 
-  next.push({ status: 500 });
+  next.push({ status: 500, body: apiError(500) });
   await submit.click();
   await expect(main(page).getByText("L'adresse ne peut pas être vérifiée")).toBeVisible();
 

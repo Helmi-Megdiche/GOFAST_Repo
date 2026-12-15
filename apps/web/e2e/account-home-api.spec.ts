@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, test } from "./contract";
+import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 
 /**
@@ -12,12 +14,17 @@ type Order = components["schemas"]["Order"];
 type Me = components["schemas"]["Me"];
 type Reply = { status: number; body?: unknown } | "abort";
 
+const ACCOUNT_ID = uuid(1);
+const ORDER_ID = uuid(2);
+const ZONE_TUNIS = uuid(3);
+const ZONE_SFAX = uuid(4);
+const PARCEL_ID = uuid(5);
 const OPEN_CODE = "FG-7B2D-0001";
 const DONE_CODE = "FG-7B2D-0009";
 
 const ME: Me = {
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: ACCOUNT_ID,
+  user_id: ACCOUNT_ID,
   kind: "customer",
   role: null,
   contract: null,
@@ -27,15 +34,15 @@ const ME: Me = {
   email: null,
   google: false,
   locale: "fr",
-  notifications: { sms: true, email: false, offers: false },
+  notifications: NOTIFICATIONS,
 };
 
 const order = (over: Partial<Order> = {}): Order => ({
-  id: "0b6f7f0e-1111-4222-8333-444455556666",
+  id: ORDER_ID,
   tracking_number: OPEN_CODE,
   address_unconfirmed: false,
-  departure: { zone_id: "z1", zone_name: "Tunis" },
-  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  departure: { zone_id: ZONE_TUNIS, zone_name: "Tunis" },
+  arrival: { zone_id: ZONE_SFAX, zone_name: "Sfax" },
   pickup_slot: { start_at: "2026-11-11T08:00:00Z", end_at: "2026-11-11T10:00:00Z" },
   status: "confirmed",
   service: "express",
@@ -51,7 +58,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   recipient: { name: "Rim Test", phone: "+21698000002", address: "2 rue B", city: "Sfax" },
   parcels: [
     {
-      id: "p1",
+      id: PARCEL_ID,
       index: 1,
       barcode: "BC-1",
       type: "medium",
@@ -71,8 +78,10 @@ const order = (over: Partial<Order> = {}): Order => ({
 });
 
 const DONE = order({ tracking_number: DONE_CODE, status: "delivered", total_millimes: 9800 });
-const FAULT = {
-  error: { code: "X", message: "SERVER TEXT, never shown", fields: [], trace_id: "tr-e2e" },
+/** A contract error body whose message must never reach the screen. */
+const fault = (status: number) => {
+  const body = apiError(status);
+  return { ...body, error: { ...body.error, message: "SERVER TEXT, never shown" } };
 };
 
 /** The two lists are told apart by their `status` filter. Anything else is unexpected. */
@@ -81,19 +90,21 @@ async function fakeApi(
   replies: { me?: () => Reply; open?: () => Reply; done?: () => Reply } = {},
 ) {
   const state = { calls: [] as string[], unexpected: [] as string[] };
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "fg.mock.session",
-      JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
-        role: null,
-        kind: "customer",
-        contract: null,
-        phoneVerified: true,
-        maskedPhone: "+216 55 ••• 456",
-      }),
-    ),
+  await page.addInitScript(
+    (accountId) =>
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId: accountId,
+          role: null,
+          kind: "customer",
+          contract: null,
+          phoneVerified: true,
+          maskedPhone: "+216 55 ••• 456",
+        }),
+      ),
+    ACCOUNT_ID,
   );
   const list = (items: Order[]): Reply => ({ status: 200, body: { items, next_cursor: null } });
   await page.route("**/v1/**", async (route: Route) => {
@@ -193,8 +204,8 @@ test("C01: a closed recipient shows the translated label (RV-32)", async ({ page
 // RV-36: both redirects come from the session guard (require-session.tsx). The client drops the
 // session copy on any 401, so the guard answers before the loader does, also for an orders 401.
 for (const [route, replies] of [
-  ["/v1/orders", { open: () => ({ status: 401, body: FAULT }) }],
-  ["/v1/me", { me: () => ({ status: 401, body: FAULT }) }],
+  ["/v1/orders", { open: () => ({ status: 401, body: fault(401) }) }],
+  ["/v1/me", { me: () => ({ status: 401, body: fault(401) }) }],
 ] as const) {
   test(`C01: a 401 from ${route} goes to sign-in and keeps the query`, async ({ page }) => {
     await fakeApi(page, replies);
@@ -204,7 +215,7 @@ for (const [route, replies] of [
 }
 
 for (const [name, failure] of [
-  ["a 500", { status: 500, body: FAULT }],
+  ["a 500", { status: 500, body: fault(500) }],
   ["a cut connection", "abort"],
 ] as const) {
   test(`C01: ${name} shows the retry view, and retry loads the screen`, async ({ page }) => {

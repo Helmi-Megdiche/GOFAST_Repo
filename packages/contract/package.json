@@ -6,6 +6,7 @@
   "description": "The API contract: openapi.yaml is written by hand and is the reference (docs/spec/technique-api.md).",
   "exports": {
     ".": "./src/index.ts",
+    "./check": "./src/check.ts",
     "./openapi.bundled.yaml": "./dist/openapi.bundled.yaml"
   },
   "scripts": {
@@ -16,16 +17,19 @@
     "typecheck": "tsc --noEmit",
     "test": "pnpm bundle && vitest run"
   },
-  "devDependencies": {
-    "@fastgo/config": "workspace:*",
-    "@redocly/cli": "2.78.0",
-    "@types/node": "^24.0.0",
+  "dependencies": {
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@fastgo/config": "workspace:*",
+    "@fastgo/domain": "workspace:*",
+    "@redocly/cli": "2.78.0",
+    "@types/node": "^24.0.0",
     "eslint": "^10.14.0",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
-    "vitest": "5.1.0",
-    "yaml": "2.9.1"
+    "vitest": "5.1.0"
   }
 }

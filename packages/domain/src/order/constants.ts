@@ -169,3 +169,6 @@ export const CASH_WARN_PERCENT = 80;
  * day after the oldest unremitted collection.
  */
 export const CASH_HANDOVER_CUTOFF_HOUR_TUNIS = 18;
+
+/** PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): R304, D8: the handover is due this many Tunis days after the oldest unremitted collection. */
+export const CASH_HANDOVER_DAY_OFFSET = 1;

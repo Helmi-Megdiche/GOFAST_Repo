@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
+import { uuid } from "./contract-fixtures";
 
 /**
  * The API side of W11 to W14 for the api specs (GH-158): the catalog, the zone check and the quote,
@@ -11,6 +12,94 @@ type Catalog = components["schemas"]["ServiceCatalog"];
 type ZoneCheck = components["schemas"]["ZoneCheck"];
 type Quote = components["schemas"]["Quote"];
 type QuoteRequest = components["schemas"]["QuoteRequest"];
+type Order = components["schemas"]["Order"];
+type OrderCreate = components["schemas"]["OrderCreate"];
+type Me = components["schemas"]["Me"];
+
+/** The fake accounts of the api specs: the contract wants UUIDs. */
+export const ACCOUNTS = {
+  customer: uuid(101),
+  other: uuid(102),
+  returnDue: uuid(103),
+} as const;
+
+/** GET /v1/me for a customer (a full `Me`). */
+export const meFor = (over: Partial<Me> = {}): Me => ({
+  account_id: ACCOUNTS.customer,
+  user_id: ACCOUNTS.customer,
+  kind: "customer",
+  role: null,
+  contract: null,
+  phone_verified: true,
+  name: "Nour H.",
+  phone: "+21620000000",
+  email: null,
+  google: false,
+  locale: "fr",
+  notifications: { sms: true, email: false, offers: false },
+  ...over,
+});
+
+export const ORDER_NUMBER = "FG-5A1C-0158";
+export const ORDER_ID = uuid(201);
+
+/** The API's answer to POST /v1/orders: the order it just stored, built from the request. */
+export function orderFor(body: OrderCreate, over: Partial<Order> = {}): Order {
+  const zone = (id: string | undefined) => ({
+    zone_id: id ?? ZONES.tunis,
+    zone_name: id === ZONES.marsa ? "La Marsa" : "Bab Bhar",
+  });
+  const party = (p: OrderCreate["sender"] | OrderCreate["recipient"]) => ({
+    name: p.name,
+    phone: p.phone,
+    address: p.address.text,
+    city: null,
+  });
+  return {
+    id: ORDER_ID,
+    tracking_number: ORDER_NUMBER,
+    address_unconfirmed: false,
+    cod_total_millimes: 0,
+    departure: zone(body.sender.address.zone_id),
+    arrival: zone(body.recipient.address.zone_id),
+    pickup_slot: body.sender.slot,
+    status: "received",
+    service: body.service.code,
+    payment_mode: body.payment_mode,
+    freight_payer: "sender",
+    total_millimes: body.accepted_total_millimes,
+    lines: [
+      {
+        kind: "base",
+        unit_millimes: body.accepted_total_millimes,
+        count: 1,
+        millimes: body.accepted_total_millimes,
+      },
+    ],
+    created_at: MORNING.toISOString(),
+    eta_at: null,
+    sender: party(body.sender),
+    recipient: party(body.recipient),
+    parcels: body.parcel.parcels.map((parcel, i) => ({
+      id: uuid(300 + i),
+      index: i + 1,
+      barcode: `BC-${i + 1}`,
+      type: body.parcel.type,
+      weight_declared_g: parcel.weight_g,
+      weight_measured_g: null,
+      cod_millimes: 0,
+      proof_level: "codeOrPhotoWithPosition",
+      proof_at: null,
+      status: "to_collect",
+      attempts: 0,
+    })),
+    loss_reported: false,
+    cancel: null,
+    cancel_option: { option: "free", fee_millimes: null },
+    fragile: body.parcel.fragile ?? false,
+    ...over,
+  };
+}
 
 export const ZONES = {
   tunis: "11111111-1111-4111-8111-111111111111",
