@@ -294,7 +294,14 @@ afterAll(async () => {
 
 // Schemathesis 4 tests the running API against the bundled contract. Only the operations that have a
 // handler are included; each PR adds its own `--include-operation-id` as it lands (PR 4a, PR 4b).
-const IMPLEMENTED = ["getHealth", "listServices", "createZoneCheck", "getQuote", "getTracking"];
+const IMPLEMENTED = [
+  "getHealth",
+  "getStaging",
+  "listServices",
+  "createZoneCheck",
+  "getQuote",
+  "getTracking",
+];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
 async function schemathesis(
@@ -348,7 +355,13 @@ describe("Schemathesis against the contract", () => {
   // GH-25 T60: the staff sign-in answers 401 to a schema-valid body that is not a staff member with the right code, which Schemathesis
   // reads as "rejected" (`positive_data_acceptance`); the contract documents that 401, and 429 after the limits. Every other check runs.
   it("finds no difference on createStaffSession, which answers 401 for a valid body", async () => {
-    await schemathesis(["createStaffSession"], ["unsupported_method", "positive_data_acceptance"]);
+    // GH-192: the sign-in needs an allowed Origin without a cookie; without it every generated request is a 403 and the run checks
+    // only the guard (a 403 counts as a valid rejection), never the validation (400).
+    await schemathesis(
+      ["createStaffSession"],
+      ["unsupported_method", "positive_data_acceptance"],
+      [`Origin: ${ORIGIN}`],
+    );
   });
 
   // GH-22: the order routes, signed in as a customer who owns an order. createOrder refuses a schema-valid body in many ways

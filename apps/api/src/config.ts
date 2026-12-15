@@ -170,6 +170,21 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       );
     }
   }
+  // GH-192: the writes that open a session need an allowed Origin, so an empty list locks everybody out, and an http:// origin in production
+  // lets a network attacker forge the Origin of the site. Refused at start-up, before the SMS check (which stops every production start until a provider exists).
+  if (e.NODE_ENV === "production") {
+    if (allowedOrigins.length === 0) {
+      throw new Error(
+        "Invalid environment: ALLOWED_ORIGINS is required in production (the origins of the website and the back-office, https://...): nobody could sign in",
+      );
+    }
+    const insecure = allowedOrigins.find((o) => !o.startsWith("https://"));
+    if (insecure !== undefined) {
+      throw new Error(
+        `Invalid environment: ALLOWED_ORIGINS: ${insecure} is not https:// (refused in production)`,
+      );
+    }
+  }
   if (e.NODE_ENV === "production" && e.SMS_PROVIDER === "fake") {
     throw new Error(
       "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",

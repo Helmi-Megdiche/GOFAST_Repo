@@ -21,6 +21,7 @@ post:
     IP (429). Known risk (#213): an e-mail is not verified yet, so one set on another account blocks this e-mail's Google sign-up.
   tags: [auth]
   x-roles: [public]
+  x-opens-session: true
   x-replay: none
   x-cahier: cahier
   security: []
