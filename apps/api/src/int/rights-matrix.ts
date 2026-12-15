@@ -423,6 +423,10 @@ export const NO_ROW: Record<string, string> = {
     'own balance of an individual; `return-balance.int.test.ts` "GH-182 R605: GET /v1/me/balance" (a merchant gets 403)',
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
+  createMissionPhoto:
+    'driver only (x-roles [driver]; an addition to the cahier, no DR row; EX15 stays for the proofs); `driver-photos.int.test.ts` "LIV-10: no session is 401, a customer and staff (who do not take photos) are 403"',
+  getPhoto:
+    'the staff roles of GET /v1/parcels (operations, agent, logistics, customer_service, admin; DR09 has no route yet); `driver-photos.int.test.ts` "LIV-10: each staff role of GET /v1/parcels reads the bytes"',
 };
 
 /**
