@@ -126,3 +126,49 @@ export const LAST_ITEM = listItem({
   status: "delivered",
   sender: { name: null, phone: null, address: null, city: null },
 });
+
+/** An order that waits for an agent (cancel is free). */
+export const ORDER_RECEIVED = order({
+  id: ID_B,
+  tracking_number: "FG-7K4M-2QXP",
+  status: "received",
+  cancel_option: { option: "free", fee_millimes: null },
+  events: [{ status: "received", at: "2026-12-10T07:50:00Z" }],
+});
+/** The same order once confirmed. */
+export const ORDER_CONFIRMED = order({
+  id: ID_B,
+  tracking_number: "FG-7K4M-2QXP",
+  status: "confirmed",
+  cancel_option: { option: "free", fee_millimes: null },
+  events: [
+    { status: "received", at: "2026-12-10T07:50:00Z" },
+    { status: "confirmed", at: "2026-12-10T07:51:00Z" },
+  ],
+});
+/** Confirmed, and the driver already arrived: a cancel has a fee (5 000 millimes, as the order says). */
+export const ORDER_WITH_FEE = order({
+  id: ID_A,
+  tracking_number: "FG-R9XT-4MLA",
+  status: "assigned",
+  cancel_option: { option: "withFee", fee_millimes: 5000 },
+});
+export const ORDER_CLAIM_ONLY = order({
+  id: ID_C,
+  tracking_number: "FG-D7WS-3KCN",
+  status: "picked_up",
+  cancel_option: { option: "claimOnly", fee_millimes: null },
+});
+export const ORDER_DELIVERED = order({
+  id: ID_C,
+  tracking_number: "FG-D7WS-3KCN",
+  status: "delivered",
+  cancel_option: { option: "none", fee_millimes: null },
+});
+/** Pickup failed: the fee is for the back-office to decide, no amount is on the order. */
+export const ORDER_MAY_HAVE_FEE = order({
+  id: ID_A,
+  tracking_number: "FG-R9XT-4MLA",
+  status: "pickup_failed",
+  cancel_option: { option: "mayHaveFee", fee_millimes: null },
+});

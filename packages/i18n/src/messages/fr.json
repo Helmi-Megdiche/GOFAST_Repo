@@ -2015,6 +2015,55 @@
         "parties": "Collecte et livraison",
         "codNone": "Aucun",
         "codTotal": "Contre-remboursement à encaisser"
+      },
+      "actions": {
+        "confirm": "Confirmer",
+        "cancel": "Annuler la commande",
+        "confirmDialog": {
+          "title": "Confirmer la commande <code></code> ?",
+          "text": "La commande passera à « Confirmée » et pourra être affectée à un livreur.",
+          "submit": "Confirmer la commande",
+          "busy": "Confirmation…",
+          "keep": "Retour"
+        },
+        "cancelDialog": {
+          "title": "Annuler la commande <code></code> ?",
+          "text": "Choisissez les frais à enregistrer pour cette annulation.",
+          "legend": "Frais d'annulation",
+          "none": "Sans frais",
+          "noneText": "L'annulation est enregistrée gratuite.",
+          "applies": "Avec frais d'annulation",
+          "appliesText": "Les frais qui s'appliquent maintenant à cette commande.",
+          "backOfficeDecides": "Frais à décider ensuite",
+          "backOfficeDecidesText": "Le back-office décidera des frais après l'échec de la collecte.",
+          "submit": "Annuler la commande",
+          "busy": "Annulation…",
+          "keep": "Garder la commande"
+        },
+        "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
+        "outcome": {
+          "confirmed": "Commande confirmée.",
+          "canceled": "Commande annulée.",
+          "notWaitingForConfirmation": "Cette commande n'attend plus de confirmation. Elle a été rechargée.",
+          "claimOnly": "Le colis est déjà collecté : l'annulation n'est plus possible, une réclamation est nécessaire.",
+          "notCancellable": "Cette commande ne peut plus être annulée.",
+          "feeRequired": "Les frais ont changé. Vérifiez-les, puis recommencez.",
+          "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
+          "notFound": "Cette commande n'existe plus.",
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
+        }
+      },
+      "toConfirm": {
+        "caption": "Commandes à confirmer",
+        "loading": "Chargement des commandes à confirmer…",
+        "empty": "Aucune commande n'attend de confirmation.",
+        "error": "Impossible de charger les commandes à confirmer.",
+        "actions": "Actions",
+        "open": "Voir",
+        "openLabel": "Voir la commande {code}",
+        "confirmLabel": "Confirmer la commande {code}",
+        "confirmShort": "Confirmer",
+        "order": "Les plus récentes d'abord."
       }
     }
   },

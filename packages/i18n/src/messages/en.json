@@ -2015,6 +2015,55 @@
         "parties": "Pickup and delivery",
         "codNone": "None",
         "codTotal": "Cash on delivery to collect"
+      },
+      "actions": {
+        "confirm": "Confirm",
+        "cancel": "Cancel the order",
+        "confirmDialog": {
+          "title": "Confirm order <code></code>?",
+          "text": "The order becomes \"Confirmed\" and can be assigned to a driver.",
+          "submit": "Confirm the order",
+          "busy": "Confirming…",
+          "keep": "Back"
+        },
+        "cancelDialog": {
+          "title": "Cancel order <code></code>?",
+          "text": "Choose the fee to record for this cancellation.",
+          "legend": "Cancellation fee",
+          "none": "No fee",
+          "noneText": "The cancellation is recorded as free.",
+          "applies": "With the cancellation fee",
+          "appliesText": "The fee that applies to this order now.",
+          "backOfficeDecides": "Fee decided later",
+          "backOfficeDecidesText": "The back-office decides the fee after the failed pickup.",
+          "submit": "Cancel the order",
+          "busy": "Canceling…",
+          "keep": "Keep the order"
+        },
+        "unavailable": "The service does not answer. Try again: the action will not be applied twice.",
+        "outcome": {
+          "confirmed": "Order confirmed.",
+          "canceled": "Order canceled.",
+          "notWaitingForConfirmation": "This order is no longer waiting for confirmation. It was reloaded.",
+          "claimOnly": "The parcel is already picked up: canceling is no longer possible, a claim is needed.",
+          "notCancellable": "This order can no longer be canceled.",
+          "feeRequired": "The fee changed. Check it, then try again.",
+          "forbidden": "You are not allowed to do this.",
+          "notFound": "This order no longer exists.",
+          "rejected": "The server refused the request. Reload the page."
+        }
+      },
+      "toConfirm": {
+        "caption": "Orders to confirm",
+        "loading": "Loading the orders to confirm…",
+        "empty": "No order is waiting for confirmation.",
+        "error": "Could not load the orders to confirm.",
+        "actions": "Actions",
+        "open": "View",
+        "openLabel": "View order {code}",
+        "confirmLabel": "Confirm order {code}",
+        "confirmShort": "Confirm",
+        "order": "Newest first."
       }
     }
   },
