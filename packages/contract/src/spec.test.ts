@@ -1582,9 +1582,11 @@ describe("BO-01 dashboard (26d)", () => {
     for (const d of [c("late"), c("on_time_delivery"), String(props("AtRiskOrder").eta_at?.description)]) {
       expect(d).toContain("next Tunis midnight");
       expect(d).toMatch(/at or before|exactly at that instant is on time/);
-      expect(d).toMatch(/delivery_slot_end/);
-      expect(d).toMatch(/null/);
+      expect(d).toContain("when `delivery_slot_end` is null there is no promise");
     }
+    expect(c("on_time_delivery")).toContain(
+      "is left out of both `part` and `whole`. The ratio is null when `whole` is 0.",
+    );
   });
 
   it("ratios and counts carry the dashboard prefix and part <= whole", () => {
