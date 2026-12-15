@@ -69,6 +69,12 @@ const DISPATCH = new Set([
 ]);
 
 /**
+ * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
+ * service reads through the staff definer (`core.dashboard`), which checks the stored role.
+ */
+const DASHBOARD = new Set(["getDashboard"]);
+
+/**
  * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
  * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
  * role and the owner itself and answers "not found" for another driver's phone.
@@ -105,6 +111,7 @@ export class AuthOwners extends OwnerCheck {
       CLAIMS.has(id) ||
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
+      DASHBOARD.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
       MISSIONS.has(id)

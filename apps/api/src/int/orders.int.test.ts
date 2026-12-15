@@ -303,6 +303,7 @@ describe("definer functions", () => {
       "create_account",
       "create_claim",
       "create_contact_request",
+      "dashboard", // GH-26 (0037): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "driver_create_account",
       "driver_device_active",
@@ -449,6 +450,7 @@ describe("definer functions", () => {
         "lock_order",
         "pickup_arrivals",
         "assign_mission",
+        "dashboard", // GH-26 (0037)
         "declare_loss",
         "lock_assign",
         "lock_loss",

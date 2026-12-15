@@ -99,6 +99,12 @@ async function person(role: string): Promise<{ id: string; cookie: string }> {
       ],
     )
   ).rows[0].id as string;
+  // A merchant acts for a company: with no membership the session resolves to no actor (401), not to a 403.
+  if (role === "merchant")
+    await q(
+      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
+      [ids.companyA, id],
+    );
   const validFrom = (
     await q(
       "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
