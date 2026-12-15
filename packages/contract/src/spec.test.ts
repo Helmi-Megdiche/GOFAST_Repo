@@ -163,6 +163,26 @@ describe("operations", () => {
     },
   );
 
+  // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the four openers are flagged", () => {
+    const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
+    for (const { method, op, id } of flagged) {
+      expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
+      expect(method, id).toBe("POST");
+      expect(op["x-roles"], id).toEqual(["public"]);
+      expect(Object.keys(op.responses as object), id).toContain("403");
+    }
+    expect(
+      flagged
+        .filter((o) => o.op["x-opens-session"] === true)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(["createAccount", "createGoogleSession", "createSession", "createStaffSession"]);
+    expect(
+      flagged.filter((o) => o.op["x-opens-session"] === "cookie-transport").map((o) => o.id),
+    ).toEqual(["createDriverSession"]);
+  });
+
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
     "%s: a public route has no security, a driver route takes the cookie or the driver bearer, any other keeps the cookie",
     (_name, { op }) => {

@@ -30,6 +30,15 @@ info:
       wait (#193); ask again, with the same key. Every keyed route (`x-replay: key`) declares it
       in its 409 (`StateConflictOrKeyReused`); the other routes do not (one error body per status
       per operation), the body is `StateConflict`'s (#139).
+    - A write that carries the session cookie, and every write marked `x-opens-session: true`
+      (createSession, createAccount, createGoogleSession, createStaffSession) even without one,
+      need an allowed Origin and a JSON body, checked first; otherwise 403 ACCESS_DENIED (#9,
+      #192). The one exception to JSON is the contact form (GH-27), a multipart body on a route
+      whose contract takes one, still from an allowed Origin and only with a cookie: a route that
+      opens a session never takes multipart. `x-opens-session: cookie-transport` is
+      createDriverSession: the same rule, but only when `transport` is not `bearer`, checked in
+      its handler after the body (400 before 403, unlike the other openers, which answer 403 first).
+      A test lists the handlers that set the session cookie and fails when one lacks the flag.
 servers:
   - url: /
     description: Same origin. Every route is under `/v1`.

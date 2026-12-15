@@ -168,6 +168,7 @@ if [ "$MODE" = staging ]; then
   sh_ "${AUTH[@]}" "$SB/fr" | grep -qi '^www-authenticate:' && bad "staging 200 carries WWW-Authenticate" || ok "twin: the 200 with credentials has no WWW-Authenticate (header check can tell the two apart)"
   r=$("${DC[@]}" exec -T api printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging api: PUBLIC_WEB_URL is the staging origin" || bad "staging api PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
   r=$("${DC[@]}" exec -T api printenv TRUST_PROXY); [ "$r" = 1 ] && ok "staging api: TRUST_PROXY=1 (one hop: Caddy)" || bad "staging api TRUST_PROXY is '$r', expected 1"
+  r=$("${DC[@]}" exec -T api printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN,https://bo.$STAGING_DOMAIN" ] && ok "staging api: ALLOWED_ORIGINS has the site and the back-office (GH-192)" || bad "staging api ALLOWED_ORIGINS is '$r', expected the site and https://bo.$STAGING_DOMAIN"
   r=$("${DC[@]}" ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep '^migrate '); [ "$r" = "migrate exited 0" ] && ok "staging: migrate exited 0" || bad "staging migrate: $r"
   exit $fail
 fi
