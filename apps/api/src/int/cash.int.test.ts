@@ -467,6 +467,15 @@ describe("DR28 R705: only the cashier counts (HTTP)", () => {
     );
     expect(res.statusCode).toBe(403);
     expect(await snapshot()).toBe(before);
+    // the definer itself, called with a session that still says cashier (RV-19): it reads the stored role
+    const direct = asApp(
+      testDb,
+      { user: liar.id, role: "cashier" },
+      "select gestion.count_cash_session($1::uuid, 'declared', 5000, null, $2::timestamptz)",
+      [session, T0],
+    );
+    await expect(direct).rejects.toMatchObject({ code: "42501" });
+    expect(await snapshot()).toBe(before);
   });
 });
 
