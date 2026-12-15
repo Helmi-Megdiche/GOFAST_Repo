@@ -9,7 +9,7 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REAL="${DEPLOY_SH:-$HERE/../deploy.sh}"
 A=$(printf 'a%.0s' $(seq 40)); B=$(printf 'b%.0s' $(seq 40)); C=$(printf 'c%.0s' $(seq 40))
-# One api, web digest per commit (fake, one repeated hex digit). 
+# One api, web and caddy digest per commit (fake, one repeated hex digit).
 AD="sha256:$(printf '1%.0s' $(seq 64))"; AW="sha256:$(printf '2%.0s' $(seq 64))"
 BD="sha256:$(printf '3%.0s' $(seq 64))"; BW="sha256:$(printf '4%.0s' $(seq 64))"
 CD="sha256:$(printf '5%.0s' $(seq 64))"; CW="sha256:$(printf '6%.0s' $(seq 64))"
@@ -242,8 +242,8 @@ echo "   $pass ok, $fail failed"
 twin_fail=0
 echo "== twins: each broken copy of deploy.sh must make the suite fail"
 declare -a TWINS=(
-  'validate|elif [[ "$cmd" == "deploy "* ]]; then action=deploy; read -r _ sha api web <<< "$cmd"'
-  'digest|re_deploy='"'"'^deploy ([0-9a-f]{40}) ([^ ]+) ([^ ]+)$'"'"
+  'validate|elif [[ "$cmd" == "deploy "* ]]; then action=deploy; read -r _ sha api web caddy <<< "$cmd"'
+  'digest|re_deploy='"'"'^deploy ([0-9a-f]{40}) ([^ ]+) ([^ ]+) ([^ ]+)$'"'"
   'pulltag|img() { printf "ghcr.io/%s/gofast-%s:latest" "$GHCR_OWNER" "$1"; }'
   'older|:'
   'staterec|:'

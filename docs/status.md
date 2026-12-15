@@ -39,7 +39,7 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
 | #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: green on Helmi's PC 11 Dec (9/9); pending the first green CI run. Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
-| #235 | H1 hardening proofs on staging (T57 to T61) | Helmi | Staging guard and backups with a restore test merged (#236, T57 script ready, waits for staging). WAF PR in progress: Caddy with Coraza and OWASP CRS, `WAF_ENGINE`, smoke job in blocking mode, `infra/proof/waf/t58.sh` (T58 ready, waits for staging). PR 2b (this PR) ships the Caddy image to staging through the deploy (`gofast-caddy` by digest, four-word forced command). Once it merges, staging may be bootstrapped; make the `gofast-caddy` package private on GHCR after its first push |
+| #235 | H1 hardening proofs on staging (T57 to T61) | Helmi | Staging guard and backups with a restore test merged (#236, T57 script ready, waits for staging). WAF PR in progress: Caddy with Coraza and OWASP CRS, `WAF_ENGINE`, smoke job in blocking mode, `infra/proof/waf/t58.sh` (T58 ready, waits for staging). PR 2b (GH-235) ships the Caddy image to staging through the deploy (`gofast-caddy` by digest, four-word forced command). Once it merges, staging may be bootstrapped; make the `gofast-caddy` package private on GHCR after its first push |
 
 ## Waiting for a decision
 
