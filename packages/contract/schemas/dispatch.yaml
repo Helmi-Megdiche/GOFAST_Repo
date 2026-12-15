@@ -230,7 +230,8 @@ DispatchQueueCounts:
     drivers_available:
       type: integer
       minimum: 0
-      description: Drivers `eligible` for an app offer before any order is considered (present within `driver_presence_seconds`, no mission in progress).
+      description: >-
+        Drivers who pass every R302 check (on duty, present within `driver_presence_seconds`, papers valid: insurance and inspection not expired, and at least one zone in the profile) and have no active mission (`proposed`, `accepted` or `arrived`). The papers count. No order is considered, so the pickup zone and the cash reasons are not checked.
 DispatchQueue:
   type: object
   description: One page of the queue and the counts of the header.
@@ -255,11 +256,10 @@ DispatchDriverReason:
     One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a
     reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web
     translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or
-    `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read against the admin setting
+    `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting
     `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices
     is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
-    `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty, a recent request but no recent position, the app
-    is not open); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
+    `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
     (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions
     exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
     blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
@@ -320,7 +320,7 @@ DispatchDriver:
       oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
     position_at:
       description: >-
-        The `occurred_at` of the last position received (`POST /v1/positions`). Null when none. The position itself is not in this
+        The latest `occurred_at` among the driver's recorded points (`POST /v1/positions`), each capped at the time the server received that point (reception): never later than reception, so a phone clock ahead never extends presence, and the value never moves backwards: a late batch of older points leaves it where it is. Null when none. Presence (R302, G-40, `driver_presence_seconds`) is judged on this value against server time. The position itself is not in this
         answer.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     cash:
@@ -335,6 +335,8 @@ DispatchDriver:
         `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`.
     reasons:
       type: array
+      description: >-
+        Every reason that applies, not only the first (it is an array): a stale iPhone driver carries `positionLost` alongside `notAvailable`.
       items: { $ref: "#/DispatchDriverReason" }
 DispatchDriverList:
   type: object

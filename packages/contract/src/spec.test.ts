@@ -1625,6 +1625,62 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     );
   });
 
+  it("R302 G-40 round 1: position_at is the latest occurred_at capped at reception, so presence never moves backwards nor extends on a fast clock", () => {
+    const pa = String(props("DispatchDriver").position_at?.description);
+    expect(pa).toContain("latest");
+    expect(pa).toMatch(/never moves backwards/);
+    expect(pa).toContain("reception");
+    expect(pa).toMatch(/never later than/);
+    const pos = String(find("createPositions").op.description);
+    expect(pos).toContain("latest");
+    expect(pos).toMatch(/never moves backwards/);
+    expect(pos).toContain("reception");
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toContain("`position_at`");
+    expect(r).toContain("server time");
+  });
+
+  it("R305 T21 round 1: a stale on-duty iPhone driver gets positionLost next to notAvailable, whether or not requests continue", () => {
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toMatch(/positionLost[^;]*alongside `notAvailable`/s);
+    expect(r).toMatch(/whether or not/);
+    expect(r).toMatch(/array/);
+    expect(String(props("DispatchDriver").reasons?.description)).toContain("alongside");
+    // phone assignment stays refused for positionLost only with via: app
+    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c))).toContain("positionLost");
+  });
+
+  it("round 1: an order with an active pickup mission answers alreadyAssigned everywhere; notAssignable is only a state other than confirmed", () => {
+    const orderParam = String(
+      ((components.parameters as Record<string, Json>).DispatchOrderId as Json).description,
+    );
+    const drivers = String(find("listDispatchDrivers").op.description);
+    const assign = String(find("assignMission").op.description);
+    for (const d of [orderParam, drivers, assign]) {
+      expect(d).toContain("`alreadyAssigned`");
+      expect(d).toContain("`notAssignable`");
+      expect(d).not.toMatch(/active pickup mission,? answers 409 STATE_CONFLICT, reason `notAssignable`/);
+      expect(d).not.toMatch(/no active pickup mission, else[^.]*`notAssignable`/);
+    }
+    expect(drivers).toMatch(/not `confirmed`[^.]*`notAssignable`/);
+    expect(drivers).toMatch(/active pickup mission[^.]*`alreadyAssigned`/);
+  });
+
+  it("R302 round 1: drivers_available is the drivers who pass every R302 check, papers included, with no active mission", () => {
+    const d = String(props("DispatchQueueCounts").drivers_available?.description);
+    expect(d).toContain("papers");
+    expect(d).toContain("R302");
+    expect(d).toMatch(/no active mission/);
+    expect(d).toContain("zone");
+  });
+
+  it("round 1: a duplicate event_id in one batch is recorded once and the repeat is counted once in ignored", () => {
+    const d = String(find("createPositions").op.description);
+    expect(d).toMatch(/twice in the same batch|duplicate `event_id`/);
+    expect(d).toMatch(/recorded once/);
+    expect(d).toMatch(/repeat[^.]*`ignored`/);
+  });
+
   it("R304 S2: cash reasons apply per leg: a pickup mission collects cash when the payment is cashPickup", () => {
     const d = String(find("assignMission").op.description);
     expect(d).toMatch(/cashPickup/);
