@@ -281,13 +281,33 @@ suite() { # script
 echo "== t59.sh"
 suite "$REAL"
 echo "== twins (each broken copy must fail the suite)"
-twin() { # name, sed program: the broken copy goes next to the real one so the relative sourcing still works
-  local name="$1" prog="$2" f="$T59_DIR/.twin-$1.sh" out
+# Each twin runs in a background subshell (at most T59_JOBS at once) and writes its result line to $RES/<n>; the lines are
+# printed in the original order after the last twin, and pass/fail are counted from them.
+RES=$(mktemp -d "$TMP/twins.XXXX"); ntwin=0; running=0; TWIN_NAMES=()
+twin_run() { # name, sed program, result file
+  local name="$1" prog="$2" res="$3" f="$T59_DIR/.twin-$1.sh" out
   sed "$prog" "$REAL" > "$f"
-  if cmp -s "$REAL" "$f"; then fail=$((fail+1)); echo "  FAIL twin $name: the sed program changed nothing"; rm -f "$f"; return; fi
+  if cmp -s "$REAL" "$f"; then echo "  FAIL twin $name: the sed program changed nothing" > "$res"; rm -f "$f"; return; fi
   out=$(VERBOSE=1 T59_SH="$f" bash "$0" --no-twins 2>&1 | grep -c '^  FAIL')
   rm -f "$f"
-  if [ "$out" -gt 0 ]; then pass=$((pass+1)); echo "  ok   twin $name fails the suite ($out checks)"; else fail=$((fail+1)); echo "  FAIL twin $name passed the suite"; fi
+  if [ "$out" -gt 0 ]; then echo "  ok   twin $name fails the suite ($out checks)" > "$res"; else echo "  FAIL twin $name passed the suite" > "$res"; fi
+}
+twin() { # name, sed program: the broken copy goes next to the real one so the relative sourcing still works
+  local jobs="${T59_JOBS:-$(nproc)}"
+  if [ "$running" -ge "$jobs" ]; then wait -n; running=$((running - 1)); fi
+  ntwin=$((ntwin + 1)); TWIN_NAMES+=("$1")
+  twin_run "$1" "$2" "$RES/$ntwin" &
+  running=$((running + 1))
+}
+twins_report() {
+  local i line
+  wait
+  for ((i = 1; i <= ntwin; i++)); do
+    line=$(cat "$RES/$i" 2>/dev/null) || line="  FAIL twin ${TWIN_NAMES[i-1]}: no result"
+    [ -n "$line" ] || line="  FAIL twin ${TWIN_NAMES[i-1]}: no result"
+    echo "$line"
+    case "$line" in "  ok "*) pass=$((pass+1)) ;; *) fail=$((fail+1)) ;; esac
+  done
 }
 if [ "${1:-}" != --no-twins ]; then
   twin no-guard '/MUT-guard/d'
@@ -312,6 +332,7 @@ if [ "${1:-}" != --no-twins ]; then
   twin env-user-port 's/^unset STAGING_USER HTTPS_PORT/BASIC_USER=${STAGING_USER:-gofast}; PORT=${HTTPS_PORT:-443}/;s/^BASIC_USER=gofast; PORT=443$/true/;/STAGING_USER=?\*) BASIC_USER/d;/HTTPS_PORT=\*) PORT/d'
   twin user-port-from-restic-env 's|^done < "\$STAGINGENV"|done < "\$SEC/restic.env"|'
   twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
+  twins_report
 fi
 echo "t59.test.sh: $pass passed, $fail failed"
 [ "$fail" = 0 ]
