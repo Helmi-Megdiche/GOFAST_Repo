@@ -562,6 +562,9 @@ describe("GH-49 driver routes", () => {
       /cashDelivery[^"]*delivery leg/,
     );
     expect(JSON.stringify(mission.proof_level)).toContain("strongest");
+    // GH-205 DA3: the COD joins the delivery leg, the parcels that are not canceled only, and nothing says it is "not added yet"
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).toMatch(/not `canceled`/);
+    expect(JSON.stringify(mission.cash_to_collect_millimes)).not.toMatch(/not added yet/);
     for (const id of ["acceptMission", "refuseMission"])
       expect(description(id), id).toContain(
         "`expires_at` is set and the server's time is after it",
@@ -1411,6 +1414,13 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     expect(JSON.stringify(props("OrderList").items)).toContain('#/components/schemas/Order"');
     // review S1: the total is the cash still to collect, so the text says canceled parcels are left out
     expect(String(props("Order").cod_total_millimes?.description)).toMatch(/canceled/);
+    // GH-187 nit: "the COD of the parcels that are not canceled", a delivered parcel still counts, no "cash still to collect"
+    expect(String(props("Order").cod_total_millimes?.description)).toMatch(
+      /A delivered parcel still counts/,
+    );
+    expect(String(props("Order").cod_total_millimes?.description)).not.toMatch(
+      /cash still to collect/,
+    );
   });
 
   it("createOrder describes the COD refusals: 400 length, 422 codMerchantOnly and codAboveCeiling (team decision #189, admin setting)", () => {
