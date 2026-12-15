@@ -174,7 +174,7 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
     expect(await lines(o4.mission, false)).toEqual([]);
   });
 
-  it("COD: one line per parcel with COD, on the delivery leg; offer = parcels not canceled, collection = parcels handed over", async () => {
+  it("COD: one line per parcel with COD, on the delivery leg; offer = parcels still to deliver, collection = parcels handed over", async () => {
     const d = await account(db, "driver");
     const o = await finished(d, {
       paymentMode: "account",
@@ -188,12 +188,8 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
       ],
     });
     const [p1, p2] = o.parcels;
-    expect(await lines(o.mission, false)).toEqual(
-      [
-        ["cod", p1, 1000],
-        ["cod", p2, 2000],
-      ].sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
-    );
+    // B1: the offer is what is still to deliver (not the handed-over parcel, nor the canceled one)
+    expect(await lines(o.mission, false)).toEqual([["cod", p2, 2000]]);
     expect(await lines(o.mission, true)).toEqual([["cod", p1, 1000]]);
     // COD is never on a pickup leg
     const pk = await finished(d, {
@@ -202,6 +198,103 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
       kind: "pickup",
     });
     expect(await lines(pk.mission, true)).toEqual([]);
+  });
+
+  it("B1 R607 collection: a failed first delivery records nothing; the second, after the hand-over, records the freight once and the count expects it", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 7000,
+      parcels: [{ status: "delivery_failed" }],
+    });
+    const m1 = await seedMission(db, o.id, d, { kind: "delivery" });
+    expect(await collect(d, m1, T0)).toBeNull();
+    expect(await count("gestion.cash_entries", "order_id = $1", [o.id])).toBe(0);
+    await q("update core.parcels set status = 'handed_over' where id = $1", [o.parcels[0]]);
+    const m2 = await seedMission(db, o.id, d, { kind: "delivery" });
+    const r = await collect(d, m2, "2026-12-01T10:00:00Z");
+    expect(r).toMatchObject({ total_millimes: 7000 });
+    const e = await rows(
+      "select kind, collected_millimes from gestion.cash_entries where order_id = $1",
+      [o.id],
+    );
+    expect(e.map((x) => [x.kind, Number(x.collected_millimes)])).toEqual([["freight", 7000]]);
+    await declare(drv(d), r!.session_id, "open", 7000);
+    expect(await countIt(cashier(), r!.session_id, "declared", 7000, null)).toMatchObject({
+      status: "counted",
+      gap_millimes: 0,
+    });
+    expect(Number((await stateOf(r!.session_id)).expected_at_count_millimes)).toBe(7000);
+  });
+
+  it("B1 R607 collection: the cashDelivery freight is collected on the delivery leg only, and once for the order", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 6000,
+      parcels: [{ status: "handed_over" }],
+    });
+    const pk = await seedMission(db, o.id, d, { kind: "pickup" });
+    expect(await lines(pk, true)).toEqual([]);
+    const dl = await seedMission(db, o.id, d, { kind: "delivery" });
+    expect(await lines(dl, true)).toEqual([["freight", null, 6000]]);
+    await collect(d, dl, T0);
+    const dl2 = await seedMission(db, o.id, d, { kind: "delivery" });
+    expect(await lines(dl2, true)).toEqual([]);
+  });
+
+  it("B1 R607 collection: no parcel handed over yet, no freight line", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 6000,
+      parcels: [{ status: "delivery_failed" }, { status: "returned" }],
+    });
+    expect(await lines(await seedMission(db, o.id, d, { kind: "delivery" }), true)).toEqual([]);
+  });
+
+  it("B1 R304 offer: COD only of the parcels still to deliver, and no freight once the order's freight is recorded", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 5000,
+      parcels: [
+        { cod: 1000, status: "handed_over" },
+        { cod: 2000, status: "delivery_failed" },
+        { cod: 4000, status: "returned" },
+        { cod: 8000, status: "lost" },
+        { cod: 16000, status: "canceled" },
+      ],
+    });
+    const m = await seedMission(db, o.id, d, { kind: "delivery" });
+    expect(await lines(m, false)).toEqual(
+      [
+        ["cod", o.parcels[1], 2000],
+        ["freight", null, 5000],
+      ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
+    await collect(d, m, T0); // records the freight and the handed-over COD
+    expect(await lines(m, false)).toEqual([["cod", o.parcels[1], 2000]]);
+  });
+
+  it("B1 R304 offer: a mission whose cash is already recorded does not block the driver twice (no over-block at the ceiling)", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      segment: "b2c",
+      paymentMode: "cashDelivery",
+      total: 450_000,
+      parcels: [{ status: "handed_over" }, { status: "delivery_failed" }],
+    });
+    const m1 = await seedMission(db, o.id, d, { kind: "delivery" });
+    await collect(d, m1, T0);
+    const m2 = await seedMission(db, o.id, d, { kind: "delivery" });
+    const r = await asApp(
+      db,
+      { user: accountantId, role: "operations" },
+      "select gestion.cash_blocked($1::uuid, $2::uuid, $3::timestamptz) as b",
+      [d, m2, T0],
+    );
+    expect(r[0]!.b).toBeNull();
   });
 
   it("is internal: the app and the worker cannot call it", async () => {
@@ -237,6 +330,35 @@ describe("gestion.record_cash_collection (R304, R701, R705)", () => {
         [s!.id],
       ),
     ).toEqual([{ action: "cashCollected", actor_id: d, entity_id: s!.id }]);
+  });
+
+  it("S1 R703 AL12: a collected amount that differs from the expected one raises a cashCollectionGap alert (accountant), one per line; as expected, none", async () => {
+    const d = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      paymentMode: "cashDelivery",
+      total: 5000,
+      parcels: [
+        { cod: 1000, status: "handed_over" },
+        { cod: 2000, status: "handed_over" },
+      ],
+    });
+    const m = await seedMission(db, o.id, d, { kind: "delivery" });
+    await collect(d, m, T0, [
+      { kind: "freight", parcel_id: null, collected_millimes: 4500, reason: "remise" },
+      { kind: "cod", parcel_id: o.parcels[0], collected_millimes: 1000, reason: null },
+      { kind: "cod", parcel_id: o.parcels[1], collected_millimes: 0, reason: "refusé" },
+    ]);
+    const a = await rows(
+      "select rule, recipient_role, dedupe_key, driver_id, details from gestion.staff_alerts where kind = 'cashCollectionGap' order by dedupe_key",
+    );
+    expect(a.map((x) => x.dedupe_key)).toEqual(
+      [`cashCollectionGap:${m}:freight:`, `cashCollectionGap:${m}:cod:${o.parcels[1]}`].sort(),
+    );
+    for (const x of a)
+      expect(x).toMatchObject({ rule: "R703", recipient_role: "accountant", driver_id: d });
+    const none = await finished(d, { total: 3000 });
+    await collect(d, none.mission, T0);
+    expect(await count("gestion.staff_alerts", "kind = 'cashCollectionGap'")).toBe(2);
   });
 
   it("a second collection joins the open session; after the handover is declared a new session opens; segments come from the order's owner", async () => {
@@ -694,6 +816,48 @@ describe("gestion.cash_blocked: parity with cashMissionBlocked (R304, D8)", () =
       expect(await blocked(d, mission, ts(c.at))).toBe(expected);
     });
 
+  it("S2 R304: cash_blocked is for the driver themself, cash staff and dispatch staff; anyone else, and no actor, is 42501 (both forms)", async () => {
+    const d = await account(db, "driver");
+    const other = await account(db, "driver");
+    const m = await finished(d, {
+      total: 1000,
+      kind: "delivery",
+      paymentMode: "cashDelivery",
+      parcels: [{}],
+    });
+    const three = (who: Caller | null) =>
+      asApp(db, who, "select gestion.cash_blocked($1::uuid, $2::uuid, $3::timestamptz) as b", [
+        d,
+        m.mission,
+        T0,
+      ]);
+    const two = (who: Caller | null) =>
+      asApp(db, who, "select gestion.cash_blocked($1::uuid, $2::timestamptz) as b", [d, T0]);
+    for (const call of [three, two]) {
+      expect(await codeOf(call({ user: (await individual(db)).owner, role: "individual" }))).toBe(
+        "42501",
+      );
+      expect(await codeOf(call(null))).toBe("42501");
+      expect(await codeOf(call(drv(other)))).toBe("42501");
+      expect(await codeOf(call(drv(d)))).toBe("ok");
+      for (const role of [
+        "operations",
+        "logistics",
+        "admin",
+        "agent",
+        "accountant",
+        "cashier",
+        "management",
+      ])
+        expect(await codeOf(call({ user: await account(db, role), role }))).toBe("ok");
+      expect(
+        await codeOf(
+          call({ user: await account(db, "customer_service"), role: "customer_service" }),
+        ),
+      ).toBe("42501");
+    }
+  });
+
   it("the mission-agnostic form: late, else the ceiling reached in any segment, else null; and an unknown mission is P0002", async () => {
     const two = (d: string, at: number) =>
       asApp(
@@ -753,6 +917,36 @@ const stateOf = async (s: string) =>
   (await rows("select * from gestion.cash_sessions where id = $1", [s]))[0]!;
 
 describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, CC2, R702-R705)", () => {
+  const gapAlerts = (s: string) =>
+    rows(
+      "select rule, recipient_role, dedupe_key, details from gestion.staff_alerts where kind = 'cashGap' and entity_id = $1",
+      [s],
+    );
+  it("B2 R703: a count with a gap raises the cashGap alert at once (accountant); the driver's confirm adds no second one", async () => {
+    const d = await account(db, "driver");
+    const s = await flow(d, 10_000);
+    await declare(drv(d), s, "open", 10_000);
+    await countIt(cashier(), s, "declared", 9_000, "un billet manquant");
+    expect(await gapAlerts(s)).toEqual([
+      expect.objectContaining({
+        rule: "R703",
+        recipient_role: "accountant",
+        dedupe_key: `cashGap:${s}`,
+      }),
+    ]);
+    await confirm(drv(d), s, "counted", false, "pas d'accord");
+    expect(await gapAlerts(s)).toHaveLength(1);
+  });
+  it("B2 R703: no gap, no alert at the count; a disagreement with gap 0 raises it at the confirm, once", async () => {
+    const d = await account(db, "driver");
+    const s = await flow(d, 10_000);
+    await declare(drv(d), s, "open", 10_000);
+    await countIt(cashier(), s, "declared", 10_000, null);
+    expect(await gapAlerts(s)).toHaveLength(0);
+    await confirm(drv(d), s, "counted", false, "je conteste");
+    expect(await gapAlerts(s)).toHaveLength(1);
+  });
+
   it("T27: the full flow with a gap: declare, count with a reason, the driver disagrees, two receipts, cashGap; the accountant escalates, management closes", async () => {
     const d = await account(db, "driver");
     const s = await flow(d, 10_000);

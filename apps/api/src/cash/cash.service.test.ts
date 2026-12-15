@@ -182,3 +182,29 @@ describe("FIN-06 RV-22 database errors", () => {
     expect(cashErrorOf(pg("23514", "other"))).toBeUndefined();
   });
 });
+
+describe("FIN-06 S3 amounts", () => {
+  it("S3 R705 declared_millimes and counted_millimes must be safe whole numbers, 0 or more: 400 VALIDATION_FAILED on that field before any DB call", async () => {
+    const calls: string[] = [];
+    const port = {
+      async move() {
+        calls.push("move");
+        return { id: "s1" };
+      },
+    } as unknown as CashPort;
+    const svc = new CashService({ port, now: () => new Date("2026-12-01T10:00:00Z") });
+    for (const bad of [Number("9007199254740993"), 1e19, -1, 1.5, Number.NaN]) {
+      const d = await refused(svc.declare(actor("driver"), "s1", { declared_millimes: bad }));
+      expect([d.code, d.fields]).toEqual([
+        "VALIDATION_FAILED",
+        [{ name: "declared_millimes", reason: "invalid" }],
+      ]);
+      const c = await refused(svc.count(actor("cashier"), "s1", { counted_millimes: bad }));
+      expect([c.code, c.fields]).toEqual([
+        "VALIDATION_FAILED",
+        [{ name: "counted_millimes", reason: "invalid" }],
+      ]);
+    }
+    expect(calls).toEqual([]);
+  });
+});

@@ -89,6 +89,13 @@ function reasonOf(value: string | undefined): string | null {
   return t === "" ? null : t;
 }
 
+/** S3: an amount is stored as bigint millimes; a JSON number beyond 2^53 (or a fraction, or a negative) is refused before any lock or write. */
+function amountOf(name: string, value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new ApiError("VALIDATION_FAILED", [{ name, reason: "invalid" }]);
+  return value;
+}
+
 export class CashService {
   private readonly now: () => Date;
   constructor(private readonly d: { port: CashPort; now?: () => Date }) {
@@ -113,24 +120,26 @@ export class CashService {
 
   /** D8: the driver says how much they hand over. */
   async declare(actor: Actor, id: string, body: CashHandoverIn): Promise<CashSessionOut> {
+    const declared = amountOf("declared_millimes", body.declared_millimes);
     return this.d.port.move(actor, id, this.now, (f) => {
       const move = checkCashMove(f.status, { action: "declare", totalMillimes: f.totalMillimes });
       if (!move.ok) throw refusalOf(move.reason);
-      return { action: "declare", from: f.status, declared: body.declared_millimes };
+      return { action: "declare", from: f.status, declared };
     });
   }
 
   /** R705, DR28: the gap is the counted amount minus the entries' sum read under the lock; the body has no expected amount. */
   async count(actor: Actor, id: string, body: CashCountIn): Promise<CashSessionOut> {
+    const counted = amountOf("counted_millimes", body.counted_millimes);
     const reason = reasonOf(body.reason);
     return this.d.port.move(actor, id, this.now, (f) => {
       const move = checkCashMove(f.status, {
         action: "count",
-        gapMillimes: body.counted_millimes - f.expectedMillimes,
+        gapMillimes: counted - f.expectedMillimes,
         reason: reason ?? undefined,
       });
       if (!move.ok) throw refusalOf(move.reason);
-      return { action: "count", from: f.status, counted: body.counted_millimes, reason };
+      return { action: "count", from: f.status, counted, reason };
     });
   }
 

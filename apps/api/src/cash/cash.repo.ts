@@ -89,7 +89,8 @@ export class CashRepo implements CashPort {
     if (q.driverId) conds.push(sql`s.driver_id = ${q.driverId}::uuid`);
     if (q.late !== undefined) {
       // The expression of `gestion.cash_session_json` (`late`): open or declared, and `at` is past the due time of the oldest entry (R304, D8).
-      // `cash_due_at` is not the app's to call, so the same arithmetic is written here; the int test compares both.
+      // `cash_due_at` is not the app's to call, so the same arithmetic is written here (the int test compares both); the per-row read of the
+      // entries is kept on purpose: a page is at most maxPageSize rows, so a join or a view would add no speed.
       const late = sql`(s.status in ('open', 'declared') and exists (
           select 1 from gestion.cash_entries e where e.session_id = s.id
            having ${now().toISOString()}::timestamptz >= ((date(min(e.collected_at) at time zone 'Africa/Tunis') + 1)

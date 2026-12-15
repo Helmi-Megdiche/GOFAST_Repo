@@ -19,8 +19,6 @@
 \set ON_ERROR_STOP on
 
 select :{?pw_migrator} and :{?pw_app} and :{?pw_readonly} and :{?pw_worker} and :{?pw_pgbouncer} as from_vars \gset
-select 'create role fastgo_cash_writer nologin'
- where not exists (select 1 from pg_roles where rolname = 'fastgo_cash_writer') \gexec
 
 \if :from_vars
   -- Variable mode: no terminal needed.
@@ -55,6 +53,8 @@ select 'create role fastgo_claim_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_claim_writer') \gexec
 select 'create role fastgo_driver_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_driver_writer') \gexec
+select 'create role fastgo_cash_writer nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_cash_writer') \gexec
 
 \if :from_vars
   alter role fastgo_migrator password :'pw_migrator';
