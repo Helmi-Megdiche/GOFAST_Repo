@@ -676,7 +676,7 @@ describe("GH-230 0034: what the database itself allows", () => {
       ["photo_file", "fastgo_driver_writer", true],
     ]);
     for (const r of rows) expect(r.cfg).toContain("search_path=pg_catalog, core, pg_temp");
-    // RV-21: no table-level UPDATE; since 0035 (GH-230 slice 2) the one column the failure-event definer sets, `used_at`, and no other.
+    // RV-21: no table-level UPDATE; since 0036 (GH-230 slice 2) the one column the failure-event definer sets, `used_at`, and no other.
     const upd = await one(
       `select has_table_privilege('fastgo_driver_writer', 'core.mission_photos', 'UPDATE') as t,
               has_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'used_at', 'UPDATE') as used,

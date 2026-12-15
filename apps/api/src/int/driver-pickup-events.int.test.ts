@@ -15,7 +15,7 @@ import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-230 slice 2 (LIV-04, R502, EX14, 0035): the `pickedUp` and `pickupFailed` events of a pickup mission, over HTTP and in the database.
+// GH-230 slice 2 (LIV-04, R502, EX14, 0036): the `pickedUp` and `pickupFailed` events of a pickup mission, over HTTP and in the database.
 // Every test says what it protects. NOT RUN in the author's session (no Docker there): CI runs it.
 
 const ORIGIN = "https://gofast.example";
@@ -565,7 +565,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
   });
 });
 
-describe("LIV-04 R502 GH-230 slice 2: the database as the last line (0035)", () => {
+describe("LIV-04 R502 GH-230 slice 2: the database as the last line (0036)", () => {
   it("the definers are owned by the writer, security definer, with a fixed search_path, and only the app may run them", async () => {
     const rows = (
       await q(

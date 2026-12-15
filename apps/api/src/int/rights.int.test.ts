@@ -236,7 +236,7 @@ const EXPECTED: Record<string, Expect> = {
   // GH-230 (0034): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
-  // GH-230 (0035): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
+  // GH-230 (0036): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
   "core.mission_failures": { app: [], ro: "none", rls: true },
 };
 
@@ -421,7 +421,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      // GH-230 (0035): the pickup ends (`finished_at`, `end_reason`), and the delivery mission is created `proposed` for the same driver
+      // GH-230 (0036): the pickup ends (`finished_at`, `end_reason`), and the delivery mission is created `proposed` for the same driver
       INSERT: ["driver_id", "kind", "offered_at", "order_id", "status"],
       UPDATE: [
         "accepted_at",
@@ -434,7 +434,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-230 (0034): create_mission_photo inserts the photo and its (already scanned) file; photo_file reads them back. No UPDATE on either
-  // (RV-21): `used_at` is set by the failure-event definer (0035), the one column it may update.
+  // (RV-21): `used_at` is set by the failure-event definer (0036), the one column it may update.
   "core.mission_photos": {
     c: {
       SELECT: ["driver_id", "file_id", "id", "mission_id", "used_at"],
@@ -442,7 +442,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["used_at"],
     },
   },
-  // GH-230 (0035): mission_pickup_failed writes the failure and never reads it back.
+  // GH-230 (0036): mission_pickup_failed writes the failure and never reads it back.
   "core.mission_failures": {
     c: {
       INSERT: [
@@ -498,7 +498,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.parcels": {
     c: {
       SELECT: [
-        "barcode", // GH-230 (0035): the scanned barcodes are matched to the order's parcels
+        "barcode", // GH-230 (0036): the scanned barcodes are matched to the order's parcels
         "cod_millimes",
         "id",
         "order_id",
@@ -507,7 +507,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "status",
         "weight_declared_g",
       ],
-      UPDATE: ["status"], // GH-230 (0035): scanned -> taken, the rest -> canceled
+      UPDATE: ["status"], // GH-230 (0036): scanned -> taken, the rest -> canceled
     },
   },
   "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
@@ -518,7 +518,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       SELECT: [
         "actor_id",
         "client_event_id",
-        "client_event_type", // GH-230 (0035): the replay tells pickedUp from pickupFailed
+        "client_event_type", // GH-230 (0036): the replay tells pickedUp from pickupFailed
         "occurred_at",
         "order_id",
         "received_at",
@@ -527,7 +527,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "to_status",
       ],
       INSERT: [
-        "accuracy_m", // GH-230 (0035): the position and the clock mark of the event
+        "accuracy_m", // GH-230 (0036): the position and the clock mark of the event
         "actor_id",
         "client_event_id",
         "client_event_type",
