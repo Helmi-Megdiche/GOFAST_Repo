@@ -62,6 +62,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"])(
+    "GH-24: %s is on the allow-list (the RLS and the definers answer 404 for another's claim)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each([
     "getDriverSession",
     "getDriverDevice",
@@ -75,7 +82,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these thirty-four of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these forty of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -90,6 +97,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrder",
       "createQuote",
       "createRecipient",
+      "createTicket",
+      "createTicketMessage",
       "createZoneCheck",
       "declareLoss",
       "deleteAddress",
@@ -103,11 +112,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMyBalance",
       "getOrder",
       "getQuote",
+      "getTicket",
       "listAddresses",
       "listDevices",
       "listOrders",
       "listRecipients",
       "listServices",
+      "listTickets",
+      "reopenTicket",
       "rescheduleOrder",
       "retryParcel",
       "returnParcel",

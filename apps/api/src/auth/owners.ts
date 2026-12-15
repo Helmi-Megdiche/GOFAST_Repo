@@ -36,6 +36,18 @@ const ADDRESS_BOOK = new Set([
 ]);
 
 /**
+ * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
+ */
+const CLAIMS = new Set([
+  "createTicket",
+  "listTickets",
+  "getTicket",
+  "createTicketMessage",
+  "reopenTicket",
+]);
+
+/**
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
  * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
  */
@@ -72,6 +84,7 @@ export class AuthOwners extends OwnerCheck {
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
+      CLAIMS.has(id) ||
       DISPATCH.has(id) ||
       DRIVER.has(id)
     );

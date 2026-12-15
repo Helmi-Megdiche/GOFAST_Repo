@@ -298,6 +298,14 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     ]);
     expect(destroyAll).not.toHaveBeenCalled();
   });
+  it("GH-24 B3 openClaim: 409 STATE_CONFLICT with the field `claims` and the reason `openClaim`; no session is touched", async () => {
+    const { service, destroyAll } = withSessions("openClaim");
+    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "claims", reason: "openClaim" }],
+    ]);
+    expect(destroyAll).not.toHaveBeenCalled();
+  });
   it("alreadyClosed: 401, as a second call answers; no session is touched", async () => {
     const { service, destroyAll } = withSessions("alreadyClosed");
     expect(await fieldsOf(service.closeMe(actor))).toEqual(["AUTH_REQUIRED", []]);

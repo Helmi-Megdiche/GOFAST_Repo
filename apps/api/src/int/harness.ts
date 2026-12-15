@@ -72,6 +72,11 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_account_eraser to fastgo_migrator with inherit false, set true",
   );
+  // Migration 0031 (GH-24) hands the claim definers (create, reply, reopen) to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_claim_writer nologin");
+  await superClient.query(
+    "grant fastgo_claim_writer to fastgo_migrator with inherit false, set true",
+  );
   // Migration 0022 (GH-205 DA1) hands the driver definers (remove, touch, enrol) to this role; the same lines are in infra/servers/db-setup.sql.
   await superClient.query("create role fastgo_driver_writer nologin");
   await superClient.query(
