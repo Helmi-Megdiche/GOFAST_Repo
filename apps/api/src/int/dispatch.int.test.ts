@@ -721,11 +721,15 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
     expect(res.statusCode).toBe(201);
     const mission = res.json().mission_id as string;
     if (status !== "proposed") {
-      await q("update core.missions set status = $2, arrived_at = $3 where id = $1", [
-        mission,
-        status,
-        status === "arrived" ? "2026-12-30T10:00:00Z" : null,
-      ]);
+      await q(
+        "update core.missions set status = $2, accepted_at = $4, arrived_at = $3 where id = $1",
+        [
+          mission,
+          status,
+          status === "arrived" ? "2026-12-30T10:00:00Z" : null,
+          "2026-12-30T09:00:00Z",
+        ],
+      );
       await q("update core.orders set status = 'assigned' where id = $1", [order]);
     }
     return { order, mission, ops };

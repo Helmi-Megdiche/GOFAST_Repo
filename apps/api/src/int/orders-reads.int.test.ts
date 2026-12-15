@@ -259,7 +259,7 @@ const cancelRow = (id: string, fee: string, millimes: number | null) =>
   );
 const arrive = (id: string, o: { driver?: string } = {}) =>
   q(
-    `insert into core.missions (order_id, kind, status, arrived_at, driver_id) values ($1, 'pickup', 'accepted', now() - interval '5 minutes', $2)`,
+    `insert into core.missions (order_id, kind, status, arrived_at, driver_id, accepted_at) values ($1, 'pickup', 'accepted', now() - interval '5 minutes', $2, '2000-01-01T00:00:00Z')`,
     [id, o.driver ?? null],
   );
 const getOrder = (who: { cookie: string }, id: string) =>
@@ -410,7 +410,7 @@ describe("GH-120a: the definer caps its array at the list maximum, and the list 
       [company, who.id, address, recipient, max + 1],
     );
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) select id, 'pickup', 'accepted', now() from core.orders where owner_company_id = $1",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) select id, 'pickup', 'accepted', now(), '2000-01-01T00:00:00Z' from core.orders where owner_company_id = $1",
       [company],
     );
     const res = await call("GET", `/v1/orders?limit=${max}`, { cookie: who.cookie });
