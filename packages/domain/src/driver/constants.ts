@@ -53,6 +53,14 @@ export const MISSION_REFUSAL_REASON_MAX_CODE_POINTS = 2000;
 export const MISSION_EVENT_MAX_SKEW_MS = 5 * MINUTE;
 
 /**
+ * GH-230 P1c slice 2 (PROVISIONAL technical cap, no GOFAST value: the cahier says "commentaire obligatoire" for `other` and gives no
+ * length, the contract says "a server setting (unsourced)"): the failure note of a `pickupFailed` or `deliveryFailed`, in code points
+ * after trimming. The same cap as a refusal reason. The database says the same numbers (`core.mission_failures`, 0037): a test compares.
+ */
+export const MISSION_FAILURE_NOTE_MIN_CODE_POINTS = 1;
+export const MISSION_FAILURE_NOTE_MAX_CODE_POINTS = 2000;
+
+/**
  * Driver app offline delivery-code check (LIV-06, R402, GH-230).
  */
 

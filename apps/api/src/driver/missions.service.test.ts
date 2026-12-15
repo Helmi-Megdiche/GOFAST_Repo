@@ -113,9 +113,9 @@ describe("GH-205 DA3: createMissionEvent, layer one (the domain's move check bef
   });
 });
 
-describe("GH-230 B1: the events route refuses any type but arrived", () => {
-  it("pickedUp, pickupFailed, deliveryFailed and an unknown type are 409 illegalMove on type, and the database is never called", async () => {
-    for (const type of ["pickedUp", "pickupFailed", "deliveryFailed", "bogus"]) {
+describe("GH-230 B1: the events route refuses the types that are not built", () => {
+  it("deliveryFailed and an unknown type are 409 illegalMove on type, and the database is never called", async () => {
+    for (const type of ["deliveryFailed", "bogus"]) {
       const { s, sent } = service("accepted");
       const body = { ...(event() as object), type } as never;
       await expect(s.createMissionEvent(actor, "id", body), type).rejects.toMatchObject({
@@ -130,6 +130,208 @@ describe("GH-230 B1: the events route refuses any type but arrived", () => {
     const { s, sent } = service("accepted");
     await s.createMissionEvent(actor, "id", event());
     expect(sent.some((t) => t.includes("mission_arrived"))).toBe(true);
+  });
+});
+
+const PHOTO = "00000000-0000-4000-8000-0000000000f1";
+const picked = (extra: object = {}) =>
+  ({
+    event_id: "00000000-0000-4000-8000-0000000000ee",
+    occurred_at: NOW.toISOString(),
+    type: "pickedUp",
+    parcels: ["FGP-000123", "FGP-000124"],
+    ...extra,
+  }) as never;
+const failed = (extra: object = {}) =>
+  ({
+    event_id: "00000000-0000-4000-8000-0000000000ee",
+    occurred_at: NOW.toISOString(),
+    type: "pickupFailed",
+    reason_code: "recipientAbsent",
+    photo_id: PHOTO,
+    ...extra,
+  }) as never;
+
+describe("LIV-04 R502 GH-230 slice 2: pickedUp and pickupFailed, the body is checked before any read (400)", () => {
+  it.each([
+    ["no barcode", picked({ parcels: [] }), "parcels", "required"],
+    ["a barcode named twice", picked({ parcels: ["A", "A"] }), "parcels", "duplicate"],
+    ["an empty barcode", picked({ parcels: [""] }), "parcels", "invalid"],
+    [
+      "a latitude out of range",
+      picked({ position: { lat: 91, lng: 10, accuracy_m: 5 } }),
+      "position.lat",
+      "invalid",
+    ],
+    [
+      "a negative accuracy",
+      picked({ position: { lat: 36, lng: 10, accuracy_m: -1 } }),
+      "position.accuracy_m",
+      "invalid",
+    ],
+    [
+      "client_sent_at that is not a time",
+      picked({ client_sent_at: "yesterday" }),
+      "client_sent_at",
+      "invalid",
+    ],
+    [
+      "a reason that is not in the R502 list",
+      failed({ reason_code: "tired" }),
+      "reason_code",
+      "invalid",
+    ],
+    ["other without a note", failed({ reason_code: "other" }), "reason_note", "required"],
+    [
+      "other with a blank note",
+      failed({ reason_code: "other", reason_note: "  " }),
+      "reason_note",
+      "required",
+    ],
+    ["a note with a NUL", failed({ reason_note: "a\u0000b" }), "reason_note", "invalid"],
+    ["a note over the cap", failed({ reason_note: "a".repeat(2001) }), "reason_note", "maxLength"],
+    ["a photo_id that is not a uuid", failed({ photo_id: "x" }), "photo_id", "invalid"],
+  ])("%s is a 400 on the field and nothing is sent", async (_n, body, name, reason) => {
+    const { s, sent } = service("arrived");
+    await expect(s.createMissionEvent(actor, "id", body)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name, reason }],
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("every reason of the list goes to the pickupFailed definer (other with a note)", async () => {
+    for (const reason_code of [
+      "recipientAbsent",
+      "phoneUnreachable",
+      "recipientRefused",
+      "addressIncorrect",
+      "other",
+    ]) {
+      const { s, sent } = service("arrived");
+      await s.createMissionEvent(
+        actor,
+        "id",
+        failed({ reason_code, reason_note: "portail fermé" }),
+      );
+      expect(
+        sent.some((t) => t.includes("mission_pickup_failed")),
+        reason_code,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("LIV-04 R502 GH-230 slice 2: the order of the answers (layer one), then the definer", () => {
+  it("an occurred_at ahead of the skew is a 400 before the 404 and before any query", async () => {
+    const { s, sent } = service(null);
+    const late = new Date(NOW.getTime() + MISSION_EVENT_MAX_SKEW_MS + 1).toISOString();
+    await expect(
+      s.createMissionEvent(actor, "id", picked({ occurred_at: late })),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "occurred_at", reason: "inTheFuture" }],
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("an unknown mission is 404, the definers are never called", async () => {
+    for (const body of [picked(), failed()]) {
+      const { s, sent } = service(null);
+      await expect(s.createMissionEvent(actor, "id", body)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+      expect(sent.some((t) => t.includes("mission_pick"))).toBe(false);
+    }
+  });
+
+  it("a mission that never takes an event (proposed, refused, expired) is 409 illegalMove on status, the definers are never called", async () => {
+    for (const status of ["proposed", "refused", "expired"]) {
+      for (const body of [picked(), failed()]) {
+        const { s, sent } = service(status);
+        await expect(s.createMissionEvent(actor, "id", body), status).rejects.toMatchObject({
+          code: "STATE_CONFLICT",
+          fields: [{ name: "status", reason: "illegalMove" }],
+        });
+        expect(sent.some((t) => t.includes("mission_pick"))).toBe(false);
+      }
+    }
+  });
+
+  it("an accepted, arrived or finished mission goes to the definer, which answers replay, eventReused, then illegalMove", async () => {
+    for (const status of ["accepted", "arrived", "finished"]) {
+      const { s, sent } = service(status);
+      await s.createMissionEvent(actor, "id", picked());
+      expect(
+        sent.some((t) => t.includes("mission_picked_up")),
+        status,
+      ).toBe(true);
+    }
+  });
+
+  it("an occurred_at before the acceptance is a 400 even on an arrived mission, the definer is never called", async () => {
+    const { s, sent } = service("arrived");
+    const early = new Date(ACCEPTED.getTime() - 1).toISOString();
+    await expect(
+      s.createMissionEvent(actor, "id", failed({ occurred_at: early })),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "occurred_at", reason: "invalid" }],
+    });
+    expect(sent.some((t) => t.includes("mission_pick"))).toBe(false);
+  });
+
+  it("R403: a position never refuses; client_sent_at beyond the skew marks the clock untrusted and still goes through", async () => {
+    const { s, sent } = service("arrived");
+    await s.createMissionEvent(
+      actor,
+      "id",
+      picked({
+        position: { lat: 0, lng: 0, accuracy_m: 9000 },
+        client_sent_at: new Date(NOW.getTime() + MISSION_EVENT_MAX_SKEW_MS + 1).toISOString(),
+      }),
+    );
+    const call = sent.find((t) => t.includes("mission_picked_up")) ?? "";
+    expect(call).toContain('::double precision, "]},true,');
+    const ok = service("arrived");
+    await ok.s.createMissionEvent(actor, "id", picked({ client_sent_at: NOW.toISOString() }));
+    expect(ok.sent.find((t) => t.includes("mission_picked_up"))).toContain(
+      '::double precision, "]},false,',
+    );
+  });
+});
+
+describe("LIV-04 R502 GH-230 slice 2: the database's refusals in the contract's words", () => {
+  const failing = (code: string, hint: string) => {
+    const { s } = service("arrived");
+    const db = {
+      withActor: async (_a: unknown, fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          execute: async (query: { queryChunks?: unknown[] }) => {
+            const text = JSON.stringify(query.queryChunks);
+            if (text.includes("driver_missions")) return { rows: [row("arrived")] };
+            throw Object.assign(new Error("db"), { code, hint });
+          },
+        }),
+    } as unknown as Db;
+    void s;
+    return new DriverService({ db, now: () => NOW } as never);
+  };
+  it.each([
+    ["22023", "unknownBarcode", "VALIDATION_FAILED", "parcels", "unknownBarcode"],
+    ["22023", "unknownPhoto", "VALIDATION_FAILED", "photo_id", "unknownPhoto"],
+    ["22023", "photoUsed", "VALIDATION_FAILED", "photo_id", "photoUsed"],
+    ["22023", "required", "VALIDATION_FAILED", "reason_note", "required"],
+    ["55000", "parcelState:1", "STATE_CONFLICT", "parcels[1].status", "illegalMove"],
+    ["55000", "eventReused", "STATE_CONFLICT", "event_id", "eventReused"],
+    ["55000", "illegalMove", "STATE_CONFLICT", "status", "illegalMove"],
+  ])("%s %s", async (code, hint, apiCode, name, reason) => {
+    await expect(
+      failing(code, hint).createMissionEvent(actor, "id", picked()),
+    ).rejects.toMatchObject({
+      code: apiCode,
+      fields: [{ name, reason }],
+    });
   });
 });
 

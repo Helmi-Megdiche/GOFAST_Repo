@@ -676,10 +676,14 @@ describe("GH-230 0036: what the database itself allows", () => {
       ["photo_file", "fastgo_driver_writer", true],
     ]);
     for (const r of rows) expect(r.cfg).toContain("search_path=pg_catalog, core, pg_temp");
+    // RV-21: no table-level UPDATE; since 0037 (GH-230 slice 2) the one column the failure-event definer sets, `used_at`, and no other.
     const upd = await one(
-      "select has_table_privilege('fastgo_driver_writer', 'core.mission_photos', 'UPDATE') as t, has_any_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'UPDATE') as c",
+      `select has_table_privilege('fastgo_driver_writer', 'core.mission_photos', 'UPDATE') as t,
+              has_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'used_at', 'UPDATE') as used,
+              has_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'file_id', 'UPDATE') as file,
+              has_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'mission_id', 'UPDATE') as mission`,
     );
-    expect(upd).toEqual({ t: false, c: false });
+    expect(upd).toEqual({ t: false, used: true, file: false, mission: false });
   });
 
   it("LIV-10: the writer reads only the driver's own photos (the policy), and a photo of another driver is invisible to him", async () => {

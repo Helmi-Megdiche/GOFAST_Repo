@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   check,
+  doublePrecision,
   integer,
   jsonb,
   pgSchema,
@@ -323,6 +324,11 @@ export const statusEvents = core.table("status_events", {
   /** GH-26 R3 (0028): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */
   reasonCode: text("reason_code"),
   reasonNote: text("reason_note"),
+  /** GH-230 RV-23 (0037): null = an event of 0033 (`arrived`) or a staff move; else `pickedUp` or `pickupFailed`. */
+  clientEventType: text("client_event_type"),
+  /** Null = no position or no estimate. */
+  accuracyM: doublePrecision("accuracy_m"),
+  clockUntrusted: boolean("clock_untrusted").notNull().default(false),
 });
 
 export const proofs = core.table("proofs", {
