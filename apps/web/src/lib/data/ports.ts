@@ -24,6 +24,8 @@ import type {
   ReopenResult,
 } from "./claims";
 import type { AttachmentMeta } from "./claim-model";
+import type { ContactRequestType } from "./contact";
+import type { FormErrorCode } from "../forms/schemas";
 
 /**
  * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOffer` and
@@ -345,4 +347,48 @@ export interface ClaimsPort {
   ): Promise<PostMessageResult>;
   /** POST /v1/tickets/{ref}/reopen (replay by state: no key). */
   reopen(session: Session, ref: string): Promise<ReopenResult>;
+}
+
+/**
+ * What the contact form sends (FE-06). `captcha` is the mock token or, on the api, the ALTCHA payload
+ * (base64) the widget made. `attachment` is the chosen file itself: the api adapter sends its bytes.
+ */
+export type ContactSubmission = {
+  type: ContactRequestType;
+  name: string;
+  phone: string;
+  email: string;
+  trackingCode: string;
+  message: string;
+  attachment: File | null;
+  captcha: string;
+};
+
+/** The form fields a refusal can point at (the form state's names, not the api's). */
+export type ContactField =
+  "type" | "name" | "phone" | "email" | "trackingCode" | "message" | "attachment" | "captchaToken";
+
+export type ContactResult =
+  | { status: "created"; ticketId: string; receivedAtUtc: string }
+  /**
+   * 400, 413 and the tracking code of the 422. `fields` carries a message code for the fields that have
+   * one; `other` is true when a refusal has none (the form says "check the form").
+   */
+  | { status: "invalid"; fields: Partial<Record<ContactField, FormErrorCode>>; other: boolean }
+  /** 422 `captcha`: the answer is spent or wrong. The widget asks for a new challenge. */
+  | { status: "captchaFailed" }
+  /** 429. `retryAfterSeconds` is the Retry-After header, null when missing or unreadable. */
+  | { status: "wait"; retryAfterSeconds: number | null }
+  /** 409: the key was used with another content. The caller takes a new key. */
+  | { status: "keyReused" }
+  /** 503, 500, any answer with no meaning here, or a lost answer: the key and the captcha answer are kept. */
+  | { status: "unavailable" };
+
+export interface ContactPort {
+  readonly kind: "mock" | "api";
+  /**
+   * POST /v1/contact-requests. Public: no session. `key` is the Idempotency-Key of this attempt: the
+   * caller keeps it for a retry and takes a new one after `created`. Never throws.
+   */
+  submit(input: ContactSubmission, key: string): Promise<ContactResult>;
 }

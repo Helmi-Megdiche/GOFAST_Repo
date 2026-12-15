@@ -393,6 +393,16 @@ native-speaker review before release (CLAUDE.md).
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
+| `contact.captcha.error` | فشل التحقق. حاول مرة أخرى. | La vérification a échoué. Réessayez. | [ ] |
+| `contact.captcha.expired` | انتهت صلاحية التحقق. حدّد المربع مرة أخرى. | La vérification a expiré. Cochez la case à nouveau. | [ ] |
+| `contact.captcha.group` | التحقق من أنك لست روبوتًا | Vérification anti-robot | [ ] |
+| `contact.captcha.unavailable` | تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة. | La vérification anti-robot n'a pas pu être chargée. Rechargez la page. | [ ] |
+| `contact.captcha.verified` | تم التحقق | Vérifié | [ ] |
+| `contact.errors.invalid` | بعض الحقول غير صالحة. تحقق من النموذج وأعد المحاولة. | Certains champs sont invalides. Vérifiez le formulaire et réessayez. | [ ] |
+| `contact.errors.keyReused` | تعذّر ربط طلبك بإرسال سابق. أرسله مرة أخرى وستحصل على مرجع. | Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence. | [ ] |
+| `contact.errors.unavailable` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
+| `contact.errors.wait` | طلبات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `contact.errors.waitSoon` | طلبات كثيرة. أعد المحاولة بعد قليل. | Trop de demandes. Réessayez dans quelques instants. | [ ] |
 | `contact.eyebrow` | اتصل بنا | Contact | [ ] |
 | `contact.form.attach` | إضافة مرفق (5 ميغابايت) | Ajouter une pièce jointe (5 Mo) | [ ] |
 | `contact.form.captcha` | أنا لست روبوتًا | Je ne suis pas un robot | [ ] |
@@ -412,6 +422,7 @@ native-speaker review before release (CLAUDE.md).
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
+| `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |
@@ -714,6 +725,8 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.documentRequired` | أضف هذه الوثيقة. | Ajoutez ce document. | [ ] |
 | `forms.errors.emailInvalid` | عنوان البريد الإلكتروني غير صالح. | Adresse e-mail invalide. | [ ] |
 | `forms.errors.freightPayerRequired` | اقبل هذه الشروط للدفع عند التسليم. | Acceptez ces conditions pour payer à la livraison. | [ ] |
+| `forms.errors.messageTooLong` | لا يمكن أن تتجاوز الرسالة 2000 حرف. | Le message ne peut pas dépasser 2 000 caractères. | [ ] |
+| `forms.errors.nameTooLong` | لا يمكن أن يتجاوز الاسم 100 حرف. | Le nom ne peut pas dépasser 100 caractères. | [ ] |
 | `forms.errors.parcelTypeRequired` | اختر نوع الشحنة. | Choisissez un type d'envoi. | [ ] |
 | `forms.errors.passwordTooShort` | 10 أحرف على الأقل. | 10 caractères au minimum. | [ ] |
 | `forms.errors.paymentRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
