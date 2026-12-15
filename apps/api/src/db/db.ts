@@ -120,8 +120,15 @@ export class Db {
   }
 
   /** A call with nobody behind it (idempotency keys: a table without RLS). RLS tables read nothing. */
-  withNoActor<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.run(fn, ["", "", ""]);
+  withNoActor<T>(fn: (tx: Tx) => Promise<T>, retry?: DeadlockRetryOp): Promise<T> {
+    const identity: [string, string, string] = ["", "", ""];
+    if (!retry) return this.run(fn, identity);
+    // #181: a guest write (the light account and its order, one transaction) gets the same single deadlock retry as withActor.
+    return this.run(fn, identity).catch(async (error: unknown) => {
+      if (pgCode(error) !== "40P01") throw error;
+      await new Promise((resolve) => setTimeout(resolve, this.retryDelay()));
+      return this.run(fn, identity);
+    });
   }
 
   /** A job of the worker process: its own login, its own policies, no person. */
@@ -146,8 +153,8 @@ export class Db {
            select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
             where m.member = r.oid
               and g.rolname in ('fastgo_migrator', 'fastgo_public_reader', 'fastgo_staff_auth', 'fastgo_order_writer', 'fastgo_account_eraser',
-                                'fastgo_claim_writer', 'fastgo_driver_writer')
-         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer, fastgo_account_eraser, fastgo_claim_writer or fastgo_driver_writer' end
+                                'fastgo_claim_writer', 'fastgo_driver_writer', 'fastgo_account_writer')
+         ) then 'is a member of fastgo_migrator, fastgo_public_reader, fastgo_staff_auth, fastgo_order_writer, fastgo_account_eraser, fastgo_claim_writer, fastgo_driver_writer or fastgo_account_writer' end
        ], null) as problems
        from pg_roles r where r.rolname = current_user`,
     );

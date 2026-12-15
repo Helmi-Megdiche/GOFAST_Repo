@@ -86,6 +86,7 @@ suite() { # script -> sets pass/fail
 
   # --- Files that tests read are not "skip" files (#114 round 1, RV-26).
   expect "$s" "docs/spec is read by a unit test"              "$T $F $F $F" "docs/spec/technique-api.md$nl"
+  expect "$s" "recette is read by the api int test"          "$T $T $F $F" "docs/spec/recette.md$nl"
   expect "$s" "CLAUDE.md is read by a unit test"              "$T $F $F $F" "CLAUDE.md$nl"
   expect "$s" "infra/data is read by an api int test"         "$T $T $F $F" "infra/data/zones/ATTRIBUTION.md$nl"
   expect "$s" "infra/data non-md file"                        "$T $T $F $F" "infra/data/zones/delegations.geojson$nl"
@@ -237,8 +238,10 @@ twin no-quoted-rule drop quoted
 twin no-docs-spec   drop docsspec
 twin no-claude-md   drop claudemd
 twin no-infra-data  drop infradata
+twin no-recette     drop recette
 # S1 (round 2): the tripwire checks the job that runs the reader. infra/data without api would skip api-int.
 twin_sed infra-data-without-api '/# MUT-infradata$/s/; api=true//'
+twin_sed recette-without-api '/# MUT-recette$/s/; api=true//'
 
 # B1: the diff in ci.yml must list a renamed file under both paths. The checker is run on the real ci.yml and on a copy
 # without the flag, which must fail.
