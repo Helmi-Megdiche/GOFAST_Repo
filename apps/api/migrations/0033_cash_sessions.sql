@@ -270,3 +270,663 @@ create policy cash_writer_select on core.parcels for select to fastgo_cash_write
 create policy cash_writer_lock on core.parcels for update to fastgo_cash_writer using (true) with check (false);
 grant select (cash_ceiling_b2b_millimes, cash_ceiling_b2c_millimes, cash_warn_percent, cash_handover_cutoff_hour)
   on core.pricing_settings to fastgo_cash_writer;
+
+-- ================================================================ part 2: the definers ================================================================
+-- All SECURITY DEFINER, `set search_path = pg_catalog, core, gestion, pg_temp`, EXECUTE revoked from PUBLIC and granted one by one, owned by
+-- fastgo_cash_writer (the ownership block at the end of the file, as 0028). Every time comes from the API clock (`p_at`, RV-08), never now().
+-- The rules are the domain's (packages/domain/src/cash/cash.ts): the service calls checkCashMove first and answers with the cahier's codes; the
+-- definers re-check what the input can reach (compare-and-set on the status the service saw, CHECKs) as the last line (RV-22, RV-04).
+--
+-- LOCK ORDER (the same everywhere, 0028 lock order): the actor's account FOR SHARE, then (collection only) the order, the mission and the
+-- parcels FOR SHARE, then the driver's advisory lock (cash_lock_driver), then the session rows FOR UPDATE, other accounts last. Advisory locks are
+-- transaction-level only (PgBouncer, transaction mode). Entries go only to `open` sessions and a count acts on `declared`, so a declared
+-- total never changes. cash_blocked waits on the shared advisory lock; a collection that starts after the check may cross the ceiling by one
+-- mission (accepted, documented). Errors: P0002 not found / not visible (404), 42501 role (403), 40001 state conflict (409), 22023 input (422),
+-- 55000 the mission is not finished (hint notFinished), 23514 cash_sessions_other_resolver (CC2, 403 SAME_ACTOR).
+
+-- ---- small helpers (internal: no EXECUTE for the app) ---------------------------------------------------------------------------------
+create function gestion.cash_ts(p timestamptz) returns text
+  language sql immutable set search_path = pg_catalog as $$
+  select to_char(p at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+$$;
+
+-- R304, D8 (PROVISIONAL, plan #234): the handover is due the Tunis day after the oldest unremitted collection, at the cutoff hour (Tunis).
+-- Same rule as handoverDueAt of the domain; Africa/Tunis has no daylight saving, and the date is the Tunis calendar date.
+create function gestion.cash_due_at(p_oldest timestamptz, p_cutoff integer) returns timestamptz
+  language sql immutable set search_path = pg_catalog as $$
+  select ((date(p_oldest at time zone 'Africa/Tunis') + 1) + make_interval(hours => p_cutoff)) at time zone 'Africa/Tunis'
+$$;
+
+-- R701: ceilingState of the domain, integers only.
+create function gestion.cash_ceiling_state(p_held bigint, p_ceiling bigint, p_warn integer) returns text
+  language sql immutable set search_path = pg_catalog as $$
+  select case when p_held > 0 and p_held >= p_ceiling then 'reached'
+              when p_held > 0 and p_held * 100 >= p_ceiling * p_warn then 'warn'
+              else 'ok' end
+$$;
+
+-- DR27: the stored-role twin of core.staff_reads_cash() (which reads the session's role, for RLS).
+create function gestion.cash_reads(p_role text) returns boolean
+  language sql immutable set search_path = pg_catalog as $$
+  select coalesce(p_role in ('management', 'operations', 'logistics', 'accountant', 'cashier'), false)
+$$;
+
+create function gestion.cash_ceiling(p_segment text) returns bigint
+  language sql stable set search_path = pg_catalog, core, pg_temp as $$
+  select case p_segment when 'b2b' then s.cash_ceiling_b2b_millimes else s.cash_ceiling_b2c_millimes end from core.pricing_settings s
+$$;
+
+-- What a driver holds in a segment: the cash of the open and declared sessions (not yet counted).
+create function gestion.cash_held(p_driver uuid, p_segment text) returns bigint
+  language sql stable set search_path = pg_catalog, gestion, pg_temp as $$
+  select coalesce(sum(e.collected_millimes), 0)::bigint
+    from gestion.cash_entries e join gestion.cash_sessions s on s.id = e.session_id
+   where s.driver_id = p_driver and s.status in ('open', 'declared') and e.segment = p_segment
+$$;
+
+-- Transaction-level advisory locks, one key per driver: collections and steps take it exclusive, cash_blocked shared.
+create function gestion.cash_lock_driver(p_driver uuid) returns void
+  language plpgsql set search_path = pg_catalog as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('cash:' || p_driver::text, 0));
+end $$;
+create function gestion.cash_lock_driver_shared(p_driver uuid) returns void
+  language plpgsql set search_path = pg_catalog as $$
+begin
+  perform pg_advisory_xact_lock_shared(hashtextextended('cash:' || p_driver::text, 0));
+end $$;
+
+-- The caller, checked on the STORED account (RV-19): active, locked FOR SHARE FIRST. Returns the stored role.
+create function gestion.cash_actor() returns text
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+begin
+  if v_actor is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  select a.role into v_role from core.accounts a where a.id = v_actor and a.status = 'active' for share;
+  if not found then raise exception 'forbidden: no active account' using errcode = 'insufficient_privilege'; end if;
+  return v_role;
+end $$;
+
+create function gestion.cash_party(p_id uuid) returns jsonb
+  language sql stable set search_path = pg_catalog, core, pg_temp as $$
+  select case when p_id is null then null
+              else (select jsonb_build_object('id', a.id, 'name', coalesce(a.full_name, '')) from core.accounts a where a.id = p_id) end
+$$;
+
+create function gestion.cash_audit(p_actor uuid, p_role text, p_action text, p_entity_id text, p_details jsonb) returns void
+  language sql set search_path = pg_catalog, gestion, pg_temp as $$
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+  values (p_actor, p_role, p_action, 'cash_session', p_entity_id, p_details)
+$$;
+
+-- One alert per dedupe key: a second one is ignored. Returns whether a row was written.
+create function gestion.cash_alert(p_kind text, p_rule text, p_role text, p_driver uuid, p_entity_id text, p_details jsonb, p_key text, p_at timestamptz)
+  returns boolean
+  language plpgsql set search_path = pg_catalog, gestion, pg_temp as $$
+declare
+  v_rows integer;
+begin
+  insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
+  values (p_kind, p_rule, p_role, p_driver, 'cash_session', p_entity_id, p_details, p_key, p_at)
+  on conflict do nothing;
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
+end $$;
+
+-- ---- RV-15: what a mission collects, ONE reader ---------------------------------------------------------------------------------
+-- Freight: the order total, on the pickup leg when the order is `cashPickup`, on the delivery leg when `cashDelivery`; `account` collects none.
+-- COD: one line per parcel with COD above 0, on the delivery leg only.
+-- p_collected = false is the OFFER (what the driver would collect: the parcels not canceled; used by cash_blocked, before the mission).
+-- p_collected = true is the COLLECTION (what a finished mission collected: the parcels handed over; used by record_cash_collection). The
+-- collection leaves out what an earlier mission of the same order or parcel already put in an entry (a second delivery mission after a
+-- partial one never counts the freight or a parcel twice). Invoker rights: only the cash definers (same owner) call it.
+create function core.mission_cash_lines(p_mission uuid, p_collected boolean default false)
+  returns table (kind text, parcel_id uuid, amount bigint)
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select 'freight'::text, null::uuid, o.total_millimes
+    from core.missions m join core.orders o on o.id = m.order_id
+   where m.id = p_mission and o.total_millimes > 0
+     and ((m.kind = 'pickup' and o.payment_mode = 'cashPickup') or (m.kind = 'delivery' and o.payment_mode = 'cashDelivery'))
+     and not (p_collected and exists (select 1 from gestion.cash_entries e where e.order_id = o.id and e.kind = 'freight'))
+  union all
+  select 'cod'::text, p.id, p.cod_millimes
+    from core.missions m join core.parcels p on p.order_id = m.order_id
+   where m.id = p_mission and m.kind = 'delivery' and p.cod_millimes > 0
+     and case when p_collected then p.status = 'handed_over' and not exists (select 1 from gestion.cash_entries e where e.parcel_id = p.id and e.kind = 'cod')
+              else p.status <> 'canceled' end
+$$;
+
+-- ---- RV-15: the one builder of every answer (CashSession, CashSessionDetail) -------------------------------------------------------
+create function gestion.cash_ceiling_json(p_driver uuid, p_segment text) returns jsonb
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select jsonb_build_object('held_millimes', gestion.cash_held(p_driver, p_segment), 'ceiling_millimes', gestion.cash_ceiling(p_segment),
+                            'state', gestion.cash_ceiling_state(gestion.cash_held(p_driver, p_segment), gestion.cash_ceiling(p_segment),
+                                                                 (select s.cash_warn_percent from core.pricing_settings s)))
+$$;
+
+-- `p_at` is the API clock: `late` and `handover_due_at` depend on it. The expected amounts come from the entries (R705). Internal: it ignores who
+-- asks, so no login may call it (read_cash_session below checks first). `ceilings` only for an `open` session.
+create function gestion.cash_session_json(p_session uuid, p_at timestamptz, p_detail boolean default false) returns jsonb
+  language plpgsql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  s gestion.cash_sessions;
+  v_cutoff integer;
+  v_oldest timestamptz;
+  v_due timestamptz;
+  v_totals jsonb;
+  v_out jsonb;
+begin
+  select * into s from gestion.cash_sessions where id = p_session;
+  if not found then raise exception 'cash session not found' using errcode = 'no_data_found'; end if;
+  select ps.cash_handover_cutoff_hour into v_cutoff from core.pricing_settings ps;
+  select min(e.collected_at) into v_oldest from gestion.cash_entries e where e.session_id = p_session;
+  v_due := case when v_oldest is null then null else gestion.cash_due_at(v_oldest, v_cutoff) end;
+  select jsonb_build_object(
+           'total_millimes', coalesce(sum(e.collected_millimes), 0),
+           'b2b_millimes', coalesce(sum(e.collected_millimes) filter (where e.segment = 'b2b'), 0),
+           'b2c_millimes', coalesce(sum(e.collected_millimes) filter (where e.segment = 'b2c'), 0),
+           'cod_millimes', coalesce(sum(e.collected_millimes) filter (where e.kind = 'cod'), 0),
+           'freight_millimes', coalesce(sum(e.collected_millimes) filter (where e.kind = 'freight'), 0))
+    into v_totals from gestion.cash_entries e where e.session_id = p_session;
+  v_out := jsonb_build_object(
+    'id', s.id,
+    'driver', gestion.cash_party(s.driver_id),
+    'status', s.status,
+    'opened_at', gestion.cash_ts(s.opened_at),
+    'handover_due_at', gestion.cash_ts(v_due),
+    'late', s.status in ('open', 'declared') and v_due is not null and p_at >= v_due,
+    'expected', v_totals,
+    'ceilings', case when s.status = 'open'
+                     then jsonb_build_object('b2b', gestion.cash_ceiling_json(s.driver_id, 'b2b'), 'b2c', gestion.cash_ceiling_json(s.driver_id, 'b2c')) end,
+    'declared_millimes', s.declared_millimes,
+    'declared_at', gestion.cash_ts(s.declared_at),
+    'counted_millimes', s.counted_millimes,
+    'counted_at', gestion.cash_ts(s.counted_at),
+    'counted_by', gestion.cash_party(s.counted_by),
+    'count_reason', s.count_reason,
+    'gap_millimes', s.counted_millimes - s.expected_at_count_millimes,
+    'driver_confirmed_at', gestion.cash_ts(s.driver_confirmed_at),
+    'driver_agreed', s.driver_agreed,
+    'driver_reason', s.driver_reason,
+    'resolution', case when s.resolved_by is not null then jsonb_build_object(
+        'decision', s.resolved_decision, 'reason', s.resolution_reason, 'by', gestion.cash_party(s.resolved_by), 'at', gestion.cash_ts(s.resolved_at)) end,
+    'escalation', case when s.escalated_by is not null then jsonb_build_object(
+        'decision', 'unjustified', 'reason', s.escalation_reason, 'by', gestion.cash_party(s.escalated_by), 'at', gestion.cash_ts(s.escalated_at)) end,
+    'receipts', coalesce((select jsonb_agg(jsonb_build_object('number', r.number, 'party', r.party, 'issued_at', gestion.cash_ts(r.issued_at)) order by r.number)
+                            from gestion.cash_receipts r where r.session_id = p_session), '[]'::jsonb));
+  if p_detail then
+    v_out := v_out || jsonb_build_object('entries', coalesce((
+      select jsonb_agg(jsonb_build_object('id', e.id, 'mission_id', e.mission_id, 'tracking_number', o.tracking_number, 'parcel_id', e.parcel_id,
+                                          'segment', e.segment, 'kind', e.kind, 'expected_millimes', e.expected_millimes,
+                                          'collected_millimes', e.collected_millimes, 'reason', e.reason, 'collected_at', gestion.cash_ts(e.collected_at))
+                       order by e.collected_at, e.id)
+        from gestion.cash_entries e join core.orders o on o.id = e.order_id where e.session_id = p_session), '[]'::jsonb));
+  end if;
+  return v_out;
+end $$;
+
+-- The summary a collection answers with (the mission's entries).
+create function gestion.cash_collection_json(p_mission uuid, p_replayed boolean) returns jsonb
+  language sql stable set search_path = pg_catalog, gestion, pg_temp as $$
+  select jsonb_build_object('session_id', min(e.session_id::text)::uuid, 'mission_id', p_mission, 'replayed', p_replayed,
+                            'total_millimes', coalesce(sum(e.collected_millimes), 0),
+                            'entries', coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'parcel_id', e.parcel_id, 'expected_millimes', e.expected_millimes,
+                                                                            'collected_millimes', e.collected_millimes, 'reason', e.reason)
+                                                          order by e.kind, e.parcel_id), '[]'::jsonb))
+    from gestion.cash_entries e where e.mission_id = p_mission
+$$;
+
+-- ---- R304: may this driver take this mission? ------------------------------------------------------------------------------------
+-- cashMissionBlocked of the domain, with no override (C3 ruling 4: `overrideActive` is false; stricter than D8, accepted, follow-up noted).
+-- toCollect comes from the offer lines; 0 never blocks. A late handover wins over the ceiling. `held` and the ceiling are the mission's segment.
+-- Called by the dispatch definers of fastgo_order_writer (P2) and by the app; it waits on the driver's shared advisory lock.
+create function gestion.cash_blocked(p_driver uuid, p_mission uuid, p_at timestamptz) returns text
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_b2b boolean;
+  v_segment text;
+  v_to_collect bigint;
+  v_cutoff integer;
+  v_oldest timestamptz;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select o.owner_company_id is not null into v_b2b from core.missions m join core.orders o on o.id = m.order_id where m.id = p_mission;
+  if not found then raise exception 'mission not found' using errcode = 'no_data_found'; end if;
+  v_segment := case when v_b2b then 'b2b' else 'b2c' end;
+  select coalesce(sum(l.amount), 0) into v_to_collect from core.mission_cash_lines(p_mission, false) l;
+  if v_to_collect <= 0 then return null; end if;
+  perform gestion.cash_lock_driver_shared(p_driver);
+  select ps.cash_handover_cutoff_hour into v_cutoff from core.pricing_settings ps;
+  select min(e.collected_at) into v_oldest
+    from gestion.cash_entries e join gestion.cash_sessions s on s.id = e.session_id
+   where s.driver_id = p_driver and s.status in ('open', 'declared');
+  if v_oldest is not null and p_at >= gestion.cash_due_at(v_oldest, v_cutoff) then return 'cashNotRemitted'; end if;
+  if gestion.cash_held(p_driver, v_segment) + v_to_collect > gestion.cash_ceiling(v_segment) then return 'cashCeiling'; end if;
+  return null;
+end $$;
+
+-- The mission-agnostic form (C3 ruling 1): `cashNotRemitted` if late, else `cashCeiling` if a segment has REACHED its ceiling, else null.
+create function gestion.cash_blocked(p_driver uuid, p_at timestamptz) returns text
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_cutoff integer;
+  v_warn integer;
+  v_oldest timestamptz;
+  v_segment text;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  perform gestion.cash_lock_driver_shared(p_driver);
+  select ps.cash_handover_cutoff_hour, ps.cash_warn_percent into v_cutoff, v_warn from core.pricing_settings ps;
+  select min(e.collected_at) into v_oldest
+    from gestion.cash_entries e join gestion.cash_sessions s on s.id = e.session_id
+   where s.driver_id = p_driver and s.status in ('open', 'declared');
+  if v_oldest is not null and p_at >= gestion.cash_due_at(v_oldest, v_cutoff) then return 'cashNotRemitted'; end if;
+  foreach v_segment in array array['b2b', 'b2c'] loop
+    if gestion.cash_ceiling_state(gestion.cash_held(p_driver, v_segment), gestion.cash_ceiling(v_segment), v_warn) = 'reached' then
+      return 'cashCeiling';
+    end if;
+  end loop;
+  return null;
+end $$;
+
+-- ---- the collection: called in the transaction that finishes a mission (P1c, #230) ---------------------------------------------------
+-- p_amounts: null = everything as expected (AL12); else an array of {kind, parcel_id (null for freight), collected_millimes, reason}: a line
+-- that is not listed is collected as expected, a different amount needs a non-blank reason (the alert of R703 is raised at the count, not here).
+-- Already recorded: returns the same summary, writes nothing (RV-25). Nothing to collect: null, no session. Every refusal rolls the
+-- transaction back, so nothing stays written (RV-04).
+create function gestion.record_cash_collection(p_mission uuid, p_at timestamptz, p_amounts jsonb default null) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+  v_order uuid;
+  v_mdriver uuid;
+  v_status text;
+  v_end text;
+  v_segment text;
+  v_session uuid;
+  v_line record;
+  v_el jsonb;
+  v_k integer;
+  v_matched integer := 0;
+  v_collected bigint;
+  v_reason text;
+  v_cutoff integer;
+  v_warn integer;
+  v_ceiling bigint;
+  v_before text;
+  v_after text;
+  v_held_before bigint;
+  v_total bigint := 0;
+  v_b2b boolean;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  v_role := gestion.cash_actor();
+  if v_role <> 'driver' then raise exception 'forbidden: not a driver' using errcode = 'insufficient_privilege'; end if;
+  select m.order_id, m.driver_id into v_order, v_mdriver from core.missions m where m.id = p_mission;
+  if not found then raise exception 'mission not found' using errcode = 'no_data_found'; end if;
+  if v_mdriver is distinct from v_actor then raise exception 'forbidden: not the driver of this mission' using errcode = 'insufficient_privilege'; end if;
+  -- lock order: order, mission, parcels (FOR SHARE: a dispatch move in flight holds them FOR NO KEY UPDATE and conflicts), then the driver
+  perform 1 from core.orders o where o.id = v_order for share;
+  select m.status, m.end_reason into v_status, v_end from core.missions m where m.id = p_mission for share;
+  perform 1 from core.parcels p where p.order_id = v_order order by p.id for share;
+  if v_status is distinct from 'finished' or v_end is not null then
+    raise exception 'the mission is not finished' using errcode = '55000', hint = 'notFinished';
+  end if;
+  perform gestion.cash_lock_driver(v_actor);
+
+  if exists (select 1 from gestion.cash_entries e where e.mission_id = p_mission) then
+    return gestion.cash_collection_json(p_mission, true);
+  end if;
+  if not exists (select 1 from core.mission_cash_lines(p_mission, true)) then return null; end if;
+
+  if p_amounts is not null then
+    if jsonb_typeof(p_amounts) <> 'array' then raise exception 'amounts must be an array' using errcode = 'invalid_parameter_value'; end if;
+    if exists (select 1 from jsonb_array_elements(p_amounts) e where jsonb_typeof(e) <> 'object') then
+      raise exception 'each amount must be an object' using errcode = 'invalid_parameter_value';
+    end if;
+  end if;
+
+  select o.owner_company_id is not null into v_b2b from core.orders o where o.id = v_order;
+  v_segment := case when v_b2b then 'b2b' else 'b2c' end;
+  select ps.cash_handover_cutoff_hour, ps.cash_warn_percent into v_cutoff, v_warn from core.pricing_settings ps;
+  v_ceiling := gestion.cash_ceiling(v_segment);
+  v_held_before := gestion.cash_held(v_actor, v_segment);
+
+  -- the driver's open session, or a new one opened at the time of this collection
+  select s.id into v_session from gestion.cash_sessions s where s.driver_id = v_actor and s.status = 'open' for update;
+  if not found then
+    insert into gestion.cash_sessions (driver_id, status, opened_at) values (v_actor, 'open', p_at) returning id into v_session;
+  end if;
+
+  for v_line in select * from core.mission_cash_lines(p_mission, true) l order by l.kind, l.parcel_id loop
+    v_collected := v_line.amount;
+    v_reason := null;
+    if p_amounts is not null then
+      select count(*) into v_k from jsonb_array_elements(p_amounts) e
+       where e ->> 'kind' = v_line.kind and lower(e ->> 'parcel_id') is not distinct from v_line.parcel_id::text;
+      if v_k > 1 then raise exception 'an amount is given twice' using errcode = 'invalid_parameter_value'; end if;
+      if v_k = 1 then
+        v_matched := v_matched + 1;
+        select e into v_el from jsonb_array_elements(p_amounts) e
+         where e ->> 'kind' = v_line.kind and lower(e ->> 'parcel_id') is not distinct from v_line.parcel_id::text;
+        if coalesce(jsonb_typeof(v_el -> 'collected_millimes'), '') <> 'number' or (v_el ->> 'collected_millimes') !~ '^[0-9]{1,15}$' then
+          raise exception 'collected_millimes must be a whole number of millimes, 0 or more' using errcode = 'invalid_parameter_value';
+        end if;
+        v_collected := (v_el ->> 'collected_millimes')::bigint;
+        v_reason := nullif(btrim(v_el ->> 'reason'), '');
+        if v_collected = v_line.amount then
+          v_reason := null;
+        elsif v_reason is null then
+          raise exception 'a collected amount that differs from the expected one needs a reason' using errcode = 'invalid_parameter_value';
+        end if;
+      end if;
+    end if;
+    insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, parcel_id, segment, kind, expected_millimes, collected_millimes, reason, collected_at)
+    values (v_session, v_actor, p_mission, v_order, v_line.parcel_id, v_segment, v_line.kind, v_line.amount, v_collected, v_reason, p_at);
+    v_total := v_total + v_collected;
+  end loop;
+  if p_amounts is not null and v_matched <> jsonb_array_length(p_amounts) then
+    raise exception 'an amount does not match a line of this mission' using errcode = 'invalid_parameter_value';
+  end if;
+
+  -- R701 (warning level) and R304 (ceiling): one alert per driver, segment and session, when the state is first reached.
+  v_before := gestion.cash_ceiling_state(v_held_before, v_ceiling, v_warn);
+  v_after := gestion.cash_ceiling_state(v_held_before + v_total, v_ceiling, v_warn);
+  if v_after = 'reached' and v_before <> 'reached' then
+    perform gestion.cash_alert('cashCeiling', 'R304', 'logistics', v_actor, v_session::text,
+      jsonb_build_object('segment', v_segment, 'held_millimes', v_held_before + v_total, 'ceiling_millimes', v_ceiling),
+      'cashCeiling:' || v_actor || ':' || v_segment || ':' || v_session, p_at);
+  elsif v_after = 'warn' and v_before = 'ok' then
+    perform gestion.cash_alert('ceilingWarn', 'R701', 'logistics', v_actor, v_session::text,
+      jsonb_build_object('segment', v_segment, 'held_millimes', v_held_before + v_total, 'ceiling_millimes', v_ceiling, 'warn_percent', v_warn),
+      'ceilingWarn:' || v_actor || ':' || v_segment || ':' || v_session, p_at);
+  end if;
+  perform gestion.cash_audit(v_actor, v_role, 'cashCollected', v_session::text,
+    jsonb_build_object('mission_id', p_mission, 'total_millimes', v_total, 'segment', v_segment));
+  return gestion.cash_collection_json(p_mission, false);
+end $$;
+
+-- ---- the steps ------------------------------------------------------------------------------------------------------------------
+-- Opens a step: the actor (stored role, account FOR SHARE first), the session's visibility (a driver sees their own, staff who read cash see any;
+-- anything else: P0002, so a foreign session and an unknown one answer the same, EX17), the role allowed for the step (42501), then the driver's
+-- advisory lock and the session row FOR UPDATE. `p_allowed` null = any role that may see it (the read of the service's decide).
+create function gestion.cash_open_step(p_session uuid, p_allowed text[], out o_actor uuid, out o_role text, out o_driver uuid)
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+begin
+  o_actor := core.app_user_id();
+  o_role := gestion.cash_actor();
+  select s.driver_id into o_driver from gestion.cash_sessions s where s.id = p_session;
+  if not found then raise exception 'cash session not found' using errcode = 'no_data_found'; end if;
+  if not ((o_role = 'driver' and o_driver = o_actor) or (o_role <> 'driver' and gestion.cash_reads(o_role))) then
+    raise exception 'cash session not found' using errcode = 'no_data_found';
+  end if;
+  if p_allowed is not null and not (o_role = any (p_allowed)) then
+    raise exception 'forbidden: this role does not do this step' using errcode = 'insufficient_privilege';
+  end if;
+  perform gestion.cash_lock_driver(o_driver);
+  perform 1 from gestion.cash_sessions s where s.id = p_session for update;
+end $$;
+
+-- What the service decides on (checkCashMove), read under the lock it keeps until the step.
+create function gestion.lock_cash_session(p_session uuid) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  v_role text;
+  v_driver uuid;
+  s gestion.cash_sessions;
+  v_expected bigint;
+begin
+  select * into v_actor, v_role, v_driver from gestion.cash_open_step(p_session, null);
+  select * into s from gestion.cash_sessions where id = p_session;
+  select coalesce(sum(e.collected_millimes), 0)::bigint into v_expected from gestion.cash_entries e where e.session_id = p_session;
+  return jsonb_build_object('id', s.id, 'status', s.status, 'driver_id', s.driver_id, 'counted_by', s.counted_by,
+    'declared_millimes', s.declared_millimes, 'counted_millimes', s.counted_millimes, 'expected_at_count_millimes', s.expected_at_count_millimes,
+    'expected_millimes', v_expected, 'gap_millimes', s.counted_millimes - s.expected_at_count_millimes,
+    'totals', (select jsonb_build_object('total_millimes', coalesce(sum(e.collected_millimes), 0),
+                 'b2b_millimes', coalesce(sum(e.collected_millimes) filter (where e.segment = 'b2b'), 0),
+                 'b2c_millimes', coalesce(sum(e.collected_millimes) filter (where e.segment = 'b2c'), 0),
+                 'cod_millimes', coalesce(sum(e.collected_millimes) filter (where e.kind = 'cod'), 0),
+                 'freight_millimes', coalesce(sum(e.collected_millimes) filter (where e.kind = 'freight'), 0))
+                 from gestion.cash_entries e where e.session_id = p_session));
+end $$;
+
+-- GET: the answer for a session the caller may see (no lock).
+create function gestion.read_cash_session(p_session uuid, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+  v_driver uuid;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  v_role := gestion.cash_actor();
+  select s.driver_id into v_driver from gestion.cash_sessions s where s.id = p_session;
+  if not found or not ((v_role = 'driver' and v_driver = v_actor) or (v_role <> 'driver' and gestion.cash_reads(v_role))) then
+    raise exception 'cash session not found' using errcode = 'no_data_found';
+  end if;
+  return gestion.cash_session_json(p_session, p_at, true);
+end $$;
+
+-- D8: the driver says what they hand over. Net: `open` only, something collected (checkCashMove: notOpen, noCash).
+create function gestion.declare_cash_handover(p_session uuid, p_from text, p_declared bigint, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  v_role text;
+  v_driver uuid;
+  v_status text;
+  v_total bigint;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select * into v_actor, v_role, v_driver from gestion.cash_open_step(p_session, array['driver']);
+  select s.status into v_status from gestion.cash_sessions s where s.id = p_session;
+  if v_status is distinct from p_from or v_status <> 'open' then
+    raise exception 'state conflict: session %', v_status using errcode = 'serialization_failure';
+  end if;
+  if p_declared is null or p_declared < 0 then raise exception 'declared amount invalid' using errcode = 'invalid_parameter_value'; end if;
+  select coalesce(sum(e.collected_millimes), 0) into v_total from gestion.cash_entries e where e.session_id = p_session;
+  if v_total <= 0 then raise exception 'nothing was collected' using errcode = 'invalid_parameter_value'; end if;
+  update gestion.cash_sessions set status = 'declared', declared_millimes = p_declared, declared_at = p_at where id = p_session;
+  perform gestion.cash_audit(v_actor, v_role, 'cashDeclared', p_session::text, jsonb_build_object('declared_millimes', p_declared, 'expected_millimes', v_total));
+  return gestion.cash_session_json(p_session, p_at, false);
+end $$;
+
+-- R705, DR28: only the cashier counts, a `declared` session. The expected amount is computed here from the entries and frozen with the count;
+-- the caller sends only what they counted. A gap needs a reason (R703: 22023).
+create function gestion.count_cash_session(p_session uuid, p_from text, p_counted bigint, p_reason text, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  v_role text;
+  v_driver uuid;
+  v_status text;
+  v_expected bigint;
+  v_reason text := nullif(btrim(p_reason), '');
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select * into v_actor, v_role, v_driver from gestion.cash_open_step(p_session, array['cashier']);
+  select s.status into v_status from gestion.cash_sessions s where s.id = p_session;
+  if v_status is distinct from p_from or v_status <> 'declared' then
+    raise exception 'state conflict: session %', v_status using errcode = 'serialization_failure';
+  end if;
+  if p_counted is null or p_counted < 0 then raise exception 'counted amount invalid' using errcode = 'invalid_parameter_value'; end if;
+  select coalesce(sum(e.collected_millimes), 0) into v_expected from gestion.cash_entries e where e.session_id = p_session;
+  if p_counted <> v_expected and v_reason is null then raise exception 'a gap needs a reason' using errcode = 'invalid_parameter_value'; end if;
+  update gestion.cash_sessions
+     set status = 'counted', counted_millimes = p_counted, expected_at_count_millimes = v_expected, counted_at = p_at, counted_by = v_actor,
+         count_reason = v_reason
+   where id = p_session;
+  perform gestion.cash_audit(v_actor, v_role, 'cashCounted', p_session::text,
+    jsonb_build_object('counted_millimes', p_counted, 'expected_millimes', v_expected, 'gap_millimes', p_counted - v_expected));
+  return gestion.cash_session_json(p_session, p_at, false);
+end $$;
+
+-- R702, T27: the driver answers the count. `closed` when they agree and the gap is 0, else `gapPending`. BOTH receipts are issued, whatever
+-- the answer. A gapPending session raises the alert of R703 for the accountant.
+create function gestion.confirm_cash_count(p_session uuid, p_from text, p_agree boolean, p_reason text, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  v_role text;
+  v_driver uuid;
+  s gestion.cash_sessions;
+  v_reason text := nullif(btrim(p_reason), '');
+  v_to text;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select * into v_actor, v_role, v_driver from gestion.cash_open_step(p_session, array['driver']);
+  select * into s from gestion.cash_sessions where id = p_session;
+  if s.status is distinct from p_from or s.status <> 'counted' then
+    raise exception 'state conflict: session %', s.status using errcode = 'serialization_failure';
+  end if;
+  if p_agree is null or (not p_agree and v_reason is null) then raise exception 'a disagreement needs a reason' using errcode = 'invalid_parameter_value'; end if;
+  v_to := case when p_agree and s.counted_millimes = s.expected_at_count_millimes then 'closed' else 'gapPending' end;
+  update gestion.cash_sessions
+     set status = v_to, driver_confirmed_at = p_at, driver_agreed = p_agree, driver_reason = v_reason,
+         closed_at = case when v_to = 'closed' then p_at end
+   where id = p_session;
+  insert into gestion.cash_receipts (session_id, party, issued_at) values (p_session, 'driver', p_at), (p_session, 'cashier', p_at);
+  if v_to = 'gapPending' then
+    perform gestion.cash_alert('cashGap', 'R703', 'accountant', s.driver_id, p_session::text,
+      jsonb_build_object('gap_millimes', s.counted_millimes - s.expected_at_count_millimes, 'driver_agreed', p_agree),
+      'cashGap:' || p_session, p_at);
+  end if;
+  perform gestion.cash_audit(v_actor, v_role, 'cashConfirmed', p_session::text,
+    jsonb_build_object('agree', p_agree, 'to', v_to, 'gap_millimes', s.counted_millimes - s.expected_at_count_millimes));
+  return gestion.cash_session_json(p_session, p_at, false);
+end $$;
+
+-- R704, DR29, CC2: the accountant or management settles a `gapPending` session; an `escalated` one is management's. Whoever counted never
+-- resolves or escalates: the CHECK cash_sessions_other_resolver raises 23514 on the update (the service answers SAME_ACTOR first). The accountant's
+-- unjustified decision escalates (alert for management); every other decision closes.
+create function gestion.resolve_cash_gap(p_session uuid, p_from text, p_decision text, p_reason text, p_at timestamptz) returns jsonb
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  v_role text;
+  v_driver uuid;
+  v_status text;
+  v_reason text := nullif(btrim(p_reason), '');
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select * into v_actor, v_role, v_driver from gestion.cash_open_step(p_session, array['accountant', 'management']);
+  select s.status into v_status from gestion.cash_sessions s where s.id = p_session;
+  if v_status is distinct from p_from or v_status not in ('gapPending', 'escalated') or (v_status = 'escalated' and v_role <> 'management') then
+    raise exception 'state conflict: session %', v_status using errcode = 'serialization_failure';
+  end if;
+  if p_decision is null or p_decision not in ('justified', 'unjustified') then raise exception 'decision invalid' using errcode = 'invalid_parameter_value'; end if;
+  if v_reason is null then raise exception 'a decision needs a reason' using errcode = 'invalid_parameter_value'; end if;
+  if p_decision = 'unjustified' and v_role = 'accountant' then
+    update gestion.cash_sessions set status = 'escalated', escalated_by = v_actor, escalated_at = p_at, escalation_reason = v_reason where id = p_session;
+    perform gestion.cash_alert('cashEscalated', 'R704', 'management', v_driver, p_session::text,
+      jsonb_build_object('reason', v_reason), 'cashEscalated:' || p_session, p_at);
+    perform gestion.cash_audit(v_actor, v_role, 'cashEscalated', p_session::text, jsonb_build_object('decision', p_decision));
+  else
+    update gestion.cash_sessions
+       set status = 'closed', resolved_decision = p_decision, resolved_by = v_actor, resolved_at = p_at, resolution_reason = v_reason, closed_at = p_at
+     where id = p_session;
+    perform gestion.cash_audit(v_actor, v_role, 'cashResolved', p_session::text, jsonb_build_object('decision', p_decision, 'from', v_status));
+  end if;
+  return gestion.cash_session_json(p_session, p_at, false);
+end $$;
+
+-- ---- the worker: R304, a handover that is late raises one alert (logistics) per session -----------------------------------------------
+-- Open and declared sessions past their due time. A session another transaction holds is skipped (the next pass takes it); the dedupe key makes
+-- a second pass a no-op. Returns the number of NEW alerts. The audit row has no actor (a system job).
+create function gestion.reconcile_cash(p_at timestamptz) returns integer
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_cutoff integer;
+  v_n integer := 0;
+  v_oldest timestamptz;
+  r record;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select ps.cash_handover_cutoff_hour into v_cutoff from core.pricing_settings ps;
+  for r in select s.id, s.driver_id from gestion.cash_sessions s where s.status in ('open', 'declared') order by s.id for share skip locked loop
+    select min(e.collected_at) into v_oldest from gestion.cash_entries e where e.session_id = r.id;
+    continue when v_oldest is null or p_at < gestion.cash_due_at(v_oldest, v_cutoff);
+    if gestion.cash_alert('cashNotRemitted', 'R304', 'logistics', r.driver_id, r.id::text,
+         jsonb_build_object('oldest_collected_at', gestion.cash_ts(v_oldest), 'due_at', gestion.cash_ts(gestion.cash_due_at(v_oldest, v_cutoff))),
+         'cashNotRemitted:' || r.id, p_at) then
+      v_n := v_n + 1;
+      perform gestion.cash_audit(null, null, 'cashNotRemittedRaised', r.id::text, jsonb_build_object('driver_id', r.driver_id));
+    end if;
+  end loop;
+  return v_n;
+end $$;
+
+-- ---- execute rights: revoked from PUBLIC, granted one by one ------------------------------------------------------------------------
+revoke execute on function gestion.cash_ts(timestamptz) from public;
+revoke execute on function gestion.cash_due_at(timestamptz, integer) from public;
+revoke execute on function gestion.cash_ceiling_state(bigint, bigint, integer) from public;
+revoke execute on function gestion.cash_reads(text) from public;
+revoke execute on function gestion.cash_ceiling(text) from public;
+revoke execute on function gestion.cash_held(uuid, text) from public;
+revoke execute on function gestion.cash_lock_driver(uuid) from public;
+revoke execute on function gestion.cash_lock_driver_shared(uuid) from public;
+revoke execute on function gestion.cash_actor() from public;
+revoke execute on function gestion.cash_party(uuid) from public;
+revoke execute on function gestion.cash_audit(uuid, text, text, text, jsonb) from public;
+revoke execute on function gestion.cash_alert(text, text, text, uuid, text, jsonb, text, timestamptz) from public;
+revoke execute on function core.mission_cash_lines(uuid, boolean) from public;
+revoke execute on function gestion.cash_ceiling_json(uuid, text) from public;
+revoke execute on function gestion.cash_session_json(uuid, timestamptz, boolean) from public;
+revoke execute on function gestion.cash_collection_json(uuid, boolean) from public;
+revoke execute on function gestion.cash_open_step(uuid, text[]) from public;
+revoke execute on function gestion.cash_blocked(uuid, uuid, timestamptz) from public;
+revoke execute on function gestion.cash_blocked(uuid, timestamptz) from public;
+revoke execute on function gestion.record_cash_collection(uuid, timestamptz, jsonb) from public;
+revoke execute on function gestion.lock_cash_session(uuid) from public;
+revoke execute on function gestion.read_cash_session(uuid, timestamptz) from public;
+revoke execute on function gestion.declare_cash_handover(uuid, text, bigint, timestamptz) from public;
+revoke execute on function gestion.count_cash_session(uuid, text, bigint, text, timestamptz) from public;
+revoke execute on function gestion.confirm_cash_count(uuid, text, boolean, text, timestamptz) from public;
+revoke execute on function gestion.resolve_cash_gap(uuid, text, text, text, timestamptz) from public;
+revoke execute on function gestion.reconcile_cash(timestamptz) from public;
+-- P1c (#230) will call record_cash_collection from its own definer (the mission finish), as the driver: the app may call it too.
+grant execute on function gestion.record_cash_collection(uuid, timestamptz, jsonb) to fastgo_app;
+grant execute on function gestion.cash_blocked(uuid, uuid, timestamptz) to fastgo_app, fastgo_order_writer;
+grant execute on function gestion.cash_blocked(uuid, timestamptz) to fastgo_app, fastgo_order_writer;
+grant execute on function gestion.lock_cash_session(uuid) to fastgo_app;
+grant execute on function gestion.read_cash_session(uuid, timestamptz) to fastgo_app;
+grant execute on function gestion.declare_cash_handover(uuid, text, bigint, timestamptz) to fastgo_app;
+grant execute on function gestion.count_cash_session(uuid, text, bigint, text, timestamptz) to fastgo_app;
+grant execute on function gestion.confirm_cash_count(uuid, text, boolean, text, timestamptz) to fastgo_app;
+grant execute on function gestion.resolve_cash_gap(uuid, text, text, text, timestamptz) to fastgo_app;
+grant execute on function gestion.reconcile_cash(timestamptz) to fastgo_worker;
+
+-- ---- ownership of the definers (at the end of the file) ----------------------------------------------------------------------------
+grant create on schema core, gestion to fastgo_cash_writer;
+alter function gestion.cash_ts(timestamptz) owner to fastgo_cash_writer;
+alter function gestion.cash_due_at(timestamptz, integer) owner to fastgo_cash_writer;
+alter function gestion.cash_ceiling_state(bigint, bigint, integer) owner to fastgo_cash_writer;
+alter function gestion.cash_reads(text) owner to fastgo_cash_writer;
+alter function gestion.cash_ceiling(text) owner to fastgo_cash_writer;
+alter function gestion.cash_held(uuid, text) owner to fastgo_cash_writer;
+alter function gestion.cash_lock_driver(uuid) owner to fastgo_cash_writer;
+alter function gestion.cash_lock_driver_shared(uuid) owner to fastgo_cash_writer;
+alter function gestion.cash_actor() owner to fastgo_cash_writer;
+alter function gestion.cash_party(uuid) owner to fastgo_cash_writer;
+alter function gestion.cash_audit(uuid, text, text, text, jsonb) owner to fastgo_cash_writer;
+alter function gestion.cash_alert(text, text, text, uuid, text, jsonb, text, timestamptz) owner to fastgo_cash_writer;
+alter function core.mission_cash_lines(uuid, boolean) owner to fastgo_cash_writer;
+alter function gestion.cash_ceiling_json(uuid, text) owner to fastgo_cash_writer;
+alter function gestion.cash_session_json(uuid, timestamptz, boolean) owner to fastgo_cash_writer;
+alter function gestion.cash_collection_json(uuid, boolean) owner to fastgo_cash_writer;
+alter function gestion.cash_open_step(uuid, text[]) owner to fastgo_cash_writer;
+alter function gestion.cash_blocked(uuid, uuid, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.cash_blocked(uuid, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.record_cash_collection(uuid, timestamptz, jsonb) owner to fastgo_cash_writer;
+alter function gestion.lock_cash_session(uuid) owner to fastgo_cash_writer;
+alter function gestion.read_cash_session(uuid, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.declare_cash_handover(uuid, text, bigint, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.count_cash_session(uuid, text, bigint, text, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.confirm_cash_count(uuid, text, boolean, text, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.resolve_cash_gap(uuid, text, text, text, timestamptz) owner to fastgo_cash_writer;
+alter function gestion.reconcile_cash(timestamptz) owner to fastgo_cash_writer;
+revoke create on schema core, gestion from fastgo_cash_writer;

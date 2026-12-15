@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { TestDb } from "./harness.ts";
@@ -23,8 +24,7 @@ let seq = 0;
 export async function account(db: TestDb, role: string, status = "active"): Promise<string> {
   seq += 1;
   const id = randomUUID();
-  const kind =
-    role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
+  const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
   await db.superClient.query(
     `insert into core.accounts (id, kind, role, full_name, phone_e164) values ($1, $2, $3, $4, $5)`,
     [id, kind, role, `Test ${role} ${seq}`, `+2162055${String(1000 + seq)}`],
@@ -162,14 +162,18 @@ export async function asApp(
   text: string,
   values: unknown[] = [],
   login: "fastgo_app" | "fastgo_worker" = "fastgo_app",
-): Promise<Record<string, any>[]> /* eslint-disable-line @typescript-eslint/no-explicit-any */ {
+): Promise<Record<string, any>[]> {
   const c = new pg.Client({ connectionString: db.url(login) });
   await c.connect();
   try {
     await c.query("begin");
     await c.query(
       "select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.role', $3, true)",
-      [who?.user ?? "", who?.company ?? "", who?.role ?? (login === "fastgo_worker" ? "worker" : "")],
+      [
+        who?.user ?? "",
+        who?.company ?? "",
+        who?.role ?? (login === "fastgo_worker" ? "worker" : ""),
+      ],
     );
     const r = await c.query(text, values);
     await c.query("commit");
