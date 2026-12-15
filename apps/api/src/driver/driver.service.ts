@@ -545,6 +545,9 @@ export class DriverService {
     id: string,
     body: Schemas["MissionEventRequest"],
   ): Promise<Schemas["Mission"]> {
+    // RV-22: only `arrived` is built; every other type is refused before any read or write, until its own feature lands.
+    if ((body.type as string) !== "arrived")
+      throw new ApiError("STATE_CONFLICT", [{ name: "type", reason: "illegalMove" }]);
     const received = this.now();
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
