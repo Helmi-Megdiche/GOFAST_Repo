@@ -25,3 +25,6 @@ export function createServerClock(phoneNow: () => number = now): ServerClock {
     offsetMs: () => offset,
   };
 }
+
+/** The clock of the API adapters: they feed it with the `Date` header of every answer (contract: every driver route sends it). */
+export const serverClock: ServerClock = createServerClock();

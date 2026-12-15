@@ -328,6 +328,15 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     keptEverything();
   });
 
+  it("S2 (GH-182): 409 amountDue is the amountDue refusal (not a server error), the session and the draft stay", async () => {
+    const { profile, seen } = closing(() =>
+      json(409, err("STATE_CONFLICT", [{ name: "amount_due", reason: "amountDue" }])),
+    );
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "amountDue" });
+    expect(seen).toHaveLength(1);
+    keptEverything();
+  });
+
   it.each([
     ["no field", []],
     ["another field", [{ name: "orders", reason: "other" }]],
