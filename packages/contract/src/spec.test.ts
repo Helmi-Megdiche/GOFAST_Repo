@@ -165,12 +165,15 @@ describe("operations", () => {
   );
 
   // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
-  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the four openers are flagged", () => {
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the five openers are flagged", () => {
     const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
     for (const { method, op, id } of flagged) {
       expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
       expect(method, id).toBe("POST");
-      expect(op["x-roles"], id).toEqual(["public"]);
+      // createOrder is open to a guest and to signed-in roles (#181): its guest branch opens the session.
+      expect(op["x-roles"], id).toEqual(
+        id === "createOrder" ? ["individual", "merchant", "guest"] : ["public"],
+      );
       expect(Object.keys(op.responses as object), id).toContain("403");
     }
     expect(
@@ -178,7 +181,13 @@ describe("operations", () => {
         .filter((o) => o.op["x-opens-session"] === true)
         .map((o) => o.id)
         .sort(),
-    ).toEqual(["createAccount", "createGoogleSession", "createSession", "createStaffSession"]);
+    ).toEqual([
+      "createAccount",
+      "createGoogleSession",
+      "createOrder",
+      "createSession",
+      "createStaffSession",
+    ]);
     expect(
       flagged.filter((o) => o.op["x-opens-session"] === "cookie-transport").map((o) => o.id),
     ).toEqual(["createDriverSession"]);
