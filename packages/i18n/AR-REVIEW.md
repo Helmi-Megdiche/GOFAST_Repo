@@ -603,6 +603,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
+| `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
+| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] |
+| `driverApp.dev.deviceIdSave` | استخدام هذا المعرّف | Utiliser cet identifiant | [ ] |
+| `driverApp.dev.deviceIdSaved` | تم حفظ المعرّف على هذا الجهاز. | Identifiant enregistré sur cet appareil. | [ ] |
 | `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
 | `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
 | `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
@@ -659,9 +663,11 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
 | `driverApp.proof.codeOrSignatureAndPhoto` | رمز، أو توقيع وصورة | Code, ou signature et photo | [ ] |
+| `driverApp.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.signIn.erase` | مسح | Effacer | [ ] |
 | `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
 | `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
+| `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
 | `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
 | `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |

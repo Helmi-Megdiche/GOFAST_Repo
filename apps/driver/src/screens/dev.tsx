@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Button } from "@fastgo/ui";
+import { Alert, Button, Field, Input } from "@fastgo/ui";
 import { driverAuthPort, dutyPort } from "@/lib/data";
+import { usesApi } from "@/lib/data/api-domains";
+import { setDeviceId } from "@/lib/data/device-id";
 import { createDevOfferTool } from "@/lib/data/mock/dev-offers";
 import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
@@ -22,6 +24,8 @@ export function DevScreen() {
   const locale = useLocale();
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [deviceIdText, setDeviceIdText] = useState("");
+  const [deviceIdState, setDeviceIdState] = useState<"saved" | "invalid" | null>(null);
   const [offer, setOffer] = useState<
     "sent" | "sentNoDelay" | "offDuty" | "noSession" | "failed" | null
   >(null);
@@ -52,6 +56,41 @@ export function DevScreen() {
     >
       <h1 className="text-xl font-semibold">{t("dev.title")}</h1>
       <p className="text-muted">{t("dev.body")}</p>
+      {/* Staging: the auth domain is on the API, so the device is enrolled with `driver:enrol` and its id is pasted here. */}
+      {usesApi("auth") ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const ok = setDeviceId(deviceIdText);
+            setDeviceIdState(ok ? "saved" : "invalid");
+            if (ok) setDeviceIdText("");
+          }}
+        >
+          <Field
+            label={t("dev.deviceIdLabel")}
+            error={deviceIdState === "invalid" ? t("dev.deviceIdInvalid") : undefined}
+          >
+            <Input
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={deviceIdText}
+              onChange={(event) => {
+                setDeviceIdText(event.target.value);
+                setDeviceIdState(null);
+              }}
+            />
+          </Field>
+          <Button type="submit" variant="secondary">
+            {t("dev.deviceIdSave")}
+          </Button>
+          {deviceIdState === "saved" ? (
+            <Alert tone="success">{t("dev.deviceIdSaved")}</Alert>
+          ) : null}
+        </form>
+      ) : null}
       <Button
         onClick={() => {
           const ok = enrollDevice(getDeviceId(), SAMI.id);

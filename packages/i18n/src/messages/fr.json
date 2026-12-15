@@ -1954,7 +1954,8 @@
       "submit": "Valider",
       "wrong": "Code incorrect.",
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
-      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable."
+      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable.",
+      "greetingNoName": "Bonjour, saisissez votre code"
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
@@ -1981,7 +1982,11 @@
       "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
       "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté.",
       "sendOfferNoDelay": "Envoyer une offre sans délai",
-      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours."
+      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours.",
+      "deviceIdLabel": "Identifiant de l'appareil (affiché par driver:enrol)",
+      "deviceIdSave": "Utiliser cet identifiant",
+      "deviceIdSaved": "Identifiant enregistré sur cet appareil.",
+      "deviceIdInvalid": "Ce n'est pas un identifiant valide (UUID)."
     },
     "missions": {
       "header": "En service",
@@ -2039,7 +2044,8 @@
       "codeOrPhotoWithPosition": "Code ou photo avec position",
       "codeOrSignatureAndPhoto": "Code, ou signature et photo",
       "codeOrAgentPhoneWithSignatureAndPhoto": "Code obligatoire ; à défaut, validation par téléphone avec signature et photo"
-    }
+    },
+    "retry": "Réessayer"
   },
   "pwa": {
     "name": "GOFAST",

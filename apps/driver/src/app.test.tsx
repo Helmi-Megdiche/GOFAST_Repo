@@ -118,6 +118,82 @@ describe("dev-only enrolment screen is gated (GH-49 S2)", () => {
   });
 });
 
+describe("dev screen: the device id field (A1, auth on the API)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const PASTED = "44444444-4444-4444-8444-444444444444";
+
+  async function paste(value: string) {
+    const input = host.querySelector("input") as HTMLInputElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      host
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  }
+
+  it("is absent on the mock (the default): the screen is as before", async () => {
+    vi.stubEnv("DEV", true);
+    await renderAt("/fr/dev");
+    expect(host.querySelector("input")).toBeNull();
+  });
+
+  it("is a labelled field that stores a pasted id", async () => {
+    vi.stubEnv("DEV", true);
+    vi.stubEnv("VITE_FG_API_DOMAINS", "auth");
+    await renderAt("/fr/dev");
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(host.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(
+      messages.fr.driverApp.dev.deviceIdLabel,
+    );
+    await paste(PASTED);
+    expect(localStorage.getItem("fg.driver.deviceId")).toBe(PASTED);
+    expect(host.textContent).toContain(messages.fr.driverApp.dev.deviceIdSaved);
+  });
+
+  it("says so and stores nothing when the text is not a UUID", async () => {
+    vi.stubEnv("DEV", true);
+    vi.stubEnv("VITE_FG_API_DOMAINS", "auth");
+    await renderAt("/fr/dev");
+    await paste("hello");
+    expect(localStorage.getItem("fg.driver.deviceId")).toBeNull();
+    expect(host.textContent).toContain(messages.fr.driverApp.dev.deviceIdInvalid);
+  });
+});
+
+describe("sign-in: a lost device lookup is never an unknown device (RV-28)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the generic error and a retry that asks again", async () => {
+    const lookup = vi
+      .spyOn(driverAuthPort(), "deviceStatus")
+      .mockRejectedValueOnce(new Error("network"));
+    await renderAt("/fr/connexion");
+    expect(host.textContent).toContain(messages.fr.driverApp.genericError);
+    expect(host.textContent).not.toContain(messages.fr.driverApp.unknownDevice.title);
+    lookup.mockResolvedValueOnce({ known: false });
+    const retry = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === messages.fr.driverApp.retry,
+    )!;
+    await act(async () => retry.click());
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.unknownDevice.title);
+  });
+
+  it("greets without a name when the lookup was rate limited (empty first name)", async () => {
+    vi.spyOn(driverAuthPort(), "deviceStatus").mockResolvedValueOnce({
+      known: true,
+      driver: { firstName: "" },
+      lockedUntil: Date.now() + 60_000,
+    });
+    await renderAt("/fr/connexion");
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.signIn.greetingNoName);
+  });
+});
+
 describe("unknown-device screen: the way to the dev enrolment (GH-49 Android debug APK)", () => {
   afterEach(() => vi.unstubAllEnvs());
   const link = () => host.querySelector('a[href="/fr/dev"]');
