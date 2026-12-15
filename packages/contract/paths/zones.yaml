@@ -1,0 +1,25 @@
+get:
+  operationId: listZones
+  summary: List the délégations with their names and whether they are active
+  description: >-
+    The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). This
+    slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered
+    by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter
+    of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
+  tags: [driver]
+  x-roles: [admin, operations, logistics, management]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/quote.yaml#/ZoneList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

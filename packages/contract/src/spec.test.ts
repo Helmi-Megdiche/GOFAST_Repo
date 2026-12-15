@@ -1581,12 +1581,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
 
   it("R301 R302 R304 R305: assignMission names every 422 reason on driver_id with the codes of the drivers list", () => {
     const d = String(find("assignMission").op.description);
-    for (const reason of [
-      "notADriver",
-      ...BLOCKS_APP,
-      "notAssignable",
-      "alreadyAssigned",
-    ])
+    for (const reason of ["notADriver", ...BLOCKS_APP, "notAssignable", "alreadyAssigned"])
       expect(d, reason).toContain(`\`${reason}\``);
     expect(d).toContain("never `on_duty` alone");
     expect(d).toMatch(/cash sessions/);
@@ -1616,13 +1611,18 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(r).toMatch(/Android/);
     expect(r).toContain("T13");
     // phone lifts only these two
-    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c)).sort()).toEqual(["callOnly", "positionLost"]);
+    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c)).sort()).toEqual([
+      "callOnly",
+      "positionLost",
+    ]);
     expect(r).toMatch(/callOnly.*422/s);
     const elig = String(props("DispatchDriver").eligible?.description);
     expect(elig).toContain("`via: app`");
     expect(elig).toContain("DispatchDriverReason");
     expect(text(schemas.DispatchDriverReason?.enum)).toBe(JSON.stringify(REASONS));
-    expect(String(schemas.DispatchDriver?.description)).not.toMatch(/except those a phone call lifts/);
+    expect(String(schemas.DispatchDriver?.description)).not.toMatch(
+      /except those a phone call lifts/,
+    );
   });
 
   it("R304 S2: cash reasons apply per leg: a pickup mission collects cash when the payment is cashPickup", () => {
@@ -1687,7 +1687,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     // no read route yet
     expect(d).not.toContain("seen by staff only");
     expect(d).toMatch(/no route to read positions/);
-    for (const f of ["lat", "lng", "accuracy_m"]) expect(props("PositionSample")[f]?.type, f).toBe("number");
+    for (const f of ["lat", "lng", "accuracy_m"])
+      expect(props("PositionSample")[f]?.type, f).toBe("number");
     expect(text(schemas.PositionBatch)).toContain("D9");
   });
 
@@ -1711,9 +1712,83 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
   it("DR07 DR08 DR19: no existing route got wider roles, and every new route is a cahier route or an addition on purpose", () => {
     expect(rolesOf("assignMission")).not.toContain("agent");
     const additions = operations
-      .filter((o) => o.op["x-cahier"] === "addition" && /dispatch|drivers\//.test(o.path))
+      .filter((o) => o.op["x-cahier"] === "addition" && /dispatch|\/drivers/.test(o.path))
       .map((o) => o.id)
       .sort();
-    expect(additions).toEqual(["getDriverProfile", "listDispatchDrivers", "updateDriverProfile"]);
+    expect(additions).toEqual([
+      "getDriverProfile",
+      "listDispatchDrivers",
+      "listDrivers",
+      "updateDriverProfile",
+    ]);
+  });
+
+  it("DR19 BO-11 GH-223: GET /v1/drivers is an addition read by Dir, Ops, Log, Adm, no replay, cursor pages", () => {
+    const o = find("listDrivers");
+    expect(o.path).toBe("/v1/drivers");
+    expect(o.method).toBe("GET");
+    expect(rolesOf("listDrivers")).toEqual(["admin", "logistics", "management", "operations"]);
+    expect(o.op["x-cahier"]).toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(text(o.op.parameters)).toContain("components/parameters/Cursor");
+    expect(text(o.op.parameters)).toContain("components/parameters/Limit");
+    expect(String(o.op.description)).toContain("DR19");
+  });
+
+  it("BO-11 GH-223: a driver row has the profile fields, the paper states and the server-made device id, never the phone's secret", () => {
+    expect(Object.keys(props("DriverListItem")).sort()).toEqual([
+      "active_device_id",
+      "device_platform",
+      "driver_id",
+      "inspection_until",
+      "insurance_until",
+      "last_seen_at",
+      "name",
+      "on_duty",
+      "papers",
+      "phone",
+      "vehicle_kind",
+      "zones",
+    ]);
+    expect(Object.keys(props("DriverListItem"))).not.toContain("device_id");
+    expect(String(props("DriverListItem").active_device_id?.description)).toContain("RV-45");
+    expect(text(props("DriverListItem").active_device_id)).toContain('"null"');
+    expect(text(props("DriverListItem").last_seen_at)).toContain('"null"');
+    expect(text(props("DriverListItem").vehicle_kind)).toContain("VehicleKind");
+    expect(text(props("DriverListItem").insurance_until)).toContain('"format":"date"');
+    expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
+  });
+
+  it("GES-03 GH-223: paper states are ok, expiresSoon (30 days or less), expired, missing; the 7-day alert is a notification", () => {
+    expect(schemas.PaperState?.enum).toEqual(["ok", "expiresSoon", "expired", "missing"]);
+    const d = String(schemas.PaperState?.description);
+    expect(d).toContain("30 days");
+    expect(d).toContain("7");
+    expect(d).toContain("notification");
+    expect(Object.keys(props("DriverPapers")).sort()).toEqual(["inspection", "insurance"]);
+    expect(schemas.DriverPapers?.required).toEqual(["insurance", "inspection"]);
+  });
+
+  it("DR18 GH-223: GET /v1/zones is the cahier route, read by Admin, Ops, Log, Dir, no replay, no write here", () => {
+    const o = find("listZones");
+    expect(o.path).toBe("/v1/zones");
+    expect(rolesOf("listZones")).toEqual(["admin", "logistics", "management", "operations"]);
+    expect(o.op["x-cahier"]).not.toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(operations.filter((x) => x.path === "/v1/zones").map((x) => x.method)).toEqual(["GET"]);
+    expect(String(o.op.description)).toContain("Agent");
+    expect(Object.keys(props("ZoneStaff"))).toEqual(
+      expect.arrayContaining([
+        "id",
+        "name",
+        "name_ar",
+        "name_en",
+        "governorate",
+        "governorate_ar",
+        "governorate_en",
+        "active",
+      ]),
+    );
+    expect(schemas.ZoneStaff?.required).toContain("active");
   });
 });

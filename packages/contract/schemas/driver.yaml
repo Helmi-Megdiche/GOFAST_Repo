@@ -146,6 +146,85 @@ DriverProfile:
       description: >-
         The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11, #62).
       oneOf: [{ type: string, format: date }, { type: "null" }]
+PaperState:
+  type: string
+  description: >-
+    The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis
+    (GES-03, R302). `missing`: no date set. `expired`: the date is before today (the driver is refused for assignment, R302).
+    `expiresSoon`: valid, and 30 days or less remain (the last day included). `ok`: more than 30 days remain. The 7-day alert of
+    GES-03 ("alertes à 30 et 7 jours") is a notification (alerts), not a state of this list: a paper 7 days from expiry is still
+    `expiresSoon` here.
+  enum: [ok, expiresSoon, expired, missing]
+DriverPapers:
+  type: object
+  required: [insurance, inspection]
+  additionalProperties: false
+  properties:
+    insurance: { $ref: "#/PaperState" }
+    inspection: { $ref: "#/PaperState" }
+DriverListItem:
+  type: object
+  description: >-
+    BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the
+    state of the papers. It carries no PIN and never the phone's secret `device_id`.
+  required:
+    - driver_id
+    - name
+    - phone
+    - on_duty
+    - last_seen_at
+    - active_device_id
+    - device_platform
+    - vehicle_kind
+    - zones
+    - insurance_until
+    - inspection_until
+    - papers
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    on_duty:
+      type: boolean
+      description: "LIV-02. Never enough alone for availability (DA2, G-40): read it with `last_seen_at`."
+    last_seen_at:
+      description: The last request the driver's devices made. Null when none.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    active_device_id:
+      description: >-
+        The `id` of the driver's active `Device` (the id made by the server, the `{id}` of `DELETE /v1/devices/{id}`). It is never the
+        phone's secret `device_id`, which no route returns (RV-45). Null when no device is enrolled.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    device_platform:
+      description: The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled.
+      oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
+    vehicle_kind:
+      description: From the driver profile. Null until set.
+      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    zones:
+      type: array
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+      description: The délégations the driver covers (the `id` of the zones of `GET /v1/zones`).
+    insurance_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: As in `DriverProfile`. Null until set.
+    inspection_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: As in `DriverProfile`. Null until set.
+    papers: { $ref: "#/DriverPapers" }
+DriverList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/DriverListItem" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
 DriverProfileChange:
   type: object
   description: >-

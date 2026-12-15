@@ -252,6 +252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the driver accounts with the state of their papers
+         * @description Addition to the cahier (BO-11, GES-03; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`): `expiresSoon` is 30 days or less, and the 7-day alert of GES-03 is a notification (alerts), not a state of this list. A paper that is `expired` or `missing` blocks assignment (R302). The row shows the server-made `active_device_id`, never the phone's secret `device_id` (RV-45).
+         */
+        get: operations["listDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/drivers/{id}/profile": {
         parameters: {
             query?: never;
@@ -1049,6 +1069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the délégations with their names and whether they are active
+         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). This slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
+         */
+        get: operations["listZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1316,12 +1356,44 @@ export interface components {
             /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
             locked_until: components["schemas"]["UtcTimestamp"] | null;
         };
+        DriverList: {
+            items: components["schemas"]["DriverListItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
+        DriverListItem: {
+            /** @description The `id` of the driver's active `Device` (the id made by the server, the `{id}` of `DELETE /v1/devices/{id}`). It is never the phone's secret `device_id`, which no route returns (RV-45). Null when no device is enrolled. */
+            active_device_id: components["schemas"]["ResourceId"] | null;
+            /** @description The platform of the driver's latest device (`ios` needs the app open to send positions, R305). Null when no device is enrolled. */
+            device_platform: ("android" | "ios") | null;
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description As in `DriverProfile`. Null until set. */
+            inspection_until: string | null;
+            /** @description As in `DriverProfile`. Null until set. */
+            insurance_until: string | null;
+            /** @description The last request the driver's devices made. Null when none. */
+            last_seen_at: components["schemas"]["UtcTimestamp"] | null;
+            name: string;
+            /** @description LIV-02. Never enough alone for availability (DA2, G-40): read it with `last_seen_at`. */
+            on_duty: boolean;
+            papers: components["schemas"]["DriverPapers"];
+            phone: components["schemas"]["PhoneE164"];
+            /** @description From the driver profile. Null until set. */
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The délégations the driver covers (the `id` of the zones of `GET /v1/zones`). */
+            zones: components["schemas"]["ResourceId"][];
+        };
         /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
         DriverMe: {
             driver_id: components["schemas"]["ResourceId"];
             first_name: string;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+        };
+        DriverPapers: {
+            inspection: components["schemas"]["PaperState"];
+            insurance: components["schemas"]["PaperState"];
         };
         /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
         DriverProfile: {
@@ -1773,6 +1845,11 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /**
+         * @description The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis (GES-03, R302). `missing`: no date set. `expired`: the date is before today (the driver is refused for assignment, R302). `expiresSoon`: valid, and 30 days or less remain (the last day included). `ok`: more than 30 days remain. The 7-day alert of GES-03 ("alertes à 30 et 7 jours") is a notification (alerts), not a state of this list: a paper 7 days from expiry is still `expiresSoon` here.
+         * @enum {string}
+         */
+        PaperState: "ok" | "expiresSoon" | "expired" | "missing";
         /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
         ParcelMove: {
             from: components["schemas"]["ParcelStatus"];
@@ -2201,6 +2278,24 @@ export interface components {
             pin: components["schemas"]["Pin"];
         } | {
             zone_id: components["schemas"]["ResourceId"];
+        };
+        ZoneList: {
+            items: components["schemas"]["ZoneStaff"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
+        ZoneStaff: {
+            /** @description Only active zones are offered to customers and can be given to a driver. */
+            active: boolean;
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
         };
     };
     responses: {
@@ -2766,6 +2861,35 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDrivers: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4146,6 +4270,35 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listZones: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
