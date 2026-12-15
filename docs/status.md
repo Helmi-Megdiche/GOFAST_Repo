@@ -83,6 +83,8 @@ The platform is built and tested on fake data. It does not go to production whil
 | 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
 | 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
 | 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
+| 6 | Helmi, Ala | Back-review before Fri 8 Jan 2027: up to 12 merged PRs on high-risk paths (money, rights, sign-in, personal data, states, contract, grants, migrations) with no fresh verdict, found with `bash .github/scripts/waiting-list.sh --audit <days>`. Money and rights first, one fresh review each. Only a Blocking finding reaches a human, and it blocks go-live |
+| 7 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
