@@ -345,7 +345,7 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
   "core.recipient_links": { t: ["SELECT"] },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
-  // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0039): link_google sets google_sub.
+  // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0040): link_google sets google_sub.
   // #181 (review S2): the claim of a light account, which also writes the name, the e-mail and the locale, is a definer of
   // fastgo_account_writer, never of this role.
   "core.accounts": {
@@ -370,7 +370,7 @@ const PUBLIC_READER: Record<string, Rights> = {
 };
 
 // GH-181 (0034): the owner of the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
-// guest_order_owner), and GH-212 (0039): claim_light_account_google. It creates a light account, locks and claims one (the Google claim also
+// guest_order_owner), and GH-212 (0040): claim_light_account_google. It creates a light account, locks and claims one (the Google claim also
 // sets google_sub and terms_accepted_at, on a row with no password and no Google id), reads the guest scopes and the return fees of a light
 // account. It never writes a role, a status or a phone, and it reads no order column but the scope and its owner.
 const ACCOUNT_WRITER: Record<string, Rights> = {
