@@ -2050,7 +2050,24 @@
           "feeRequired": "The fee changed. Check it, then try again.",
           "forbidden": "You are not allowed to do this.",
           "notFound": "This order no longer exists.",
-          "rejected": "The server refused the request. Reload the page."
+          "rejected": "The server refused the request. Reload the page.",
+          "rescheduled": "New window saved. The order is “Confirmed” again and waits for a driver.",
+          "staleFrom": "This order is no longer a failed pickup. It was reloaded."
+        },
+        "rescheduleDialog": {
+          "title": "New window for order <code></code>",
+          "text": "The order goes back to “Confirmed” with this pickup window and returns to the dispatch queue.",
+          "date": "Pickup date (Tunis time)",
+          "start": "Window start",
+          "end": "Window end",
+          "reason": "Reason (optional, internal)",
+          "reasonHint": "Never shown to the customer or the recipient.",
+          "incomplete": "Fill in the date and both times.",
+          "slotInvalid": "The server refuses this window. Choose another one.",
+          "deliverySlotOver": "This order's delivery slot is already over. A new window is not possible: cancel the order.",
+          "submit": "Give this window",
+          "busy": "Sending…",
+          "keep": "Back"
         }
       },
       "toConfirm": {
@@ -2064,6 +2081,24 @@
         "confirmLabel": "Confirm order {code}",
         "confirmShort": "Confirm",
         "order": "Newest first."
+      }
+    },
+    "incidents": {
+      "pickups": {
+        "caption": "Failed pickups",
+        "intro": "Each order waits for a decision: a new pickup window, or cancellation.",
+        "loading": "Loading failed pickups…",
+        "empty": "No failed pickup to handle.",
+        "error": "Could not load the failed pickups.",
+        "actions": "Actions",
+        "window": "Planned window",
+        "rescheduleShort": "New window",
+        "rescheduleLabel": "New window for order {code}",
+        "cancelShort": "Cancel",
+        "cancelLabel": "Cancel order {code}",
+        "open": "View",
+        "openLabel": "View order {code}",
+        "windowRange": "<start></start>, until <end></end>"
       }
     }
   },

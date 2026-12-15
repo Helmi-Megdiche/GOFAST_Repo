@@ -7,6 +7,8 @@ import {
   cancelChoices,
   cancelOrder,
   confirmOrder,
+  rescheduleBody,
+  rescheduleOrder,
 } from "./order-actions";
 
 // 26c-2 BO-03 BO-04 DR05 DR06: the two actions of the order screens, as the screens read their answers.
@@ -133,7 +135,10 @@ describe("confirmOrder", () => {
     });
   });
   it("409 request busy (#139) is unavailable, to try again with the same request", async () => {
-    const { client, seen } = answering(409, refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]));
+    const { client, seen } = answering(
+      409,
+      refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+    );
     expect(await confirmOrder(client, ID)).toEqual({ status: "unavailable" });
     expect(seen).toHaveLength(1);
   });
@@ -180,7 +185,10 @@ describe("cancelOrder", () => {
     ]);
   });
   it("409 request busy (#139) is unavailable, not a refusal", async () => {
-    const { client } = answering(409, refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]));
+    const { client } = answering(
+      409,
+      refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+    );
     expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "unavailable" });
   });
   it("409 claimOnly", async () => {
@@ -210,9 +218,9 @@ describe("cancelOrder", () => {
       reason: "feeRequired",
     });
   });
-  it("a 422 with another reason is a fault, not a fee question", async () => {
+  it("a 422 with another reason is rejected like a 400, not a fee question", async () => {
     const { client } = answering(422, refusal("RULE_REFUSED", [{ name: "x", reason: "other" }]));
-    expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "unavailable" });
+    expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: "rejected" });
   });
   it.each([
     [401, "unauthorized"],
@@ -222,5 +230,84 @@ describe("cancelOrder", () => {
   ])("%i is %s", async (code, expected) => {
     const { client } = answering(code, refusal("X"));
     expect(await cancelOrder(client, ID, { fee: "none" })).toEqual({ status: expected });
+  });
+});
+
+describe("rescheduleOrder (DR10, 26a)", () => {
+  const window = { start_at: "2026-12-15T08:00:00.000Z", end_at: "2026-12-15T10:00:00.000Z" };
+  it("body: from is pickup_failed, the window, the reason only when typed", () => {
+    expect(rescheduleBody(window, "")).toEqual({ from: "pickup_failed", slot: window });
+    expect(rescheduleBody(window, "  Client absent  ")).toEqual({
+      from: "pickup_failed",
+      slot: window,
+      reason: "Client absent",
+    });
+  });
+  it("200 is ok; x-replay is state, so no Idempotency-Key is sent", async () => {
+    const { client, seen } = answering(200, { id: ID, status: "confirmed", pickup_slot: window });
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({ status: "ok" });
+    expect(seen).toEqual([
+      {
+        line: `POST /v1/orders/${ID}/reschedule`,
+        body: { from: "pickup_failed", slot: window },
+        key: null,
+      },
+    ]);
+  });
+  it("422 slotInvalid on slot", async () => {
+    const { client } = answering(
+      422,
+      refusal("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]),
+    );
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({
+      status: "refused",
+      reason: "slotInvalid",
+    });
+  });
+  it("422 slotInvalid on service.slot: the delivery slot is over", async () => {
+    const { client } = answering(
+      422,
+      refusal("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]),
+    );
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({
+      status: "refused",
+      reason: "deliverySlotOver",
+    });
+  });
+  it("a 422 with an unknown reason is rejected, like a 400", async () => {
+    const { client } = answering(422, refusal("RULE_REFUSED", [{ name: "x", reason: "other" }]));
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({ status: "rejected" });
+  });
+  it("409 staleFrom", async () => {
+    const { client } = answering(
+      409,
+      refusal("STATE_CONFLICT", [{ name: "from", reason: "staleFrom" }]),
+    );
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({
+      status: "refused",
+      reason: "staleFrom",
+    });
+  });
+  it("409 busy is unavailable: the same body is sent again by the same button", async () => {
+    const { client } = answering(
+      409,
+      refusal("STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+    );
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({ status: "unavailable" });
+  });
+  it.each([
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [404, "notFound"],
+    [400, "rejected"],
+    [500, "unavailable"],
+  ])("%i is %s", async (code, status) => {
+    const { client } = answering(code, refusal("X"));
+    expect(await rescheduleOrder(client, ID, window, "")).toEqual({ status });
+  });
+  it("a bad id is not found, with no call", async () => {
+    const { client, seen } = answering(200);
+    expect(await rescheduleOrder(client, "nope", window, "")).toEqual({ status: "notFound" });
+    expect(seen).toEqual([]);
   });
 });

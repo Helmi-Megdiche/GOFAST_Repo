@@ -172,3 +172,13 @@ export const ORDER_MAY_HAVE_FEE = order({
   status: "pickup_failed",
   cancel_option: { option: "mayHaveFee", fee_millimes: null },
 });
+
+/** A failed pickup (26c-5): the list row as A09 reads it. */
+export const failedPickup = (id: string, tracking_number: string, over: Partial<Order> = {}) =>
+  listItem({
+    id,
+    tracking_number,
+    status: "pickup_failed",
+    cancel_option: { option: "free", fee_millimes: null },
+    ...over,
+  });

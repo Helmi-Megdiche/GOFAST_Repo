@@ -54,7 +54,14 @@ export function cancelBody(choice: CancelChoice): CancelRequest {
 }
 
 /** A refusal of the server: shown as text, then the order is read again. */
-export type Refusal = "notWaitingForConfirmation" | "claimOnly" | "notCancellable" | "feeRequired";
+export type Refusal =
+  | "notWaitingForConfirmation"
+  | "claimOnly"
+  | "notCancellable"
+  | "feeRequired"
+  | "slotInvalid"
+  | "deliverySlotOver"
+  | "staleFrom";
 /** `rejected` is a 400: the request itself was refused, so sending it again changes nothing (the screen says to reload). */
 type Failure = { status: "unauthorized" | "forbidden" | "notFound" | "rejected" | "unavailable" };
 export type ConfirmAnswer = { status: "ok" } | { status: "refused"; reason: Refusal } | Failure;
@@ -127,6 +134,51 @@ export async function cancelOrder(
       };
     if (response.status === 422 && fields.some((f) => f.reason === "feeRequired"))
       return { status: "refused", reason: "feeRequired" };
+    if (response.status === 422) return { status: "rejected" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+type Window = components["schemas"]["TimeWindow"];
+
+/** POST /reschedule body: `from` is the state staff saw (RV-25), the reason is optional text and kept only when typed. */
+export function rescheduleBody(
+  slot: Window,
+  reason: string,
+): components["schemas"]["OrderReschedule"] {
+  const text = reason.trim();
+  return text ? { from: "pickup_failed", slot, reason: text } : { from: "pickup_failed", slot };
+}
+
+/**
+ * POST /v1/orders/{id}/reschedule (26a, DR10). x-replay is `state`: an order already `confirmed` with this window answers 200 again, so a
+ * retry after a cut sends the same body and no Idempotency-Key. 422 `slotInvalid` on `slot` is the window; on `service.slot` the stored
+ * delivery slot is over (cancel instead). 409 `staleFrom` is an order that is no longer a failed pickup. The window rules are the server's.
+ */
+export async function rescheduleOrder(
+  client: ApiClient,
+  id: string,
+  slot: Window,
+  reason: string,
+): Promise<ConfirmAnswer> {
+  if (!UUID.test(id)) return { status: "notFound" };
+  try {
+    const { response, error } = await client.POST("/v1/orders/{id}/reschedule", {
+      params: { path: { id } },
+      body: rescheduleBody(slot, reason),
+    });
+    if (response.ok) return { status: "ok" };
+    const fields = fieldsOf(error);
+    if (response.status === 409 && isBusy(fields)) return { status: "unavailable" };
+    if (response.status === 409) return { status: "refused", reason: "staleFrom" };
+    if (response.status === 422 && fields.some((f) => f.reason === "slotInvalid"))
+      return {
+        status: "refused",
+        reason: fields.some((f) => f.name === "service.slot") ? "deliverySlotOver" : "slotInvalid",
+      };
+    if (response.status === 422) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };
