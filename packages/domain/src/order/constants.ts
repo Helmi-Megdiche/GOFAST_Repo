@@ -150,21 +150,22 @@ export const RETURN_ANSWER_HOURS = 24;
  * line 10): B2B 1 000 DT, COD included. The value in force is the admin setting `core.pricing_settings.cash_ceiling_b2b_millimes`
  * (migration 0023, team decision #189); this constant is only its documented default, and a test checks that the two agree.
  * Refusing an order whose cash is above it is our addition (no driver could take it), not the cahier's. The B2C ceiling
- * (500 DT) has no constant: no rule reads it yet.
+ * (500 DT) has its own constant below (`CASH_CEILING_B2C_MILLIMES`, FIN-06).
  */
 export const CASH_CEILING_B2B_MILLIMES = 1_000_000;
 
 /**
  * Sourced: GOFAST answers, 6 Nov 2026, D8 (docs/spec/reponses-gofast.md l.10): a driver holds at most 500 DT of
- * private-customer (B2C) cash. R304 refuses a mission that would go above it unless Logistique agrees.
+ * private-customer (B2C) cash. The value is sourced. R304 refuses a mission that would go above it
+ * "unless Logistique agrees": that exception is PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; open question 3 of #234).
  */
 export const CASH_CEILING_B2C_MILLIMES = 500_000;
 
-/** PROVISIONAL (Helmi, 14-15 Dec 2026, admin-editable later): R701 warns when held cash reaches 80 % of a ceiling. */
+/** PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): R701 warns when held cash reaches 80 % of a ceiling. */
 export const CASH_WARN_PERCENT = 80;
 
 /**
- * PROVISIONAL (Helmi, 14-15 Dec 2026, admin-editable later): R703 the handover is late from 18:00 Africa/Tunis on the
+ * PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): R304, D8: the handover is late from 18:00 Africa/Tunis on the
  * day after the oldest unremitted collection.
  */
 export const CASH_HANDOVER_CUTOFF_HOUR_TUNIS = 18;

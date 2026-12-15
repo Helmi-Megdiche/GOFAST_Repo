@@ -35,7 +35,7 @@ export function ceilingState(
   return "ok";
 }
 
-/** R703: the handover is due the Tunis day after the oldest unremitted collection, at the cutoff hour (Tunis). */
+/** R304, D8 (PROVISIONAL: plan #234, approved by Helmi 15 Dec 2026; admin-editable later): the handover is due the Tunis day after the oldest unremitted collection, at the cutoff hour (Tunis). */
 export function handoverDueAt(oldestCollectedAt: number, cutoffHourTunis: number): number {
   return tunisTimeToUtc(oldestCollectedAt, 1, `${String(cutoffHourTunis).padStart(2, "0")}:00`);
 }
@@ -51,8 +51,10 @@ export function handoverLate(
 export type CashMissionBlock = "cashCeiling" | "cashNotRemitted";
 
 /**
- * R304, R703, D8: why a driver cannot take a mission that collects cash, else null. A late handover wins over the
+ * R304, D8: why a driver cannot take a mission that collects cash, else null. A late handover wins over the
  * ceiling and no override lifts it. `held` and `ceiling` are those of the mission's segment.
+ * `oldestUnremittedAt` is the oldest collection of the driver's `open` or `declared` sessions only: a `counted`,
+ * `gapPending`, `escalated` or `closed` session never blocks, its cash is already in the till. The caller filters.
  */
 export function cashMissionBlocked(input: {
   toCollectMillimes: number;
@@ -77,7 +79,6 @@ export function cashGap(expectedMillimes: number, countedMillimes: number): numb
 
 export type CashSessionStatus =
   "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
-export type CashAction = "declare" | "count" | "confirm" | "resolve";
 export type CashMoveRefusal =
   | "notOpen"
   | "noCash"
@@ -88,55 +89,79 @@ export type CashMoveRefusal =
   | "notPending";
 export type CashMove = { ok: true; to: CashSessionStatus } | { ok: false; reason: CashMoveRefusal };
 
-export type CashMoveContext = {
-  /** declare: the session total computed from its entries. */
-  totalMillimes?: number;
-  /** count and confirm: counted minus expected. */
-  gapMillimes?: number;
-  /** count, confirm (when disagreeing) and resolve. */
-  reason?: string;
-  /** confirm: the driver agrees with the count. */
-  agree?: boolean;
-  /** resolve. */
-  decision?: "justified" | "unjustified";
-  resolverRole?: "accountant" | "management";
-  resolverId?: string;
-  /** resolve: who counted the cash (R705, CC2). */
-  counterId?: string;
-};
+/** One input per action, each with the fields its step needs (no optional field the rules would read as 0 or "no one"). */
+export type CashMoveInput =
+  | {
+      action: "declare";
+      /** The session total computed from its entries. */
+      totalMillimes: number;
+    }
+  | {
+      action: "count";
+      /** Counted minus expected. */
+      gapMillimes: number;
+      reason?: string;
+    }
+  | {
+      action: "confirm";
+      /** Counted minus expected. */
+      gapMillimes: number;
+      /** The driver agrees with the count. */
+      agree: boolean;
+      reason?: string;
+    }
+  | {
+      action: "resolve";
+      decision: "justified" | "unjustified";
+      resolverRole: "accountant" | "management";
+      resolverId: string;
+      /** Who counted the cash (R705, CC2). */
+      counterId: string;
+      reason?: string;
+    };
+export type CashAction = CashMoveInput["action"];
 
 const ok = (to: CashSessionStatus): CashMove => ({ ok: true, to });
 const refuse = (reason: CashMoveRefusal): CashMove => ({ ok: false, reason });
 const filled = (text: string | undefined): boolean => (text ?? "").trim().length > 0;
+/** The types require these fields; a caller that bypasses them gets the safe answer, never a pass. */
+const hasGap = (gap: unknown): gap is number => typeof gap === "number" && Number.isInteger(gap);
 
-/** R702, R704, R705, CC2: the cash session state machine. The state is checked first, then the input. */
-export function checkCashMove(
-  status: CashSessionStatus,
-  action: CashAction,
-  ctx: CashMoveContext,
-): CashMove {
-  switch (action) {
+/**
+ * R702, R704, R705, CC2: the cash session state machine. The state is checked first, then the input. It fails closed:
+ * a missing gap counts as a gap, a missing resolver or counter id is `countedBySelf`, a missing decision is refused.
+ */
+export function checkCashMove(status: CashSessionStatus, input: CashMoveInput): CashMove {
+  switch (input.action) {
     case "declare":
       if (status !== "open") return refuse("notOpen");
-      return (ctx.totalMillimes ?? 0) > 0 ? ok("declared") : refuse("noCash");
+      return (input.totalMillimes ?? 0) > 0 ? ok("declared") : refuse("noCash");
     case "count":
       if (status !== "declared") return refuse("notDeclared");
-      if ((ctx.gapMillimes ?? 0) !== 0 && !filled(ctx.reason)) return refuse("reasonRequired");
+      if ((!hasGap(input.gapMillimes) || input.gapMillimes !== 0) && !filled(input.reason))
+        return refuse("reasonRequired");
       return ok("counted");
     case "confirm":
       if (status !== "counted") return refuse("notCounted");
-      if (ctx.agree !== true)
-        return filled(ctx.reason) ? ok("gapPending") : refuse("reasonRequired");
-      return (ctx.gapMillimes ?? 0) === 0 ? ok("closed") : ok("gapPending");
+      if (input.agree !== true)
+        return filled(input.reason) ? ok("gapPending") : refuse("reasonRequired");
+      return hasGap(input.gapMillimes) && input.gapMillimes === 0 ? ok("closed") : ok("gapPending");
     case "resolve": {
-      const accountantMay = status === "gapPending" && ctx.resolverRole === "accountant";
+      const accountantMay = status === "gapPending" && input.resolverRole === "accountant";
       const managementMay =
-        (status === "gapPending" || status === "escalated") && ctx.resolverRole === "management";
+        (status === "gapPending" || status === "escalated") && input.resolverRole === "management";
       if (!accountantMay && !managementMay) return refuse("notPending");
-      if (ctx.resolverId !== undefined && ctx.resolverId === ctx.counterId)
+      // R705, CC2: without both ids nobody can prove the resolver did not count, so refuse.
+      if (
+        !filled(input.resolverId) ||
+        !filled(input.counterId) ||
+        input.resolverId === input.counterId
+      )
         return refuse("countedBySelf");
-      if (!filled(ctx.reason)) return refuse("reasonRequired");
-      if (ctx.decision === "unjustified" && ctx.resolverRole === "accountant")
+      if (input.decision !== "justified" && input.decision !== "unjustified")
+        return refuse("notPending");
+      if (!filled(input.reason)) return refuse("reasonRequired");
+      if (input.decision === "unjustified" && input.resolverRole === "accountant")
         return ok("escalated");
       return ok("closed");
     }

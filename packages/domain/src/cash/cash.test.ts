@@ -14,6 +14,7 @@ import {
   checkCashMove,
   handoverDueAt,
   handoverLate,
+  type CashMoveInput,
 } from "./cash";
 
 const at = (iso: string) => Date.parse(iso);
@@ -66,21 +67,21 @@ describe("R701 ceilingState", () => {
   });
 });
 
-describe("R703 handoverDueAt and handoverLate", () => {
-  it("R703 a collection at 10:00 Tunis is due the next day at 18:00 Tunis (17:00Z in winter)", () => {
+describe("R304 handoverDueAt and handoverLate", () => {
+  it("R304 a collection at 10:00 Tunis is due the next day at 18:00 Tunis (17:00Z in winter)", () => {
     expect(handoverDueAt(at("2026-12-10T09:00:00Z"), 18)).toBe(at("2026-12-11T17:00:00Z"));
   });
-  it("R703 a collection at 23:30 Tunis (22:30Z) counts as that Tunis day, not the UTC one", () => {
+  it("R304 a collection at 23:30 Tunis (22:30Z) counts as that Tunis day, not the UTC one", () => {
     // Tunis date is 10 Dec, so due on 11 Dec 18:00 Tunis; a UTC-date reading would give 12 Dec.
     expect(handoverDueAt(at("2026-12-10T22:30:00Z"), 18)).toBe(at("2026-12-11T17:00:00Z"));
   });
-  it("R703 a collection at 00:30 Tunis (23:30Z the day before) belongs to the Tunis day", () => {
+  it("R304 a collection at 00:30 Tunis (23:30Z the day before) belongs to the Tunis day", () => {
     expect(handoverDueAt(at("2026-12-09T23:30:00Z"), 18)).toBe(at("2026-12-11T17:00:00Z"));
   });
-  it("R703 nothing unremitted is never late", () => {
+  it("R304 nothing unremitted is never late", () => {
     expect(handoverLate(null, at("2030-01-01T00:00:00Z"), 18)).toBe(false);
   });
-  it("R703 late from the due instant included, not before", () => {
+  it("R304 late from the due instant included, not before", () => {
     const collected = at("2026-12-10T09:00:00Z");
     expect(handoverLate(collected, at("2026-12-11T16:59:59Z"), 18)).toBe(false);
     expect(handoverLate(collected, at("2026-12-11T17:00:00Z"), 18)).toBe(true);
@@ -107,12 +108,12 @@ describe("R304 cashMissionBlocked", () => {
   it("R304 an override lifts the ceiling", () => {
     expect(cashMissionBlocked({ ...base, held: 900_000, overrideActive: true })).toBeNull();
   });
-  it("R703 a late handover is cashNotRemitted, checked before the ceiling", () => {
+  it("R304 a late handover is cashNotRemitted, checked before the ceiling", () => {
     const late = { ...base, oldestUnremittedAt: at("2026-12-09T09:00:00Z") };
     expect(cashMissionBlocked(late)).toBe("cashNotRemitted");
     expect(cashMissionBlocked({ ...late, held: 900_000 })).toBe("cashNotRemitted");
   });
-  it("R703 an override does not lift a late handover", () => {
+  it("R304 an override does not lift a late handover", () => {
     const late = { ...base, oldestUnremittedAt: at("2026-12-09T09:00:00Z"), overrideActive: true };
     expect(cashMissionBlocked(late)).toBe("cashNotRemitted");
   });
@@ -126,7 +127,7 @@ describe("R304 cashMissionBlocked", () => {
       }),
     ).toBeNull();
   });
-  it("R703 an unremitted collection that is not yet due does not block", () => {
+  it("R304 an unremitted collection that is not yet due does not block", () => {
     expect(
       cashMissionBlocked({ ...base, oldestUnremittedAt: at("2026-12-10T09:00:00Z") }),
     ).toBeNull();
@@ -143,13 +144,13 @@ describe("R705 cashGap", () => {
 
 describe("R702 R705 CC2 checkCashMove", () => {
   it("R702 declare: open with cash becomes declared", () => {
-    expect(checkCashMove("open", "declare", { totalMillimes: 1 })).toEqual({
+    expect(checkCashMove("open", { action: "declare", totalMillimes: 1 })).toEqual({
       ok: true,
       to: "declared",
     });
   });
   it("R702 declare: total 0 is noCash", () => {
-    expect(checkCashMove("open", "declare", { totalMillimes: 0 })).toEqual({
+    expect(checkCashMove("open", { action: "declare", totalMillimes: 0 })).toEqual({
       ok: false,
       reason: "noCash",
     });
@@ -157,36 +158,38 @@ describe("R702 R705 CC2 checkCashMove", () => {
   it.each(["declared", "counted", "gapPending", "escalated", "closed"] as const)(
     "R702 declare from %s is notOpen",
     (s) => {
-      expect(checkCashMove(s, "declare", { totalMillimes: 5 })).toEqual({
+      expect(checkCashMove(s, { action: "declare", totalMillimes: 5 })).toEqual({
         ok: false,
         reason: "notOpen",
       });
     },
   );
   it("R702 declare in a wrong state is notOpen even with no cash", () => {
-    expect(checkCashMove("closed", "declare", { totalMillimes: 0 })).toEqual({
+    expect(checkCashMove("closed", { action: "declare", totalMillimes: 0 })).toEqual({
       ok: false,
       reason: "notOpen",
     });
   });
 
   it("R705 count: gap 0 becomes counted without a reason", () => {
-    expect(checkCashMove("declared", "count", { gapMillimes: 0 })).toEqual({
+    expect(checkCashMove("declared", { action: "count", gapMillimes: 0 })).toEqual({
       ok: true,
       to: "counted",
     });
   });
   it("R705 count: gap ≠ 0 needs a non-empty reason", () => {
-    expect(checkCashMove("declared", "count", { gapMillimes: -500 })).toEqual({
+    expect(checkCashMove("declared", { action: "count", gapMillimes: -500 })).toEqual({
       ok: false,
       reason: "reasonRequired",
     });
-    expect(checkCashMove("declared", "count", { gapMillimes: 500, reason: "   " })).toEqual({
-      ok: false,
-      reason: "reasonRequired",
-    });
+    expect(checkCashMove("declared", { action: "count", gapMillimes: 500, reason: "   " })).toEqual(
+      {
+        ok: false,
+        reason: "reasonRequired",
+      },
+    );
     expect(
-      checkCashMove("declared", "count", { gapMillimes: 500, reason: "coin manquante" }),
+      checkCashMove("declared", { action: "count", gapMillimes: 500, reason: "coin manquante" }),
     ).toEqual({
       ok: true,
       to: "counted",
@@ -195,7 +198,7 @@ describe("R702 R705 CC2 checkCashMove", () => {
   it.each(["open", "counted", "gapPending", "escalated", "closed"] as const)(
     "R705 count from %s is notDeclared",
     (s) => {
-      expect(checkCashMove(s, "count", { gapMillimes: 0 })).toEqual({
+      expect(checkCashMove(s, { action: "count", gapMillimes: 0 })).toEqual({
         ok: false,
         reason: "notDeclared",
       });
@@ -203,20 +206,21 @@ describe("R702 R705 CC2 checkCashMove", () => {
   );
 
   it("R702 confirm: agree and gap 0 closes the session", () => {
-    expect(checkCashMove("counted", "confirm", { agree: true, gapMillimes: 0 })).toEqual({
+    expect(checkCashMove("counted", { action: "confirm", agree: true, gapMillimes: 0 })).toEqual({
       ok: true,
       to: "closed",
     });
   });
   it("R702 confirm: agree with a gap goes to gapPending", () => {
-    expect(checkCashMove("counted", "confirm", { agree: true, gapMillimes: -1 })).toEqual({
+    expect(checkCashMove("counted", { action: "confirm", agree: true, gapMillimes: -1 })).toEqual({
       ok: true,
       to: "gapPending",
     });
   });
   it("R702 confirm: disagree goes to gapPending even with gap 0, with a reason", () => {
     expect(
-      checkCashMove("counted", "confirm", {
+      checkCashMove("counted", {
+        action: "confirm",
         agree: false,
         gapMillimes: 0,
         reason: "j'ai donné plus",
@@ -227,7 +231,7 @@ describe("R702 R705 CC2 checkCashMove", () => {
     });
   });
   it("R702 confirm: disagree without a reason is reasonRequired", () => {
-    expect(checkCashMove("counted", "confirm", { agree: false, gapMillimes: 0 })).toEqual({
+    expect(checkCashMove("counted", { action: "confirm", agree: false, gapMillimes: 0 })).toEqual({
       ok: false,
       reason: "reasonRequired",
     });
@@ -235,7 +239,7 @@ describe("R702 R705 CC2 checkCashMove", () => {
   it.each(["open", "declared", "gapPending", "escalated", "closed"] as const)(
     "R702 confirm from %s is notCounted",
     (s) => {
-      expect(checkCashMove(s, "confirm", { agree: true, gapMillimes: 0 })).toEqual({
+      expect(checkCashMove(s, { action: "confirm", agree: true, gapMillimes: 0 })).toEqual({
         ok: false,
         reason: "notCounted",
       });
@@ -244,9 +248,12 @@ describe("R702 R705 CC2 checkCashMove", () => {
 
   const resolve = (
     status: Parameters<typeof checkCashMove>[0],
-    ctx: Parameters<typeof checkCashMove>[2],
+    ctx: Partial<Omit<Extract<CashMoveInput, { action: "resolve" }>, "action">>,
   ) =>
-    checkCashMove(status, "resolve", {
+    checkCashMove(status, {
+      action: "resolve",
+      decision: "justified",
+      resolverRole: "accountant",
       reason: "justifié",
       resolverId: "u2",
       counterId: "u1",
@@ -321,4 +328,81 @@ describe("R702 R705 CC2 checkCashMove", () => {
       });
     },
   );
+});
+
+describe("R705 CC2 R702 checkCashMove fails closed on a missing input (GH-234 round 1)", () => {
+  const bad = (input: unknown) => input as CashMoveInput;
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["blank", "   "],
+  ])("CC2 R705 resolve with a %s resolverId is countedBySelf", (_n, resolverId) => {
+    expect(
+      checkCashMove(
+        "gapPending",
+        bad({
+          action: "resolve",
+          decision: "justified",
+          resolverRole: "accountant",
+          reason: "ok",
+          resolverId,
+          counterId: "u1",
+        }),
+      ),
+    ).toEqual({ ok: false, reason: "countedBySelf" });
+  });
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+  ])("CC2 R705 resolve with a %s counterId is countedBySelf", (_n, counterId) => {
+    expect(
+      checkCashMove(
+        "escalated",
+        bad({
+          action: "resolve",
+          decision: "justified",
+          resolverRole: "management",
+          reason: "ok",
+          resolverId: "u2",
+          counterId,
+        }),
+      ),
+    ).toEqual({ ok: false, reason: "countedBySelf" });
+  });
+  it("R704 resolve without a decision is refused, never closed", () => {
+    expect(
+      checkCashMove(
+        "gapPending",
+        bad({
+          action: "resolve",
+          resolverRole: "management",
+          reason: "ok",
+          resolverId: "u2",
+          counterId: "u1",
+        }),
+      ),
+    ).toEqual({ ok: false, reason: "notPending" });
+  });
+  it("R705 count without a gap is never counted without a reason", () => {
+    expect(checkCashMove("declared", bad({ action: "count" }))).toEqual({
+      ok: false,
+      reason: "reasonRequired",
+    });
+    expect(checkCashMove("declared", bad({ action: "count", gapMillimes: Number.NaN }))).toEqual({
+      ok: false,
+      reason: "reasonRequired",
+    });
+  });
+  it("R702 confirm without a gap never closes the session", () => {
+    expect(checkCashMove("counted", bad({ action: "confirm", agree: true }))).toEqual({
+      ok: true,
+      to: "gapPending",
+    });
+  });
+  it("R702 declare without a total is noCash", () => {
+    expect(checkCashMove("open", bad({ action: "declare" }))).toEqual({
+      ok: false,
+      reason: "noCash",
+    });
+  });
 });
