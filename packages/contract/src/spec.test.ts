@@ -175,7 +175,9 @@ describe("operations", () => {
       expect(method, id).toBe("POST");
       // createOrder is open to a guest and to signed-in roles (#181): its guest branch opens the session.
       expect(op["x-roles"], id).toEqual(
-        id === "createOrder" ? ["individual", "merchant", "guest"] : ["public"],
+        id === "createOrder"
+          ? ["individual", "merchant", "guest", "agent", "operations", "admin"]
+          : ["public"],
       );
       expect(Object.keys(op.responses as object), id).toContain("403");
     }
@@ -2970,9 +2972,9 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(((c.properties as Json).kind as Json).enum).toEqual(["customer", "merchant"]);
   });
 
-  it("DR04 BO-04 GH-221: createOrder is for individual, merchant, agent, operations, admin and no other role", () => {
+  it("DR04 BO-04 GH-221: createOrder is for individual, merchant, guest, agent, operations, admin and no other role", () => {
     expect([...(op("createOrder")?.["x-roles"] as string[])].sort()).toEqual(
-      ["admin", "agent", "individual", "merchant", "operations"].sort(),
+      ["admin", "agent", "guest", "individual", "merchant", "operations"].sort(),
     );
   });
 

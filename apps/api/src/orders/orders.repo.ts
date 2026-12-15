@@ -264,7 +264,7 @@ export class OrdersRepo implements OrdersPort {
   }
 
   /**
-   * BO-04 (GH-221, P2c): the customer a staff member orders for, through `core.phone_order_customer` (0037): the definer reads the STORED role of
+   * BO-04 (GH-221, P2c): the customer a staff member orders for, through `core.phone_order_customer` (0040): the definer reads the STORED role of
    * the caller (42501 for anyone but Agent, Operations, Admin) and answers null for every account that is not a customer to order for.
    */
   async phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null> {
