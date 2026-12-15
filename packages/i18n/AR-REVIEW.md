@@ -326,7 +326,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.errors.gone` | لم يعد هذا الهاتف موجودًا. تم تحديث القائمة. | Ce téléphone n'existe plus. La liste est mise à jour. | [ ] |
 | `backoffice.drivers.detail.devices.errors.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.devices.errors.unavailable` | الخدمة لا تستجيب: لم يتغيّر شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
-| `backoffice.drivers.detail.devices.errors.unsure` | انقطع الاتصال: قد يكون الهاتف قد أُلغي بالفعل. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : le téléphone est peut-être déjà révoqué. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.devices.errors.unsure` | انقطع الاتصال: قد لا يكون الهاتف قد أُلغي. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : le téléphone n'est peut-être pas révoqué. Réessayez, c'est sans risque. | [ ] |
 | `backoffice.drivers.detail.devices.lastSeen` | آخر ظهور: <date></date> | Dernière connexion : <date></date> | [ ] |
 | `backoffice.drivers.detail.devices.loadError` | تعذّر تحميل الهواتف. | Impossible de charger les téléphones. | [ ] |
 | `backoffice.drivers.detail.devices.loading` | جارٍ تحميل الهواتف… | Chargement des téléphones… | [ ] |
@@ -346,7 +346,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.edit.errors.insurance_until` | تاريخ التأمين غير صالح. | Date d'assurance invalide. | [ ] |
 | `backoffice.drivers.detail.edit.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.edit.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
-| `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche est peut-être enregistrée. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد لا يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque. | [ ] |
 | `backoffice.drivers.detail.edit.errors.vehicle_kind` | اختر مركبة من القائمة. | Choisissez un véhicule de la liste. | [ ] |
 | `backoffice.drivers.detail.edit.errors.zones` | لا يمكن إسناد منطقة أو أكثر. أزل المناطق المعطّلة وأعد المحاولة. | Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez. | [ ] |
 | `backoffice.drivers.detail.edit.inspection` | الفحص الفني ساري حتى | Visite technique valable jusqu'au | [ ] |

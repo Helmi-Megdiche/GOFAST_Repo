@@ -143,6 +143,16 @@ export function driversFake(
   const handler = (call: Call): Reply | undefined => {
     if (call.method === "GET" && call.path === "/v1/drivers")
       return options.list ? options.list(new URLSearchParams(call.search)) : page(state.drivers);
+    const one = /^\/v1\/drivers\/([^/]+)$/.exec(call.path);
+    if (one && call.method === "GET") {
+      const d = state.drivers.find((x) => x.driver_id === one[1]);
+      return d
+        ? { status: 200, body: d }
+        : {
+            status: 404,
+            body: { error: { code: "NOT_FOUND", message: "", fields: [], trace_id: "t" } },
+          };
+    }
     const profile = /^\/v1\/drivers\/([^/]+)\/profile$/.exec(call.path);
     if (profile) {
       const d = state.drivers.find((x) => x.driver_id === profile[1]);
@@ -171,9 +181,9 @@ export function driversFake(
       return Array.isArray(z) ? page(z) : z;
     }
     if (call.method === "GET" && call.path === "/v1/devices") {
-      return Array.isArray(options.devices) || options.devices === undefined
-        ? page(state.devices)
-        : options.devices;
+      if (!Array.isArray(options.devices) && options.devices !== undefined) return options.devices;
+      const who = new URLSearchParams(call.search).get("driver_id");
+      return page(who ? state.devices.filter((d) => d.driver_id === who) : state.devices);
     }
     const del = /^\/v1\/devices\/([^/]+)$/.exec(call.path);
     if (del && call.method === "DELETE") {

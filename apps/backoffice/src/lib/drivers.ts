@@ -98,32 +98,21 @@ export type DriverAnswer =
   { status: "ok"; item: DriverItem; profile: DriverProfile } | { status: "notFound" } | Failure;
 
 /**
- * One driver: GET /v1/drivers/{id}/profile (what the form edits) and the driver's row of GET /v1/drivers (name, phone, duty and the state
- * of the papers, which only the list carries). A profile that exists with no row in the list is `notFound`.
+ * One driver: GET /v1/drivers/{id} (name, phone, duty and the state of the papers, DR19) and GET /v1/drivers/{id}/profile (what the form
+ * edits), read together. A 404 on either is `notFound`; any other failure of either is the failure of the read.
  */
 export async function fetchDriver(client: ApiClient, id: string): Promise<DriverAnswer> {
   if (!UUID.test(id)) return { status: "notFound" };
   try {
-    const { data: profile, response } = await client.GET("/v1/drivers/{id}/profile", {
-      params: { path: { id } },
-    });
-    if (response.status === 404) return { status: "notFound" };
-    if (!response.ok || !profile) return { status: failure(response.status) };
-    let found: DriverItem | undefined;
-    const rest = await readAll<DriverItem>(async (cursor) => {
-      const { data, response: list } = await client.GET("/v1/drivers", {
-        params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
-      });
-      if (data) found = data.items.find((d) => d.driver_id === id);
-      // Stop at the page that has the driver: the rest of the list is not read.
-      return {
-        ok: list.ok,
-        status: list.status,
-        page: data && (found ? { ...data, next_cursor: null } : data),
-      };
-    });
-    if ("status" in rest) return rest;
-    return found ? { status: "ok", item: found, profile } : { status: "notFound" };
+    const params = { params: { path: { id } } };
+    const [row, prof] = await Promise.all([
+      client.GET("/v1/drivers/{id}", params),
+      client.GET("/v1/drivers/{id}/profile", params),
+    ]);
+    if (row.response.status === 404 || prof.response.status === 404) return { status: "notFound" };
+    if (!row.response.ok || !row.data) return { status: failure(row.response.status) };
+    if (!prof.response.ok || !prof.data) return { status: failure(prof.response.status) };
+    return { status: "ok", item: row.data, profile: prof.data };
   } catch {
     return { status: "unavailable" };
   }
@@ -148,18 +137,16 @@ export async function fetchZones(client: ApiClient): Promise<ZonesAnswer> {
 
 export type DevicesAnswer = { status: "ok"; devices: Device[] } | Failure;
 
-/** GET /v1/devices (Logistique and Admin see every phone), every page, kept for one driver. The API has no driver filter. */
+/** GET /v1/devices?driver_id=, every page: the phones of one driver (Logistique and Admin; an unknown id is an empty page, never a 404). */
 export async function fetchDevices(client: ApiClient, driverId: string): Promise<DevicesAnswer> {
   try {
     const all = await readAll<Device>(async (cursor) => {
       const { data, response } = await client.GET("/v1/devices", {
-        params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
+        params: { query: { driver_id: driverId, limit: PAGE, ...(cursor ? { cursor } : {}) } },
       });
       return { ok: response.ok, status: response.status, page: data };
     });
-    return "items" in all
-      ? { status: "ok", devices: all.items.filter((d) => d.driver_id === driverId) }
-      : all;
+    return "items" in all ? { status: "ok", devices: all.items } : all;
   } catch {
     return { status: "unavailable" };
   }

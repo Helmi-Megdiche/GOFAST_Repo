@@ -15,7 +15,7 @@ type Outcome = {
 } | null;
 
 /**
- * DR20: the phones of a driver, for Logistique and Admin (GET /v1/devices, which has no driver filter: the screen keeps this driver's).
+ * DR20: the phones of a driver, for Logistique and Admin (GET /v1/devices?driver_id=).
  * "Revoke" asks for a confirmation that says what happens: the phone can no longer sign in and the driver goes off duty (Helmi, 14 Dec 2026).
  * The confirmation is in the page, not a dialog, so Escape cancels it and nothing can close it while the call runs.
  */
@@ -107,7 +107,7 @@ export function DevicesCard({
         </ul>
       )}
       {outcome?.kind === "gone" ? (
-        <div ref={goneRef} tabIndex={-1} className="outline-none">
+        <div ref={goneRef} tabIndex={-1}>
           <Alert tone="info">{t("errors.gone")}</Alert>
         </div>
       ) : null}

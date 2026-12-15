@@ -2326,7 +2326,7 @@
             "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
             "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
-            "unsure": "La connexion a été coupée : la fiche est peut-être enregistrée. Réessayez, c'est sans risque."
+            "unsure": "La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque."
           }
         },
         "devices": {
@@ -2351,7 +2351,7 @@
             "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a changé.",
             "retry": "Réessayer",
-            "unsure": "La connexion a été coupée : le téléphone est peut-être déjà révoqué. Réessayez, c'est sans risque."
+            "unsure": "La connexion a été coupée : le téléphone n'est peut-être pas révoqué. Réessayez, c'est sans risque."
           }
         }
       },

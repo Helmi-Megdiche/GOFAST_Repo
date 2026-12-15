@@ -185,6 +185,51 @@ test("BO-11 DR19 an unknown driver is not found", async ({ page }) => {
   await expect(page.locator("main h1")).toHaveText("Livreur introuvable");
 });
 
+test("BO-11 DR19 the API's 403 on GET /v1/drivers/{id} is the no-access page", async ({ page }) => {
+  const fake = driversFake();
+  const api = await fakeApi(page, {
+    me: me("logistics"),
+    handlers: [
+      (c) =>
+        c.path === `/v1/drivers/${D_SAMI}` ? errorReply(403, "ACCESS_DENIED") : fake.handler(c),
+    ],
+  });
+  await page.goto(`/fr/livreurs/${D_SAMI}`);
+  await expect(page.locator("main h1")).toHaveText("Accès refusé");
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-11 DR19 A13 reads the driver with GET /v1/drivers/{id}, never the list, and the phones with driver_id", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  await expect(page.locator("main h1")).toHaveText("Sami T.");
+  await expect(page.getByRole("button", { name: "Révoquer ce téléphone" })).toBeVisible();
+  const paths = api.calls.map((c) => `${c.method} ${c.path}${c.search}`);
+  expect(paths).toContain(`GET /v1/drivers/${D_SAMI}`);
+  expect(paths.filter((p) => p.startsWith("GET /v1/drivers?"))).toEqual([]);
+  expect(devicesCalls(api).map((c) => c.search)).toEqual([`?driver_id=${D_SAMI}&limit=100`]);
+});
+
+test("BO-11 DR19 a 503 on GET /v1/drivers/{id} says so and retries", async ({ page }) => {
+  let fail = true;
+  const fake = driversFake();
+  await fakeApi(page, {
+    me: me("logistics"),
+    handlers: [
+      (c) =>
+        c.path === `/v1/drivers/${D_SAMI}` && fail
+          ? errorReply(503, "INTERNAL_ERROR")
+          : fake.handler(c),
+    ],
+  });
+  await page.goto(`/fr/livreurs/${D_SAMI}`);
+  await expect(alertOf(page)).toBeVisible();
+  fail = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("main h1")).toHaveText("Sami T.");
+});
+
 test("BO-11 DR19 R302 a driver never set up shows missing papers, no zone and an empty form", async ({
   page,
 }) => {
@@ -324,7 +369,7 @@ test("BO-11 DR19 a 502 on save may have been applied: it says so and retry sends
   });
   await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
   await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(alertOf(page)).toContainText("la fiche est peut-être enregistrée");
+  await expect(alertOf(page)).toContainText("la fiche n'est peut-être pas enregistrée");
   await expect(alertOf(page)).not.toContainText("rien n'a été enregistré");
   await page.getByRole("button", { name: "Réessayer l'enregistrement" }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
@@ -495,7 +540,7 @@ test("DR20 a 504 on revoke may have been applied: it says so and retry sends the
   });
   await page.getByRole("button", { name: "Révoquer ce téléphone" }).click();
   await page.getByRole("button", { name: "Oui, révoquer" }).click();
-  await expect(alertOf(page)).toContainText("le téléphone est peut-être déjà révoqué");
+  await expect(alertOf(page)).toContainText("le téléphone n'est peut-être pas révoqué");
   await expect(alertOf(page)).not.toContainText("rien n'a changé");
   await page.getByRole("alert").getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByText("Téléphone révoqué. Le livreur est hors service.")).toBeVisible();

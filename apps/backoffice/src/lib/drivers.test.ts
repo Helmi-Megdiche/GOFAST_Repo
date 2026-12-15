@@ -175,85 +175,83 @@ describe("fetchDriver", () => {
     expect(await fetchDriver(client, "nope")).toEqual({ status: "notFound" });
     expect(seen).toEqual([]);
   });
-  it("joins the profile and the driver's row, walking the pages", async () => {
+  const route = (row: () => Response, prof: () => Response) => {
     const seen: string[] = [];
     const client = createApiClient({
       baseUrl: "http://localhost",
       fetch: async (request) => {
         const url = new URL(request.url);
-        seen.push(url.pathname + url.search);
-        const json = (b: unknown) =>
-          new Response(JSON.stringify(b), { headers: { "content-type": "application/json" } });
-        if (url.pathname.endsWith("/profile")) return json(profile);
-        return url.searchParams.get("cursor") === "p2"
-          ? json({ items: [item()], next_cursor: null })
-          : json({ items: [item({ driver_id: Z1 })], next_cursor: "p2" });
+        seen.push(`${request.method} ${url.pathname}${url.search}`);
+        return url.pathname.endsWith("/profile") ? prof() : row();
       },
     });
+    return { client, seen };
+  };
+  const json = (b: unknown, status = 200) =>
+    new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+  const err = (status: number) => json({ error: { code: "X" } }, status);
+
+  it("DR19 reads GET /v1/drivers/{id} and the profile, with no list walk", async () => {
+    const { client, seen } = route(
+      () => json(item()),
+      () => json(profile),
+    );
     expect(await fetchDriver(client, ID)).toEqual({ status: "ok", item: item(), profile });
-    expect(seen).toEqual([
-      `/v1/drivers/${ID}/profile`,
-      "/v1/drivers?limit=100",
-      "/v1/drivers?limit=100&cursor=p2",
-    ]);
+    expect([...seen].sort()).toEqual([`GET /v1/drivers/${ID}`, `GET /v1/drivers/${ID}/profile`]);
   });
-  it("a 404 on the profile is not found; a profile with no row is not found", async () => {
-    expect(await fetchDriver(answering(404).client, ID)).toEqual({ status: "notFound" });
-    const client = createApiClient({
-      baseUrl: "http://localhost",
-      fetch: async (request) =>
-        new Response(
-          JSON.stringify(
-            new URL(request.url).pathname.endsWith("/profile")
-              ? profile
-              : { items: [], next_cursor: null },
-          ),
-          { headers: { "content-type": "application/json" } },
-        ),
-    });
+  it.each([
+    ["the row", 404, 200],
+    ["the profile", 200, 404],
+  ])("DR19 a 404 on %s is not found", async (_name, rowCode, profCode) => {
+    const { client } = route(
+      () => (rowCode === 404 ? err(404) : json(item())),
+      () => (profCode === 404 ? err(404) : json(profile)),
+    );
     expect(await fetchDriver(client, ID)).toEqual({ status: "notFound" });
   });
   it.each([
     [401, "unauthorized"],
     [403, "forbidden"],
     [500, "unavailable"],
-  ])("%i on the profile is %s", async (code, expected) => {
-    expect(await fetchDriver(answering(code).client, ID)).toEqual({ status: expected });
+    [502, "unavailable"],
+  ])("DR19 %i on the row is %s", async (code, expected) => {
+    const { client } = route(
+      () => err(code),
+      () => json(profile),
+    );
+    expect(await fetchDriver(client, ID)).toEqual({ status: expected });
+  });
+  it.each([
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [500, "unavailable"],
+  ])("DR19 %i on the profile is %s", async (code, expected) => {
+    const { client } = route(
+      () => json(item()),
+      () => err(code),
+    );
+    expect(await fetchDriver(client, ID)).toEqual({ status: expected });
+  });
+  it("DR19 a cut is unavailable", async () => {
+    expect(await fetchDriver(throwing(), ID)).toEqual({ status: "unavailable" });
   });
 });
 
 describe("paging", () => {
-  const paged = (rows: (n: number) => unknown[]) => {
+  it("devices: a cursor that never ends stops at 50 pages and is unavailable", async () => {
     let calls = 0;
     const client = createApiClient({
       baseUrl: "http://localhost",
-      fetch: async (request) => {
-        if (new URL(request.url).pathname.endsWith("/profile"))
-          return new Response(JSON.stringify(profile), {
-            headers: { "content-type": "application/json" },
-          });
+      fetch: async () => {
         const n = calls++;
-        return new Response(JSON.stringify({ items: rows(n), next_cursor: `c${n + 1}` }), {
-          headers: { "content-type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({ items: [{ id: "d", driver_id: ID }], next_cursor: `c${n + 1}` }),
+          { headers: { "content-type": "application/json" } },
+        );
       },
     });
-    return { client, calls: () => calls };
-  };
-  it("driver: stops at the page that has the driver", async () => {
-    const { client, calls } = paged((n) => (n === 2 ? [item()] : [item({ driver_id: Z1 })]));
-    expect(await fetchDriver(client, ID)).toEqual({ status: "ok", item: item(), profile });
-    expect(calls()).toBe(3);
-  });
-  it("driver: a cursor that never ends stops at 50 pages and is unavailable, not a partial answer", async () => {
-    const { client, calls } = paged(() => [item({ driver_id: Z1 })]);
-    expect(await fetchDriver(client, ID)).toEqual({ status: "unavailable" });
-    expect(calls()).toBe(50);
-  });
-  it("devices: a cursor that never ends stops at 50 pages and is unavailable", async () => {
-    const { client, calls } = paged(() => [{ id: "d", driver_id: ID }]);
     expect(await fetchDevices(client, ID)).toEqual({ status: "unavailable" });
-    expect(calls()).toBe(50);
+    expect(calls).toBe(50);
   });
 });
 
@@ -270,31 +268,27 @@ describe("fetchZones and fetchDevices", () => {
     });
     expect(await fetchZones(client)).toEqual({ status: "ok", zones: [{ id: "z0" }, { id: "z1" }] });
   });
-  it("devices: only this driver's phones", async () => {
+  it("DR20 devices: asks the API for this driver's phones (driver_id) and keeps what it answers", async () => {
     const mine = { id: "d1", driver_id: ID };
-    const other = { id: "d2", driver_id: Z1 };
-    const { client } = answering(200, { items: [mine, other], next_cursor: null });
+    const { client, seen } = answering(200, { items: [mine], next_cursor: null });
     expect(await fetchDevices(client, ID)).toEqual({ status: "ok", devices: [mine] });
+    expect(seen[0]?.line).toBe(`GET /v1/devices?driver_id=${ID}&limit=100`);
   });
-  it("devices: reads several pages and keeps only this driver's phones", async () => {
+  it("DR20 devices: reads several pages, driver_id on each", async () => {
     const pages = [
-      {
-        items: [
-          { id: "d1", driver_id: ID },
-          { id: "d2", driver_id: Z1 },
-        ],
-        next_cursor: "c1",
-      },
-      { items: [{ id: "d3", driver_id: Z1 }], next_cursor: "c2" },
+      { items: [{ id: "d1", driver_id: ID }], next_cursor: "c1" },
       { items: [{ id: "d4", driver_id: ID }], next_cursor: null },
     ];
+    const urls: string[] = [];
     let n = 0;
     const client = createApiClient({
       baseUrl: "http://localhost",
-      fetch: async () =>
-        new Response(JSON.stringify(pages[n++]), {
+      fetch: async (request) => {
+        urls.push(new URL(request.url).search);
+        return new Response(JSON.stringify(pages[n++]), {
           headers: { "content-type": "application/json" },
-        }),
+        });
+      },
     });
     expect(await fetchDevices(client, ID)).toEqual({
       status: "ok",
@@ -303,7 +297,7 @@ describe("fetchZones and fetchDevices", () => {
         { id: "d4", driver_id: ID },
       ],
     });
-    expect(n).toBe(3);
+    expect(urls).toEqual([`?driver_id=${ID}&limit=100`, `?driver_id=${ID}&limit=100&cursor=c1`]);
   });
   it("devices: a 403 is forbidden", async () => {
     expect(await fetchDevices(answering(403).client, ID)).toEqual({ status: "forbidden" });

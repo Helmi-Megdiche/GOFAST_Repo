@@ -117,7 +117,7 @@ function Found({
         }
       />
       {notice ? (
-        <div ref={noticeRef} tabIndex={-1} className="outline-none">
+        <div ref={noticeRef} tabIndex={-1}>
           <Alert tone="success">{notice === "saved" ? t("saved") : t("devices.revoked")}</Alert>
         </div>
       ) : null}

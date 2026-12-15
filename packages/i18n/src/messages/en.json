@@ -2326,7 +2326,7 @@
             "busy": "The server is busy: nothing was saved. Try again.",
             "unavailable": "The service does not answer: nothing was saved.",
             "dateIncomplete": "Incomplete date: finish typing it or clear the field.",
-            "unsure": "The connection dropped: the profile may have been saved. Try again, it is safe."
+            "unsure": "The connection dropped: the profile may not have been saved. Try again, it is safe."
           }
         },
         "devices": {
@@ -2351,7 +2351,7 @@
             "busy": "The server is busy: nothing changed. Try again.",
             "unavailable": "The service does not answer: nothing changed.",
             "retry": "Try again",
-            "unsure": "The connection dropped: the phone may already be revoked. Try again, it is safe."
+            "unsure": "The connection dropped: the phone may not have been revoked. Try again, it is safe."
           }
         }
       },
