@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Logger } from "@nestjs/common";
+import { BUSY_FIELDS, ApiError } from "./errors.ts";
 import { ErrorFilter, describe as describeError, safeMessage } from "./error.filter.ts";
 
 describe("describe (what the logs may say about an unknown error)", () => {
@@ -140,13 +141,15 @@ describe("GH-22 RV-22: a database error that reaches the client is a 500 with a 
 });
 
 describe("#139: busy database (55P03 lock not given in time, 40P01 deadlock left after its retry) and 57014", () => {
-  const run = (code: string, operationId = "createOrder") => {
+  const run = (code: string, operationId = "createOrder", thrown?: unknown) => {
     const pg = Object.assign(new Error("canceling statement due to lock timeout +21620111001"), {
       code,
     });
-    const error = new Error("Failed query: update core.orders ... params: +21620111001", {
-      cause: pg,
-    });
+    const error =
+      thrown ??
+      new Error("Failed query: update core.orders ... params: +21620111001", {
+        cause: pg,
+      });
     const sent: { status?: number; body?: unknown } = {};
     const reply = {
       header: vi.fn(),
@@ -203,6 +206,19 @@ describe("#139: busy database (55P03 lock not given in time, 40P01 deadlock left
       });
       expect(logs.warn[0]).not.toMatch(/\+216|update|timeout/);
     });
+
+  it("#193: an ApiError carrying BUSY_FIELDS (keyed wait, ScopeTaken) is serialized with exactly the field request/busy", () => {
+    const { sent } = run("none", "createOrder", new ApiError("STATE_CONFLICT", BUSY_FIELDS));
+    expect(sent.status).toBe(409);
+    const error = (sent.body as { error: { code: string; fields: unknown } }).error;
+    expect(error.code).toBe("STATE_CONFLICT");
+    expect(error.fields).toEqual([{ name: "request", reason: "busy" }]);
+  });
+
+  it("#193: BUSY_FIELDS cannot be edited by a caller", () => {
+    expect(Object.isFrozen(BUSY_FIELDS)).toBe(true);
+    expect(Object.isFrozen(BUSY_FIELDS[0])).toBe(true);
+  });
 
   it("57014: a 500, logged with the operation and the code, no SQL or value", () => {
     const { sent, logs } = run("57014", "listOrders");

@@ -56,7 +56,7 @@ post:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
-    "409": { $ref: "../responses/errors.yaml#/KeyReused" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "410": { $ref: "../responses/errors.yaml#/QuoteExpired" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
