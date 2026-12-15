@@ -2671,7 +2671,7 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description Filters to the devices enrolled for that driver. Optional. Same rights as the list (a driver only ever sees their own devices; Logistique and Admin see any driver's). */
+                /** @description Optional. Narrows the list to the devices enrolled for that driver. It only filters what the caller may already see (a driver sees only their own devices; Logistique and Admin see any driver's). An unknown driver_id, or a driver passing another driver's id, gets 200 with an empty page, never 403 or 404, so the answer never reveals whether a driver id exists. */
                 driver_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];

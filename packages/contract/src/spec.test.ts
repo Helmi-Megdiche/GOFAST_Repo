@@ -1844,7 +1844,14 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(p?.in).toBe("query");
     expect(p?.required ?? false).toBe(false);
     expect(text(p?.schema)).toMatch(/uuid|ResourceId/);
-    expect(String(p?.description)).toMatch(/enrolled for that driver/);
+    const d = String(p?.description);
+    expect(d).toMatch(/unknown driver_id/);
+    expect(d).toMatch(/another driver's id/);
+    expect(d).toMatch(/200 with an empty page/);
+    expect(d).toMatch(/never 403 or 404/);
+    const resp = find("listDevices").op.responses as Json;
+    expect(Object.keys(resp)).toContain("200");
+    expect(Object.keys(resp)).not.toContain("404");
     expect(rolesOf("listDevices")).toEqual(["admin", "driver", "logistics"]);
   });
 

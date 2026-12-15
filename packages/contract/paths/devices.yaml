@@ -16,7 +16,7 @@ get:
     - name: driver_id
       in: query
       required: false
-      description: Filters to the devices enrolled for that driver. Optional. Same rights as the list (a driver only ever sees their own devices; Logistique and Admin see any driver's).
+      description: Optional. Narrows the list to the devices enrolled for that driver. It only filters what the caller may already see (a driver sees only their own devices; Logistique and Admin see any driver's). An unknown driver_id, or a driver passing another driver's id, gets 200 with an empty page, never 403 or 404, so the answer never reveals whether a driver id exists.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
   responses:
