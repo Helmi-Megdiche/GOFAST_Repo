@@ -111,6 +111,19 @@ Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`
 
 Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal certificate, `curl -k`). Ports are not 80, 443 or 8080 because those are often taken on a laptop; a server sets `CADDY_BIND=0.0.0.0`, `HTTP_PORT=80`, `HTTPS_PORT=443`.
 
+## WAF (Coraza + OWASP CRS in Caddy)
+
+Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: xcaddy, builder and runtime images by digest, module pinned at v2.6.2). The CRS is embedded in the module. The `waf` snippet in `Caddyfile` runs before every route, `basic_auth` included.
+
+- **`WAF_ENGINE`** is `Off`, `DetectionOnly` or `On`, nothing else. compose has no default for it (a missing value stops the stack) and the image entrypoint refuses any other spelling (`on`, empty): a typo never starts a Caddy with the WAF off.
+- Laptop: `.env.example` says `DetectionOnly` (logs, blocks nothing). The smoke job: `smoke/smoke.env` says `On`, so the 9 smoke tests are the false-positive test on real flows. Staging: set it in the server's env file. Start in `DetectionOnly`, read the logs for a clean week, then `On` ([À FIXER] date with Helmi). The proof is `infra/proof/waf/t58.md`.
+- **Body size**: 5.5 MiB in total (the 5 MiB attachment plus multipart overhead). Above it Caddy answers 413. JSON and form fields stay under 128 KiB.
+- **Audit log**: JSON on stdout (`docker compose logs caddy`), only transactions that matched a rule, parts `A`, `H`, `Z`: no request headers, no bodies, so no token, cookie, password or phone number is written (#185). Matched data of the rule that fired is in `H`.
+- **Exclusions**: none yet. A CRS rule is never switched off without a comment in `Caddyfile` next to the exclusion, naming the request that triggered it.
+- Test: `bash infra/compose/waf.test.sh` builds Caddy with Go (1.26) and xcaddy, or takes `CADDY_BIN=<caddy with coraza>`, and runs it against a stub upstream. No Docker. CI runs it in the shell job.
+- The image reaches staging in a later PR (`deploy.yml` and `deploy.sh` run `--no-build` with pulled digests). Until then `docker compose build caddy` builds it locally.
+- Caddy is 2.11 here, not 2.10: every coraza-caddy v2 release requires Caddy 2.11.
+
 ## Staging override
 
 ```
