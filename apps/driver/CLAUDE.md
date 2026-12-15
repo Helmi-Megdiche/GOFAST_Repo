@@ -78,7 +78,7 @@ The logo files are the PNG of the web app and still read "FASTGO"; the brand nam
 - **Safe area (system bars):** the page has `viewport-fit=cover`, so the Android app draws edge to edge (Capacitor 9 `SystemBars`). `capacitor.config.ts` sets `insetsHandling: "css"`, so Capacitor writes the real insets into `--safe-area-inset-top|bottom` on `<html>`. With the default (`native`) it writes nothing, and on the Redmi 15C (Android 16) `env(safe-area-inset-top)` read 0: the top bar sat under the status bar (phone test, 10 Dec). `globals.css` defines `--inset-top` and `--inset-bottom` as the larger of `env()` and that variable (0 in the browser and the iPhone PWA, so nothing moves there). Every full-height screen (AL01 and its unknown-device twin, AL22, not-found, the dev screen, the AL05 alert) and the shell (top bar, tab bar) adds them: `pt-[calc(1rem+var(--inset-top))]`. A new full-screen layout must do the same. The e2e sets the injected variables and measures.
 - **Back button:** `lib/android-back.ts` + `components/android-back.tsx`, native app only (`Capacitor.isNativePlatform()`), with `@capacitor/app` (9.0.2, the latest 9.x, pinned exactly; its peer is `@capacitor/core >=9.0.0`). An open AL05 alert: nothing (it is answered, like Escape). A previous screen (`history.state.idx > 0`): back one screen. Otherwise `App.exitApp()`. The browser and the PWA keep their own Back.
 - **Dev tools after sign-in:** in dev builds the profile (AL20) has a row "Outil de développement" to `/:locale/dev` (the test-offer buttons); the unknown-device screen has the same link. Same inline flag condition as the dev route; a production build has neither (`check:dist`).
-- The sign-in transport on Android will be `bearer` (`lib/platform.ts`); nothing uses it while the app is mock-only.
+- The sign-in transport on Android will be `bearer` (`lib/platform.ts`); the API adapter (auth on the API) refuses it until step A1b; the mock does not use it.
 
 ## Languages
 
@@ -90,7 +90,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 
 ## Mock data rules
 
-- Ports in `lib/data/ports.ts` (`DriverAuthPort`, `DutyPort`, `MissionPort`); the mock adapters in `lib/data/mock/*` are the only ones; `lib/data/index.ts`
+- Ports in `lib/data/ports.ts` (`DriverAuthPort`, `DutyPort`, `MissionPort`); the mock adapters in `lib/data/mock/*` are the default and the only ones for duty and missions; `lib/data/api/auth.ts` is the API adapter of `auth` (A1); `lib/data/index.ts`
   picks the adapter. Screens use `driverAuthPort()`, `dutyPort()` and `missionPort()`, never an adapter.
 - Ports return codes, ids, epoch ms and ISO UTC dates. Never display text.
 - Mock tables live in localStorage. Anything damaged reads as missing and never throws. A write that fails is an error, never
@@ -111,8 +111,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 | _(removed)_ `fg.driver.mock.missionEvents` | No longer written: accept and refuse replay by state, so there is no event id and no event table. An old value in a phone's storage is ignored |
 
 - Fixtures (`lib/data/fixtures/drivers.ts`, fake): Sami (the driver of the mockups) and Amine (a second driver, for the tests that two drivers
-  never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged. **They ship in every build** while the mock is the only adapter (the
-  fixture PIN is in the production bundle); the API adapter PR must keep the fixtures out of the bundle.
+  never share a count, a session or a duty state). Their PINs are compared inside the mock only: never shown, stored or logged. **They still ship in every build, A1 included** (`usesApi()` is a runtime parse, so tree-shaking cannot drop the mock: the fixture PIN is in `dist`). Gating the mock imports on an inlined literal is step A2 (recorded in `docs/status.md`).
 - Unsourced values (PIN length 4, 5 wrong PINs, 15 minutes lock) are in `packages/domain/src/driver/constants.ts`, marked `unsourced, ask GOFAST`.
 
 ## What D0 covers (GH-49 part 1)
@@ -137,10 +136,11 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
   Example: `FG_API_ORIGIN=http://localhost:4000 VITE_FG_API_DOMAINS=auth pnpm --filter @fastgo/driver dev`.
 - **Auth adapter:** `lib/data/api/auth.ts`. `deviceStatus` (`GET /v1/driver/devices/{device_id}`: 404 is unknown, 429 is a lock until now + `Retry-After` with no first name; anything else or a lost answer rejects and the sign-in screen offers a retry, never "unknown device"),
   `signIn` (`POST /v1/driver/sessions`, `transport: "cookie"`; 401 with `pin: invalidCredentials` is `wrong`, 429 `locked`, 404 `unknownDevice`, 400 `badFormat`, else `unavailable`),
-  `restore` (`GET /v1/driver/session`, called once in `main.tsx` before the first render; 200 sets the session, 401 clears it, a lost answer or a 5xx changes nothing), `signOut` (`DELETE /v1/sessions`, memory cleared even if the call is lost; the device id stays).
+  `restore` (`GET /v1/driver/session`, started in `main.tsx` without waiting: the app renders at once and `RequireSession` shows the loading state until it ends; 200 sets the session, 401 clears it, a lost answer or a 5xx changes nothing; the AL01 retry runs it again), `signOut` (`DELETE /v1/sessions`: the driver leaves and memory is cleared only on 204 or 401; a lost answer, a 403 or a 5xx keep the session, AL20 shows the generic error and a retry, RV-31).
+  After a lost `signIn` answer the adapter calls `restore` (the server may have made the session). Lock times (`locked_until`, `Retry-After`) are server time (`serverClock`), and AL01 arms its timer on `serverClock.nowMs()`. `subscribe(listener)` on the port tells `RequireSession` and AL01 about a 401, a sign-out or a sign-in (the mock also listens to the `storage` event).
   The session is in memory only (never localStorage, RV-19); no PIN and no token is stored or logged.
-- **Bearer on Android is step A1b:** while auth is on the API and `signInTransport()` is `bearer`, `signIn` answers `unavailable` and sends nothing.
-- **Device id on the API:** `lib/data/device-id.ts` (`fg.driver.deviceId`). In a dev build with auth on the API, the dev screen has a labelled field to paste the id printed by `driver:enrol` (staging).
+- **Bearer on Android is step A1b:** while auth is on the API and `signInTransport()` is `bearer`, `signIn` answers `unavailable`, `restore` answers the in-memory session (none) and `deviceStatus` rejects (retry screen); none of them sends anything.
+- **Device id on the API:** `lib/data/device-id.ts` (`fg.driver.deviceId`). In a dev build with auth on the API, the dev screen has a labelled field to paste the id printed by `driver:enrol` (staging). With auth on the API the screen hides the mock-only tools (enrolment button, test offers).
 
 ## Dev-only enrolment
 
@@ -163,7 +163,7 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 
 - The PIN count and the lock must live on the server. The client lock (`pinState` in localStorage) is display only: clearing it lifts the
   mock lock, and a real client could do the same.
-- The fixtures (Sami, Amine and their PINs) must not be in the production bundle once the mock is no longer the only adapter.
+- The fixtures (Sami, Amine and their PINs) must not be in the production bundle: **not done in A1, gate in A2** (inline the domain flag so the mock imports fold away, and add a `check:dist` marker for the fixture PIN).
 - The dev-only enrolment screen is kept out of production bundles by the inline flag condition in `app.tsx`; `pnpm --filter @fastgo/driver check:dist` fails a
   bundle that holds it (CI runs it after the build). The e2e build goes to `dist-e2e/`, never to `dist/` (the Capacitor `webDir`).
 

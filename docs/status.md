@@ -81,7 +81,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 1 | Ala | #120b, #140, #152, #161; balance and e-mail routes (#125) |
 | 2 | Helmi | Decide #163 and #166 |
 | 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
-| 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
+| 4 | Helmi | Driver app (`apps/driver`, #49 to #52). A1 (sign-in on the API, cookie transport) in review. **Driver app, known gap:** the fixture drivers and their PINs are still in the production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); gate the mock imports in A2, before any real build |
 | 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
 
 ## Before launch
