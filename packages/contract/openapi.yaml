@@ -63,6 +63,8 @@ security:
 paths:
   /v1/health:
     $ref: paths/health.yaml
+  /v1/staging:
+    $ref: paths/staging.yaml
   /v1/sessions:
     $ref: paths/sessions.yaml
   /v1/sessions/google:
