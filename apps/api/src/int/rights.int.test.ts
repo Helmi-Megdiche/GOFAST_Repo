@@ -354,6 +354,15 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
     c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
   },
+  // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
+  "core.driver_duty": {
+    c: {
+      SELECT: ["driver_id", "on_duty", "since"],
+      INSERT: ["driver_id"],
+      UPDATE: ["on_duty", "since"],
+    },
+  },
+  "core.missions": { c: { SELECT: ["driver_id", "status"] } },
   "core.driver_devices": {
     c: {
       SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
