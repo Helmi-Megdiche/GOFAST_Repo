@@ -93,7 +93,7 @@ describe("CsrfGuard", () => {
       }
       return r;
     };
-    it("the openers are the five routes of the contract's flag, the driver's cookie transport has its own", () => {
+    it("the openers are the six routes of the contract's flag, the driver's cookie transport has its own", () => {
       expect(SESSION_OPENERS).toEqual([
         "createAccount",
         "createGoogleSession",
