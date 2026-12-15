@@ -103,7 +103,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["createMissionPhoto", "getPhoto"])(
+    "GH-230: %s is on the allow-list (the definers read the actor and the role, and answer 404)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these fifty of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -118,6 +125,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createContactRequest",
       "createDriverSession",
       "createMissionEvent",
+      "createMissionPhoto",
       "createOrder",
       "createQuote",
       "createRecipient",
@@ -137,6 +145,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMe",
       "getMyBalance",
       "getOrder",
+      "getPhoto",
       "getQuote",
       "getTicket",
       "listAddresses",

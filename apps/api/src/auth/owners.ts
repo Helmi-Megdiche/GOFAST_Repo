@@ -93,6 +93,13 @@ const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
  */
 const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
 
+/**
+ * GH-230 (LIV-10, R502): the failure photo. The check is the database, as for the missions: `create_mission_photo` reads the driver from
+ * the request's actor and answers "not found" for another driver's mission; `photo_file` checks the staff role itself and answers "not found"
+ * for an unknown photo. The roles are the contract's (the guard).
+ */
+const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -107,7 +114,8 @@ export class AuthOwners extends OwnerCheck {
       DISPATCH.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
-      MISSIONS.has(id)
+      MISSIONS.has(id) ||
+      PHOTOS.has(id)
     );
   }
 }

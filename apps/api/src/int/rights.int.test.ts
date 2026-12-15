@@ -233,6 +233,9 @@ const EXPECTED: Record<string, Expect> = {
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
   "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
+  // GH-230 (0034): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
+  // and read (the driver's own rows under the policy, staff through core.photo_file).
+  "core.mission_photos": { app: [], ro: "none", rls: true },
 };
 
 // What the worker and the public reader (owner of the definer functions) may do. A table that is not
@@ -374,6 +377,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "accepted_at",
         "arrived_at",
         "driver_id",
+        "end_reason", // GH-230 (0034): a proposal taken back (`withdrawn`) is a mission that was never accepted
         "expires_at",
         "finished_at",
         "id",
@@ -383,6 +387,28 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "status",
       ],
       UPDATE: ["accepted_at", "arrived_at", "refusal_reason", "status"],
+    },
+  },
+  // GH-230 (0034): create_mission_photo inserts the photo and its (already scanned) file; photo_file reads them back. No UPDATE on either
+  // (RV-21): `used_at` is set by the later failure-event definers, with their own grant.
+  "core.mission_photos": {
+    c: {
+      SELECT: ["driver_id", "file_id", "id", "mission_id"],
+      INSERT: ["created_at", "driver_id", "file_id", "id", "mission_id"],
+    },
+  },
+  "core.files": {
+    c: {
+      SELECT: ["id", "mime_type", "scanned_at", "storage_key"],
+      INSERT: [
+        "created_at",
+        "id",
+        "mime_type",
+        "scanned_at",
+        "sha256",
+        "size_bytes",
+        "storage_key",
+      ],
     },
   },
   "core.orders": {
