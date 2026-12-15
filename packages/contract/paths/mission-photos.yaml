@@ -1,0 +1,45 @@
+post:
+  operationId: createMissionPhoto
+  summary: Upload the photo of a failure (R502)
+  description: >-
+    Addition to the cahier (plan of #230; the cahier gives no route for the photo of a failed pickup or delivery, R502, LIV-06). The
+    photo goes through the API, not by a presigned upload, because it must be scanned (ClamAV, #216) before anyone can read it:
+    the answer comes after the scan, so every `photo_id` answered is clean and stored. One jpeg or png, 5 MB at most (GOFAST
+    answers, "Pièces jointes", narrowed to the two image types the app takes; the 5-file limit does not apply, one file per
+    request); another type or a larger file answers 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`, a
+    file the scan refuses 422 RULE_REFUSED on `file` with the reason `infected` (nothing is stored), and an unavailable scan or store
+    503 PROVIDER_UNAVAILABLE (send again). The `photo_id` is usable once, in a `pickupFailed` or `deliveryFailed` event of this
+    mission (one photo per parcel); see `PhotoId`. Allowed while the mission is `accepted` or `arrived`, else 409 STATE_CONFLICT
+    with the field `status` and the reason `illegalMove`; another driver's mission answers 404. A photo taken offline is kept on the
+    phone and sent when the network returns (LIV-10; on iPhone, when the app is reopened, R407). `Idempotency-Key` (R202): the same
+    key with the same file answers the first 201 again and stores no second photo.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: key
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/MissionId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema: { $ref: "../schemas/mission.yaml#/MissionPhotoInput" }
+        encoding:
+          file:
+            contentType: image/jpeg, image/png
+  responses:
+    "201":
+      description: The photo is scanned and stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/MissionPhotoCreated" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

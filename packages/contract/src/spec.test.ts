@@ -335,6 +335,23 @@ describe("GH-49 driver routes", () => {
     ["acceptMission", "POST", "/v1/missions/{id}/accept", ["driver"], "state", "cahier"],
     ["refuseMission", "POST", "/v1/missions/{id}/refuse", ["driver"], "state", "cahier"],
     ["createMissionEvent", "POST", "/v1/missions/{id}/events", ["driver"], "event", "cahier"],
+    ["createMissionPhoto", "POST", "/v1/missions/{id}/photos", ["driver"], "key", "addition"],
+    [
+      "listParcels",
+      "GET",
+      "/v1/parcels",
+      ["operations", "agent", "logistics", "customer_service", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getPhoto",
+      "GET",
+      "/v1/photos/{id}",
+      ["operations", "agent", "logistics", "customer_service", "admin"],
+      "none",
+      "addition",
+    ],
   ] as const;
 
   it.each(ROUTES)(
@@ -504,7 +521,8 @@ describe("GH-49 driver routes", () => {
       "proof_level",
     ];
     expect(required("Mission")).toEqual(fields);
-    expect(Object.keys(props("Mission"))).toEqual(fields);
+    // `proof_results` is optional: only the answer to a `delivered` event carries it (P1c, GH-230).
+    expect(Object.keys(props("Mission"))).toEqual([...fields, "proof_results"]);
     const mission = props("Mission");
     expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
     expect(mission.status).toMatchObject({ $ref: schemaRef("MissionStatus") });
@@ -580,6 +598,7 @@ describe("GH-49 driver routes", () => {
       [
         "acceptMission",
         "createMissionEvent",
+        "createMissionPhoto",
         "deleteDevice",
         "deleteSession",
         "getDriverDuty",
@@ -699,7 +718,8 @@ describe("GH-49 driver routes", () => {
   it("B3 (c) and S6: a refused first try records nothing, and the position is for D6", () => {
     const text = description("createMissionEvent");
     expect(text).toMatch(/records nothing: the same `event_id` can be sent again/);
-    expect(text).toMatch(/position .*D6/s);
+    expect(text).toMatch(/`position`/);
+    expect(text).not.toMatch(/D6/);
   });
 
   it("S1: every driver route answers with the Date header, said in the conventions and on the list", () => {
@@ -801,16 +821,20 @@ describe("GH-49 driver routes", () => {
     expect(JSON.stringify(props("MissionRefuseRequest").reason)).not.toContain("maxLength");
   });
 
-  it("the event envelope requires event_id (uuid), occurred_at (date-time) and type, whose only value is arrived", () => {
+  it("every event variant requires event_id (uuid), occurred_at (date-time) and type; `arrived` is unchanged", () => {
     expect(bodyRef("createMissionEvent")).toBe(schemaRef("MissionEventRequest"));
-    expect(required("MissionEventRequest")).toEqual(["event_id", "occurred_at", "type"]);
-    expect(props("MissionEventRequest").event_id).toMatchObject({ $ref: schemaRef("ResourceId") });
+    expect(required("MissionEventArrived")).toEqual(["event_id", "occurred_at", "type"]);
+    expect(props("MissionEventArrived").event_id).toMatchObject({ $ref: schemaRef("ResourceId") });
     expect(schemas.ResourceId).toMatchObject({ type: "string", format: "uuid" });
-    expect(props("MissionEventRequest").occurred_at).toMatchObject({
+    expect(props("MissionEventArrived").occurred_at).toMatchObject({
       $ref: schemaRef("UtcTimestamp"),
     });
     expect(schemas.UtcTimestamp).toMatchObject({ type: "string", format: "date-time" });
-    expect(schemas.MissionEventType?.enum).toEqual(["arrived"]);
+    expect(
+      Object.keys(
+        (schemas.MissionEventRequest?.discriminator as Json).mapping as Record<string, string>,
+      ),
+    ).toEqual(["arrived", "pickedUp", "pickupFailed", "delivered", "deliveryFailed"]);
     const text = description("createMissionEvent");
     expect(text).toMatch(/scoped per driver/);
     expect(text).toMatch(/answers 200 with the current mission/);
@@ -1422,5 +1446,182 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
     expect(text).not.toContain("not added yet");
     expect(text).toMatch(/delivery leg[^"]*COD/);
+  });
+});
+
+describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const description = (id: string) => String(op(id)?.op.description);
+  const ref = (name: string) => `#/components/schemas/${name}`;
+  const text = (value: unknown) => JSON.stringify(value);
+  const variants = (schemas.MissionEventRequest?.oneOf ?? []) as Json[];
+  const answerRefOf = (id: string, status: string): string | undefined =>
+    (
+      (((op(id)?.op.responses as Json)[status] as Json | undefined)?.content as Json | undefined)?.[
+        "application/json"
+      ] as Json | undefined
+    )?.schema
+      ? ((
+          (
+            (((op(id)?.op.responses as Json)[status] as Json).content as Json)[
+              "application/json"
+            ] as Json
+          ).schema as Json
+        ).$ref as string)
+      : undefined;
+
+  it("the body is a oneOf of five variants discriminated by `type`, one per event type, every one with event_id, occurred_at, client_sent_at and position", () => {
+    expect(variants.map((v) => v.$ref)).toEqual([
+      ref("MissionEventArrived"),
+      ref("MissionEventPickedUp"),
+      ref("MissionEventPickupFailed"),
+      ref("MissionEventDelivered"),
+      ref("MissionEventDeliveryFailed"),
+    ]);
+    expect((schemas.MissionEventRequest?.discriminator as Json).propertyName).toBe("type");
+    const types = ["arrived", "pickedUp", "pickupFailed", "delivered", "deliveryFailed"];
+    const names = [
+      "MissionEventArrived",
+      "MissionEventPickedUp",
+      "MissionEventPickupFailed",
+      "MissionEventDelivered",
+      "MissionEventDeliveryFailed",
+    ];
+    names.forEach((name, i) => {
+      expect(props(name).type, name).toMatchObject({ const: types[i] });
+      expect(required(name), name).toEqual(
+        expect.arrayContaining(["event_id", "occurred_at", "type"]),
+      );
+      expect(required(name), name).not.toContain("position");
+      expect(required(name), name).not.toContain("client_sent_at");
+      expect(props(name).position, name).toMatchObject({ $ref: ref("MissionPosition") });
+      expect(props(name).client_sent_at, name).toMatchObject({ $ref: ref("UtcTimestamp") });
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    });
+    expect(required("MissionPosition")).toEqual(["lat", "lng", "accuracy_m"]);
+  });
+
+  it("pickedUp carries barcodes; pickupFailed needs a R502 reason code, a note for `other` and a photo", () => {
+    expect(required("MissionEventPickedUp")).toContain("parcels");
+    expect(props("MissionEventPickedUp").parcels).toMatchObject({ type: "array", minItems: 1 });
+    expect(required("MissionEventPickupFailed")).toEqual(
+      expect.arrayContaining(["reason_code", "photo_id"]),
+    );
+    expect(required("MissionEventPickupFailed")).not.toContain("reason_note");
+    expect(props("MissionEventPickupFailed").reason_code).toMatchObject({
+      $ref: ref("FailureReasonCode"),
+    });
+    expect(schemas.FailureReasonCode?.enum).toEqual([
+      "recipientAbsent",
+      "phoneUnreachable",
+      "recipientRefused",
+      "addressIncorrect",
+      "other",
+    ]);
+    expect(text(props("MissionEventPickupFailed").reason_note)).toMatch(/`other`/);
+  });
+
+  it("delivered: per parcel a code proof with checked_offline and offline_failed_attempts; deliveryFailed: per parcel reason, note, photo", () => {
+    expect(text(props("MissionEventDelivered").parcels)).toContain(ref("DeliveredParcel"));
+    expect(required("DeliveredParcel")).toEqual(["parcel_id", "proof"]);
+    expect(required("DeliveryProof")).toEqual([
+      "kind",
+      "code",
+      "checked_offline",
+      "offline_failed_attempts",
+    ]);
+    expect(props("DeliveryProof").kind).toMatchObject({ const: "code" });
+    expect(text(props("MissionEventDeliveryFailed").parcels)).toContain(ref("FailedParcel"));
+    expect(required("FailedParcel")).toEqual(
+      expect.arrayContaining(["parcel_id", "reason_code", "photo_id", "offline_failed_attempts"]),
+    );
+    expect(required("FailedParcel")).not.toContain("reason_note");
+  });
+
+  it("the answer is still the Mission; `delivered` adds proof_results with proof_status and reason, 200 for an offline proof and 422 codeInvalid for an online one", () => {
+    expect(answerRefOf("createMissionEvent", "200")).toBe(ref("Mission"));
+    expect(required("Mission")).not.toContain("proof_results");
+    expect(required("ProofResult")).toEqual(["parcel_id", "proof_status", "reason"]);
+    expect(schemas.ProofStatus?.enum).toEqual(["verified", "rejected"]);
+    expect(schemas.ProofRejectReason?.enum).toEqual([
+      "codeInvalid",
+      "timeOutOfWindow",
+      "clockUntrusted",
+    ]);
+    const d = description("createMissionEvent");
+    expect(d).toMatch(/200 and not 422/);
+    expect(d).toMatch(
+      /422 RULE_REFUSED on `parcels\[i\]\.proof\.code` with the reason\s+`codeInvalid`/,
+    );
+    expect(d).toMatch(/The order of the answers/);
+    expect(Object.keys(op("createMissionEvent")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "404", "409", "422"]),
+    );
+  });
+
+  it("every value the cahier does not give is a server setting marked PROVISIONAL or [À FIXER], never a number stated as fact", () => {
+    const d = description("createMissionEvent");
+    expect(d).toMatch(/R401[^.]*\[À FIXER\]/);
+    expect(d).toMatch(/R403[^.]*\[À FIXER\]/);
+    expect(d).toContain("PROVISIONAL");
+    const check = text(schemas.OfflineCheck);
+    expect(check).toContain("PROVISIONAL");
+    expect(check).toMatch(/\[À FIXER\]/);
+    expect(schemas.OfflineCheck?.properties).not.toHaveProperty("max_attempts.default");
+    expect(text(props("DeliveryProof").code)).toMatch(/4 digits|four digits/);
+  });
+
+  it("MissionParcels may list the parcels with a nullable offline_check, on a delivery mission the driver accepted only", () => {
+    expect(required("MissionParcels")).toEqual(["count", "size", "weight_grams"]);
+    expect(text(props("MissionParcels").items)).toContain(ref("MissionParcel"));
+    expect(required("MissionParcel")).toEqual(["parcel_id", "barcode", "offline_check"]);
+    expect(text(props("MissionParcel").offline_check)).toContain('"null"');
+    expect(required("OfflineCheck")).toEqual([
+      "alg",
+      "salt",
+      "iterations",
+      "fingerprint",
+      "max_attempts",
+      "valid_until",
+    ]);
+    expect(props("OfflineCheck").alg).toMatchObject({ const: "pbkdf2-sha256-t8" });
+    expect(text(props("MissionParcel").offline_check)).toMatch(/never in an offer/);
+    expect(text(schemas.MissionKind)).toMatch(/R304/);
+  });
+
+  it("POST /v1/missions/{id}/photos: multipart, one jpeg or png of 5 MB at most, answers photo_id, usable once", () => {
+    const o = op("createMissionPhoto");
+    const content = (o?.op.requestBody as Json).content as Json;
+    expect(Object.keys(content)).toEqual(["multipart/form-data"]);
+    expect(JSON.stringify(content)).toContain("image/jpeg, image/png");
+    expect(o?.op.responses as Json).toHaveProperty("201");
+    expect(required("MissionPhotoCreated")).toEqual(["photo_id"]);
+    const d = description("createMissionPhoto");
+    expect(d).toMatch(/5 MB/);
+    expect(d).toMatch(/once/);
+    expect(d).toMatch(/scanned/);
+  });
+
+  it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {
+    const o = op("listParcels");
+    const names = ((o?.op.parameters ?? []) as Json[]).map(
+      (p) => (p.$ref ? String(p.$ref).split("/").pop() : p.name) as string,
+    );
+    expect(names).toEqual(expect.arrayContaining(["status", "Cursor", "Limit"]));
+    expect(description("listParcels")).toMatch(/Newest failure first/);
+    expect(op("getPhoto")?.op["x-roles"]).toEqual(op("listParcels")?.op["x-roles"]);
+    expect(required("ParcelQueueItem")).toEqual(
+      expect.arrayContaining([
+        "parcel_id",
+        "barcode",
+        "order_id",
+        "tracking_number",
+        "status",
+        "attempts",
+        "last_failure",
+      ]),
+    );
   });
 });

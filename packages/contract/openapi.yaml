@@ -125,6 +125,12 @@ paths:
     $ref: paths/mission-refuse.yaml
   /v1/missions/{id}/events:
     $ref: paths/mission-events.yaml
+  /v1/missions/{id}/photos:
+    $ref: paths/mission-photos.yaml
+  /v1/parcels:
+    $ref: paths/parcels.yaml
+  /v1/photos/{id}:
+    $ref: paths/photo.yaml
   /v1/me:
     $ref: paths/me.yaml
   /v1/me/balance:
