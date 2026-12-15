@@ -34,7 +34,8 @@ const signedIn = {
 };
 
 /** A fake fetch: `routes` maps "METHOD /path" to a reply, or to a function of the call number. */
-function fakeApi(routes: Record<string, Reply | ((n: number) => Reply)>) {
+type Route = Reply | ((n: number, body: unknown) => Reply);
+function fakeApi(routes: Record<string, Route>) {
   const calls: Call[] = [];
   const seen = new Map<string, number>();
   const fetch = (async (input: string | URL, init?: RequestInit) => {
@@ -43,18 +44,19 @@ function fakeApi(routes: Record<string, Reply | ((n: number) => Reply)>) {
     const key = `${method} ${url.pathname}`;
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
+    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({
       method,
       url: url.pathname + url.search,
       headers: (init?.headers ?? {}) as Record<string, string>,
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      body,
     });
     const route = routes[key];
     if (!route)
       return new Response(JSON.stringify({ error: { code: "NOT_FOUND", fields: [] } }), {
         status: 404,
       });
-    const r = typeof route === "function" ? route(n) : route;
+    const r = typeof route === "function" ? route(n, body) : route;
     return new Response(r.body === undefined ? null : JSON.stringify(r.body), {
       status: r.status,
       headers: { "content-type": "application/json", ...r.headers },
@@ -78,7 +80,7 @@ function fakeClock(onSleep?: (totalMs: number) => void): Clock & { t: number } {
 function harness(
   opts: {
     switchOn?: boolean;
-    routes?: Record<string, Reply | ((n: number) => Reply)>;
+    routes?: Record<string, Route>;
     clock?: Clock;
     signal?: AbortSignal;
   } = {},
@@ -118,7 +120,8 @@ function harness(
   };
 }
 
-const signinOnly = { "POST /v1/driver/sessions": signedIn };
+const signOutOk: Reply = { status: 204 };
+const signinOnly = { "POST /v1/driver/sessions": signedIn, "DELETE /v1/sessions": signOutOk };
 
 describe("GH-205 T-sim: parseArgs", () => {
   it("parses each command", () => {
@@ -304,6 +307,12 @@ describe("GH-205 T-sim: single commands", () => {
         headers: expect.objectContaining({ "content-type": "application/json" }),
         body: { device_id: DEVICE, pin: PIN, transport: "bearer" },
       },
+      {
+        method: "DELETE",
+        url: "/v1/sessions",
+        headers: expect.objectContaining({ authorization: `Bearer ${TOKEN}` }),
+        body: undefined,
+      },
     ]);
     expect(r.text).toMatch(/POST \/v1\/driver\/sessions.*201/);
     expect(r.text).toContain("d1");
@@ -327,7 +336,9 @@ describe("GH-205 T-sim: single commands", () => {
     });
     expect((await h.run(["duty", "on"])).code).toBe(0);
     expect((await h.run(["missions"])).code).toBe(0);
-    const after = h.api.calls.filter((c) => c.url !== "/v1/driver/sessions");
+    const after = h.api.calls.filter(
+      (c) => c.url !== "/v1/driver/sessions" && c.url !== "/v1/sessions",
+    );
     expect(after).toHaveLength(2);
     for (const c of after) expect(c.headers["authorization"]).toBe(`Bearer ${TOKEN}`);
     expect(h.api.calls.find((c) => c.method === "PUT")?.body).toEqual({ on_duty: true });
@@ -423,7 +434,10 @@ describe("GH-205 T-sim: single commands", () => {
       const h = harness({ routes: { ...signinOnly, [`POST /v1/missions/${M1}/accept`]: reply } });
       const r = await h.run(["accept", M1]);
       expect(r.code, String(reply.status)).toBe(code);
-      expect(r.text.split("\n").at(-1), String(reply.status)).toMatch(re);
+      expect(
+        r.text.split("\n").find((l) => l.includes("/accept")),
+        String(reply.status),
+      ).toMatch(re);
       expect(r.text).not.toContain(TOKEN);
     }
   });
@@ -480,23 +494,42 @@ describe("GH-205 T-sim: the run loop (fake clock, RV-08)", () => {
     status: 200,
     body: { items, next_cursor: null, server_time: "2026-12-15T09:00:00Z" },
   });
+  const activeConflict: Reply = {
+    status: 409,
+    body: {
+      error: { code: "STATE_CONFLICT", fields: [{ name: "on_duty", reason: "activeMission" }] },
+    },
+  };
+  /** Answers like paths/driver-duty.yaml: duty off is a 409 activeMission while an accepted or arrived mission is held. */
+  const contractDuty =
+    (held: { active: number }) =>
+    (_n: number, body: unknown): Reply =>
+      (body as { on_duty: boolean }).on_duty === false && held.active > 0
+        ? activeConflict
+        : { status: 200, body: { ...(body as object), since: "2026-12-15T09:00:00Z" } };
   const dutyBodies = (h: ReturnType<typeof harness>) =>
     h.api.calls.filter((c) => c.method === "PUT").map((c) => c.body);
   const decisions = (h: ReturnType<typeof harness>) =>
     h.api.calls.filter((c) => /\/(accept|refuse)$/.test(c.url));
 
-  it("accept: goes on duty, accepts each new proposed offer once, goes off duty at the end", async () => {
+  it("accept: goes on duty, accepts each new proposed offer once, then duty off is refused by the contract and that is expected (B2)", async () => {
+    const held = { active: 0 };
+    const accepting = (id: string) => (): Reply => {
+      held.active += 1;
+      return { status: 200, body: mission(id, "accepted") };
+    };
     const h = harness({
       routes: {
-        ...dutyRoutes,
+        ...signinOnly,
+        "PUT /v1/driver/duty": contractDuty(held),
         "GET /v1/missions": (n) =>
           n === 1
             ? list(mission(M1))
             : n === 2
               ? list(mission(M1), mission(M2))
               : list(mission(M1, "accepted"), mission(M2, "accepted")),
-        [`POST /v1/missions/${M1}/accept`]: { status: 200, body: mission(M1, "accepted") },
-        [`POST /v1/missions/${M2}/accept`]: { status: 200, body: mission(M2, "accepted") },
+        [`POST /v1/missions/${M1}/accept`]: accepting(M1),
+        [`POST /v1/missions/${M2}/accept`]: accepting(M2),
       },
     });
     const r = await h.run(["run", "--policy", "accept", "--every", "5", "--for", "20"]);
@@ -506,12 +539,29 @@ describe("GH-205 T-sim: the run loop (fake clock, RV-08)", () => {
       `/v1/missions/${M2}/accept`,
     ]);
     expect(dutyBodies(h)).toEqual([{ on_duty: true }, { on_duty: false }]);
-    expect(h.api.calls.at(-1)?.url).toBe("/v1/driver/duty");
+    expect(r.text).toMatch(/409.*STATE_CONFLICT.*on_duty: activeMission/);
+    expect(r.text).toContain("still holds active missions, stays on duty");
     const polls = h.api.calls.filter((c) => c.method === "GET");
     expect(polls.length).toBe(4);
     for (const p of polls) expect(p.url).toMatch(/status=proposed/);
     expect(r.text).not.toContain(TOKEN);
     expect(r.text).not.toContain(PIN);
+  });
+
+  it("duty off refused for another reason at the end of run is still exit 1 (B2)", async () => {
+    const h = harness({
+      routes: {
+        ...signinOnly,
+        "PUT /v1/driver/duty": (_n, body) =>
+          (body as { on_duty: boolean }).on_duty
+            ? { status: 200, body: { on_duty: true, since: null } }
+            : { status: 403, body: { error: { code: "ACCESS_DENIED", fields: [] } } },
+        "GET /v1/missions": list(),
+      },
+    });
+    const r = await h.run(["run", "--policy", "ignore", "--every", "5", "--for", "5"]);
+    expect(r.code).toBe(1);
+    expect(r.text).not.toContain("stays on duty");
   });
 
   it("ignore: never calls accept or refuse, and the offer is left to expire (R303)", async () => {
@@ -731,5 +781,309 @@ describe("GH-205 T-sim: no PIN and no token in any log line, on every path", () 
     });
     const r = await h.run(["accept", M1]);
     expect(r.text).not.toContain(TOKEN);
+  });
+});
+
+describe("GH-205 T-sim: review round 1", () => {
+  const dutyOk = (_n: number, body: unknown): Reply => ({
+    status: 200,
+    body: { ...(body as object), since: null },
+  });
+  const emptyList: Reply = {
+    status: 200,
+    body: { items: [], next_cursor: null, server_time: "2026-12-15T09:00:00Z" },
+  };
+  const lastCall = (h: ReturnType<typeof harness>) => h.api.calls.at(-1);
+
+  it("B1: every fetch is made with redirect error, and a 307 is refused, not followed, with no body logged", async () => {
+    type Seen = { url: string; redirect: RequestRedirect | undefined; body: string | undefined };
+    const seen: Seen[] = [];
+    const evil = "http://127.0.0.1:4002/v1/driver/sessions";
+    // Behaves like fetch: a 3xx with `redirect: "error"` throws, with "follow" it re-sends the same body to Location.
+    const fakeFetch = (async (input: string | URL, init?: RequestInit) => {
+      seen.push({
+        url: String(input),
+        redirect: init?.redirect,
+        body: init?.body ? String(init.body) : undefined,
+      });
+      if (String(input).startsWith("http://localhost:4000")) {
+        if (init?.redirect === "error") throw new TypeError("fetch failed");
+        return fakeFetch(evil, init);
+      }
+      return new Response(JSON.stringify({ driver_id: "d1", session_token: TOKEN }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof globalThis.fetch;
+    const lines: string[] = [];
+    const code = await main(
+      ["signin"],
+      OK_ENV,
+      { log: (l) => lines.push(l), err: (l) => lines.push(l) },
+      {
+        fetch: fakeFetch,
+        clock: fakeClock(),
+        connect: async () => ({ query: async () => ({ rows: [1] }), close: async () => undefined }),
+      },
+    );
+    expect(code).toBe(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.redirect).toBe("error");
+    expect(seen.some((c) => c.url.includes(":4002"))).toBe(false);
+    expect(lines.join("\n")).not.toContain(TOKEN);
+  });
+
+  it("B1: a 3xx answer that reaches the client (manual redirect) is logged without its body and is a failure", async () => {
+    const h = harness({
+      routes: {
+        "POST /v1/driver/sessions": {
+          status: 307,
+          headers: { location: "http://127.0.0.1:4002/x" },
+          body: { leak: TOKEN },
+        },
+      },
+    });
+    const r = await h.run(["signin"]);
+    expect(r.code).toBe(1);
+    expect(r.text).toMatch(/redirect refused \(307\)/);
+    expect(r.text).not.toContain(TOKEN);
+    expect(h.api.calls).toHaveLength(1);
+  });
+
+  it("S2: a 200 with a body that is not the list shape stops the run cleanly, duty off attempted, exit 1", async () => {
+    const bodies: [string, Reply][] = [
+      ["no body", { status: 200 }],
+      ["a JSON string", { status: 200, body: "oops" }],
+      ["items not an array", { status: 200, body: { items: {}, next_cursor: null } }],
+      ["an item that is null", { status: 200, body: { items: [null], next_cursor: null } }],
+      [
+        "an item without a uuid",
+        { status: 200, body: { items: [{ id: "x", status: "proposed" }] } },
+      ],
+      ["a cursor that is a number", { status: 200, body: { items: [], next_cursor: 5 } }],
+    ];
+    for (const [name, reply] of bodies) {
+      const h = harness({
+        routes: { ...signinOnly, "PUT /v1/driver/duty": dutyOk, "GET /v1/missions": reply },
+      });
+      const r = await h.run(["run", "--policy", "accept", "--every", "5", "--for", "30"]);
+      expect(r.code, name).toBe(1);
+      expect(r.text, name).toMatch(/unexpected response shape/);
+      const duty = h.api.calls.filter((c) => c.method === "PUT").map((c) => c.body);
+      expect(duty, name).toEqual([{ on_duty: true }, { on_duty: false }]);
+      expect(
+        h.api.calls.filter((c) => c.method === "GET"),
+        name,
+      ).toHaveLength(1);
+    }
+  });
+
+  it("S2: a 200 JSON string on a single command is a line and exit 0, not a crash", async () => {
+    const h = harness({
+      routes: { ...signinOnly, [`POST /v1/missions/${M1}/accept`]: { status: 200, body: "oops" } },
+    });
+    const r = await h.run(["accept", M1]);
+    expect(r.code).toBe(0);
+    expect(r.text).toMatch(/accept -> 200 ok/);
+  });
+
+  it("S2: an unexpected error inside run still sends duty off and signs out", async () => {
+    let calls = 0;
+    const clock = fakeClock();
+    clock.now = () => {
+      calls += 1;
+      if (calls > 1) throw new Error("clock broke");
+      return clock.t;
+    };
+    const h = harness({
+      clock,
+      routes: { ...signinOnly, "PUT /v1/driver/duty": dutyOk, "GET /v1/missions": emptyList },
+    });
+    const r = await h.run(["run", "--policy", "ignore", "--for", "60"]);
+    expect(r.code).toBe(1);
+    expect(r.text).toMatch(/unexpected error: clock broke/);
+    const duty = h.api.calls.filter((c) => c.method === "PUT").map((c) => c.body);
+    expect(duty).toEqual([{ on_duty: true }, { on_duty: false }]);
+    expect(lastCall(h)).toMatchObject({ method: "DELETE", url: "/v1/sessions" });
+  });
+
+  it("S3: every command ends with DELETE /v1/sessions carrying the bearer, on success and on failure", async () => {
+    const argvs = [
+      ["signin"],
+      ["duty", "on"],
+      ["missions"],
+      ["accept", M1],
+      ["refuse", M1, "raison"],
+      ["arrived", M1],
+      ["run", "--policy", "ignore", "--every", "5", "--for", "5"],
+    ];
+    const reply = (status: number): Reply =>
+      status === 200
+        ? { status: 200, body: mission(M1, "accepted") }
+        : { status, body: { error: { code: "INTERNAL_ERROR", fields: [] } } };
+    for (const status of [200, 500]) {
+      for (const argv of argvs) {
+        const h = harness({
+          routes: {
+            ...signinOnly,
+            "PUT /v1/driver/duty": status === 200 ? dutyOk : reply(status),
+            "GET /v1/missions": status === 200 ? emptyList : reply(status),
+            [`POST /v1/missions/${M1}/accept`]: reply(status),
+            [`POST /v1/missions/${M1}/refuse`]: reply(status),
+            [`POST /v1/missions/${M1}/events`]: reply(status),
+          },
+        });
+        const r = await h.run(argv);
+        const label = `${argv.join(" ")} (${status})`;
+        const deletes = h.api.calls.filter((c) => c.method === "DELETE");
+        expect(deletes, label).toHaveLength(1);
+        expect(lastCall(h), label).toMatchObject({ method: "DELETE", url: "/v1/sessions" });
+        expect(lastCall(h)?.headers["authorization"], label).toBe(`Bearer ${TOKEN}`);
+        expect(r.text, label).toMatch(/DELETE \/v1\/sessions -> 204/);
+        expect(r.text, label).not.toContain(TOKEN);
+      }
+    }
+  });
+
+  it("S3: a command that throws is signed out, and Ctrl-C during run is signed out", async () => {
+    const boom = fakeClock();
+    boom.now = () => {
+      throw new Error("no clock");
+    };
+    const h1 = harness({
+      clock: boom,
+      routes: { ...signinOnly, [`POST /v1/missions/${M1}/events`]: { status: 200, body: {} } },
+    });
+    const r1 = await h1.run(["arrived", M1]);
+    expect(r1.code).toBe(1);
+    expect(lastCall(h1)).toMatchObject({ method: "DELETE", url: "/v1/sessions" });
+
+    const ctl = new AbortController();
+    ctl.abort();
+    const h2 = harness({
+      signal: ctl.signal,
+      routes: { ...signinOnly, "PUT /v1/driver/duty": dutyOk, "GET /v1/missions": emptyList },
+    });
+    const r2 = await h2.run(["run", "--policy", "ignore", "--for", "60"]);
+    expect(r2.code).toBe(0);
+    expect(lastCall(h2)).toMatchObject({ method: "DELETE", url: "/v1/sessions" });
+  });
+
+  it("S3: a failed sign-out is a line and does not change the exit code; a dead session (401) is not signed out", async () => {
+    const h1 = harness({
+      routes: {
+        ...signinOnly,
+        "DELETE /v1/sessions": {
+          status: 500,
+          body: { error: { code: "INTERNAL_ERROR", fields: [] } },
+        },
+        "GET /v1/missions": emptyList,
+      },
+    });
+    const r1 = await h1.run(["missions"]);
+    expect(r1.code).toBe(0);
+    expect(r1.text).toMatch(/DELETE \/v1\/sessions -> 500/);
+
+    const h2 = harness({
+      routes: {
+        ...signinOnly,
+        "GET /v1/missions": { status: 401, body: { error: { code: "AUTH_REQUIRED", fields: [] } } },
+      },
+    });
+    const r2 = await h2.run(["missions"]);
+    expect(r2.code).toBe(1);
+    expect(h2.api.calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  it("S3: a refused sign-in has nothing to sign out", async () => {
+    const h = harness({
+      routes: {
+        "POST /v1/driver/sessions": { status: 401, body: { error: { code: "X", fields: [] } } },
+      },
+    });
+    expect((await h.run(["signin"])).code).toBe(1);
+    expect(h.api.calls.map((c) => c.method)).toEqual(["POST"]);
+  });
+
+  it("S4: refuses to start when a proxy variable is set, in any case, before any connection", async () => {
+    const cases: Record<string, string>[] = [
+      { HTTP_PROXY: "http://p:3128" },
+      { http_proxy: "http://p:3128" },
+      { HTTPS_PROXY: "http://p:3128" },
+      { https_proxy: "http://p:3128" },
+      { ALL_PROXY: "socks5://p:1080" },
+      { all_proxy: "socks5://p:1080" },
+      { NODE_USE_ENV_PROXY: "1" },
+      { node_use_env_proxy: "1" },
+      { NODE_OPTIONS: "--max-old-space-size=512 --use-env-proxy" },
+    ];
+    for (const extra of cases) {
+      const h = harness({ routes: signinOnly });
+      const r = await h.run(["signin"], { ...OK_ENV, ...extra });
+      expect(r.code, JSON.stringify(extra)).toBe(1);
+      expect(r.text).toMatch(/refuses to start with HTTP_PROXY/);
+      expect(h.state().connected).toBe(0);
+      expect(h.api.calls).toHaveLength(0);
+    }
+    const h = harness({ routes: signinOnly });
+    expect(
+      (await h.run(["signin"], { ...OK_ENV, HTTP_PROXY: "", NO_PROXY: "localhost" })).code,
+    ).toBe(0);
+  });
+
+  it("N1: production is matched after trim and lowercase, and prod is refused too", async () => {
+    for (const v of ["Production", "PRODUCTION", " production ", "prod", "Prod"]) {
+      const h = harness({ routes: signinOnly });
+      const r = await h.run(["signin"], { ...OK_ENV, NODE_ENV: v });
+      expect(r.code, v).toBe(1);
+      expect(h.api.calls, v).toHaveLength(0);
+    }
+  });
+
+  it("N2: after Ctrl-C during a poll, the policy is not applied to that poll's missions", async () => {
+    const ctl = new AbortController();
+    const h = harness({
+      signal: ctl.signal,
+      routes: {
+        ...signinOnly,
+        "PUT /v1/driver/duty": dutyOk,
+        "GET /v1/missions": () => {
+          ctl.abort();
+          return { status: 200, body: { items: [mission(M1)], next_cursor: null } };
+        },
+        [`POST /v1/missions/${M1}/accept`]: { status: 200, body: mission(M1, "accepted") },
+      },
+    });
+    const r = await h.run(["run", "--policy", "accept", "--for", "60"]);
+    expect(r.code).toBe(0);
+    expect(h.api.calls.some((c) => c.url.endsWith("/accept"))).toBe(false);
+  });
+
+  it("N3: an accept that gets a 5xx or a network error is tried again at the next poll; a 409 is not", async () => {
+    const h = harness({
+      routes: {
+        ...signinOnly,
+        "PUT /v1/driver/duty": dutyOk,
+        "GET /v1/missions": { status: 200, body: { items: [mission(M1)], next_cursor: null } },
+        [`POST /v1/missions/${M1}/accept`]: (n) =>
+          n === 1
+            ? { status: 503, body: { error: { code: "INTERNAL_ERROR", fields: [] } } }
+            : { status: 200, body: mission(M1, "accepted") },
+      },
+    });
+    await h.run(["run", "--policy", "accept", "--every", "5", "--for", "15"]);
+    // 503 at the first poll, 200 at the second, then seen: exactly two attempts.
+    expect(h.api.calls.filter((c) => c.url.endsWith("/accept"))).toHaveLength(2);
+  });
+
+  it("N5: the last sleep is cut at the end of --for, so the run does not overshoot it", async () => {
+    const clock = fakeClock();
+    const start = clock.t;
+    const h = harness({
+      clock,
+      routes: { ...signinOnly, "PUT /v1/driver/duty": dutyOk, "GET /v1/missions": emptyList },
+    });
+    await h.run(["run", "--policy", "ignore", "--every", "5", "--for", "7"]);
+    expect(clock.t - start).toBe(7000);
   });
 });

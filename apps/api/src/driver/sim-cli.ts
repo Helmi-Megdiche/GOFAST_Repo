@@ -13,6 +13,9 @@ import type { Operator } from "../db/operator.ts";
 //   2. DATABASE_MIGRATOR_URL is needed and the database must have `fastgo.staging_enrol = on` (the same catalog read the enrolment
 //      definers do, migration 0022). A phone this database enrols and signs in is therefore a staging one (guard 4 is that sign-in).
 //   3. SIM_API_URL points at loopback, or at a host listed in STAGING_API_HOSTS (https only for the latter). Anything else is refused.
+//   4. (round 1, S4) HTTP_PROXY, HTTPS_PROXY, ALL_PROXY or NODE_USE_ENV_PROXY set (any case), or --use-env-proxy in NODE_OPTIONS: refused,
+//      so "localhost" is never the proxy's view of localhost. Every fetch also refuses redirects (B1) and the session is signed out at the
+//      end of every command (S3).
 //
 // Extension points, not built: positions (#223) join as a `position` command and a call in `pollOnce`'s loop; the other mission events
 // (#230) join as more `type` values in `COMMANDS.arrived`'s body and one command each.
@@ -146,9 +149,12 @@ export type Out = { log: (line: string) => void; err: (line: string) => void };
 
 type Reply = { status: number; json: unknown; retryAfter: string | null };
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 /** One short line for a status. Never the body of a sign-in, never a message (it is localised), only codes and field reasons. */
 function describe(method: string, path: string, r: Reply): string {
-  const json = r.json as Record<string, unknown> | null;
+  const json = isRecord(r.json) ? r.json : null;
   if (r.status >= 200 && r.status < 300) {
     if (path === "/v1/driver/sessions")
       return `signed in, driver ${String(json?.["driver_id"] ?? "?")}`;
@@ -157,7 +163,8 @@ function describe(method: string, path: string, r: Reply): string {
     if (json && "status" in json) return `mission ${String(json["status"])}`;
     return "ok";
   }
-  const error = (json?.["error"] ?? null) as { code?: unknown; fields?: unknown } | null;
+  const rawError = json?.["error"];
+  const error = isRecord(rawError) ? (rawError as { code?: unknown; fields?: unknown }) : null;
   if (!error) return "no JSON body";
   const fields = Array.isArray(error.fields)
     ? (error.fields as { name?: unknown; reason?: unknown }[]).map(
@@ -172,6 +179,8 @@ function describe(method: string, path: string, r: Reply): string {
 
 class Session {
   private token: string | undefined;
+  /** Set when the server answered 401 after the sign-in: the session is gone, there is nothing to sign out or go off duty with. */
+  dead = false;
   constructor(
     private readonly origin: string,
     private readonly deps: Deps,
@@ -195,9 +204,17 @@ class Session {
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        // B1: a redirect would re-send the PIN and the device id to a host the guards never checked.
+        redirect: "error",
       });
+      if (res.status >= 300 && res.status < 400) {
+        reply = { status: 0, json: null, retryAfter: null };
+        this.say(`${method} ${path} -> redirect refused (${res.status}), not followed`);
+        return reply;
+      }
       const json = await res.json().catch(() => null);
       reply = { status: res.status, json, retryAfter: res.headers.get("retry-after") };
+      if (res.status === 401 && this.token) this.dead = true;
       this.say(`${method} ${path} -> ${res.status} ${describe(method, path, reply)}`);
     } catch (error) {
       reply = { status: 0, json: null, retryAfter: null };
@@ -218,6 +235,12 @@ class Session {
     return true;
   }
 
+  /** S3: ends the server-side session. Best effort: a failure is a line, never a change of the exit code. */
+  async signOut(): Promise<void> {
+    if (!this.token || this.dead) return;
+    await this.call("DELETE", "/v1/sessions");
+  }
+
   setDuty = (on: boolean): Promise<Reply> => this.call("PUT", "/v1/driver/duty", { on_duty: on });
   accept = (id: string): Promise<Reply> => this.call("POST", `/v1/missions/${id}/accept`);
   refuse = (id: string, reason: string): Promise<Reply> =>
@@ -234,22 +257,39 @@ class Session {
 const ok = (r: Reply): boolean => r.status >= 200 && r.status < 300;
 type Mission = { id: string; status: string };
 
-/** The `run` loop: on duty, applies the policy once to each new proposed mission, off duty at the end, on Ctrl-C or on a failure. */
-async function runLoop(
+/** One page of the list, or null when the 200 body is not the contract's shape (a proxy page, a changed API). */
+function parsePage(json: unknown): { items: Mission[]; next: string | null } | null {
+  if (!isRecord(json) || !Array.isArray(json["items"])) return null;
+  const items: Mission[] = [];
+  for (const m of json["items"] as unknown[]) {
+    if (!isRecord(m) || typeof m["id"] !== "string" || !UUID.test(m["id"])) return null;
+    if (typeof m["status"] !== "string") return null;
+    items.push({ id: m["id"], status: m["status"] });
+  }
+  const next = json["next_cursor"];
+  if (next !== undefined && next !== null && typeof next !== "string") return null;
+  return { items, next: next ?? null };
+}
+
+/** B2: the contract refuses duty off while a mission is accepted or arrived (409 STATE_CONFLICT, on_duty: activeMission). */
+function isActiveMission(r: Reply): boolean {
+  const error = isRecord(r.json) ? r.json["error"] : null;
+  if (r.status !== 409 || !isRecord(error) || error["code"] !== "STATE_CONFLICT") return false;
+  const fields = Array.isArray(error["fields"]) ? (error["fields"] as unknown[]) : [];
+  return fields.some(
+    (f) => isRecord(f) && f["name"] === "on_duty" && f["reason"] === "activeMission",
+  );
+}
+
+/** The polling part of `run`. Returns 0 or 1; the caller always goes off duty after it, even when it throws. */
+async function pollLoop(
   session: Session,
   command: Extract<Command, { kind: "run" }>,
   deps: Deps,
 ): Promise<number> {
   const { clock, signal } = deps;
-  const duty = await session.setDuty(true);
-  if (!ok(duty)) return 1;
-  session.say(
-    `on duty; policy ${command.policy}, every ${command.everyS} s${command.forS ? `, for ${command.forS} s` : ", until Ctrl-C"}`,
-  );
   const end = command.forS ? clock.now() + command.forS * 1000 : Number.POSITIVE_INFINITY;
   const seen = new Set<string>();
-  let code = 0;
-  let sessionEnded = false;
   while (!signal?.aborted && clock.now() < end) {
     // One poll: the pages of the proposed missions, then the policy for each new one.
     const fresh: Mission[] = [];
@@ -257,21 +297,20 @@ async function runLoop(
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const query: string = `?status=proposed${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
       const r = await session.missions(query);
-      if (!ok(r)) {
-        code = 1;
-        sessionEnded = r.status === 401;
-        break;
+      if (!ok(r)) return 1;
+      const parsed = parsePage(r.json);
+      if (!parsed) {
+        session.say("unexpected response shape from GET /v1/missions: run stopped");
+        return 1;
       }
-      const body = r.json as { items?: Mission[]; next_cursor?: string | null };
-      for (const m of body.items ?? [])
-        if (m.status === "proposed" && !seen.has(m.id)) fresh.push(m);
-      cursor = body.next_cursor ?? null;
+      for (const m of parsed.items) if (m.status === "proposed" && !seen.has(m.id)) fresh.push(m);
+      cursor = parsed.next;
       if (!cursor) break;
     }
-    if (code !== 0) break;
     for (const m of fresh) {
-      seen.add(m.id);
+      if (signal?.aborted) break;
       if (command.policy === "ignore") {
+        seen.add(m.id);
         session.say(`mission ${m.id}: ignored, left to expire (R303)`);
         continue;
       }
@@ -279,22 +318,47 @@ async function runLoop(
         command.policy === "accept"
           ? await session.accept(m.id)
           : await session.refuse(m.id, FAKE_REFUSAL_REASON);
-      if (r.status === 401) {
-        code = 1;
-        sessionEnded = true;
-        break;
-      }
+      if (session.dead) return 1;
+      // A network error or a 5xx is tried again at the next poll (accept and refuse replay by state); any answer is final.
+      if (r.status !== 0 && r.status < 500) seen.add(m.id);
     }
-    if (code !== 0) break;
-    await clock.sleep(command.everyS * 1000, signal);
+    if (signal?.aborted) break;
+    await clock.sleep(Math.max(0, Math.min(command.everyS * 1000, end - clock.now())), signal);
   }
-  if (sessionEnded) {
+  return 0;
+}
+
+/** The `run` loop: on duty, applies the policy once to each new proposed mission, off duty at the end, on Ctrl-C or on a failure. */
+async function runLoop(
+  session: Session,
+  command: Extract<Command, { kind: "run" }>,
+  deps: Deps,
+): Promise<number> {
+  const duty = await session.setDuty(true);
+  if (!ok(duty)) return 1;
+  session.say(
+    `on duty; policy ${command.policy}, every ${command.everyS} s${command.forS ? `, for ${command.forS} s` : ", until Ctrl-C"}`,
+  );
+  let code: number;
+  try {
+    code = await pollLoop(session, command, deps);
+  } catch (error) {
+    session.say(`unexpected error: ${(error as Error).message}`);
+    code = 1;
+  }
+  if (session.dead) {
     session.say("session ended by the server (401): cannot go off duty from here");
     return 1;
   }
-  if (signal?.aborted) session.say("interrupted");
+  if (deps.signal?.aborted) session.say("interrupted");
   const off = await session.setDuty(false);
-  return code === 0 && ok(off) ? 0 : 1;
+  if (ok(off)) return code;
+  if (isActiveMission(off)) {
+    // Expected after `--policy accept`: the contract keeps a driver with an accepted or arrived mission on duty.
+    session.say("still holds active missions, stays on duty");
+    return code;
+  }
+  return 1;
 }
 
 /** Returns the exit code. The PIN is never printed, and the session token is scrubbed from every line. */
@@ -305,9 +369,20 @@ export async function main(
   deps: Deps,
 ): Promise<number> {
   // Guards 1 to 3: nothing below touches the database or the API until they pass.
-  if (env["NODE_ENV"] === "production" || env["APP_ENV"] === "production") {
+  const isProd = (v: string | undefined): boolean =>
+    ["production", "prod"].includes((v ?? "").trim().toLowerCase());
+  if (isProd(env["NODE_ENV"]) || isProd(env["APP_ENV"])) {
     out.err(
       "driver:sim is for staging and tests only; it refuses NODE_ENV or APP_ENV production (enrolment is G-30, #189)",
+    );
+    return 1;
+  }
+  const proxied = Object.keys(env).filter(
+    (k) => /^(http_proxy|https_proxy|all_proxy|node_use_env_proxy)$/i.test(k) && env[k]?.trim(),
+  );
+  if (proxied.length > 0 || /--use-env-proxy/.test(env["NODE_OPTIONS"] ?? "")) {
+    out.err(
+      "driver:sim refuses to start with HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NODE_USE_ENV_PROXY or --use-env-proxy set: a proxy changes where localhost leads",
     );
     return 1;
   }
@@ -365,7 +440,18 @@ export async function main(
   }
 
   const session = new Session(origin, deps, out);
-  if (!(await session.signIn(deviceId, pin))) return 1;
+  try {
+    if (!(await session.signIn(deviceId, pin))) return 1;
+    return await execute(session, command, deps);
+  } catch (error) {
+    session.say(`unexpected error: ${(error as Error).message}`);
+    return 1;
+  } finally {
+    await session.signOut().catch(() => undefined);
+  }
+}
+
+async function execute(session: Session, command: Command, deps: Deps): Promise<number> {
   switch (command.kind) {
     case "signin":
       return 0;
