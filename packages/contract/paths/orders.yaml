@@ -34,7 +34,9 @@ post:
     `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged
     (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose
     among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated
-    contract (R104), else 422 `contractRequired`. Served from P2c (#221).
+    contract (R104), else 422 `contractRequired`. In a phone order `sender.phone` must be the customer account's phone (R102), else
+    422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is
+    journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, admin]
   x-replay: key
