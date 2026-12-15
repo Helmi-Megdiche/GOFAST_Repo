@@ -3,7 +3,7 @@ import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 
 // 26c-6 BO-11 DR19 DR20 R302: the reads and writes of the drivers screens (A12 list, A13 profile), mapped to what a screen does with them.
-// A cut or a timeout is `unavailable`; a 401 asks the session to read again; a 403 is the no-access page (reads) or a message (writes).
+// A cut or a timeout on a read is `unavailable` (on a write it is `unsure`); a 401 asks the session to read again; a 403 is the no-access page (reads) or a message (writes).
 
 export type DriverItem = components["schemas"]["DriverListItem"];
 export type DriverProfile = components["schemas"]["DriverProfile"];
@@ -210,7 +210,7 @@ export function patchBody(profile: DriverProfile, form: DriverForm): DriverProfi
 
 /** A write that was refused or did not happen. `invalid` carries the fields the 400 names (any other name is `form`). */
 export type WriteFailure =
-  | { status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" }
+  | { status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure" }
   | { status: "invalid"; fields: (FormField | "form")[] };
 
 type ErrorBody = { error?: { fields?: { name: string; reason: string }[] } } | undefined;
@@ -218,6 +218,14 @@ const isBusy = (error: unknown): boolean =>
   ((error as ErrorBody)?.error?.fields ?? []).some(
     (f) => f.name === "request" && f.reason === "busy",
   );
+
+/**
+ * `unsure`: the request may have reached the server and been applied (a cut after the send, a 502 or 504 from the gateway). Not the same as
+ * `unavailable` (a refusal that wrote nothing). Both writes replay by state, so sending again is safe.
+ */
+const GATEWAY = new Set([502, 504]);
+const writeFailure = (code: number): Exclude<WriteFailure["status"], "invalid"> =>
+  GATEWAY.has(code) ? "unsure" : failure(code);
 
 export type UpdateAnswer = { status: "ok"; profile: DriverProfile } | WriteFailure;
 
@@ -249,9 +257,10 @@ export async function updateProfile(
     }
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 409 && isBusy(error)) return { status: "busy" };
-    return { status: failure(response.status) };
+    return { status: writeFailure(response.status) };
   } catch {
-    return { status: "unavailable" };
+    // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
   }
 }
 
@@ -269,8 +278,9 @@ export async function revokeDevice(client: ApiClient, id: string): Promise<Revok
     if (response.ok) return { status: "ok" };
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 409 && isBusy(error)) return { status: "busy" };
-    return { status: failure(response.status) };
+    return { status: writeFailure(response.status) };
   } catch {
-    return { status: "unavailable" };
+    // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
   }
 }

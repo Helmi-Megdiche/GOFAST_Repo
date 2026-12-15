@@ -131,6 +131,8 @@ export function driversFake(
     devices?: Device[] | Reply;
     patch?: Reply[];
     revoke?: Reply[];
+    /** GET /v1/drivers as a function of the query (a page per cursor). Default: every driver on one page. */
+    list?: (query: URLSearchParams) => Reply;
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -139,7 +141,8 @@ export function driversFake(
   let patchN = 0;
   let revokeN = 0;
   const handler = (call: Call): Reply | undefined => {
-    if (call.method === "GET" && call.path === "/v1/drivers") return page(state.drivers);
+    if (call.method === "GET" && call.path === "/v1/drivers")
+      return options.list ? options.list(new URLSearchParams(call.search)) : page(state.drivers);
     const profile = /^\/v1\/drivers\/([^/]+)\/profile$/.exec(call.path);
     if (profile) {
       const d = state.drivers.find((x) => x.driver_id === profile[1]);

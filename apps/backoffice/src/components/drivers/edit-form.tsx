@@ -19,7 +19,8 @@ import {
 } from "@/lib/drivers";
 import { useSession } from "../session";
 
-type Outcome = "noChange" | "forbidden" | "notFound" | "busy" | "unavailable" | "form" | null;
+type Outcome =
+  "noChange" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure" | "form" | null;
 
 /**
  * DR19 G: the form of Logistique and Admin (the screen does not offer it to other roles). PATCH sends only what changed, and `zones` as the
@@ -144,6 +145,11 @@ export function EditForm({
     onActivity();
     setPending(null);
     setOutcome(null);
+    setErrors((e) => {
+      const next = { ...e };
+      delete next.zones;
+      return next;
+    });
     setForm((f) => ({
       ...f,
       zones: f.zones.includes(id) ? f.zones.filter((z) => z !== id) : [...f.zones, id],
@@ -229,7 +235,8 @@ export function EditForm({
           <Alert tone="error">
             <span className="flex flex-col items-start gap-2">
               {t(`edit.errors.${outcome}`)}
-              {pending && (outcome === "busy" || outcome === "unavailable") ? (
+              {pending &&
+              (outcome === "busy" || outcome === "unavailable" || outcome === "unsure") ? (
                 <Button
                   type="button"
                   size="sm"

@@ -47,7 +47,7 @@ const item = (over: Partial<DriverItem> = {}): DriverItem => ({
 });
 
 const answering = (status: number, body: unknown = { error: { code: "X" } }) => {
-  const seen: { line: string; body: unknown }[] = [];
+  const seen: { line: string; body: unknown; headers: Record<string, string> }[] = [];
   const client = createApiClient({
     baseUrl: "http://localhost",
     fetch: async (request) => {
@@ -56,6 +56,7 @@ const answering = (status: number, body: unknown = { error: { code: "X" } }) => 
       seen.push({
         line: `${request.method} ${url.pathname}${url.search}`,
         body: text ? JSON.parse(text) : undefined,
+        headers: Object.fromEntries(request.headers),
       });
       return new Response(status === 204 ? null : JSON.stringify(body), {
         status,
@@ -65,6 +66,13 @@ const answering = (status: number, body: unknown = { error: { code: "X" } }) => 
   });
   return { client, seen };
 };
+const throwing = () =>
+  createApiClient({
+    baseUrl: "http://localhost",
+    fetch: async () => {
+      throw new TypeError("network");
+    },
+  });
 const busy = { error: { code: "STATE_CONFLICT", fields: [{ name: "request", reason: "busy" }] } };
 
 describe("patchBody", () => {
@@ -268,6 +276,35 @@ describe("fetchZones and fetchDevices", () => {
     const { client } = answering(200, { items: [mine, other], next_cursor: null });
     expect(await fetchDevices(client, ID)).toEqual({ status: "ok", devices: [mine] });
   });
+  it("devices: reads several pages and keeps only this driver's phones", async () => {
+    const pages = [
+      {
+        items: [
+          { id: "d1", driver_id: ID },
+          { id: "d2", driver_id: Z1 },
+        ],
+        next_cursor: "c1",
+      },
+      { items: [{ id: "d3", driver_id: Z1 }], next_cursor: "c2" },
+      { items: [{ id: "d4", driver_id: ID }], next_cursor: null },
+    ];
+    let n = 0;
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () =>
+        new Response(JSON.stringify(pages[n++]), {
+          headers: { "content-type": "application/json" },
+        }),
+    });
+    expect(await fetchDevices(client, ID)).toEqual({
+      status: "ok",
+      devices: [
+        { id: "d1", driver_id: ID },
+        { id: "d4", driver_id: ID },
+      ],
+    });
+    expect(n).toBe(3);
+  });
   it("devices: a 403 is forbidden", async () => {
     expect(await fetchDevices(answering(403).client, ID)).toEqual({ status: "forbidden" });
   });
@@ -280,10 +317,15 @@ describe("updateProfile", () => {
       status: "ok",
       profile,
     });
-    expect(seen[0]).toEqual({
+    expect(seen[0]).toMatchObject({
       line: `PATCH /v1/drivers/${ID}/profile`,
       body: { zones: [Z1, Z2] },
     });
+    // Replay is by state (x-replay: state): no Idempotency-Key.
+    expect(seen[0]?.headers["idempotency-key"]).toBeUndefined();
+  });
+  it("a thrown fetch may have been applied: unsure, not unavailable", async () => {
+    expect(await updateProfile(throwing(), ID, { zones: [] })).toEqual({ status: "unsure" });
   });
   it("400 on zones names the field; an unknown field name is the form", async () => {
     const zones = {
@@ -312,6 +354,8 @@ describe("updateProfile", () => {
     [409, busy, "busy"],
     [409, { error: { code: "STATE_CONFLICT", fields: [] } }, "unavailable"],
     [500, undefined, "unavailable"],
+    [502, undefined, "unsure"],
+    [504, undefined, "unsure"],
   ])("%i is %s", async (code, body, expected) => {
     expect(await updateProfile(answering(code, body).client, ID, { zones: [] })).toEqual({
       status: expected,
@@ -320,6 +364,9 @@ describe("updateProfile", () => {
 });
 
 describe("revokeDevice", () => {
+  it("a thrown fetch may have been applied: unsure, not unavailable", async () => {
+    expect(await revokeDevice(throwing(), "d1")).toEqual({ status: "unsure" });
+  });
   it("204 is ok and calls DELETE /v1/devices/{id}", async () => {
     const { client, seen } = answering(204);
     expect(await revokeDevice(client, "d1")).toEqual({ status: "ok" });
@@ -331,6 +378,8 @@ describe("revokeDevice", () => {
     [404, undefined, "notFound"],
     [409, busy, "busy"],
     [500, undefined, "unavailable"],
+    [502, undefined, "unsure"],
+    [504, undefined, "unsure"],
   ])("%i is %s", async (code, body, expected) => {
     expect(await revokeDevice(answering(code, body).client, "d1")).toEqual({ status: expected });
   });

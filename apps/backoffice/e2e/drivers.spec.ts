@@ -123,6 +123,44 @@ test("BO-11 DR19 the API's 403 on the list is the no-access page", async ({ page
   expect(api.unexpected).toEqual([]);
 });
 
+test("BO-11 DR19 A12 list paging: next, previous, the page number, and a stale cursor starts again at page 1", async ({
+  page,
+}) => {
+  let stale = false;
+  const list = (q: URLSearchParams) => {
+    const cursor = q.get("cursor");
+    if (cursor === null) return { status: 200, body: { items: [SAMI], next_cursor: "cur-2" } };
+    if (stale) return errorReply(400, "VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+    return { status: 200, body: { items: [READY], next_cursor: null } };
+  };
+  const { api } = await open(page, "management", null, { list });
+  const next = page.getByRole("button", { name: "Suivant" });
+  const previous = page.getByRole("button", { name: "Précédent" });
+  await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
+  await expect(page.getByText("Page 1")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(page.getByRole("link", { name: "Youssef K." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sami T." })).toHaveCount(0);
+  await expect(page.getByText("Page 2")).toBeVisible();
+  await expect(next).toBeDisabled();
+  expect(api.calls.filter((c) => c.path === "/v1/drivers").at(-1)?.search).toContain(
+    "cursor=cur-2",
+  );
+  await previous.click();
+  await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
+  await expect(page.getByText("Page 1")).toBeVisible();
+  // The cursor expires: the API refuses it (400); Réessayer starts again at page 1.
+  stale = true;
+  await next.click();
+  await expect(alertOf(page)).toContainText("Impossible de charger les livreurs.");
+  stale = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
+  await expect(page.getByText("Page 1")).toBeVisible();
+  await expect(previous).toBeDisabled();
+});
+
 test("BO-11 DR19 a list that does not answer says so and retries", async ({ page }) => {
   let fail = true;
   const fake = driversFake();
@@ -278,6 +316,23 @@ for (const refusal of REFUSALS) {
   });
 }
 
+test("BO-11 DR19 a 502 on save may have been applied: it says so and retry sends the same body", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI, {
+    patch: [errorReply(502, "INTERNAL_ERROR"), { status: 200 }],
+  });
+  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(alertOf(page)).toContainText("la fiche est peut-être enregistrée");
+  await expect(alertOf(page)).not.toContainText("rien n'a été enregistré");
+  await page.getByRole("button", { name: "Réessayer l'enregistrement" }).click();
+  await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+  const sent = patches(api);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.body).toEqual(sent[0]?.body);
+});
+
 test("BO-11 DR19 a busy server (409) wrote nothing: retry sends the same body, with no key", async ({
   page,
 }) => {
@@ -430,6 +485,21 @@ test("DR20 a 500 on revoke says nothing changed", async ({ page }) => {
   await page.getByRole("button", { name: "Oui, révoquer" }).click();
   await expect(alertOf(page)).toContainText("Le service ne répond pas : rien n'a changé.");
   await expect(page.getByText("Samsung A15")).toBeVisible();
+});
+
+test("DR20 a 504 on revoke may have been applied: it says so and retry sends the same call", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI, {
+    revoke: [errorReply(504, "INTERNAL_ERROR"), { status: 204 }],
+  });
+  await page.getByRole("button", { name: "Révoquer ce téléphone" }).click();
+  await page.getByRole("button", { name: "Oui, révoquer" }).click();
+  await expect(alertOf(page)).toContainText("le téléphone est peut-être déjà révoqué");
+  await expect(alertOf(page)).not.toContainText("rien n'a changé");
+  await page.getByRole("alert").getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Téléphone révoqué. Le livreur est hors service.")).toBeVisible();
+  expect(fake.state.revokes).toEqual([DEV_1, DEV_1]);
 });
 
 test("DR20 a busy server (409) on revoke: retry sends the same call", async ({ page }) => {

@@ -2108,7 +2108,8 @@
             "notFound": "This driver no longer exists.",
             "busy": "The server is busy: nothing was saved. Try again.",
             "unavailable": "The service does not answer: nothing was saved.",
-            "dateIncomplete": "Incomplete date: finish typing it or clear the field."
+            "dateIncomplete": "Incomplete date: finish typing it or clear the field.",
+            "unsure": "The connection dropped: the profile may have been saved. Try again, it is safe."
           }
         },
         "devices": {
@@ -2132,13 +2133,15 @@
             "gone": "This phone no longer exists. The list is refreshed.",
             "busy": "The server is busy: nothing changed. Try again.",
             "unavailable": "The service does not answer: nothing changed.",
-            "retry": "Try again"
+            "retry": "Try again",
+            "unsure": "The connection dropped: the phone may already be revoked. Try again, it is safe."
           }
         }
       },
       "zone": {
         "label": "{name}, {governorate}",
-        "labelInactive": "{name}, {governorate} (switched off)"
+        "labelInactive": "{name}, {governorate} (switched off)",
+        "unknown": "…"
       }
     }
   },

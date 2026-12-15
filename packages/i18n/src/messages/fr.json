@@ -2108,7 +2108,8 @@
             "notFound": "Ce livreur n'existe plus.",
             "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
-            "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ."
+            "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
+            "unsure": "La connexion a été coupée : la fiche est peut-être enregistrée. Réessayez, c'est sans risque."
           }
         },
         "devices": {
@@ -2132,13 +2133,15 @@
             "gone": "Ce téléphone n'existe plus. La liste est mise à jour.",
             "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a changé.",
-            "retry": "Réessayer"
+            "retry": "Réessayer",
+            "unsure": "La connexion a été coupée : le téléphone est peut-être déjà révoqué. Réessayez, c'est sans risque."
           }
         }
       },
       "zone": {
         "label": "{name}, {governorate}",
-        "labelInactive": "{name}, {governorate} (désactivée)"
+        "labelInactive": "{name}, {governorate} (désactivée)",
+        "unknown": "…"
       }
     }
   },

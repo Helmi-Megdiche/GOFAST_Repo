@@ -186,7 +186,7 @@ function Found({
                     <Badge tone={zone && !zone.active ? "warning" : "neutral"}>
                       {zone
                         ? zoneText(zone.active ? "label" : "labelInactive", zoneParts(zone, locale))
-                        : "…"}
+                        : zoneText("unknown")}
                     </Badge>
                   </li>
                 );

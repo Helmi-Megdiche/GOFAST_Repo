@@ -9,7 +9,10 @@ import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 
-type Outcome = { id: string; kind: "forbidden" | "busy" | "unavailable" | "gone" } | null;
+type Outcome = {
+  id: string;
+  kind: "forbidden" | "busy" | "unavailable" | "unsure" | "gone";
+} | null;
 
 /**
  * DR20: the phones of a driver, for Logistique and Admin (GET /v1/devices, which has no driver filter: the screen keeps this driver's).
@@ -33,6 +36,11 @@ export function DevicesCard({
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const sending = useRef(false);
+  // The row that held the revoked phone is gone: the notice takes the focus so it is not lost and a screen reader says it.
+  const goneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (outcome?.kind === "gone") goneRef.current?.focus();
+  }, [outcome]);
 
   const revoke = async (id: string) => {
     if (sending.current) return;
@@ -59,6 +67,7 @@ export function DevicesCard({
       case "forbidden":
       case "busy":
       case "unavailable":
+      case "unsure":
         setOutcome({ id, kind: result.status });
         return;
       default:
@@ -97,7 +106,11 @@ export function DevicesCard({
           ))}
         </ul>
       )}
-      {outcome?.kind === "gone" ? <Alert tone="info">{t("errors.gone")}</Alert> : null}
+      {outcome?.kind === "gone" ? (
+        <div ref={goneRef} tabIndex={-1} className="outline-none">
+          <Alert tone="info">{t("errors.gone")}</Alert>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -179,7 +192,7 @@ function DeviceRow({
         <Alert tone="error">
           <span className="flex flex-col items-start gap-2">
             {t(`errors.${outcome}`)}
-            {outcome === "busy" || outcome === "unavailable" ? (
+            {outcome === "busy" || outcome === "unavailable" || outcome === "unsure" ? (
               <Button size="sm" variant="secondary" disabled={busy} onClick={onConfirm}>
                 {t("errors.retry")}
               </Button>
