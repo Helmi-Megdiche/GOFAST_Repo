@@ -194,7 +194,7 @@ const mission = (
   );
 
 const ALL_STAFF = ["management", "operations", "agent", "logistics", "customer_service", "admin"];
-const NOT_STAFF = ["accountant", "driver", "individual", "merchant"];
+const NOT_STAFF = ["accountant", "cashier", "driver", "individual", "merchant"];
 const cookies: Record<string, string> = {};
 
 describe("BO-01 DR01: the dashboard of an empty platform", () => {
@@ -587,7 +587,7 @@ describe("BO-01: the definer core.dashboard", () => {
   });
 
   it("DR01: a caller whose role is not one of the six is refused in the database too (42501), a customer included", async () => {
-    for (const role of ["accountant", "driver", "individual", "merchant"] as const) {
+    for (const role of ["accountant", "cashier", "driver", "individual", "merchant"] as const) {
       const id = (await person(role)).id;
       await expectDbError(
         appDb.withActor(
