@@ -1453,10 +1453,18 @@ describe("BO-01 dashboard (26d)", () => {
     const counts = (n: string) => props("DashboardCounts")[n];
     expect(nullable(counts("delivery_success"))).toBe(true);
     expect(String(counts("delivery_success")?.description)).toMatch(/P1c/);
-    for (const key of ["late", "on_time_delivery"]) {
-      expect(nullable(counts(key)), key).toBe(true);
-      expect(String(counts(key)?.description), key).toContain("decision pending with Helmi, 15 Dec");
+    // "Late" follows GOFAST's promises (Helmi, 15 Dec, dashboard card A): late is always computable, on_time_delivery is null only with no delivery.
+    expect(nullable(counts("late"))).toBe(false);
+    expect(counts("late")).toMatchObject({ $ref: "#/components/schemas/DashboardCount" });
+    expect(nullable(counts("on_time_delivery"))).toBe(true);
+    expect(String(counts("on_time_delivery")?.description)).toMatch(/only when no order\s+was delivered/);
+    for (const d of [counts("late"), counts("on_time_delivery"), props("AtRiskOrder").eta_at]) {
+      const text = String(d?.description);
+      expect(text).toContain("Helmi, 15 Dec, dashboard card A");
+      expect(text).toContain("reponses-gofast.md:27");
+      expect(text).toContain("+ 12 h");
     }
+    expect(String(counts("late")?.description)).toContain("FE-02");
     expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
     expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
     const handle = props("DashboardToHandle");

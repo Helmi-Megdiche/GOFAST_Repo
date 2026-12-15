@@ -1058,9 +1058,9 @@ export interface components {
         AtRiskOrder: {
             /** @description The first name of the driver on the order. Null while no driver is assigned. */
             driver_first_name: string | null;
-            /** @description The promised time. Null until it is defined (decision pending with Helmi, 15 Dec). */
+            /** @description The promised time (Helmi, 15 Dec, dashboard card A): Express = actual pickup + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of the actual pickup (FE-02), Programmée = end of the chosen slot. Null before pickup (no promise yet), for example an order with no driver. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description Whole minutes until `eta_at`, negative when late. Null when `eta_at` is null. */
+            /** @description Whole minutes until `eta_at` (the same promise), negative when late. Null when `eta_at` is null. */
             minutes_left: number | null;
             /** Format: uuid */
             order_id: string;
@@ -1174,9 +1174,9 @@ export interface components {
             failed_pickups: components["schemas"]["DashboardCount"];
             /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed` (RV-14: every non-final state, listed here so a new state is a contract change). The late ones are part of it. */
             in_progress: components["schemas"]["DashboardCount"];
-            /** @description Orders whose promised time (`eta_at`) is past and that are not in a final state. Null until the promised time is defined (decision pending with Helmi, 15 Dec): `eta_at` is not stored yet. */
-            late: components["schemas"]["DashboardCount"] | null;
-            /** @description Orders delivered in the period, `part` of them on time (not after the promised time). Null until the promised time is defined (decision pending with Helmi, 15 Dec), and when none was delivered. */
+            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is past. Promised time, derived by the API (no stored column) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = actual pickup time (first `picked_up` status event) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = end of the Tunis calendar day (Africa/Tunis) of the actual pickup (FE-02 "dans la journée"); Programmée = end of the chosen slot. Before pickup there is no promised time, so the order is not late by this rule. */
+            late: components["schemas"]["DashboardCount"];
+            /** @description Among the orders delivered in the period, `part` delivered at or before their promised time over `whole` delivered. Null only when no order was delivered in the period. Promised time, derived by the API (no stored column) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = actual pickup time (first `picked_up` status event) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = end of the Tunis calendar day (Africa/Tunis) of the actual pickup (FE-02 "dans la journée"); Programmée = end of the chosen slot. Before pickup there is no promised time, so the order is not late by this rule. */
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
