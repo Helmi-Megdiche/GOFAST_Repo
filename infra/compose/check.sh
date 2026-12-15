@@ -92,16 +92,19 @@ for s in api worker; do
   r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
   is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
 done
-# #215: the worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (zINSTREAM scans come later, #27; PING proves the path).
-clamping() { "${DC[@]}" exec -T worker node -e '
+# #215, GH-230: the worker and the api (it scans a driver's photo, INSTREAM) reach clamd at CLAMAV_HOST:CLAMAV_PORT; PING proves the path.
+# clamping <host> <port> [service]: the probe runs inside that service's container (default worker).
+clamping() { "${DC[@]}" exec -T "${3:-worker}" node -e '
   const s=require("net").connect(Number(process.argv[2]),process.argv[1]);let d="";
   s.setTimeout(5000,()=>{console.log("timeout");process.exit(1)});
   s.on("connect",()=>s.write("zPING\0"));s.on("data",b=>{d+=b;if(d.includes("\0")){console.log(d.replace(/\0/g,""));process.exit(0)}});
   s.on("error",e=>{console.log(e.code);process.exit(1)});' "$1" "$2" 2>&1 | tail -1 | tr -d '\r'; }
 r=$(clamping "$("${DC[@]}" exec -T worker printenv CLAMAV_HOST | tr -d '\r')" "$("${DC[@]}" exec -T worker printenv CLAMAV_PORT | tr -d '\r')")
 [ "$r" = PONG ] && ok "worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (PONG)" || bad "worker cannot reach clamd: '$r', expected PONG"
+r=$(clamping "$("${DC[@]}" exec -T api printenv CLAMAV_HOST | tr -d '\r')" "$("${DC[@]}" exec -T api printenv CLAMAV_PORT | tr -d '\r')" api)
+[ "$r" = PONG ] && ok "api reaches clamd at CLAMAV_HOST:CLAMAV_PORT (PONG)" || bad "api cannot reach clamd: '$r', expected PONG"
 # twin: the same probe on a port nobody serves must not answer PONG
-r=$(clamping clamav 3999)
+r=$(clamping clamav 3999 api)
 [ "$r" != PONG ] && ok "twin: the clamd probe fails on a closed port ($r)" || bad "twin: the clamd probe answered PONG on a closed port"
 is_origin "http://localhost:13000/" && bad "twin: a trailing slash passed the origin check" || ok "twin: the origin check refuses a trailing slash"
 # twin: the same probe on a port nobody serves must fail, so the probe above can fail

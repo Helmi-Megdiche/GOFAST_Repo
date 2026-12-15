@@ -153,7 +153,7 @@ Every image is pinned by tag and digest. Update the digest on purpose, in a PR.
 
 ## ClamAV (#215)
 
-`clamav` runs clamd on port 3310 inside the compose network (no host port). The worker reads `CLAMAV_HOST` and `CLAMAV_PORT`; the scan job itself comes with #27. Once #27 lands, uploaded files will keep `scanned_at` null (the column does not exist yet) and will not be served until clamd says clean: unscanned files wait.
+`clamav` runs clamd on port 3310 inside the compose network (no host port). The api and the worker read `CLAMAV_HOST` and `CLAMAV_PORT`. The api (GH-230) sends a driver's failure photo to clamd (INSTREAM) before it stores it, and sets `core.files.scanned_at` only after a clean verdict: a photo is never served unscanned, and the api answers 503 while clamd gives no verdict. The api does not start without `CLAMAV_HOST`. The scan job of the worker comes with #27. `check.sh` sends a PING to clamd from both the api and the worker.
 
 - Laptop and CI: `CLAMAV_NO_FRESHCLAMD=true` in the env file, so no signature download on every start (the image's own database is enough for fake data).
 - Staging: the variable is unset, so freshclam updates the signatures 12 times a day into the `clamdb` volume.

@@ -110,6 +110,8 @@ On a laptop or in CI there is no terminal: pass the 5 passwords as psql variable
 
 `ALTCHA_HMAC_KEY` (GH-27, 32 characters or more) signs the captcha challenges of the contact form. The api does not start without it, and production refuses the fake value of the example files. It goes in the server env file next to `AUTH_SECRET`, made on the host the same way (`openssl rand -base64 32`). The api also needs the file store: `S3_ACCESS_KEY` and `S3_SECRET_KEY` (the SeaweedFS keys, already in the env file; production refuses the fake secret key) and, optionally, `S3_BUCKET` (default `gofast-files`).
 
+`CLAMAV_HOST` (GH-230, required) and `CLAMAV_PORT` (default 3310) say where clamd listens: the api scans a driver's failure photo there (INSTREAM over TCP) before it stores it. The api does not start without `CLAMAV_HOST`; with clamd down, a photo upload answers 503 and nothing is stored. In `infra/compose` they default to `clamav` and 3310.
+
 The enrol and reset commands have no screen. An engineer from the ops team runs them on the staging host, in the repo checkout, with the operator login and the same `TOTP_KEY` as the running api:
 
 ```

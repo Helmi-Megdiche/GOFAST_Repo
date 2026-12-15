@@ -18,6 +18,9 @@ export class ScanUnavailable extends Error {
 
 export type ClamdConfig = { host: string; port: number };
 
+/** The longest answer read from clamd (a verdict is a line of a few dozen bytes): more is a misbehaving peer, so no verdict. */
+export const MAX_ANSWER_BYTES = 1024;
+
 /** One chunk of the INSTREAM stream (clamd refuses a chunk over its StreamMaxLength, 25 MB by default; the files here are 5 MB at most). */
 const CHUNK = 64 * 1024;
 
@@ -76,7 +79,13 @@ export class ClamdScanner implements VirusScanner {
         }
         socket.write(Buffer.alloc(4)); // a zero-length chunk ends the stream
       });
+      let received = 0;
       socket.on("data", (d: Buffer) => {
+        received += d.length;
+        if (received > MAX_ANSWER_BYTES) {
+          finish(new Error("clamd answer too long"));
+          return;
+        }
         chunks.push(d);
         if (d.includes(0)) {
           try {

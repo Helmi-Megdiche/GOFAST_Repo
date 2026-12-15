@@ -30,7 +30,7 @@ const jpeg = () => upload(Buffer.concat([SAMPLES["image/jpeg"], Buffer.alloc(100
 type Step =
   | { verdict: "open" | "ended" | "stored"; photo?: string }
   | { fail: { code: string; hint?: string } };
-function setup(steps: Step[]) {
+function setup(steps: Step[], now: () => Date = () => NOW) {
   const calls: string[] = [];
   const queue = [...steps];
   const db = {
@@ -48,7 +48,7 @@ function setup(steps: Step[]) {
   } as unknown as Db;
   const files = new MemoryFileStore();
   const scanner = new FakeScanner();
-  const service = new MissionPhotosService({ db, files, scanner, now: () => NOW });
+  const service = new MissionPhotosService({ db, files, scanner, now });
   return { service, calls, files, scanner };
 }
 const refused = async (p: Promise<unknown>) => {
@@ -113,6 +113,17 @@ describe("GH-230 LIV-10 R502: then the mission, then the scan, then the store, t
     const [key, object] = [...s.files.objects.entries()][0]!;
     expect(key).toMatch(/^photo\/[0-9a-f-]{36}$/);
     expect(object.contentType).toBe("image/jpeg");
+  });
+
+  it("M1 R502: the file is marked scanned at the time of the clean verdict, not of the start of the request", async () => {
+    const times = [new Date("2026-12-01T10:00:00.000Z"), new Date("2026-12-01T10:00:07.000Z")];
+    const s = setup(
+      [{ verdict: "open" }, { verdict: "stored", photo: PHOTO }],
+      () => times.shift() ?? NOW,
+    );
+    await s.service.create(actor, MISSION, [jpeg()]);
+    expect(s.calls[0]).toContain("2026-12-01T10:00:00.000Z");
+    expect(s.calls[1]).toContain("2026-12-01T10:00:07.000Z");
   });
 
   it("LIV-10: a mission that has ended answers 200 stored false and nothing is scanned or stored", async () => {

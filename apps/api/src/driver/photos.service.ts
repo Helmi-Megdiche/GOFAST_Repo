@@ -74,7 +74,7 @@ export class MissionPhotosService {
 
   async create(actor: Actor, missionId: string, uploads: Upload[]): Promise<PhotoAnswer> {
     const { upload, type } = MissionPhotosService.checkFile(uploads);
-    const at = this.now();
+    let at = this.now();
 
     // 3. dry run: nothing written, nothing scanned, nothing stored for a mission that cannot take the photo.
     const dry = await this.run(actor, missionId, at, null);
@@ -90,6 +90,7 @@ export class MissionPhotosService {
     }
     if (verdict === "infected")
       throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "infected" }]);
+    at = this.now(); // M1: `scanned_at` is the time of the clean verdict, not of the start of the request
 
     // 5. the object, then the rows.
     const key = this.d.files.newKey("photo");
@@ -164,7 +165,8 @@ export class MissionPhotosService {
     try {
       return { bytes: await this.d.files.get(found.o_key), type: found.o_mime };
     } catch (error) {
-      if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+      // The contract of GET /v1/photos/{id} documents no 503 (only 500): a store outage is its standard server error.
+      if (error instanceof FileStoreUnavailable) throw new ApiError("INTERNAL_ERROR");
       throw error;
     }
   }

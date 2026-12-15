@@ -73,6 +73,8 @@ export async function createApp(
       maxInFlight: options.multipart?.maxInFlight ?? PROVISIONAL.multipartMaxInFlight,
       readDeadlineMs: options.multipart?.readDeadlineMs ?? PROVISIONAL.multipartReadDeadlineMs,
       ipGate: gateOf(options),
+      // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots.
+      ungated: new Set(["createMissionPhoto"]),
     },
   );
   await app.register(fastifyHelmet);

@@ -16,6 +16,9 @@ import { driverOptions } from "../driver/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
+import { multipartIpGate } from "../contact/wiring.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
+import { MULTIPART_IP_GATE } from "../http/tokens.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -58,7 +61,18 @@ beforeAll(async () => {
   const merged = mergeOptions(auth, driverOptions({ ...deps, photos: { files, scanner } }));
   app = await createApp(
     { trustProxy: false },
-    { ...auth, controllers: merged.controllers, providers: merged.providers },
+    {
+      ...auth,
+      controllers: merged.controllers,
+      // The same per-IP gate as the contact form's (GH-230 B2: the driver photo route must not be counted by it).
+      providers: [
+        ...(merged.providers ?? []),
+        {
+          provide: MULTIPART_IP_GATE,
+          useValue: multipartIpGate(new RateLimiter(redis), new Keys(SECRET)),
+        },
+      ],
+    },
   );
   await testDb.superClient.query(
     `insert into core.zones (name, name_ar, name_en, governorate) values ('Alpha', 'ألفا', 'Alpha', 'Tunis'), ('Bravo', 'برافو', 'Bravo', 'Ariana')`,
@@ -531,6 +545,15 @@ describe("R502 LIV-10: the scan and the store decide before anything is kept", (
     }
     await untouched(before);
   });
+
+  it("B2 LIV-10: more than 60 photos from one IP in a row are never 429 (the driver route has no per-IP gate; drivers share CGNAT addresses)", async () => {
+    const d = await driver();
+    const m = await mission(d.id);
+    for (let i = 0; i < 65; i += 1) {
+      const r = await upload(d, m.id, { bytes: jpeg(100 + i) });
+      expect(r.statusCode, `photo ${i + 1}`).toBe(201);
+    }
+  }, 120_000);
 });
 
 describe("GH-230 LIV-10: reading a photo (GET /v1/photos/{id})", () => {
@@ -551,6 +574,19 @@ describe("GH-230 LIV-10: reading a photo (GET /v1/photos/{id})", () => {
       expect(r.headers["content-type"]).toMatch(/^image\/jpeg/);
       expect(String(r.headers["cache-control"])).toMatch(/private/);
       expect(r.rawPayload.equals(bytes)).toBe(true);
+    }
+  });
+
+  it("S1 LIV-10: a store that is down on the read is 500 INTERNAL_ERROR (the contract of GET /v1/photos/{id} documents no 503)", async () => {
+    const { id } = await stored();
+    const staff = await other("operations");
+    files.down = true;
+    try {
+      const r = await read(staff, id);
+      expect(r.statusCode).toBe(500);
+      expect(r.json().error.code).toBe("INTERNAL_ERROR");
+    } finally {
+      files.down = false;
     }
   });
 

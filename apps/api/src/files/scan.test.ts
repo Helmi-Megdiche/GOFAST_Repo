@@ -1,6 +1,13 @@
 import { createServer, type Server } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { ClamdScanner, EICAR, FakeScanner, parseClamdAnswer, ScanUnavailable } from "./scan.ts";
+import {
+  ClamdScanner,
+  MAX_ANSWER_BYTES,
+  EICAR,
+  FakeScanner,
+  parseClamdAnswer,
+  ScanUnavailable,
+} from "./scan.ts";
 
 // GH-230 (#216, LIV-10): the scan port. A tiny server speaks clamd's INSTREAM so the real client is tested without ClamAV.
 
@@ -75,6 +82,13 @@ describe("GH-230 LIV-10: the clamd client (INSTREAM over TCP)", () => {
     await expect((await clamd(() => null)).scan(Buffer.from("x"))).rejects.toBeInstanceOf(
       ScanUnavailable,
     );
+  });
+
+  it("M3: an answer longer than the cap (no NUL, no end) is ScanUnavailable at once, not after the timeout", async () => {
+    const started = Date.now();
+    const scanner = await clamd(() => "x".repeat(MAX_ANSWER_BYTES + 1));
+    await expect(scanner.scan(Buffer.from("x"))).rejects.toBeInstanceOf(ScanUnavailable);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it("is ScanUnavailable when nothing listens (a clamd that is down is never 'clean')", async () => {
