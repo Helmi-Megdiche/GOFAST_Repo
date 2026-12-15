@@ -394,6 +394,15 @@ export const EXTRA_ROLES: Record<string, { role: string; reason: string }[]> = {
 };
 
 /**
+ * Contract roles of a caller with no session, so with no column to sign in as, each with the only operations it reaches.
+ * `guest` (CMD-03, #181; technique-api.md line 49, an addition to the cahier's role list): a visitor who proved the sender phone by code
+ * and orders without an account. It reaches `createOrder` and nothing else; the rows already give `createOrder` to Particulier and Commerçant.
+ */
+export const NO_SESSION_ROLES: Record<string, string[]> = {
+  guest: ["createOrder"],
+};
+
+/**
  * Registered routes that no DR or EX row covers, one reason each. A new route that is in neither a row nor this list fails the unit test:
  * its PR adds a row (or a line here).
  */
@@ -421,6 +430,8 @@ export const NO_ROW: Record<string, string> = {
   createDriverSession: "driver sign-in by phone and PIN (LIV-01); driver-signin.int.test.ts",
   getMyBalance:
     'own balance of an individual; `return-balance.int.test.ts` "GH-182 R605: GET /v1/me/balance" (a merchant gets 403)',
+  getStaging:
+    "staging-only switch read by `driver:sim` before it sends a PIN, public, reveals nothing else; not a cahier route (x-cahier: addition, #205)",
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
   listCashSessions:
@@ -495,6 +506,8 @@ export function cahierRoles(operationId: string): string[] {
       if (mapped.id === operationId)
         for (const r of rowRoles(row, mapped.kind, mapped.only)) roles.add(r);
   for (const e of EXTRA_ROLES[operationId] ?? []) roles.add(e.role);
+  for (const [role, ids] of Object.entries(NO_SESSION_ROLES))
+    if (ids.includes(operationId)) roles.add(role);
   const pending = new Set(Object.keys(PENDING_ROLES).map((k) => CAHIER_TO_CONTRACT[k]!));
   const out = [...roles].filter((r) => !pending.has(r));
   return out.includes("public") ? ["public"] : out.sort();

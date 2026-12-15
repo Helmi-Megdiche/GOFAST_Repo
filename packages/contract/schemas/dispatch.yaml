@@ -67,19 +67,42 @@ ParcelReturn:
   properties:
     from: { $ref: "common.yaml#/ParcelStatus" }
     reason: { $ref: "#/StaffReason" }
+AssignmentVia:
+  type: string
+  description: >-
+    BO-07. How the driver was reached. `app` (the default): the mission is offered in the driver app and is `proposed` until the driver answers.
+    `phone`: the dispatcher called the driver, who accepted by voice; the mission is created `accepted` and the order goes `assigned` in the
+    same step. This is the fallback for a driver the app cannot reach (reason `callOnly`, R305).
+  enum: [app, phone]
 AssignmentCreate:
   type: object
   description: >-
-    DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission.
+    DR08, BO-07. Offers the pickup of an order to a driver, or records that a driver accepted it by phone. The order must be `confirmed` with
+    no active pickup mission (R301). With `via: app` the driver must be offered the mission in the app. The driver is checked against R302
+    to R305 (see the 422 reasons of the route, the codes of `DispatchDriverReason`).
   required: [order_id, driver_id]
   additionalProperties: false
   properties:
     order_id: { type: string, format: uuid }
     driver_id:
       { type: string, format: uuid, description: An active account with the role `driver`. }
+    via:
+      description: >-
+        When absent the server uses `app`. The default is written here, not as a schema `default`, because the generated types would then
+        make the field required for the callers that exist today.
+      $ref: "#/AssignmentVia"
+    reason:
+      description: >-
+        Optional. Why the dispatcher chose this driver, or why by phone. Stored as `reason_note` on the events of the mission, with the
+        staff actor and `via`. Never shown to the customer or the recipient (R405).
+      $ref: "#/StaffReason"
 Assignment:
   type: object
-  description: A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version).
+  description: >-
+    A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via`
+    is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional,
+    empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers
+    the pickup to the next eligible driver of `GET /v1/dispatch/drivers`. The worker is not in this version; the field is.
   required: [mission_id, order_id, driver_id, kind, status]
   additionalProperties: false
   properties:
@@ -87,7 +110,17 @@ Assignment:
     order_id: { type: string, format: uuid }
     driver_id: { type: string, format: uuid }
     kind: { type: string, enum: [pickup] }
-    status: { type: string, enum: [proposed] }
+    status: { type: string, enum: [proposed, accepted] }
+    via:
+      description: >-
+        Always sent once the API implements BO-07 (not required by the schema until then, so the 26a answer, which has no `via`, still conforms:
+        absent means `app`).
+      $ref: "#/AssignmentVia"
+    expires_at:
+      description: >-
+        The end of the acceptance delay (R303, G-32, same as `Mission.expires_at`). Null when `via` is `phone` and when the setting is empty.
+        Sent once the API implements R303 (not required by the schema until then; absent means no limit).
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
 AssignmentEnd:
   type: object
   description: >-
@@ -134,3 +167,186 @@ OrderRescheduled:
     id: { type: string, format: uuid }
     status: { type: string, enum: [confirmed] }
     pickup_slot: { $ref: "common.yaml#/TimeWindow" }
+DispatchQueueItem:
+  type: object
+  description: >-
+    BO-06. An order waiting for a pickup driver: `confirmed`, with no active pickup mission (R301: nothing else can be assigned).
+  required:
+    - order_id
+    - tracking_number
+    - service
+    - pickup_slot
+    - departure
+    - arrival
+    - parcel_count
+    - cod_total_millimes
+    - payment_mode
+    - fragile
+    - bulky
+    - waiting_since
+    - refusals
+  additionalProperties: false
+  properties:
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    pickup_slot: { $ref: "common.yaml#/TimeWindow" }
+    departure: { $ref: "quote.yaml#/QuoteZone" }
+    arrival: { $ref: "quote.yaml#/QuoteZone" }
+    parcel_count: { type: integer, minimum: 1 }
+    cod_total_millimes: { $ref: "common.yaml#/Money" }
+    payment_mode: { $ref: "common.yaml#/PaymentMode" }
+    fragile:
+      type: boolean
+      description: The sender declared the parcels fragile.
+    bulky:
+      type: boolean
+      description: True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle).
+    waiting_since:
+      description: >-
+        When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin
+        setting; no value of N is in the contract.
+      $ref: "common.yaml#/UtcTimestamp"
+    refusals:
+      type: integer
+      minimum: 0
+      description: >-
+        How many missions on this order ended `refused` or `expired` (R303). The alert to the logistics manager after repeated refusals is
+        sent by the server (G-39, see `DispatchQueue.refusals_alert_after`).
+DispatchQueueCounts:
+  type: object
+  description: The figures of the dispatch header ("14 en course, 5 disponibles", mockup A06).
+  required: [waiting, drivers_on_run, drivers_available]
+  additionalProperties: false
+  properties:
+    waiting:
+      type: integer
+      minimum: 0
+      description: The orders waiting for a driver, all of them, whatever the filters and the page.
+    drivers_on_run:
+      type: integer
+      minimum: 0
+      description: Drivers with a mission `accepted` or `arrived`.
+    drivers_available:
+      type: integer
+      minimum: 0
+      description: >-
+        Drivers who pass every R302 check (on duty, present within `driver_presence_seconds`, papers valid: insurance and inspection not expired, and at least one zone in the profile) and have no active mission (`proposed`, `accepted` or `arrived`). The papers count. No order is considered, so the pickup zone and the cash reasons are not checked.
+DispatchQueue:
+  type: object
+  description: One page of the queue and the counts of the header.
+  required: [items, next_cursor, counts, refusals_alert_after]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/DispatchQueueItem" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    counts: { $ref: "#/DispatchQueueCounts" }
+    refusals_alert_after:
+      description: >-
+        R303, G-39. The number of refusals after which the logistics manager is alerted: the admin setting `mission_refusals_alert`
+        (team decision, PROVISIONAL, 3). Null when the setting is empty. Sent so the screen can mark the orders at the threshold.
+      oneOf: [{ type: integer, minimum: 1 }, { type: "null" }]
+DispatchDriverReason:
+  type: string
+  description: >-
+    One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a
+    reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web
+    translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or
+    `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting
+    `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices
+    is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
+    `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
+    (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions
+    exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
+    blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
+    (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422
+    `callOnly`, and so on).
+  enum:
+    - onDuty
+    - free
+    - busy
+    - offDuty
+    - notAvailable
+    - positionLost
+    - callOnly
+    - zoneNotCovered
+    - insuranceExpired
+    - inspectionExpired
+    - cashCeiling
+    - cashNotRemitted
+DispatchDriver:
+  type: object
+  description: >-
+    BO-06. An active driver account judged for one order (R302 to R305).
+  required:
+    - driver_id
+    - name
+    - phone
+    - on_duty
+    - last_seen_at
+    - device_platform
+    - active_missions
+    - vehicle_kind
+    - position_at
+    - cash
+    - eligible
+    - reasons
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    phone:
+      description: For the phone fallback (BO-07). Staff only.
+      $ref: "common.yaml#/PhoneE164"
+    on_duty:
+      type: boolean
+      description: "LIV-02. Never enough alone (DA2): read it with `last_seen_at` and `position_at`."
+    last_seen_at:
+      description: The most recent `driver_devices.last_seen_at` across the driver's enrolled devices (a driver can have several phones; there is no single active phone). Null when none.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    device_platform:
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled.
+      oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
+    active_missions:
+      type: integer
+      minimum: 0
+      description: Missions `proposed`, `accepted` or `arrived`.
+    vehicle_kind:
+      description: From the driver profile. Shown to the dispatcher, who decides by hand; the server does not match it to parcels (G-41).
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+    position_at:
+      description: >-
+        The latest `occurred_at` among the driver's recorded points (`POST /v1/positions`), each capped at the time the server received that point (reception): never later than reception, so a phone clock ahead never extends presence, and the value never moves backwards: a late batch of older points leaves it where it is. Null when none. Presence (R302, G-40, `driver_presence_seconds`) is judged on this value against server time. The position itself is not in this
+        answer.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    cash:
+      type: "null"
+      description: >-
+        Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A,
+        January); the shape is then added in a later version.
+    eligible:
+      type: boolean
+      description: >-
+        True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see
+        `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`.
+    reasons:
+      type: array
+      description: >-
+        Every reason that applies, not only the first (it is an array): a stale iPhone driver carries `positionLost` alongside `notAvailable`.
+      items: { $ref: "#/DispatchDriverReason" }
+DispatchDriverList:
+  type: object
+  description: >-
+    All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then
+    `name`. No distance (positions are not used for ranking) and no new threshold. Not paged: the fleet is small and the screen ranks it
+    whole.
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/DispatchDriver" }

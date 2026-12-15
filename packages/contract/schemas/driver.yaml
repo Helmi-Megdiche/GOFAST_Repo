@@ -113,3 +113,173 @@ DutyChange:
   additionalProperties: false
   properties:
     on_duty: { type: boolean }
+VehicleKind:
+  type: string
+  description: >-
+    The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger.
+    The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-41, Partie B of
+    gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
+  enum: [scooter, moto, voiture, utilitaire_leger]
+DriverProfile:
+  type: object
+  description: >-
+    What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction,
+    Opérations, Logistique and Admin; written by Logistique and Admin (DR19).
+  required: [driver_id, zones, vehicle_kind, insurance_until, inspection_until]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    zones:
+      type: array
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+      description: The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`.
+    vehicle_kind:
+      description: Null until set.
+      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    insurance_until:
+      description: >-
+        The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date
+        (`insuranceExpired`). It becomes the expiry of the insurance document of BO-11 (#62) when that lands; until then staff type it.
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+    inspection_until:
+      description: >-
+        The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11, #62).
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+PaperState:
+  type: string
+  description: >-
+    The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis
+    (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or
+    later. `expired` and `missing` block assignment (R302).
+  enum: [ok, expired, missing]
+DriverPapers:
+  type: object
+  required: [insurance, inspection]
+  additionalProperties: false
+  properties:
+    insurance: { $ref: "#/PaperState" }
+    inspection: { $ref: "#/PaperState" }
+DriverListItem:
+  type: object
+  description: >-
+    BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the
+    state of the papers. It carries no PIN and never the phone's secret `device_id`.
+  required:
+    - driver_id
+    - name
+    - phone
+    - on_duty
+    - last_seen_at
+    - device_platform
+    - vehicle_kind
+    - zones
+    - insurance_until
+    - inspection_until
+    - papers
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    on_duty:
+      type: boolean
+      description: "LIV-02. Never enough alone for availability (DA2, G-40): read it with `last_seen_at`."
+    last_seen_at:
+      description: The last request the driver's devices made. Null when none.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    device_platform:
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled.
+      oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
+    vehicle_kind:
+      description: From the driver profile. Null until set.
+      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    zones:
+      type: array
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+      description: The délégations the driver covers (the `id` of a zone of `GET /v1/zones`).
+    insurance_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: As in `DriverProfile`. Null until set.
+    inspection_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: As in `DriverProfile`. Null until set.
+    papers: { $ref: "#/DriverPapers" }
+DriverList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/DriverListItem" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+DriverProfileChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. Replay by state: sending the values the profile already has changes nothing
+    and answers 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    zones:
+      type: array
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+      description: "The whole list: it replaces the previous one."
+    vehicle_kind:
+      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    insurance_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+    inspection_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+PositionSample:
+  type: object
+  description: One position of the driver (cahier, "Driver event"; R402).
+  required: [event_id, occurred_at, lat, lng, accuracy_m]
+  additionalProperties: false
+  properties:
+    event_id:
+      description: Made by the phone, scoped per driver. A retry reuses it.
+      $ref: "common.yaml#/ResourceId"
+    occurred_at:
+      description: When the phone read the position, by its clock.
+      $ref: "common.yaml#/UtcTimestamp"
+    lat: { type: number, minimum: -90, maximum: 90, description: WGS84 }
+    lng: { type: number, minimum: -180, maximum: 180, description: WGS84 }
+    accuracy_m:
+      type: number
+      minimum: 0
+      description: The horizontal accuracy the phone reports, in metres.
+PositionBatch:
+  type: object
+  description: >-
+    A batch of positions kept offline and sent together (LIV-10). Positions are personal data: they are kept for the period of D9 (90 days,
+    PROVISIONAL, `reponses-gofast.md`), then deleted, are never shown to a customer or a recipient (R405).
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      minItems: 1
+      maxItems: 100
+      description: At most 100 positions. A technical cap, not a business value.
+      items: { $ref: "#/PositionSample" }
+PositionBatchResult:
+  type: object
+  required: [recorded, ignored]
+  additionalProperties: false
+  properties:
+    recorded:
+      type: integer
+      minimum: 0
+      description: Positions written by this request.
+    ignored:
+      type: integer
+      minimum: 0
+      description: >-
+        Positions not recorded: an `event_id` already received with the same content (replay by event, R402), or a point taken while the driver
+        was off duty (judged by `occurred_at`; never stored).
