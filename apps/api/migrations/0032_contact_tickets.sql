@@ -1,6 +1,6 @@
 -- GH-27 (FE-06): the public contact form opens a ticket. Decisions: lead plan 7664723737, supervisor 7675323764, plan v2 7675669722.
 -- Numbered 0024 at first, renumbered 0032 when the PR opened (rule of 14 Dec: above the highest on main and the open PRs: #182
--- 0029, #212 0035, #24 0031). Built on 0031 (#24): runs after it.
+-- 0029, #212 0030, #24 0031). Built on 0031 (#24): runs after it.
 --
 -- One ticket queue (supervisor answer 2): a contact request is a core.tickets row of category `contact`, its text the first message,
 -- the person's contact fields in core.ticket_contacts, the file (at most one) in core.files, linked by core.ticket_files.
