@@ -327,6 +327,116 @@ describe("GH-212 T07 R103: a new person", () => {
   });
 });
 
+/** A light account (#181): what a guest order leaves behind, no password and no Google identity. */
+async function lightAccount(phone: string): Promise<string> {
+  const r = await q("select id from core.light_account_for_order($1, 'Invité Test', 'fr', now())", [
+    phone,
+  ]);
+  return r.rows[0].id as string;
+}
+
+describe("GH-212 T07 R101: a new Google person on the phone of a guest's light account (claim_light_account_google)", () => {
+  it("takes the light account over: same id, name, e-mail, google_sub, locale, terms time, old sessions ended, check spent, audit, session as individual", async () => {
+    freshIp();
+    const phone = nextPhone();
+    const id = await lightAccount(phone);
+    const old = await new SessionStore(redis).create(id, false, new Date(0).toISOString());
+    const sub = nextSub();
+    const email = `claim-${sub}@example.tn`;
+    const credential = await idToken({ sub, email });
+    const check = await verifiedCheck(phone, "googlePhone");
+    const ok = await google({
+      credential,
+      phone,
+      phone_check_id: check,
+      terms_accepted: true,
+      locale: "en",
+    });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({ account_id: id, kind: "customer", role: null, google: true });
+    cookieOf(ok);
+    const rows = await accounts(email);
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      id,
+      role: "individual",
+      google_sub: sub,
+      locale: "en",
+      full_name: "Sami Test",
+    });
+    expect(rows[0].terms_accepted_at).toBeInstanceOf(Date);
+    expect(
+      (await q("select count(*)::int as n from core.accounts where phone_e164 = $1", [phone]))
+        .rows[0].n,
+    ).toBe(1);
+    expect(await new SessionStore(redis).get(old)).toBeNull();
+    // the check is spent: another identity cannot reuse it
+    const reuse = await google({
+      credential: await idToken({ sub: nextSub(), email: `other-${sub}@example.tn` }),
+      phone,
+      phone_check_id: check,
+      terms_accepted: true,
+    });
+    expect(reuse.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
+    expect((await google({ credential })).statusCode).toBe(201); // now a plain sign-in by sub
+    expect(
+      (
+        await q("select action from gestion.audit_events where entity_id = $1 order by at", [id])
+      ).rows.map((r) => r.action),
+    ).toEqual(["account.google.claimed", "signin.google"]);
+  });
+
+  it("a full account, a merchant or a Google account on the phone stays phoneTaken, the proof unspent", async () => {
+    freshIp();
+    const full = await phoneAccount(`full-${nextSub()}@example.tn`);
+    const merchant = await phoneAccount(`shop-${nextSub()}@example.tn`, "merchant");
+    const joined = nextPhone();
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at, google_sub, locale) values ('customer', 'individual', 'G Test', $1, now(), $2, 'fr')",
+      [joined, nextSub()],
+    );
+    for (const phone of [full.phone, merchant.phone, joined]) {
+      const sub = nextSub();
+      const check = await verifiedCheck(phone, "googlePhone");
+      for (let i = 0; i < 2; i += 1) {
+        const r = await google({
+          credential: await idToken({ sub, email: `${sub}@example.tn` }),
+          phone,
+          phone_check_id: check,
+          terms_accepted: true,
+        });
+        expect([phone, r.statusCode, r.json().error.fields]).toEqual([
+          phone,
+          422,
+          [{ name: "phone", reason: "phoneTaken" }],
+        ]);
+      }
+      expect(await accounts(`${sub}@example.tn`)).toEqual([]);
+    }
+  });
+
+  it("without a proof of the phone, a light phone answers invalid like a free one (RV-22)", async () => {
+    freshIp();
+    const phone = nextPhone();
+    await lightAccount(phone);
+    const sub = nextSub();
+    const r = await google({
+      credential: await idToken({ sub, email: `${sub}@example.tn` }),
+      phone,
+      phone_check_id: crypto.randomUUID(),
+      terms_accepted: true,
+    });
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      422,
+      [{ name: "phone_check_id", reason: "invalid" }],
+    ]);
+    expect(
+      (await q("select google_sub from core.accounts where phone_e164 = $1", [phone])).rows[0]
+        .google_sub,
+    ).toBeNull();
+  });
+});
+
 describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code", () => {
   it("first call sends the code to the stored phone (422 linkCodeRequired); a wrong code 422 wrong; the right one joins (no duplicate)", async () => {
     freshIp();

@@ -297,30 +297,65 @@ export class AuthService {
         tx.execute(sql`select 1 from core.login_account(${phone}, null)`),
       )
     ).rows.length;
-    if (taken > 0) throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    // R101, #181: the phone of a light account (made by a guest order) is not taken: the person has just proved it by SMS, so the
+    // account becomes theirs, with its orders. Any other account on the phone (full, merchant, staff, driver) stays phoneTaken.
+    const light =
+      taken > 0 &&
+      (
+        (
+          await this.d.db.withNoActor((tx) =>
+            tx.execute(sql`select state from core.order_phone_account(${phone})`),
+          )
+        ).rows[0] as { state: string } | undefined
+      )?.state === "light";
+    if (taken > 0 && !light)
+      throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
     // A lost race on the proof (two calls with the same id) is still `invalid` for the one that loses.
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "googlePhone")))
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     const locale = body.locale ?? ctx.locale ?? "fr";
-    let accountId: string;
+    const at = this.now().toISOString();
+    let accountId: string | null;
+    let claimed = false;
     try {
-      accountId = (
-        (
-          await this.d.db.withNoActor((tx) =>
-            tx.execute(
-              sql`select core.create_google_account(${who.name}, ${phone}, ${who.email}, ${who.sub}, ${locale},
-                  ${this.now().toISOString()}::timestamptz) as id`,
-            ),
-          )
-        ).rows[0] as { id: string }
-      ).id;
+      if (light) {
+        accountId = (
+          (
+            await this.d.db.withNoActor((tx) =>
+              tx.execute(
+                sql`select core.claim_light_account_google(${phone}, ${who.name}, ${who.email}, ${who.sub}, ${locale},
+                    ${at}::timestamptz) as id`,
+              ),
+            )
+          ).rows[0] as { id: string | null }
+        ).id;
+        claimed = accountId !== null;
+        // The light account was claimed by someone else between the read and the write: the phone is taken now.
+        if (!claimed) throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+      } else {
+        accountId = (
+          (
+            await this.d.db.withNoActor((tx) =>
+              tx.execute(
+                sql`select core.create_google_account(${who.name}, ${phone}, ${who.email}, ${who.sub}, ${locale},
+                    ${at}::timestamptz) as id`,
+              ),
+            )
+          ).rows[0] as { id: string }
+        ).id;
+      }
     } catch (error) {
       throw this.duplicate(error);
     }
+    if (claimed && accountId) await this.d.sessions.destroyAll(accountId);
     await this.d.limiter.undo(byIp.key);
-    await this.audit(ctx, "account.google.created", accountId);
+    await this.audit(
+      ctx,
+      claimed ? "account.google.claimed" : "account.google.created",
+      accountId as string,
+    );
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
-    return this.open(accountId, "individual");
+    return this.open(accountId as string, "individual");
   }
 
   /**
