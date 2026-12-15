@@ -604,7 +604,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
 | `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
-| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] |
+| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] bidi: the Latin `driver:enrol` inside RTL parentheses can be reordered by the bidi algorithm; check on a device or wrap it in an isolate (dev screen only) |
 | `driverApp.dev.deviceIdSave` | استخدام هذا المعرّف | Utiliser cet identifiant | [ ] |
 | `driverApp.dev.deviceIdSaved` | تم حفظ المعرّف على هذا الجهاز. | Identifiant enregistré sur cet appareil. | [ ] |
 | `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |

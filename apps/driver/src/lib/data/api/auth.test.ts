@@ -305,7 +305,9 @@ describe("any 401 from a driver route clears the session", () => {
 
 describe("signOut (DELETE /v1/sessions)", () => {
   const signedInAuth = async (answer: () => Promise<Response>) => {
-    const made = setup(async (request) => (request.method === "DELETE" ? answer() : json(201, signedIn)));
+    const made = setup(async (request) =>
+      request.method === "DELETE" ? answer() : json(201, signedIn),
+    );
     await made.auth.signIn(PIN);
     return made;
   };
@@ -384,7 +386,10 @@ describe("subscribe (S5)", () => {
 describe("S3: lock times are in server time", () => {
   const PHONE_AHEAD = 20 * 60_000;
 
-  for (const [name, sign] of [["+20 min", 1], ["-20 min", -1]] as const) {
+  for (const [name, sign] of [
+    ["+20 min", 1],
+    ["-20 min", -1],
+  ] as const) {
     it(`429 with a phone ${name} off: lockedUntil is server now + Retry-After`, async () => {
       vi.setSystemTime(T0 + sign * PHONE_AHEAD);
       const clock = createServerClock(() => Date.now());

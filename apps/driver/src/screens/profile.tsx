@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Avatar, Icon } from "@fastgo/ui";
+import { Alert, Avatar, Button, Icon } from "@fastgo/ui";
 import { useSession } from "@/components/require-session";
 import { driverAuthPort } from "@/lib/data";
 
@@ -14,6 +15,24 @@ export function ProfileScreen() {
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const { firstName } = useSession();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
+  // The driver leaves only when the server confirmed the end of the session (204, or 401: already over). A lost answer, a 403 or a
+  // 5xx keep the session: the cookie may still be valid, and "signed out" would be false (RV-31).
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutFailed(false);
+    try {
+      const result = await driverAuthPort().signOut();
+      if (result.ok) navigate(`/${locale}/connexion`, { replace: true });
+      else setSignOutFailed(true);
+    } catch {
+      setSignOutFailed(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -45,19 +64,22 @@ export function ProfileScreen() {
         <li>
           <button
             type="button"
-            className={`${ROW} cursor-pointer font-medium`}
-            onClick={() => {
-              const out = driverAuthPort().signOut();
-              const toSignIn = () => navigate(`/${locale}/connexion`, { replace: true });
-              // The mock ends at once. The API adapter tells the server first, then the driver leaves.
-              if (out instanceof Promise) void out.finally(toSignIn);
-              else toSignIn();
-            }}
+            className={`${ROW} cursor-pointer font-medium disabled:cursor-not-allowed disabled:opacity-50`}
+            disabled={signingOut}
+            onClick={() => void signOut()}
           >
             {t("profile.signOut")}
           </button>
         </li>
       </ul>
+      {signOutFailed ? (
+        <div className="flex flex-col gap-3 p-4">
+          <Alert tone="error">{t("genericError")}</Alert>
+          <Button variant="secondary" disabled={signingOut} onClick={() => void signOut()}>
+            {t("retry")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

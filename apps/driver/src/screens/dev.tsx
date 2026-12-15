@@ -91,36 +91,43 @@ export function DevScreen() {
           ) : null}
         </form>
       ) : null}
-      <Button
-        onClick={() => {
-          const ok = enrollDevice(getDeviceId(), SAMI.id);
-          setDone(ok);
-          setFailed(!ok);
-        }}
-      >
-        {t("dev.enrol")}
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={() => void sendOffer("delay").catch(() => setOffer("failed"))}
-      >
-        {t("dev.sendOffer")}
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={() => void sendOffer("noDelay").catch(() => setOffer("failed"))}
-      >
-        {t("dev.sendOfferNoDelay")}
-      </Button>
-      <div data-testid="offer-result" className="flex flex-col gap-2 empty:hidden">
-        {offer === "sent" ? <Alert tone="success">{t("dev.offerSent")}</Alert> : null}
-        {offer === "sentNoDelay" ? <Alert tone="success">{t("dev.offerSentNoDelay")}</Alert> : null}
-        {offer === "offDuty" ? <Alert tone="warning">{t("dev.offerOffDuty")}</Alert> : null}
-        {offer === "noSession" ? <Alert tone="warning">{t("dev.offerNoSession")}</Alert> : null}
-        {offer === "failed" ? <Alert tone="error">{t("genericError")}</Alert> : null}
-      </div>
-      {done ? <Alert tone="success">{t("dev.done")}</Alert> : null}
-      {failed ? <Alert tone="error">{t("genericError")}</Alert> : null}
+      {/* The mock tables are not the server's: on the API these tools would say "known" and send offers to nobody. */}
+      {usesApi("auth") ? null : (
+        <>
+          <Button
+            onClick={() => {
+              const ok = enrollDevice(getDeviceId(), SAMI.id);
+              setDone(ok);
+              setFailed(!ok);
+            }}
+          >
+            {t("dev.enrol")}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void sendOffer("delay").catch(() => setOffer("failed"))}
+          >
+            {t("dev.sendOffer")}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void sendOffer("noDelay").catch(() => setOffer("failed"))}
+          >
+            {t("dev.sendOfferNoDelay")}
+          </Button>
+          <div data-testid="offer-result" className="flex flex-col gap-2 empty:hidden">
+            {offer === "sent" ? <Alert tone="success">{t("dev.offerSent")}</Alert> : null}
+            {offer === "sentNoDelay" ? (
+              <Alert tone="success">{t("dev.offerSentNoDelay")}</Alert>
+            ) : null}
+            {offer === "offDuty" ? <Alert tone="warning">{t("dev.offerOffDuty")}</Alert> : null}
+            {offer === "noSession" ? <Alert tone="warning">{t("dev.offerNoSession")}</Alert> : null}
+            {offer === "failed" ? <Alert tone="error">{t("genericError")}</Alert> : null}
+          </div>
+          {done ? <Alert tone="success">{t("dev.done")}</Alert> : null}
+          {failed ? <Alert tone="error">{t("genericError")}</Alert> : null}
+        </>
+      )}
       <Link to={`/${locale}/connexion`} className="font-medium text-orange-dark underline">
         {t("dev.toSignIn")}
       </Link>
