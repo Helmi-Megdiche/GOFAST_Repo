@@ -105,7 +105,7 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
-    ordersOptions({ ...deps, webUrl: WEB }),
+    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }), // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
