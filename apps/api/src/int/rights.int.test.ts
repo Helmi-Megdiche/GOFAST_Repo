@@ -535,11 +535,18 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
-  "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
+  // GH-221 (0034): find_customer reads the lookup columns (never the hashes, the e-mail or the Google id).
+  "core.accounts": {
+    c: {
+      SELECT: ["full_name", "id", "kind", "phone_e164", "phone_verified_at", "role", "status"],
+      UPDATE: ["updated_at"],
+    },
+  },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
   "core.status_events": {
     c: {
-      SELECT: ["id", "occurred_at", "order_id", "subject_type"], // occurred_at: core.history_time (the time of a change is never before the last event)
+      // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0034, who made each event)
+      SELECT: ["actor_id", "id", "occurred_at", "order_id", "seq", "subject_type"],
       INSERT: [
         "actor_id",
         "from_status",

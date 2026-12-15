@@ -8,6 +8,7 @@ import {
   bodyHashOf,
   type CancelDecision,
   fieldsWithNul,
+  type ListInput,
   type LockedOrder,
   type OrderCreate,
   type OrderOut,
@@ -1093,5 +1094,105 @@ describe("GH-187 PRO-04: COD on merchant orders, checked before any write and be
       (await reasonOf(t.service.create(merchant, codBody([0, 300_000]), { scope: "s" }))).code,
     ).toBe("KEY_REUSED");
     expect(t.inserted).toEqual([]);
+  });
+});
+
+describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
+  const staff: Actor = { accountId: "st", userId: "st", role: "agent" };
+  const empty = { items: [], next_cursor: null };
+  const withPage = () => {
+    const t = build();
+    vi.mocked(t.port.list).mockResolvedValue(empty);
+    return t;
+  };
+
+  it.each([
+    ["q", { q: "Sami" }],
+    ["service", { service: ["express"] }],
+    ["zone", { zone: "11111111-1111-4111-8111-111111111111" }],
+    ["driver_id", { driver_id: "11111111-1111-4111-8111-111111111111" }],
+    ["unassigned", { unassigned: true }],
+    ["unassigned", { unassigned: false }],
+    ["late", { late: true }],
+  ] as [string, Partial<ListInput>][])(
+    "a customer who sends %s gets 400 VALIDATION_FAILED staffOnly on that field, and nothing is read",
+    async (name, extra) => {
+      for (const role of ["individual", "merchant"] as const) {
+        const t = withPage();
+        const res = await reasonOf(t.service.list({ ...actor, role }, { limit: 10, ...extra }));
+        expect(res).toEqual({ code: "VALIDATION_FAILED", fields: [{ name, reason: "staffOnly" }] });
+        expect(t.port.list).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("a customer who sends several staff parameters gets every one named", async () => {
+    const t = withPage();
+    const res = await reasonOf(
+      t.service.list(actor, { limit: 10, q: "abc", late: true, zone: "z" }),
+    );
+    expect(res.fields).toEqual([
+      { name: "q", reason: "staffOnly" },
+      { name: "zone", reason: "staffOnly" },
+      { name: "late", reason: "staffOnly" },
+    ]);
+  });
+
+  it("a customer's list without a staff filter is unchanged (no `staff` part reaches the port)", async () => {
+    const t = withPage();
+    await t.service.list(actor, { limit: 10, status: ["received"] });
+    expect(vi.mocked(t.port.list).mock.calls[0]![1]).not.toHaveProperty("staff");
+  });
+
+  it("staff reach the port with the resolved filters: q parsed, `at` from the clock", async () => {
+    const t = withPage();
+    await t.service.list(staff, {
+      limit: 10,
+      q: "FG-AB",
+      service: ["express"],
+      zone: "z1",
+      driver_id: "d1",
+      unassigned: true,
+      late: true,
+    });
+    const q = vi.mocked(t.port.list).mock.calls[0]![1];
+    expect(q.staff).toMatchObject({
+      search: { phone: null, trackingPrefix: "FG-AB", namePattern: "%FG-AB%" },
+      service: ["express"],
+      zone: "z1",
+      driverId: "d1",
+      unassigned: true,
+      late: true,
+    });
+    expect(q.staff?.at).toBeInstanceOf(Date);
+  });
+
+  it.each(["abc\u0000def", "+21620811111\u0000", "\u0000", "a\u0000"])(
+    "BO-03 RV-22 GH-221: a `q` with a NUL character (%j) is 400 VALIDATION_FAILED on q, and nothing is read",
+    async (text) => {
+      const t = withPage();
+      const res = await reasonOf(t.service.list(staff, { limit: 10, q: text }));
+      expect(res).toEqual({
+        code: "VALIDATION_FAILED",
+        fields: [{ name: "q", reason: "invalid" }],
+      });
+      expect(t.port.list).not.toHaveBeenCalled();
+    },
+  );
+
+  it("BO-03: a `q` of 1 or 2 characters that is no tracking prefix answers an empty page and does not ask the database", async () => {
+    const t = withPage();
+    const page = await t.service.list(staff, { limit: 10, q: "sa" });
+    expect(page).toEqual(empty);
+    expect(t.port.list).not.toHaveBeenCalled();
+  });
+
+  it("`false` for unassigned and late is no filter", async () => {
+    const t = withPage();
+    await t.service.list(staff, { limit: 10, unassigned: false, late: false });
+    expect(vi.mocked(t.port.list).mock.calls[0]![1].staff).toMatchObject({
+      unassigned: false,
+      late: false,
+    });
   });
 });

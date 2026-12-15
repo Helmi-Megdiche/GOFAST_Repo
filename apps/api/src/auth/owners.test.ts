@@ -103,7 +103,11 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
+  it("BO-04 DR12 GH-221: findCustomer is on the allow-list (the contract roles and the definer, which reads the stored role, decide)", async () => {
+    expect(await new AuthOwners().allows(actor, op("findCustomer"))).toBe(true);
+  });
+
+  it("allows exactly these forty-nine of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -129,6 +133,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteDevice",
       "deleteRecipient",
       "deleteSession",
+      "findCustomer",
       "foundParcel",
       "getCaptchaChallenge",
       "getDriverDevice",

@@ -21,6 +21,13 @@ import type { RateLimiter } from "../auth/rate-limit.ts";
 import { ApiError, type FieldError } from "../http/errors.ts";
 import { canonical } from "../http/idempotency.ts";
 import type { Actor } from "../http/session.ts";
+import {
+  isEmptySearch,
+  isStaffRole,
+  parseSearch,
+  type Search,
+  staffOnlyFields,
+} from "./staff-search.ts";
 import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.service.ts";
 
 export type OrderCreate = components["schemas"]["OrderCreate"];
@@ -100,6 +107,17 @@ export type OrderPlan = {
   bodyHash: string;
 };
 
+/** BO-03 (GH-221): the staff filters of the list, resolved: `q` is parsed, `at` is the clock (a rule takes the time as an argument). */
+export type StaffFilters = {
+  search?: Search;
+  service?: string[];
+  zone?: string;
+  driverId?: string;
+  unassigned?: boolean;
+  late?: boolean;
+  at: Date;
+};
+
 export type ListQuery = {
   status?: string[];
   from?: string;
@@ -107,6 +125,18 @@ export type ListQuery = {
   tracking?: string;
   cursor?: string;
   limit: number;
+  /** Set for staff only, and only when a staff filter was sent. */
+  staff?: StaffFilters;
+};
+
+/** What the controller hands the service: the query as sent. The staff-only names are checked here (a customer gets 400 `staffOnly`). */
+export type ListInput = Omit<ListQuery, "staff"> & {
+  q?: string;
+  service?: string[];
+  zone?: string;
+  driver_id?: string;
+  unassigned?: boolean;
+  late?: boolean;
 };
 
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
@@ -387,7 +417,25 @@ export class OrdersService {
 
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------
 
-  async list(actor: Actor, q: ListQuery): Promise<OrderListOut> {
+  async list(actor: Actor, input: ListInput): Promise<OrderListOut> {
+    const { q: text, service, zone, driver_id: driverId, unassigned, late, ...rest } = input;
+    const sent = staffOnlyFields({ q: text, service, zone, driver_id: driverId, unassigned, late });
+    // BO-03, DR04: the staff filters are for staff. A customer or a merchant who sends one is refused, `false` included.
+    if (!isStaffRole(actor.role) && sent.length > 0)
+      throw new ApiError(
+        "VALIDATION_FAILED",
+        sent.map((name) => ({ name, reason: "staffOnly" })),
+      );
+    const q: ListQuery = { ...rest };
+    // RV-22: PostgreSQL text cannot hold a NUL (22021): `q` with one is a 400 here, not a 500 from the query.
+    if (text?.includes("\u0000"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "q", reason: "invalid" }]);
+    if (sent.length > 0) {
+      const search = text === undefined ? undefined : parseSearch(text);
+      // Nothing can answer this `q` (1 or 2 characters, no tracking prefix): an empty page, as the contract says, not a 400.
+      if (search && isEmptySearch(search)) return { items: [], next_cursor: null };
+      q.staff = { search, service, zone, driverId, unassigned, late, at: this.now() };
+    }
     // RV-22: a date the database cannot read (year 0000) is a 400 here, not a 500 from the cast.
     const bad = (["from", "to"] as const).filter(
       (k) => q[k] !== undefined && !isStorableTimestamp(`${q[k]}T00:00:00Z`),
