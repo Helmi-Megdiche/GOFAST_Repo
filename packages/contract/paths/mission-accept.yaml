@@ -6,7 +6,7 @@ post:
     new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with
     nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in
     status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver
-    is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404. Accepting a `delivery` mission is the departure toward the recipient: its parcels (`taken` or `at_depot`) go `in_transit` and the order goes to `in_transit` (En route), in the same transaction (see `Mission`, "The delivery leg").
+    is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404. Accepting a `delivery` mission is the departure toward the recipient: its parcels (`taken` or `at_depot`) go `in_transit` and the order goes to `in_transit` (En route) if still `picked_up`, in the same transaction. This departure trigger is a PROVISIONAL team choice (see `Mission`, "The delivery leg").
   tags: [missions]
   x-roles: [driver]
   x-replay: state

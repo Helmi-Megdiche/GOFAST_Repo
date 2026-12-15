@@ -1625,7 +1625,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
 
   it("GH-230 review: R401 counts rejected offline proofs, then agentRequired before any compare (B2)", () => {
     const d = description("createParcelProof");
-    expect(d).toMatch(/A rejected offline\s+proof counts as a failure \(R401\), whatever the reason/);
+    expect(d).toMatch(/A rejected offline\s+proof \(`codeInvalid`, `timeOutOfWindow`, `clockUntrusted`\) counts as a failure \(R401\)/);
     expect(d).toMatch(/422 RULE_REFUSED `agentRequired` for any further proof,\s+online or offline, before the code is compared/);
     expect(d).toMatch(/adds its `offline_failed_attempts`, then its own\s+guess, to the count before the compare/);
   });
@@ -1638,7 +1638,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(at("5\\. A state that no longer allows")).toBeGreaterThan(at("3\\. Replay"));
     expect(at("6\\. The R401 gate")).toBeGreaterThan(at("5\\. A state"));
     expect(d).toMatch(/found in any state/);
-    expect(d).toMatch(/offline proof answers 200 `rejected` with the reason\s+`missionEnded`/);
+    expect(d).toMatch(/captured after it answers 200 `rejected` with the reason\s+`missionEnded`/);
     expect(d).toMatch(/recorded under its `event_id`/);
     const photo = description("createMissionPhoto");
     expect(photo).toMatch(/200 `MissionPhotoNotStored`/);
@@ -1660,6 +1660,27 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(d).toMatch(/driver may still send `deliveryFailed`/);
     expect(d).toMatch(/settled by an agent/);
     expect(String(schemas.MissionEventPickedUp?.description)).toMatch(/`canceled`[^.]*jamais remis au livreur/);
+  });
+
+  it("GH-230 round 2: no delivery-leg reassignment in L1, cancel time compared, provisional departure (N1, N2)", () => {
+    const m = String(schemas.Mission?.description);
+    expect(m).toMatch(/L1 has NO removal or reassignment of a delivery-leg driver/);
+    expect(m).toMatch(/records `deliveryFailed` with a reason/);
+    expect(m).toMatch(/line 47 lets such a parcel go only/);
+    expect(m).toMatch(/PROVISIONAL team choice/);
+    expect(m).toMatch(/created `proposed` \(he accepts it like any offer\)/);
+    expect(m).toMatch(/if it is still\s+`picked_up`/);
+    expect(description("acceptMission")).toMatch(/PROVISIONAL team choice/);
+    expect(description("createMissionPhoto")).toMatch(/never reassigned in L1/);
+    const d = description("createParcelProof");
+    expect(d).not.toMatch(/mission reassigned/);
+    expect(d).toMatch(/compared with the moment the\s+state ended/);
+    expect(d).toMatch(/captured before\s+that moment is checked normally/);
+    expect(d).toMatch(/A `missionEnded` rejection makes no compare,\s+does not count for R401 and does not trigger the `agentRequired` gate/);
+    expect(d).toMatch(/the code is NOT compared/);
+    expect(d).toMatch(/still `verified` \(T53\)/);
+    expect(d).toMatch(/`offline_check` is null/);
+    expect(d).toMatch(/atomically under a row lock/);
   });
 
   it("GH-230 review: the offline fingerprint derivation is pinned, with a vector recomputed here (B5, S1)", () => {

@@ -82,7 +82,7 @@ OfflineCheck:
     no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`,
     salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations:
     derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers
-    a verified proof or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`.
+    a verified proof or `deliveryFailed`, when the mission ends, at sign-out, and at `valid_until`.
     Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not
     yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and
     the attempt limit of R401 (no value: GOFAST decides).
@@ -132,17 +132,23 @@ Mission:
   description: >-
     A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
     `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by
-    default; it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when
+    default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when
     R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his
     cash handover) or when the parcel goes through the depot.
     The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or
     `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`),
-    which is his departure toward the recipient ("Départ vers le destinataire"), those parcels go `in_transit` and the order goes
-    from `picked_up` (Prise en charge) to `in_transit` (En route: "un colis part vers le destinataire"), in the same transaction; a
+    those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still
+    `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the
+    departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it,
+    lines 34 and 47 do not name the trigger; a
     parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the
     proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by `deliveryFailed` from the driver or by an
     agent's decision (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it
-    `delivery_failed`.
+    `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to
+    Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he (or an agent through
+    the existing staff routes) records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a
+    return (R501, regles.md line 48). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only
+    to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused.
     The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
   required:
     - id
@@ -392,8 +398,8 @@ ProofRejectReason:
   type: string
   description: >-
     Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
-    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the order was cancelled,
-    the mission reassigned or finished, or the parcel no longer `in_transit` when the queued proof arrived).
+    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; a proof
+    captured before that moment is checked normally). It makes no compare and does not count for R401.
   enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded]
 ProofResult:
   type: object
@@ -464,7 +470,7 @@ MissionPhotoNotStored:
   type: object
   description: >-
     The answer 200 of `POST /v1/missions/{id}/photos` for a queued photo that arrives after the mission can no longer take it
-    (cancel, reassignment, `finished`): nothing is stored, the phone drops the photo and its queue drains.
+    (cancel, `finished`, or, for a pickup mission only, a reassignment, regles.md line 31; a delivery mission is never reassigned in L1): nothing is stored, the phone drops the photo and its queue drains.
   required: [stored, reason]
   additionalProperties: false
   properties:
