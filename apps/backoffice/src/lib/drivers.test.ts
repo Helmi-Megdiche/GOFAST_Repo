@@ -210,6 +210,16 @@ describe("fetchDriver", () => {
     expect(await fetchDriver(client, ID)).toEqual({ status: "notFound" });
   });
   it.each([
+    ["the row", 404, 401],
+    ["the profile", 401, 404],
+  ])("DR19 a 401 wins over a 404 (%s answers 404)", async (_name, rowCode, profCode) => {
+    const { client } = route(
+      () => err(rowCode),
+      () => err(profCode),
+    );
+    expect(await fetchDriver(client, ID)).toEqual({ status: "unauthorized" });
+  });
+  it.each([
     [401, "unauthorized"],
     [403, "forbidden"],
     [500, "unavailable"],

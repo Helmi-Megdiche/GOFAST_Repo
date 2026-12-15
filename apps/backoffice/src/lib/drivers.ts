@@ -109,6 +109,8 @@ export async function fetchDriver(client: ApiClient, id: string): Promise<Driver
       client.GET("/v1/drivers/{id}", params),
       client.GET("/v1/drivers/{id}/profile", params),
     ]);
+    if (row.response.status === 401 || prof.response.status === 401)
+      return { status: "unauthorized" };
     if (row.response.status === 404 || prof.response.status === 404) return { status: "notFound" };
     if (!row.response.ok || !row.data) return { status: failure(row.response.status) };
     if (!prof.response.ok || !prof.data) return { status: failure(prof.response.status) };

@@ -16,7 +16,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { formatPhone } from "@fastgo/domain";
+import { maskPhone } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { fetchDrivers, type DriverItem } from "@/lib/drivers";
 import { DateTime } from "../format";
@@ -117,7 +117,7 @@ function DriverRow({ driver }: { driver: DriverItem }) {
         </Link>
       </Td>
       <Td label={t("columns.phone")}>
-        <Ltr>{formatPhone(driver.phone)}</Ltr>
+        <Ltr>{maskPhone(driver.phone) || driver.phone}</Ltr>
       </Td>
       <Td label={t("columns.state")}>
         <span className="flex flex-col items-start gap-1">

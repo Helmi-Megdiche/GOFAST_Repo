@@ -130,7 +130,7 @@ function Found({
           </h2>
           <KeyValue
             items={[
-              { term: t("phone"), value: <Ltr>{formatPhone(item.phone)}</Ltr> },
+              { term: t("phone"), value: <Ltr>{formatPhone(item.phone) || item.phone}</Ltr> },
               {
                 term: t("lastSeen"),
                 value: item.last_seen_at ? (

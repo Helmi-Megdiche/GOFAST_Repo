@@ -69,7 +69,8 @@ for (const role of [...READ_ROLES, ...WRITE_ROLES]) {
     const { api } = await open(page, role, null);
     await expect(page.locator("main h1")).toHaveText("Livreurs");
     const sami = page.getByRole("row", { name: /Sami T\./ });
-    await expect(sami).toContainText("+216 20 123 000");
+    await expect(sami).toContainText("+216 20 ••• 000");
+    await expect(sami).not.toContainText("20 123 000");
     await expect(sami).toContainText("Moto");
     await expect(sami).toContainText("2 zones");
     await expect(sami).toContainText("À jour");
@@ -199,11 +200,12 @@ test("BO-11 DR19 the API's 403 on GET /v1/drivers/{id} is the no-access page", a
   expect(api.unexpected).toEqual([]);
 });
 
-test("BO-11 DR19 A13 reads the driver with GET /v1/drivers/{id}, never the list, and the phones with driver_id", async ({
+test("BO-11 DR19 A13 shows the full phone, reads the driver with GET /v1/drivers/{id}, never the list, and the phones with driver_id", async ({
   page,
 }) => {
   const { api } = await open(page, "logistics", D_SAMI);
   await expect(page.locator("main h1")).toHaveText("Sami T.");
+  await expect(page.locator("main")).toContainText("+216 20 123 000");
   await expect(page.getByRole("button", { name: "Révoquer ce téléphone" })).toBeVisible();
   const paths = api.calls.map((c) => `${c.method} ${c.path}${c.search}`);
   expect(paths).toContain(`GET /v1/drivers/${D_SAMI}`);
