@@ -638,11 +638,14 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
-  "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
+  // GH-26 (0038): `full_name` is the driver's name in the dashboard's orders at risk.
+  "core.accounts": {
+    c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] },
+  },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
   "core.status_events": {
     c: {
-      SELECT: ["id", "occurred_at", "order_id", "subject_type"], // occurred_at: core.history_time (the time of a change is never before the last event)
+      SELECT: ["id", "occurred_at", "order_id", "subject_type", "to_status"], // GH-26 (0038): to_status for the dashboard; // occurred_at: core.history_time (the time of a change is never before the last event)
       INSERT: [
         "actor_id",
         "from_status",

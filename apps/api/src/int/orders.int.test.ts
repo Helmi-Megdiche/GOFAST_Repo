@@ -305,6 +305,7 @@ describe("definer functions", () => {
       "create_claim",
       "create_contact_request",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
+      "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "driver_create_account",
       "driver_device_active",
@@ -483,6 +484,7 @@ describe("definer functions", () => {
         "lock_order",
         "pickup_arrivals",
         "assign_mission",
+        "dashboard", // GH-26 (0038)
         "declare_loss",
         "lock_assign",
         "lock_loss",
