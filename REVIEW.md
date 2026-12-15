@@ -8,6 +8,11 @@ Rule IDs start with `RV-` so they never clash with the cahier's rules (R101 and 
 
 The author is Claude Code (Sonnet 5.5), the junior engineer. The reviewer is the Claude session Helmi brings the output to (Opus 5.5), the supervisor. Helmi carries the messages and merges.
 
+- Every branch opens a **draft PR at its first push**, and CI runs on it. No branch is pushed without a PR. The **PR description is the Report** (section C), updated in place each round. There is no separate Report comment.
+- The reviewer's verdict comment starts with one fixed line: `Verdict: final @<full head SHA> tier:high`. Use `changes` instead of `final` when findings remain, and `low` instead of `high` for low risk. A final is for that SHA only: it is void after any new push, and it counts only with green CI on that SHA. The PR leaves draft only after a valid final.
+- Length caps: Report 250 words, verdict 300 words, a verdict with no Blocking 60 words (paths of files read only). Blocking and Should fix are never cut: the cap gives way. Minor findings take one line each.
+- Stacks are at most 2 deep. Contract changes (`packages/contract`) merge first, as small additive slices, separate from the code that uses them. `schema.d.ts` is regenerated after merging main, never merged by hand.
+- Migration numbers: a new file takes a number above the highest on main. A unit test in `apps/api` (`migration numbers: ...`) now enforces it.
 - The supervisor's findings and instructions bind the author. If the author disagrees, it says so in its reply with evidence (file, line, command output) and waits. It does not skip a finding or fix it another way on its own. Helmi settles a disagreement.
 - The supervisor may read and change the local copy (`C:\dev\FastGo_Repo`) until the project ends. Before each task the author runs `git status` and does not overwrite or discard a change it did not make.
 
@@ -21,25 +26,25 @@ The author is Claude Code (Sonnet 5.5), the junior engineer. The reviewer is the
 - **Blocking** findings must be fixed and open the next round.
 - **Should fix:** fixed in the same reply if it takes under about 30 minutes. Otherwise the lead opens a GitHub issue with the label `follow-up`, linked from the PR, and it does not hold the merge. Helmi can still ask for one to block.
 - **Minor:** fixed with other fixes or listed in the PR. Never a reason for a round.
-- **No Blocking finding in a round:** the lead posts `**Supervisor: final**` in that same comment and lists the quick Should fix and Minor items. The author fixes them in the push that opens the PR. The lead checks them when it checks CI, with no new round.
+- **No Blocking finding in a round:** the lead posts (the fresh reviewer, for PRs built in the lead's sessions, see B) `Verdict: final @<full head SHA> tier:<high|low>` as the first line of that same comment and lists the quick Should fix and Minor items. The author fixes them in a push before the PR leaves draft (a new push voids the final, so the lead confirms with a new final line). The lead checks them when it checks CI, with no new round.
 - **Rounds 2 and 3:** check the Blocking fixes and what they touched. A new area is opened only for a Blocking finding.
 - **After round 3:** the reviewer checks only the round 3 fixes and reports to Helmi, with no new prompt for the author. Helmi decides whether to merge, open a follow-up ticket or allow another round.
 
 ### B. Review effort by risk
 
-- **High risk:** money, order or parcel states, sign-in, rights, personal data, the API contract, DB grants or migrations. Round 1 is a deep review by a separate Opus reviewer with a fresh context. Fix checks in rounds 2 and 3 are done by the lead alone.
-- **Low risk:** UI, text, docs, config, tests only. One light review by the lead or a Sonnet reviewer. With no Blocking finding, the lead posts final straight away.
+- **High risk:** money, order or parcel states, sign-in, rights, personal data, the API contract, DB grants or migrations. Round 1 is a deep review by a fresh Opus reviewer (a session that neither planned nor built the PR). The author session requests it as soon as CI is green on the head, 4 working hours after the Report at the latest. Rounds 2 and 3 go to a fresh reviewer too, never to the session that built or supervises the work: it gets the diff since round 1, the round 1 findings and the callers the fix touched. It is a Sonnet reviewer by default, and an Opus reviewer when a round 1 Blocking finding was in money, order or parcel states, rights, sign-in or personal data. A reviewer's verdict never counts as the human approval on GitHub. (Helmi, 15 Dec 2026.) Who gives final: for PRs built in Ala's or Helmi's own sessions, the lead (the Claude session that supervises, see the loop above) posts the `Verdict: final` line once the fresh reviewer's verdict on that SHA has no Blocking finding. For PRs built in the lead's sessions, from the day the `main` ruleset is switched on, nobody who ran those sessions gives final: the fresh reviewer posts the verdict line, and the human owner's approval on GitHub completes it. Until that day the lead gives final on every PR (Helmi, 14 Dec 2026).
+- **Low risk:** UI, text, docs, config, tests only. One light review by the lead or a Sonnet reviewer. With no Blocking finding, the lead posts final straight away (for PRs built in the lead's sessions, see the rule above).
 - **When unsure, treat it as high risk.**
 
 ### C. Self-check before every Report
 
-Before pushing, the author goes through every rule in this file that applies to the diff. The Report then starts with:
+Before pushing, the author goes through every rule in this file that applies to the diff. The Report (the PR description) then starts with:
 
 1. The head commit (full SHA).
 2. The real counts of lint, typecheck, unit and integration tests run on that commit, and anything not run (RV-09).
 3. A table with one row per rule that applies: rule, pass or fail, how it was checked (command, test name or file and line).
 
-A Report without this block is sent back without using a round. A rule marked pass that the review shows failing is a Blocking finding.
+A Report without this block is sent back without using a round. The Report stays under 250 words. A rule marked pass that the review shows failing is a Blocking finding.
 
 The count starts at the first review after this file was added. Questions from the author, such as a choice between two designs, do not use a round.
 
@@ -57,7 +62,7 @@ Each finding gives the file and line, how to reproduce it, and the expected resu
 
 For each mistake found, in the same round:
 
-1. Add a rule at the end of the list, with the next `RV-` number.
+1. First try to catch the mistake with a test or a lint rule. Add a new RV rule only when neither can catch the mistake, using the next `RV-` number (step 3 covers merging into an existing rule). Every Blocking finding still ends as a test, a lint rule or a rule. (Helmi, 15 Dec 2026.)
 2. Say what to check and how, so the check can actually fail. Name the mistake that caused the rule. Keep it to 2 or 3 lines.
 3. If an existing rule already covers the mistake, add the new case to its source line and sharpen the check. Do not add a duplicate.
 
