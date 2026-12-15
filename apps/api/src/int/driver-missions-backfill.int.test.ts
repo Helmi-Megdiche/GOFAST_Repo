@@ -95,7 +95,8 @@ describe("GH-205 DA3 0033: missions made before it", () => {
   });
 
   it("applies 0033 to them without an error", async () => {
-    expect(await migrate(db.url("fastgo_migrator"))).toEqual(["0033_driver_missions.sql"]);
+    // Later migrations (0034 cash, GH-234) run after it in the same call; 0033 is the first and none fails.
+    expect((await migrate(db.url("fastgo_migrator")))[0]).toBe("0033_driver_missions.sql");
   });
 
   it("an accepted or arrived mission gets `least(offered_at, coalesce(arrived_at, offered_at))`; one with an arrival too", async () => {

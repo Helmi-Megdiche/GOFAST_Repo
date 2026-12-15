@@ -141,8 +141,9 @@ export async function seedMission(
   const status = o.status ?? "finished";
   return (
     await db.superClient.query(
-      `insert into core.missions (order_id, driver_id, kind, status, end_reason, finished_at)
-       values ($1, $2, $3, $4, $5, $6) returning id`,
+      // 0033 (GH-205): an accepted or arrived mission carries its acceptance time (missions_accepted_at).
+      `insert into core.missions (order_id, driver_id, kind, status, end_reason, finished_at, accepted_at)
+       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
       [
         order,
         driver,
@@ -150,6 +151,7 @@ export async function seedMission(
         status,
         o.endReason ?? null,
         status === "finished" ? (o.finishedAt ?? "2026-12-01T09:00:00Z") : null,
+        ["accepted", "arrived", "finished"].includes(status) ? "2026-12-01T08:00:00Z" : null,
       ],
     )
   ).rows[0].id as string;
