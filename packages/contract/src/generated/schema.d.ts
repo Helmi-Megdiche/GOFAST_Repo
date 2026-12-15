@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a customer account by phone
+         * @description Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2 (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never lets staff create an order the handler does not understand.
+         *     Roles are limited to Agent, Opérations and Admin (DR04): its only caller is the phone order. Each lookup is written to the audit log. Lookups are limited (429 TOO_MANY_ATTEMPTS, provisional value), so the route cannot be used to list accounts. A closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND as an unknown phone.
+         */
+        get: operations["findCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -447,8 +468,8 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery); `pickedUp`, `pickupFailed`, `delivered` and `deliveryFailed` (P1c, LIV-05 to LIV-07) need the mission `arrived`, `pickedUp` and `pickupFailed` on a `pickup` mission and `delivered` and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs (`accepted` for `arrived`, `arrived` for the four others, or the wrong `kind`). For the four new types the 400 on the body also covers: `reason_note` missing for `other` (`required`), a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another mission or already used (`unknownPhoto`, `photoUsed`), a parcel named twice. A parcel not in the state the type needs (a parcel already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`. The 422 refusals come last, only for `delivered`.
-         *     **`delivered`: the verdict of the code (R401, R402).** The phone sends, per parcel, the 4-digit code and whether it checked it offline. Online (`checked_offline: false`) a wrong code answers 422 RULE_REFUSED on `parcels[i].proof.code` with the reason `codeInvalid` and `details.attempts_left`, writes nothing of the delivery and counts the failure for the parcel (R401); when the count reaches the R401 limit the answer is 422 `agentRequired` (field `parcels[i].parcel_id`) and the parcel goes to an agent. The R401 limit is a server setting with no value ([À FIXER], GOFAST decides). The event is all or nothing: one refused parcel refuses the event. Offline (`checked_offline: true`) the server re-checks everything on reception, including the time: `occurred_at` not before the acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the `offline_check` nor the code's expiry, not after a cancel or a reassignment, and never before the driver's previous event; and `client_sent_at` compared with the reception time (a gap over the skew means the phone's clock is untrusted). When all checks pass the parcel is `handed_over` and its `proof_status` is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not 422, so the phone's queue drains: the parcel stays `in_transit`, the proof is stored as not verified, an agent alert goes out, there is no retry, and the Mission carries `proof_results` with `proof_status` `rejected` and a `reason` (`codeInvalid`, `timeOutOfWindow` or `clockUntrusted`). `offline_failed_attempts` at or over the `max_attempts` of the `offline_check` given with the mission, with `delivered`, is the same rejected path plus a driver alert (R404). The server adds `offline_failed_attempts` to the count of the parcel. A `position` far from the address does not refuse the delivery: it raises an alert (R403), and the answer does not say so; the distance is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here). Repeated alerts for one driver go up to the operations manager (R404). Offline settings (validity, number of bits, iterations, the alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`. On a verified `delivered` the mission is `finished` once none of its parcels is left `in_transit`; the phone wipes the `offline_check` of the answered parcels.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery); `pickedUp`, `pickupFailed` and `deliveryFailed` (P1c, LIV-05, LIV-06) need the mission `arrived`, `pickedUp` and `pickupFailed` on a `pickup` mission and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). The delivery proof is not an event of this route: it goes to `POST /v1/parcels/{id}/proofs`, and a delivery mission finishes when every parcel has a verified proof or a `deliveryFailed`. Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`). For the three new types the 400 on the body also covers: `reason_note` missing for `other` (`required`), a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another mission or already used (`unknownPhoto`, `photoUsed`), a parcel named twice. A parcel not in the state the type needs (a parcel already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`.
+         *     A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here). Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every parcel of the mission has a verified proof or a `deliveryFailed`; the phone wipes the `offline_check` of the answered parcels.
          */
         post: operations["createMissionEvent"];
         delete?: never;
@@ -507,6 +528,7 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
@@ -655,6 +677,27 @@ export interface paths {
          * @description DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of someone else).
          */
         post: operations["declareLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the delivery proof of a parcel
+         * @description Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, R401, R402. The driver of the delivery mission that holds the parcel, the mission `arrived`, sends the recipient's code, checked online or offline. Replay by event like the other driver events: the same `event_id` with the same parcel and `occurred_at` answers 200 with the first verdict and changes nothing; the same `event_id` with another parcel or `occurred_at` answers 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver. Another driver's parcel answers 404. A parcel not `in_transit`, or a mission not `arrived`, answers 409 `illegalMove`. 400 on the body: `occurred_at` ahead of the reception plus the skew setting or before the acceptance.
+         *     Online (`checked_offline: false`) a wrong code answers 422 RULE_REFUSED on `proof.code` with the reason `codeInvalid` and `details.attempts_left`, writes no proof and counts the failure for the parcel (R401); when the count reaches the R401 limit the answer is 422 `agentRequired` and the parcel goes to an agent. The R401 limit is a server setting with no value ([À FIXER], GOFAST decides). A right code answers 200, `proof_status` `verified`: the parcel is `handed_over` and the proof is stored with `code_verified` true. Offline (`checked_offline: true`) the server re-checks everything on reception, including the time: `occurred_at` not before the acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the `offline_check` nor the code's expiry, not after a cancel or a reassignment, and never before the driver's previous event; and `client_sent_at` compared with the reception time (a gap over the skew means the phone's clock is untrusted). When all checks pass the answer is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not 422, so the phone's queue drains: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow` or `clockUntrusted`), the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, there is no retry. `offline_failed_attempts` at or over the `max_attempts` of the `offline_check` given with the mission is the same rejected path plus a driver alert (R404). The server adds `offline_failed_attempts` to the count of the parcel. A `position` far from the address does not refuse the proof: it raises an alert (R403) and the answer does not say so ([À FIXER], no value). The delivery mission is `finished` once every parcel has a verified proof or a `deliveryFailed` (`mission_status` in the answer); the phone wipes the `offline_check` of the answered parcel. Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
+         */
+        post: operations["createParcelProof"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1174,9 +1217,13 @@ export interface components {
          * @enum {string}
          */
         ContactRequestType: "question" | "quote" | "claim";
-        DeliveredParcel: {
-            parcel_id: components["schemas"]["ResourceId"];
-            proof: components["schemas"]["DeliveryProof"];
+        /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
+        CustomerLookup: {
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "customer" | "merchant";
+            name: string;
+            phone_verified: boolean;
         };
         DeliveryProof: {
             /** @description True when the phone checked the code against `offline_check` without a network. */
@@ -1185,7 +1232,7 @@ export interface components {
             code: string;
             /** @constant */
             kind: "code";
-            /** @description The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over the `max_attempts` it was given, together with `delivered`, is treated as a tampered app (R404): same rejected path. */
+            /** @description The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over the `max_attempts` it was given, together with the proof, is treated as a tampered app (R404): same rejected path. */
             offline_failed_attempts: number;
         };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
@@ -1424,8 +1471,6 @@ export interface components {
             pickup: components["schemas"]["MissionStop"];
             /** @description The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the strongest level among its parcels. */
             proof_level: components["schemas"]["ProofLevel"];
-            /** @description Only in the answer to a `delivered` event (P1c): one entry per parcel of the event, with the verdict on its code. Absent on every other answer and on `GET /v1/missions`. It is not in `required` so that the answers of `arrived` and of the lists do not change. */
-            proof_results?: components["schemas"]["ProofResult"][];
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -1443,19 +1488,6 @@ export interface components {
              * @enum {string}
              */
             type: "arrived";
-        };
-        /** @description LIV-07, R401, R402. Delivery mission, `arrived`. One entry per parcel handed over; the parcel becomes `handed_over` only with its proof that is verified, and the mission is `finished` when no parcel of the mission is left `in_transit`. Photo and signature proofs are phase 2: the only proof kind is the recipient's code. */
-        MissionEventDelivered: {
-            client_sent_at?: components["schemas"]["UtcTimestamp"];
-            event_id: components["schemas"]["ResourceId"];
-            occurred_at: components["schemas"]["UtcTimestamp"];
-            parcels: components["schemas"]["DeliveredParcel"][];
-            position?: components["schemas"]["MissionPosition"];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "delivered";
         };
         /** @description R501, R502, LIV-06. Delivery mission, `arrived`. One entry per parcel whose delivery failed, each with its own photo (a photo is usable once). The parcel becomes `delivery_failed` and its attempts count one more; the return follows R501 and the retry and return routes of 26a. */
         MissionEventDeliveryFailed: {
@@ -1501,7 +1533,7 @@ export interface components {
             type: "pickupFailed";
         };
         /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone sent this request, by its clock; the server compares it with its reception time, and a gap over the skew makes the phone's clock untrusted for the time checks of R402) and the optional `position`. */
-        MissionEventRequest: components["schemas"]["MissionEventArrived"] | components["schemas"]["MissionEventPickedUp"] | components["schemas"]["MissionEventPickupFailed"] | components["schemas"]["MissionEventDelivered"] | components["schemas"]["MissionEventDeliveryFailed"];
+        MissionEventRequest: components["schemas"]["MissionEventArrived"] | components["schemas"]["MissionEventPickedUp"] | components["schemas"]["MissionEventPickupFailed"] | components["schemas"]["MissionEventDeliveryFailed"];
         /**
          * @description The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient. A `delivery` mission is made after `pickedUp`: the pickup driver gets it by default, and it goes out as a new dispatch offer instead when R304 applies on a cash leg or the parcel goes through the depot (Helmi, 14 Dec).
          * @enum {string}
@@ -1543,7 +1575,7 @@ export interface components {
              */
             file: string;
         };
-        /** @description The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For `delivered` it is what R403 compares with the address. */
+        /** @description The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For a delivery proof it is what R403 compares with the address. */
         MissionPosition: {
             /** @description The phone's estimate of the error, in metres. */
             accuracy_m: number;
@@ -1600,7 +1632,7 @@ export interface components {
             offers: boolean;
             sms: boolean;
         };
-        /** @description What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code, never per mission (two salts would let a driver intersect two buckets). The phone wipes all of it when the server answers `delivered` or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`. Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and the attempt limit of R401 (no value: GOFAST decides). */
+        /** @description What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code, never per mission (two salts would let a driver intersect two buckets). The phone wipes all of it when the server answers a verified proof or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`. Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and the attempt limit of R401 (no value: GOFAST decides). */
         OfflineCheck: {
             /**
              * @description PBKDF2-HMAC-SHA256 of the code with `salt` and the parcel id as `info`, the first 8 bits kept (`t8`), computed by WebCrypto on Android and in the iPhone PWA.
@@ -1672,11 +1704,23 @@ export interface components {
         };
         /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
         OrderDetail: components["schemas"]["OrderFields"] & {
-            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never where. `actor` (who) is for staff only. */
             events: {
+                /** @description Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+                actor?: components["schemas"]["OrderEventActor"] | null;
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
+        OrderEventActor: {
+            /**
+             * @description `customer` covers an individual, a merchant account and its team member.
+             * @enum {string}
+             */
+            kind: "system" | "customer" | "staff" | "driver";
+            /** @description Null for `system`, and null once the account is closed (R105, RV-18). */
+            name: string | null;
         };
         /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
         OrderFields: {
@@ -1706,6 +1750,8 @@ export interface components {
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
+            /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+            staff?: components["schemas"]["OrderStaff"] | null;
             status: components["schemas"]["OrderStatus"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -1776,6 +1822,34 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             slot: components["schemas"]["TimeWindow"];
         };
+        /** @description What only staff see on an order (BO-03). */
+        OrderStaff: {
+            /** @description The active mission. Null when there is none. */
+            active_mission: components["schemas"]["OrderStaffMission"] | null;
+            /**
+             * @description How the order was placed. `phone` is a phone order (BO-04).
+             * @enum {string}
+             */
+            channel: "web" | "phone" | "api";
+            /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
+            driver: components["schemas"]["OrderStaffDriver"] | null;
+        };
+        /** @description The driver of the active mission, as staff see it. */
+        OrderStaffDriver: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired` or `finished`. */
+        OrderStaffMission: {
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["MissionKind"];
+            /**
+             * @description Only the active states.
+             * @enum {string}
+             */
+            status: "proposed" | "accepted" | "arrived";
+        };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
          * @enum {string}
@@ -1801,6 +1875,15 @@ export interface components {
             /** Format: uuid */
             order_id: string;
             status: components["schemas"]["ParcelStatus"];
+        };
+        /** @description LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or offline. The parcel is the path's. Photo and signature proofs are phase 2: the only proof kind is the code. Fields follow the `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location` (here `position`). */
+        ParcelProofRequest: {
+            client_sent_at: components["schemas"]["UtcTimestamp"];
+            event_id: components["schemas"]["ResourceId"];
+            /** @description The time of the capture (`proofs.captured_at`), made by the phone when the code was entered. */
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            position?: components["schemas"]["MissionPosition"];
+            proof: components["schemas"]["DeliveryProof"];
         };
         /** @description A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09). */
         ParcelQueueItem: {
@@ -1892,9 +1975,12 @@ export interface components {
          * @enum {string}
          */
         ProofRejectReason: "codeInvalid" | "timeOutOfWindow" | "clockUntrusted";
+        /** @description The answer of `POST /v1/parcels/{id}/proofs`. */
         ProofResult: {
+            /** @description The status of the delivery mission after this proof: `finished` once every parcel has a verified proof or a `deliveryFailed`. */
+            mission_status: components["schemas"]["MissionStatus"];
             parcel_id: components["schemas"]["ResourceId"];
-            /** @description `verified`: the parcel is `handed_over`. `rejected`: only for an offline proof (`checked_offline: true`); the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is no retry. */
+            /** @description `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline: true`); the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is no retry. */
             proof_status: components["schemas"]["ProofStatus"];
             /** @description Null when `verified`. */
             reason: components["schemas"]["ProofRejectReason"] | null;
@@ -2461,6 +2547,35 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    findCustomer: {
+        parameters: {
+            query: {
+                /** @description The customer's phone, E.164. */
+                phone: components["schemas"]["PhoneE164"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
         };
     };
     listDevices: {
@@ -3159,7 +3274,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The event is recorded (or was already). The mission; for `delivered` it carries `proof_results`, one entry per parcel, also for an offline proof the server rejected. */
+            /** @description The event is recorded (or was already). The mission. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3173,7 +3288,6 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
-            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -3251,16 +3365,28 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
+                q?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */
+                service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
                 /** @description Last creation date to keep, a UTC date. */
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
+                unassigned?: boolean;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                zone?: components["schemas"]["ResourceId"];
             };
             header?: never;
             path?: never;
@@ -3540,6 +3666,39 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createParcelProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelProofRequest"];
+            };
+        };
+        responses: {
+            /** @description The proof is recorded (or was already): `verified`, or `rejected` for an offline proof the server refused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -4,8 +4,8 @@ post:
   description: >-
     Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and
     `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery);
-    `pickedUp`, `pickupFailed`, `delivered` and `deliveryFailed` (P1c, LIV-05 to LIV-07) need the mission `arrived`, `pickedUp` and
-    `pickupFailed` on a `pickup` mission and `delivered` and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). Event ids are scoped per driver. Replay by event: the
+    `pickedUp`, `pickupFailed` and `deliveryFailed` (P1c, LIV-05, LIV-06) need the mission `arrived`, `pickedUp` and
+    `pickupFailed` on a `pickup` mission and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). The delivery proof is not an event of this route: it goes to `POST /v1/parcels/{id}/proofs`, and a delivery mission finishes when every parcel has a verified proof or a `deliveryFailed`. Event ids are scoped per driver. Replay by event: the
     same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The
     same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the
     reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move
@@ -20,33 +20,16 @@ post:
     time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`,
     `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type`
     or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs
-    (`accepted` for `arrived`, `arrived` for the four others, or the wrong `kind`). For the four new types the 400 on the body also
+    (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`). For the three new types the 400 on the body also
     covers: `reason_note` missing for `other` (`required`), a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`),
     a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another
     mission or already used (`unknownPhoto`, `photoUsed`), a parcel named twice. A parcel not in the state the type needs (a parcel
-    already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`. The 422
-    refusals come last, only for `delivered`.
+    already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`. 
 
-    **`delivered`: the verdict of the code (R401, R402).** The phone sends, per parcel, the 4-digit code and whether it checked it
-    offline. Online (`checked_offline: false`) a wrong code answers 422 RULE_REFUSED on `parcels[i].proof.code` with the reason
-    `codeInvalid` and `details.attempts_left`, writes nothing of the delivery and counts the failure for the parcel (R401); when the
-    count reaches the R401 limit the answer is 422 `agentRequired` (field `parcels[i].parcel_id`) and the parcel goes to an agent. The
-    R401 limit is a server setting with no value ([À FIXER], GOFAST decides). The event is all or nothing: one refused parcel
-    refuses the event. Offline (`checked_offline: true`) the server re-checks everything on reception, including the time:
-    `occurred_at` not before the acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the
-    `offline_check` nor the code's expiry, not after a cancel or a reassignment, and never before the driver's previous event; and
-    `client_sent_at` compared with the reception time (a gap over the skew means the phone's clock is untrusted). When all checks
-    pass the parcel is `handed_over` and its `proof_status` is `verified`. When the offline check passed on the phone but the server
-    check fails, the answer is 200 and not 422, so the phone's queue drains: the parcel stays `in_transit`, the proof is stored as
-    not verified, an agent alert goes out, there is no retry, and the Mission carries `proof_results` with `proof_status`
-    `rejected` and a `reason` (`codeInvalid`, `timeOutOfWindow` or `clockUntrusted`). `offline_failed_attempts` at or over the
-    `max_attempts` of the `offline_check` given with the mission, with `delivered`, is the same rejected path plus a driver alert
-    (R404). The server adds `offline_failed_attempts` to the count of the parcel. A `position` far from the address does not
-    refuse the delivery: it raises an alert (R403), and the answer does not say so; the distance is a parameter of the cahier,
-    "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here). Repeated alerts for one driver go
-    up to the operations manager (R404). Offline settings (validity, number of bits, iterations, the alert count of R404) are
-    server settings, PROVISIONAL, listed on `OfflineCheck`. On a verified `delivered` the mission is `finished` once none of its
-    parcels is left `in_transit`; the phone wipes the `offline_check` of the answered parcels.
+    A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance
+    is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here).
+    Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every
+    parcel of the mission has a verified proof or a `deliveryFailed`; the phone wipes the `offline_check` of the answered parcels.
   tags: [missions]
   x-roles: [driver]
   x-replay: event
@@ -78,17 +61,6 @@ post:
               reason_code: other
               reason_note: Le portail est fermé, personne ne répond.
               photo_id: 7b1d9c0e-2f64-4c1b-8a2e-5d3c9e4f1a10
-          delivered:
-            summary: One parcel, code checked offline
-            value:
-              event_id: 3f6c1b52-0b0e-4a3a-9d55-0a1d2f6a7b03
-              type: delivered
-              occurred_at: "2026-12-15T11:02:00Z"
-              client_sent_at: "2026-12-15T11:40:00Z"
-              parcels:
-                - parcel_id: 0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f
-                  proof:
-                    { kind: code, code: "4821", checked_offline: true, offline_failed_attempts: 1 }
           deliveryFailed:
             summary: Recipient absent
             value:
@@ -103,8 +75,7 @@ post:
   responses:
     "200":
       description: >-
-        The event is recorded (or was already). The mission; for `delivered` it carries `proof_results`, one entry per parcel,
-        also for an offline proof the server rejected.
+        The event is recorded (or was already). The mission.
       content:
         application/json:
           schema: { $ref: "../schemas/mission.yaml#/Mission" }
@@ -113,5 +84,4 @@ post:
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
     "409": { $ref: "../responses/errors.yaml#/StateConflict" }
-    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

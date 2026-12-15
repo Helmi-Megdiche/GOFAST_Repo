@@ -77,7 +77,7 @@ OfflineCheck:
     code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts
     it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code,
     never per mission (two salts would let a driver intersect two buckets). The phone wipes all of it when the server answers
-    `delivered` or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`.
+    a verified proof or `deliveryFailed`, when the mission ends or is reassigned, at sign-out, and at `valid_until`.
     Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not
     yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and
     the attempt limit of R401 (no value: GOFAST decides).
@@ -183,13 +183,6 @@ Mission:
         The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
         strongest level among its parcels.
       $ref: "common.yaml#/ProofLevel"
-    proof_results:
-      description: >-
-        Only in the answer to a `delivered` event (P1c): one entry per parcel of the event, with the verdict on its code. Absent on
-        every other answer and on `GET /v1/missions`. It is not in `required` so that the answers of `arrived` and of the lists do
-        not change.
-      type: array
-      items: { $ref: "#/ProofResult" }
 MissionRefused:
   type: object
   description: The answer of a refusal, the mission id and its new status only, with no place and no parcel.
@@ -231,7 +224,7 @@ MissionRefuseRequest:
 MissionPosition:
   type: object
   description: >-
-    The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For `delivered` it is what
+    The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For a delivery proof it is what
     R403 compares with the address.
   required: [lat, lng, accuracy_m]
   additionalProperties: false
@@ -252,7 +245,6 @@ MissionEventRequest:
     - $ref: "#/MissionEventArrived"
     - $ref: "#/MissionEventPickedUp"
     - $ref: "#/MissionEventPickupFailed"
-    - $ref: "#/MissionEventDelivered"
     - $ref: "#/MissionEventDeliveryFailed"
   discriminator:
     propertyName: type
@@ -260,7 +252,6 @@ MissionEventRequest:
       arrived: "#/MissionEventArrived"
       pickedUp: "#/MissionEventPickedUp"
       pickupFailed: "#/MissionEventPickupFailed"
-      delivered: "#/MissionEventDelivered"
       deliveryFailed: "#/MissionEventDeliveryFailed"
 MissionEventArrived:
   type: object
@@ -328,30 +319,22 @@ PhotoId:
     The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once: an unknown one, one of another mission or one
     already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`.
   $ref: "common.yaml#/ResourceId"
-MissionEventDelivered:
+ParcelProofRequest:
   type: object
   description: >-
-    LIV-07, R401, R402. Delivery mission, `arrived`. One entry per parcel handed over; the parcel becomes `handed_over` only with
-    its proof that is verified, and the mission is `finished` when no parcel of the mission is left `in_transit`. Photo and
-    signature proofs are phase 2: the only proof kind is the recipient's code.
-  required: [event_id, occurred_at, type, parcels]
+    LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or
+    offline. The parcel is the path's. Photo and signature proofs are phase 2: the only proof kind is the code. Fields follow the
+    `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location`
+    (here `position`).
+  required: [event_id, occurred_at, client_sent_at, proof]
   additionalProperties: false
   properties:
     event_id: { $ref: "common.yaml#/ResourceId" }
-    occurred_at: { $ref: "common.yaml#/UtcTimestamp" }
+    occurred_at:
+      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered.
+      $ref: "common.yaml#/UtcTimestamp"
     client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
     position: { $ref: "#/MissionPosition" }
-    type: { type: string, const: delivered }
-    parcels:
-      type: array
-      minItems: 1
-      items: { $ref: "#/DeliveredParcel" }
-DeliveredParcel:
-  type: object
-  required: [parcel_id, proof]
-  additionalProperties: false
-  properties:
-    parcel_id: { $ref: "common.yaml#/ResourceId" }
     proof: { $ref: "#/DeliveryProof" }
 DeliveryProof:
   type: object
@@ -371,7 +354,7 @@ DeliveryProof:
       minimum: 0
       description: >-
         The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over
-        the `max_attempts` it was given, together with `delivered`, is treated as a tampered app (R404): same rejected path.
+        the `max_attempts` it was given, together with the proof, is treated as a tampered app (R404): same rejected path.
 ProofStatus:
   type: string
   enum: [verified, rejected]
@@ -383,18 +366,24 @@ ProofRejectReason:
   enum: [codeInvalid, timeOutOfWindow, clockUntrusted]
 ProofResult:
   type: object
-  required: [parcel_id, proof_status, reason]
+  description: The answer of `POST /v1/parcels/{id}/proofs`.
+  required: [parcel_id, proof_status, reason, mission_status]
   additionalProperties: false
   properties:
     parcel_id: { $ref: "common.yaml#/ResourceId" }
     proof_status:
       description: >-
-        `verified`: the parcel is `handed_over`. `rejected`: only for an offline proof (`checked_offline: true`); the parcel stays
-        `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is no retry.
+        `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline:
+        true`); the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is
+        no retry.
       $ref: "#/ProofStatus"
     reason:
       description: Null when `verified`.
       oneOf: [{ $ref: "#/ProofRejectReason" }, { type: "null" }]
+    mission_status:
+      description: >-
+        The status of the delivery mission after this proof: `finished` once every parcel has a verified proof or a `deliveryFailed`.
+      $ref: "common.yaml#/MissionStatus"
 MissionEventDeliveryFailed:
   type: object
   description: >-
