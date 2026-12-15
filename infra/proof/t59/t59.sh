@@ -14,7 +14,7 @@
 # On ANY exit after the stack was touched, a trap puts it back: Redis up, one api, one worker, and says so on stderr.
 # The database is only read (psql as postgres in a read-only session, no host port); every write goes through the API.
 # The fake customer is made through the API with the worker stopped (the code is read from the outbox, like smoke/seed.mjs).
-# GOFAST_ROOT, T59_STOP_SECONDS and T59_INTERVAL (seconds, default 30 and 2) exist for the tests.
+# GOFAST_ROOT, T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT (seconds, default 30, 2 and 20) exist for the tests.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -62,8 +62,8 @@ IFS= read -r PW < "$PWFILE" || true
 BASIC_USER="${STAGING_USER:-gofast}"
 PORT="${HTTPS_PORT:-443}"
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "refused: HTTPS_PORT must be a number" >&2; exit 2; }
-STOP_SECONDS="${T59_STOP_SECONDS:-30}"; INTERVAL="${T59_INTERVAL:-2}"
-[[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$INTERVAL" =~ ^[0-9]+$ ]] || { echo "refused: T59_STOP_SECONDS and T59_INTERVAL must be whole numbers" >&2; exit 2; }
+STOP_SECONDS="${T59_STOP_SECONDS:-30}"; INTERVAL="${T59_INTERVAL:-2}"; WAIT="${T59_WAIT:-20}"
+[[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$INTERVAL" =~ ^[0-9]+$ && "$WAIT" =~ ^[0-9]+$ ]] || { echo "refused: T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT must be whole numbers" >&2; exit 2; }
 BASE="https://$STAGING_DOMAIN:$PORT"
 
 WORK=$(mktemp -d "$ROOT/t59-tmp.XXXXXX")
@@ -200,6 +200,7 @@ phase_replay() {
     if [ -n "$id1" ] && [ "$id1" = "$id2" ]; then same=$((same + 1)); fi
     last=$id1
   done
+  LAST_ORDER=$last
   after=$(orders_of)
   row replay answers-201 20 "$ok201"
   row replay same-order-id-per-key 10 "$same"
@@ -208,8 +209,47 @@ phase_replay() {
   else row replay list-after-phase "last order listed" "missing ($CODE)"; fi
 }
 
+# ================= phase 3: one SMS job, two workers racing for the row =================
+# The replay proof is `for update skip locked` in outbox-worker.ts: with two workers polling every 2 s, one outbox row is
+# taken by one of them only. This phase never writes the database and never resets a row: it reads the row the sign-up phone
+# check made (found by id: a closed row has an empty payload, no phone), and the sender's own log. The sender is the
+# FakeSmsSender (SMS_PROVIDER=fake, the only provider): it logs "sms to <masked phone>" and sends nothing.
+PHONE3="+21620000058"
+phase_worker() {
+  compose_up 2 2
+  local ids n since before after new count="" got="n/a" sender=0 id i
+  ids=$(gcompose ps -q worker | sort -u)
+  n=$(printf '%s\n' "$ids" | grep -c . || true)
+  row worker worker-containers 2 "$n"
+  [ "$n" = 2 ] || stop_here "need two worker containers to go on"
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  before=$(sql "select id from core.outbox where topic = 'sms.code' order by id")
+  write_json "$WORK/pc3.json" "{\"phone\":\"$PHONE3\",\"purpose\":\"signUp\"}"
+  api POST /v1/phone-checks "$WORK/pc3.json"
+  [ "$CODE" = 202 ] || stop_here "the phone check of the worker phase answered $CODE"
+  for ((i = 0; i <= WAIT; i++)); do
+    after=$(sql "select id from core.outbox where topic = 'sms.code' order by id")
+    new=$(comm -13 <(printf '%s\n' "$before" | sort) <(printf '%s\n' "$after" | sort))
+    count=$(printf '%s\n' "$new" | grep -c . || true)
+    if [ "$count" = 1 ]; then
+      got=$(sql "select o.attempts, (o.processed_at is not null) from core.outbox o where o.id in ('$new')")
+      [ "$got" = '1|t' ] && break
+    fi
+    [ "$i" = "$WAIT" ] || sleep 1
+  done
+  row worker new-outbox-rows 1 "$count"
+  row worker closed-after-one-attempt '1|t' "$got" # attempts and processed_at: the row was taken, once; an open row is never a pass
+  for id in $ids; do
+    sender=$((sender + $(docker logs --since "$since" "$id" 2>&1 | grep -cE 'sms to \+216 20 [^ ]+ 058' || true)))
+  done
+  row worker sender-messages 1 "$sender"
+  if list_has "$LAST_ORDER"; then row worker list-after-phase "last order listed" "last order listed"
+  else row worker list-after-phase "last order listed" "missing ($CODE)"; fi
+}
+
 phase_copies
 phase_replay
+phase_worker
 
 # the live screens (WebSocket /v1/live) are phase 2d: nothing to prove yet, never a pass
 row live screens-update-live "ws updates" "not built (phase 2d)" "SKIP (phase 2d: no /v1/live route yet)"

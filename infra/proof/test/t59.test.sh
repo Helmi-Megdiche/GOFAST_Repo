@@ -35,7 +35,7 @@ EOF2
   cat > "$BIN/docker" <<'EOF2'
 #!/usr/bin/env bash
 echo "docker $*" >> "$CALLS"
-if [ "$1" = logs ]; then cat "$ST/log.$2" 2> /dev/null; exit 0; fi
+if [ "$1" = logs ]; then cat "$ST/log.${*: -1}" 2> /dev/null; exit 0; fi
 [ "$1" = compose ] || exit 0
 args=" $* "
 case "$args" in
@@ -54,6 +54,11 @@ case "$args" in
     case "$sqlq" in
       *"count(*) from core.orders o join"*) wc -l < "$ST/orders.ids" | tr -d ' ' ;;
       *"payload->>'code'"*) [ -s "$ST/outbox" ] && tail -1 "$ST/outbox" | cut -f3 ;;
+      *"select id from core.outbox where topic = 'sms.code'"*) cut -f1 "$ST/outbox" ;;
+      *"from core.outbox o where o.id in"*)
+        for id in $(printf '%s' "$sqlq" | grep -o "'[^']*'" | tr -d "'"); do
+          awk -F'\t' -v id="$id" '$1 == id { print $4 "|" ($5 == 1 ? "t" : "f") }' "$ST/outbox"
+        done ;;
     esac ;;
 esac
 exit 0
@@ -87,7 +92,11 @@ case "$method $path" in
     if [ -f "$ST/account" ] && [ "$redis" = up ]; then : > "$ST/session"; rm -f "$ST/redis_restarted"; answer 201 '{}'; else answer 401; fi ;;
   "POST /v1/phone-checks") answer 202 '{}'
     ph=$(grep -o '"phone":"[^"]*"' "$data" | cut -d'"' -f4)
-    printf 'row-%s\t%s\t424242\t0\t\n' "$RANDOM" "$ph" >> "$ST/outbox" ;;
+    rid="row-$RANDOM$RANDOM"; w=$(cat "$ST/worker")
+    if [ "$w" -gt 0 ] && [ -z "${FAKE_WORKER_NEVER:-}" ]; then
+      printf '%s\t%s\t424242\t%s\t1\n' "$rid" "$ph" "${FAKE_ATTEMPTS:-1}" >> "$ST/outbox"
+      for ((k = 0; k < ${FAKE_SMS_SENDS:-1}; k++)); do echo "FakeSms sms to +216 20 ••• 058" >> "$ST/log.worker-$(( k % w + 1 ))"; done
+    else printf '%s\t%s\t424242\t0\t0\n' "$rid" "$ph" >> "$ST/outbox"; fi ;;
   "POST /v1/phone-checks/verify") answer 200 '{"phone_check_id":"11111111-1111-4111-8111-111111111111"}' ;;
   "POST /v1/accounts") : > "$ST/account"; : > "$ST/session"; answer 201 '{}' ;;
   "POST /v1/quotes") answer 201 "{\"id\":\"$(newid)\",\"total_millimes\":48500}" ;;
@@ -128,7 +137,7 @@ run() { # script [args...]; extra env in EXTRA (words). Sets OUT (stdout), ERR, 
   local script="$1"; shift
   # shellcheck disable=SC2086
   env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" \
-    T59_STOP_SECONDS=6 T59_INTERVAL=0 ${EXTRA:-} bash "$script" "${@:-}" > "$T/out" 2> "$T/err"
+    T59_STOP_SECONDS=6 T59_INTERVAL=0 T59_WAIT=1 ${EXTRA:-} bash "$script" "${@:-}" > "$T/out" 2> "$T/err"
   RC=$?; OUT=$(cat "$T/out"); ERR=$(cat "$T/err")
 }
 FLAG=--fake-data-only-confirmed
@@ -153,6 +162,8 @@ suite() { # script
   check "ok: replay: 20 answers 201, one order id per key, count delta 10" bash -c '[ "$1" = PASS ] && [ "$2" = PASS ] && [ "$3" = PASS ] && [ "$4" = 10 ]' _ "$(verdict replay answers-201)" "$(verdict replay same-order-id-per-key)" "$(verdict replay orders-delta)" "$(got replay orders-delta)"
   check "ok: the DB really holds 10 orders for the customer" test "$(orders_in_db)" = 10
   check "ok: the list read after the phase holds the last order" test "$(verdict replay list-after-phase)" = PASS
+  check "ok: worker: two worker containers, one new code row, closed after one attempt, one message in the sender log" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ] && [ "$3" = PASS ] && [ "$4" = PASS ] && [ "$5" = PASS ] && [ "$6" = 1 ]' _ "$(verdict worker worker-containers)" "$(got worker worker-containers)" "$(verdict worker new-outbox-rows)" "$(verdict worker closed-after-one-attempt)" "$(verdict worker sender-messages)" "$(got worker sender-messages)"
+  check "ok: worker: scaled to worker=2 with --no-recreate" has_call "--scale api=2 --scale worker=2 api worker"
   check "ok: the live screens row is a SKIP, never a pass" bash -c '[[ "$1" == SKIP* ]]' _ "$(verdict live screens-update-live)"
   check "ok: the count is the customer by phone, never a global count" bash -c 'grep -q "a.phone_e164 = .+21620000059." "$1" && ! grep -q "select count(\*) from core.orders\"" "$1"' _ "$CALLS"
   check "ok: the database is only read: psql runs in a read-only session, as the postgres role, no host port" bash -c '! grep -E " psql " "$1" | grep -qv "default_transaction_read_only = on" && grep -E " psql " "$1" | grep -q -- "-U postgres" && ! grep -E "psql .*( -h | -p )" "$1"' _ "$CALLS"
@@ -174,6 +185,19 @@ suite() { # script
   # The count moves by something else than 10 (an order the replay did not explain).
   new_env; EXTRA="FAKE_DELTA_SKEW=1" run "$s" $FLAG; EXTRA=""
   check "count delta is not 10: FAIL on orders-delta, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 20 ]' _ "$(verdict replay orders-delta)" "$RC" "$(got replay orders-delta)"
+  # Worker phase failures: 0, 2 sends, a second attempt, a worker that never ran, one worker only.
+  new_env; EXTRA="FAKE_SMS_SENDS=0" run "$s" $FLAG; EXTRA=""
+  check "0 messages in the sender: FAIL on sender-messages, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 0 ] && [ "$3" = 1 ]' _ "$(verdict worker sender-messages)" "$(got worker sender-messages)" "$RC"
+  new_env; EXTRA="FAKE_SMS_SENDS=2" run "$s" $FLAG; EXTRA=""
+  check "2 messages in the sender (a replayed job sent twice): FAIL, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 2 ] && [ "$3" = 1 ]' _ "$(verdict worker sender-messages)" "$(got worker sender-messages)" "$RC"
+  new_env; EXTRA="FAKE_ATTEMPTS=2" run "$s" $FLAG; EXTRA=""
+  check "attempts = 2: FAIL on closed-after-one-attempt, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ]' _ "$(verdict worker closed-after-one-attempt)" "$RC"
+  new_env; EXTRA="FAKE_WORKER_NEVER=1" run "$s" $FLAG; EXTRA=""
+  check "the worker never ran (row still open, nothing sent): FAIL, never a pass on an unprocessed row" bash -c '[ "$1" = FAIL ] && [ "$2" = FAIL ] && [ "$3" = 1 ]' _ "$(verdict worker closed-after-one-attempt)" "$(verdict worker sender-messages)" "$RC"
+  new_env; EXTRA="FAKE_ONE_CONTAINER=1" run "$s" $FLAG; EXTRA=""
+  # (api copies already fail there: the worker phase must not have run)
+  check "no worker phase after a failed copies phase" bash -c '[ -z "$1" ]' _ "$(verdict worker new-outbox-rows)"
+
   # 3. The customer does not exist yet: signed up with the worker stopped, code read from the outbox.
   new_env; rm -f "$ST/account"; run "$s" $FLAG
   check "no account: signed up through the API with the worker scaled to 0 first, then worker back to 1" bash -c 'grep -q -- "--scale worker=0" "$1" && grep -q "/v1/accounts" "$1" && [ "$(cat "$2/worker")" = 1 ] && [ "$3" = 3 ]' _ "$CALLS" "$ST" "$RC"
@@ -218,6 +242,9 @@ if [ "${1:-}" != --no-twins ]; then
   twin one-container-ok 's/\[ "\$after" -gt 0 \] \&\& seen=\$((seen + 1))/seen=2/'
   twin global-count 's/where a.phone_e164 = .\$PHONE.\"/\"/'
   twin write-db 's/default_transaction_read_only = on/default_transaction_read_only = off/'
+  twin one-worker 's/compose_up 2 2$/compose_up 2 1/'
+  twin unprocessed-passes "s/closed-after-one-attempt '1|t' \"\$got\"/closed-after-one-attempt '1|t' '1|t'/"
+  twin sender-not-read 's/sender=\$((sender + \$(docker logs --since "\$since" "\$id" 2>&1 | grep -cE .*/sender=$((sender + 1))/'
   twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
 fi
 echo "t59.test.sh: $pass passed, $fail failed"
