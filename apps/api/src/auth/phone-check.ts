@@ -145,6 +145,12 @@ export class PhoneChecks {
     }
   }
 
+  /** #181: whether `consume` would accept this check, without using it up (the guest order reads it before it decides). */
+  async peek(checkId: string, phone: string, purpose: Purpose): Promise<boolean> {
+    const stored = await this.redis.get(verifiedKey(checkId));
+    return stored !== null && stored === this.slot(phone, purpose).binding;
+  }
+
   /**
    * Uses a verified check, once. It is burnt even when it does not match this phone and purpose
    * (a `signUp` check cannot reset a password, and cannot be tried again for something else).
