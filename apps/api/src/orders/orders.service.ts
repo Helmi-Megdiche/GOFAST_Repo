@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import {
+  cashOrderBlocked,
   addressPriceKey,
   canAutoConfirm,
   cancelFeeOf,
@@ -87,6 +88,11 @@ export type OrderPlan = {
   nullLines: string[];
   /** The account phone was proved by this order: mark it verified in the same transaction. */
   markPhoneVerified: boolean;
+  /**
+   * R605 (GH-182): the return balance blocks a cash order of this actor (a private customer). The insert reads it again under the
+   * account lock, as its last check.
+   */
+  returnFeeApplies: boolean;
   /** R209: asked inside the transaction, after the insert, with the facts read under the lock. True confirms the order. */
   autoConfirm: (facts: LockedOrder) => boolean;
   newTrackingNumber: () => string;
@@ -115,6 +121,8 @@ export interface OrdersPort {
   ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
   readQuote(actor: Actor, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
+  /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
+  returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor): Promise<Settings>;
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
@@ -288,6 +296,12 @@ export class OrdersService {
     // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof.
     const account = await port.readAccount(actor);
     if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
+    // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
+    const returnFeeApplies = actor.role === "individual";
+    if (returnFeeApplies && cashOrderBlocked(body.payment_mode, await port.returnBalance(actor)))
+      throw refuse("payment_mode", "returnFeeDue");
+
     // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified.
     const needsProof = !(account.phoneVerified && account.phone === body.sender.phone);
     const proofId = body.phone_check_id ?? null;
@@ -343,6 +357,7 @@ export class OrdersService {
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
       nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
       markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
+      returnFeeApplies,
       // R209: the account's own phone_verified_at as it was BEFORE this order (read above). The proof of this order marks the account
       // verified for the next orders; it does not confirm this one (supervisor, #22).
       autoConfirm: (f) =>

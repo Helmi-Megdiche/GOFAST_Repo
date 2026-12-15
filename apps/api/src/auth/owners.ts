@@ -1,8 +1,11 @@
 import { type Actor, OwnerCheck } from "../http/session.ts";
 import type { Operation } from "../http/tokens.ts";
 
-/** The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe"]);
+/**
+ * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
+ * getMyBalance reads the caller's own return fees (core.return_balance under the caller's login and its RLS).
+ */
+const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard
@@ -31,6 +34,24 @@ const ADDRESS_BOOK = new Set([
   "updateRecipient",
   "deleteRecipient",
 ]);
+
+/**
+ * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
+ */
+const CLAIMS = new Set([
+  "createTicket",
+  "listTickets",
+  "getTicket",
+  "createTicketMessage",
+  "reopenTicket",
+]);
+
+/**
+ * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
+ * are listed so the list stays the whole map of the contract.
+ */
+const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
 
 /**
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
@@ -81,6 +102,8 @@ export class AuthOwners extends OwnerCheck {
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
+      CLAIMS.has(id) ||
+      CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||

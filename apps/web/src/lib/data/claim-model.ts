@@ -1,14 +1,16 @@
+import type { ClaimCategory, ClaimStatus } from "@fastgo/domain";
+
 /** Mock tables of the claims (ESP-06): `tickets` and `ticket_messages` of the cahier. */
 export const TICKETS = "fg.mock.tickets";
 export const TICKET_MESSAGES = "fg.mock.ticketMessages";
 /** Replay by key (ADR-6): Idempotency-Key to the ticket or message it created. */
 export const TICKET_KEYS = "fg.mock.ticketKeys";
 
-export const CLAIM_CATEGORIES = ["damage", "loss", "delay", "billing", "other"] as const;
-export type ClaimCategory = (typeof CLAIM_CATEGORIES)[number];
+/** GH-24 S1: one list for the web and the API (packages/domain/src/claims/state.ts, PROVISIONAL G-14). */
+export { CLAIM_CATEGORIES, type ClaimCategory } from "@fastgo/domain";
 
 /** The mockup's names (H13): "Ouverte", "À compléter" (the client must answer), "Résolu". Archived is derived (R804). */
-export type TicketStatus = "open" | "toComplete" | "resolved";
+export type TicketStatus = ClaimStatus;
 
 export type Ticket = {
   /** `T-NNNN`. */

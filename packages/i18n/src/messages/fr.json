@@ -608,7 +608,22 @@
       "title": "Votre demande est enregistrée.",
       "ticket": "Ticket",
       "text": "Un accusé de réception vous est envoyé automatiquement.",
-      "again": "Envoyer une autre demande"
+      "again": "Envoyer une autre demande",
+      "textApi": "Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande."
+    },
+    "captcha": {
+      "group": "Vérification anti-robot",
+      "verified": "Vérifié",
+      "error": "La vérification a échoué. Réessayez.",
+      "expired": "La vérification a expiré. Cochez la case à nouveau.",
+      "unavailable": "La vérification anti-robot n'a pas pu être chargée. Rechargez la page."
+    },
+    "errors": {
+      "invalid": "Certains champs sont invalides. Vérifiez le formulaire et réessayez.",
+      "wait": "Trop de demandes. Réessayez dans {minutes} min.",
+      "waitSoon": "Trop de demandes. Réessayez dans quelques instants.",
+      "unavailable": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
+      "keyReused": "Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence."
     }
   },
   "driver": {
@@ -716,7 +731,9 @@
       "codeIncomplete": "Saisissez le code complet.",
       "freightPayerRequired": "Acceptez ces conditions pour payer à la livraison.",
       "documentRequired": "Ajoutez ce document.",
-      "attachmentBadType": "Seuls les images et les PDF sont acceptés."
+      "attachmentBadType": "Seuls les images et les PDF sont acceptés.",
+      "nameTooLong": "Le nom ne peut pas dépasser 100 caractères.",
+      "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères."
     },
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",
@@ -1039,7 +1056,7 @@
         "network": "La connexion a été coupée. Réessayez.",
         "draftChanged": "Votre commande a été modifiée dans un autre onglet. Vérifiez-la, puis validez.",
         "serviceUnavailable": "Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre.",
-        "returnBalanceDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces.",
+        "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces.",
         "freightPayerNotAccepted": "Acceptez les conditions du paiement à la livraison pour valider.",
         "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander.",
         "orderInvalid": "Certaines informations ne sont pas acceptées. Vérifiez la commande.",
@@ -1605,7 +1622,8 @@
         "attachmentTooMany": "{count} fichiers au maximum.",
         "network": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
         "refused": "La demande a été refusée. Vérifiez les champs et réessayez.",
-        "categoryRequired": "Choisissez un sujet."
+        "categoryRequired": "Choisissez un sujet.",
+        "messageTooLong": "Votre message est trop long : {max} caractères au maximum."
       },
       "categoryPlaceholder": "Choisissez un sujet"
     },
@@ -1954,7 +1972,8 @@
       "submit": "Valider",
       "wrong": "Code incorrect.",
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
-      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable."
+      "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable.",
+      "greetingNoName": "Bonjour, saisissez votre code"
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
@@ -1981,7 +2000,11 @@
       "offerOffDuty": "Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord.",
       "offerNoSession": "Connectez-vous d'abord : l'offre est créée pour le livreur connecté.",
       "sendOfferNoDelay": "Envoyer une offre sans délai",
-      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours."
+      "offerSentNoDelay": "Offre envoyée. Elle n'expire pas : aucun compte à rebours.",
+      "deviceIdLabel": "Identifiant de l'appareil (affiché par driver:enrol)",
+      "deviceIdSave": "Utiliser cet identifiant",
+      "deviceIdSaved": "Identifiant enregistré sur cet appareil.",
+      "deviceIdInvalid": "Ce n'est pas un identifiant valide (UUID)."
     },
     "missions": {
       "header": "En service",
@@ -2039,7 +2062,8 @@
       "codeOrPhotoWithPosition": "Code ou photo avec position",
       "codeOrSignatureAndPhoto": "Code, ou signature et photo",
       "codeOrAgentPhoneWithSignatureAndPhoto": "Code obligatoire ; à défaut, validation par téléphone avec signature et photo"
-    }
+    },
+    "retry": "Réessayer"
   },
   "pwa": {
     "name": "GOFAST",

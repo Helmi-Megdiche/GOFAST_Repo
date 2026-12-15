@@ -8,7 +8,7 @@ const op = (operationId: string) => ({ operationId }) as never;
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe"])
+    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe", "getMyBalance"])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
@@ -62,6 +62,20 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"])(
+    "GH-24: %s is on the allow-list (the RLS and the definers answer 404 for another's claim)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each(["getCaptchaChallenge", "createContactRequest"])(
+    "GH-27: %s (the public contact form) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each([
     "getDriverSession",
     "getDriverDevice",
@@ -89,7 +103,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -101,11 +115,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "closeMe",
       "confirmOrder",
       "createAddress",
+      "createContactRequest",
       "createDriverSession",
       "createMissionEvent",
       "createOrder",
       "createQuote",
       "createRecipient",
+      "createTicket",
+      "createTicketMessage",
       "createZoneCheck",
       "declareLoss",
       "deleteAddress",
@@ -113,19 +130,24 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteRecipient",
       "deleteSession",
       "foundParcel",
+      "getCaptchaChallenge",
       "getDriverDevice",
       "getDriverDuty",
       "getDriverSession",
       "getMe",
+      "getMyBalance",
       "getOrder",
       "getQuote",
+      "getTicket",
       "listAddresses",
       "listDevices",
       "listMissions",
       "listOrders",
       "listRecipients",
       "listServices",
+      "listTickets",
       "refuseMission",
+      "reopenTicket",
       "rescheduleOrder",
       "retryParcel",
       "returnParcel",

@@ -215,22 +215,32 @@ describe("operations", () => {
           for (const code of codes) expect(cahierErrors.has(`403 ${code}`)).toBe(true);
           continue;
         }
-        // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for.
-        const [, described] =
-          String(response.description).match(new RegExp(`^${status} ([A-Z_]+)\\.`)) ?? [];
-        expect(described, `${status} description`).toBeDefined();
-        // The body schema pins that same code, so a 404 cannot carry VALIDATION_FAILED.
-        const body = schemas[refName((content.schema as Json).$ref as string)] ?? {};
-        const error = (body.properties as Json).error as Json;
-        const pinned = ((error.allOf as Json[])[1]?.properties as Json | undefined)?.code as
-          Json | undefined;
-        expect(pinned?.const, `${status} body code`).toBe(described);
-        expect(error.unevaluatedProperties).toBe(false);
-        // The pair is one of the cahier's table, or the accepted INTERNAL_ERROR.
-        expect(
-          cahierErrors.has(`${status} ${described}`) ||
-            `${status} ${described}` === "500 INTERNAL_ERROR",
-        ).toBe(true);
+        // "401 AUTH_REQUIRED. ..." : the description starts with the status it is used for. A route that can answer two codes under
+        // one status (a keyed route that also refuses a state) says "409 STATE_CONFLICT or KEY_REUSED." and lists one pinned body each.
+        const [, list] =
+          String(response.description).match(
+            new RegExp(`^${status} ([A-Z_]+(?: or [A-Z_]+)*)\\.`),
+          ) ?? [];
+        expect(list, `${status} description`).toBeDefined();
+        const described = list!.split(" or ");
+        const schema = (content.schema as Json).oneOf
+          ? ((content.schema as Json).oneOf as Json[])
+          : [content.schema as Json];
+        expect(schema.length, `${status} bodies`).toBe(described.length);
+        schema.forEach((member, i) => {
+          // The body schema pins that same code, so a 404 cannot carry VALIDATION_FAILED.
+          const body = schemas[refName(member.$ref as string)] ?? {};
+          const error = (body.properties as Json).error as Json;
+          const pinned = ((error.allOf as Json[])[1]?.properties as Json | undefined)?.code as
+            Json | undefined;
+          expect(pinned?.const, `${status} body code`).toBe(described[i]);
+          expect(error.unevaluatedProperties).toBe(false);
+          // The pair is one of the cahier's table, or the accepted INTERNAL_ERROR.
+          expect(
+            cahierErrors.has(`${status} ${described[i]}`) ||
+              `${status} ${described[i]}` === "500 INTERNAL_ERROR",
+          ).toBe(true);
+        });
       }
     },
   );
@@ -830,6 +840,10 @@ describe("the cahier", () => {
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
     "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
+    // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
+    "POST /v1/tickets": "the staff side of claims comes with #44",
+    "GET /v1/tickets": "the staff side of claims comes with #44",
+    "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
   };
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
@@ -1080,8 +1094,20 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       "addressMismatch",
       "tooManyParcels",
       "freightPayerRequired",
+      "returnFeeDue",
     ])
       expect(String(op.description), reason).toContain(reason);
+  });
+
+  it("GH-182 R605: getMyBalance is for the private customer only, answers Money, and closeMe names its amountDue refusal", () => {
+    const op = operations.find((o) => o.id === "getMyBalance")?.op as Json;
+    expect(op["x-roles"]).toEqual(["individual"]);
+    expect(op["x-cahier"]).toBe("addition");
+    expect(
+      (schemas.ReturnBalance?.properties as Record<string, Json>).return_balance_millimes,
+    ).toEqual({ $ref: "#/components/schemas/Money" });
+    const close = operations.find((o) => o.id === "closeMe")?.op as Json;
+    expect(String(close.description)).toContain("amountDue");
   });
 
   it("GH-22 R209 R212: confirmOrder names its 409 reason, and CancelRequest says what accepted_fee means for staff", () => {
@@ -1101,6 +1127,210 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   it("GH-22 R405 R903: the public tracking says that the city names follow Accept-Language", () => {
     const op = operations.find((o) => o.id === "getTracking")?.op as Json;
     expect(String(op.description)).toContain("Accept-Language");
+  });
+});
+
+describe("GH-24 claims (client side only; the staff routes come with #44)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  // [operationId, method, path, replay, origin]. Every one: individual and merchant only (EX10: no recipient, no staff yet).
+  const ROUTES = [
+    ["createTicket", "POST", "/v1/tickets", "key", "cahier"],
+    ["listTickets", "GET", "/v1/tickets", "none", "cahier"],
+    ["getTicket", "GET", "/v1/tickets/{id}", "none", "addition"],
+    ["createTicketMessage", "POST", "/v1/tickets/{id}/messages", "key", "cahier"],
+    ["reopenTicket", "POST", "/v1/tickets/{id}/reopen", "state", "addition"],
+  ] as const;
+
+  it.each(ROUTES)(
+    "%s: %s %s, customers only, replay and origin",
+    (id, method, path, replay, origin) => {
+      const found = op(id);
+      expect([found?.method, found?.path]).toEqual([method, path]);
+      expect(found?.op["x-roles"]).toEqual(["individual", "merchant"]);
+      expect(found?.op["x-replay"]).toBe(replay);
+      expect(found?.op["x-cahier"]).toBe(origin);
+    },
+  );
+
+  it("the cahier rows exist with the key replay on the POSTs, and our roles are a subset of the row's (staff later)", () => {
+    const rows = cahierRows();
+    for (const [, method, path, replay, origin] of ROUTES) {
+      const key = `${method} ${normalizePath(path)}`;
+      expect(rows.has(key), key).toBe(origin === "cahier");
+      if (origin !== "cahier") continue;
+      for (const role of ["individual", "merchant"]) expect(rows.get(key)?.roles).toContain(role);
+      if (method === "POST") expect(rows.get(key)?.replay, key).toBe(replay);
+    }
+  });
+
+  it("the path keeps the cahier's {id}, which holds the reference T-NNNN", () => {
+    const ref = (components.parameters as Record<string, Json>).TicketRef as Json;
+    expect(ref.name).toBe("id");
+    expect((ref.schema as Json).$ref ?? (ref.schema as Json).pattern).toBeDefined();
+    expect(schemas.TicketRef?.pattern).toBe("^T-[0-9]{4,}$");
+  });
+
+  it("no attachments and no invoice number; every claim schema is closed; no internal note, author id or staff name", () => {
+    for (const name of [
+      "TicketInput",
+      "TicketCreated",
+      "TicketSummary",
+      "TicketDetail",
+      "TicketMessage",
+      "TicketMessageInput",
+    ]) {
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+      const keys = Object.keys(props(name));
+      for (const banned of ["attachments", "invoice_number", "is_internal", "author_id", "staff"])
+        expect(keys, name).not.toContain(banned);
+    }
+    expect(props("TicketMessage").author).toMatchObject({ enum: ["client", "staff"] });
+  });
+
+  // This package does not depend on packages/domain: apps/api/src/claims/claims.contract.test.ts compares these two values with the domain.
+  it("B4: the message is capped at 2 000 in both inputs; the category is a plain string listing the five values", () => {
+    for (const name of ["TicketInput", "TicketMessageInput"])
+      expect(props(name).message).toMatchObject({ type: "string", minLength: 1, maxLength: 2000 });
+    const category = props("TicketInput").category as Json;
+    expect(category.type).toBe("string");
+    expect(category.enum).toBeUndefined();
+    for (const c of ["damage", "loss", "delay", "billing", "other"])
+      expect(String(category.description)).toContain(`\`${c}\``);
+  });
+
+  it("the claim states are the three stored ones plus archived; a reply to a resolved or archived claim answers 409 STATE_CONFLICT like the reopen route, and KEY_REUSED stays declared", () => {
+    expect(schemas.ClaimState?.enum).toEqual(["open", "to_complete", "resolved", "archived"]);
+    const reply = op("createTicketMessage")?.op;
+    expect(String(reply?.description)).toMatch(/409 STATE_CONFLICT with the field `status`/);
+    expect(String(reply?.description)).toMatch(/the reason `resolved` or `archived`/);
+    expect(String(reply?.description)).toMatch(/KEY_REUSED/);
+    expect(Object.keys(reply?.responses as Json)).not.toContain("422");
+    const nine = ((reply?.responses as Json)["409"] as Json).$ref as string;
+    const codes = (
+      (((components.responses as Json)[refName(nine)] as Json).content as Json)[
+        "application/json"
+      ] as Json
+    ).schema as Json;
+    expect((codes.oneOf as Json[]).map((m) => refName(m.$ref as string))).toEqual([
+      "StateConflictBody",
+      "KeyReusedBody",
+    ]);
+    expect(String(op("reopenTicket")?.op.description)).toMatch(/409 STATE_CONFLICT/);
+  });
+});
+
+describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted captcha", () => {
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const text = (id: string) => String(op(id)?.op.description);
+
+  it.each([
+    ["getCaptchaChallenge", "GET", "/v1/captcha-challenges", "none"],
+    ["createContactRequest", "POST", "/v1/contact-requests", "key"],
+  ] as const)(
+    "%s: %s %s is a public addition, limited per IP, never 403",
+    (id, method, path, replay) => {
+      const found = op(id);
+      expect([found?.method, found?.path]).toEqual([method, path]);
+      expect(found?.op["x-roles"]).toEqual(["public"]);
+      expect(found?.op["x-replay"]).toBe(replay);
+      expect(found?.op["x-cahier"]).toBe("addition");
+      expect(found?.op.security).toEqual([]);
+      const responses = Object.keys(found?.op.responses as Json);
+      expect(responses).toContain("429");
+      expect(responses).not.toContain("401");
+      expect(responses).not.toContain("403");
+    },
+  );
+
+  it("the challenge is ALTCHA v1 (SHA-256, hex challenge and signature, a salt that carries the expiry) and is never cached", () => {
+    expect(required("CaptchaChallenge")).toEqual([
+      "algorithm",
+      "challenge",
+      "maxnumber",
+      "salt",
+      "signature",
+    ]);
+    expect(schemas.CaptchaChallenge?.additionalProperties).toBe(false);
+    expect(props("CaptchaChallenge").algorithm).toMatchObject({ enum: ["SHA-256"] });
+    for (const hex of ["challenge", "signature"])
+      expect(props("CaptchaChallenge")[hex]).toMatchObject({ pattern: "^[0-9a-f]{64}$" });
+    expect(String(props("CaptchaChallenge").salt?.description)).toContain("expires");
+    const ok = (op("getCaptchaChallenge")?.op.responses as Record<string, Json>)["200"] as Json;
+    expect((ok.headers as Json)["Cache-Control"]).toBeDefined();
+  });
+
+  it("the form is multipart only, closed, with the fields of the web form, an optional tracking code and one optional file", () => {
+    const body = (op("createContactRequest")?.op.requestBody as Json).content as Json;
+    expect(Object.keys(body)).toEqual(["multipart/form-data"]);
+    expect(schemas.ContactRequestInput?.additionalProperties).toBe(false);
+    expect(required("ContactRequestInput")).toEqual([
+      "type",
+      "name",
+      "phone",
+      "email",
+      "message",
+      "altcha",
+    ]);
+    expect(Object.keys(props("ContactRequestInput")).sort()).toEqual(
+      ["altcha", "email", "file", "message", "name", "phone", "tracking_code", "type"].sort(),
+    );
+    expect(schemas.ContactRequestType?.enum).toEqual(["question", "quote", "claim"]);
+    expect(props("ContactRequestInput").file).toMatchObject({ type: "string", format: "binary" });
+    expect(props("ContactRequestInput").phone).toMatchObject({
+      $ref: "#/components/schemas/PhoneE164",
+    });
+    // The caps the database repeats (0032); apps/api/src/contact/contact.contract.test.ts compares them with packages/domain.
+    expect(props("ContactRequestInput").message).toMatchObject({ minLength: 1, maxLength: 2000 });
+    expect(props("ContactRequestInput").name).toMatchObject({ minLength: 1, maxLength: 100 });
+    expect(props("ContactRequestInput").email).toMatchObject({ format: "email", maxLength: 254 });
+    // The format is the domain validator's (422 trackingInvalid, plan v2), not a pattern the guard would answer 400 for.
+    expect(props("ContactRequestInput").tracking_code?.pattern).toBeUndefined();
+  });
+
+  it("documents the order of checks, the reasons, the file rule and the replay", () => {
+    const d = text("createContactRequest");
+    const order = [
+      "400 VALIDATION_FAILED",
+      "429 TOO_MANY_ATTEMPTS",
+      "(`captcha`, `failed`)",
+      "trackingInvalid",
+      "503",
+    ];
+    const at = order.map((s) => d.indexOf(s));
+    expect(
+      at.every((i) => i >= 0),
+      JSON.stringify(at),
+    ).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(d).toMatch(/never links the ticket to a session/);
+    expect(d).toMatch(/no SMS/);
+    const file = String(props("ContactRequestInput").file?.description);
+    for (const s of [
+      "JPEG",
+      "PNG",
+      "WebP",
+      "PDF",
+      "first bytes",
+      "`badType`",
+      "`tooLarge`",
+      "`tooMany`",
+      "5 242 880",
+    ])
+      expect(file).toContain(s);
+    expect(Object.keys(op("createContactRequest")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["201", "400", "409", "422", "429", "503"]),
+    );
+  });
+
+  it("answers the ticket reference (T-NNNN) and the time it was received, nothing else", () => {
+    expect(required("ContactRequestCreated")).toEqual(["reference", "received_at"]);
+    expect(schemas.ContactRequestCreated?.additionalProperties).toBe(false);
+    expect(props("ContactRequestCreated").reference).toMatchObject({
+      $ref: "#/components/schemas/TicketRef",
+    });
   });
 });
 

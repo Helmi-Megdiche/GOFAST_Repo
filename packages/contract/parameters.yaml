@@ -119,3 +119,9 @@ AssignmentFrom:
   schema:
     type: string
     enum: [proposed, accepted, arrived]
+TicketRef:
+  name: id
+  in: path
+  required: true
+  description: The claim's reference `T-NNNN` (the cahier's `{id}`).
+  schema: { $ref: "schemas/claim.yaml#/TicketRef" }

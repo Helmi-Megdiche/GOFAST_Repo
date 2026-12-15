@@ -1,17 +1,15 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
 import { Alert, Button, Card, Field, KeyValue, Ltr, Textarea } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
-import {
-  getClaim,
-  postClaimMessage,
-  reopenClaim,
-  type ClaimDetail,
-  type ClaimMessageView,
-} from "@/lib/data/claims";
+import { claimsPort } from "@/lib/data";
+import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
+import { AuthRequiredError } from "@/lib/api/errors";
+import { signInUrl } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
 import {
   AttachmentsField,
@@ -27,7 +25,7 @@ import { useLoader } from "./use-loader";
 /** C07, one claim (ESP-06): the thread without internal notes (T30), the reply, the reopening (R804). */
 export function ClaimDetailView({ reference }: { reference: string }) {
   const t = useTranslations("claims.detail");
-  const { state, reload } = useLoader((session) => getClaim(session, reference), reference);
+  const { state, reload } = useLoader((session) => claimsPort().get(session, reference), reference);
   // Kept here, not in Found: the page shows "loading" while it reloads, which would drop the notice.
   const [notice, setNotice] = useState<"notClosed" | "closedNow" | null>(null);
 
@@ -205,6 +203,8 @@ function ReplyForm({
   const e = useTranslations("claims.new.errors");
   const attachmentMessage = useAttachmentMessage();
   const session = useSession();
+  const locale = useLocale();
+  const port = claimsPort();
   const attachId = useId();
   const [message, setMessage] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -212,7 +212,7 @@ function ReplyForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const attachmentsProblem = attachmentMessage(problemOf(files));
-  const keyFor = useRequestKey();
+  const keys = useRequestKey();
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -222,29 +222,43 @@ function ReplyForm({
       setError(e("messageRequired"));
       return;
     }
+    if (port.messageProblem(message)) {
+      setError(e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }));
+      return;
+    }
     setError(undefined);
     if (attachmentsProblem) return;
     setBusy(true);
+    const fingerprint = JSON.stringify([reference, message, files.map((f) => [f.name, f.size])]);
     try {
-      const result = await postClaimMessage(
+      const result = await port.postMessage(
         session,
         reference,
         {
           message,
           attachments: files.map((f) => ({ name: f.name, sizeBytes: f.size, type: f.type })),
         },
-        keyFor(JSON.stringify([reference, message, files.map((f) => [f.name, f.size])])),
+        keys.keyFor(fingerprint),
       );
       if (result.status === "sent") {
+        // S1: a success ends this request; the same text sent again later is a new one.
+        keys.forget(fingerprint);
         setMessage("");
         setFiles([]);
         onChanged();
       } else if (result.status === "closed" || result.status === "archived") {
         onStale("closedNow");
+      } else if (result.status === "refused" && result.error === "messageTooLong") {
+        setError(e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }));
       } else {
         setProblem(e("refused"));
       }
-    } catch {
+    } catch (error) {
+      // 401: the session is gone, so the person signs in again and comes back here.
+      if (error instanceof AuthRequiredError) {
+        window.location.assign(signInUrl(locale, window.location.pathname));
+        return;
+      }
       setProblem(e("network"));
     }
     setBusy(false);
@@ -256,12 +270,14 @@ function ReplyForm({
         <Field label={t("label")} error={error} required>
           <Textarea value={message} onChange={(event) => setMessage(event.target.value)} />
         </Field>
-        <AttachmentsField
-          files={files}
-          onChange={setFiles}
-          error={attachmentsProblem}
-          errorId={attachId}
-        />
+        {port.attachmentsAvailable ? (
+          <AttachmentsField
+            files={files}
+            onChange={setFiles}
+            error={attachmentsProblem}
+            errorId={attachId}
+          />
+        ) : null}
         {problem ? <Alert tone="error">{problem}</Alert> : null}
         <Button type="submit" aria-disabled={busy || undefined} className="self-start">
           {t("submit")}
@@ -283,6 +299,7 @@ function ReopenBlock({
   const t = useTranslations("claims.detail.reopen");
   const e = useTranslations("claims.new.errors");
   const session = useSession();
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -291,10 +308,15 @@ function ReopenBlock({
     setBusy(true);
     setProblem(null);
     try {
-      const result = await reopenClaim(session, claim.ref);
+      const result = await claimsPort().reopen(session, claim.ref);
       if (result.status === "reopened") onChanged();
+      else if (result.status === "denied") setProblem(e("refused"));
       else onStale("notClosed");
-    } catch {
+    } catch (error) {
+      if (error instanceof AuthRequiredError) {
+        window.location.assign(signInUrl(locale, window.location.pathname));
+        return;
+      }
       setProblem(e("network"));
     }
     setBusy(false);

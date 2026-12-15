@@ -1,0 +1,94 @@
+# GH-27 (FE-06): the public contact form opens a ticket (category `contact`), with an ALTCHA proof of work (self-hosted, no third party,
+# supervisor 7675323764) and at most one file. Additions to the cahier.
+CaptchaChallenge:
+  type: object
+  description: >-
+    An ALTCHA challenge (v1, SHA-256 proof of work). The client finds `number` such that sha256(salt + number) = challenge, with
+    0 <= number <= maxnumber, and sends back the payload described on `ContactRequestInput.altcha`. The salt carries `expires` (Unix
+    seconds): the challenge expires a short time after it is made (provisional team decision, #189). Each solved challenge is accepted
+    once.
+  required: [algorithm, challenge, maxnumber, salt, signature]
+  additionalProperties: false
+  properties:
+    algorithm:
+      type: string
+      enum: [SHA-256]
+    challenge:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+    maxnumber:
+      type: integer
+      minimum: 1
+    salt:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Random hex, then `?expires=<unix seconds>&`. Signed with the challenge; changing it fails the check.
+    signature:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: HMAC-SHA256 of the challenge with the server's key.
+ContactRequestType:
+  type: string
+  enum: [question, quote, claim]
+  description: What the person asks for (the form's type selector, also set by `?type=`).
+ContactRequestInput:
+  type: object
+  description: >-
+    The contact form, as `multipart/form-data`: text fields and at most one file part named `file`. Each text field is sent once.
+  required: [type, name, phone, email, message, altcha]
+  additionalProperties: false
+  properties:
+    type: { $ref: "#/ContactRequestType" }
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: >-
+        Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 100 characters (code points), a
+        technical limit with no source in the cahier (CONTACT_NAME_MAX_CHARS).
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: At most 254 characters (CONTACT_EMAIL_MAX_CHARS, the longest address SMTP carries).
+    tracking_code:
+      type: string
+      maxLength: 32
+      description: >-
+        Optional; an empty value counts as absent. Trimmed and uppercased, then checked as a tracking number (FG-XXXX-XXXX): another
+        value answers 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). A code that matches an order links the ticket to it; one that
+        matches none is kept as written. Nothing in the answer says whether it matched.
+    message:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: >-
+        The request text, the first message of the ticket. Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character
+        `invalid`. At most 2 000 characters (code points, CLAIM_MESSAGE_MAX_CHARS).
+    altcha:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: >-
+        The solved challenge: base64 of the JSON `{ "algorithm", "challenge", "number", "salt", "signature" }` (the ALTCHA widget's
+        payload). A payload that is malformed, wrong, signed with another key, expired or already used answers 422 RULE_REFUSED
+        (`captcha`, `failed`).
+    file:
+      type: string
+      format: binary
+      description: >-
+        Optional, one file. JPEG, PNG, WebP or PDF, read from its first bytes (the file name and the declared type are not trusted):
+        another content answers 400 (`file`, `badType`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one
+        byte more answers 400 (`file`, `tooLarge`). A second file answers 400 (`file`, `tooMany`). The file is stored unscanned and is
+        served to nobody until a virus scan says it is clean (#215).
+ContactRequestCreated:
+  type: object
+  required: [reference, received_at]
+  additionalProperties: false
+  properties:
+    reference:
+      $ref: "claim.yaml#/TicketRef"
+      description: The ticket's reference, the acknowledgement shown on screen.
+    received_at: { type: string, format: date-time }

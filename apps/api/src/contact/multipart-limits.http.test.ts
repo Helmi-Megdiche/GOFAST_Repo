@@ -1,0 +1,236 @@
+import { request, type ClientRequest, type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { MULTIPART_IP_GATE } from "../http/tokens.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { FakeCaptcha } from "./captcha.ts";
+import { ContactController } from "./contact.controller.ts";
+import { type ContactRow, ContactService } from "./contact.service.ts";
+import { fileOf, multipartForm } from "./multipart-form.ts";
+
+// GH-27 review S1: the limits that apply BEFORE a multipart body is read, over a real socket (a partial body cannot be injected). Small
+// caps are passed through `options.multipart`; the values in PROVISIONAL are the ones the app runs with.
+
+const SLOTS = 2;
+const DEADLINE_MS = 400;
+const GATE_LIMIT = 6;
+const rows: ContactRow[] = [];
+const gateHits = new Map<string, number>();
+let gateOn = false; // only the gate's own test counts
+let app: NestFastifyApplication;
+let port: number;
+
+beforeAll(async () => {
+  const service = new ContactService({
+    port: {
+      async create(row) {
+        rows.push(row);
+        return { ref: "T-0001", receivedAt: new Date("2026-12-14T10:00:00Z") };
+      },
+    },
+    files: new MemoryFileStore(),
+    captcha: new FakeCaptcha(),
+    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }) },
+    mac: (s, v) => `${s}:${v}`,
+  });
+  app = await createApp(
+    { trustProxy: false },
+    {
+      controllers: [ContactController],
+      providers: [
+        { provide: ContactService, useValue: service },
+        {
+          // The gate counts per `x-test-client` (a header the real gate never reads: it uses req.ip). Only the test's ip is the same.
+          provide: MULTIPART_IP_GATE,
+          useValue: async (ip: string) => {
+            if (!gateOn) return { allowed: true, retryAfterMs: 0 };
+            const n = (gateHits.get(ip) ?? 0) + 1;
+            gateHits.set(ip, n);
+            return { allowed: n <= GATE_LIMIT, retryAfterMs: 90_000 };
+          },
+        },
+      ],
+      multipart: { maxInFlight: SLOTS, readDeadlineMs: DEADLINE_MS },
+    },
+  );
+  await app.listen(0, "127.0.0.1");
+  port = (app.getHttpServer().address() as AddressInfo).port;
+});
+afterAll(async () => {
+  await app?.close();
+});
+
+const control = () => app.getHttpAdapter().getInstance().multipartControl;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(check: () => boolean, what: string, ms = 3_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for: ${what}`);
+    await sleep(10);
+  }
+}
+
+const BOUNDARY = "----limits";
+const head = (name: string) =>
+  `--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n`;
+const headers = (extra: Record<string, string> = {}) => ({
+  "content-type": `multipart/form-data; boundary=${BOUNDARY}`,
+  "idempotency-key": randomUUID(),
+  ...extra,
+});
+
+type Sent = {
+  req: ClientRequest;
+  res: Promise<{ status: number; body: string; at: number; retryAfter?: string }>;
+};
+/** A request that writes `firstChunk` and then waits: its body is never finished unless the test ends it. */
+function open(firstChunk: Buffer | string, extra: Record<string, string> = {}): Sent {
+  const req = request({
+    host: "127.0.0.1",
+    port,
+    path: "/v1/contact-requests",
+    method: "POST",
+    headers: headers(extra),
+  });
+  const res = new Promise<{ status: number; body: string; at: number; retryAfter?: string }>(
+    (resolve, reject) => {
+      req.on("response", (r: IncomingMessage) => {
+        let body = "";
+        r.on("data", (c) => (body += c));
+        r.on("end", () =>
+          resolve({
+            status: r.statusCode ?? 0,
+            body,
+            at: Date.now(),
+            retryAfter: r.headers["retry-after"],
+          }),
+        );
+      });
+      req.on("error", reject);
+    },
+  );
+  res.catch(() => undefined); // a destroyed socket is an expected end in some tests
+  req.write(firstChunk);
+  return { req, res };
+}
+const whole = (form: { payload: Buffer; headers: Record<string, string> }) => {
+  const s = open(form.payload, { "content-type": form.headers["content-type"]! });
+  s.req.end();
+  return s.res;
+};
+let seq = 0;
+const goodForm = () =>
+  multipartForm({
+    type: "claim",
+    name: "Salma Test",
+    phone: "+21620111222",
+    email: "salma@example.tn",
+    message: "Bonjour",
+    altcha: `ok-${(seq += 1)}`,
+  });
+
+describe("GH-27 S1: the values the app runs with", () => {
+  it("the per-IP gate before reading is higher than the service's own limit (400-then-429 order holds)", () => {
+    expect(PROVISIONAL.multipartReadsPerIp.limit).toBeGreaterThan(
+      PROVISIONAL.contactRequestsPerIp.limit,
+    );
+    expect(PROVISIONAL.multipartMaxInFlight).toBeGreaterThanOrEqual(8);
+    expect(PROVISIONAL.multipartMaxInFlight).toBeLessThanOrEqual(16);
+    expect(PROVISIONAL.multipartReadDeadlineMs).toBe(60_000);
+  });
+});
+
+describe("GH-27 S1 (a): a cap on multipart reads in flight", () => {
+  it("the request over the cap is answered 429 at once, before its body is read; the slots come back", async () => {
+    const holders = Array.from({ length: SLOTS }, () => open(head("name") + "x"));
+    await until(() => control().inFlight() === SLOTS, "the slots are taken");
+
+    // A body that would be 400 `tooLarge` if it were read (6 MB announced, the file part started): it answers 429 while the client
+    // has written only a few bytes of it. A parser that read first could not answer before the body was in.
+    const over = open(
+      `--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-`,
+      { "content-length": String(6 * 1024 * 1024) },
+    );
+    const r = await over.res;
+    expect(r.status).toBe(429);
+    expect(JSON.parse(r.body).error.code).toBe("TOO_MANY_ATTEMPTS");
+    expect(control().inFlight()).toBe(SLOTS); // the refused one never held a slot
+    expect(rows).toEqual([]);
+    over.req.destroy();
+
+    for (const h of holders) h.req.destroy();
+    await until(() => control().inFlight() === 0, "slots released after the clients left");
+  });
+
+  it("the cap is a cap: a request is served again as soon as a slot is free", async () => {
+    const holder = open(head("name") + "x");
+    await until(() => control().inFlight() === 1, "one slot taken");
+    expect((await whole(goodForm())).status).toBe(201); // the second slot
+    holder.req.destroy();
+    await until(() => control().inFlight() === 0, "slot released");
+    expect((await whole(goodForm())).status).toBe(201);
+    expect(control().inFlight()).toBe(0);
+  });
+
+  it("slots are released after a refusal (400), after a success (201) and after an abort", async () => {
+    const bad = multipartForm({ type: "claim" }, [
+      {
+        filename: "a.bin",
+        type: "application/octet-stream",
+        bytes: fileOf(Buffer.from("x"), 6 * 1024 * 1024),
+      },
+    ]);
+    for (let i = 0; i < SLOTS * 3; i += 1) {
+      expect((await whole(bad)).status).toBe(400); // a refused body held a slot only while it was read
+      expect((await whole(goodForm())).status).toBe(201);
+    }
+    await until(() => control().inFlight() === 0, "no slot left after errors and successes");
+
+    const aborted = open(head("name") + "x");
+    await until(() => control().inFlight() === 1, "a slot for the aborted request");
+    aborted.req.destroy();
+    await until(() => control().inFlight() === 0, "the aborted request gave its slot back");
+  });
+});
+
+describe("GH-27 S1 (c): a read deadline", () => {
+  it("a body that stops arriving is cut at the deadline: the socket is destroyed and the slot comes back", async () => {
+    const slow = open(head("name") + "x");
+    const closed = new Promise<number>((resolve) => {
+      const t0 = Date.now();
+      slow.req.on("close", () => resolve(Date.now() - t0));
+      slow.req.on("error", () => undefined);
+    });
+    await until(() => control().inFlight() === 1, "slot taken by the slow sender");
+    const after = await closed;
+    expect(after).toBeGreaterThanOrEqual(DEADLINE_MS - 50);
+    expect(after).toBeLessThan(DEADLINE_MS + 2_000);
+    await until(() => control().inFlight() === 0, "slot released by the deadline");
+    // the same request, finished in time, is served: the deadline is not a general failure
+    expect((await whole(goodForm())).status).toBe(201);
+  });
+});
+
+describe("GH-27 S1 (b): a per-IP gate before the body is read", () => {
+  it("counts every multipart POST (valid or not), then answers 429 with Retry-After before reading", async () => {
+    gateHits.clear();
+    gateOn = true;
+    const statuses: number[] = [];
+    for (let i = 0; i < GATE_LIMIT; i += 1) statuses.push((await whole(goodForm())).status);
+    expect(statuses).toEqual(Array(GATE_LIMIT).fill(201));
+    rows.length = 0;
+    // over the gate: a body that would be 400 if read is 429 while the client has sent a few bytes
+    const over = open(head("name") + "x", { "content-length": String(6 * 1024 * 1024) });
+    const r = await over.res;
+    expect(r.status).toBe(429);
+    expect(r.retryAfter).toBe("90");
+    expect(control().inFlight()).toBe(0);
+    over.req.destroy();
+    expect(rows).toEqual([]);
+    gateOn = false;
+  });
+});
