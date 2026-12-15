@@ -137,3 +137,85 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     expect(m.statements.some((x) => x.includes("core.return_balance"))).toBe(false);
   });
 });
+
+describe("#181 review: insertGuest keeps main's deadlock retry, the check under the lock, and audits the light account", () => {
+  function guestRepo(created: boolean, balance = 0) {
+    const statements: string[] = [];
+    const retries: unknown[] = [];
+    const tx = {
+      execute: vi.fn(async (query: { queryChunks?: unknown[] }) => {
+        const text = JSON.stringify(query.queryChunks ?? []);
+        statements.push(text);
+        if (text.includes("light_account_for_order"))
+          return { rows: [{ id: "00000000-0000-4000-8000-0000000000aa", created }] };
+        if (text.includes("from core.accounts")) return { rows: [{ status: "active" }] };
+        if (text.includes("core.return_balance")) return { rows: [{ b: balance }] };
+        if (text.includes("insert into core.orders")) throw pgError("23514", "x");
+        if (
+          text.includes("insert into core.addresses") ||
+          text.includes("insert into core.recipients")
+        )
+          return { rows: [{ id: "00000000-0000-4000-8000-000000000001" }] };
+        return { rows: [] };
+      }),
+    };
+    const db = {
+      withNoActor: (fn: (t: unknown) => unknown, retry?: unknown) => {
+        retries.push(retry);
+        return fn(tx);
+      },
+    } as unknown as Db;
+    const base = { ...plan() } as Partial<OrderPlan>;
+    delete base.actor;
+    delete base.markPhoneVerified;
+    delete base.autoConfirm;
+    const guestPlan = {
+      ...(base as Omit<OrderPlan, "actor" | "markPhoneVerified" | "autoConfirm">),
+      returnFeeApplies: true,
+      guest: { phone: "+21620000001", name: "Sami Invité", locale: "fr" as const },
+      autoConfirmFor: () => () => false,
+    };
+    return { repo: new OrdersRepo(db), statements, retries, guestPlan };
+  }
+
+  // Mutation: call `this.db.withNoActor(fn)` with no retry name and the first assertion is red (a deadlock would be a 500 after the spend).
+  it("runs in the createOrder deadlock retry (one retry on a fresh transaction), like a signed-in insert", async () => {
+    const t = guestRepo(true);
+    await expect(t.repo.insertGuest(t.guestPlan)).rejects.toBeDefined();
+    expect(t.retries).toEqual(["createOrder"]);
+  });
+
+  it("R605 (review B1): the balance of the light account is read under its lock, before the first insert, as the last line", async () => {
+    const t = guestRepo(true);
+    await expect(t.repo.insertGuest(t.guestPlan)).rejects.toBeDefined();
+    const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
+    expect(at("set_config")).toBeGreaterThan(at("light_account_for_order"));
+    expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
+    expect(at("insert into core.addresses")).toBeGreaterThan(at("core.return_balance"));
+    // a fee that appeared after the first read: refused, still before any write
+    const owed = guestRepo(true, 5000);
+    await expect(owed.repo.insertGuest(owed.guestPlan)).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+    });
+    expect(owed.statements.some((x) => x.includes("insert into core.addresses"))).toBe(false);
+  });
+
+  // Mutation: write the audit row always (or never) and one of the two assertions is red.
+  it("S1: an audit row `account.createLight` is written in the same transaction when THIS order made the account, with no phone and no name", async () => {
+    const made = guestRepo(true);
+    await expect(made.repo.insertGuest(made.guestPlan)).rejects.toBeDefined();
+    const audit = made.statements.filter((x) => x.includes("gestion.audit_events"));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toContain("account.createLight");
+    expect(audit[0]).not.toContain("+21620000001");
+    expect(audit[0]).not.toContain("Sami");
+    // after the identity is set (the audit policy wants the actor to be the identity of the transaction), before the order rows
+    const at = (needle: string) => made.statements.findIndex((x) => x.includes(needle));
+    expect(at("gestion.audit_events")).toBeGreaterThan(at("set_config"));
+    expect(at("gestion.audit_events")).toBeLessThan(at("insert into core.addresses"));
+    const reused = guestRepo(false);
+    await expect(reused.repo.insertGuest(reused.guestPlan)).rejects.toBeDefined();
+    expect(reused.statements.some((x) => x.includes("gestion.audit_events"))).toBe(false);
+  });
+});

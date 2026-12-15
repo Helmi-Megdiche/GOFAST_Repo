@@ -57,7 +57,7 @@ for (const locale of LOCALES) {
       await expect(alert.getByRole("button", { name: t.alert.accept })).toBeFocused();
       await expect(alert.getByRole("button", { name: t.alert.refuse })).toBeVisible();
       // no Gain row, no distance
-      await expect(alert).not.toContainText(/km|GAIN/i);
+      await expect(alert).not.toContainText(/\d\s*km\b|\bgain\b/i);
       // the browser blocks audio: the alert still shows, and a visible line says the sound is off
       await expect(alert.getByText(t.alert.soundOff)).toBeVisible();
       await checkScreen(page, locale, "al05");

@@ -31,7 +31,7 @@ const pricing = pricingOptions({
   authSecret,
   limitPerMinute: config.pricingLimitPerMinute,
 });
-const orders = ordersOptions({ db, redis, authSecret });
+const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf });
 const me = meOptions({ db, redis });
 const claims = claimsOptions({ db });
 // GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
