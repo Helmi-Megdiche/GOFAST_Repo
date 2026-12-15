@@ -13,6 +13,7 @@ import {
   KNOWN_FINDINGS,
   NO_ROW,
   PENDING_ROLES,
+  POST_READS,
   ROWS,
   SIGNED_IN_ROLES,
   cahierRoles,
@@ -30,9 +31,9 @@ const recette = readFileSync(join(here, "../../../docs/spec/recette.md"), "utf8"
 const operations = loadOperations();
 
 /** The DR and EX rows of recette.md: id to its letters, as written ("Dir V, Ops V"). */
-function parseRecette(): Map<string, Record<string, string>> {
+function parseRecette(text: string = recette): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
-  for (const line of recette.split("\n")) {
+  for (const line of text.split("\n")) {
     const cells = line.split("|").map((c) => c.trim());
     if (!/^(DR|EX)\d\d$/.test(cells[1] ?? "")) continue;
     const scenario = cells[2] ?? "";
@@ -86,9 +87,14 @@ describe("T29 the matrix data is the cahier's (recette.md)", () => {
     }
   });
 
-  it("RV-12: the parser can fail (a changed letter is seen)", () => {
-    const row = ROWS.find((r) => r.id === "DR03")!;
-    expect({ ...row.letters, Dir: "V" }).not.toEqual(parsed.get("DR03"));
+  it("RV-12: the parser can fail (a letter changed in a line of recette.md is seen, M3)", () => {
+    const line = recette.split("\n").find((l) => l.startsWith("| DR03 |"))!;
+    expect(line).toContain("Ops V,");
+    const changed = parseRecette(recette.replace(line, line.replace("Ops V,", "Ops G,")));
+    expect(changed.get("DR03")).toEqual({ ...parsed.get("DR03"), Ops: "G" });
+    expect(ROWS.find((r) => r.id === "DR03")!.letters).not.toEqual(changed.get("DR03"));
+    // a line that cannot be read is an error, not a silent skip
+    expect(() => parseRecette(line.replace("Ops V,", "Ops,"))).toThrow(/DR03: cannot read/);
   });
 });
 
@@ -148,11 +154,39 @@ describe("T29 the contract's x-roles equal what the letters allow", () => {
     }
   });
 
+  it("S4: a finding's reason cites its issue (a number, or #NEW-<route> until the lead files it), never issue 229 (the false finding of listDevices)", () => {
+    for (const f of KNOWN_FINDINGS) {
+      expect(f.reason, `${f.operation} ${f.role}`).toMatch(/#(\d+|NEW-[\w-]+)/);
+      expect(f.reason, `${f.operation} ${f.role}`).not.toContain(`#${229}`);
+    }
+  });
+
+  it("S2: KNOWN_FINDINGS never holds an access outside rights (a role the cahier refuses and the contract lets in is fixed before merge, in its own PR)", () => {
+    expect(KNOWN_FINDINGS.filter((f) => f.direction === "refusedButAllowed")).toEqual([]);
+  });
+
   it("an extra role names a mapped operation and a reason", () => {
     for (const [id, extras] of Object.entries(EXTRA_ROLES)) {
       expect(mapped.has(id), id).toBe(true);
       for (const e of extras) expect(e.reason.length).toBeGreaterThan(10);
     }
+  });
+
+  it("S3: EXTRA_ROLES holds exactly the driver's own phones (cahier p.60) and nothing else", () => {
+    const roles = Object.fromEntries(
+      Object.entries(EXTRA_ROLES).map(([id, extras]) => [id, extras.map((e) => e.role)]),
+    );
+    expect(roles).toEqual({ listDevices: ["driver"], deleteDevice: ["driver"] });
+  });
+
+  it("S1: a letter filter narrows one operation: validating a loss is Ops D alone, declaring it is D, G or A", () => {
+    expect(cahierRoles("validateLoss")).toEqual(["operations"]);
+    expect(cahierRoles("declareLoss")).toEqual(["agent", "logistics", "operations"]);
+    // without the filter the same row would let Agt and Log validate (the contract's x-roles say Ops only)
+    const dr11 = ROWS.find((r) => r.id === "DR11")!;
+    expect(rowRoles(dr11, "write").sort()).toEqual(["agent", "logistics", "operations"]);
+    expect(rowRoles(dr11, "write", ["D"])).toEqual(["operations"]);
+    expect(rolesOf("validateLoss")).toEqual(["operations"]);
   });
 
   it("V alone never writes: a DR row whose only letters are V gives a write route no role", () => {
@@ -209,5 +243,15 @@ describe("T29 every route the API registers is in a row or in the short list of 
       if (method === "GET") expect([...kinds], id).toEqual(["read"]);
       if (["PATCH", "PUT", "DELETE"].includes(method!)) expect([...kinds], id).toEqual(["write"]);
     }
+  });
+
+  it("M1: the POST routes mapped as a read are exactly POST_READS (a new one is a decision, not a side effect)", async () => {
+    const routes = await registered();
+    const postReads = [...mappedOperations()]
+      .filter(([id, { kinds }]) => routes.get(id)!.startsWith("POST ") && kinds.has("read"))
+      .map(([id]) => id);
+    expect(postReads.sort()).toEqual([...POST_READS].sort());
+    for (const id of POST_READS)
+      expect([...mappedOperations().get(id)!.kinds], id).toEqual(["read"]);
   });
 });

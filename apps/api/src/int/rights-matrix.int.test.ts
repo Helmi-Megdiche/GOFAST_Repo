@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,8 +8,14 @@ import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { claimsOptions } from "../claims/wiring.ts";
+import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
+import { multipartForm } from "../contact/multipart-form.ts";
+import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
+import { dispatchOptions } from "../dispatch/wiring.ts";
 import { enrol } from "../driver/enrol-cli.ts";
+import type { FileStore } from "../files/file-store.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -21,7 +27,14 @@ import {
   cahierRoles,
   mappedOperations,
 } from "./rights-matrix.ts";
-import { stagingEnrol, startPgBouncer, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import {
+  seedMerchants,
+  stagingEnrol,
+  startPgBouncer,
+  startRedis,
+  startTestDb,
+  type TestDb,
+} from "./harness.ts";
 
 // GH-54 T29: every mapped route of the cahier's matrix (rights-matrix.ts) is called as each of the 11 signed-in roles and with no session,
 // against the real API, PostgreSQL behind PgBouncer, and Redis. The letters are the cahier's, not the contract's: a role the cahier allows
@@ -33,6 +46,7 @@ const ORIGIN = "https://gofast.example";
 const SECRET = "s".repeat(40);
 const PIN = "4821";
 const WEB = "https://app.gofast.example";
+const HMAC = "h".repeat(40);
 
 let testDb: TestDb;
 let stopBouncer: () => Promise<void>;
@@ -40,7 +54,9 @@ let stopRedis: () => Promise<void>;
 let redis: Redis;
 let db: Db;
 let migrator: pg.Client;
+let captcha: AltchaCaptcha;
 let app: NestFastifyApplication;
+let ids: Awaited<ReturnType<typeof seedMerchants>>;
 const passwords = new Passwords();
 // The driver routes read this clock, ahead of the database's now(), so removed_at is never before enrolled_at (as driver-signin.int.test.ts).
 const clock = { now: Date.now() + 3_600_000 };
@@ -67,14 +83,33 @@ beforeAll(async () => {
        ($2, 'Bravo', 'برافو', 'Bravo town', 'Ariana', ${square(10.1, 36)}, true)`,
     [ZONES.alpha, ZONES.bravo],
   );
+  // Two merchants with a company and an address each: the fixtures of the dispatch rows (orders on the road) hang on company A.
+  ids = await seedMerchants(testDb);
   const deps = { db, redis, authSecret: SECRET, totpKey: Buffer.alloc(32, 6), passwords };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  // The contact form is called with no attachment, so the store is never touched: one that fails loudly if it ever is.
+  const noFiles: FileStore = {
+    newKey: () => {
+      throw new Error("the matrix sends no attachment");
+    },
+    put: () => Promise.reject(new Error("the matrix sends no attachment")),
+    delete: () => Promise.reject(new Error("the matrix sends no attachment")),
+  };
+  captcha = new AltchaCaptcha({
+    hmacKey: HMAC,
+    ttlMs: 600_000,
+    maxNumber: 2_000, // a small search space, so the test solves it at once
+    used: new RedisUsedAnswers(redis),
+  });
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
+    claimsOptions({ db }),
+    dispatchOptions({ db }),
+    contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -99,7 +134,7 @@ let ipSeq = 0;
 const freshIp = () =>
   `10.${Math.floor(++ipSeq / 60000)}.${Math.floor(ipSeq / 250) % 250}.${ipSeq % 250}`;
 const call = (
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   opts: { body?: unknown; cookie?: string; key?: string; headers?: Record<string, string> } = {},
 ): Promise<Res> =>
@@ -263,12 +298,189 @@ const orderState = async (id: string) =>
     (await q("select count(*) as n from core.status_events where order_id = $1", [id])).rows,
   ]);
 
+// ---- fixtures of the claims, dispatch, driver and contact rows ---------------------------------------------------------------------------
+
+/** A claim of `owner` on a fresh order of theirs (any state of the order will do, GH-24). Its reference is `T-0001`-shaped. */
+async function newTicket(owner: Actor): Promise<string> {
+  const order = await newOrder(owner);
+  const res = await call("POST", "/v1/tickets", {
+    body: {
+      order_code: order.tracking_number,
+      category: "damage",
+      message: "Le colis est arrivé abîmé.",
+    },
+    cookie: owner.cookie,
+    key: randomUUID(),
+  });
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  return res.json().ref as string;
+}
+const ticketState = async (ref: string) =>
+  JSON.stringify([
+    (await q("select status, closed_at from core.tickets where ref = $1", [ref])).rows,
+    (
+      await q(
+        "select count(*) as n from core.ticket_messages m join core.tickets t on t.id = m.ticket_id where t.ref = $1",
+        [ref],
+      )
+    ).rows,
+  ]);
+
+let roadSeq = 0;
+/** An order of company A on the road with two parcels `in_transit` (the fixture of `dispatch.int.test.ts`). */
+async function onTheRoad(): Promise<{ order: string; parcels: string[] }> {
+  roadSeq += 1;
+  const order = randomUUID();
+  const recipient = randomUUID();
+  await q(
+    `insert into core.recipients (id, owner_company_id, name, phone_e164) values ($1, $2, 'D', '+21620000099')`,
+    [recipient, ids.companyA],
+  );
+  await q(
+    `insert into core.orders (id, tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status)
+     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, 'in_transit')`,
+    [
+      order,
+      `FG-R${String(roadSeq).padStart(3, "0")}-0000`,
+      ids.companyA,
+      ids.userA,
+      ids.addressA,
+      recipient,
+    ],
+  );
+  await q(
+    `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, 'in_transit'), ($1, 'small', 900, 'codeOrPhotoWithPosition', 2, 'in_transit')`,
+    [order],
+  );
+  const parcels = (
+    await q("select id from core.parcels where order_id = $1 order by position", [order])
+  ).rows.map((r) => r.id as string);
+  return { order, parcels };
+}
+/** Everything a dispatch move can change on one order: its status, its parcels, its events, its declarations, its audit rows, its missions. */
+const roadState = async (order: string) =>
+  JSON.stringify(
+    (
+      await q(
+        `select (select status from core.orders where id = $1) as order_status,
+                (select string_agg(status || ':' || attempts, ',' order by position) from core.parcels where order_id = $1) as parcels,
+                (select count(*) from core.status_events where order_id = $1) as events,
+                (select count(*) from core.loss_declarations where order_id = $1) as declarations,
+                (select count(*) from gestion.audit_events where details->>'order_id' = $1::text) as audits,
+                (select string_agg(status || ':' || coalesce(end_reason, ''), ',') from core.missions where order_id = $1) as missions,
+                (select pickup_slot_start from core.orders where id = $1) as slot`,
+        [order],
+      )
+    ).rows,
+  );
+/** A confirmed order waiting for a driver. */
+async function confirmedOrder(): Promise<string> {
+  const { order } = await onTheRoad();
+  await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+  await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+  return order;
+}
+const FROM_ROAD = { from: "in_transit" };
+const FAILED = { from: "delivery_failed" };
+
+/** An order with a pickup mission of `driverId` (the fixture of `driver-missions.int.test.ts`, fake names and phones). */
+async function offerMission(driverId: string, status: "proposed" | "accepted"): Promise<string> {
+  roadSeq += 1;
+  const zones = (await q("select id from core.zones order by name")).rows as { id: string }[];
+  const owner = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('customer', 'individual', 'Client Test') returning id`,
+    )
+  ).rows[0].id as string;
+  const pickup = (
+    await q(
+      `insert into core.addresses (owner_account_id, line, landmark, zone_id, location)
+       values ($1, 'Rue du Départ 1', 'Près du café', $2, ST_SetSRID(ST_MakePoint(10.18, 36.8), 4326)::geography) returning id`,
+      [owner, zones[0]!.id],
+    )
+  ).rows[0].id as string;
+  const dest = (
+    await q(
+      `insert into core.addresses (owner_account_id, line, landmark, zone_id) values ($1, 'Avenue de l''Arrivée 9', '', $2) returning id`,
+      [owner, zones[1]!.id],
+    )
+  ).rows[0].id as string;
+  const recipient = (
+    await q(
+      `insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Leila Destinataire', $2, $3) returning id`,
+      [owner, `+2162099${String(1000 + roadSeq)}`, dest],
+    )
+  ).rows[0].id as string;
+  const order = (
+    await q(
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
+                                pickup_address_id, recipient_id, sender_name, sender_phone, pickup_slot_start, pickup_slot_end)
+       values ($1, $2, $2, 'standard', 'cashPickup', 'sender', 10000, $3, $4, 'Sami Expéditeur', '+21620555000', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
+      [`FG-R${String(roadSeq).padStart(3, "0")}-0001`, owner, pickup, recipient],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, cod_millimes, status) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, 0, 'to_collect')`,
+    [order],
+  );
+  await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+  return (
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at)
+       values ($1, $2, 'pickup', $3, now(), case when $3::text = 'accepted' then date_trunc('milliseconds', now() - interval '1 hour') end) returning id`,
+      [order, driverId, status],
+    )
+  ).rows[0].id as string;
+}
+/** A driver on duty with a mission (R4: accepting needs the duty), made fresh for each call. */
+async function driverWithMission(status: "proposed" | "accepted") {
+  const d = await driverActor();
+  await q(`insert into core.driver_duty (driver_id, on_duty, since) values ($1, true, now())`, [
+    d.id,
+  ]);
+  return { d, mission: await offerMission(d.id, status) };
+}
+const missionState = async (id: string) =>
+  JSON.stringify(
+    (
+      await q(
+        "select status, accepted_at, arrived_at, refusal_reason from core.missions where id = $1",
+        [id],
+      )
+    ).rows,
+  );
+
+/** What the widget does: find the number, send it back (the real ALTCHA check, a small search space). */
+async function solvedCaptcha(): Promise<string> {
+  const res = await call("GET", "/v1/captcha-challenges");
+  expect(res.statusCode).toBe(200);
+  const c = res.json() as CaptchaChallenge;
+  for (let n = 0; n <= c.maxnumber; n += 1)
+    if (
+      createHash("sha256")
+        .update(c.salt + n)
+        .digest("hex") === c.challenge
+    )
+      return Buffer.from(
+        JSON.stringify({
+          algorithm: c.algorithm,
+          challenge: c.challenge,
+          number: n,
+          salt: c.salt,
+          signature: c.signature,
+        }),
+      ).toString("base64");
+  throw new Error("unsolvable challenge");
+}
+
 // What every role signs in with, and what the reads share.
 const actors: Record<string, Actor> = {};
 let shared: {
   individualOrder: Awaited<ReturnType<typeof newOrder>>;
   merchantOrder: Awaited<ReturnType<typeof newOrder>>;
   quote: { id: string };
+  individualTicket: string;
+  merchantTicket: string;
 };
 async function seedShared() {
   for (const role of SIGNED_IN_ROLES) {
@@ -278,15 +490,18 @@ async function seedShared() {
     individualOrder: await newOrder(actors.individual!),
     merchantOrder: await newOrder(actors.merchant!),
     quote: await newQuote(),
+    individualTicket: await newTicket(actors.individual!),
+    merchantTicket: await newTicket(actors.merchant!),
   };
 }
 
 // ---- how each mapped operation is called ---------------------------------------------------------------------------------------------
 
 type Prepared = {
-  method: "GET" | "POST" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "DELETE";
   url: string;
   body?: unknown;
+  headers?: Record<string, string>;
   key?: string;
   /** The session to use when the role's own one cannot be reused (a driver who removes their own phone ends it). */
   cookie?: string;
@@ -391,6 +606,283 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+
+  // ---- claims (EX10): a customer's own claims; the staff side is refused by the contract (DR21, #NEW-staff-tickets) ----
+  createTicket: {
+    success: 201,
+    prepare: async (actor) => {
+      const order = await newOrder(ownerOf(actor));
+      return {
+        method: "POST",
+        url: "/v1/tickets",
+        body: {
+          order_code: order.tracking_number,
+          category: "damage",
+          message: "Le colis est arrivé abîmé.",
+        },
+        key: randomUUID(),
+        snapshot: async () => String((await q("select count(*) as n from core.tickets")).rows[0].n),
+      };
+    },
+  },
+  listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
+  getTicket: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/tickets/${actor.role === "merchant" ? shared.merchantTicket : shared.individualTicket}`,
+    }),
+  },
+  createTicketMessage: {
+    success: 201,
+    prepare: async (actor) => {
+      const ref = await newTicket(ownerOf(actor));
+      return {
+        method: "POST",
+        url: `/v1/tickets/${ref}/messages`,
+        body: { message: "Voici les photos." },
+        key: randomUUID(),
+        snapshot: () => ticketState(ref),
+      };
+    },
+  },
+  reopenTicket: {
+    success: 200,
+    prepare: async (actor) => {
+      const ref = await newTicket(ownerOf(actor));
+      // The back-office (#44) closes a claim; the superuser stands in, two days back.
+      await q(
+        `update core.tickets set created_at = now() - interval '3 days', status = 'resolved', closed_at = now() - interval '2 days', updated_at = now() - interval '2 days' where ref = $1`,
+        [ref],
+      );
+      return {
+        method: "POST",
+        url: `/v1/tickets/${ref}/reopen`,
+        snapshot: () => ticketState(ref),
+      };
+    },
+  },
+
+  // ---- dispatch and incidents (DR06, DR08, DR10, DR11) ----
+  declareLoss: {
+    success: 201,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/loss-declarations`,
+        body: { ...FROM_ROAD, reason: "introuvable" },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  validateLoss: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      // Declared by an agent, so that Operations is another person (R1); the agent is refused on the validation itself (Ops D alone).
+      const declared = await call("POST", `/v1/parcels/${parcels[0]}/loss-declarations`, {
+        body: { ...FROM_ROAD, reason: "introuvable" },
+        cookie: actors.agent!.cookie,
+      });
+      expect(declared.statusCode, JSON.stringify(declared.json())).toBe(201);
+      return {
+        method: "POST",
+        url: `/v1/loss-declarations/${declared.json().id}/validate`,
+        body: FROM_ROAD,
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  retryParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'delivery_failed', attempts = 1 where id = $1", [
+        parcels[0],
+      ]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/retry`,
+        body: FAILED,
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  foundParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'lost' where id = $1", [parcels[0]]);
+      await q("update core.parcels set status = 'handed_over' where id = $1", [parcels[1]]);
+      await q("update core.orders set status = 'partially_delivered' where id = $1", [order]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/found`,
+        body: { from: "lost" },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  returnParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      // R5: the status first (the trigger counts the move), then the count.
+      await q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);
+      await q("update core.parcels set attempts = 1 where id = $1", [parcels[0]]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/return`,
+        body: { ...FAILED, reason: "retour demandé" },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  assignMission: {
+    success: 201,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      return {
+        method: "POST",
+        url: "/v1/dispatch/assignments",
+        body: { order_id: order, driver_id: actors.driver!.id },
+        key: randomUUID(),
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  unassignMission: {
+    success: 200,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      const assigned = await call("POST", "/v1/dispatch/assignments", {
+        body: { order_id: order, driver_id: actors.driver!.id },
+        cookie: actors.operations!.cookie,
+        key: randomUUID(),
+      });
+      expect(assigned.statusCode, JSON.stringify(assigned.json())).toBe(201);
+      return {
+        method: "DELETE",
+        url: `/v1/dispatch/assignments?mission_id=${assigned.json().mission_id}&from=proposed`,
+        key: randomUUID(),
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  rescheduleOrder: {
+    success: 200,
+    prepare: async () => {
+      const { order } = await onTheRoad();
+      await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+      await q(
+        `update core.orders set status = 'pickup_failed', service = 'standard', pickup_slot_start = $2, pickup_slot_end = $3,
+                delivery_slot_start = null, delivery_slot_end = null where id = $1`,
+        [order, hoursAhead(-5), hoursAhead(-3)],
+      );
+      return {
+        method: "POST",
+        url: `/v1/orders/${order}/reschedule`,
+        body: { from: "pickup_failed", slot: { start_at: hoursAhead(24), end_at: hoursAhead(26) } },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+
+  // ---- the driver's own duty and missions (EX14, EX15) ----
+  getDriverDuty: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/driver/duty" }) },
+  setDriverDuty: {
+    success: 200,
+    prepare: async (actor) => {
+      // A fresh driver for each call, so that going on duty is a write the refused roles can be checked against.
+      const own = actor.role === "driver" ? await driverActor() : undefined;
+      const target = own ?? (await driverActor());
+      return {
+        method: "PUT",
+        url: "/v1/driver/duty",
+        body: { on_duty: true },
+        cookie: own?.cookie,
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select on_duty, since from core.driver_duty where driver_id = $1", [
+                target.id,
+              ])
+            ).rows,
+          ),
+      };
+    },
+  },
+  listMissions: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/missions" }) },
+  acceptMission: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, mission } = await driverWithMission("proposed");
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/accept`,
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => missionState(mission),
+      };
+    },
+  },
+  refuseMission: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, mission } = await driverWithMission("proposed");
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/refuse`,
+        body: { reason: "indisponible" },
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => missionState(mission),
+      };
+    },
+  },
+  createMissionEvent: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, mission } = await driverWithMission("accepted");
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/events`,
+        body: {
+          event_id: randomUUID(),
+          occurred_at: new Date(clock.now).toISOString(),
+          type: "arrived",
+        },
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => missionState(mission),
+      };
+    },
+  },
+
+  // ---- the public contact form (EX01): a visitor, and everyone signed in, send it ----
+  getCaptchaChallenge: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/captcha-challenges" }),
+  },
+  createContactRequest: {
+    success: 201,
+    prepare: async () => {
+      seq += 1;
+      const form = multipartForm({
+        type: "claim",
+        name: "Salma Test",
+        phone: `+2162011${String(1000 + (seq % 9000))}`,
+        email: "salma@example.tn",
+        message: "Mon colis est arrivé abîmé.",
+        altcha: await solvedCaptcha(),
+      });
+      return {
+        method: "POST",
+        url: "/v1/contact-requests",
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+      };
+    },
+  },
 };
 
 /** What the matrix expects of one role on one operation: the cahier's answer, or today's answer where a finding is known. */
@@ -441,6 +933,7 @@ for (const [operation, { rows }] of mappedOperations()) {
         const before = await prepared.snapshot?.();
         const res = await call(prepared.method, prepared.url, {
           body: prepared.body,
+          headers: prepared.headers,
           cookie: prepared.cookie ?? actor.cookie,
           key: prepared.key,
         });
@@ -461,6 +954,7 @@ for (const [operation, { rows }] of mappedOperations()) {
       const before = await prepared.snapshot?.();
       const res = await call(prepared.method, prepared.url, {
         body: prepared.body,
+        headers: prepared.headers,
         key: prepared.key,
       });
       if (isPublic) {
@@ -532,17 +1026,18 @@ describe("EX06 EX07: an owner sees and cancels their own orders, another's is a 
       [individual, theirs],
       [merchant, mine],
     ] as const) {
-      expect((await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).statusCode).toBe(
-        404,
-      );
-      expect(
-        (
-          await call("POST", `/v1/orders/${order.id}/cancel`, {
-            cookie: who.cookie,
-            body: { accepted_fee: "none" },
-          })
-        ).statusCode,
-      ).toBe(404);
+      // M2: the cross-kind answer is the unknown id's answer, status and body (trace id aside), on the read and on the cancel.
+      const read = (id: string) => call("GET", `/v1/orders/${id}`, { cookie: who.cookie });
+      const cancel = (id: string) =>
+        call("POST", `/v1/orders/${id}/cancel`, {
+          cookie: who.cookie,
+          body: { accepted_fee: "none" },
+        });
+      for (const act of [read, cancel]) {
+        const [x, y] = sameError(await act(order.id), await act(randomUUID()));
+        expect(x.status).toBe(404);
+        expect(x).toEqual(y);
+      }
     }
     expect([await orderState(mine.id), await orderState(theirs.id)]).toEqual(before);
   });

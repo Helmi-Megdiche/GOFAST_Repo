@@ -67,7 +67,11 @@ export const PENDING_ROLES: Record<string, number> = {
   RH: 227,
 };
 
-export type Mapped = { id: string; kind: Kind };
+/**
+ * One operation of a row. `only` (S1, round 1 of #273) narrows the letters that reach the operation: validating a loss is Ops D alone,
+ * while declaring it is D, G or A. With no `only`, the kind decides (a read: any letter; a write: D, G, A or M).
+ */
+export type Mapped = { id: string; kind: Kind; only?: Letter[] };
 
 export type Row = {
   /** `DR03`, `EX06`. */
@@ -86,7 +90,17 @@ const BO = "back-office routes (#43 to #47)";
 const DISPATCH = "dispatch routes (#26)";
 
 const read = (id: string): Mapped => ({ id, kind: "read" });
-const write = (id: string): Mapped => ({ id, kind: "write" });
+const write = (id: string, only?: Letter[]): Mapped => ({
+  id,
+  kind: "write",
+  ...(only ? { only } : {}),
+});
+
+/**
+ * The POST routes that are a read of the cahier: a visitor gets them (a price, a zone check, the contact form), so a V letter lets the role in.
+ * The unit test fails on a POST mapped as a read that is not listed here, and on an entry that is not mapped as a read (M1, round 1 of #273).
+ */
+export const POST_READS = ["createQuote", "createZoneCheck", "createContactRequest"] as const;
 
 /** Every DR and EX row of recette.md, in its order. The unit test checks the letters against the file. */
 export const ROWS: Row[] = [
@@ -117,8 +131,8 @@ export const ROWS: Row[] = [
   {
     id: "DR06",
     letters: { Ops: "G", Agt: "G", Log: "A", Adm: "G" },
-    operations: [write("cancelOrder")],
-    missing: { what: "modify an order (no route)", blockedBy: DISPATCH },
+    operations: [write("cancelOrder"), write("rescheduleOrder")],
+    missing: { what: "modify an order beyond its slot (no route)", blockedBy: DISPATCH },
   },
   {
     id: "DR07",
@@ -129,8 +143,7 @@ export const ROWS: Row[] = [
   {
     id: "DR08",
     letters: { Ops: "G", Log: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `assign or remove a driver: ${DISPATCH}`,
+    operations: [write("assignMission"), write("unassignMission")],
   },
   {
     id: "DR09",
@@ -141,14 +154,13 @@ export const ROWS: Row[] = [
   {
     id: "DR10",
     letters: { Ops: "G", Agt: "G", Log: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `handle an incident or a return: ${DISPATCH}`,
+    operations: [write("retryParcel"), write("foundParcel"), write("returnParcel")],
   },
   {
     id: "DR11",
     letters: { Ops: "D", Agt: "A", Log: "A" },
-    operations: [],
-    blockedBy: `declare a lost parcel: ${DISPATCH}`,
+    // Declaring is D, G or A (Ops, Agt, Log); validating the declaration is D alone (Ops), by someone other than the declarer (R1).
+    operations: [write("declareLoss"), write("validateLoss", ["D"])],
   },
   {
     id: "DR12",
@@ -203,7 +215,8 @@ export const ROWS: Row[] = [
     id: "DR21",
     letters: { Dir: "V", Ops: "G", Agt: "A", Log: "V", SC: "G", Cpt: "V", Adm: "G" },
     operations: [],
-    blockedBy: "claims routes (#24)",
+    blockedBy:
+      "the staff side of /v1/tickets (#NEW-staff-tickets): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
   },
   { id: "DR22", letters: { SC: "A" }, operations: [], blockedBy: `propose a credit note: ${BO}` },
   { id: "DR23", letters: { Ops: "D" }, operations: [], blockedBy: `validate a credit note: ${BO}` },
@@ -269,7 +282,12 @@ export const ROWS: Row[] = [
   {
     id: "EX01",
     letters: { Visiteur: "V", Destinataire: "V", Particulier: "V", Commerçant: "V", Livreur: "V" },
-    operations: [read("listServices"), read("createZoneCheck")],
+    operations: [
+      read("listServices"),
+      read("createZoneCheck"),
+      read("getCaptchaChallenge"),
+      read("createContactRequest"),
+    ],
   },
   {
     id: "EX02",
@@ -304,8 +322,13 @@ export const ROWS: Row[] = [
   {
     id: "EX10",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [],
-    blockedBy: "claims routes (#24)",
+    operations: [
+      write("createTicket"),
+      read("listTickets"),
+      read("getTicket"),
+      write("createTicketMessage"),
+      write("reopenTicket"),
+    ],
   },
   {
     id: "EX11",
@@ -328,14 +351,22 @@ export const ROWS: Row[] = [
   {
     id: "EX14",
     letters: { Livreur: "M" },
-    operations: [],
-    blockedBy: "mission routes (#205, DA3)",
+    operations: [
+      read("getDriverDuty"),
+      write("setDriverDuty"),
+      read("listMissions"),
+      write("acceptMission"),
+      write("refuseMission"),
+    ],
   },
   {
     id: "EX15",
     letters: { Livreur: "M" },
-    operations: [],
-    blockedBy: "mission events and proof (#205, DA3 and #50)",
+    operations: [write("createMissionEvent")],
+    missing: {
+      what: "proofs and the other state changes (no route)",
+      blockedBy: "proof routes (#50)",
+    },
   },
   { id: "EX16", letters: { Livreur: "M" }, operations: [], blockedBy: "position route (#205)" },
   { id: "EX17", letters: { Livreur: "M" }, operations: [], blockedBy: "driver cash routes (#205)" },
@@ -388,6 +419,8 @@ export const NO_ROW: Record<string, string> = {
   deleteRecipient: "own saved recipients of a customer",
   getDriverDevice: "sign-in hint of a phone, public by design (LIV-01); driver-signin.int.test.ts",
   createDriverSession: "driver sign-in by phone and PIN (LIV-01); driver-signin.int.test.ts",
+  getMyBalance:
+    'own balance of an individual; `return-balance.int.test.ts` "GH-182 R605: GET /v1/me/balance" (a merchant gets 403)',
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
 };
@@ -425,12 +458,13 @@ export const SIGNED_IN_ROLES = [
 const WRITE_LETTERS = { DR: ["D", "G", "A"], EX: ["M"] } as const;
 
 /** The contract roles one row gives access to on one route of the given kind. A `public` entry means everyone. */
-export function rowRoles(row: Row, kind: Kind): string[] {
+export function rowRoles(row: Row, kind: Kind, only?: readonly Letter[]): string[] {
   const family = row.id.startsWith("DR") ? "DR" : "EX";
   const allowed = Object.entries(row.letters)
     .filter(
       ([, letter]) =>
-        kind === "read" || (WRITE_LETTERS[family] as readonly string[]).includes(letter),
+        (kind === "read" || (WRITE_LETTERS[family] as readonly string[]).includes(letter)) &&
+        (only === undefined || only.includes(letter)),
     )
     .map(([role]) => CAHIER_TO_CONTRACT[role]!);
   // A visitor gets in, so does everyone: the contract says `public` and nothing else on such a route.
@@ -446,7 +480,8 @@ export function cahierRoles(operationId: string): string[] {
   const roles = new Set<string>();
   for (const row of ROWS)
     for (const mapped of row.operations)
-      if (mapped.id === operationId) for (const r of rowRoles(row, mapped.kind)) roles.add(r);
+      if (mapped.id === operationId)
+        for (const r of rowRoles(row, mapped.kind, mapped.only)) roles.add(r);
   for (const e of EXTRA_ROLES[operationId] ?? []) roles.add(e.role);
   const pending = new Set(Object.keys(PENDING_ROLES).map((k) => CAHIER_TO_CONTRACT[k]!));
   const out = [...roles].filter((r) => !pending.has(r));
