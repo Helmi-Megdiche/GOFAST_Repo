@@ -1943,6 +1943,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "getDriver",
       "getDriverProfile",
       "listDispatchDrivers",
       "listDrivers",
@@ -1983,6 +1984,46 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(text(props("DriverListItem").vehicle_kind)).toContain("VehicleKind");
     expect(text(props("DriverListItem").insurance_until)).toContain('"format":"date"');
     expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
+  });
+
+  it("DR19 BO-11 GH-223: GET /v1/drivers/{id} returns one list row, same roles as the list, 404 when unknown", () => {
+    const o = find("getDriver");
+    expect(o.path).toBe("/v1/drivers/{id}");
+    expect(o.method).toBe("GET");
+    expect(rolesOf("getDriver")).toEqual(rolesOf("listDrivers"));
+    expect(o.op.tags).toEqual(find("listDrivers").op.tags);
+    expect(o.op["x-cahier"]).toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(text(o.op.parameters)).toContain("components/parameters/DriverId");
+    const ref = (r: Json) =>
+      (((r["200"] as Json).content as Json)["application/json"] as Json).schema as Json;
+    const itemRef = ((props("DriverList").items as Json).items as Json).$ref;
+    expect(itemRef).toBe("#/components/schemas/DriverListItem");
+    expect(ref(o.op.responses as Json).$ref).toBe("#/components/schemas/DriverListItem");
+    expect(ref(find("listDrivers").op.responses as Json).$ref).toBe(
+      "#/components/schemas/DriverList",
+    );
+    expect(Object.keys(o.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+    );
+    expect(String(o.op.description)).toContain("DR19");
+  });
+
+  it("BO-11 GH-223: GET /v1/devices has an optional driver_id uuid filter and keeps its roles", () => {
+    const p = parametersOf(find("listDevices").op).find((x) => x.name === "driver_id");
+    expect(p).toBeDefined();
+    expect(p?.in).toBe("query");
+    expect(p?.required ?? false).toBe(false);
+    expect(text(p?.schema)).toMatch(/uuid|ResourceId/);
+    const d = String(p?.description);
+    expect(d).toMatch(/unknown driver_id/);
+    expect(d).toMatch(/another driver's id/);
+    expect(d).toMatch(/200 with an empty page/);
+    expect(d).toMatch(/never 403 or 404/);
+    const resp = find("listDevices").op.responses as Json;
+    expect(Object.keys(resp)).toContain("200");
+    expect(Object.keys(resp)).not.toContain("404");
+    expect(rolesOf("listDevices")).toEqual(["admin", "driver", "logistics"]);
   });
 
   it("R302 GH-223: paper states are ok, expired, missing; expired and missing block assignment; GES-03 is L2", () => {
