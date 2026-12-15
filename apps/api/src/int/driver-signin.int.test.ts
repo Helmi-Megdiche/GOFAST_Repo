@@ -324,7 +324,9 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
       headers: { origin: ORIGIN, "content-type": "text/plain" },
       payload: JSON.stringify(body),
     });
-    expect(form.statusCode).not.toBe(201);
+    // supervisor nit: the exact code. A text/plain body is a string, so the body check (400, first in the contract's order) refuses it
+    // before the JSON rule; either way no cookie is set.
+    expect([form.statusCode, form.headers["set-cookie"]]).toEqual([400, undefined]);
     const bearer = await call("POST", "/v1/driver/sessions", {
       body: { ...body, transport: "bearer" },
       ip: freshIp(),
