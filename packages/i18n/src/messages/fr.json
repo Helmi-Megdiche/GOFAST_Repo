@@ -2016,6 +2016,126 @@
         "codNone": "Aucun",
         "codTotal": "Contre-remboursement à encaisser"
       }
+    },
+    "drivers": {
+      "list": {
+        "caption": "Liste des livreurs",
+        "loading": "Chargement des livreurs…",
+        "error": "Impossible de charger les livreurs.",
+        "retry": "Réessayer",
+        "empty": "Aucun livreur pour le moment.",
+        "notice": "Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302).",
+        "columns": {
+          "name": "Livreur",
+          "phone": "Téléphone",
+          "state": "État",
+          "vehicle": "Véhicule",
+          "zones": "Zones",
+          "insurance": "Assurance",
+          "inspection": "Visite technique"
+        },
+        "onDuty": "En service",
+        "offDuty": "Hors service",
+        "lastSeen": "Vu le <date></date>",
+        "neverSeen": "Jamais connecté",
+        "notSet": "Non renseigné",
+        "zonesCount": "{count, plural, =0 {Aucune zone} one {# zone} other {# zones}}",
+        "open": "Ouvrir",
+        "pagination": "Pages des livreurs",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "summary": "{count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page}"
+      },
+      "platform": {
+        "android": "Android",
+        "ios": "iPhone (l'application doit rester ouverte)"
+      },
+      "papers": {
+        "ok": "À jour",
+        "expired": "Expirée",
+        "missing": "Non renseignée"
+      },
+      "vehicles": {
+        "scooter": "Scooter",
+        "moto": "Moto",
+        "voiture": "Voiture",
+        "utilitaire_leger": "Utilitaire léger"
+      },
+      "detail": {
+        "back": "Livreurs",
+        "loading": "Chargement du livreur…",
+        "error": "Impossible de charger ce livreur.",
+        "retry": "Réessayer",
+        "notFound": {
+          "title": "Livreur introuvable",
+          "text": "Ce livreur n'existe pas."
+        },
+        "phone": "Téléphone",
+        "lastSeen": "Dernière connexion",
+        "platform": "Appareil",
+        "notSet": "Non renseigné",
+        "zonesTitle": "Zones couvertes",
+        "zonesNone": "Aucune zone : ce livreur ne peut recevoir aucune mission.",
+        "zoneInactive": "(désactivée)",
+        "vehicleTitle": "Véhicule et papiers",
+        "vehicle": "Véhicule",
+        "insurance": "Assurance",
+        "inspection": "Visite technique",
+        "until": "Valable jusqu'au <date></date>",
+        "blocked": "Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302).",
+        "saved": "Fiche enregistrée.",
+        "edit": {
+          "title": "Modifier la fiche",
+          "zones": "Zones couvertes",
+          "zonesHint": "La sélection remplace la liste actuelle. Seules les zones actives peuvent être données.",
+          "zonesLoading": "Chargement des zones…",
+          "zonesError": "Impossible de charger les zones.",
+          "vehicle": "Véhicule",
+          "vehicleNone": "Non renseigné",
+          "insurance": "Assurance valable jusqu'au",
+          "inspection": "Visite technique valable jusqu'au",
+          "dateHint": "Videz le champ pour effacer la date.",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…",
+          "noChange": "Aucun changement à enregistrer.",
+          "retryBusy": "Réessayer l'enregistrement",
+          "errors": {
+            "zones": "Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez.",
+            "vehicle_kind": "Choisissez un véhicule de la liste.",
+            "insurance_until": "Date d'assurance invalide.",
+            "inspection_until": "Date de visite invalide.",
+            "form": "Certaines valeurs sont refusées. Vérifiez la fiche.",
+            "forbidden": "Votre rôle ne permet pas de modifier cette fiche.",
+            "notFound": "Ce livreur n'existe plus.",
+            "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a été enregistré."
+          }
+        },
+        "devices": {
+          "title": "Téléphones",
+          "loading": "Chargement des téléphones…",
+          "loadError": "Impossible de charger les téléphones.",
+          "none": "Aucun téléphone actif.",
+          "unnamed": "Téléphone sans nom",
+          "enrolled": "Enregistré le <date></date>",
+          "lastSeen": "Dernière connexion : <date></date>",
+          "neverSeen": "Jamais connecté",
+          "revoke": "Révoquer ce téléphone",
+          "confirmTitle": "Révoquer ce téléphone ?",
+          "confirmText": "Le téléphone ne pourra plus se connecter et le livreur passera hors service. Cette action est enregistrée.",
+          "confirm": "Oui, révoquer",
+          "cancel": "Annuler",
+          "revoking": "Révocation…",
+          "revoked": "Téléphone révoqué. Le livreur est hors service.",
+          "errors": {
+            "forbidden": "Votre rôle ne permet pas de révoquer un téléphone.",
+            "gone": "Ce téléphone n'existe plus. La liste est mise à jour.",
+            "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a changé.",
+            "retry": "Réessayer"
+          }
+        }
+      }
     }
   },
   "driverApp": {

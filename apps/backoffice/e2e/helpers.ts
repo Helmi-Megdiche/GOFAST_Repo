@@ -62,6 +62,8 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** Any other route (drivers, zones, devices): the first handler that answers wins. Gets the call, body included. */
+    handlers?: ((call: Call) => Reply | undefined)[];
   } = {},
 ) {
   const state = {
@@ -74,6 +76,7 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    handlers: initial.handlers ?? [],
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -87,7 +90,8 @@ export async function fakeApi(
     } catch {
       body = undefined;
     }
-    state.calls.push({ method: request.method(), path, search: url.search, body });
+    const call: Call = { method: request.method(), path, search: url.search, body };
+    state.calls.push(call);
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({
         status: reply.status,
@@ -123,6 +127,11 @@ export async function fakeApi(
           : pick;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
+    }
+    for (const handler of state.handlers) {
+      const reply = handler(call);
+      if (reply === "abort") return route.abort("connectionfailed");
+      if (reply) return json(reply);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });
