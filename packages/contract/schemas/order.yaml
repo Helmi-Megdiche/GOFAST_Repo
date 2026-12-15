@@ -182,6 +182,60 @@ OrderCancelOption:
     fee_millimes:
       description: The fee of a `withFee` cancel. Null for every other option.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+OrderStaffDriver:
+  type: object
+  description: The driver of the active mission, as staff see it.
+  required: [id, name, phone]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+OrderStaffMission:
+  type: object
+  description: >-
+    The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired`
+    or `finished`.
+  required: [id, kind, status]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status:
+      description: Only the active states.
+      type: string
+      enum: [proposed, accepted, arrived]
+OrderStaff:
+  type: object
+  description: What only staff see on an order (BO-03).
+  required: [channel, driver, active_mission]
+  additionalProperties: false
+  properties:
+    channel:
+      description: How the order was placed. `phone` is a phone order (BO-04).
+      type: string
+      enum: [web, phone, api]
+    driver:
+      description: >-
+        The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission.
+      oneOf: [{ $ref: "#/OrderStaffDriver" }, { type: "null" }]
+    active_mission:
+      description: The active mission. Null when there is none.
+      oneOf: [{ $ref: "#/OrderStaffMission" }, { type: "null" }]
+OrderEventActor:
+  type: object
+  description: Who made a change, for staff (A03 history, "13 h 40, Mehdi").
+  required: [kind, name]
+  additionalProperties: false
+  properties:
+    kind:
+      type: string
+      description: >-
+        `customer` covers an individual, a merchant account and its team member.
+      enum: [system, customer, staff, driver]
+    name:
+      description: Null for `system`, and null once the account is closed (R105, RV-18).
+      type: [string, "null"]
 OrderFields:
   type: object
   required:
@@ -264,6 +318,12 @@ OrderFields:
       type: boolean
       description: The sender declared the parcels fragile.
       x-cahier: addition
+    staff:
+      description: >-
+        BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2
+        (#221); until then it is absent, so it is not in `required` yet.
+      x-cahier: addition
+      oneOf: [{ $ref: "#/OrderStaff" }, { type: "null" }]
 Order:
   description: An order as the list, the create and the confirm return it.
   allOf:
@@ -282,7 +342,7 @@ OrderDetail:
           x-cahier: addition
           description: >-
             The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time:
-            never who made the change or where.
+            never where. `actor` (who) is for staff only.
           items:
             type: object
             required: [status, at]
@@ -290,6 +350,12 @@ OrderDetail:
             properties:
               status: { $ref: "common.yaml#/OrderStatus" }
               at: { $ref: "common.yaml#/UtcTimestamp" }
+              actor:
+                description: >-
+                  Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it
+                  is not in `required` yet.
+                x-cahier: addition
+                oneOf: [{ $ref: "#/OrderEventActor" }, { type: "null" }]
   unevaluatedProperties: false
 OrderList:
   type: object
@@ -362,3 +428,16 @@ PublicTracking:
     parcel_outcomes:
       type: array
       items: { $ref: "common.yaml#/ParcelStatus" }
+CustomerLookup:
+  type: object
+  description: >-
+    The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance.
+  required: [id, kind, name, phone_verified]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    kind:
+      type: string
+      enum: [customer, merchant]
+    name: { type: string }
+    phone_verified: { type: boolean }
