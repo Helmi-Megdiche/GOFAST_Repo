@@ -1,5 +1,11 @@
 import { z } from "@/lib/zod";
-import { fileError, MAX_ATTACHMENT_BYTES, isValidTrackingCode } from "@fastgo/domain";
+import {
+  CLAIM_MESSAGE_MAX_CHARS,
+  CONTACT_NAME_MAX_CHARS,
+  fileError,
+  MAX_ATTACHMENT_BYTES,
+  isValidTrackingCode,
+} from "@fastgo/domain";
 import { DRIVER_DOCUMENTS, DRIVER_VEHICLES } from "../data/driver";
 
 /**
@@ -15,7 +21,9 @@ export type FormErrorCode =
   | "attachmentTooLarge"
   | "attachmentBadType"
   | "documentRequired"
-  | "captchaRequired";
+  | "captchaRequired"
+  | "nameTooLong"
+  | "messageTooLong";
 
 const code = (value: FormErrorCode) => value;
 
@@ -24,6 +32,9 @@ const PHONE = /^(?:\+216|00216)?\d{8}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const requiredText = z.string().refine((value) => value.trim() !== "", code("required"));
+
+/** Not over `max` code points once trimmed: the api's count (a pair of UTF-16 units is one character). */
+const within = (max: number) => (value: string) => [...value.trim()].length <= max;
 
 export const phoneField = z
   .string()
@@ -64,11 +75,11 @@ export type ZoneFormValues = z.infer<typeof zoneFormSchema>;
 
 export const contactFormSchema = z.object({
   type: z.enum(["question", "quote", "claim"]),
-  name: requiredText,
+  name: requiredText.refine(within(CONTACT_NAME_MAX_CHARS), code("nameTooLong")),
   phone: phoneField,
   email: emailField,
   trackingCode: optionalTrackingCodeField,
-  message: requiredText,
+  message: requiredText.refine(within(CLAIM_MESSAGE_MAX_CHARS), code("messageTooLong")),
   attachment: attachmentField,
   captchaToken: z.string().min(1, code("captchaRequired")),
 });

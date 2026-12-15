@@ -46,10 +46,12 @@ printf '%s\n' "$out" | grep -q 'FAIL  twin: injected phone' && ok "twin: without
 # smoke.env is .env.example plus the smoke values: every other key must have the same value in both, and the three
 # smoke values must be there. A key added to .env.example and forgotten here would start the stack without it.
 vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
-drift=$(diff <(vals ../.env.example | grep -v '^SITE_URL=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=') || true)
+drift=$(diff <(vals ../.env.example | grep -v -e '^SITE_URL=' -e '^WAF_ENGINE=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=') || true)
 [ -z "$drift" ] && ok "smoke.env agrees with .env.example" || { bad "smoke.env drifted from .env.example:"; printf '%s\n' "$drift"; }
 vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env | grep -qx 'ALLOWED_ORIGINS=https://localhost:18443' \
   && vals smoke.env | grep -qx 'API_DOMAINS=auth,orders,pricing,account' && ok "smoke.env: site, origin and api domains" || bad "smoke.env: site, origin or api domains missing"
+# GH-235: the smoke run blocks (On); a laptop starts in DetectionOnly. A smoke run in any other mode proves nothing about false positives.
+vals smoke.env | grep -qx 'WAF_ENGINE=On' && vals ../.env.example | grep -qx 'WAF_ENGINE=DetectionOnly' && ok "smoke.env: WAF_ENGINE=On, .env.example: DetectionOnly" || bad "smoke.env or .env.example: WAF_ENGINE not On / DetectionOnly"
 ! grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' smoke.env && ok "smoke.env: not production" || bad "smoke.env says APP_ENV=production"
 
 if command -v node > /dev/null 2>&1; then

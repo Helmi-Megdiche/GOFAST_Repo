@@ -242,9 +242,7 @@ const HIDDEN = [
   ["ESP-01 e-mail", "/fr/compte/email", FIXTURE_EMAIL],
   ["C04 invoices", "/fr/compte/factures", FIXTURE_INVOICE],
   ["C05 invoice detail", "/fr/compte/factures/F-2026-0001", FIXTURE_INVOICE],
-  ["C06 claims", "/fr/compte/reclamations", FIXTURE_INVOICE],
-  ["C07 new claim", "/fr/compte/reclamations/nouvelle", FIXTURE_INVOICE],
-  ["C07 claim detail", "/fr/compte/reclamations/R-0001", FIXTURE_INVOICE],
+  // ESP-06 (GH-33): C06 and C07 are on the API now, see claims-api.spec.ts.
 ] as const;
 
 for (const [name, path, absent] of HIDDEN) {
@@ -266,12 +264,13 @@ for (const [name, path, absent] of HIDDEN) {
 
 // 20-e: C08 and the saved pickers are on the API now: see address-book-api.spec.ts.
 
-test("hidden: the space nav offers no invoices or claims entry", async ({ page }) => {
+test("hidden: the space nav offers no invoices entry; the claims entry is there (ESP-06)", async ({
+  page,
+}) => {
   await fakeApi(page);
   await openProfile(page);
-  for (const href of ["/fr/compte/factures", "/fr/compte/reclamations"]) {
-    await expect(page.locator(`nav a[href="${href}"]`)).toHaveCount(0);
-  }
+  await expect(page.locator('nav a[href="/fr/compte/factures"]')).toHaveCount(0);
+  await expect(page.locator('nav a[href="/fr/compte/reclamations"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/commandes"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/profil"]').first()).toBeVisible();
 });
