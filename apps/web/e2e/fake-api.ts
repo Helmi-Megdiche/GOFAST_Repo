@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { components } from "@fastgo/contract";
+import { loadContractChecker } from "@fastgo/contract/check";
 
 /**
  * The API as the web SERVER sees it in api-mode e2e (GH-164): `page.route` cannot answer a read made
@@ -9,7 +10,8 @@ import type { components } from "@fastgo/contract";
  * The outage trick: a request with `Accept-Language: en` is answered 500 after 1.5 s, so /en home and
  * /en/services always show the loading text and then "prices unavailable". A failure is never kept by
  * the web, so this holds on every view and between parallel tests. No other api spec may expect
- * prices on /en. Fake values only.
+ * prices on /en. Fake values only. Every answer is checked against the contract before it is sent
+ * (#183 change 2): one the API never gives stops this server, so the run fails.
  */
 const catalog: components["schemas"]["ServiceCatalog"] = {
   offers: [
@@ -36,12 +38,19 @@ const catalog: components["schemas"]["ServiceCatalog"] = {
   zones: [],
 };
 
+const contract = loadContractChecker();
+const outage = {
+  error: { code: "INTERNAL_ERROR", message: "Fake error.", fields: [], trace_id: "tr-500" },
+};
+
 createServer((request, response) => {
   const send = (status: number, body: unknown) => {
+    if (status !== 404)
+      contract.assert({ method: request.method ?? "GET", url: request.url ?? "/", status, body });
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
   };
   if (request.method !== "GET" || request.url !== "/v1/services") return send(404, {});
-  if (request.headers["accept-language"] === "en") return void setTimeout(send, 1_500, 500, {});
+  if (request.headers["accept-language"] === "en") return void setTimeout(send, 1_500, 500, outage);
   send(200, catalog);
 }).listen(Number(process.env.FAKE_API_PORT ?? 3201), "127.0.0.1");

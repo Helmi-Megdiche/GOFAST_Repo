@@ -60,6 +60,13 @@ create or replace function core.staff_moves_orders() returns boolean
   language sql stable parallel safe set search_path = pg_catalog, core
   as $$ select core.actor_has('agent', 'operations', 'logistics', 'admin') $$;
 
+-- The back-office dashboard (BO-01, DR01): the six roles that open it. Management reads its counts
+-- although it does not read orders row by row; the function behind it runs as definer.
+create or replace function core.staff_reads_dashboard() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('management', 'operations', 'agent', 'logistics', 'customer_service',
+                              'admin') $$;
+
 create or replace function core.staff_handles_tickets() returns boolean
   language sql stable parallel safe set search_path = pg_catalog, core
   as $$ select core.actor_has('agent', 'operations', 'customer_service', 'admin') $$;
@@ -130,3 +137,19 @@ end $$;
 revoke execute on function core.protect(regclass, text, boolean) from public;
 revoke execute on function core.reference(regclass) from public;
 revoke execute on function core.hide_hashes_from_app(regclass) from public;
+
+-- GH-234 (FIN-06, DR27): who reads, counts and settles the drivers' cash. No admin (DR27), no agent, no customer service.
+-- Stored-role checks (RV-19) are made again inside the definers of migration 0033; these functions serve the RLS policies (the session's role).
+create or replace function core.staff_reads_cash() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('management', 'operations', 'logistics', 'accountant', 'cashier') $$;
+
+-- R705: only the cashier counts.
+create or replace function core.staff_counts_cash() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('cashier') $$;
+
+-- R704: the accountant settles a gap, management settles it too and decides an escalated one.
+create or replace function core.staff_resolves_cash() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('accountant', 'management') $$;

@@ -22,6 +22,7 @@ import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import {
   KNOWN_FINDINGS,
+  NO_SESSION_ROLES,
   ROWS,
   SIGNED_IN_ROLES,
   cahierRoles,
@@ -104,7 +105,7 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
-    ordersOptions({ ...deps, webUrl: WEB }),
+    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }), // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
@@ -954,9 +955,32 @@ for (const [operation, { rows }] of mappedOperations()) {
         }
       });
     }
-    it(`${rows.join(" ")} ${operation}: no session gets ${isPublic ? def.success : "401 AUTH_REQUIRED"}`, async () => {
+    // A guest (NO_SESSION_ROLES, #181) reaches the operation with no session: no 401. The call must come from the site (the operation opens a
+    // session, so CsrfGuard wants an allowed Origin and JSON), and with no Origin it is a 403 whatever else is wrong; with the Origin but no
+    // phone proof it is a 422 phoneRequired (the proof is what a guest brings in place of a session).
+    const guest = Object.values(NO_SESSION_ROLES).some((ids) => ids.includes(operation));
+    it(`${rows.join(" ")} ${operation}: no session gets ${isPublic ? def.success : guest ? "403 without the site's Origin, 422 phoneRequired with it" : "401 AUTH_REQUIRED"}`, async () => {
       const prepared = await def.prepare(actors.individual!);
       const before = await prepared.snapshot?.();
+      if (guest) {
+        const send = (headers: Record<string, string>) =>
+          call(prepared.method, prepared.url, {
+            body: prepared.body,
+            headers: { ...prepared.headers, ...headers },
+            key: prepared.key,
+          });
+        const bare = await send({});
+        expect(bare.statusCode).toBe(403);
+        expect(bare.json().error.code).toBe("ACCESS_DENIED");
+        const fromSite = await send({ origin: ORIGIN });
+        expect(fromSite.statusCode).toBe(422);
+        expect(fromSite.json().error.fields).toEqual([
+          { name: "phone_check_id", reason: "phoneRequired" },
+        ]);
+        if (prepared.snapshot)
+          expect(await prepared.snapshot(), "nothing was written").toBe(before);
+        return;
+      }
       const res = await call(prepared.method, prepared.url, {
         body: prepared.body,
         headers: prepared.headers,

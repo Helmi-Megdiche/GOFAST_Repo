@@ -1,0 +1,36 @@
+post:
+  operationId: createPositions
+  summary: Send a batch of positions
+  description: >-
+    Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each
+    `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; an `event_id` that appears twice in the same batch is recorded once, and the repeat is counted once in `ignored` (a duplicate `event_id` with other content inside one batch is `eventReused`, as above); the same
+    `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written
+    (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED
+    on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch
+    arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other
+    is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the
+    current `on_duty`.
+    Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are
+    personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). There is no route to read positions yet.
+    The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
+  tags: [driver]
+  x-roles: [driver]
+  x-replay: event
+  x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/PositionBatch" }
+  responses:
+    "200":
+      description: The batch is processed (the new positions are recorded, the known ones ignored).
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/PositionBatchResult" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

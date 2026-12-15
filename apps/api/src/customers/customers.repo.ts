@@ -4,7 +4,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 import type { Actor } from "../http/session.ts";
 import type { CustomerLookupOut, CustomersPort } from "./customers.service.ts";
 
-/** The customer lookup of BO-04: one definer, `core.find_customer` (0036). The app login has no other way to a stranger's account by phone. */
+/** The customer lookup of BO-04: one definer, `core.find_customer` (0039). The app login has no other way to a stranger's account by phone. */
 export class CustomersRepo implements CustomersPort {
   constructor(private readonly db: Db) {}
 

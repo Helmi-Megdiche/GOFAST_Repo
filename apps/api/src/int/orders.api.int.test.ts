@@ -98,7 +98,13 @@ type Res = { statusCode: number; headers: Record<string, unknown>; json: () => a
 const call = (
   method: "GET" | "POST",
   url: string,
-  opts: { body?: unknown; cookie?: string; key?: string; headers?: Record<string, string> } = {},
+  opts: {
+    body?: unknown;
+    cookie?: string;
+    key?: string;
+    headers?: Record<string, string>;
+    noOrigin?: boolean; // really send no Origin header (the default adds one)
+  } = {},
 ): Promise<Res> =>
   target.inject({
     method,
@@ -106,7 +112,8 @@ const call = (
     remoteAddress: ip,
     payload: opts.body as object | undefined,
     headers: {
-      origin: ORIGIN, // GH-192: always (the writes that open a session need it without a cookie)
+      // GH-192: by default (the writes that open a session need it without a cookie); `noOrigin` is how a test sends none.
+      ...(opts.noOrigin ? {} : { origin: ORIGIN }),
       ...(opts.cookie ? { cookie: `session=${opts.cookie}` } : {}),
       ...(opts.key ? { "idempotency-key": opts.key } : {}),
       ...opts.headers,
@@ -1114,7 +1121,9 @@ describe("GH-22 RV-05 R206 R607: the refusals, each with nothing written", () =>
     const quote = await newQuote();
     const before = await orders();
     const body = orderBody(quote, { phone: "+21620000000" });
-    expect((await call("POST", "/v1/orders", { body, key: randomUUID() })).statusCode).toBe(403);
+    expect(
+      (await call("POST", "/v1/orders", { body, key: randomUUID(), noOrigin: true })).statusCode,
+    ).toBe(403);
     const noProof = await call("POST", "/v1/orders", {
       body,
       key: randomUUID(),
@@ -2483,6 +2492,7 @@ describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant
     const res = await call("POST", "/v1/orders", {
       body: withCod(orderBody(await newQuote(), who), [0, 1]),
       key: randomUUID(),
+      noOrigin: true,
     });
     expect(res.statusCode).toBe(403);
     expect(await orders()).toBe(before);

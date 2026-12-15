@@ -52,6 +52,7 @@ post:
     journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
   tags: [orders]
   x-roles: [individual, merchant, guest, agent, operations, admin]
+  x-opens-session: true
   security:
     - sessionCookie: []
     - {}

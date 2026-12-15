@@ -7,6 +7,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { cashOptions } from "../cash/wiring.ts";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
@@ -16,10 +17,12 @@ import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { account as cashAccount, asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
+import { seedMerchants, stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 process.env.MSYS_NO_PATHCONV = "1";
 const run = promisify(execFile);
@@ -36,6 +39,8 @@ let sessionCookie = "";
 let staffCookie = "";
 let driverBearer = "";
 let logisticsCookie = "";
+let cashierCookie = "";
+let accountantCookie = "";
 const ORIGIN = "https://gofast.example";
 // The tracking number the contract gives as an example (common.yaml): Schemathesis tries examples first, so with this order in
 // the database the 200 answer is tested too, not only the 404.
@@ -144,7 +149,12 @@ beforeAll(async () => {
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
     // is tested in contact.int.test.ts).
     contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
-    driverOptions(deps),
+    // GH-230: the failure photo, with a memory store and a fake scan (the real ones are tested in driver-photos.int.test.ts).
+    driverOptions({
+      ...deps,
+      photos: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
+    cashOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -271,6 +281,62 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   logisticsCookie = await new SessionStore(redis).create(logistics, true, logisticsFrom);
+  // GH-234 (C3): the cash routes. One session per state for the enrolled driver (made through the definers, as the driver), a cashier and an
+  // accountant with the cookie. Ids made by Schemathesis answer 404 (documented); the lists carry the real sessions in every state, so the
+  // response schema is checked on each of them.
+  {
+    const merchants = await seedMerchants(testDb);
+    const priv = await individual(testDb);
+    const drv = { user: enrolled.driverId, role: "driver" };
+    const cashier = { user: await cashAccount(testDb, "cashier"), role: "cashier" };
+    const accountant = { user: await cashAccount(testDb, "accountant"), role: "accountant" };
+    cashierCookie = await new SessionStore(redis).create(cashier.user, true, "0");
+    accountantCookie = await new SessionStore(redis).create(accountant.user, true, "0");
+    const T = "2026-12-01T09:00:00Z";
+    const fn = (who: typeof drv, name: string, args: unknown[], types: string) =>
+      asApp(testDb, who, `select gestion.${name}(${types}) as r`, args);
+    for (const state of ["closed", "escalated", "gapPending", "counted", "declared", "open"]) {
+      const order = await seedOrder(testDb, merchants, priv, { total: 5000 });
+      const mission = await seedMission(testDb, order.id, enrolled.driverId);
+      const session = (
+        await asApp(
+          testDb,
+          drv,
+          "select gestion.record_cash_collection($1::uuid, $2::timestamptz) as r",
+          [mission, T],
+        )
+      )[0]!.r.session_id as string;
+      if (state === "open") break;
+      await fn(
+        drv,
+        "declare_cash_handover",
+        [session, "open", 5000, T],
+        "$1::uuid, $2, $3::bigint, $4::timestamptz",
+      );
+      if (state === "declared") continue;
+      const gap = state === "closed" ? 5000 : 4500;
+      await fn(
+        cashier,
+        "count_cash_session",
+        [session, "declared", gap, gap === 5000 ? null : "pièce manquante", T],
+        "$1::uuid, $2, $3::bigint, $4, $5::timestamptz",
+      );
+      if (state === "counted") continue;
+      await fn(
+        drv,
+        "confirm_cash_count",
+        [session, "counted", state === "closed", state === "closed" ? null : "je conteste", T],
+        "$1::uuid, $2, $3::boolean, $4, $5::timestamptz",
+      );
+      if (state === "escalated")
+        await fn(
+          accountant,
+          "resolve_cash_gap",
+          [session, "gapPending", "unjustified", "injustifié", T],
+          "$1::uuid, $2, $3, $4, $5::timestamptz",
+        );
+    }
+  }
   await app.listen(0, "0.0.0.0");
   port = (app.getHttpServer().address() as AddressInfo).port;
 });
@@ -491,6 +557,24 @@ describe("Schemathesis against the contract", () => {
       [`Authorization: Bearer ${driverBearer}`],
     );
   });
+  // GH-230 (LIV-10, R502): the failure photo with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's)
+  // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,
+  // the 200 `stored: false`, the 409, the 422 and the 503 are in driver-photos.int.test.ts. `ignored_auth` as above.
+  it("finds no difference on the failure photo upload, signed in with the bearer", async () => {
+    await schemathesis(
+      ["createMissionPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-230: the staff read of a photo, as Logistique. A photo id made by Schemathesis is 404 (documented); the 200 is in driver-photos.int.test.ts.
+  it("finds no difference on the failure photo read, signed in as Logistique", async () => {
+    await schemathesis(
+      ["getPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
   it("finds no difference on the phones, signed in as Logistique", async () => {
     await schemathesis(
       ["listDevices", "deleteDevice"],
@@ -505,6 +589,33 @@ describe("Schemathesis against the contract", () => {
       ["confirmOrder"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${staffCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-234 (C3): the cash routes, one run per role. An id made by Schemathesis is 404 (documented, EX17), a body that breaks the schema
+  // is 400 and the rules (409, 422) depend on the state of a session, so `positive_data_acceptance` is off like for the order routes.
+  // `negative_data_rejection` is off: the fixed session header means no request lacks it. `ignored_auth` is off on the bearer run (the
+  // routes list the cookie OR the bearer, see the driver runs above). The lists carry one session of each state, so every state's body is
+  // checked against the schema. The full flow, the roles and the refusals are in cash.int.test.ts.
+  it("finds no difference on the cash routes, signed in as the driver with the bearer", async () => {
+    await schemathesis(
+      ["listCashSessions", "getCashSession", "declareCashHandover", "confirmCashCount"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  it("finds no difference on the cash routes, signed in as the cashier", async () => {
+    await schemathesis(
+      ["listCashSessions", "getCashSession", "countCashSession"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${cashierCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the cash routes, signed in as the accountant", async () => {
+    await schemathesis(
+      ["listCashSessions", "getCashSession", "resolveCashGap"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${accountantCookie}`, `Origin: ${ORIGIN}`],
     );
   });
 });
