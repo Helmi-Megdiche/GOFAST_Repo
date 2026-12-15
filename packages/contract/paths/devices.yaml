@@ -13,6 +13,12 @@ get:
   parameters:
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
+    - name: driver_id
+      in: query
+      required: false
+      description: Filters to the devices enrolled for that driver. Optional. Same rights as the list (a driver only ever sees their own devices; Logistique and Admin see any driver's).
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
   responses:
     "200":
       description: One page.

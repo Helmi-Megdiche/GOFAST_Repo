@@ -105,6 +105,8 @@ paths:
     $ref: paths/dispatch-assignments.yaml
   /v1/drivers:
     $ref: paths/drivers.yaml
+  /v1/drivers/{id}:
+    $ref: paths/driver.yaml
   /v1/zones:
     $ref: paths/zones.yaml
   /v1/drivers/{id}/profile:
