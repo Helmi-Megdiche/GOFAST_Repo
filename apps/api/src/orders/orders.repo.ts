@@ -25,6 +25,7 @@ import {
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
+  type PhoneCustomer,
   ScopeTaken,
   type TrackingOut,
 } from "./orders.service.ts";
@@ -204,30 +205,58 @@ export class OrdersRepo implements OrdersPort {
     });
   }
 
+  /**
+   * BO-04 (GH-221, P2c): the customer a staff member orders for, through `core.phone_order_customer` (0035): the definer reads the STORED role of
+   * the caller (42501 for anyone but Agent, Operations, Admin) and answers null for every account that is not a customer to order for.
+   */
+  async phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null> {
+    return this.definer(() => this.run(actor, (tx) => this.readPhoneCustomer(tx, customerId)));
+  }
+
+  private async readPhoneCustomer(tx: Tx, customerId: string): Promise<PhoneCustomer | null> {
+    const r = await tx.execute(sql`select core.phone_order_customer(${customerId}::uuid) as c`);
+    const c = (r.rows as Raw[])[0]?.c as Raw | null | undefined;
+    if (!c) return null;
+    return {
+      id: c.id as string,
+      role: c.role as PhoneCustomer["role"],
+      phone: (c.phone as string | null) ?? null,
+      phoneVerified: c.phone_verified === true,
+      companyId: (c.company_id as string | null) ?? null,
+      returnBalanceMillimes: int(c.return_balance_millimes),
+    };
+  }
+
   // ---- create -----------------------------------------------------------------------------------------------
 
   async insert(plan: OrderPlan): Promise<OrderOut> {
+    // A customer's own order and a phone order differ in who owns the rows and whose account is guarded; the rest is one path.
+    return plan.customer ? this.definer(() => this.write(plan)) : this.write(plan);
+  }
+
+  private async write(plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
-    const owner =
-      actor.role === "merchant"
-        ? { account: null, company: actor.accountId }
-        : { account: actor.userId, company: null };
     return this.runRetry("createOrder", actor, async (tx) => {
-      // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
-      // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
-      // later waits for this transaction (the account row is always locked first).
-      const open = (
-        await tx.execute(
-          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
-        )
-      ).rows[0] as Raw | undefined;
-      if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
-      // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
-      // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
-      if (plan.returnFeeApplies) {
-        const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
-        if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
+      let owner: { account: string | null; company: string | null };
+      if (plan.customer) {
+        // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
+        // committed since the service's read is seen here. Same order of locks as everywhere: the staff account, then the customer's.
+        const c = await this.readPhoneCustomer(tx, plan.customer.id);
+        if (!c) throw new ApiError("NOT_FOUND");
+        if (!c.phoneVerified)
+          throw new ApiError("RULE_REFUSED", [{ name: "customer_id", reason: "phoneNotVerified" }]);
+        if (plan.returnFeeApplies && cashOrderBlocked(body.payment_mode, c.returnBalanceMillimes))
           throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+        owner =
+          c.role === "merchant"
+            ? { account: null, company: c.companyId }
+            : { account: c.id, company: null };
+      } else {
+        owner =
+          actor.role === "merchant"
+            ? { account: null, company: actor.accountId }
+            : { account: actor.userId, company: null };
+        await this.guardOwnAccount(tx, plan);
       }
       const address = async (
         a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
@@ -310,6 +339,30 @@ export class OrdersRepo implements OrdersPort {
       }
       return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
     });
+  }
+
+  /**
+   * B1 (GH-23, RV-20) and R605 (GH-182, B1): the caller's own account, read again FOR SHARE inside the write transaction, before anything is
+   * written, and the return balance under that lock. The reads of the service are the early answers; these are the guard.
+   */
+  private async guardOwnAccount(tx: Tx, plan: OrderPlan): Promise<void> {
+    const { actor, body } = plan;
+    // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
+    // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
+    // later waits for this transaction (the account row is always locked first).
+    const open = (
+      await tx.execute(
+        sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+      )
+    ).rows[0] as Raw | undefined;
+    if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
+    // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
+    if (plan.returnFeeApplies) {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
+        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+    }
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */

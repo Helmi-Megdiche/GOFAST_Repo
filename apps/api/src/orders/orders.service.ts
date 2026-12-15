@@ -79,11 +79,31 @@ export type AccountRow = {
   role: string;
 };
 
+/**
+ * BO-04 (GH-221, P2c): the customer a staff member orders for, as `core.phone_order_customer` says it (the definer read the STORED role of the
+ * caller and the stored target). `null` from the port is one answer for an unknown id, a closed account (R105), a staff and a driver account.
+ */
+export type PhoneCustomer = {
+  id: string;
+  role: "individual" | "merchant";
+  phone: string | null;
+  phoneVerified: boolean;
+  /** The company that owns a merchant's orders; null for an individual. */
+  companyId: string | null;
+  /** R605: the unpaid return fees of this customer (0 for a merchant, who has none). */
+  returnBalanceMillimes: number;
+};
+
+/** DR04: the roles that place an order on behalf of a customer (BO-04): Agent, Operations, Admin. The database reads the stored role again. */
+export const PHONE_ORDER_ROLES: readonly string[] = ["agent", "operations", "admin"];
+
 /** Everything the transaction that creates an order needs: all checks are done, nothing is left to decide. */
 export type OrderPlan = {
   scope: string | null;
   at: Date;
   actor: Actor;
+  /** BO-04: set for a phone order: the order is owned by this customer, `actor` is the staff member who creates it. */
+  customer: PhoneCustomer | null;
   quote: ReadQuote;
   body: OrderCreate;
   freightPayer: "sender" | "recipient";
@@ -151,6 +171,8 @@ export interface OrdersPort {
   ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
   readQuote(actor: Actor, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
+  /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
+  phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor): Promise<Settings>;
@@ -225,6 +247,15 @@ export class OrdersService {
    */
   async create(actor: Actor, body: OrderCreate, ctx: { scope: string | null }): Promise<OrderOut> {
     const { port } = this.d;
+    // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
+    const phone = PHONE_ORDER_ROLES.includes(actor.role);
+    // A role of neither list (the guard answers 403 first: this is the net) reads nothing.
+    if (!phone && actor.role !== "individual" && actor.role !== "merchant")
+      throw new ApiError("ACCESS_DENIED");
+    if (!phone && body.customer_id !== undefined)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
+    if (phone && body.customer_id === undefined)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "required" }]);
     const bodyHash = bodyHashOf(this.d.keys, body);
     // A call that finds the order of its own key (a second call whose first one finished, or lost its lease) answers it again: no
     // check, no proof spent. Only for the same body: the scope of an order outlives its key by up to the purge interval, and
@@ -257,6 +288,10 @@ export class OrdersService {
       at.getTime(),
     );
     if (slots.length > 0) throw new ApiError("RULE_REFUSED", slots);
+
+    // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
+    const target = phone ? await port.phoneCustomer(actor, body.customer_id!) : null;
+    if (phone && !target) throw new ApiError("NOT_FOUND");
 
     // 1. The quote: unknown (or purged, 24 h after its expiry) is 404, expired is 410.
     const quote = await port.readQuote(actor, body.quote_id);
@@ -323,17 +358,29 @@ export class OrdersService {
     if (body.payment_mode === "cashDelivery" && body.freight_payer_accepted !== true)
       throw refuse("freight_payer_accepted", "freightPayerRequired");
 
-    // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof.
-    const account = await port.readAccount(actor);
+    // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof. A phone order is for the stored account of
+    // the CUSTOMER (the definer read it): R102 has no staff bypass, and staff hold no proof for the customer's phone.
+    const account: AccountRow | null = target
+      ? {
+          status: "active",
+          phone: target.phone,
+          phoneVerified: target.phoneVerified,
+          role: target.role,
+        }
+      : await port.readAccount(actor);
     if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    if (target && !target.phoneVerified) throw refuse("customer_id", "phoneNotVerified");
     // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
     // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
-    const returnFeeApplies = actor.role === "individual";
-    if (returnFeeApplies && cashOrderBlocked(body.payment_mode, await port.returnBalance(actor)))
-      throw refuse("payment_mode", "returnFeeDue");
+    const returnFeeApplies = target ? target.role === "individual" : actor.role === "individual";
+    if (returnFeeApplies) {
+      const owed = target ? target.returnBalanceMillimes : await port.returnBalance(actor);
+      if (cashOrderBlocked(body.payment_mode, owed)) throw refuse("payment_mode", "returnFeeDue");
+    }
 
-    // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified.
-    const needsProof = !(account.phoneVerified && account.phone === body.sender.phone);
+    // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified. A phone order
+    // needs none (BO-04): the customer's phone is verified, and the staff member took the order by phone.
+    const needsProof = !target && !(account.phoneVerified && account.phone === body.sender.phone);
     const proofId = body.phone_check_id ?? null;
     if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
 
@@ -346,7 +393,9 @@ export class OrdersService {
       {
         codMillimes: cod,
         parcelCount: parcels.length,
-        merchant: actor.role === "merchant" && account.role === "merchant",
+        merchant: target
+          ? target.role === "merchant"
+          : actor.role === "merchant" && account.role === "merchant",
         paymentMode: body.payment_mode,
         orderTotalMillimes: quote.totalMillimes,
       },
@@ -370,6 +419,7 @@ export class OrdersService {
       scope: ctx.scope,
       at,
       actor,
+      customer: target,
       quote,
       body,
       freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",

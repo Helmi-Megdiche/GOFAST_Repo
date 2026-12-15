@@ -103,6 +103,7 @@ function build(
         ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
         : opts.account && { role: "individual", ...opts.account },
     ),
+    phoneCustomer: vi.fn(async () => null),
     settings: vi.fn(async () => opts.settings ?? settings),
     insert: vi.fn(async (plan) => {
       inserted.push(plan);
