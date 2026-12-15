@@ -261,6 +261,76 @@ describe("operations", () => {
   });
 });
 
+describe("GH-193: every keyed write declares both of its 409 bodies", () => {
+  const resolve = (node: Json): Json =>
+    typeof node.$ref === "string"
+      ? resolve(
+          ((node.$ref as string).includes("/responses/")
+            ? (components.responses as Json)[refName(node.$ref as string)]
+            : schemas[refName(node.$ref as string)]) as Json,
+        )
+      : node;
+  /** The body schemas of the 409 of one operation: the oneOf branches, or the single schema. */
+  const bodies409 = (op: Json): Json[] => {
+    const response = resolve((op.responses as Json)["409"] as Json);
+    const schema = (((response.content as Json)["application/json"] as Json).schema ?? {}) as Json;
+    return ((schema.oneOf as Json[] | undefined) ?? [schema]).map(resolve);
+  };
+  const codeOf = (body: Json): unknown => {
+    const allOf = ((body.properties as Json).error as Json).allOf as Json[];
+    const pinned = allOf.find((m) => m.properties) as { properties: { code: { const: unknown } } };
+    return pinned.properties.code.const;
+  };
+  /** A small check of a body against a branch: required keys, closed objects, the pinned code. */
+  const accepts = (body: Json, sample: Json): boolean => {
+    if (Object.keys(sample).join() !== "error") return false;
+    const error = sample.error as Json;
+    const info = schemas.ErrorInfo as Json;
+    const known = Object.keys(info.properties as Json);
+    return (
+      (body.required as string[]).every((k) => k in sample) &&
+      (info.required as string[]).every((k) => k in error) &&
+      Object.keys(error).every((k) => known.includes(k)) &&
+      error.code === codeOf(body)
+    );
+  };
+  const error = (code: string, fields: Json[]) => ({
+    error: { code, message: "m", fields, trace_id: "t" },
+  });
+
+  it("answers a STATE_CONFLICT (also request/busy) or a KEY_REUSED body on every x-replay: key operation", () => {
+    const keyed = operations.filter((o) => o.op["x-replay"] === "key");
+    expect(keyed.length).toBeGreaterThanOrEqual(6);
+    const busy = error("STATE_CONFLICT", [{ name: "request", reason: "busy" }]);
+    const reused = error("KEY_REUSED", []);
+    for (const { path, method, op } of keyed) {
+      const bodies = bodies409(op);
+      expect(
+        bodies.some((b) => accepts(b, busy)),
+        `${method} ${path}: 409 request/busy`,
+      ).toBe(true);
+      expect(
+        bodies.some((b) => accepts(b, reused)),
+        `${method} ${path}: 409 KEY_REUSED`,
+      ).toBe(true);
+    }
+  });
+
+  it("the check refuses a body whose code the route does not declare", () => {
+    const bodies = bodies409(operations.find((o) => o.id === "createOrder")?.op as Json);
+    expect(bodies.some((b) => accepts(b, error("NOT_FOUND", [])))).toBe(false);
+  });
+
+  it("the shared answer says request/busy means ask again with the same key", () => {
+    const text = String(
+      ((components.responses as Json).StateConflictOrKeyReused as Json).description,
+    );
+    expect(text).toMatch(/request/);
+    expect(text).toMatch(/busy/);
+    expect(text).toMatch(/same key/);
+  });
+});
+
 describe("GH-25 T60: staff sign-in with a second factor", () => {
   const staff = () => operations.find((o) => o.id === "createStaffSession");
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
