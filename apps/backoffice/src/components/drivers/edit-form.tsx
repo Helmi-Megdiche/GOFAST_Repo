@@ -8,7 +8,7 @@ import {
   VEHICLE_KINDS,
   formFromProfile,
   patchBody,
-  zoneLabel,
+  zoneParts,
   updateProfile,
   type DriverForm,
   type DriverProfile,
@@ -30,26 +30,36 @@ export function EditForm({
   profile,
   zones,
   onSaved,
+  onActivity,
 }: {
   profile: DriverProfile;
   zones: Zone[];
   onSaved: () => void;
+  /** Any edit or new send clears the notice of the previous save. */
+  onActivity: () => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail");
   const vehicles = useTranslations("backoffice.drivers.vehicles");
+  const zoneText = useTranslations("backoffice.drivers.zone");
   const locale = useLocale() as Locale;
   const { client, reload: reloadSession } = useSession();
   const [form, setForm] = useState<DriverForm>(() => formFromProfile(profile));
-  const [errors, setErrors] = useState<Partial<Record<FormField, true>>>({});
+  const [errors, setErrors] = useState<Partial<Record<FormField, "invalid" | "incomplete">>>({});
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<DriverProfileChange | null>(null);
   const sending = useRef(false);
+  // "Retry" submits the form again: any edit hides it, so the same body is sent only while nothing changed, and the checks run again.
+  const formRef = useRef<HTMLFormElement>(null);
 
   // The zones to offer: the active ones, and the switched-off ones the driver still has (so they can be taken off).
+  const sortKey = (z: Zone) => {
+    const { name, governorate } = zoneParts(z, locale);
+    return `${name} ${governorate}`;
+  };
   const offered = zones
     .filter((z) => z.active || profile.zones.includes(z.id))
-    .sort((a, b) => zoneLabel(a, locale).localeCompare(zoneLabel(b, locale), locale));
+    .sort((a, b) => sortKey(a).localeCompare(sortKey(b), locale));
 
   const send = async (body: DriverProfileChange) => {
     if (sending.current) return;
@@ -57,6 +67,7 @@ export function EditForm({
     setBusy(true);
     setOutcome(null);
     setErrors({});
+    onActivity();
     setPending(body);
     const answer = await updateProfile(client, profile.driver_id, body);
     sending.current = false;
@@ -71,7 +82,7 @@ export function EditForm({
         return;
       case "invalid": {
         const named = answer.fields.filter((f): f is FormField => f !== "form");
-        setErrors(Object.fromEntries(named.map((f) => [f, true])));
+        setErrors(Object.fromEntries(named.map((f) => [f, "invalid" as const])));
         if (answer.fields.includes("form")) setOutcome("form");
         setPending(null);
         return;
@@ -81,8 +92,36 @@ export function EditForm({
     }
   };
 
-  const submit = (event: FormEvent) => {
+  /**
+   * A date typed in part (`12/` and nothing more) reads as "" but is not an emptied field: it is refused on its field and nothing is sent.
+   * Only a field the user really emptied goes as `null`.
+   */
+  const incompleteDates = (formEl: HTMLFormElement) => {
+    const found: Partial<Record<FormField, "incomplete">> = {};
+    for (const field of ["insurance_until", "inspection_until"] as const) {
+      const input = formEl.elements.namedItem(field);
+      if (input instanceof HTMLInputElement && input.validity.badInput) found[field] = "incomplete";
+    }
+    return found;
+  };
+
+  const dateError = (kind: "invalid" | "incomplete" | undefined, field: FormField) =>
+    kind === "incomplete"
+      ? t("edit.errors.dateIncomplete")
+      : kind
+        ? t(`edit.errors.${field}` as "edit.errors.insurance_until")
+        : undefined;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const partial = incompleteDates(event.currentTarget);
+    if (Object.keys(partial).length > 0) {
+      setErrors(partial);
+      setPending(null);
+      setOutcome(null);
+      onActivity();
+      return;
+    }
     const body = patchBody(profile, form);
     if (body === null) {
       setErrors({});
@@ -93,18 +132,30 @@ export function EditForm({
     void send(body);
   };
 
-  const toggle = (id: string) =>
+  const change = (next: Partial<DriverForm>) => {
+    setForm((f) => ({ ...f, ...next }));
+    setErrors({});
+    setOutcome(null);
+    setPending(null);
+    onActivity();
+  };
+
+  const toggle = (id: string) => {
+    onActivity();
+    setPending(null);
+    setOutcome(null);
     setForm((f) => ({
       ...f,
       zones: f.zones.includes(id) ? f.zones.filter((z) => z !== id) : [...f.zones, id],
     }));
+  };
 
   return (
     <Card as="section" aria-labelledby="edit-title" className="flex flex-col gap-4">
       <h2 id="edit-title" className="text-h4">
         {t("edit.title")}
       </h2>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
         <fieldset
           className="flex min-w-0 flex-col gap-3"
           aria-describedby={errors.zones ? "zones-error" : "zones-hint"}
@@ -117,7 +168,7 @@ export function EditForm({
             {offered.map((zone) => (
               <Checkbox
                 key={zone.id}
-                label={`${zoneLabel(zone, locale)}${zone.active ? "" : ` ${t("zoneInactive")}`}`}
+                label={zoneText(zone.active ? "label" : "labelInactive", zoneParts(zone, locale))}
                 checked={form.zones.includes(zone.id)}
                 onChange={() => toggle(zone.id)}
               />
@@ -137,7 +188,7 @@ export function EditForm({
           >
             <Select
               value={form.vehicle}
-              onChange={(e) => setForm({ ...form, vehicle: e.target.value as VehicleKind | "" })}
+              onChange={(e) => change({ vehicle: e.target.value as VehicleKind | "" })}
             >
               <option value="">{t("edit.vehicleNone")}</option>
               {VEHICLE_KINDS.map((kind) => (
@@ -150,23 +201,25 @@ export function EditForm({
           <Field
             label={t("edit.insurance")}
             hint={t("edit.dateHint")}
-            error={errors.insurance_until ? t("edit.errors.insurance_until") : undefined}
+            error={dateError(errors.insurance_until, "insurance_until")}
           >
             <Input
               type="date"
+              name="insurance_until"
               value={form.insurance}
-              onChange={(e) => setForm({ ...form, insurance: e.target.value })}
+              onChange={(e) => change({ insurance: e.target.value })}
             />
           </Field>
           <Field
             label={t("edit.inspection")}
             hint={t("edit.dateHint")}
-            error={errors.inspection_until ? t("edit.errors.inspection_until") : undefined}
+            error={dateError(errors.inspection_until, "inspection_until")}
           >
             <Input
               type="date"
+              name="inspection_until"
               value={form.inspection}
-              onChange={(e) => setForm({ ...form, inspection: e.target.value })}
+              onChange={(e) => change({ inspection: e.target.value })}
             />
           </Field>
         </div>
@@ -181,7 +234,7 @@ export function EditForm({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => void send(pending)}
+                  onClick={() => formRef.current?.requestSubmit()}
                 >
                   {t("edit.retryBusy")}
                 </Button>

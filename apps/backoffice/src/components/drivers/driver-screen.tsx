@@ -1,16 +1,16 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Badge, Card, KeyValue, Ltr, PageHeader } from "@fastgo/ui";
-import { formatPhone } from "@fastgo/domain";
+import { formatPhone, isBackofficeRole, rightOf, type BackofficeRole } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import {
   fetchDriver,
   fetchZones,
   isBlocked,
-  zoneLabel,
+  zoneParts,
   type DriverItem,
   type DriverProfile,
   type ZonesAnswer,
@@ -23,8 +23,9 @@ import { DevicesCard } from "./devices-card";
 import { EditForm } from "./edit-form";
 import { PaperBadge } from "./paper-badge";
 
-/** DR19: Logistique and Admin write; Direction and Opérations read. The API checks again on every call. */
-const WRITE_ROLES: readonly string[] = ["logistics", "admin"];
+/** The cahier's matrix says who writes (DR19 "G": the form) and who sees the phones (DR20 "G": list and revoke). The API checks again on every call. */
+const canManage = (role: string | null, row: "DR19" | "DR20") =>
+  role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, row) === "G";
 
 /**
  * A13, the profile part (BO-11, DR19, DR20): zones, vehicle, papers and phones of one driver. Not drawn, because the API does not return
@@ -34,7 +35,8 @@ export function DriverScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.drivers.detail");
   const { state } = useSession();
   const role = state.phase === "ready" && state.me ? state.me.role : null;
-  const canWrite = role !== null && WRITE_ROLES.includes(role);
+  const canEdit = canManage(role, "DR19");
+  const canPhones = canManage(role, "DR20");
   const { answer, reload } = useRead((client) => fetchDriver(client, id), id);
   // The notice outlives the re-read that follows a write: the screen is unmounted while it reads again.
   const [notice, setNotice] = useState<"saved" | "revoked" | null>(null);
@@ -61,11 +63,12 @@ export function DriverScreen({ id }: { id: string }) {
         <Found
           item={answer.item}
           profile={answer.profile}
-          canWrite={canWrite}
+          canEdit={canEdit}
+          canPhones={canPhones}
           notice={notice}
           onChanged={(what) => {
             setNotice(what);
-            reload();
+            if (what !== null) reload();
           }}
         />
       )}
@@ -76,17 +79,20 @@ export function DriverScreen({ id }: { id: string }) {
 function Found({
   item,
   profile,
-  canWrite,
+  canEdit,
+  canPhones,
   notice,
   onChanged,
 }: {
   item: DriverItem;
   profile: DriverProfile;
-  canWrite: boolean;
+  canEdit: boolean;
+  canPhones: boolean;
   notice: "saved" | "revoked" | null;
-  onChanged: (what: "saved" | "revoked") => void;
+  onChanged: (what: "saved" | "revoked" | null) => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail");
+  const zoneText = useTranslations("backoffice.drivers.zone");
   const list = useTranslations("backoffice.drivers.list");
   const vehicles = useTranslations("backoffice.drivers.vehicles");
   const platforms = useTranslations("backoffice.drivers.platform");
@@ -94,6 +100,11 @@ function Found({
   const zones = useRead<ZonesAnswer>((client) => fetchZones(client), `zones:${item.driver_id}`);
   const zoneList = zones.answer?.status === "ok" ? zones.answer.zones : null;
   const byId = new Map((zoneList ?? []).map((z) => [z.id, z]));
+  // After a save or a revoke the page reads again; the notice takes the focus so a screen reader says it.
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   return (
     <>
@@ -106,7 +117,9 @@ function Found({
         }
       />
       {notice ? (
-        <Alert tone="success">{notice === "saved" ? t("saved") : t("devices.revoked")}</Alert>
+        <div ref={noticeRef} tabIndex={-1} className="outline-none">
+          <Alert tone="success">{notice === "saved" ? t("saved") : t("devices.revoked")}</Alert>
+        </div>
       ) : null}
       {isBlocked(item) ? <Alert tone="warning">{t("blocked")}</Alert> : null}
 
@@ -171,8 +184,9 @@ function Found({
                 return (
                   <li key={zoneId}>
                     <Badge tone={zone && !zone.active ? "warning" : "neutral"}>
-                      {zone ? zoneLabel(zone, locale) : "…"}
-                      {zone && !zone.active ? ` ${t("zoneInactive")}` : ""}
+                      {zone
+                        ? zoneText(zone.active ? "label" : "labelInactive", zoneParts(zone, locale))
+                        : "…"}
                     </Badge>
                   </li>
                 );
@@ -181,12 +195,16 @@ function Found({
           )}
         </Card>
 
-        {canWrite ? (
-          <DevicesCard driverId={item.driver_id} onRevoked={() => onChanged("revoked")} />
+        {canPhones ? (
+          <DevicesCard
+            driverId={item.driver_id}
+            onRevoked={() => onChanged("revoked")}
+            onActivity={() => onChanged(null)}
+          />
         ) : null}
       </div>
 
-      {canWrite ? (
+      {canEdit ? (
         zones.answer === null ? (
           <Loading>{t("edit.zonesLoading")}</Loading>
         ) : zoneList === null ? (
@@ -198,6 +216,7 @@ function Found({
             profile={profile}
             zones={zoneList}
             onSaved={() => onChanged("saved")}
+            onActivity={() => onChanged(null)}
           />
         )
       ) : null}

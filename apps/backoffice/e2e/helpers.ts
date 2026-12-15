@@ -31,7 +31,13 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
-export type Call = { method: string; path: string; search: string; body: unknown };
+export type Call = {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+  headers: Record<string, string>;
+};
 
 const unauthorized = {
   error: {
@@ -90,7 +96,13 @@ export async function fakeApi(
     } catch {
       body = undefined;
     }
-    const call: Call = { method: request.method(), path, search: url.search, body };
+    const call: Call = {
+      method: request.method(),
+      path,
+      search: url.search,
+      body,
+      headers: request.headers(),
+    };
     state.calls.push(call);
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({

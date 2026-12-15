@@ -225,6 +225,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.unnamed` | هاتف بلا اسم | Téléphone sans nom | [ ] |
 | `backoffice.drivers.detail.edit.dateHint` | أفرغ الحقل لمحو التاريخ. | Videz le champ pour effacer la date. | [ ] |
 | `backoffice.drivers.detail.edit.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.edit.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
 | `backoffice.drivers.detail.edit.errors.forbidden` | دورك لا يسمح بتعديل هذا الملف. | Votre rôle ne permet pas de modifier cette fiche. | [ ] |
 | `backoffice.drivers.detail.edit.errors.form` | تم رفض بعض القيم. راجع الملف. | Certaines valeurs sont refusées. Vérifiez la fiche. | [ ] |
 | `backoffice.drivers.detail.edit.errors.inspection_until` | تاريخ الفحص غير صالح. | Date de visite invalide. | [ ] |
@@ -261,7 +262,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.until` | ساري حتى <date></date> | Valable jusqu'au <date></date> | [ ] |
 | `backoffice.drivers.detail.vehicle` | المركبة | Véhicule | [ ] |
 | `backoffice.drivers.detail.vehicleTitle` | المركبة والوثائق | Véhicule et papiers | [ ] |
-| `backoffice.drivers.detail.zoneInactive` | (معطّلة) | (désactivée) | [ ] |
 | `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
 | `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
 | `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
@@ -297,6 +297,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
 | `backoffice.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
 | `backoffice.drivers.vehicles.voiture` | سيارة | Voiture | [ ] |
+| `backoffice.drivers.zone.label` | {name}، {governorate} | {name}, {governorate} | [ ] |
+| `backoffice.drivers.zone.labelInactive` | {name}، {governorate} (معطّلة) | {name}, {governorate} (désactivée) | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |

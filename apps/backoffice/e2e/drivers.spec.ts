@@ -296,6 +296,66 @@ test("BO-11 DR19 a busy server (409) wrote nothing: retry sends the same body, w
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toEqual(sent[0]?.body);
   expect(sent[0]?.body).toEqual({ vehicle_kind: "voiture" });
+  // Replay is by state (x-replay: state): neither call carries an Idempotency-Key.
+  for (const call of sent) expect(call.headers["idempotency-key"]).toBeUndefined();
+});
+
+test("BO-11 DR19 a busy server: after an edit the retry is gone and the new body is checked again", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI, {
+    patch: [
+      errorReply(409, "STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+      { status: 200 },
+    ],
+  });
+  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toBeVisible();
+  await page.getByLabel("Véhicule", { exact: true }).selectOption("scooter");
+  await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+  expect(patches(api).map((c) => c.body)).toEqual([
+    { vehicle_kind: "voiture" },
+    { vehicle_kind: "scooter" },
+  ]);
+});
+
+test("BO-11 DR19 a date typed in part is refused on its field and nothing is sent; only an emptied date goes as null", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  const insurance = page.getByLabel("Assurance valable jusqu'au");
+  // Take out the first segment only: the value reads "" but the field is not empty.
+  await insurance.focus();
+  await page.keyboard.press("Backspace");
+  expect(await insurance.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Date incomplète")).toBeVisible();
+  await expect(insurance).toHaveAttribute("aria-invalid", "true");
+  expect(patches(api)).toEqual([]);
+  // Typing it again clears the error and the form sends what was typed.
+  await insurance.fill("2028-02-01");
+  await expect(page.getByText("Date incomplète")).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+  expect(patches(api).map((c) => c.body)).toEqual([{ insurance_until: "2028-02-01" }]);
+});
+
+test("BO-11 DR19 DR20 after a save the notice takes the focus, and the next edit clears it", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI);
+  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  const notice = page.getByText("Fiche enregistrée.");
+  await expect(notice).toBeVisible();
+  await expect(
+    page.locator("[tabindex='-1']").filter({ hasText: "Fiche enregistrée." }),
+  ).toBeFocused();
+  await page.getByLabel("Véhicule", { exact: true }).selectOption("moto");
+  await expect(notice).toHaveCount(0);
 });
 
 test("BO-11 DR19 the zones that cannot be read are said, and the form is not offered with a guess", async ({
@@ -321,6 +381,9 @@ for (const role of WRITE_ROLES) {
     expect(api.calls.filter((c) => c.method === "DELETE")).toEqual([]);
     await page.getByRole("button", { name: "Oui, révoquer" }).click();
     await expect(page.getByText("Téléphone révoqué. Le livreur est hors service.")).toBeVisible();
+    await expect(
+      page.locator("[tabindex='-1']").filter({ hasText: "Téléphone révoqué." }),
+    ).toBeFocused();
     expect(fake.state.revokes).toEqual([DEV_1]);
     await expect(page.getByText("Aucun téléphone actif.")).toBeVisible();
     await expect(page.getByText("Hors service").first()).toBeVisible();
@@ -334,9 +397,12 @@ test("DR20 Escape or Annuler closes the confirmation and revokes nothing", async
   await expect(page.getByRole("button", { name: "Annuler" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Révoquer ce téléphone ?")).toHaveCount(0);
+  // The focus goes back to the button that opened the confirmation.
+  await expect(page.getByRole("button", { name: "Révoquer ce téléphone" })).toBeFocused();
   await page.getByRole("button", { name: "Révoquer ce téléphone" }).click();
   await page.getByRole("button", { name: "Annuler" }).click();
   await expect(page.getByText("Révoquer ce téléphone ?")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Révoquer ce téléphone" })).toBeFocused();
   expect(api.calls.filter((c) => c.method === "DELETE")).toEqual([]);
 });
 

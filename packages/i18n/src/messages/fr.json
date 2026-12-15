@@ -2076,7 +2076,6 @@
         "notSet": "Non renseigné",
         "zonesTitle": "Zones couvertes",
         "zonesNone": "Aucune zone : ce livreur ne peut recevoir aucune mission.",
-        "zoneInactive": "(désactivée)",
         "vehicleTitle": "Véhicule et papiers",
         "vehicle": "Véhicule",
         "insurance": "Assurance",
@@ -2108,7 +2107,8 @@
             "forbidden": "Votre rôle ne permet pas de modifier cette fiche.",
             "notFound": "Ce livreur n'existe plus.",
             "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
-            "unavailable": "Le service ne répond pas : rien n'a été enregistré."
+            "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
+            "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ."
           }
         },
         "devices": {
@@ -2135,6 +2135,10 @@
             "retry": "Réessayer"
           }
         }
+      },
+      "zone": {
+        "label": "{name}, {governorate}",
+        "labelInactive": "{name}, {governorate} (désactivée)"
       }
     }
   },

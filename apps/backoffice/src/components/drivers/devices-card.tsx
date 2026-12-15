@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card } from "@fastgo/ui";
 import { fetchDevices, revokeDevice, type Device } from "@/lib/drivers";
@@ -16,7 +16,16 @@ type Outcome = { id: string; kind: "forbidden" | "busy" | "unavailable" | "gone"
  * "Revoke" asks for a confirmation that says what happens: the phone can no longer sign in and the driver goes off duty (Helmi, 14 Dec 2026).
  * The confirmation is in the page, not a dialog, so Escape cancels it and nothing can close it while the call runs.
  */
-export function DevicesCard({ driverId, onRevoked }: { driverId: string; onRevoked: () => void }) {
+export function DevicesCard({
+  driverId,
+  onRevoked,
+  onActivity,
+}: {
+  driverId: string;
+  onRevoked: () => void;
+  /** Any new action clears the notice of the previous one. */
+  onActivity: () => void;
+}) {
   const t = useTranslations("backoffice.drivers.detail.devices");
   const { client, reload: reloadSession } = useSession();
   const { answer, reload } = useRead((c) => fetchDevices(c, driverId), `devices:${driverId}`);
@@ -30,6 +39,7 @@ export function DevicesCard({ driverId, onRevoked }: { driverId: string; onRevok
     sending.current = true;
     setBusy(true);
     setOutcome(null);
+    onActivity();
     const result = await revokeDevice(client, id);
     sending.current = false;
     setBusy(false);
@@ -78,6 +88,7 @@ export function DevicesCard({ driverId, onRevoked }: { driverId: string; onRevok
               outcome={outcome?.id === device.id ? outcome.kind : null}
               onAsk={() => {
                 setOutcome(null);
+                onActivity();
                 setConfirming(device.id);
               }}
               onCancel={() => setConfirming(null)}
@@ -109,6 +120,18 @@ function DeviceRow({
   onConfirm: () => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail.devices");
+  // Cancel or Escape closes the confirmation: the focus goes back to the button that opened it, not to the page.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!confirming && refocus.current) {
+      refocus.current = false;
+      document.getElementById(`revoke-${device.id}`)?.focus();
+    }
+  }, [confirming, device.id]);
+  const cancel = () => {
+    refocus.current = true;
+    onCancel();
+  };
   return (
     <li className="flex flex-col gap-2 border-b border-line pb-3 last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -124,7 +147,7 @@ function DeviceRow({
           </p>
         </div>
         {confirming ? null : (
-          <Button size="sm" variant="secondary" onClick={onAsk}>
+          <Button id={`revoke-${device.id}`} size="sm" variant="secondary" onClick={onAsk}>
             {t("revoke")}
           </Button>
         )}
@@ -134,7 +157,7 @@ function DeviceRow({
           role="group"
           aria-labelledby={`confirm-${device.id}`}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && !busy) onCancel();
+            if (e.key === "Escape" && !busy) cancel();
           }}
           className="flex flex-col gap-3 rounded-lg bg-warning-light p-3 text-sm text-alert-warning"
         >
@@ -143,7 +166,7 @@ function DeviceRow({
           </p>
           <p>{t("confirmText")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" autoFocus variant="secondary" disabled={busy} onClick={onCancel}>
+            <Button size="sm" autoFocus variant="secondary" disabled={busy} onClick={cancel}>
               {t("cancel")}
             </Button>
             <Button size="sm" disabled={busy} onClick={onConfirm}>

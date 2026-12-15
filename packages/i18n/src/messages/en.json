@@ -2076,7 +2076,6 @@
         "notSet": "Not set",
         "zonesTitle": "Zones covered",
         "zonesNone": "No zone: this driver cannot be given any mission.",
-        "zoneInactive": "(switched off)",
         "vehicleTitle": "Vehicle and papers",
         "vehicle": "Vehicle",
         "insurance": "Insurance",
@@ -2108,7 +2107,8 @@
             "forbidden": "Your role does not allow editing this profile.",
             "notFound": "This driver no longer exists.",
             "busy": "The server is busy: nothing was saved. Try again.",
-            "unavailable": "The service does not answer: nothing was saved."
+            "unavailable": "The service does not answer: nothing was saved.",
+            "dateIncomplete": "Incomplete date: finish typing it or clear the field."
           }
         },
         "devices": {
@@ -2135,6 +2135,10 @@
             "retry": "Try again"
           }
         }
+      },
+      "zone": {
+        "label": "{name}, {governorate}",
+        "labelInactive": "{name}, {governorate} (switched off)"
       }
     }
   },

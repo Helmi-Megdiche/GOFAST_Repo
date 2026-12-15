@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { messages, locales } from "@fastgo/i18n";
 import { createApiClient } from "./api";
+import { dateOnlyToInstant } from "./dates";
 import {
   PAPER_STATES,
   PLATFORMS,
   VEHICLE_KINDS,
-  dateOnlyToInstant,
   fetchDevices,
   fetchDriver,
   fetchDrivers,
@@ -211,6 +211,41 @@ describe("fetchDriver", () => {
     [500, "unavailable"],
   ])("%i on the profile is %s", async (code, expected) => {
     expect(await fetchDriver(answering(code).client, ID)).toEqual({ status: expected });
+  });
+});
+
+describe("paging", () => {
+  const paged = (rows: (n: number) => unknown[]) => {
+    let calls = 0;
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async (request) => {
+        if (new URL(request.url).pathname.endsWith("/profile"))
+          return new Response(JSON.stringify(profile), {
+            headers: { "content-type": "application/json" },
+          });
+        const n = calls++;
+        return new Response(JSON.stringify({ items: rows(n), next_cursor: `c${n + 1}` }), {
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+    return { client, calls: () => calls };
+  };
+  it("driver: stops at the page that has the driver", async () => {
+    const { client, calls } = paged((n) => (n === 2 ? [item()] : [item({ driver_id: Z1 })]));
+    expect(await fetchDriver(client, ID)).toEqual({ status: "ok", item: item(), profile });
+    expect(calls()).toBe(3);
+  });
+  it("driver: a cursor that never ends stops at 50 pages and is unavailable, not a partial answer", async () => {
+    const { client, calls } = paged(() => [item({ driver_id: Z1 })]);
+    expect(await fetchDriver(client, ID)).toEqual({ status: "unavailable" });
+    expect(calls()).toBe(50);
+  });
+  it("devices: a cursor that never ends stops at 50 pages and is unavailable", async () => {
+    const { client, calls } = paged(() => [{ id: "d", driver_id: ID }]);
+    expect(await fetchDevices(client, ID)).toEqual({ status: "unavailable" });
+    expect(calls()).toBe(50);
   });
 });
 

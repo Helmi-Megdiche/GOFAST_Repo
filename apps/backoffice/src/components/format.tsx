@@ -7,7 +7,7 @@ import {
   type Locale,
 } from "@fastgo/i18n";
 import { Ltr } from "@fastgo/ui";
-import { dateOnlyToInstant } from "@/lib/drivers";
+import { dateOnlyToInstant } from "@/lib/dates";
 
 /** An amount in millimes for the current language, always left-to-right. */
 export function Money({ millimes }: { millimes: number }) {

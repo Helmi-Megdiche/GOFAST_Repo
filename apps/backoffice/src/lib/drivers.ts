@@ -35,19 +35,14 @@ const failure = (code: number): Failure["status"] =>
 export const isBlocked = (item: Pick<DriverItem, "papers">): boolean =>
   item.papers.insurance !== "ok" || item.papers.inspection !== "ok";
 
-/** The name of a zone in the language of the screen (GET /v1/zones carries fr, ar and en). */
-export function zoneLabel(zone: Zone, locale: Locale): string {
-  const [name, governorate] =
-    locale === "ar"
-      ? [zone.name_ar, zone.governorate_ar]
-      : locale === "en"
-        ? [zone.name_en, zone.governorate_en]
-        : [zone.name, zone.governorate];
-  return `${name}, ${governorate}`;
+/** The name and governorate of a zone in the language of the screen (GET /v1/zones carries fr, ar and en). The screen joins them with the catalog (`backoffice.drivers.zone`). */
+export function zoneParts(zone: Zone, locale: Locale): { name: string; governorate: string } {
+  return locale === "ar"
+    ? { name: zone.name_ar, governorate: zone.governorate_ar }
+    : locale === "en"
+      ? { name: zone.name_en, governorate: zone.governorate_en }
+      : { name: zone.name, governorate: zone.governorate };
 }
-
-/** A calendar date (YYYY-MM-DD) as an instant that is the same day in Africa/Tunis, for the shared date formatter. */
-export const dateOnlyToInstant = (date: string): string => `${date}T12:00:00Z`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE = 100;
