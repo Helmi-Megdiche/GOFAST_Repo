@@ -55,7 +55,7 @@ class H(BaseHTTPRequestHandler):
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
         self.send_response(code); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-    do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = handle_any
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
@@ -108,6 +108,13 @@ if start On; then
   [ "$c" = 200 ] && ok "On: sign-in with a +216 phone passes" || bad "On: sign-in gave $c"
   c=$(code -X POST -H 'Content-Type: application/json' -d '{"code":"123456","challenge":"abc123DEF_-","totp":"654321"}' "$(U "/v1/staff/totp")")
   [ "$c" = 200 ] && ok "On: staff TOTP code passes" || bad "On: TOTP gave $c"
+  # the API contract (packages/contract/paths) uses PUT, PATCH and DELETE: CRS 911100 must let them through
+  c=$(code -X PATCH -H 'Content-Type: application/json' -d '{"name":"Test Fake"}' "$(U "/v1/me")")
+  [ "$c" = 200 ] && ok "On: PATCH /v1/me (JSON) passes" || bad "On: PATCH /v1/me gave $c"
+  c=$(code -X PUT -H 'Content-Type: application/json' -d '{"name":"Test Fake"}' "$(U "/v1/me")")
+  [ "$c" = 200 ] && ok "On: PUT /v1/me (JSON) passes" || bad "On: PUT /v1/me gave $c"
+  c=$(code -X DELETE "$(U "/v1/me")")
+  [ "$c" = 200 ] && ok "On: DELETE /v1/me passes" || bad "On: DELETE /v1/me gave $c"
   c=$(code "$(U "/v1/pricing?from=%D8%AA%D9%88%D9%86%D8%B3&to=Sfax&weight=2")"); [ "$c" = 200 ] && ok "On: Arabic place name in a query passes" || bad "On: Arabic query gave $c"
   c=$(code "$(U "/fr/suivi?code=GF-ABCD-1234")");      [ "$c" = 200 ] && ok "On: tracking page passes" || bad "On: tracking gave $c"
   c=$(code -F "file=@$tmp/photo1.jpg;type=image/jpeg" -F 'kind=photo' "$(U "/v1/uploads")")
@@ -145,6 +152,14 @@ if start On; then
   grep -q -e fake-reset-token-789 -e 21620123456 "$tmp/out.log" "$tmp/err.log" && bad "On: a query string of a normal request is in the logs" || ok "On: no query string of a normal request in the logs"
   stop
 else bad "On (404/500): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+
+# --- On: a method outside the allowed list stays blocked, with an audit line -----------------------------------------------
+if start On; then
+  c=$(code -X TRACE "$(U "/")"); { [ "$c" = 403 ] || [ "$c" = 405 ]; } && ok "On: TRACE -> $c" || bad "On: TRACE gave $c"
+  sleep 1
+  n=$(grep -c '^{' "$tmp/out.log"); [ "$n" -ge 1 ] && ok "On: TRACE leaves an audit line ($n)" || bad "On: TRACE left no audit line"
+  stop
+else bad "On (TRACE): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 
 # --- DetectionOnly: nothing blocked, the attack is logged ---------------------------------------------------------------
 if start DetectionOnly; then

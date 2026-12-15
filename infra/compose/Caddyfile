@@ -38,6 +38,9 @@
 		directives `
 			Include @coraza.conf-recommended
 			Include @crs-setup.conf.example
+			# CRS 911100 allows only GET HEAD POST OPTIONS by default (crs-setup, rule id 900200). The API contract uses PUT, PATCH
+			# and DELETE (packages/contract/paths); found by the smoke job in blocking mode (SMK-07, SMK-08). TRACE, CONNECT etc. stay blocked.
+			SecAction "id:900200,phase:1,pass,t:none,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
 			SecRuleEngine {$WAF_ENGINE}
 			SecRequestBodyLimit 5767168
 			SecRequestBodyLimitAction Reject
