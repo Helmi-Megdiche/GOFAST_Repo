@@ -143,13 +143,19 @@ export function createApiMissions(
           return { ok: true, mission: toMission(data), serverNow: serverNow() };
         const field = fieldOf(error);
         switch (response.status) {
+          // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the offer on screen.
           case 401:
+            return refusedAnswer("unavailable");
           case 404:
             return refusedAnswer("notFound");
           case 409:
             return refusedAnswer(statusConflict(field));
           case 422:
-            return refusedAnswer(field?.reason === "offDuty" ? "offDuty" : "unavailable");
+            return refusedAnswer(
+              asErrorBody(error)?.error.code === "RULE_REFUSED" && field?.reason === "offDuty"
+                ? "offDuty"
+                : "unavailable",
+            );
           default:
             return refusedAnswer("unavailable");
         }
@@ -169,7 +175,9 @@ export function createApiMissions(
         )
           return { ok: true, refused: { id: data.id, status: "refused" }, serverNow: serverNow() };
         switch (response.status) {
+          // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the offer on screen.
           case 401:
+            return refusedAnswer("unavailable");
           case 404:
             return refusedAnswer("notFound");
           case 400:
@@ -193,7 +201,9 @@ export function createApiMissions(
           return { ok: true, mission: toMission(data), serverNow: serverNow() };
         const field = fieldOf(error);
         switch (response.status) {
+          // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the offer on screen.
           case 401:
+            return refusedAnswer("unavailable");
           case 404:
             return refusedAnswer("notFound");
           case 400:

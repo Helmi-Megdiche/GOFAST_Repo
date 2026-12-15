@@ -21,7 +21,12 @@ const auth: DriverAuthPort =
 const onUnauthorized = () => void auth.restore();
 const duty: DutyPort = usesApi("missions")
   ? createApiDuty(auth, { onUnauthorized })
-  : createMockDutyPort(auth);
+  : createMockDutyPort(auth, async (driverId) =>
+      // Lazy: `missions` is created after `duty` and reads it.
+      (await missions.list(driverId)).missions.some(
+        (m) => m.status === "accepted" || m.status === "arrived",
+      ),
+    );
 const missions: MissionPort = usesApi("missions")
   ? createApiMissions(auth, duty, { onUnauthorized })
   : createMockMissionPort(auth, duty);

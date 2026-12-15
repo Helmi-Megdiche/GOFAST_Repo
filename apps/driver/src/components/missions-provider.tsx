@@ -63,6 +63,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
+    // A read says what is true now: the refusal of an earlier change must not outlive the mission it was about.
+    setActiveMission(false);
     try {
       const state = await dutyPort().get(driverId);
       let list: Mission[] = [];

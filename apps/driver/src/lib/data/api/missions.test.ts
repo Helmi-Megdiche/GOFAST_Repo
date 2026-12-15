@@ -192,7 +192,7 @@ describe("LIV-03 POST /v1/missions/{id}/accept", () => {
 
   it.each([
     ["404 NOT_FOUND", 404, errorBody("NOT_FOUND"), "notFound"],
-    ["401 AUTH_REQUIRED", 401, errorBody("AUTH_REQUIRED"), "notFound"],
+    ["401 AUTH_REQUIRED", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
     ["409 status/expired", 409, conflict("status", "expired"), "expired"],
     ["409 status/notOffered", 409, conflict("status", "notOffered"), "notOffered"],
     ["409 request/busy asks again", 409, conflict("request", "busy"), "unavailable"],
@@ -202,6 +202,12 @@ describe("LIV-03 POST /v1/missions/{id}/accept", () => {
       422,
       errorBody("RULE_REFUSED", [{ name: "on_duty", reason: "offDuty" }]),
       "offDuty",
+    ],
+    [
+      "422 offDuty reason under another code",
+      422,
+      errorBody("VALIDATION_FAILED", [{ name: "on_duty", reason: "offDuty" }]),
+      "unavailable",
     ],
     [
       "422 unknown reason",
@@ -247,7 +253,7 @@ describe("LIV-03 POST /v1/missions/{id}/refuse", () => {
 
   it.each([
     ["404", 404, errorBody("NOT_FOUND"), "notFound"],
-    ["401", 401, errorBody("AUTH_REQUIRED"), "notFound"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
     [
       "400 on reason",
       400,
@@ -294,6 +300,7 @@ describe("LIV-06 POST /v1/missions/{id}/events (arrived)", () => {
 
   it.each([
     ["404", 404, errorBody("NOT_FOUND"), "notFound"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
     [
       "400 on occurred_at",
       400,
