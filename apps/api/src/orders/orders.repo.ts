@@ -219,102 +219,102 @@ export class OrdersRepo implements OrdersPort {
       actor.role === "merchant"
         ? { account: null, company: actor.accountId }
         : { account: actor.userId, company: null };
-      // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
-      // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
-      // later waits for this transaction (the account row is always locked first).
-      const open = (
-        await tx.execute(
-          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
-        )
-      ).rows[0] as Raw | undefined;
-      if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
-      // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
-      // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
-      if (plan.returnFeeApplies) {
-        const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
-        if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
-          throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
-      }
-      const address = async (
-        a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
-        zoneId: string,
-      ) => {
-        const point = a.pin
-          ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
-          : sql`null`;
-        const r = await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
+    // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
+    // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
+    // later waits for this transaction (the account row is always locked first).
+    const open = (
+      await tx.execute(
+        sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+      )
+    ).rows[0] as Raw | undefined;
+    if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
+    // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
+    if (plan.returnFeeApplies) {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
+        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+    }
+    const address = async (
+      a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
+      zoneId: string,
+    ) => {
+      const point = a.pin
+        ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
+        : sql`null`;
+      const r = await tx.execute(
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${a.text}, ${a.landmark ?? ""}, ${point}, ${zoneId}::uuid,
                       ${at.toISOString()}::timestamptz)
               returning id`,
-        );
-        return (r.rows as Raw[])[0]!.id as string;
-      };
-      // GH-122 Q2 Q7: every row an order inserts is the ORDER's: archived at once, the pickup address too, so `archived_at is null`
-      // means "saved" in the address book and an edit there never changes an order. A recipient the customer asked to save
-      // (`save`) is a SEPARATE copy: its own address row and its own recipient row, not archived. The erasure of R105 covers both.
-      const keep = body.recipient.save === true;
-      const pickupId = await address(body.sender.address, quote.departureZoneId);
-      const deliveryId = await address(body.recipient.address, quote.arrivalZoneId);
-      const recipient = await tx.execute(
-        sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
+      );
+      return (r.rows as Raw[])[0]!.id as string;
+    };
+    // GH-122 Q2 Q7: every row an order inserts is the ORDER's: archived at once, the pickup address too, so `archived_at is null`
+    // means "saved" in the address book and an edit there never changes an order. A recipient the customer asked to save
+    // (`save`) is a SEPARATE copy: its own address row and its own recipient row, not archived. The erasure of R105 covers both.
+    const keep = body.recipient.save === true;
+    const pickupId = await address(body.sender.address, quote.departureZoneId);
+    const deliveryId = await address(body.recipient.address, quote.arrivalZoneId);
+    const recipient = await tx.execute(
+      sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
             values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone}, ${deliveryId}::uuid,
                     ${body.recipient.sms_locale ?? "fr"}, ${at.toISOString()}::timestamptz)
             returning id`,
-      );
-      const recipientId = (recipient.rows as Raw[])[0]!.id as string;
-      if (keep) {
-        // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
-        const copy = await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
+    );
+    const recipientId = (recipient.rows as Raw[])[0]!.id as string;
+    if (keep) {
+      // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
+      const copy = await tx.execute(
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""})
               returning id`,
-        );
-        await tx.execute(
-          sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale)
+      );
+      await tx.execute(
+        sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone},
                       ${(copy.rows as Raw[])[0]!.id as string}::uuid, ${body.recipient.sms_locale ?? "fr"})`,
-        );
-      }
+      );
+    }
 
-      const delivery = body.service.slot ?? null;
-      const { id: orderId, tracking } = await this.insertOrder(
-        tx,
-        plan,
-        owner,
-        pickupId,
-        recipientId,
-        delivery,
-      );
-      const values = body.parcel.parcels.map(
-        (p, i) =>
-          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
-      );
+    const delivery = body.service.slot ?? null;
+    const { id: orderId, tracking } = await this.insertOrder(
+      tx,
+      plan,
+      owner,
+      pickupId,
+      recipientId,
+      delivery,
+    );
+    const values = body.parcel.parcels.map(
+      (p, i) =>
+        sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
+    );
+    await tx.execute(
+      sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
+    );
+    await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
+    if (plan.markPhoneVerified) {
       await tx.execute(
-        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
+        sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,
       );
-      await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
-      if (plan.markPhoneVerified) {
-        await tx.execute(
-          sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,
-        );
-      }
-      // The SMS is written as a template key, the order and the language: no phone, no number, no text (R105, R903).
-      const payload = {
-        template: "tracking",
-        order_id: orderId,
-        locale: body.recipient.sms_locale ?? "fr",
-      };
+    }
+    // The SMS is written as a template key, the order and the language: no phone, no number, no text (R105, R903).
+    const payload = {
+      template: "tracking",
+      order_id: orderId,
+      locale: body.recipient.sms_locale ?? "fr",
+    };
+    await tx.execute(
+      sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
+    );
+    // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
+    if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
       await tx.execute(
-        sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
+        sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
       );
-      // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
-      if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
-        await tx.execute(
-          sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
-        );
-      }
-      return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
+    }
+    return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */

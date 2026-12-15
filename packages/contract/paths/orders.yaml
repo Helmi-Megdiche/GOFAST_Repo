@@ -33,7 +33,10 @@ post:
     order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password
     reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is
     idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and
-    body) answers the first order again, with no session set.
+    body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A
+    light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both
+    before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order
+    is refused `accountExists` with the proof already spent, and the client asks for a new code.
   tags: [orders]
   x-roles: [individual, merchant, guest]
   security:

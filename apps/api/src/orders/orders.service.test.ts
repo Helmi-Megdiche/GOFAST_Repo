@@ -1094,6 +1094,88 @@ describe("#181 review: the guest's write after the spend", () => {
   );
 });
 
+describe("#181 review B1 (R605, GH-187, RV-22): the guest path runs main's refusals before the proof is spent", () => {
+  const ctx = { scope: null, locale: "fr" as const };
+  const guest = (over: Partial<OrderCreate> = {}) =>
+    ({ ...body(over), phone_check_id: "check-1" }) as OrderCreate;
+
+  // Mutation: drop `this.codOf(...)` from createAsGuest and the COD body reaches `consume`, then the trigger of 0023 (a 500 with the proof spent).
+  it("a COD amount from a guest is 422 codMerchantOnly on parcel.cod_millimes; the proof is neither read nor spent, nothing is written", async () => {
+    const t = build({ phoneKind: "none" });
+    const withCod = guest({ parcel: { ...body().parcel, cod_millimes: [50_000] } });
+    expect(await reasonOf(t.service.createAsGuest(withCod, ctx))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "codMerchantOnly" }],
+    });
+    expect(t.peek).not.toHaveBeenCalled();
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.port.phoneAccount).not.toHaveBeenCalled();
+    expect(t.port.insertGuest).not.toHaveBeenCalled();
+  });
+
+  it("a wrong COD length is 400 VALIDATION_FAILED before the proof, as for a signed-in call", async () => {
+    const t = build();
+    const bad = guest({ parcel: { ...body().parcel, cod_millimes: [0, 0] } });
+    expect(await reasonOf(t.service.createAsGuest(bad, ctx))).toEqual({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "parcel.cod_millimes", reason: "length" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+  });
+
+  it("a COD list of zeros is no COD: the guest order goes through", async () => {
+    const t = build();
+    await t.service.createAsGuest(guest({ parcel: { ...body().parcel, cod_millimes: [0] } }), ctx);
+    expect(t.port.insertGuest).toHaveBeenCalledTimes(1);
+  });
+
+  // Mutation: delete the `phone.kind === "light" && cashOrderBlocked(...)` check and this test is red (the proof would be spent, then the
+  // check under the lock would refuse it: the guest has lost a code for nothing).
+  it.each([
+    ["cashPickup", {}],
+    ["cashDelivery", { payment_mode: "cashDelivery", freight_payer_accepted: true }],
+  ] as const)(
+    "R605: a light account that owes a return fee orders in %s: 422 returnFeeDue on payment_mode, the proof is read but NOT spent",
+    async (_name, over) => {
+      const t = build({ phoneKind: "light", returnBalance: 5000 });
+      expect(await reasonOf(t.service.createAsGuest(guest(over), ctx))).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+      });
+      expect(t.peek).toHaveBeenCalledTimes(1);
+      expect(t.consume).not.toHaveBeenCalled();
+      expect(t.port.insertGuest).not.toHaveBeenCalled();
+    },
+  );
+
+  it("R605: the balance is read AFTER the right code: a wrong proof is `invalid` and never says a fee is due (R101)", async () => {
+    const t = build({ phoneKind: "light", returnBalance: 5000, proofOk: false });
+    expect((await reasonOf(t.service.createAsGuest(guest(), ctx))).fields).toEqual([
+      { name: "phone_check_id", reason: "invalid" },
+    ]);
+    expect(t.port.phoneAccount).not.toHaveBeenCalled();
+  });
+
+  it("R605: a full account is accountExists before any balance (nothing is said about fees of a full account)", async () => {
+    const t = build({ phoneKind: "full", returnBalance: 5000 });
+    expect((await reasonOf(t.service.createAsGuest(guest(), ctx))).fields).toEqual([
+      { name: "sender.phone", reason: "accountExists" },
+    ]);
+  });
+
+  it("R605: a light account with no fee, and a new phone, are not refused; the plan keeps the check under the lock (returnFeeApplies) and the COD columns", async () => {
+    for (const phoneKind of ["light", "none"] as const) {
+      const t = build({ phoneKind, returnBalance: 0 });
+      await t.service.createAsGuest(guest(), ctx);
+      const plan = (t.port.insertGuest as ReturnType<typeof vi.fn>).mock.calls[0]![0];
+      expect(plan.returnFeeApplies, phoneKind).toBe(true);
+      expect(plan.codMillimes).toEqual([0]);
+      expect(plan.proofLevels).toHaveLength(1);
+      expect(t.consume).toHaveBeenCalledTimes(1);
+    }
+  });
+});
+
 describe("GH-182 R605: a return balance refuses a cash order before the proof is spent (B1, first read)", () => {
   const PROOF = "11111111-1111-4111-8111-111111111111";
   const withProof = (over: Partial<OrderCreate> = {}) => ({ ...body(over), phone_check_id: PROOF });

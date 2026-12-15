@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { expectDbError, startTestDb, type TestDb } from "./harness.ts";
 
-// #181 (CMD-03, R101): the three definers of a light account (0019). A light account is an active `individual` with no password and
+// #181 (CMD-03, R101): the definers of a light account (0034, owned by fastgo_account_writer). A light account is an active `individual` with no password and
 // no Google id. Test first; each test names the mutation that makes it fail (RV-12).
 
 let db: TestDb;
@@ -14,11 +14,13 @@ const one = async (text: string, values: unknown[] = []) => (await q(text, value
 let n = 0;
 const phone = () => `+2162400${String(1000 + ++n)}`;
 const AT = "2026-12-09T10:00:00Z";
-const kind = async (p: string) =>
+const phoneState = async (p: string) =>
   (
-    (await app.withNoActor((tx) => tx.execute(sql`select core.order_phone_account(${p}) as k`)))
-      .rows[0] as { k: string }
-  ).k;
+    await app.withNoActor((tx) =>
+      tx.execute(sql`select state, return_balance from core.order_phone_account(${p})`),
+    )
+  ).rows[0] as { state: string; return_balance: string | number };
+const kind = async (p: string) => (await phoneState(p)).state;
 const lightFor = async (p: string, name = "Invité Test") =>
   (
     (
@@ -96,6 +98,29 @@ describe("#181 core.order_phone_account: none, light or full, nothing else", () 
       await full(p, c);
       expect(await kind(p), JSON.stringify(c)).toBe("full");
     }
+  });
+});
+
+describe("#181 R605 (review B1): order_phone_account gives the unpaid return fees of a light account", () => {
+  // The sum of open fees of a light account is proved through the route (orders.api.int.test.ts, "R605"): a fee needs a returned
+  // order and its parcel. Here: the shape of the answer for every kind of phone.
+  it("a light account with no fee, a full account and an unknown phone answer a balance of 0", async () => {
+    const light = phone();
+    await lightFor(light);
+    expect(await phoneState(light)).toMatchObject({ state: "light" });
+    expect(Number((await phoneState(light)).return_balance)).toBe(0);
+    const f = phone();
+    await full(f);
+    expect(await phoneState(f)).toMatchObject({ state: "full" });
+    expect(Number((await phoneState(f)).return_balance)).toBe(0);
+    expect(await phoneState(phone())).toMatchObject({ state: "none" });
+  });
+
+  it("a NULL phone is refused, it never answers 'none' (RV-23; mutation: drop the guard)", async () => {
+    await expectDbError(
+      app.withNoActor((tx) => tx.execute(sql`select * from core.order_phone_account(null)`)),
+      /phone is required/,
+    );
   });
 });
 
@@ -180,6 +205,32 @@ describe("#181 core.claim_light_account (sign-up with the phone of a light accou
     });
     expect((row.sessions_valid_from as Date).getTime()).toBeGreaterThan(before.getTime());
     expect(await kind(p)).toBe("full");
+  });
+
+  it("keeps the e-mail a light account set through PATCH /me when sign-up gives none (review M1; mutation: email = p_email)", async () => {
+    const p = phone();
+    const id = await lightFor(p);
+    await q(`update core.accounts set email = $2 where id = $1`, [id, `kept${n}@example.test`]);
+    expect(await claim(p, null)).toBe(id);
+    expect((await one(`select email from core.accounts where id = $1`, [id])).email).toBe(
+      `kept${n}@example.test`,
+    );
+  });
+
+  it("refuses a NULL hash: the account would stay light with a session open (review M2, RV-23; mutation: drop the guard)", async () => {
+    const p = phone();
+    const id = await lightFor(p);
+    await expectDbError(
+      app.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.claim_light_account(${p}, 'X', null, null, 'fr', ${AT}::timestamptz)`,
+        ),
+      ),
+      /hash is required/,
+    );
+    expect(
+      (await one(`select password_hash from core.accounts where id = $1`, [id])).password_hash,
+    ).toBeNull();
   });
 
   it("does nothing on a full account or an unknown phone (null), so sign-up keeps answering phoneTaken there", async () => {
