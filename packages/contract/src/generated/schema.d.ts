@@ -426,7 +426,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired: an offer is still on at `expires_at` itself and over after it, as for accept and refuse; and whose order has not ended), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -468,7 +468,7 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than `accepted`.
          */
         post: operations["createMissionEvent"];
         delete?: never;
@@ -1348,7 +1348,7 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the sum is 0. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -1426,7 +1426,7 @@ export interface components {
             longitude: number | null;
             /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
             name: string | null;
-            /** @description The landmark or instruction of the address. Null when there is none. */
+            /** @description The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
             note: string | null;
             street: string;
             /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
@@ -1532,7 +1532,7 @@ export interface components {
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
             cancel_option: components["schemas"]["OrderCancelOption"];
-            /** @description The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
