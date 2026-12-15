@@ -142,12 +142,13 @@ Mission:
     departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it,
     lines 34 and 47 do not name the trigger; a
     parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the
-    proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by `deliveryFailed` from the driver or by an
-    agent's decision (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it
+    proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by the driver's `deliveryFailed` (then R501, regles.md line 48) or by
+    a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it
     `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to
-    Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he (or an agent through
-    the existing staff routes) records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a
-    return (R501, regles.md line 48). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only
+    Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a
+    reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed`
+    does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss
+    declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only
     to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused.
     The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
   required:
@@ -398,9 +399,10 @@ ProofRejectReason:
   type: string
   description: >-
     Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
-    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; a proof
-    captured before that moment is checked normally). It makes no compare and does not count for R401.
-  enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded]
+    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; makes no compare), `stateChanged` (the proof was captured before the parcel left
+    `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Neither
+    `missionEnded` nor `stateChanged` counts for R401.
+  enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded, stateChanged]
 ProofResult:
   type: object
   description: The answer of `POST /v1/parcels/{id}/proofs`.

@@ -17,10 +17,13 @@ post:
     5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel
     not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an
     online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the
-    state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured before
-    that moment is checked normally (steps 6 and 7); only a proof captured after it answers 200 `rejected` with the reason
-    `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A `missionEnded` rejection makes no compare,
-    does not count for R401 and does not trigger the `agentRequired` gate of step 6. 6. The R401 gate: a parcel that has a
+    state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured after
+    it answers 200 `rejected` with the reason `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A
+    `missionEnded` rejection makes no compare, does not count for R401 and does not trigger the `agentRequired` gate of step 6. A proof
+    captured before that moment, but received after the parcel left `in_transit` (it went `delivery_failed`, `lost` or `handed_over` by
+    an agent) or the mission finished, is compared (the time checks, then the code) and stored with `code_verified` set to the result,
+    but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason
+    `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a
     rejected proof (any reason but `missionEnded`), or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof,
     online or offline, before the code is compared; nothing is stored. The phone drops the queued item on this answer. 7. The code is
     compared (below).
@@ -37,17 +40,20 @@ post:
     expiry, and never before the driver's previous event; and `client_sent_at` compared with
     the reception time (a gap over the skew means the phone's clock is untrusted; `client_sent_at` is required here). The time checks
     come first: when one fails, the code is NOT compared (the reason would tell whether the code was right, an oracle), and that
-    rejection adds no guess of its own to the count (its `offline_failed_attempts` are still added). When all checks
+    rejection makes no compare and adds no guess of its own to the count; the phone's reported `offline_failed_attempts` are added to the
+    count for every proof sent, this one included (stated here once). When all checks
     pass the answer is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not
-    422: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted` or `missionEnded`), the parcel
+    422: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted`, `missionEnded` or `stateChanged`), the parcel
     stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, there is no retry. A rejected offline
-    proof (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted`) counts as a failure (R401): the count includes it, so the next proof of the parcel answers 422
-    `agentRequired` (step 6) and the driver cannot guess the code by sending proofs again. `offline_failed_attempts` at or over the
+    proof (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted`) is a rejected proof for the gate: the next proof of the parcel answers 422
+    `agentRequired` (step 6), so the driver cannot guess the code by sending proofs again. `offline_failed_attempts` at or over the
     attempts the server has left for the parcel (the R401 limit minus the failures the server counted, read at reception; not the
     `max_attempts` the phone was given, which moves between reads) is the same rejected path plus a driver alert (R404). After a rejected proof the parcel's `offline_check` is null on the next read.
 
-    A parcel left `rejected` or `agentRequired` is settled by an agent (back-office), who hands it over with his own validation or
-    returns it; the driver may still send `deliveryFailed` for it on the events route, and the mission finishes when every parcel is
+    A parcel left `rejected` or `agentRequired` is settled by an agent (back-office), who hands it over with his own validation; the parcel is `in_transit`,
+    so it ends by the driver's `deliveryFailed` on the events route and then R501 (regles.md line 48: retry or return from
+    `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`,
+    `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is
     settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office
     alerts if a proof is missing after the end of the mission. A `position` far from the address does not refuse the proof: it raises
     an alert (R403) and the answer does not say so ([À FIXER], no value). The phone wipes the `offline_check` of the answered parcel.
