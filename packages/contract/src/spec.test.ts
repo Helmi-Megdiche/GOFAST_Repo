@@ -1468,7 +1468,9 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     });
     expect((query("listOrders", "unassigned")?.schema as Json).type).toBe("boolean");
     expect((query("listOrders", "late")?.schema as Json).type).toBe("boolean");
-    expect(String(query("listOrders", "q")?.description)).toMatch(/at least 3 characters, trigram index\) are searched from P2/);
+    expect(String(query("listOrders", "q")?.description)).toMatch(
+      /at least 3 characters, trigram index\) are searched from P2/,
+    );
   });
 
   it("BO-03: `q` of 1 or 2 characters that is not a tracking prefix answers an empty page, no 400", () => {
@@ -1500,7 +1502,11 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
 
   it("BO-03: the active mission is MISSION_ACTIVE (proposed, accepted, arrived); a proposed one has a driver and is not 'Sans livreur'", () => {
     const m = schemas.OrderStaffMission as Json;
-    expect(((m.properties as Json).status as Json).enum).toEqual(["proposed", "accepted", "arrived"]);
+    expect(((m.properties as Json).status as Json).enum).toEqual([
+      "proposed",
+      "accepted",
+      "arrived",
+    ]);
     const bp = (schemas.OrderStaff as Json).properties as Record<string, Json>;
     expect(String(bp.driver?.description)).toMatch(/proposed/);
     expect(String(query("listOrders", "unassigned")?.description)).toMatch(/proposed/);
@@ -1597,5 +1603,59 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(c.required).toEqual(["id", "kind", "name", "phone_verified"]);
     expect(c.additionalProperties).toBe(false);
     expect(((c.properties as Json).kind as Json).enum).toEqual(["customer", "merchant"]);
+  });
+
+  it("DR04 BO-04 GH-221: createOrder is for individual, merchant, agent, operations, admin and no other role", () => {
+    expect([...(op("createOrder")?.["x-roles"] as string[])].sort()).toEqual(
+      ["admin", "agent", "individual", "merchant", "operations"].sort(),
+    );
+  });
+
+  it("BO-04 GH-221: OrderCreate.customer_id is optional, a uuid (ResourceId), and says staff only", () => {
+    expect(required("OrderCreate")).not.toContain("customer_id");
+    const cid = props("OrderCreate").customer_id as Json;
+    expect(cid).toBeDefined();
+    expect(JSON.stringify(cid)).toContain("ResourceId");
+    expect(((schemas.ResourceId as Json) ?? {}).format).toBe("uuid");
+    const d = String(cid.description);
+    expect(d).toMatch(/required when the caller is staff/i);
+    expect(d).toMatch(/a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly`/);
+    expect(d).toMatch(/findCustomer/);
+    expect(d).toMatch(/`phone`/);
+    expect(d).toMatch(/actor/);
+  });
+
+  it("BO-04 R102 R105 GH-221: createOrder answers one 404 for an unknown, closed, staff or driver customer, and 422 phoneNotVerified with no staff bypass", () => {
+    const d = String(op("createOrder")?.description);
+    expect(d).toMatch(
+      /`customer_id`.*unknown id, a closed account \(R105\), a staff account and a driver account all answer the same 404 NOT_FOUND/s,
+    );
+    expect(d).toMatch(/422 RULE_REFUSED `phoneNotVerified` \(field `customer_id`\)/);
+    expect(d).toMatch(/R102.*no staff bypass/s);
+    expect(d).toMatch(/R204-R206/);
+    expect(d).toMatch(/same `quote_id` and validity rules as the customer flow/);
+    expect(d).toMatch(/cash.*merchant.*validated contract \(R104\)/s);
+    expect(d).toMatch(/Served from P2c \(#221\)/);
+    expect(d).not.toMatch(/not in this version/);
+    expect(d).not.toMatch(/lands with its API in P2/);
+    expect(String(op("findCustomer")?.description)).not.toMatch(/lands with its API in P2/);
+    expect(String(op("findCustomer")?.description)).toMatch(/Served from P2c \(#221\)/);
+  });
+
+  it("GH-272: channel is `phone` for a staff-created order, `web` otherwise, `api` reserved; staff is detail only; late returns none in L1", () => {
+    const ch = String(
+      (((schemas.OrderStaff as Json).properties as Record<string, Json>).channel as Json)
+        .description,
+    );
+    expect(ch).toMatch(
+      /`phone` for an order created by staff through `createOrder`, `web` otherwise/,
+    );
+    expect(ch).toMatch(/`api` is reserved and not produced in L1/);
+    const st = String((props("OrderFields").staff as Json).description);
+    expect(st).toMatch(/Detail only \(`getOrder`\), not in list items/);
+    const late = String(query("listOrders", "late")?.description);
+    expect(late).toMatch(
+      /In L1 no order has an `eta_at`, so `late=true` returns no order until the ETA source lands \(dispatch, P3\)/,
+    );
   });
 });

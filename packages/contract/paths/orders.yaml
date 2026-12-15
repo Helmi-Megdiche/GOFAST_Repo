@@ -24,9 +24,19 @@ post:
     KEY_REUSED. A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
-    also names staff; creating an order on behalf of a customer is not in this version.
+    also names staff.
+
+    Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id`
+    is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly`
+    on that field. The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events.
+    An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies
+    to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field
+    `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged
+    (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose
+    among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated
+    contract (R104), else 422 `contractRequired`. Served from P2c (#221).
   tags: [orders]
-  x-roles: [individual, merchant]
+  x-roles: [individual, merchant, agent, operations, admin]
   x-replay: key
   x-cahier: cahier
   parameters:
@@ -123,7 +133,8 @@ get:
       in: query
       description: >-
         Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final
-        state. No threshold is added. `false` or absent: no filter.
+        state. No threshold is added. In L1 no order has an `eta_at`, so `late=true` returns no order until the ETA source lands
+        (dispatch, P3). `false` or absent: no filter.
       x-cahier: addition
       schema: { type: boolean }
     - $ref: "../parameters.yaml#/Cursor"
