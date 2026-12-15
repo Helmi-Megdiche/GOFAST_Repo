@@ -121,7 +121,7 @@ Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: 
 - **Audit log**: JSON on stdout (`docker compose logs caddy`), only transactions that were blocked (403, 413) or flagged (a rule matched), never an app 404 or 500 (`SecAuditLogRelevantStatus "^(403|413)$"`; the recommended file would log every 4xx/5xx). Parts `A`, `H`, `Z`: no request headers, no bodies, so no token or cookie header, password or phone number from a body is written (#185). Part `A` of a logged transaction holds the URI with its query string, part `H` holds the matched value: keep secrets out of URLs. Response bodies are not inspected (`SecResponseBodyAccess Off`, so streamed HTML is not held).
 - **Exclusions**: none yet. A CRS rule is never switched off without a comment in `Caddyfile` next to the exclusion, naming the request that triggered it.
 - Test: `bash infra/compose/waf.test.sh` builds Caddy with Go (1.26) and xcaddy, or takes `CADDY_BIN=<caddy with coraza>`, and runs it against a stub upstream. No Docker. CI runs it in the shell job.
-- The image reaches staging in a later PR (`deploy.yml` and `deploy.sh` run `--no-build` with pulled digests). Until then `docker compose build caddy` builds it locally.
+- On staging the image is built by CI (`deploy.yml`, `gofast-caddy`, tag = commit SHA) and `deploy.sh` runs it by digest with `--no-build` (`CADDY_IMAGE`). Locally `docker compose build caddy` builds it.
 - Caddy is 2.11 here, not 2.10: every coraza-caddy v2 release requires Caddy 2.11.
 
 ## Staging override
@@ -136,7 +136,7 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 - **Fake data only on staging.** No `db-setup` profile: `COMPOSE_PROFILES` is not set, the roles are created once by hand (`infra/servers/README.md`). `APP_ENV` is not `production`.
 - Locally: `.env.staging.example` (fake domain `staging.gofast.test`, `CADDY_TLS=internal`, fake password `fake-staging-password`). Start `postgres`, run `db-setup` through the base file (`--profile setup run --rm db-setup`), then `up`. `check.sh staging` finds the domain through `curl --resolve`.
 
-- On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api` and `gofast-web` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE` and `WEB_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally both default to `gofast-*:local` (built by `--build`).
+- On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api`, `gofast-web` and `gofast-caddy` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE`, `WEB_IMAGE` and `CADDY_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally all three default to `gofast-*:local` (built by `--build`).
 
 ## Order (same on staging)
 

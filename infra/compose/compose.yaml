@@ -305,7 +305,7 @@ services:
   # The only service with public ports. Routes in ./Caddyfile. CADDY_BIND is 0.0.0.0 on a server and
   # 127.0.0.1 on the laptop (.env.example), so the fake-password stack is not reachable from the LAN.
   caddy:
-    # Caddy 2.11 with the Coraza WAF module (infra/docker/caddy.Dockerfile, GH-235). Shipping the image to staging is a separate PR.
+    # Caddy 2.11 with the Coraza WAF module (infra/docker/caddy.Dockerfile, GH-235). CI builds it and deploy.sh runs it by digest on staging.
     image: ${CADDY_IMAGE:-gofast-caddy:local}
     build:
       context: ../docker
