@@ -1,5 +1,5 @@
 import { type Page, type Route } from "@playwright/test";
-import { expect, offContract, test } from "./contract";
+import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
@@ -189,6 +189,10 @@ function answer(
     list[at] = { ...list[at], ...(body as Row) };
     return { status: 200, body: list[at] };
   }
+  // The confirmation page reads the order list: none to show here.
+  if (method === "GET" && path === "/v1/orders") {
+    return { status: 200, body: { items: [], next_cursor: null } };
+  }
   if (method === "POST" && path === "/v1/orders") {
     state.orders.push(body as Row);
     const recipient = (
@@ -207,10 +211,8 @@ function answer(
     }
     return { status: 201, body: orderFor(body as components["schemas"]["OrderCreate"]) };
   }
-  return {
-    status: 501,
-    headers: offContract("501 'not faked by this spec' fallback"),
-  };
+  // Not faked by this spec: the contract fixture fails the test on this 501.
+  return { status: 501 };
 }
 
 const main = (page: Page) => page.locator("main");

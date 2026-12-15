@@ -41,9 +41,10 @@ const bodyOf = async (response: Response): Promise<unknown> => {
 
 export const test = base.extend<{ contractCheck: void }>({
   contractCheck: [
-    async ({ page }, use) => {
+    async ({ context }, use) => {
       const pending: Promise<string[]>[] = [];
-      page.on("response", (response) => {
+      // On the context, not the page: a second tab opened by the test is checked too.
+      context.on("response", (response) => {
         const url = new URL(response.url());
         if (!url.pathname.startsWith("/v1/")) return;
         if (response.headers()[OFF_CONTRACT]) return;

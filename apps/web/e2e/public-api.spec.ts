@@ -1,5 +1,5 @@
 import { type Page, type Route } from "@playwright/test";
-import { expect, offContract, test } from "./contract";
+import { expect, test } from "./contract";
 import { apiError } from "./contract-fixtures";
 import { axe, LOCALES, noOverflow, shot, VIEWPORTS } from "./helpers";
 import { catalog, funnelReply, ZONES } from "./funnel-api";
@@ -31,7 +31,6 @@ async function fakeApi(page: Page) {
       status: reply.status,
       contentType: "application/json",
       body: JSON.stringify(reply.body ?? {}),
-      headers: known ? undefined : offContract("501 fallback: a route this spec does not fake"),
     });
   });
   return { checks, next };
