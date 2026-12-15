@@ -863,6 +863,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this API is a staging one
+         * @description Reports the database-level setting `fastgo.staging_enrol` (read from `pg_db_role_setting`, database level, `setrole` 0, exactly as the driver enrolment definers read it; a session `SET` cannot turn it on), so that staging tools (`driver:sim`) can refuse a non-staging API before they send a PIN. It reveals nothing else. Its answer is an addition to the cahier (supervisor on #205, 15 Dec 2026).
+         */
+        get: operations["getStaging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tickets": {
         parameters: {
             query?: never;
@@ -3681,6 +3701,29 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch, true on staging only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        staging_enrol: boolean;
+                    };
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };
