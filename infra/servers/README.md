@@ -208,3 +208,14 @@ alter database fastgo set fastgo.staging_enrol = on;
 ```
 
 Never run this on production. Without it every call answers "for staging only".
+
+### Staging only: a test driver on the real API (GH-205)
+
+`pnpm --filter @fastgo/api driver:sim <command>` (after `pnpm build`; usage in `apps/api/src/driver/sim-cli.ts`) signs in as the driver
+enrolled above and plays the phone: `signin`, `duty on|off`, `missions`, `accept <id>`, `refuse <id> <reason>`, `arrived <id>`, and
+`run --policy accept|refuse|ignore [--every <s>] [--for <s>]` (on duty, applies the policy to each new offer, off duty at the end or on
+Ctrl-C; `ignore` lets offers expire). Offers come from the dispatch route `POST /v1/dispatch/assignments`, not from this command. It reads
+`SIM_API_URL`, `SIM_DEVICE_ID` (the device_id `driver:enrol` printed) and `DRIVER_PIN` from the environment, never from the command line, and
+keeps the session token in memory only. Before any call it refuses: `NODE_ENV` or `APP_ENV` production, a database without
+`fastgo.staging_enrol = on` (read with `DATABASE_MIGRATOR_URL`), and a `SIM_API_URL` that is not `localhost`, `127.0.0.1`, `::1` or a host
+of `STAGING_API_HOSTS` in `sim-cli.ts` (empty until the staging server exists: add its host there, https only).
