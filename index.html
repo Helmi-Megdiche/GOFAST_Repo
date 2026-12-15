@@ -177,13 +177,15 @@ details.sec[open]>summary{margin-bottom:8px}
 footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--mute);font-size:.9375rem}
 footer a{display:inline-flex;align-items:center;min-height:44px}
 .err{color:var(--red)}
+.away{margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--amber);background:var(--amberbg);color:var(--ink);max-width:60ch;overflow-wrap:anywhere}
+ul.ala.muted li,ul.ala.muted li a{color:var(--mute)}
 .vnote{color:var(--mute);font-size:.9375rem;margin-top:4px}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <script type="application/json" id="data">{
-  "readAt": "2026-12-15T13:45:55Z",
+  "readAt": "2026-12-15T13:50:13Z",
   "repo": "https://github.com/Helmi-Megdiche/GOFAST_Repo",
   "planUrl": "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
   "delivery": "2027-01-15",
@@ -194,6 +196,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
     "text": "On track. 9 PRs merged since last night (client space, contact form, driver sign-in, WAF, backups). The queue is now Ala's approvals: 5 of 6 open PRs wait on him.",
     "at": "2026-12-15T13:45:00Z"
   },
+  "away": {
+    "AlaaSalem12": {
+      "name": "Ala",
+      "until": "2026-12-22",
+      "note": "Helmi covers his work meanwhile."
+    }
+  },
+  "reviewCover": null,
   "milestones": [
     {
       "date": "2026-12-18",
@@ -237,6 +247,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
     }
   ],
   "needsYou": [
+    {
+      "id": "cover",
+      "what": "Decide who reviews in Ala's place",
+      "why": "PRs that needed Ala's approval are on hold until you pick review cover.",
+      "urgent": true
+    },
     {
       "id": "staging",
       "what": "Order the staging server",
@@ -440,13 +456,44 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
   "autoEveryMin": 60,
   "prs": [
     {
+      "n": 253,
+      "title": "BO-09 DR09 DR10: incidents, failed pickups (26c-5) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "running",
+      "detail": "0 passed, 1 running",
+      "group": "running",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 252,
+      "title": "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "running",
+      "detail": "0 passed, 1 running",
+      "group": "running",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
+      "n": 251,
+      "title": "BO-03 BO-04 DR05 DR06: orders to confirm and confirm or cancel (26c-2) (draft)",
+      "author": "Helmi-Megdiche",
+      "checks": "running",
+      "detail": "0 passed, 1 running",
+      "group": "running",
+      "gate": "Review",
+      "login": "Helmi-Megdiche"
+    },
+    {
       "n": 244,
       "title": "GH-process: draft PR at first push, fresh reviewers, verdict line, main CI per commit, migration number test",
       "author": "Helmi (lead)",
       "checks": "green",
       "detail": "16 of 16 passed",
       "group": "approval",
-      "gate": "Ala's approval"
+      "gate": "Ala's approval",
+      "login": "Helmi-Megdiche"
     },
     {
       "n": 243,
@@ -455,7 +502,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       "checks": "green",
       "detail": "16 of 16 passed",
       "group": "approval",
-      "gate": "Ala's approval, then you apply the ruleset"
+      "gate": "Ala's approval, then you apply the ruleset",
+      "login": "Helmi-Megdiche"
     },
     {
       "n": 238,
@@ -464,7 +512,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       "checks": "green",
       "detail": "17 of 17 passed",
       "group": "approval",
-      "gate": "Ala fixes conflicts, then merge"
+      "gate": "Ala fixes conflicts, then merge",
+      "login": "AlaaSalem12"
     },
     {
       "n": 232,
@@ -473,7 +522,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       "checks": "green",
       "detail": "17 of 17 passed",
       "group": "approval",
-      "gate": "Ala's final, then merge"
+      "gate": "Ala's final, then merge",
+      "login": "Helmi-Megdiche"
     },
     {
       "n": 228,
@@ -482,7 +532,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       "checks": "green",
       "detail": "16 of 16 passed",
       "group": "approval",
-      "gate": "Ala's approval"
+      "gate": "Ala's approval",
+      "login": "Helmi-Megdiche"
     },
     {
       "n": 217,
@@ -492,6 +543,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       "detail": "16 of 16 passed",
       "group": "approval",
       "gate": "Final, then merge",
+      "login": "Helmi-Megdiche",
       "inferred": true
     }
   ],
@@ -560,6 +612,21 @@ const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const stamp = iso => { const d = new Date(iso); return fmt({ weekday: 'short' }, d) + ' ' + fmt({ day: 'numeric', month: 'short' }, d) + ', ' + fmt({ hour: '2-digit', minute: '2-digit', hour12: false }, d); };
 
 const app = document.getElementById('app');
+const LEAD = 'Helmi-Megdiche', ALA = 'AlaaSalem12';
+const loginOf = x => x.login || (/^Helmi/.test(x.author || '') ? LEAD : x.author === 'Ala' ? ALA : '');
+// Ala away: green PRs by the lead wait on review cover, green PRs by Ala are taken over by the lead. Pure, returns copies.
+function regroup(list, awayOn, cover) {
+  if (!awayOn) return list;
+  const cv = typeof cover === 'string' && cover.trim() ? cover.trim() : '';
+  return list.map(x => {
+    if (x.draft || x.checks !== 'green') return x;
+    const l = loginOf(x);
+    if (l === LEAD) return Object.assign({}, x, { group: 'cover', gate: cv ? 'Waits on ' + cv : 'Needs a reviewer: Ala is away' });
+    if (l === ALA) return Object.assign({}, x, { group: 'ready', gate: 'Take over and merge', takeover: true });
+    return x;
+  });
+}
+window.__gofast = { regroup };
 let render = function () {
 const scrollY0 = window.scrollY; const openIds = new Set([...document.querySelectorAll('details.sec[open]')].map(d => d.id));
 app.textContent = '';
@@ -583,15 +650,23 @@ const pill = $('p', 'pill ' + st);
 pill.append($('span', 't', v.text || ''));
 if (v.inferred) pill.append(tag('inferred'));
 add(hdr, pill);
+const awayRec = D.away && D.away[ALA];
+const awayOn = !!(awayRec && (!awayRec.until || todayStr <= awayRec.until));
+const cover = typeof D.reviewCover === 'string' ? D.reviewCover.trim() : '';
+if (awayOn) {
+  const band = $('p', 'away'); band.setAttribute('role', 'note');
+  band.textContent = (awayRec.name || 'Ala') + ' is away' + (awayRec.until ? ' until about ' + dayLabel(awayRec.until, true) : '') + '.' + (awayRec.note ? ' ' + awayRec.note : '');
+  add(hdr, band);
+}
 {
   const atOk = v.at && !isNaN(new Date(v.at));
   add(hdr, $('p', 'vnote', atOk ? "Lead's note, " + stamp(v.at).replace(/^(\w+ )(\d+ \w+), /, '$1$2, ') : "Lead's note"));
   if (D.live && Array.isArray(D.prs)) {
-    const real = D.prs.filter(x => !x.draft);
+    const real = regroup(D.prs, awayOn, cover).filter(x => !x.draft);
     const nA = real.filter(x => x.group === 'approval' || (x.group === 'red' && x.login !== 'Helmi-Megdiche')).length;
     const nY = real.filter(x => x.group === 'ready' || (x.group === 'red' && x.login === 'Helmi-Megdiche')).length;
     const nR = real.filter(x => x.group === 'red').length;
-    add(hdr, $('p', 'vnote', 'From GitHub: ' + nA + ' PRs wait on Ala, ' + nY + ' wait on you, ' + nR + ' with red checks.'));
+    add(hdr, $('p', 'vnote', 'From GitHub: ' + (awayOn ? real.filter(x => x.group === 'cover').length + ' PRs wait on review cover, ' : nA + ' PRs wait on Ala, ') + nY + ' wait on you, ' + nR + ' with red checks.'));
   }
 }
 add(hdr, rbar);
@@ -601,10 +676,18 @@ const order = [];
 function sec(title, id) { const s = $('section'); s.id = id; s.append($('h2', null, title)); app.append(s); order.push([title, id]); return s; }
 function fold(title, id, n) { const d = $('details', 'sec'); d.id = id; const sm = $('summary', null, title); if (n != null) sm.append($('span', 'cnt', String(n))); d.append(sm); app.append(d); order.push([title, id]); return d; }
 const arr = k => Array.isArray(D[k]) ? D[k] : [];
-const grpOf = x => ['ready', 'approval', 'running', 'red'].includes(x.group) ? x.group : (x.checks === 'red' ? 'red' : x.checks === 'running' ? 'running' : 'approval');
-const prs = arr('prs');
-const needs = arr('needsYou').map((x, i) => [x, i]).sort((a, b) => (!!b[0].urgent - !!a[0].urgent) || a[1] - b[1]);
-const ala = arr('waitsOnAla'), lead = arr('waitsOnLead'), chg = arr('changes');
+const grpOf = x => ['ready', 'cover', 'approval', 'running', 'red'].includes(x.group) ? x.group : (x.checks === 'red' ? 'red' : x.checks === 'running' ? 'running' : 'approval');
+const prs = regroup(arr('prs'), awayOn, cover);
+const prNum = x => { const m = /\/pull\/(\d+)(\D|$)/.exec(x.link || ''); return m ? +m[1] : null; };
+const takeNums = new Set(prs.filter(x => x.takeover).map(x => x.n));
+const coverNums = new Set(prs.filter(x => x.group === 'cover').map(x => x.n));
+let needsRaw = arr('needsYou');
+if (awayOn) {
+  needsRaw = needsRaw.filter(x => !(x.id === 'cover' && cover) && !(x.auto && takeNums.has(prNum(x))));
+  prs.filter(x => x.takeover).forEach(x => needsRaw.push({ what: 'Take over and merge #' + x.n + ' ' + x.title, why: 'Opened by ' + x.author + ', checks green. The lead owns it while Ala is away.', link: D.repo + '/pull/' + x.n, auto: true }));
+}
+const needs = needsRaw.map((x, i) => [x, i]).sort((a, b) => (!!b[0].urgent - !!a[0].urgent) || a[1] - b[1]);
+const ala = arr('waitsOnAla').filter(x => !(awayOn && x.auto && coverNums.has(prNum(x)))), lead = arr('waitsOnLead'), chg = arr('changes');
 const nReady = prs.filter(x => grpOf(x) === 'ready').length;
 const nGreen = prs.filter(x => x.checks === 'green').length;
 
@@ -612,7 +695,7 @@ const nGreen = prs.filter(x => x.checks === 'green').length;
 {
   const g = $('nav', 'glance'); g.setAttribute('aria-label', 'At a glance');
   const tile = (href, n, lab, hot, small) => { const a = $('a', 'tile' + (hot ? ' hot' : '')); a.href = href; const nm = $('span', 'num', String(n)); if (small) nm.append($('small', null, small)); add(a, nm, $('span', 'lab', lab)); return a; };
-  add(g, tile('#needs', needs.length, 'Needs you', needs.length > 0), tile('#ala', ala.length, 'Waits on Ala'), tile('#prs', nReady, 'Ready to merge'), tile('#prs', nGreen, 'Open PRs, green', false, ' / ' + prs.length));
+  add(g, tile('#needs', needs.length, 'Needs you', needs.length > 0), (awayOn ? tile('#prs', prs.filter(x => x.group === 'cover').length, 'Review cover') : tile('#ala', ala.length, 'Waits on Ala')), tile('#prs', nReady, 'Ready to merge'), tile('#prs', nGreen, 'Open PRs, green', false, ' / ' + prs.length));
   app.append(g);
 }
 const navSlot = $('div'); app.append(navSlot);
@@ -660,13 +743,13 @@ if (D.live && D.liveChanged) {
   s.append(g);
 }
 // ala + lead
-function plain(title, id, items) {
-  const s = sec(title, id); const ul = $('ul', 'ala');
+function plain(title, id, items, muted) {
+  const s = sec(title, id); const ul = $('ul', 'ala' + (muted ? ' muted' : ''));
   items.forEach(x => { const li = $('li'); li.append(safeUrl(x.link) ? link(x.link, null, x.what) : $('span', 'x', x.what)); if (x.auto) li.append(tag('from GitHub')); ul.append(li); });
   if (!items.length) ul.append($('p', 'sub', 'Nothing.'));
   s.append(ul);
 }
-plain('Waits on Ala', 'ala', ala);
+if (awayOn) plain('On hold (Ala away)', 'ala', ala, true); else plain('Waits on Ala', 'ala', ala);
 if (lead.length) plain('Waits on lead review', 'lead', lead);
 // timeline
 {
@@ -700,7 +783,7 @@ if (lead.length) plain('Waits on lead review', 'lead', lead);
 // prs
 {
   const s = sec('Open PRs', 'prs'); const box = $('div');
-  [['ready', 'Ready to merge'], ['approval', 'Waiting for approval'], ['running', 'Checks running'], ['red', 'Red checks']].forEach(([k, lab]) => {
+  [['ready', 'Ready to merge'], ['cover', 'Waiting on review cover'], ['approval', 'Waiting for approval'], ['running', 'Checks running'], ['red', 'Red checks']].forEach(([k, lab]) => {
     const list = prs.filter(x => grpOf(x) === k); if (!list.length) return;
     box.append($('h3', 'pg', lab + ' (' + list.length + ')'));
     list.forEach(x => {
