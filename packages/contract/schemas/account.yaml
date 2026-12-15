@@ -220,3 +220,10 @@ SavedRecipientInput:
     address: { type: string, minLength: 1 }
     landmark: { type: string, default: "" }
     locale: { $ref: "common.yaml#/Locale" }
+ReturnBalance:
+  type: object
+  description: R605 (GH-182). The unpaid return fees of the signed-in private customer.
+  required: [return_balance_millimes]
+  additionalProperties: false
+  properties:
+    return_balance_millimes: { $ref: "common.yaml#/Money" }

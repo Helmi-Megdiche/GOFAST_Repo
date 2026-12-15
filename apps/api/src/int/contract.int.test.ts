@@ -13,6 +13,9 @@ import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
+import { claimsOptions } from "../claims/wiring.ts";
+import { contactOptions } from "../contact/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -137,6 +140,10 @@ beforeAll(async () => {
     pricingOptions(deps),
     ordersOptions(deps),
     meOptions(deps),
+    claimsOptions(deps),
+    // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
+    // is tested in contact.int.test.ts).
+    contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
     driverOptions(deps),
   );
   app = await createApp(
@@ -346,6 +353,16 @@ describe("Schemathesis against the contract", () => {
     });
   }
 
+  // GH-182: the return balance of the signed-in private customer (200, 0 here). `negative_data_rejection` is off as for the other
+  // signed-in runs (the fixed Cookie header is always sent).
+  it("finds no difference on getMyBalance, signed in as a private customer", async () => {
+    await schemathesis(
+      ["getMyBalance"],
+      ["unsupported_method", "negative_data_rejection"],
+      [`Cookie: session=${holderCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
@@ -368,6 +385,29 @@ describe("Schemathesis against the contract", () => {
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-24: the claim routes, signed in as the customer who owns the example order (FG-7K4M-2QXP, the contract's example), so a generated
+  // createTicket opens a claim (201) and the others meet it or a 404. A schema-valid category outside the list, or a blank message, answers
+  // 400, so `positive_data_acceptance` is off as for the address book; `negative_data_rejection` too (the Cookie header is fixed). The
+  // success paths, the rights and the states are in claims.int.test.ts.
+  it("finds no difference on the claim routes, signed in", async () => {
+    await schemathesis(
+      ["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-27: the public contact form and its captcha. A schema-valid form answers 422 (`captcha` `failed`: Schemathesis cannot solve the
+  // proof of work), and 429 after the per-IP limit, both documented, so `positive_data_acceptance` is off. Every other check runs,
+  // `negative_data_rejection` included (no Cookie header here): a form that breaks the schema must be 400 before the limit and the
+  // captcha. The 201 path, the file and the refusals are in contact.int.test.ts.
+  it("finds no difference on the contact form and its captcha (public)", async () => {
+    await schemathesis(
+      ["getCaptchaChallenge", "createContactRequest"],
+      ["unsupported_method", "positive_data_acceptance"],
     );
   });
 

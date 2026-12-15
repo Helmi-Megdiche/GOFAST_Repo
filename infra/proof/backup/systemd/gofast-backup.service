@@ -1,0 +1,26 @@
+# Staging backup (H1 T57, #235). Install with README "Backups on staging": the scripts go to the root-owned /opt/gofast/bin
+# (never run from /opt/gofast/repo: the deploy user owns that and would get root), copy this file to /etc/systemd/system/, then
+# `systemctl daemon-reload && systemctl enable --now gofast-backup.timer`. Runs as root: it needs docker and /opt/gofast/secrets.
+[Unit]
+Description=GoFast staging backup (restic)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gofast/bin/backup/backup.sh
+# Hardening. docker needs its socket (reachable under ProtectSystem=strict), a config dir, and the compose project files (read).
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/opt/gofast /var/log/gofast /run/gofast-backup
+RuntimeDirectory=gofast-backup
+CacheDirectory=gofast-backup
+LogsDirectory=gofast
+Environment=RESTIC_CACHE_DIR=/var/cache/gofast-backup
+Environment=DOCKER_CONFIG=/run/gofast-backup
+# One run at a time and not for ever: a hung SFTP connection must not pile up runs. [À FIXER] with Helmi if a backup can take longer.
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

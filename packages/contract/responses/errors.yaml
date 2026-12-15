@@ -42,6 +42,16 @@ KeyReused:
   content:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/KeyReusedBody" }
+StateConflictOrKeyReused:
+  description: >-
+    409 STATE_CONFLICT or KEY_REUSED. On a keyed route that also refuses a state: STATE_CONFLICT is the state refusal named in the route's
+    description (a reason in `fields`); KEY_REUSED is the Idempotency-Key already used with other content.
+  content:
+    application/json:
+      schema:
+        oneOf:
+          - { $ref: "../schemas/error.yaml#/StateConflictBody" }
+          - { $ref: "../schemas/error.yaml#/KeyReusedBody" }
 QuoteExpired:
   description: 410 QUOTE_EXPIRED. The price is to be revalidated (R205).
   content:
