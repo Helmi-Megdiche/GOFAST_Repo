@@ -435,6 +435,16 @@ describe("Schemathesis against the contract", () => {
       [`Authorization: Bearer ${driverBearer}`],
     );
   });
+  // GH-205 DA2: the availability routes with the bearer. Every body Schemathesis sends is a valid boolean or a refused one (400); a driver
+  // with no mission never meets the 409 (that answer is in the contract and in driver-duty.int.test.ts). `ignored_auth` is off for the
+  // reason given above.
+  it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverDuty", "setDriverDuty"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
   it("finds no difference on the phones, signed in as Logistique", async () => {
     await schemathesis(
       ["listDevices", "deleteDevice"],

@@ -177,7 +177,7 @@ export interface paths {
         };
         /**
          * Read the driver's availability
-         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own.
+         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own. The end of a session does not change `on_duty`. Dispatch must not trust `on_duty` alone: it also checks when the driver was last seen and their last position.
          */
         get: operations["getDriverDuty"];
         /**
