@@ -201,8 +201,8 @@ suite() { # script
   # the pins: inside the Grand Tunis zones of 0009, not the int-test squares
   check "ok: quote and order pins are the Grand Tunis ones (10.1/36.8 and 10.17/36.87), never 36.05" bash -c 'grep -q "10.17" "$1" && grep -q "36.87" "$1" && ! grep -v "^#" "$1" | grep -q "36.05"' _ "$s"
   # user and port come from restic.env, not from the caller's environment
-  new_env; printf 'STAGING_USER=opsuser\nHTTPS_PORT=8443\n' >> "$ROOT/secrets/restic.env"; EXTRA="STAGING_USER=evil HTTPS_PORT=9999" run "$s" $FLAG; EXTRA=""
-  check "STAGING_USER and HTTPS_PORT are read from restic.env: the caller's values are ignored" bash -c 'grep -q "user = \"opsuser:" "$1" && ! grep -q "evil" "$1" && grep "^curl" "$2" | grep -q ":8443/v1" && ! grep "^curl" "$2" | grep -q ":9999"' _ "$CFGLOG" "$CALLS"
+  new_env; printf 'STAGING_USER=opsuser\nHTTPS_PORT=8443\n' >> "$ROOT/secrets/staging.env"; printf 'STAGING_USER=wrong\nHTTPS_PORT=7777\n' >> "$ROOT/secrets/restic.env"; EXTRA="STAGING_USER=evil HTTPS_PORT=9999" run "$s" $FLAG; EXTRA=""
+  check "STAGING_USER and HTTPS_PORT are read from staging.env: not from restic.env, not from the caller" bash -c 'grep -q "user = \"opsuser:" "$1" && ! grep -qE "evil|wrong" "$1" && ! grep "^curl" "$2" | grep -q ":7777/v1" && grep "^curl" "$2" | grep -q ":8443/v1" && ! grep "^curl" "$2" | grep -q ":9999"' _ "$CFGLOG" "$CALLS"
 
   # 2. A broken stack: one container answers everything (the two "copies" are not both reached).
   new_env; EXTRA="FAKE_ONE_ANSWERS=1" run "$s" $FLAG; EXTRA=""
@@ -258,7 +258,7 @@ suite() { # script
 
   # 4. Refused before anything runs.
   local case
-  for case in noflag badflag extra missingpw emptypw notstaging otherhost badport; do
+  for case in noflag badflag extra missingpw emptypw notstaging otherhost badport nostagingenv; do
     new_env
     case "$case" in
       noflag) run "$s" ;;
@@ -268,7 +268,8 @@ suite() { # script
       emptypw) : > "$ROOT/secrets/staging-basic-password"; run "$s" $FLAG ;;
       notstaging) sed -i 's/^GOFAST_ENV=.*/GOFAST_ENV=production/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
       otherhost) sed -i 's/^STAGING_HOST=.*/STAGING_HOST=192.0.2.77/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
-      badport) printf "HTTPS_PORT=abc\n" >> "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
+      nostagingenv) rm -f "$ROOT/secrets/staging.env"; run "$s" $FLAG ;;
+      badport) printf "HTTPS_PORT=abc\n" >> "$ROOT/secrets/staging.env"; run "$s" $FLAG ;;
     esac
     case "$case" in noflag|badflag|extra) want=64 ;; *) want=2 ;; esac
     check "refused [$case]: exit $want, no docker, no curl, nothing restored" bash -c '[ "$1" = "$2" ] && ! grep -qE "^(docker|curl)" "$3"' _ "$RC" "$want" "$CALLS"
@@ -309,6 +310,7 @@ if [ "${1:-}" != --no-twins ]; then
   twin no-since-copies 's/docker logs --since "\$since" "\$id" 2>&1 | grep -c .\"route/docker logs "$id" 2>\&1 | grep -c '"'"'"route/'
   twin int-test-pins 's/"x":10.1,"y":36.8/"x":10.05,"y":36.05/'
   twin env-user-port 's/^unset STAGING_USER HTTPS_PORT/BASIC_USER=${STAGING_USER:-gofast}; PORT=${HTTPS_PORT:-443}/;s/^BASIC_USER=gofast; PORT=443$/true/;/STAGING_USER=?\*) BASIC_USER/d;/HTTPS_PORT=\*) PORT/d'
+  twin user-port-from-restic-env 's|^done < "\$STAGINGENV"|done < "\$SEC/restic.env"|'
   twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
 fi
 echo "t59.test.sh: $pass passed, $fail failed"

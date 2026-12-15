@@ -7,7 +7,7 @@
 #   replay  10 orders, each sent twice with the same Idempotency-Key: one order per key, the customer's count moves by 10
 #   worker  two workers, one SMS code: one outbox row closed after one attempt, the fake SMS sender got one message   (Task 2)
 #   redis   Redis stopped for 30 s while orders are placed: no 5xx but 503, no order lost, none without a 2xx answer   (Task 3)
-# Values come only from /opt/gofast/secrets/restic.env (guard, like the backup scripts) and the basic-auth password from
+# Values come only from /opt/gofast/secrets/restic.env (guard, like the backup scripts), STAGING_USER and HTTPS_PORT from staging.env, and the basic-auth password from
 # /opt/gofast/secrets/staging-basic-password, which reaches curl through `-K -` (never argv, never a log).
 # Exit codes: 0 every row passed   1 a row failed (or a step could not run)   2 refused (guard, flag, missing file)
 #             3 no row failed but a row was skipped (the live screens, phase 2d: a SKIP is never a pass)   64 usage
@@ -60,7 +60,10 @@ PWFILE="$SEC/staging-basic-password"
 [ -f "$PWFILE" ] || { echo "refused: $PWFILE is missing" >&2; exit 2; }
 IFS= read -r PW < "$PWFILE" || true
 [ -n "$PW" ] || { echo "refused: $PWFILE is empty" >&2; exit 2; }
-# The user and the port come from restic.env too (the caller's environment never decides), else gofast and 443.
+# The user and the port come from staging.env, their source for deploy.sh (data, never sourced; the caller's environment
+# never decides), else gofast and 443.
+STAGINGENV="$SEC/staging.env"
+[ -r "$STAGINGENV" ] || { echo "refused: $STAGINGENV is missing" >&2; exit 2; }
 unset STAGING_USER HTTPS_PORT
 BASIC_USER=gofast; PORT=443
 while IFS= read -r line || [ -n "$line" ]; do
@@ -68,9 +71,9 @@ while IFS= read -r line || [ -n "$line" ]; do
     STAGING_USER=?*) BASIC_USER=${line#*=} ;;
     HTTPS_PORT=*) PORT=${line#*=} ;;
   esac
-done < "$SEC/restic.env"
-[[ "$BASIC_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "refused: STAGING_USER in restic.env has an odd shape" >&2; exit 2; }
-[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "refused: HTTPS_PORT must be a number" >&2; exit 2; }
+done < "$STAGINGENV"
+[[ "$BASIC_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "refused: STAGING_USER in staging.env has an odd shape" >&2; exit 2; }
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "refused: HTTPS_PORT in staging.env must be a number" >&2; exit 2; }
 STOP_SECONDS="${T59_STOP_SECONDS:-30}"; INTERVAL="${T59_INTERVAL:-2}"; WAIT="${T59_WAIT:-20}"
 [[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$INTERVAL" =~ ^[0-9]+$ && "$WAIT" =~ ^[0-9]+$ ]] || { echo "refused: T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT must be whole numbers" >&2; exit 2; }
 BASE="https://$STAGING_DOMAIN:$PORT"
