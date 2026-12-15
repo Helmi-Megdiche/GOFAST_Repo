@@ -297,6 +297,7 @@ describe("definer functions", () => {
       "cancel_order",
       "claim_actor",
       "claim_for_update",
+      "claim_light_account",
       "close_account",
       "confirm_order",
       "contact_order_id",
@@ -312,6 +313,8 @@ describe("definer functions", () => {
       "driver_me",
       "driver_missions",
       "driver_sign_in_row",
+      "guest_order_owner",
+      "light_account_for_order",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -323,6 +326,7 @@ describe("definer functions", () => {
       "mark_phone_verified",
       "mission_arrived",
       "move_parcel",
+      "order_phone_account",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
@@ -399,6 +403,24 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
           app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-181 (review S2): the light-account definers belong to fastgo_account_writer, not to the public reader; the app calls all four.
+      if (
+        [
+          "claim_light_account",
+          "guest_order_owner",
+          "light_account_for_order",
+          "order_phone_account",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: true,
           ro: false,
           worker: false,
         });
@@ -888,12 +910,17 @@ describe("RV-21: protected columns", () => {
       const { order } = await fresh("confirmed");
       const before = await orderRow(order);
       expect(before.ended_at).toBeNull();
+      // JS dates keep milliseconds only, Postgres keeps microseconds: two updates in the same millisecond would read
+      // as equal here. Wait a few ms so that "moves" is measurable (flaky on CI otherwise, #269).
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+      await tick();
       // The status is moved by the owner of the tables here (the app login cannot, GH-22 RV-21): the trigger is the same.
       await q("update core.orders set status = 'delivered' where id = $1", [order]);
       const after = await orderRow(order);
       expect(after.ended_at).not.toBeNull();
       expect(after.updated_at.getTime()).toBeGreaterThan(before.updated_at.getTime());
       // A later edit moves updated_at, never ended_at.
+      await tick();
       await app().withActor(staff("agent"), (tx) =>
         tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
       );

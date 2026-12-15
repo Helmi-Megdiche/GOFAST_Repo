@@ -1,7 +1,10 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
 import { ApiError } from "../http/errors.ts";
 import "../http/multipart.ts";
+import { OPERATION } from "../http/operation.ts";
+import { OPERATIONS, type Operation } from "../http/tokens.ts";
 
 export const CSRF_OPTIONS = Symbol("fastgo:csrf-options");
 export type CsrfOptions = { cookieName: string; allowedOrigins: string[] };
@@ -9,32 +12,44 @@ export type CsrfOptions = { cookieName: string; allowedOrigins: string[] };
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
- * Same origin, no CORS (decision of #9). A write that carries the session cookie must come from an
- * allowed Origin and, when it has a body, be JSON (a form post from another site cannot be) or a multipart form on a route whose
- * contract takes one (GH-27). A missing
- * Origin is refused; an empty list refuses everything. Runs before the API guard.
+ * Same origin, no CORS (decision of #9). A write that carries the session cookie, or that opens a session
+ * (GH-192: `x-opens-session: true` in the contract, read from the operation, no list kept here), must come from an
+ * allowed Origin and, when it has a body, be JSON (a form post from another site cannot be). A multipart form is
+ * accepted only on a route whose contract takes one (GH-27, the contact form) and only with a cookie: a route that
+ * opens a session never takes it. A missing Origin is refused; an empty list refuses everything. Runs before the API
+ * guard, so it reads the handler's `@Operation` itself. The driver's cookie transport (`x-opens-session:
+ * cookie-transport`) is guarded in `DriverController.createDriverSession`, because the transport is in the body.
  */
 @Injectable()
 export class CsrfGuard implements CanActivate {
-  constructor(@Inject(CSRF_OPTIONS) private readonly options: CsrfOptions) {}
+  constructor(
+    @Inject(CSRF_OPTIONS) private readonly options: CsrfOptions,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(OPERATIONS) private readonly operations: Map<string, Operation>,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     if (SAFE.has(req.method)) return true;
     const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
-    if (cookies[this.options.cookieName] === undefined) return true;
+    const id = this.reflector.get<string | undefined>(OPERATION, context.getHandler());
+    const opensSession = id !== undefined && this.operations.get(id)?.opensSession === true;
+    if (cookies[this.options.cookieName] === undefined && !opensSession) return true;
     const origin = req.headers.origin;
     if (!origin || !this.options.allowedOrigins.includes(origin))
       throw new ApiError("ACCESS_DENIED");
     const hasBody =
       Number(req.headers["content-length"] ?? 0) > 0 ||
       req.headers["transfer-encoding"] !== undefined;
+    const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
+    // An opener needs its JSON body whatever the framing says (no content-length under HTTP/2); and never a multipart one.
+    if (opensSession) {
+      if (!json) throw new ApiError("ACCESS_DENIED");
+      return true;
+    }
     // GH-27: a multipart form is accepted only where the contract declares one (the multipart parser set `uploads`), and still only
     // from an allowed Origin (checked above): a signed-in person can send the contact form from the site.
-    const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
-    if (hasBody && !json && req.uploads === undefined) {
-      throw new ApiError("ACCESS_DENIED");
-    }
+    if (hasBody && !json && req.uploads === undefined) throw new ApiError("ACCESS_DENIED");
     return true;
   }
 }

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AMINE, SAMI } from "../fixtures/drivers";
 import { createMockAuthPort, enrollDevice } from "./auth";
+import { DutyRefused } from "../ports";
 import { createMockDutyPort } from "./duty";
+import { createMockMissionPort } from "./missions";
 
 const DEVICE_A = "11111111-1111-4111-8111-111111111111";
 const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
@@ -105,5 +107,24 @@ describe("duty port (LIV-02, mock only: no location)", () => {
       spy.mockRestore();
     }
     expect((await duty.get(SAMI.id)).onDuty).toBe(false);
+  });
+
+  it("LIV-02: going off duty during an accepted or arrived mission is refused, like the API (activeMission)", async () => {
+    // The wiring of `index.ts`: the reader reads the mission port, which is built after the duty port.
+    const wired: ReturnType<typeof createMockDutyPort> = createMockDutyPort(auth, async (id) =>
+      (await missions.list(id)).missions.some((m) => m.status === "accepted" || m.status === "arrived"),
+    );
+    const missions = createMockMissionPort(auth, wired);
+    await signInSami();
+    // The fixtures give Sami accepted missions.
+    await wired.set(SAMI.id, true);
+    await expect(wired.set(SAMI.id, false)).rejects.toBeInstanceOf(DutyRefused);
+    await expect(wired.set(SAMI.id, false)).rejects.toMatchObject({ reason: "activeMission" });
+    expect(await wired.get(SAMI.id)).toEqual({ onDuty: true, since: new Date(T0).toISOString() });
+    // Going on (again) is never refused.
+    await expect(wired.set(SAMI.id, true)).resolves.toMatchObject({ onDuty: true });
+    // No live mission left: off duty is allowed.
+    localStorage.setItem("fg.driver.mock.missions", "{}");
+    expect(await wired.set(SAMI.id, false)).toEqual({ onDuty: false, since: null });
   });
 });

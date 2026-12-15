@@ -19,7 +19,7 @@ import {
 } from "./cash-seed.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-234 (C3), migration 0034, part 1: the cash tables, their CHECKs (RV-23: NULL on purpose), RLS (RV-21), the settings, the role groups.
+// GH-234 (C3), migration 0035, part 1: the cash tables, their CHECKs (RV-23: NULL on purpose), RLS (RV-21), the settings, the role groups.
 // The definers are in cash-definers-db.int.test.ts.
 
 let db: TestDb;

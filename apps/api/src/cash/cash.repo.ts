@@ -25,7 +25,7 @@ const STALE_REASON: Record<CashWrite["action"], string> = {
 };
 
 /**
- * What a definer or a constraint of 0034 raises, as the API's own error (RV-22: the service answers first, this is the net).
+ * What a definer or a constraint of 0035 raises, as the API's own error (RV-22: the service answers first, this is the net).
  * 40001 is a wrong `from` (a lost race); the other codes are `definerErrorOf`'s.
  */
 export const cashErrorOf = (error: unknown, action?: CashWrite["action"]): ApiError | undefined => {

@@ -26,7 +26,7 @@ import {
 } from "./cash-seed.ts";
 import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-234 (C3), migration 0034 part 2: the cash definers. Scenario IDs: T27 (the full flow), T45 (the warning), DR27 (who reads), DR28 (only the
+// GH-234 (C3), migration 0035 part 2: the cash definers. Scenario IDs: T27 (the full flow), T45 (the warning), DR27 (who reads), DR28 (only the
 // cashier counts), DR29 (who resolves), EX17 (another driver's session), CC2 (the counter never resolves), R304, R701, R703, R705.
 
 let db: TestDb;
