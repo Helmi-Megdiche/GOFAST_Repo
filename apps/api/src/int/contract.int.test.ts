@@ -284,7 +284,14 @@ afterAll(async () => {
 
 // Schemathesis 4 tests the running API against the bundled contract. Only the operations that have a
 // handler are included; each PR adds its own `--include-operation-id` as it lands (PR 4a, PR 4b).
-const IMPLEMENTED = ["getHealth", "listServices", "createZoneCheck", "getQuote", "getTracking"];
+const IMPLEMENTED = [
+  "getHealth",
+  "getStaging",
+  "listServices",
+  "createZoneCheck",
+  "getQuote",
+  "getTracking",
+];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
 async function schemathesis(

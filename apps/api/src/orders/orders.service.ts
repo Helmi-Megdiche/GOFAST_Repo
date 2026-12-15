@@ -18,7 +18,7 @@ import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
-import { ApiError, type FieldError } from "../http/errors.ts";
+import { ApiError, BUSY_FIELDS, type FieldError } from "../http/errors.ts";
 import { canonical } from "../http/idempotency.ts";
 import type { Actor } from "../http/session.ts";
 import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.service.ts";
@@ -317,7 +317,8 @@ export class OrdersService {
       if (!(error instanceof ScopeTaken) || !scope) throw error;
       // The same key created the order in another transaction: answer that order (R202).
       const done = await port.findByScope(actor, scope);
-      if (!done) throw new ApiError("STATE_CONFLICT");
+      // #193: the other call's order is not visible yet: the "busy" answer, ask again with the same key.
+      if (!done) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
       if (done.bodyHash !== base.bodyHash) throw new ApiError("KEY_REUSED");
       return done.order;
     }
@@ -564,7 +565,8 @@ export class OrdersService {
       // Another call of the same key made the order (the account of this one rolled back with it): answer that order.
       const owner = await port.guestOrderOwner(ctx.scope);
       const found = owner ? await port.findByScope(lightActor(owner), ctx.scope) : null;
-      if (!owner || !found) throw new ApiError("STATE_CONFLICT");
+      // #193: the other call's order is not visible yet: the "busy" answer, ask again with the same key.
+      if (!owner || !found) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
       if (found.bodyHash !== plan.bodyHash) throw new ApiError("KEY_REUSED");
       return { order: found.order, accountId: owner, replay: true };
     }
