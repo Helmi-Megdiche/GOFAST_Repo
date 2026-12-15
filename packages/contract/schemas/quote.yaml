@@ -48,7 +48,7 @@ ServiceCatalog:
       description: The active délégations, for the picker. Never a polygon.
       items:
         type: object
-        required: [id, name, name_ar, name_en, governorate]
+        required: [id, name, name_ar, name_en, governorate, governorate_ar, governorate_en]
         additionalProperties: false
         properties:
           id: { $ref: "common.yaml#/ResourceId" }
@@ -62,6 +62,12 @@ ServiceCatalog:
             type: string
             description: The name in English (OpenStreetMap name:en, else the French name).
           governorate: { type: string }
+          governorate_ar:
+            type: string
+            description: The governorate name in Arabic (the names of packages/i18n, order.address.governorates).
+          governorate_en:
+            type: string
+            description: The governorate name in English (the names of packages/i18n, order.address.governorates).
 ZoneCheckRequest:
   description: Exactly one of `pin` or `zone_id`.
   oneOf:

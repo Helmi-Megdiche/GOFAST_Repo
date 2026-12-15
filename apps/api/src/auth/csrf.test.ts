@@ -1,13 +1,24 @@
 import type { ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { OPERATION } from "../http/operation.ts";
+import { loadOperations } from "../http/spec.ts";
 import { cookieNameFor, sessionCookieOptions } from "./sessions.ts";
-import { CsrfGuard, SESSION_OPENERS } from "./csrf.ts";
+import { CsrfGuard } from "./csrf.ts";
 
+const OPERATIONS_MAP = loadOperations();
+/** GH-192: the session openers are the contract's (`x-opens-session: true`), never a list kept in the guard. */
+const SESSION_OPENERS = [...OPERATIONS_MAP.values()]
+  .filter((o) => o.opensSession)
+  .map((o) => o.operationId)
+  .sort();
 const guard = new CsrfGuard(
   { cookieName: "session", allowedOrigins: ["https://gofast.example"] },
   new Reflector(),
+  OPERATIONS_MAP,
 );
 /** A handler carrying the contract's operationId, as `@Operation` sets it. */
 const handlerOf = (operationId?: string) => {
@@ -59,7 +70,11 @@ describe("CsrfGuard", () => {
     expect(run(r)).toBe(true);
   });
   it("an empty allow-list refuses every write that has a cookie", () => {
-    const g = new CsrfGuard({ cookieName: "session", allowedOrigins: [] }, new Reflector());
+    const g = new CsrfGuard(
+      { cookieName: "session", allowedOrigins: [] },
+      new Reflector(),
+      OPERATIONS_MAP,
+    );
     expect(() =>
       g.canActivate({
         switchToHttp: () => ({ getRequest: () => post() }),
@@ -78,13 +93,17 @@ describe("CsrfGuard", () => {
       }
       return r;
     };
-    it("the four routes are the session openers of the contract", () =>
-      expect([...SESSION_OPENERS].sort()).toEqual([
+    it("the openers are the four routes of the contract's flag, the driver's cookie transport has its own", () => {
+      expect(SESSION_OPENERS).toEqual([
         "createAccount",
         "createGoogleSession",
         "createSession",
         "createStaffSession",
-      ]));
+      ]);
+      const driver = OPERATIONS_MAP.get("createDriverSession");
+      expect(driver?.opensSession).toBe(false);
+      expect(driver?.opensSessionByCookieTransport).toBe(true);
+    });
     it.each([...SESSION_OPENERS])("%s: allowed Origin and JSON pass", (op) =>
       expect(run(noCookie({}), op)).toBe(true),
     );
@@ -102,6 +121,38 @@ describe("CsrfGuard", () => {
           );
       },
     );
+    it.each([...SESSION_OPENERS])(
+      "%s: a missing content type or a multipart body is refused, even with no content-length (GH-27 rule never opens a session)",
+      (op) => {
+        expect(() =>
+          run(noCookie({ "content-type": undefined, "content-length": undefined }), op),
+        ).toThrow(expect.objectContaining({ code: denied.code }));
+        const multipart = {
+          ...noCookie({ "content-type": "multipart/form-data; boundary=x" }),
+          uploads: [],
+        };
+        expect(() => run(multipart, op)).toThrow(expect.objectContaining({ code: denied.code }));
+        const withCookie = {
+          ...post({}, { "content-type": "multipart/form-data; boundary=x" }),
+          uploads: [],
+        };
+        expect(() => run(withCookie, op)).toThrow(expect.objectContaining({ code: denied.code }));
+      },
+    );
+    it("GH-27: a multipart contact form with a cookie and an allowed Origin passes; a foreign Origin or a non-multipart route does not", () => {
+      const form = { "content-type": "multipart/form-data; boundary=x" };
+      expect(run({ ...post({}, form), uploads: [] }, "createContactRequest")).toBe(true);
+      expect(() =>
+        run(
+          { ...post({}, { ...form, origin: "https://evil.example" }), uploads: [] },
+          "createContactRequest",
+        ),
+      ).toThrow(expect.objectContaining({ code: denied.code }));
+      // the multipart parser only sets `uploads` on a route whose contract takes one
+      expect(() => run(post({}, form), "createQuote")).toThrow(
+        expect.objectContaining({ code: denied.code }),
+      );
+    });
     it("another public write without a cookie is still let through (createPhoneCheck, createQuote)", () => {
       for (const op of ["createPhoneCheck", "createQuote", undefined])
         expect(run(noCookie({ origin: undefined }), op)).toBe(true);
@@ -122,5 +173,65 @@ describe("cookie", () => {
     // enforces the sliding idle window.
     expect(o.maxAge).toBe(90 * 86400);
     expect(sessionCookieOptions(true).maxAge).toBe(12 * 3600);
+  });
+});
+
+/**
+ * GH-192 (supervisor round 1, S2): fails closed. Every place that sets a session cookie must be a handler whose operation the contract
+ * flags `x-opens-session`; a new opener, or a renamed operationId, turns this red instead of staying open to login CSRF.
+ */
+describe("GH-192: every handler that sets the session cookie is flagged in the contract", () => {
+  const src = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? files(join(dir, e.name))
+        : /\.ts$/.test(e.name) && !/\.test\.ts$/.test(e.name)
+          ? [join(dir, e.name)]
+          : [],
+    );
+  /** Handlers (the text from one `@Operation("id")` to the next) that call `setCookie`. */
+  const setters: { file: string; id: string }[] = [];
+  const strays: string[] = [];
+  for (const f of files(src)) {
+    const text = readFileSync(f, "utf8");
+    if (!text.includes("setCookie(")) continue;
+    const parts = text.split(/@Operation\("/);
+    // A private helper that wraps `setCookie` (AuthController.setSession) counts as a call of its own name.
+    const head = parts[0]!;
+    const helpers = [...head.matchAll(/private (\w+)\([^)]*\)[^{]*\{[^}]*setCookie\(/g)].map(
+      (m) => m[1]!,
+    );
+    if (/setCookie\(/.test(head) && helpers.length === 0) strays.push(f);
+    const calls = new RegExp(`\\b(setCookie|${helpers.join("|") || "$^"})\\(`);
+    for (const part of parts.slice(1)) {
+      if (calls.test(part.split(/\n\s{2}@(?:Get|Post|Put|Patch|Delete)\(/)[0] ?? part))
+        setters.push({ file: f, id: part.slice(0, part.indexOf('"')) });
+    }
+  }
+  /** Flagged in the contract, handler not on this branch yet: createGoogleSession lands with PR #256. Remove the entry when it does. */
+  const NOT_YET_HANDLED = new Set(["createGoogleSession"]);
+
+  it("finds the handlers it is meant to find (the walk is not empty)", () => {
+    expect(setters.map((s) => s.id).sort()).toEqual(
+      expect.arrayContaining(["createSession", "createDriverSession"]),
+    );
+  });
+  it("no setCookie call sits outside an @Operation handler", () => expect(strays).toEqual([]));
+  it.each(setters.map((s) => [s.id, s] as const))("%s sets the cookie and is flagged", (id) => {
+    const op = OPERATIONS_MAP.get(id);
+    expect(op, `${id} is not in the contract`).toBeDefined();
+    expect(op!.opensSession || op!.opensSessionByCookieTransport, `${id} sets a cookie`).toBe(true);
+  });
+  it("every flagged operation has a handler that sets the cookie, or is listed as not yet handled", () => {
+    const handled = new Set(setters.map((s) => s.id));
+    for (const o of OPERATIONS_MAP.values())
+      if (o.opensSession || o.opensSessionByCookieTransport)
+        expect(
+          handled.has(o.operationId) || NOT_YET_HANDLED.has(o.operationId),
+          o.operationId,
+        ).toBe(true);
+    for (const id of NOT_YET_HANDLED)
+      expect(handled.has(id), `${id} is handled now: drop it from the list`).toBe(false);
   });
 });

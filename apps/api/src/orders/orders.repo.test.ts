@@ -19,6 +19,7 @@ function planWith(fail: unknown, account = "active"): { repo: OrdersRepo; statem
       statements.push(text);
       // GH-23 B1: the first statement of the transaction reads the status of the account FOR SHARE.
       if (text.includes("from core.accounts")) return { rows: [{ status: account }] };
+      if (text.includes("core.return_balance")) return { rows: [{ b: 0 }] };
       if (text.includes("insert into core.orders")) throw fail;
       if (
         text.includes("insert into core.addresses") ||
@@ -65,7 +66,8 @@ const plan = (): OrderPlan =>
       payment_mode: "cashPickup",
     },
     freightPayer: "sender",
-    proofLevel: "none",
+    codMillimes: [0],
+    proofLevels: ["none"],
     addressUnconfirmed: false,
     nullLines: [],
     markPhoneVerified: false,
@@ -87,11 +89,13 @@ describe("GH-22 R503: a CHECK violation on the order row is a logged 500", () =>
 
 describe("GH-22 RV-01: what the definers raise becomes the API's own answer", () => {
   const raised = (code: string) => Object.assign(new Error("db"), { cause: { code } });
-  it("40P01 (a deadlock the database broke) is a 409 conflict, like a lost race (40001), never a 500", () => {
-    for (const code of ["40P01", "40001"]) {
-      const e = definerErrorOf(raised(code));
-      expect([e?.code, e?.status], code).toEqual(["STATE_CONFLICT", 409]);
-    }
+  it("a lost race (40001) is a 409 conflict, never a 500", () => {
+    const e = definerErrorOf(raised("40001"));
+    expect([e?.code, e?.status]).toEqual(["STATE_CONFLICT", 409]);
+  });
+  it("#139: 40P01 and 55P03 are left to the error filter (409 busy plus the db_busy line), not mapped here", () => {
+    for (const code of ["40P01", "55P03"])
+      expect(definerErrorOf(raised(code)), code).toBeUndefined();
   });
   it("the definer's refusal of a final state (55000) is the 409 notCancellable on the field status", () => {
     const e = definerErrorOf(raised("55000"));
@@ -119,5 +123,17 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     const active = planWith(pgError("23514", "x"));
     await expect(active.repo.insert(plan())).rejects.toBeDefined();
     expect(active.statements.some((t) => t.includes("insert into core.orders"))).toBe(true);
+  });
+
+  it("M4 (GH-182): the balance is read AFTER the account lock and BEFORE the first insert; a merchant plan does not read it", async () => {
+    const t = planWith(pgError("23514", "x"));
+    await expect(t.repo.insert({ ...plan(), returnFeeApplies: true })).rejects.toBeDefined();
+    const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
+    expect(at("for share")).toBe(0);
+    expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
+    expect(at("insert into")).toBeGreaterThan(at("core.return_balance"));
+    const m = planWith(pgError("23514", "x"));
+    await expect(m.repo.insert({ ...plan(), returnFeeApplies: false })).rejects.toBeDefined();
+    expect(m.statements.some((x) => x.includes("core.return_balance"))).toBe(false);
   });
 });

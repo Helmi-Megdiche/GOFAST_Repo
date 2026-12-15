@@ -5,19 +5,25 @@ import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import { PricingController } from "./pricing.controller.ts";
 import { PricingRepo } from "./pricing.repo.ts";
-import { PricingService } from "./pricing.service.ts";
+import { PRICING_LIMITS, PricingService } from "./pricing.service.ts";
 
 /** What issue #10 adds to the HTTP app: the pricing controller and its service. */
 export function pricingOptions(deps: {
   db: Db;
   redis: Redis;
   authSecret: string;
+  /** PRICING_LIMIT_PER_MINUTE; the default is the old 120. */
+  limitPerMinute?: number;
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
   const service = new PricingService({
     store: new PricingRepo(deps.db) as never,
     keys: new Keys(deps.authSecret),
     limiter: new RateLimiter(deps.redis),
+    limit:
+      deps.limitPerMinute === undefined
+        ? undefined
+        : { limit: deps.limitPerMinute, windowMs: PRICING_LIMITS.perIp.windowMs },
     now: deps.now,
   });
   return {

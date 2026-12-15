@@ -21,6 +21,8 @@ declare module "fastify" {
   interface FastifyRequest {
     actor?: Actor | null;
     operation?: Op;
+    /** GH-205: the session id the request came with as `Authorization: Bearer` (driver routes only), for the sign-out. */
+    bearerSession?: string;
   }
 }
 
@@ -51,6 +53,16 @@ export function toFields(errors: AjvError[], prefix = ""): FieldError[] {
 }
 
 /**
+ * GH-205: `Authorization: Bearer <session id>`. Anything else (another scheme, a malformed value) is no session, so the request
+ * is 401 like one without credentials; the cookie is not tried instead.
+ */
+export function bearerOf(header: string | undefined): string | null {
+  if (header === undefined) return null;
+  const m = /^Bearer ([A-Za-z0-9_-]{1,100})$/.exec(header);
+  return m ? m[1]! : "";
+}
+
+/**
  * The first three checks of every route, in the contract's order: authentication (401), roles
  * (403), validation (400). The handler runs after.
  */
@@ -74,9 +86,12 @@ export class ApiGuard implements CanActivate {
     req.operation = op;
 
     if (!op.roles.includes("public")) {
-      req.actor = await this.sessions.resolve(
-        (req.cookies ?? {}) as Record<string, string | undefined>,
-      );
+      const bearer = op.bearer ? bearerOf(req.headers.authorization) : null;
+      if (bearer) req.bearerSession = bearer;
+      req.actor = await this.sessions.resolve({
+        cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
+        bearer,
+      });
       if (!req.actor) throw new ApiError("AUTH_REQUIRED");
       if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
       const params = (req.params ?? {}) as Record<string, unknown>;
@@ -102,6 +117,9 @@ export class ApiGuard implements CanActivate {
     if (op.body) {
       if (req.body === undefined || req.body === null) {
         if (op.bodyRequired) fields.push({ name: "body", reason: "required" });
+      } else if (op.multipart && req.uploads === undefined) {
+        // GH-27: a multipart route takes nothing else (a JSON body would skip the file rules of the parser).
+        fields.push({ name: "body", reason: "invalidBody" });
       } else if (!op.body(req.body)) {
         fields.push(...toFields(op.body.errors as AjvError[]));
       }

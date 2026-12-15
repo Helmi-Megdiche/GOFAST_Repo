@@ -1,0 +1,61 @@
+import type { AppOptions } from "../app.module.ts";
+import { ipKey } from "../auth/ip.ts";
+import { Keys } from "../auth/crypto.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
+import type { Redis } from "../auth/redis.ts";
+import type { Db } from "../db/index.ts";
+import type { FileStore } from "../files/file-store.ts";
+import { MULTIPART_IP_GATE, type MultipartIpGate } from "../http/tokens.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { AltchaCaptcha, type CaptchaVerifier, RedisUsedAnswers } from "./captcha.ts";
+import { ContactController } from "./contact.controller.ts";
+import { ContactRepo } from "./contact.repo.ts";
+import { ContactService } from "./contact.service.ts";
+
+/** What GH-27 adds to the HTTP app: the contact form (FE-06) and its captcha. */
+export function contactOptions(deps: {
+  db: Db;
+  redis: Redis;
+  authSecret: string;
+  altchaHmacKey: string;
+  files: FileStore;
+  /** Tests may pass their own (a smaller `maxNumber`). */
+  captcha?: CaptchaVerifier;
+  now?: () => Date;
+}): Pick<AppOptions, "controllers" | "providers"> {
+  const keys = new Keys(deps.authSecret);
+  const captcha =
+    deps.captcha ??
+    new AltchaCaptcha({
+      hmacKey: deps.altchaHmacKey,
+      ttlMs: PROVISIONAL.captchaTtlMinutes * 60_000,
+      maxNumber: PROVISIONAL.captchaMaxNumber,
+      used: new RedisUsedAnswers(deps.redis),
+    });
+  const limiter = new RateLimiter(deps.redis);
+  // Review S1 (b): counted before the body is read; the key is a keyed hash of the IP (no IP readable in Redis).
+  const ipGate: MultipartIpGate = async (ip) => {
+    const rule = PROVISIONAL.multipartReadsPerIp;
+    const r = await limiter.hit(
+      `rl:multipart-ip:${keys.mac("multipart-ip", ipKey(ip))}`,
+      rule.limit,
+      rule.windowMs,
+    );
+    return { allowed: r.allowed, retryAfterMs: r.retryAfterMs };
+  };
+  const service = new ContactService({
+    port: new ContactRepo(deps.db),
+    files: deps.files,
+    captcha,
+    limiter,
+    mac: (scope, value) => keys.mac(scope, value),
+    now: deps.now,
+  });
+  return {
+    controllers: [ContactController],
+    providers: [
+      { provide: ContactService, useValue: service },
+      { provide: MULTIPART_IP_GATE, useValue: ipGate },
+    ],
+  };
+}

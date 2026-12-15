@@ -14,6 +14,7 @@ post:
     before any check, with or without a cookie (as the other routes that open a session).
   tags: [auth]
   x-roles: [public]
+  x-opens-session: true
   x-replay: none
   x-cahier: addition
   security: []

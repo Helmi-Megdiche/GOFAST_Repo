@@ -72,6 +72,16 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_account_eraser to fastgo_migrator with inherit false, set true",
   );
+  // Migration 0031 (GH-24) hands the claim definers (create, reply, reopen) to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_claim_writer nologin");
+  await superClient.query(
+    "grant fastgo_claim_writer to fastgo_migrator with inherit false, set true",
+  );
+  // Migration 0022 (GH-205 DA1) hands the driver definers (remove, touch, enrol) to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_driver_writer nologin");
+  await superClient.query(
+    "grant fastgo_driver_writer to fastgo_migrator with inherit false, set true",
+  );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
   await superClient.query("grant create on database fastgo to fastgo_migrator");
@@ -186,4 +196,84 @@ export async function startRedis(): Promise<{ url: string; stop: () => Promise<v
       await container.stop();
     },
   };
+}
+
+/** The keys of the throw-away S3 store only (the fake pair of infra/compose/.env.example). */
+const S3_KEYS = { accessKey: "fakeaccesskey", secretKey: "fakesecretkey-change-me" } as const;
+
+/**
+ * GH-27: a throw-away S3-compatible store, the image and command of infra/compose (SeaweedFS 4.54, `server -s3`), with the bucket
+ * made. It checks the keys (a wrong pair is refused), as on a host.
+ */
+export async function startS3(): Promise<{
+  config: {
+    endpoint: string;
+    bucket: string;
+    accessKey: string;
+    secretKey: string;
+    region: string;
+  };
+  stop: () => Promise<void>;
+}> {
+  const container = await new GenericContainer(
+    "chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15",
+  )
+    .withCommand(["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0"])
+    .withEnvironment({
+      AWS_ACCESS_KEY_ID: S3_KEYS.accessKey,
+      AWS_SECRET_ACCESS_KEY: S3_KEYS.secretKey,
+    })
+    .withExposedPorts(8333)
+    .withWaitStrategy(Wait.forListeningPorts())
+    .start();
+  const config = {
+    endpoint: `http://${container.getHost()}:${container.getMappedPort(8333)}`,
+    bucket: "gofast-files-test",
+    ...S3_KEYS,
+    region: "us-east-1",
+  };
+  const { S3Client, CreateBucketCommand } = await import("@aws-sdk/client-s3");
+  const client = new S3Client({
+    endpoint: config.endpoint,
+    region: config.region,
+    forcePathStyle: true,
+    credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
+  });
+  // The port opens before the filer is ready: try for up to 60 s.
+  for (let i = 0; ; i += 1) {
+    try {
+      await client.send(new CreateBucketCommand({ Bucket: config.bucket }));
+      break;
+    } catch (error) {
+      if ((error as { name?: string }).name === "BucketAlreadyOwnedByYou") break;
+      if (i >= 120) throw error;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  client.destroy();
+  return {
+    config,
+    stop: async () => {
+      await container.stop();
+    },
+  };
+}
+
+/**
+ * GH-205: turn on the staging-only switch of the driver enrolment definers (`fastgo.staging_enrol`, a database setting set by hand on
+ * staging) for a test database. `on = false` takes it away again.
+ */
+export async function stagingEnrol(
+  superClient: { query(text: string): Promise<unknown> },
+  on = true,
+): Promise<void> {
+  const r = (await superClient.query("select current_database() as d")) as {
+    rows: { d: string }[];
+  };
+  const name = r.rows[0]!.d.replace(/"/g, '""');
+  await superClient.query(
+    on
+      ? `alter database "${name}" set fastgo.staging_enrol = on`
+      : `alter database "${name}" reset fastgo.staging_enrol`,
+  );
 }

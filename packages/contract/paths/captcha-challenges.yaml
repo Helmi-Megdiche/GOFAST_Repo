@@ -1,0 +1,24 @@
+get:
+  operationId: getCaptchaChallenge
+  summary: A captcha challenge for a public form
+  description: >-
+    Addition to the cahier (GH-27, FE-06). A new ALTCHA challenge (self-hosted proof of work, no third party, no cookie) for the contact
+    form. Nothing is stored when it is made; the answer is checked by POST /v1/contact-requests. Attempts are limited per IP
+    (`TOO_MANY_ATTEMPTS`). Never cached (`Cache-Control: no-store`).
+  tags: [contact]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "200":
+      description: A new challenge.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/contact.yaml#/CaptchaChallenge" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

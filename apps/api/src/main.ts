@@ -3,10 +3,15 @@ import { Logger } from "@nestjs/common";
 import { createApp } from "./app.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
+import { claimsOptions } from "./claims/wiring.ts";
+import { contactOptions } from "./contact/wiring.ts";
+import { S3FileStore } from "./files/file-store.ts";
+import { dispatchOptions } from "./dispatch/wiring.ts";
+import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
-import { loadConfig, requireBackends } from "./config.ts";
+import { loadConfig, requireBackends, requireContact } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
@@ -14,13 +19,35 @@ import { onShutdown } from "./shutdown.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
-const db = new Db(databaseUrl);
+const { altchaHmacKey, s3 } = requireContact(config);
+const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
-const pricing = pricingOptions({ db, redis, authSecret });
+const pricing = pricingOptions({
+  db,
+  redis,
+  authSecret,
+  limitPerMinute: config.pricingLimitPerMinute,
+});
 const orders = ordersOptions({ db, redis, authSecret });
 const me = meOptions({ db, redis });
-const merged = mergeOptions(auth, pricing, orders, me);
+const claims = claimsOptions({ db });
+// GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
+// missing (review B1); a store that is down does not stop the api: uploads answer 503 until it is back.
+const files = new S3FileStore(s3);
+await files
+  .ensureBucket()
+  .then((r) => r === "created" && console.log(`s3: bucket ${s3.bucket} created`))
+  .catch(() =>
+    console.error(
+      `s3: bucket ${s3.bucket} not reachable at boot (contact uploads answer 503 until it is)`,
+    ),
+  );
+const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
+const dispatch = dispatchOptions({ db });
+// GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
+const drivers = driverOptions({ db, redis, authSecret });
+const merged = mergeOptions(auth, pricing, orders, me, claims, dispatch, drivers, contact);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, {

@@ -2,7 +2,7 @@ import type { CookieSerializeOptions } from "@fastify/cookie";
 import { sql } from "drizzle-orm";
 import { PROVISIONAL } from "../provisional.ts";
 import type { Db } from "../db/index.ts";
-import { type Actor, SessionResolver } from "../http/session.ts";
+import { type Actor, type Credentials, SessionResolver } from "../http/session.ts";
 import type { Role } from "../http/spec.ts";
 import { newSessionId, sessionKeyOf } from "./crypto.ts";
 import type { Redis } from "./redis.ts";
@@ -10,6 +10,7 @@ import type { Redis } from "./redis.ts";
 const HOUR = 3_600_000;
 const CUSTOMER_MS = PROVISIONAL.customerSessionDays * 24 * HOUR;
 const STAFF_MS = PROVISIONAL.staffSessionHours * HOUR;
+const DRIVER_MS = PROVISIONAL.driverSessionHours * HOUR;
 
 /** A customer session dies this long after sign-in even if it is used every hour. */
 const CAP_MS = PROVISIONAL.customerSessionMaxDays * 24 * HOUR;
@@ -20,8 +21,20 @@ type Stored = {
   lastRefresh: number;
   fixed: boolean;
   validFrom: string;
+  /** GH-205: the phone of a driver session (`driver_devices.id`). */
+  deviceId?: string;
+  /** GH-205: issued for `Authorization: Bearer` (the Android app); such a session is never accepted as a cookie, nor the reverse. */
+  bearer?: boolean;
 };
-export type Session = { accountId: string; fixed: boolean; validFrom: string };
+export type Session = {
+  accountId: string;
+  fixed: boolean;
+  validFrom: string;
+  deviceId?: string;
+  bearer?: boolean;
+};
+/** GH-205: a driver session, bound to the phone that signed in. Fixed, like a staff session, with its own length. */
+export type DriverBinding = { deviceId: string; bearer: boolean };
 
 /**
  * Sessions in Redis. The browser holds a random id; Redis holds `sess:<sha256(id)>` with the account
@@ -37,16 +50,22 @@ export class SessionStore {
   ) {}
 
   /** `validFrom` comes from the same read as the password hash, so a sign-in that raced a reset carries the old value. */
-  async create(accountId: string, staff: boolean, validFrom: string): Promise<string> {
+  async create(
+    accountId: string,
+    staff: boolean,
+    validFrom: string,
+    driver?: DriverBinding,
+  ): Promise<string> {
     const id = newSessionId();
-    const ttl = staff ? STAFF_MS : CUSTOMER_MS;
+    const ttl = driver ? DRIVER_MS : staff ? STAFF_MS : CUSTOMER_MS;
     const key = sessionKeyOf(id);
     const value: Stored = {
       accountId,
       createdAt: this.now(),
       lastRefresh: this.now(),
-      fixed: staff,
+      fixed: staff || driver !== undefined,
       validFrom,
+      ...(driver ? { deviceId: driver.deviceId, bearer: driver.bearer } : {}),
     };
     await this.redis
       .multi()
@@ -80,7 +99,12 @@ export class SessionStore {
       if (done !== "OK") return null;
       await this.redis.pexpire(indexKey(s.accountId), CAP_MS);
     }
-    return { accountId: s.accountId, fixed: s.fixed, validFrom: s.validFrom };
+    return {
+      accountId: s.accountId,
+      fixed: s.fixed,
+      validFrom: s.validFrom,
+      ...(s.deviceId ? { deviceId: s.deviceId, bearer: s.bearer === true } : {}),
+    };
   }
 
   async destroy(id: string): Promise<void> {
@@ -111,6 +135,13 @@ const indexKey = (accountId: string) => `sess-by:${accountId}`;
 /** `__Host-session` in production (a cookie that no sub-domain can set), `session` in development. */
 export function cookieNameFor(nodeEnv: string): string {
   return nodeEnv === "production" ? `__Host-${PROVISIONAL.cookieName}` : PROVISIONAL.cookieName;
+}
+
+/**
+ * GH-205: the cookie of a driver session (the iPhone PWA): SameSite=Strict, as the contract says, and the driver session length.
+ */
+export function driverCookieOptions(): CookieSerializeOptions {
+  return { ...sessionCookieOptions(true), sameSite: "strict", maxAge: DRIVER_MS / 1000 };
 }
 
 /** Secure always: browsers accept it on localhost. No Domain: the `__Host-` prefix forbids it. */
@@ -144,34 +175,63 @@ export class RedisSessions extends SessionResolver {
     private readonly store: SessionStore,
     private readonly db: Db,
     private readonly cookieName: string,
+    private readonly now: () => number = Date.now,
   ) {
     super();
   }
 
-  override async resolve(cookies: Record<string, string | undefined>): Promise<Actor | null> {
-    const id = cookies[this.cookieName];
+  /**
+   * GH-205: `bearer` is set (maybe empty, for a malformed header) only on operations that list `driverBearer`; then the cookie is
+   * not read. A bearer session is never accepted as a cookie, nor a cookie session as a bearer.
+   */
+  override async resolve({ cookies, bearer }: Credentials): Promise<Actor | null> {
+    const viaBearer = bearer !== null;
+    const id = viaBearer ? bearer : cookies[this.cookieName];
     if (!id || id.length > 100) return null;
     const session = await this.store.get(id);
     if (!session) return null;
-    const row = (
-      await this.db.withNoActor((tx) =>
-        tx.execute(
-          sql`select role, status, company_id, valid_from from core.session_account(${session.accountId}::uuid)`,
-        ),
-      )
-    ).rows[0] as
-      { role: Role; status: string; company_id: string | null; valid_from: string } | undefined;
-    if (
-      !row ||
-      row.status !== "active" ||
-      session.validFrom !== row.valid_from ||
+    if (viaBearer !== (session.bearer === true)) return null;
+    const device = session.deviceId ?? null;
+    type Row = {
+      role: Role;
+      status: string;
+      company_id: string | null;
+      valid_from: string;
+      device_active: boolean | null;
+    };
+    const accepted = (row: Row | undefined): row is Row =>
+      !!row &&
+      row.status === "active" &&
+      session.validFrom === row.valid_from &&
       // Staff sign in through their own route (T60); a customer session that became staff is refused.
-      (STAFF_ROLES.has(row.role) && !session.fixed)
-    ) {
+      !(STAFF_ROLES.has(row.role) && !session.fixed) &&
+      // GH-205: a driver signs in only with a phone and a PIN, and the session lives only while that phone is enrolled to them
+      // (DELETE /v1/devices/{id} ends it). A device-bound session of an account that is no longer a driver is refused too.
+      (row.role === "driver") === (device !== null) &&
+      (device === null || row.device_active === true);
+    // One transaction: the check, then (driver sessions only, once accepted) last_seen_at of the phone. The definer writes at most
+    // once a minute, and only while the phone is enrolled to this driver.
+    const row = await this.db.withNoActor(async (tx) => {
+      const r = (
+        await tx.execute(
+          sql`select role, status, company_id, valid_from,
+                     case when ${device}::uuid is null then null
+                          else core.driver_device_active(${device}::uuid, ${session.accountId}::uuid) end as device_active
+                from core.session_account(${session.accountId}::uuid)`,
+        )
+      ).rows[0] as Row | undefined;
+      if (device && accepted(r))
+        await tx.execute(
+          sql`select core.touch_driver_device(${device}::uuid, ${session.accountId}::uuid, ${new Date(this.now()).toISOString()}::timestamptz)`,
+        );
+      return r;
+    });
+    if (!accepted(row)) {
       await this.store.destroy(id);
       return null;
     }
-    return toActor(session.accountId, row.role, row.company_id);
+    const actor = toActor(session.accountId, row.role, row.company_id);
+    return actor && device ? { ...actor, deviceId: device } : actor;
   }
 }
 

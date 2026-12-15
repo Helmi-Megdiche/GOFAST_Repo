@@ -1,8 +1,11 @@
 import { type Actor, OwnerCheck } from "../http/session.ts";
 import type { Operation } from "../http/tokens.ts";
 
-/** The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe"]);
+/**
+ * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
+ * getMyBalance reads the caller's own return fees (core.return_balance under the caller's login and its RLS).
+ */
+const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard
@@ -32,10 +35,65 @@ const ADDRESS_BOOK = new Set([
   "deleteRecipient",
 ]);
 
+/**
+ * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
+ */
+const CLAIMS = new Set([
+  "createTicket",
+  "listTickets",
+  "getTicket",
+  "createTicketMessage",
+  "reopenTicket",
+]);
+
+/**
+ * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
+ * are listed so the list stays the whole map of the contract.
+ */
+const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
+
+/**
+ * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
+ * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
+ */
+const DISPATCH = new Set([
+  "declareLoss",
+  "validateLoss",
+  "retryParcel",
+  "foundParcel",
+  "returnParcel",
+  "assignMission",
+  "unassignMission",
+  "rescheduleOrder",
+]);
+
+/**
+ * GH-205 DA1: the driver's session and the phones (DR19, DR20). The check is the database: `driver_me` answers only the caller's own row,
+ * the RLS of `driver_devices` lists a driver's own phones (all for Logistique and Admin), and `remove_driver_device` reads the stored
+ * role and the owner itself and answers "not found" for another driver's phone.
+ */
+const DRIVER = new Set([
+  "getDriverSession",
+  "getDriverDevice",
+  "createDriverSession",
+  "listDevices",
+  "deleteDevice",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
-    return OWN_PROFILE.has(id) || PRICING.has(id) || ORDERS.has(id) || ADDRESS_BOOK.has(id);
+    return (
+      OWN_PROFILE.has(id) ||
+      PRICING.has(id) ||
+      ORDERS.has(id) ||
+      ADDRESS_BOOK.has(id) ||
+      CLAIMS.has(id) ||
+      CONTACT.has(id) ||
+      DISPATCH.has(id) ||
+      DRIVER.has(id)
+    );
   }
 }

@@ -3,17 +3,29 @@ import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult } from "./account-orders";
-import type { CancelOffer, CancelRecord } from "./cancel-option";
+import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
 import type { TrackingResult } from "./tracking";
-import type { CancelFee, OrderStatus } from "./states";
+import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
+import type {
+  ClaimContext,
+  ClaimResult,
+  ClaimRow,
+  CreateClaimResult,
+  NewClaim,
+  PostMessageResult,
+  ReopenResult,
+} from "./claims";
+import type { AttachmentMeta } from "./claim-model";
+import type { ContactRequestType } from "./contact";
+import type { FormErrorCode } from "../forms/schemas";
 
 /**
  * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOffer` and
@@ -73,12 +85,11 @@ export interface OrdersPort {
   getConfirmation(session: Session | null, code: string): Promise<OrderConfirmation | null>;
   /** C03, by tracking number. Another account's order answers like an unknown one. */
   getOrderDetail(session: Session, code: string): Promise<OrderDetailResult>;
-  /** CMD-08. Replay by state: no Idempotency-Key. `acceptedFee` is the fee the dialog showed. */
-  cancelOrder(
-    session: Session,
-    code: string,
-    input: { acceptedFee: CancelFee },
-  ): Promise<CancelResult>;
+  /**
+   * CMD-08. Replay by state: no Idempotency-Key. `input` is what the dialog showed: the fee, and
+   * the amount it named when the fee applies (RV-05, #152).
+   */
+  cancelOrder(session: Session, code: string, input: CancelAcceptance): Promise<CancelResult>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
 }
@@ -303,4 +314,81 @@ export interface ProfilePort {
   closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
   /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
   closeAccount(session: Session): Promise<CloseOutcome>;
+}
+
+/**
+ * ESP-06 (GH-33): the client's claims (C06, C07). Like the others: codes, ISO dates and states, never
+ * text. 401 throws AuthRequiredError, a cut NetworkError, any other unexpected answer ServerError.
+ * RV-28: what the api does not carry is hidden by a capability here, never shown as a mock default.
+ */
+export interface ClaimsPort {
+  readonly kind: "mock" | "api";
+  /** The api L1 contract has no attachments (Part of #24): the form and the reply hide the picker. */
+  readonly attachmentsAvailable: boolean;
+  /** What is wrong with a message before it is sent (api: over the cap). The blank case is the form's own. */
+  messageProblem(message: string): "tooLong" | null;
+  /** GET /v1/tickets. */
+  list(session: Session): Promise<ClaimRow[]>;
+  /** GET /v1/tickets/{ref}. A claim that is not hers is `notFound`. */
+  get(session: Session, ref: string): Promise<ClaimResult>;
+  /** What C07 needs to open (`commande`, `facture`). */
+  context(
+    session: Session,
+    query: { commande: string | null; facture: string | null },
+  ): Promise<ClaimContext>;
+  /** POST /v1/tickets with an Idempotency-Key. */
+  create(session: Session, input: NewClaim, key: string): Promise<CreateClaimResult>;
+  /** POST /v1/tickets/{ref}/messages with an Idempotency-Key. */
+  postMessage(
+    session: Session,
+    ref: string,
+    input: { message: string; attachments: AttachmentMeta[] },
+    key: string,
+  ): Promise<PostMessageResult>;
+  /** POST /v1/tickets/{ref}/reopen (replay by state: no key). */
+  reopen(session: Session, ref: string): Promise<ReopenResult>;
+}
+
+/**
+ * What the contact form sends (FE-06). `captcha` is the mock token or, on the api, the ALTCHA payload
+ * (base64) the widget made. `attachment` is the chosen file itself: the api adapter sends its bytes.
+ */
+export type ContactSubmission = {
+  type: ContactRequestType;
+  name: string;
+  phone: string;
+  email: string;
+  trackingCode: string;
+  message: string;
+  attachment: File | null;
+  captcha: string;
+};
+
+/** The form fields a refusal can point at (the form state's names, not the api's). */
+export type ContactField =
+  "type" | "name" | "phone" | "email" | "trackingCode" | "message" | "attachment" | "captchaToken";
+
+export type ContactResult =
+  | { status: "created"; ticketId: string; receivedAtUtc: string }
+  /**
+   * 400, 413 and the tracking code of the 422. `fields` carries a message code for the fields that have
+   * one; `other` is true when a refusal has none (the form says "check the form").
+   */
+  | { status: "invalid"; fields: Partial<Record<ContactField, FormErrorCode>>; other: boolean }
+  /** 422 `captcha`: the answer is spent or wrong. The widget asks for a new challenge. */
+  | { status: "captchaFailed" }
+  /** 429. `retryAfterSeconds` is the Retry-After header, null when missing or unreadable. */
+  | { status: "wait"; retryAfterSeconds: number | null }
+  /** 409: the key was used with another content. The caller takes a new key. */
+  | { status: "keyReused" }
+  /** 503, 500, any answer with no meaning here, or a lost answer: the key and the captcha answer are kept. */
+  | { status: "unavailable" };
+
+export interface ContactPort {
+  readonly kind: "mock" | "api";
+  /**
+   * POST /v1/contact-requests. Public: no session. `key` is the Idempotency-Key of this attempt: the
+   * caller keeps it for a retry and takes a new one after `created`. Never throws.
+   */
+  submit(input: ContactSubmission, key: string): Promise<ContactResult>;
 }

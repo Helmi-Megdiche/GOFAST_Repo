@@ -85,6 +85,19 @@ describe("GET /v1/services", () => {
     expect(
       body.zones.filter((z: { governorate: string }) => z.governorate === "Manouba"),
     ).toHaveLength(8);
+    // GH-161: each zone names its governorate in Arabic and English too (the names of packages/i18n)
+    const governorates = new Map<string, string[]>(
+      body.zones.map((z: Record<string, string>) => [
+        z.governorate!,
+        [z.governorate_ar!, z.governorate_en!],
+      ]),
+    );
+    expect(Object.fromEntries(governorates)).toEqual({
+      Tunis: ["تونس", "Tunis"],
+      Ariana: ["أريانة", "Ariana"],
+      "Ben Arous": ["بن عروس", "Ben Arous"],
+      Manouba: ["منوبة", "Manouba"],
+    });
     expect(body.extras).toContainEqual({ code: "fragile", fee_millimes: null });
     expect(body.extras).toContainEqual({ code: "declaredValue", fee_millimes: null });
     // every zone names itself in the three languages (French, Arabic, English)

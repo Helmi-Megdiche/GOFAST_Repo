@@ -6,8 +6,10 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { BUSY_CODES, pgCode } from "../db/retry.ts";
 import { ApiError, type ErrorCode, type FieldError, STATUS_OF } from "./errors.ts";
 import { errorMessage } from "./messages.ts";
+import { routeOf } from "./request-log.ts";
 
 const CODE_OF_STATUS: Record<number, ErrorCode> = {
   401: "AUTH_REQUIRED",
@@ -47,6 +49,24 @@ export function describe(error: unknown): string {
   return parts.join(" ");
 }
 
+/** A phone number or an e-mail address, wherever it sits in a text. */
+const PERSONAL = /\+?\d[\d\s().-]{6,}\d|[^\s@()<>,;]+@[^\s@()<>,;]+\.[^\s@()<>,;]+/g;
+
+/**
+ * The message of an error the API did not expect, for the 5xx line of the log (S7, #161). A database error (a Postgres code on it or on its
+ * cause, or Drizzle's "Failed query") has no message here: it holds the SQL, the parameters or a value of the row, and `describe` already says
+ * the code and the constraint. Any other message loses its phone numbers and e-mail addresses and is cut at 200 characters.
+ */
+export function safeMessage(error: unknown): string | undefined {
+  for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 4; depth++) {
+    const { code, cause } = e as { code?: unknown; cause?: unknown };
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return undefined;
+    e = cause;
+  }
+  if (!(error instanceof Error) || /^Failed query/i.test(error.message)) return undefined;
+  return error.message.replace(PERSONAL, "[removed]").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
 /** One error body for every failure (`ErrorBody` of the contract). Unknown errors are logged, never shown. */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -73,8 +93,27 @@ export class ErrorFilter implements ExceptionFilter {
         status = 400;
         fields = [{ name: "body", reason: "invalidBody" }];
       } else status = STATUS_OF[code];
+    } else if (BUSY_CODES.has(pgCode(error) ?? "")) {
+      // #139: a lock not given in time (55P03), or a deadlock left after its one retry (40P01): "busy, ask again".
+      // Logged with the operation, the code and the trace id only (no SQL, no value): staging shows how often a person sees it.
+      code = "STATE_CONFLICT";
+      status = STATUS_OF[code];
+      fields = [{ name: "request", reason: "busy" }];
+      this.log.warn(
+        JSON.stringify({
+          event: "db_busy",
+          code: pgCode(error),
+          operation: req.operation?.operationId ?? "(none)",
+          trace_id: String(req.id),
+        }),
+      );
     } else {
-      this.log.error(`${req.method} ${req.url.split("?")[0]} ${req.id} ${describe(error)}`);
+      // The route template, never the raw URL (a tracking number is in the path); the same trace id as the request line and the error body.
+      // #139: 57014 (a statement over its limit) lands here too: a 500, logged with its code and the operation.
+      const message = safeMessage(error);
+      this.log.error(
+        `${req.method} ${routeOf(req)} ${req.id} op=${req.operation?.operationId ?? "-"} ${describe(error)}${message ? ` message="${message}"` : ""}`,
+      );
     }
 
     if (retryAfter !== undefined) void reply.header("Retry-After", String(retryAfter));

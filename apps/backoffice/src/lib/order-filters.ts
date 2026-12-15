@@ -1,0 +1,128 @@
+import type { components, paths } from "@fastgo/contract";
+import { isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
+
+// 26c-1 BO-03: the filters of A02 live in the address (status repeated, from, to, tracking, and the cursors of the pages already seen, in
+// order). This file is pure: it reads the address and writes it back, and builds the query of GET /v1/orders.
+
+export type OrderStatus = components["schemas"]["OrderStatus"];
+
+const STATUS_RECORD: Record<OrderStatus, true> = {
+  received: true,
+  confirmed: true,
+  assigned: true,
+  pickup_failed: true,
+  picked_up: true,
+  in_transit: true,
+  delivered: true,
+  partially_delivered: true,
+  returned: true,
+  lost: true,
+  canceled: true,
+};
+/** Every state of the contract, in the order of the life of an order. A new state in the contract fails the typecheck above. */
+export const ORDER_STATUSES = Object.keys(STATUS_RECORD) as OrderStatus[];
+
+export type OrderFilters = {
+  status: OrderStatus[];
+  /** A UTC calendar date, YYYY-MM-DD. */
+  from: string | null;
+  to: string | null;
+  /** Normalized FG-XXXX-XXXX. */
+  tracking: string | null;
+  /** The value of the address when it is not a tracking number, kept to show in the field (never sent). */
+  trackingRaw: string | null;
+  /** The cursors of the pages already walked; the last one is the page shown. Empty is the first page. */
+  cursors: string[];
+  errors: { tracking: boolean; range: boolean };
+};
+
+export type OrdersQuery = NonNullable<paths["/v1/orders"]["get"]["parameters"]["query"]>;
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+function realDate(value: string | null): string | null {
+  const m = value ? DATE.exec(value) : null;
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
+    ? value
+    : null;
+}
+
+export function parseOrderFilters(params: URLSearchParams): OrderFilters {
+  const wanted = new Set(params.getAll("status"));
+  const status = ORDER_STATUSES.filter((s) => wanted.has(s));
+  const from = realDate(params.get("from"));
+  const to = realDate(params.get("to"));
+  const rawTracking = params.get("tracking");
+  const trackingGiven = rawTracking !== null && rawTracking.trim() !== "";
+  const trackingOk = trackingGiven && isValidTrackingCode(rawTracking);
+  return {
+    status,
+    from,
+    to,
+    tracking: trackingOk ? normalizeTrackingCode(rawTracking) : null,
+    trackingRaw: trackingGiven && !trackingOk ? rawTracking : null,
+    cursors: params.getAll("cursor").filter((c) => c !== ""),
+    errors: {
+      tracking: trackingGiven && !trackingOk,
+      range: from !== null && to !== null && from > to,
+    },
+  };
+}
+
+/** The query of GET /v1/orders. A reversed range is not sent (the form says why). */
+export function filtersToApiQuery(f: OrderFilters): OrdersQuery {
+  const query: OrdersQuery = {};
+  if (f.status.length > 0) query.status = f.status;
+  if (!f.errors.range) {
+    if (f.from) query.from = f.from;
+    if (f.to) query.to = f.to;
+  }
+  if (f.tracking) query.tracking = f.tracking;
+  const cursor = f.cursors.at(-1);
+  if (cursor) query.cursor = cursor;
+  return query;
+}
+
+/** The address, without the "?". */
+export function filtersToSearch(f: OrderFilters): string {
+  const params = new URLSearchParams();
+  for (const s of f.status) params.append("status", s);
+  if (f.from) params.set("from", f.from);
+  if (f.to) params.set("to", f.to);
+  if (f.tracking) params.set("tracking", f.tracking);
+  for (const c of f.cursors) params.append("cursor", c);
+  return params.toString();
+}
+
+/** A change of filter goes back to the first page. */
+export function withFilters(
+  f: OrderFilters,
+  change: Partial<Pick<OrderFilters, "status" | "from" | "to" | "tracking">>,
+): OrderFilters {
+  const next = { ...f, ...change, trackingRaw: null, cursors: [] };
+  return {
+    ...next,
+    errors: {
+      tracking: false,
+      range: next.from !== null && next.to !== null && next.from > next.to,
+    },
+  };
+}
+
+export function toggleStatus(f: OrderFilters, status: OrderStatus): OrderFilters {
+  const set = new Set(f.status);
+  if (set.has(status)) set.delete(status);
+  else set.add(status);
+  return withFilters(f, { status: ORDER_STATUSES.filter((s) => set.has(s)) });
+}
+
+export const goNext = (f: OrderFilters, nextCursor: string): OrderFilters => ({
+  ...f,
+  cursors: [...f.cursors, nextCursor],
+});
+export const goPrevious = (f: OrderFilters): OrderFilters => ({
+  ...f,
+  cursors: f.cursors.slice(0, -1),
+});
