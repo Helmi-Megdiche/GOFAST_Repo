@@ -47,8 +47,11 @@ export function ProfileScreen() {
             type="button"
             className={`${ROW} cursor-pointer font-medium`}
             onClick={() => {
-              driverAuthPort().signOut();
-              navigate(`/${locale}/connexion`, { replace: true });
+              const out = driverAuthPort().signOut();
+              const toSignIn = () => navigate(`/${locale}/connexion`, { replace: true });
+              // The mock ends at once. The API adapter tells the server first, then the driver leaves.
+              if (out instanceof Promise) void out.finally(toSignIn);
+              else toSignIn();
             }}
           >
             {t("profile.signOut")}

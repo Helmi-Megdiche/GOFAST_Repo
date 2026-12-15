@@ -7,23 +7,13 @@ import {
 } from "@fastgo/domain";
 import { now } from "../../clock";
 import { readItem, removeItem, writeItem } from "../../storage";
+import { DEVICE_ID_KEY, getDeviceId } from "../device-id";
 import { findDriver } from "../fixtures/drivers";
 import type { DeviceStatus, DriverAuthPort, DriverSession, SignInResult } from "../ports";
 import { DEVICES_KEY, PIN_STATE_KEY, readTable, writeTable } from "./tables";
 
-export const DEVICE_ID_KEY = "fg.driver.deviceId";
+export { DEVICE_ID_KEY, getDeviceId };
 export const SESSION_KEY = "fg.driver.session";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The id of this device, created on first launch and kept. A stored value that is not a UUID is replaced. */
-export function getDeviceId(): string {
-  const stored = readItem(DEVICE_ID_KEY);
-  if (stored !== null && UUID.test(stored)) return stored;
-  const id = crypto.randomUUID();
-  writeItem(DEVICE_ID_KEY, id);
-  return id;
-}
 
 const isString = (value: unknown): value is string => typeof value === "string";
 const isPinState = (value: unknown): value is PinState => {
@@ -80,7 +70,7 @@ export function createMockAuthPort(): DriverAuthPort {
       const lock = pinLock(state, now());
       return {
         known: true,
-        driver: { id: driver.id, firstName: driver.firstName },
+        driver: { firstName: driver.firstName },
         lockedUntil: lock.locked ? lock.until : null,
       };
     },
@@ -120,6 +110,10 @@ export function createMockAuthPort(): DriverAuthPort {
     },
 
     currentSession,
+
+    async restore() {
+      return currentSession();
+    },
 
     signOut(): void {
       removeItem(SESSION_KEY);

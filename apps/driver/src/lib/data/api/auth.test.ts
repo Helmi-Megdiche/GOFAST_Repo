@@ -1,0 +1,320 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiAuth } from "./auth";
+import { DEVICE_ID_KEY } from "../device-id";
+import { createServerClock } from "../../server-clock";
+
+const DEVICE = "11111111-1111-4111-8111-111111111111";
+const DRIVER = "22222222-2222-4222-8222-222222222222";
+const T0 = Date.UTC(2026, 11, 15, 10, 0, 0);
+const PIN = "4821";
+
+const json = (status: number, data: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+const errorBody = (code: string, fields: { name: string; reason: string }[] = []) => ({
+  error: { code, message: "x", fields, trace_id: "t1" },
+});
+const me = { driver_id: DRIVER, first_name: "Sami", on_duty: false };
+const signedIn = { ...me, session_token: null };
+
+type Fetch = (request: Request) => Promise<Response>;
+
+function setup(
+  handler: Fetch,
+  options: { transport?: "cookie" | "bearer"; onServerTime?: (iso: string) => void } = {},
+) {
+  const fetchImpl = vi.fn(handler);
+  const auth = createApiAuth({
+    fetch: fetchImpl,
+    baseUrl: "http://d.test",
+    locale: () => "fr",
+    now: () => Date.now(),
+    transport: () => options.transport ?? "cookie",
+    onServerTime: options.onServerTime,
+  });
+  return { auth, fetchImpl };
+}
+const bodyOf = async (request: Request) => JSON.parse(await request.clone().text()) as unknown;
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(DEVICE_ID_KEY, DEVICE);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(T0);
+});
+afterEach(() => vi.useRealTimers());
+
+describe("deviceStatus (GET /v1/driver/devices/{device_id})", () => {
+  it("200: known, first name and no lock", async () => {
+    const { auth, fetchImpl } = setup(async () =>
+      json(200, { first_name: "Sami", locked_until: null }),
+    );
+    expect(await auth.deviceStatus()).toEqual({
+      known: true,
+      driver: { firstName: "Sami" },
+      lockedUntil: null,
+    });
+    const request = fetchImpl.mock.calls[0]![0];
+    expect(request.method).toBe("GET");
+    expect(new URL(request.url).pathname).toBe(`/v1/driver/devices/${DEVICE}`);
+  });
+
+  it("200 with locked_until: the lock as epoch ms", async () => {
+    const until = new Date(T0 + 600_000).toISOString();
+    const { auth } = setup(async () => json(200, { first_name: "Sami", locked_until: until }));
+    expect(await auth.deviceStatus()).toMatchObject({ known: true, lockedUntil: T0 + 600_000 });
+  });
+
+  it("404 (unknown or revoked, the same answer): known false", async () => {
+    const { auth } = setup(async () => json(404, errorBody("NOT_FOUND")));
+    expect(await auth.deviceStatus()).toEqual({ known: false });
+  });
+
+  it("429: known, locked until now + Retry-After", async () => {
+    const { auth } = setup(async () =>
+      json(429, errorBody("TOO_MANY_ATTEMPTS"), { "retry-after": "90" }),
+    );
+    expect(await auth.deviceStatus()).toEqual({
+      known: true,
+      driver: { firstName: "" },
+      lockedUntil: T0 + 90_000,
+    });
+  });
+
+  it("anything else, or a lost answer, rejects: never answered as an unknown device (RV-28)", async () => {
+    await expect(
+      setup(async () => json(500, errorBody("INTERNAL_ERROR"))).auth.deviceStatus(),
+    ).rejects.toThrow();
+    await expect(
+      setup(async () => json(400, errorBody("VALIDATION_FAILED"))).auth.deviceStatus(),
+    ).rejects.toThrow();
+    const cut = setup(async (): Promise<Response> => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(cut.auth.deviceStatus()).rejects.toThrow();
+  });
+});
+
+describe("signIn (POST /v1/driver/sessions)", () => {
+  it("201: sends the device id, the pin and transport cookie; keeps the session in memory only", async () => {
+    const { auth, fetchImpl } = setup(async () => json(201, signedIn));
+    const result = await auth.signIn(PIN);
+    expect(result).toEqual({
+      ok: true,
+      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE },
+    });
+    expect(await bodyOf(fetchImpl.mock.calls[0]![0])).toEqual({
+      device_id: DEVICE,
+      pin: PIN,
+      transport: "cookie",
+    });
+    expect(auth.currentSession()).toEqual({
+      driverId: DRIVER,
+      firstName: "Sami",
+      deviceId: DEVICE,
+    });
+  });
+
+  it("never writes the PIN, a token or the session to storage", async () => {
+    const { auth } = setup(async () =>
+      json(201, { ...signedIn, session_token: "secret-token-value" }),
+    );
+    await auth.signIn(PIN);
+    const dump = JSON.stringify(Object.fromEntries(Object.entries(localStorage)));
+    expect(dump).not.toContain(PIN);
+    expect(dump).not.toContain("secret-token-value");
+    expect(Object.keys(localStorage)).toEqual([DEVICE_ID_KEY]);
+  });
+
+  it("401 invalidCredentials on the pin: wrong, and an earlier session is untouched", async () => {
+    const { auth } = setup(async () =>
+      json(401, errorBody("AUTH_REQUIRED", [{ name: "pin", reason: "invalidCredentials" }])),
+    );
+    expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "wrong" });
+    expect(auth.currentSession()).toBeNull();
+  });
+
+  it("401 without that field reason: unavailable", async () => {
+    const { auth } = setup(async () => json(401, errorBody("AUTH_REQUIRED")));
+    expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("429: locked until now + Retry-After", async () => {
+    const { auth } = setup(async () =>
+      json(429, errorBody("TOO_MANY_ATTEMPTS"), { "retry-after": "900" }),
+    );
+    expect(await auth.signIn(PIN)).toEqual({
+      ok: false,
+      reason: "locked",
+      lockedUntil: T0 + 900_000,
+    });
+  });
+
+  it("429 without a readable Retry-After: unavailable (no lock time is invented)", async () => {
+    const { auth } = setup(async () => json(429, errorBody("TOO_MANY_ATTEMPTS")));
+    expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("404: unknownDevice; 400: badFormat", async () => {
+    expect(await setup(async () => json(404, errorBody("NOT_FOUND"))).auth.signIn(PIN)).toEqual({
+      ok: false,
+      reason: "unknownDevice",
+    });
+    expect(
+      await setup(async () => json(400, errorBody("VALIDATION_FAILED"))).auth.signIn(PIN),
+    ).toEqual({
+      ok: false,
+      reason: "badFormat",
+    });
+  });
+
+  it("403, 500, an unreadable 201 and a lost answer: unavailable", async () => {
+    for (const handler of [
+      async () => json(403, errorBody("ACCESS_DENIED")),
+      async () => json(500, errorBody("INTERNAL_ERROR")),
+      async () => json(201, { nothing: true }),
+      async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      },
+    ]) {
+      const { auth } = setup(handler);
+      expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
+      expect(auth.currentSession()).toBeNull();
+    }
+  });
+
+  it("bearer transport is refused before any network call, and nothing secret is logged", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { auth, fetchImpl } = setup(async () => json(201, signedIn), { transport: "bearer" });
+    expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    for (const s of [spy, warn, log]) expect(JSON.stringify(s.mock.calls)).not.toContain(PIN);
+    spy.mockRestore();
+    warn.mockRestore();
+    log.mockRestore();
+  });
+});
+
+describe("restore (GET /v1/driver/session)", () => {
+  it("200: the session, kept in memory", async () => {
+    const { auth, fetchImpl } = setup(async () => json(200, me));
+    expect(auth.currentSession()).toBeNull();
+    expect(await auth.restore()).toEqual({ driverId: DRIVER, firstName: "Sami", deviceId: DEVICE });
+    expect(auth.currentSession()).toEqual({
+      driverId: DRIVER,
+      firstName: "Sami",
+      deviceId: DEVICE,
+    });
+    expect(new URL(fetchImpl.mock.calls[0]![0].url).pathname).toBe("/v1/driver/session");
+  });
+
+  it("a stored copy is never trusted: with no answer from the server there is no session", async () => {
+    localStorage.setItem(
+      "fg.driver.session",
+      JSON.stringify({ driverId: DRIVER, deviceId: DEVICE }),
+    );
+    const { auth } = setup(async (): Promise<Response> => {
+      throw new TypeError("fetch failed");
+    });
+    expect(auth.currentSession()).toBeNull();
+    expect(await auth.restore()).toBeNull();
+    expect(auth.currentSession()).toBeNull();
+  });
+
+  it("401: null, and a session held in memory is cleared", async () => {
+    let status = 201;
+    const { auth } = setup(async (request) =>
+      request.method === "POST"
+        ? json(201, signedIn)
+        : status === 200
+          ? json(200, me)
+          : json(401, errorBody("AUTH_REQUIRED")),
+    );
+    await auth.signIn(PIN);
+    expect(auth.currentSession()).not.toBeNull();
+    status = 401;
+    expect(await auth.restore()).toBeNull();
+    expect(auth.currentSession()).toBeNull();
+  });
+
+  it("a network error or a 5xx keeps what memory holds (RV-31: only the server drops a session)", async () => {
+    let mode: "ok" | "cut" | "boom" = "ok";
+    const { auth } = setup(async (request) => {
+      if (request.method === "POST") return json(201, signedIn);
+      if (mode === "cut") throw new TypeError("fetch failed");
+      if (mode === "boom") return json(500, errorBody("INTERNAL_ERROR"));
+      return json(200, me);
+    });
+    await auth.signIn(PIN);
+    mode = "cut";
+    expect((await auth.restore())?.driverId).toBe(DRIVER);
+    mode = "boom";
+    expect((await auth.restore())?.driverId).toBe(DRIVER);
+    expect(auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+
+  it("at app start a network error leaves no session", async () => {
+    const { auth } = setup(async (): Promise<Response> => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await auth.restore()).toBeNull();
+  });
+});
+
+describe("any 401 from a driver route clears the session", () => {
+  it("a later 401 on another call ends the session in memory", async () => {
+    const { auth } = setup(async (request) =>
+      request.method === "POST" ? json(201, signedIn) : json(401, errorBody("AUTH_REQUIRED")),
+    );
+    await auth.signIn(PIN);
+    await auth.restore();
+    expect(auth.currentSession()).toBeNull();
+  });
+});
+
+describe("signOut (DELETE /v1/sessions)", () => {
+  it("calls the server, clears memory and keeps the device id", async () => {
+    const { auth, fetchImpl } = setup(async (request) =>
+      request.method === "DELETE" ? new Response(null, { status: 204 }) : json(201, signedIn),
+    );
+    await auth.signIn(PIN);
+    await auth.signOut();
+    const request = fetchImpl.mock.calls[1]![0];
+    expect(request.method).toBe("DELETE");
+    expect(new URL(request.url).pathname).toBe("/v1/sessions");
+    expect(auth.currentSession()).toBeNull();
+    expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(DEVICE);
+  });
+
+  it("clears memory even when the call is lost", async () => {
+    const { auth } = setup(async (request) => {
+      if (request.method === "DELETE") throw new TypeError("fetch failed");
+      return json(201, signedIn);
+    });
+    await auth.signIn(PIN);
+    await expect(auth.signOut()).resolves.toBeUndefined();
+    expect(auth.currentSession()).toBeNull();
+    expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(DEVICE);
+  });
+});
+
+describe("server clock", () => {
+  it("the Date header of an answer reaches the server clock", async () => {
+    const clock = createServerClock(() => T0);
+    const { auth } = setup(
+      async () =>
+        json(
+          200,
+          { first_name: "Sami", locked_until: null },
+          { date: "Tue, 15 Dec 2026 10:00:40 GMT" },
+        ),
+      { onServerTime: (iso) => clock.observe(iso) },
+    );
+    await auth.deviceStatus();
+    expect(clock.offsetMs()).toBe(40_000);
+  });
+});
