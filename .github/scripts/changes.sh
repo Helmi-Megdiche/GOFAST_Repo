@@ -22,6 +22,7 @@ while IFS= read -r f || [ -n "$f" ]; do
     # A path git quotes (spaces, non-ASCII) cannot be read here: run everything.
     \"*) code=true; api=true; web=true; smoke=true ;; # MUT-quoted
     # Files that tests read (RV-26). The tripwire in changes.test.sh finds new ones.
+    docs/spec/recette.md) code=true; api=true ;; # MUT-recette
     docs/spec/*) code=true ;; # MUT-docsspec
     CLAUDE.md) code=true ;; # MUT-claudemd
     infra/data/*) code=true; api=true ;; # MUT-infradata
