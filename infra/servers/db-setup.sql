@@ -89,8 +89,8 @@ grant fastgo_claim_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0022 (GH-205 DA1) hands the driver definers (remove a phone, last seen, staging enrol) to fastgo_driver_writer, with the same
 -- SET-only grant. 0022 stops if this line is missing.
 grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;
--- Migration 0033 (GH-234, FIN-06) hands the cash definers (record_cash_collection, the handover, count, confirm and resolve steps, reconcile_cash)
--- to fastgo_cash_writer, with the same SET-only grant. 0033 stops if this line is missing.
+-- Migration 0034 (GH-234, FIN-06) hands the cash definers (record_cash_collection, the handover, count, confirm and resolve steps, reconcile_cash)
+-- to fastgo_cash_writer, with the same SET-only grant. 0034 stops if this line is missing.
 grant fastgo_cash_writer to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;

@@ -1,6 +1,6 @@
 -- GH-234 (FIN-06, R304, R701-R705, C3): the driver's cash sessions. Decisions: the plan on #234 (issue body, comments of 14 and 15 Dec 2026),
 -- approved by Helmi on 15 Dec 2026. Every value the cahier does not give is marked `PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026)`.
--- Numbered 0033: main's highest is 0032; the lead renumbers it when the PR opens (rule of 14 Dec: above the highest on main), as 0028 was.
+-- Numbered 0034: main's highest is 0033 (0033_driver_missions, GH-205) when this PR opens (rule of 14 Dec: above the highest on main).
 --
 -- Parts, in order: rights and settings (part 1: this block), the definers and their ownership (part 2, below the line "part 2").
 --

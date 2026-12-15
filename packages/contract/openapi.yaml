@@ -26,8 +26,10 @@ info:
       (accepted by Helmi and the lead on 14 Nov 2026).
     - Order of checks: authentication (401), roles (403), validation (400), then the handler.
     - Any write may answer 409 STATE_CONFLICT with field `request` and reason `busy` when the
-      database is busy; ask again. It is not declared on every route (one error body per status
-      per operation): the body is `StateConflict`'s (#139).
+      database is busy, or when a call with the same Idempotency-Key is still running after the
+      wait (#193); ask again, with the same key. Every keyed route (`x-replay: key`) declares it
+      in its 409 (`StateConflictOrKeyReused`); the other routes do not (one error body per status
+      per operation), the body is `StateConflict`'s (#139).
 servers:
   - url: /
     description: Same origin. Every route is under `/v1`.
@@ -42,6 +44,8 @@ tags:
     description: Create, list, read and cancel orders.
   - name: dispatch
     description: Staff dispatch and incidents on orders and parcels (26a).
+  - name: dashboard
+    description: The back-office dashboard (BO-01, 26d).
   - name: tracking
     description: Public tracking by number.
   - name: account
@@ -61,6 +65,8 @@ security:
 paths:
   /v1/health:
     $ref: paths/health.yaml
+  /v1/staging:
+    $ref: paths/staging.yaml
   /v1/sessions:
     $ref: paths/sessions.yaml
   /v1/sessions/google:
@@ -83,6 +89,8 @@ paths:
     $ref: paths/quotes.yaml
   /v1/quotes/{id}:
     $ref: paths/quote.yaml
+  /v1/dashboard:
+    $ref: paths/dashboard.yaml
   /v1/orders:
     $ref: paths/orders.yaml
   /v1/orders/{id}:
@@ -93,6 +101,8 @@ paths:
     $ref: paths/order-reschedule.yaml
   /v1/orders/{id}/cancel:
     $ref: paths/order-cancel.yaml
+  /v1/customers:
+    $ref: paths/customers.yaml
   /v1/parcels/{id}/loss-declarations:
     $ref: paths/parcel-loss-declarations.yaml
   /v1/loss-declarations/{id}/validate:

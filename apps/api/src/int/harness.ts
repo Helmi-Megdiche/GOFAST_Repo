@@ -82,7 +82,7 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_driver_writer to fastgo_migrator with inherit false, set true",
   );
-  // Migration 0033 (GH-234, C3) hands the cash definers (collection, handover, count, confirm, resolve, reconcile) to this role; the same
+  // Migration 0034 (GH-234, C3) hands the cash definers (collection, handover, count, confirm, resolve, reconcile) to this role; the same
   // lines are in infra/servers/db-setup.sql.
   await superClient.query("create role fastgo_cash_writer nologin");
   await superClient.query(

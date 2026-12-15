@@ -293,8 +293,12 @@ export const missions = core.table("missions", {
   endReason: text("end_reason"),
   offeredAt: tstz("offered_at").notNull().defaultNow(),
   expiresAt: tstz("expires_at"),
+  /** GH-205 DA3 (0033): set by `core.accept_mission`. */
+  acceptedAt: tstz("accepted_at"),
   arrivedAt: tstz("arrived_at"),
   finishedAt: tstz("finished_at"),
+  /** GH-205 DA3 (0033): the motivated refusal (LIV-03), set by `core.refuse_mission`. */
+  refusalReason: text("refusal_reason"),
   createdAt: createdAt(),
 });
 
@@ -312,6 +316,8 @@ export const statusEvents = core.table("status_events", {
   occurredAt: tstz("occurred_at").notNull().defaultNow(),
   receivedAt: tstz("received_at").notNull().defaultNow(),
   location: geography("location", "Point"),
+  /** GH-205 DA3 (0033): the id the driver's phone gave the event, unique per actor. */
+  clientEventId: uuid("client_event_id"),
   /** Orders events that share an instant (0011). */
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   /** GH-26 R3 (0028): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */

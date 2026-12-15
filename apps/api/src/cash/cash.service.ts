@@ -4,7 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
 // GH-234 (C3), FIN-06: the cash session routes. Every rule is the domain's (`checkCashMove`); this class orders the checks under the lock
-// and maps the refusals. The definers of 0033 are the net (compare-and-set on `from`, CHECKs), never the first check (RV-22).
+// and maps the refusals. The definers of 0034 are the net (compare-and-set on `from`, CHECKs), never the first check (RV-22).
 
 export type CashSessionOut = components["schemas"]["CashSession"];
 export type CashSessionDetailOut = components["schemas"]["CashSessionDetail"];

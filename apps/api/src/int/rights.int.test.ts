@@ -229,7 +229,7 @@ const EXPECTED: Record<string, Expect> = {
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
   "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
-  // GH-234 (0033) RV-21: the cash tables. The app reads them under RLS and writes none: the definers of fastgo_cash_writer do. Nothing for the
+  // GH-234 (0034) RV-21: the cash tables. The app reads them under RLS and writes none: the definers of fastgo_cash_writer do. Nothing for the
   // read-only login (money tied to a driver).
   "gestion.cash_sessions": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.cash_entries": { app: ["SELECT"], ro: "none", rls: true },
@@ -358,7 +358,12 @@ const PUBLIC_READER: Record<string, Rights> = {
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
-    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+    c: {
+      SELECT: ["id", "role", "status"],
+      INSERT: ["full_name", "kind", "phone_e164", "role"],
+      // DA3 round 1 S2 (0033): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
+      UPDATE: ["updated_at"],
+    },
   },
   // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
   "core.driver_duty": {
@@ -368,7 +373,87 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["on_duty", "since"],
     },
   },
-  "core.missions": { c: { SELECT: ["driver_id", "status"] } },
+  // GH-205 DA3 (0033): the four mission definers. The refusal reason is written, never read back.
+  "core.missions": {
+    c: {
+      SELECT: [
+        "accepted_at",
+        "arrived_at",
+        "driver_id",
+        "expires_at",
+        "finished_at",
+        "id",
+        "kind",
+        "offered_at",
+        "order_id",
+        "status",
+      ],
+      UPDATE: ["accepted_at", "arrived_at", "refusal_reason", "status"],
+    },
+  },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "arrival_zone_id",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "id",
+        "payment_mode",
+        "pickup_address_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "recipient_id",
+        "sender_name",
+        "service",
+        "status",
+        "total_millimes",
+        "tracking_number",
+      ],
+      UPDATE: ["status"],
+    },
+  },
+  "core.parcels": {
+    c: {
+      SELECT: [
+        "cod_millimes",
+        "id",
+        "order_id",
+        "proof_level",
+        "size",
+        "status",
+        "weight_declared_g",
+      ],
+    },
+  },
+  "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
+  "core.recipients": { c: { SELECT: ["address_id", "id", "name"] } },
+  "core.zones": { c: { SELECT: ["id", "name"] } },
+  "core.status_events": {
+    c: {
+      SELECT: [
+        "actor_id",
+        "client_event_id",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+      INSERT: [
+        "actor_id",
+        "client_event_id",
+        "from_status",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+    },
+  },
   "core.driver_devices": {
     c: {
       SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
@@ -519,7 +604,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "gestion.audit_events": { t: ["INSERT"] },
 };
 
-// GH-234 (0033): the owner of the cash definers. It locks the account, order, missions and parcels it reads with UPDATE on ONE harmless column
+// GH-234 (0034): the owner of the cash definers. It locks the account, order, missions and parcels it reads with UPDATE on ONE harmless column
 // whose UPDATE policy has WITH CHECK (false), so it can lock them FOR SHARE but never change them (as the claim writer does on accounts).
 // The four cash tables are its own; it audits (insert only) and reads the cash settings.
 const CASH_WRITER: Record<string, Rights> = {

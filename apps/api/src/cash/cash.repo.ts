@@ -25,7 +25,7 @@ const STALE_REASON: Record<CashWrite["action"], string> = {
 };
 
 /**
- * What a definer or a constraint of 0033 raises, as the API's own error (RV-22: the service answers first, this is the net).
+ * What a definer or a constraint of 0034 raises, as the API's own error (RV-22: the service answers first, this is the net).
  * 40001 is a wrong `from` (a lost race); the other codes are `definerErrorOf`'s.
  */
 export const cashErrorOf = (error: unknown, action?: CashWrite["action"]): ApiError | undefined => {
@@ -69,7 +69,7 @@ const first = async (tx: Tx, query: SQL): Promise<Json> =>
 
 const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
-/** The cash routes' storage. Every call runs under the actor; the rights and the locks are the definers' (0033), the decisions the service's. */
+/** The cash routes' storage. Every call runs under the actor; the rights and the locks are the definers' (0034), the decisions the service's. */
 export class CashRepo implements CashPort {
   constructor(private readonly db: Db) {}
 

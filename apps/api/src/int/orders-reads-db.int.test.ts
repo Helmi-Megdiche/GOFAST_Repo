@@ -90,8 +90,8 @@ const mission = async (
   } = {},
 ) =>
   q(
-    `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at)
-     values ($1, $2, $3, ${o.arrivedAgo ? `now() - interval '${o.arrivedAgo}'` : "null"}, $4, now() - interval '${o.offeredAgo ?? "0 minutes"}')`,
+    `insert into core.missions (order_id, kind, status, accepted_at, refusal_reason, arrived_at, end_reason, offered_at)
+     values ($1, $2, $3, '2000-01-01T00:00:00Z', case when $3::text = 'refused' then 'indisponible' end, ${o.arrivedAgo ? `now() - interval '${o.arrivedAgo}'` : "null"}, $4, now() - interval '${o.offeredAgo ?? "0 minutes"}')`,
     [order, o.kind ?? "pickup", o.status ?? "accepted", o.endReason ?? null],
   );
 
@@ -355,7 +355,7 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
       },
     ) =>
       q(
-        `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`,
+        `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at, accepted_at, refusal_reason) values ($1, $2, $3, $4, $5, $6, $7, '2000-01-01T00:00:00Z', case when $3::text = 'refused' then 'indisponible' end)`,
         [
           order,
           o.kind ?? "pickup",
@@ -380,8 +380,8 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
     await add(newerNotArrived, { offered: 30, arrived: null }); // the newer one has not arrived: the answer is null
     const sameOffer = await newOrder(); // same `offered_at`: the later `created_at` decides
     await q(
-      `insert into core.missions (order_id, kind, status, arrived_at, offered_at, created_at) values
-         ($1, 'pickup', 'finished', $2, $4, $4), ($1, 'pickup', 'accepted', $3, $4, $5)`,
+      `insert into core.missions (order_id, kind, status, arrived_at, offered_at, created_at, accepted_at) values
+         ($1, 'pickup', 'finished', $2, $4, $4, '2000-01-01T00:00:00Z'), ($1, 'pickup', 'accepted', $3, $4, $5, '2000-01-01T00:00:00Z')`,
       [sameOffer, at(21), at(22), at(40), at(41)],
     );
     const deliveryOnly = await newOrder();

@@ -101,6 +101,12 @@ const DRIVER = new Set([
  */
 const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
 
+/**
+ * GH-205 DA3: the driver's missions (LIV-03, LIV-04). The check is the database: every definer reads the driver from the request's actor
+ * and the stored account, and another driver's mission is "not found" (EX14).
+ */
+const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -115,7 +121,8 @@ export class AuthOwners extends OwnerCheck {
       DISPATCH.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
-      CASH.has(id)
+      CASH.has(id) ||
+      MISSIONS.has(id)
     );
   }
 }

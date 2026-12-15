@@ -15,10 +15,10 @@ Owner: Helmi (`@Helmi-Megdiche`), testing. Built on 20 Nov 2026 from `main` at `
 | Group | Rows | Status |
 |---|---|---|
 | T | 61 | Covered 9, Partial 21, Not covered 8, Blocked 23 |
-| DR | 36 | Partial 3, Not covered 1, Blocked 32 |
-| EX | 17 | Covered 6, Partial 2, Not covered 6, Blocked 3 |
+| DR | 36 | Partial 9, Not covered 1, Blocked 26 |
+| EX | 17 | Covered 7, Partial 2, Not covered 6, Blocked 2 |
 | CC | 4 | Partial 1, Blocked 3 |
-| **All** | **118** | **Covered 15, Partial 27, Not covered 15, Blocked 61** |
+| **All** | **118** | **Covered 16, Partial 33, Not covered 15, Blocked 54** |
 
 On 8 Nov the total was Covered 10, Partial 15, Not covered 22, Blocked 71.
 
@@ -221,7 +221,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 | EX11 | Voir ses relevés COD: Commerçant M; out of scope gets 404 | Integration | P1 | G3 | E | Not covered | PR E not built |
 | EX12 | Gérer son équipe et ses points d'enlèvement: Commerçant M; out of scope gets 404 | Integration | P1 | G3 | D | Not covered | PR D not built |
 | EX13 | Utiliser l'API et les notifications (L2): Commerçant M; out of scope gets 404 | Integration | P1 | G3 | L2 | Not covered | L2 |
-| EX14 | Voir, accepter ou refuser ses missions: Livreur M; out of scope gets 404 | Integration | P1 | G3 | Driver | Blocked | No driver app |
+| EX14 | Voir, accepter ou refuser ses missions: Livreur M; out of scope gets 404 | Integration | P1 | G3 | Driver | Covered | Real API: `apps/api/src/int/driver-missions.int.test.ts` "GH-205 DA3 EX14" (another driver's mission is 404 like an unknown one on accept, refuse and arrived, both transports; the list shows his own only; the other roles 403 or 401) |
 | EX15 | Changer un état et déposer une preuve: Livreur M; out of scope gets 404 | Integration | P1 | G3 | Driver | Blocked | No driver app |
 | EX16 | Envoyer sa position pendant le service: Livreur M; out of scope gets 404 | Integration | P1 | G3 | Driver | Blocked | No driver app |
 | EX17 | Voir sa caisse et ses reçus: Livreur M; out of scope gets 404 | Integration | P1 | G3 | Driver | Partial | API: `cash.int.test.ts` "EX17 driver A on B's session: get, handover and confirm are 404, the list never shows B even with ?driver_id=B, nothing written". Missing: the driver app |
@@ -242,7 +242,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 | API routes missing (invoicing, dispatch, driver, approvals, audit chain; the claim routes are done in #24) | T14, T22, T23, T54, the API half of T19, T20, T24, T36, T49 and T52 | `apps/api` (Ala, #22 and follow-ups) |
 | No back-office | T12, T14, T24, T25, T26, T27, T31, T40, T42, T46, T54, CC1 to CC4 and the back-office half of T01, T30 (staff answers, internal notes, the close), T43, T44, T48 | `apps/backoffice` (Ala, #25) |
 | Role matrix tests | T29, DR01 to DR35, CC1 to CC4 (DR36 is L2). The database grant test of T56 exists; the 409 cells need the routes and the back-office | DR and EX tests (Ala) |
-| No driver app | T13, T15 to T18, T21, T27, T42, T45, EX14 to EX17 | `apps/driver` (Helmi) |
+| No driver app | T13, T15 to T18, T21, T27, T42, T45, EX15 to EX17 | `apps/driver` (Helmi) |
 | No servers or staging | T57 to T61, the repeat of T55 on staging, load and security tests | #14, #15 (Helmi) |
 | No real phones | T02, T13, T16, T21 (G2) | GOFAST phones (about 25 Nov) and team phones |
 | No TTN access | T23 | TTN test account (GOFAST, accountant) |
