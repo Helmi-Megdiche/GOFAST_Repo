@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a customer account by phone
+         * @description Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2 (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never lets staff create an order the handler does not understand.
+         *     Roles are limited to Agent, Opérations and Admin (DR04): its only caller is the phone order. Each lookup is written to the audit log. Lookups are limited (429 TOO_MANY_ATTEMPTS, provisional value), so the route cannot be used to list accounts. A closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND as an unknown phone.
+         */
+        get: operations["findCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -157,7 +178,7 @@ export interface paths {
         };
         /**
          * Read the driver's availability
-         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own.
+         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own. The end of a session does not change `on_duty`. Dispatch must not trust `on_duty` alone: it also checks when the driver was last seen and their last position.
          */
         get: operations["getDriverDuty"];
         /**
@@ -405,7 +426,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired: an offer is still on at `expires_at` itself and over after it, as for accept and refuse; and whose order has not ended), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -447,7 +468,7 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than `accepted`.
          */
         post: operations["createMissionEvent"];
         delete?: never;
@@ -486,6 +507,7 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
@@ -1113,6 +1135,14 @@ export interface components {
          * @enum {string}
          */
         ContactRequestType: "question" | "quote" | "claim";
+        /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
+        CustomerLookup: {
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "customer" | "merchant";
+            name: string;
+            phone_verified: boolean;
+        };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
@@ -1318,7 +1348,7 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the sum is 0. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -1396,7 +1426,7 @@ export interface components {
             longitude: number | null;
             /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
             name: string | null;
-            /** @description The landmark or instruction of the address. Null when there is none. */
+            /** @description The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
             note: string | null;
             street: string;
             /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
@@ -1476,11 +1506,23 @@ export interface components {
         };
         /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
         OrderDetail: components["schemas"]["OrderFields"] & {
-            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never where. `actor` (who) is for staff only. */
             events: {
+                /** @description Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+                actor?: components["schemas"]["OrderEventActor"] | null;
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
+        OrderEventActor: {
+            /**
+             * @description `customer` covers an individual, a merchant account and its team member.
+             * @enum {string}
+             */
+            kind: "system" | "customer" | "staff" | "driver";
+            /** @description Null for `system`, and null once the account is closed (R105, RV-18). */
+            name: string | null;
         };
         /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
         OrderFields: {
@@ -1490,7 +1532,7 @@ export interface components {
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
             cancel_option: components["schemas"]["OrderCancelOption"];
-            /** @description The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
@@ -1510,6 +1552,8 @@ export interface components {
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
+            /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+            staff?: components["schemas"]["OrderStaff"] | null;
             status: components["schemas"]["OrderStatus"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -1579,6 +1623,34 @@ export interface components {
             name: string;
             phone: components["schemas"]["PhoneE164"];
             slot: components["schemas"]["TimeWindow"];
+        };
+        /** @description What only staff see on an order (BO-03). */
+        OrderStaff: {
+            /** @description The active mission. Null when there is none. */
+            active_mission: components["schemas"]["OrderStaffMission"] | null;
+            /**
+             * @description How the order was placed. `phone` is a phone order (BO-04).
+             * @enum {string}
+             */
+            channel: "web" | "phone" | "api";
+            /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
+            driver: components["schemas"]["OrderStaffDriver"] | null;
+        };
+        /** @description The driver of the active mission, as staff see it. */
+        OrderStaffDriver: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired` or `finished`. */
+        OrderStaffMission: {
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["MissionKind"];
+            /**
+             * @description Only the active states.
+             * @enum {string}
+             */
+            status: "proposed" | "accepted" | "arrived";
         };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
@@ -2224,6 +2296,35 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    findCustomer: {
+        parameters: {
+            query: {
+                /** @description The customer's phone, E.164. */
+                phone: components["schemas"]["PhoneE164"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
         };
     };
     listDevices: {
@@ -2976,16 +3077,28 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
+                q?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */
+                service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
                 /** @description Last creation date to keep, a UTC date. */
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
+                unassigned?: boolean;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                zone?: components["schemas"]["ResourceId"];
             };
             header?: never;
             path?: never;
