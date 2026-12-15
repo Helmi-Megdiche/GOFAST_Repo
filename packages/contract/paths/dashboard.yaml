@@ -1,0 +1,33 @@
+get:
+  operationId: getDashboard
+  summary: The back-office dashboard (screen A01)
+  description: >-
+    BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period.
+    Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d`
+    (the last 7 or 30 Tunis days up to now); `counts.orders_created.previous` covers the same span one week earlier. Times are UTC;
+    `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why.
+    `money` is in the answer only for the DR02 roles (management, operations, accountant, admin) and is absent for the others, never
+    zero. The `accountant` role has DR02 but not DR01, so it gets 403 on this route: the screen for accountants is a separate route.
+    No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+  tags: [dashboard]
+  x-roles: [management, operations, agent, logistics, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: period
+      in: query
+      description: The span to count. Default `today`.
+      schema:
+        type: string
+        enum: [today, 7d, 30d]
+        default: today
+  responses:
+    "200":
+      description: The dashboard.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dashboard.yaml#/Dashboard" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

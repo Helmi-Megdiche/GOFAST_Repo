@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The back-office dashboard (screen A01)
+         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now); `counts.orders_created.previous` covers the same span one week earlier. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for the DR02 roles (management, operations, accountant, admin) and is absent for the others, never zero. The `accountant` role has DR02 but not DR01, so it gets 403 on this route: the screen for accountants is a separate route. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -1034,6 +1054,20 @@ export interface components {
             /** @enum {string} */
             status: "finished";
         };
+        /** @description An order that is late or has no driver. It carries no phone number or address. */
+        AtRiskOrder: {
+            /** @description The first name of the driver on the order. Null while no driver is assigned. */
+            driver_name: string | null;
+            /** @description The promised time. Null when the order has none yet. */
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Whole minutes until `eta_at`, negative when late. Null when `eta_at` is null. */
+            minutes_left: number | null;
+            /** Format: uuid */
+            order_id: string;
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -1113,6 +1147,66 @@ export interface components {
          * @enum {string}
          */
         ContactRequestType: "question" | "quote" | "claim";
+        Count: number;
+        Dashboard: {
+            /** @description Up to 10 orders, late or with no driver, the most late first. */
+            at_risk: components["schemas"]["AtRiskOrder"][];
+            /** @description Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. */
+            by_hour: components["schemas"]["HourCount"][] | null;
+            counts: components["schemas"]["DashboardCounts"];
+            drivers: components["schemas"]["DashboardDrivers"];
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description DR02 roles only; absent for the others. */
+            money?: components["schemas"]["DashboardMoney"];
+            /** @enum {string} */
+            period: "today" | "7d" | "30d";
+            period_end: components["schemas"]["UtcTimestamp"];
+            period_start: components["schemas"]["UtcTimestamp"];
+            to_handle: components["schemas"]["DashboardToHandle"];
+        };
+        DashboardCounts: {
+            /** @description `part` delivered over `whole` finished (delivered, failed or returned), customer refusals left out. Null for now: leaving the refusals out needs the failure reason, which comes with P1c. */
+            delivery_success: components["schemas"]["Ratio"] | null;
+            /** @description Delivery attempts that failed in the period (parcel state `delivery_failed`). */
+            failed_deliveries: components["schemas"]["Count"];
+            /** @description Pickups that failed in the period (order state `pickup_failed`). */
+            failed_pickups: components["schemas"]["Count"];
+            /** @description Orders not in a final state, the whole of the late ones. */
+            in_progress: components["schemas"]["Count"];
+            /** @description Orders whose `eta_at` is past and that are not in a final state. */
+            late: components["schemas"]["Count"];
+            /** @description Orders delivered in the period, `part` of them on time (not after `eta_at`). Null when none was delivered. */
+            on_time_delivery: components["schemas"]["Ratio"] | null;
+            orders_created: components["schemas"]["OrdersCreated"];
+        };
+        /** @description Active driver accounts by state, from their presence (a position or heartbeat inside the window) and their open missions. */
+        DashboardDrivers: {
+            /** @description On duty, present and with no accepted or arrived mission. */
+            available: components["schemas"]["Count"];
+            /** @description Off duty, or not seen inside the window. */
+            offline: components["schemas"]["Count"];
+            /** @description With an accepted or arrived mission. */
+            on_run: components["schemas"]["Count"];
+            /** @description How long after its last signal a driver counts as present (G-40, PROVISIONAL 300 s, admin setting). */
+            presence_window_seconds: number;
+        };
+        /** @description DR02. Present in the dashboard only for management, operations, accountant and admin; absent for every other role. */
+        DashboardMoney: {
+            /** @description R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2). */
+            cash_with_drivers_millimes: components["schemas"]["Money"] | null;
+            /** @description COD owed to merchants. Null until cash sessions exist (phase 2). */
+            cod_to_pay_out_millimes: components["schemas"]["Money"] | null;
+            /** @description Invoiced in the period, in millimes. */
+            invoiced_millimes: components["schemas"]["Money"];
+        };
+        DashboardToHandle: {
+            /** @description Open claims of critical priority. Null until claims have a priority (no such field exists yet). */
+            critical_claims: components["schemas"]["Count"] | null;
+            /** @description Incidents not yet closed. */
+            open_incidents: components["schemas"]["Count"];
+            /** @description R210. Orders `confirmed` with no driver for longer than the waiting time of the dispatch setting (shorter for Express). Null while no such setting exists: the delay is [À FIXER] (GOFAST gave none) and none is invented. */
+            unassigned_too_long: components["schemas"]["Count"] | null;
+        };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
             driver_id: components["schemas"]["ResourceId"];
@@ -1231,6 +1325,13 @@ export interface components {
             link_code?: string | null;
             /** @description Required for a new Google account, whose phone is verified once (R103). */
             phone_check_id?: components["schemas"]["PhoneCheckId"] | null;
+        };
+        HourCount: {
+            current: components["schemas"]["Count"];
+            /** @description The Tunis hour (Africa/Tunis), not UTC. */
+            hour: number;
+            /** @description The same hour on the same weekday one week earlier. */
+            last_week: components["schemas"]["Count"];
         };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
         InternalErrorBody: {
@@ -1573,6 +1674,12 @@ export interface components {
             /** @enum {string} */
             status: "confirmed";
         };
+        /** @description The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0. */
+        OrdersCreated: {
+            current: components["schemas"]["Count"];
+            /** @description Orders created in the same span one week earlier. */
+            previous: components["schemas"]["Count"];
+        };
         /** @description The pickup. `slot` is the window the driver comes in. */
         OrderSenderInput: {
             address: components["schemas"]["AddressInput"];
@@ -1751,6 +1858,11 @@ export interface components {
         QuoteZone: {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
+        };
+        /** @description A part over a whole. The screen computes the percentage; there is no target (none is in the spec). */
+        Ratio: {
+            part: components["schemas"]["Count"];
+            whole: components["schemas"]["Count"];
         };
         /** Format: uuid */
         ResourceId: string;
@@ -2224,6 +2336,33 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                /** @description The span to count. Default `today`. */
+                period?: "today" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
         };
     };
     listDevices: {

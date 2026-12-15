@@ -1414,3 +1414,80 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     expect(text).toMatch(/delivery leg[^"]*COD/);
   });
 });
+
+describe("BO-01 dashboard (26d)", () => {
+  const dash = operations.find((o) => o.id === "getDashboard");
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const nullable = (schema: Json | undefined) => JSON.stringify(schema).includes('"type":"null"');
+
+  it("DR01 roles, no replay, an addition, and says accountant gets 403", () => {
+    expect(dash?.method).toBe("GET");
+    expect(dash?.path).toBe("/v1/dashboard");
+    expect(dash?.op["x-roles"]).toEqual([
+      "management",
+      "operations",
+      "agent",
+      "logistics",
+      "customer_service",
+      "admin",
+    ]);
+    expect(dash?.op["x-roles"]).not.toContain("accountant");
+    expect(dash?.op["x-replay"]).toBe("none");
+    expect(dash?.op["x-cahier"]).toBe("addition");
+    expect(String(dash?.op.description)).toMatch(/accountant[^.]*403/);
+    expect(Object.keys(dash?.op.responses as Json)).toEqual(["200", "400", "401", "403", "500"]);
+  });
+
+  it("period is today, 7d or 30d and defaults to today", () => {
+    const period = parametersOf(dash?.op as Json).find((p) => p.name === "period");
+    expect(period?.in).toBe("query");
+    expect(period?.required).toBeFalsy();
+    expect(period?.schema).toMatchObject({ enum: ["today", "7d", "30d"], default: "today" });
+    expect(props("Dashboard").period).toMatchObject({ enum: ["today", "7d", "30d"] });
+  });
+
+  it("what cannot be computed yet is nullable and says why", () => {
+    const ratioHolder = (n: string) => props("DashboardCounts")[n];
+    expect(nullable(ratioHolder("delivery_success"))).toBe(true);
+    expect(String(ratioHolder("delivery_success")?.description)).toMatch(/P1c/);
+    expect(nullable(ratioHolder("on_time_delivery"))).toBe(true);
+    const handle = props("DashboardToHandle");
+    expect(nullable(handle.unassigned_too_long)).toBe(true);
+    expect(String(handle.unassigned_too_long?.description)).toContain("[À FIXER]");
+    expect(nullable(handle.critical_claims)).toBe(true);
+    expect(String(handle.critical_claims?.description)).toMatch(/priority/);
+    const money = props("DashboardMoney");
+    for (const key of ["cash_with_drivers_millimes", "cod_to_pay_out_millimes"]) {
+      expect(nullable(money[key]), key).toBe(true);
+      expect(String(money[key]?.description), key).toMatch(/phase 2/);
+    }
+    expect(nullable(props("Dashboard").by_hour)).toBe(true);
+  });
+
+  it("money is optional (DR02 roles only) and every amount is Money in millimes", () => {
+    expect(required("Dashboard")).not.toContain("money");
+    expect(props("Dashboard").money).toMatchObject({ $ref: "#/components/schemas/DashboardMoney" });
+    expect(String(props("Dashboard").money?.description)).toMatch(/DR02/);
+    for (const [key, value] of Object.entries(props("DashboardMoney"))) {
+      expect(key).toMatch(/_millimes$/);
+      expect(JSON.stringify(value), key).toContain("#/components/schemas/Money");
+    }
+  });
+
+  it("times are UTC date-times and hours are Tunis hours 0 to 23", () => {
+    for (const key of ["period_start", "period_end", "generated_at"]) {
+      expect(JSON.stringify(props("Dashboard")[key]), key).toContain("UtcTimestamp");
+    }
+    expect(props("HourCount").hour).toMatchObject({ minimum: 0, maximum: 23 });
+    expect(String(props("HourCount").hour?.description)).toMatch(/Tunis/);
+    expect(JSON.stringify(props("AtRiskOrder").eta_at)).toContain("UtcTimestamp");
+  });
+
+  it("at_risk holds at most 10 orders and names no phone or address", () => {
+    expect(props("Dashboard").at_risk).toMatchObject({ maxItems: 10 });
+    const keys = Object.keys(props("AtRiskOrder"));
+    expect(keys).toEqual(expect.arrayContaining(["tracking_number", "service", "driver_name"]));
+    expect(keys.join()).not.toMatch(/phone|address|street/);
+  });
+});
