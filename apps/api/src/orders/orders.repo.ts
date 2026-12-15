@@ -317,6 +317,10 @@ export class OrdersRepo implements OrdersPort {
         sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
       );
       await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
+      if (plan.customer)
+        await tx.execute(
+          sql`select core.journal_phone_order(${orderId}::uuid, ${plan.customer.id}::uuid)`,
+        );
       if (plan.markPhoneVerified) {
         await tx.execute(
           sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,

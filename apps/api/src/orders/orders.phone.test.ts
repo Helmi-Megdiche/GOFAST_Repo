@@ -194,6 +194,33 @@ describe("BO-04 R102 R105: the customer of a phone order", () => {
     }
   });
 
+  it("BO-04 R102: a sender phone that is not the customer's is 422 phoneRequired on sender.phone, even with a proof: nothing written, nothing spent", async () => {
+    const t = build();
+    const err = await t.service
+      .create(
+        agent,
+        { ...body(), sender: { ...body().sender, phone: "+21620000077" }, phone_check_id: CID },
+        { scope: "s" },
+      )
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "sender.phone", reason: "phoneRequired" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toHaveLength(0);
+  });
+
+  it("BO-04 R102: the customer's own phone written another way (spaces, 00216) passes", async () => {
+    const t = build();
+    await t.service.create(
+      agent,
+      { ...body(), sender: { ...body().sender, phone: "00216 20 000 001" } },
+      { scope: "s" },
+    );
+    expect(t.inserted).toHaveLength(1);
+  });
+
   it.each(["agent", "operations", "admin"] as const)(
     "BO-04 DR04: %s places the order for the customer: no proof, the account of the staff is never read, the plan carries the customer",
     async (role) => {

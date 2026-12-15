@@ -16,9 +16,9 @@ create policy order_writer_select on core.company_members for select to fastgo_o
 grant select (account_id, amount_millimes, settled_at) on core.return_charges to fastgo_order_writer;
 create policy order_writer_select on core.return_charges for select to fastgo_order_writer using (true);
 
--- One answer for an id that is not a customer to order for: unknown, closed (R105), a staff or a driver account, a merchant without company
+-- One answer for an id that is not a customer to order for: unknown, closed (R105), a staff or a driver account, a merchant without company or in more than one
 -- (it has nowhere to put the order): null, the API says 404. A caller who is not Agent, Operations or Admin by the STORED role raises 42501 (403).
--- It writes nothing: the lookup of the phone (find_customer, 0034) is the audited step; the order itself is the record of this one.
+-- It writes nothing (the order is journaled by journal_phone_order below, R805).
 create function core.phone_order_customer(p_customer uuid) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -40,8 +40,9 @@ begin
      for share;
   if not found then return null; end if;
   if v_found.role = 'merchant' then
-    select m.company_id into v_company from core.company_members m where m.account_id = p_customer order by m.created_at, m.company_id limit 1;
-    if not found then return null; end if;
+    -- One company only: with two, which one owns the order is not for the function to guess (the answer is the same as for an unknown id).
+    if (select count(distinct m.company_id) from core.company_members m where m.account_id = p_customer) <> 1 then return null; end if;
+    select m.company_id into v_company from core.company_members m where m.account_id = p_customer limit 1;
   else
     select coalesce(sum(c.amount_millimes), 0)::bigint into v_balance from core.return_charges c where c.account_id = p_customer and c.settled_at is null;
   end if;
@@ -107,14 +108,34 @@ begin
       from core.parcels p where p.order_id = p_order order by p.id;
 end $$;
 
+-- R805: a phone order is journaled: the staff member (stored role), the order, the customer. No phone, no name (RV-18). Same transaction as the order.
+create function core.journal_phone_order(p_order uuid, p_customer uuid) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+begin
+  select a.role into v_role from core.accounts a where a.id = v_actor and a.status = 'active' for share;
+  if not found or v_role not in ('agent', 'operations', 'admin') then
+    raise exception 'forbidden' using errcode = 'insufficient_privilege';
+  end if;
+  perform 1 from core.orders o where o.id = p_order and o.created_by = v_actor;
+  if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (v_actor, v_role, 'order.phone_created', 'order', p_order::text, jsonb_build_object('customer_id', p_customer));
+end $$;
+
 -- ---- (3) rights and ownership (kept at the end of the file) -----------------------------------------------------------------------------
 revoke execute on function core.phone_order_customer(uuid) from public;
 revoke execute on function core.assert_order_actor(uuid, text) from public;
 revoke execute on function core.record_order_created(uuid) from public;
+revoke execute on function core.journal_phone_order(uuid, uuid) from public;
 grant execute on function core.phone_order_customer(uuid) to fastgo_app;
 grant execute on function core.record_order_created(uuid) to fastgo_app;
+grant execute on function core.journal_phone_order(uuid, uuid) to fastgo_app;
 grant create on schema core to fastgo_order_writer;
 alter function core.phone_order_customer(uuid) owner to fastgo_order_writer;
 alter function core.assert_order_actor(uuid, text) owner to fastgo_order_writer;
 alter function core.record_order_created(uuid) owner to fastgo_order_writer;
+alter function core.journal_phone_order(uuid, uuid) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;

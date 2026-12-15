@@ -313,6 +313,7 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_sign_in_row",
       "find_customer",
+      "journal_phone_order",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -463,6 +464,7 @@ describe("definer functions", () => {
         "find_customer", // GH-221 (0034, 0035): the staff reads of the phone order, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "phone_order_customer",
+        "journal_phone_order",
         "reschedule_order",
         "unassign_mission",
         "validate_loss",

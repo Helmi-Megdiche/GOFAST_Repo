@@ -11,6 +11,7 @@ import {
   isQuoteValid,
   isStorableTimestamp,
   MAX_PARCELS,
+  normalizePhone,
   proofLevelFor,
   randomTrackingCode,
 } from "@fastgo/domain";
@@ -382,6 +383,9 @@ export class OrdersService {
     // needs none (BO-04): the customer's phone is verified, and the staff member took the order by phone.
     const needsProof = !target && !(account.phoneVerified && account.phone === body.sender.phone);
     const proofId = body.phone_check_id ?? null;
+    // Staff cannot bring an SMS proof for another phone: a phone order's sender phone is the customer account's (R102).
+    if (target && normalizePhone(body.sender.phone) !== normalizePhone(target.phone ?? ""))
+      throw refuse("sender.phone", "phoneRequired");
     if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
 
     // 5b. GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant, by the session AND the stored account (the order is owned by

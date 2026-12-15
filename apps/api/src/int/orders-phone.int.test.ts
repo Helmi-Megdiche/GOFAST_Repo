@@ -77,6 +77,7 @@ const call = (
   }) as unknown as Promise<Res>;
 
 let phoneSeq = 0;
+const phones = new Map<string, string>(); // account id -> its stored phone: a phone order's sender phone is the customer's (R102)
 type Who = { id: string; cookie: string; phone: string };
 /** A signed-in account. A customer is an individual with a verified phone (unless `verified` is false); a merchant has a company. */
 async function person(
@@ -99,6 +100,7 @@ async function person(
       ],
     )
   ).rows[0].id as string;
+  phones.set(id, phone);
   let company: string | null = null;
   if (role === "merchant") {
     company = (
@@ -154,7 +156,7 @@ const window = (fromH: number, toH: number) => {
     end_at: new Date(now + toH * 3_600_000).toISOString(),
   };
 };
-/** The body of a phone order: the sender phone is NOT the customer's (staff took the order by phone), and no proof is sent. */
+/** The body of a phone order: the sender phone is the customer's own (R102: staff hold no SMS proof for another one), and no proof is sent. */
 const phoneBody = (
   quote: { id: string; total_millimes: number },
   customerId: string | undefined,
@@ -165,7 +167,7 @@ const phoneBody = (
   ...(customerId ? { customer_id: customerId } : {}),
   sender: {
     name: "Expediteur Test Phone",
-    phone: "+21620999111",
+    phone: (customerId && phones.get(customerId)) || "+21620999111",
     address: { text: "12 Rue Test Phone", pin: { x: 10.05, y: 36.05 } },
     slot: window(24, 26),
   },
@@ -212,7 +214,7 @@ describe("BO-04 DR04 GH-221: staff place an order for an existing customer", () 
         owner_account_id: client.id,
         owner_company_id: null,
         created_by: staff.id,
-        sender_phone: "+21620999111",
+        sender_phone: client.phone,
       });
       // the rows of the order are the customer's: the pickup address and the recipient
       expect(
@@ -246,6 +248,78 @@ describe("BO-04 DR04 GH-221: staff place an order for an existing customer", () 
       expect(detail.events[0].actor).toMatchObject({ kind: "staff", name: `Staff ${role}` });
     },
   );
+
+  it("BO-04 R102 GH-221: a sender phone that is not the customer's account phone is 422 phoneRequired on sender.phone, nothing written", async () => {
+    const staff = await person("agent");
+    const client = await person("individual");
+    const before = await orderCount();
+    const body = phoneBody(await newQuote(), client.id);
+    const res = await place(staff, {
+      ...body,
+      sender: { ...body.sender, phone: "+21620999111" },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe("RULE_REFUSED");
+    expect(res.json().error.fields).toEqual([{ name: "sender.phone", reason: "phoneRequired" }]);
+    expect(await orderCount()).toBe(before);
+  });
+
+  it("BO-04 R104 GH-221: a merchant account in two companies is refused like an unknown id (404), nothing written", async () => {
+    const staff = await person("agent");
+    const shop = await person("merchant");
+    const second = (
+      await q("insert into core.companies (legal_name) values ('Boutique Test Deux') returning id")
+    ).rows[0].id as string;
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      [second, shop.id],
+    );
+    const before = await orderCount();
+    const res = await place(staff, phoneBody(await newQuote(), shop.id));
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe("NOT_FOUND");
+    expect(await orderCount()).toBe(before);
+  });
+
+  it("BO-04 R805 GH-221: a phone order writes one audit row (staff actor, order, customer), with no phone and no name", async () => {
+    const staff = await person("operations", { name: "Staff Journal Test" });
+    const client = await person("individual", { name: "Client Journal Test" });
+    const res = await place(staff, phoneBody(await newQuote(), client.id));
+    expect(res.statusCode).toBe(201);
+    const rows = (
+      await q(
+        "select actor_id, actor_role, action, entity, entity_id, details from gestion.audit_events where action = 'order.phone_created' and entity_id = $1",
+        [res.json().id],
+      )
+    ).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor_id: staff.id,
+      actor_role: "operations",
+      entity: "order",
+      details: { customer_id: client.id },
+    });
+    const text = JSON.stringify(rows[0]);
+    expect(text).not.toContain(client.phone);
+    expect(text).not.toContain("+216");
+    expect(text).not.toContain("Journal Test");
+    // a customer's own order is not a phone order: no row
+    const own = await call("POST", "/v1/orders", {
+      body: phoneBody(await newQuote(), undefined, {
+        sender: { ...phoneBody(await newQuote(), undefined).sender, phone: client.phone },
+      }),
+      cookie: client.cookie,
+      key: randomUUID(),
+    });
+    expect(own.statusCode).toBe(201);
+    expect(
+      (
+        await q("select count(*)::int as n from gestion.audit_events where entity_id = $1", [
+          own.json().id,
+        ])
+      ).rows[0].n,
+    ).toBe(0);
+  });
 
   it("BO-04: the customer finds the order in their own list afterwards, and sees neither the actor nor the channel", async () => {
     const staff = await person("agent");
