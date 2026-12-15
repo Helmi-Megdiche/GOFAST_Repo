@@ -1972,7 +1972,8 @@
       "submit": "Confirm",
       "wrong": "Wrong code.",
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
-      "footer": "Device recognised. Forgot your code? Call your manager."
+      "footer": "Device recognised. Forgot your code? Call your manager.",
+      "greetingNoName": "Hello, enter your code"
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
@@ -1999,7 +2000,11 @@
       "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
       "offerNoSession": "Sign in first: the offer is made for the signed-in driver.",
       "sendOfferNoDelay": "Send an offer with no delay",
-      "offerSentNoDelay": "Offer sent. It does not expire: no countdown."
+      "offerSentNoDelay": "Offer sent. It does not expire: no countdown.",
+      "deviceIdLabel": "Device id (printed by driver:enrol)",
+      "deviceIdSave": "Use this id",
+      "deviceIdSaved": "Id saved on this device.",
+      "deviceIdInvalid": "This is not a valid id (UUID)."
     },
     "missions": {
       "header": "On duty",
@@ -2057,7 +2062,8 @@
       "codeOrPhotoWithPosition": "Code, or photo with position",
       "codeOrSignatureAndPhoto": "Code, or signature and photo",
       "codeOrAgentPhoneWithSignatureAndPhoto": "Code required; failing that, phone validation with signature and photo"
-    }
+    },
+    "retry": "Try again"
   },
   "pwa": {
     "name": "GOFAST",
