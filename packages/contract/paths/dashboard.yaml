@@ -1,0 +1,34 @@
+get:
+  operationId: getDashboard
+  summary: The back-office dashboard (screen A01)
+  description: >-
+    BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period.
+    Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d`
+    (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is
+    `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for
+    `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending
+    at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its
+    field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is
+    absent for the others, never zero. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+  tags: [dashboard]
+  x-roles: [management, operations, agent, logistics, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: period
+      in: query
+      description: The span to count. Default `today`.
+      schema:
+        type: string
+        enum: [today, 7d, 30d]
+        default: today
+  responses:
+    "200":
+      description: The dashboard.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dashboard.yaml#/Dashboard" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

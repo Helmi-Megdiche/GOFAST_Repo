@@ -9,7 +9,8 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Observable, defer, lastValueFrom } from "rxjs";
 import { PROVISIONAL } from "../provisional.ts";
-import { ApiError } from "./errors.ts";
+import { ApiError, BUSY_FIELDS } from "./errors.ts";
+import "./multipart.ts";
 
 export type Answer = { status: number; body: unknown };
 
@@ -140,7 +141,8 @@ export const fingerprint = (
 
 const POLL_MS = 25; // first wait; it doubles up to POLL_MAX_MS, so a long first call is not hammered
 const POLL_MAX_MS = 500;
-const MAX_WAIT_MS = 30_000;
+/** The wait for a running call with the same key (30 s, the one source: the contract text says "the wait"). */
+export const MAX_WAIT_MS = 30_000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
@@ -159,7 +161,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const scope = scopeOf(req);
     if (scope === null || !req.operation) return next.handle();
     const op = req.operation;
-    const fp = fingerprint(`${op.method} ${op.path}`, req.params, req.query, req.body);
+    // GH-27: a multipart form counts its files too (their sha256), so the same key with another file is KEY_REUSED.
+    const content =
+      req.uploads === undefined
+        ? req.body
+        : { fields: req.body, files: req.uploads.map((u) => [u.field, u.sha256]) };
+    const fp = fingerprint(`${op.method} ${op.path}`, req.params, req.query, content);
 
     return defer(async () => {
       const giveUpAt = Date.now() + MAX_WAIT_MS;
@@ -172,7 +179,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return found.answer.body;
         }
         if (found.kind === "running") {
-          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT");
+          // #193: still running after the wait: the #139 "busy" answer, ask again with the same key.
+          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
           await sleep(wait);
           wait = Math.min(wait * 2, POLL_MAX_MS);
           continue;

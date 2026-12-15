@@ -18,12 +18,20 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   INTERNAL_ERROR: 500,
 };
 
+/**
+ * #139 and #193: the one 409 any write may answer (openapi.yaml, info): the request could not be done now (a database lock
+ * not given in time, a deadlock, or a call with the same Idempotency-Key still running); ask again with the same key.
+ */
+export const BUSY_FIELDS: readonly FieldError[] = Object.freeze([
+  Object.freeze({ name: "request", reason: "busy" }),
+]);
+
 /** Thrown by handlers and guards; the filter turns it into the contract's error body. */
 export class ApiError extends Error {
   readonly status: number;
   constructor(
     readonly code: ErrorCode,
-    readonly fields: FieldError[] = [],
+    readonly fields: readonly FieldError[] = [],
     readonly retryAfterSeconds?: number,
   ) {
     super(code);

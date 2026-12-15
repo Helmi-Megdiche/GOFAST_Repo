@@ -19,6 +19,7 @@ function planWith(fail: unknown, account = "active"): { repo: OrdersRepo; statem
       statements.push(text);
       // GH-23 B1: the first statement of the transaction reads the status of the account FOR SHARE.
       if (text.includes("from core.accounts")) return { rows: [{ status: account }] };
+      if (text.includes("core.return_balance")) return { rows: [{ b: 0 }] };
       if (text.includes("insert into core.orders")) throw fail;
       if (
         text.includes("insert into core.addresses") ||
@@ -122,5 +123,17 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     const active = planWith(pgError("23514", "x"));
     await expect(active.repo.insert(plan())).rejects.toBeDefined();
     expect(active.statements.some((t) => t.includes("insert into core.orders"))).toBe(true);
+  });
+
+  it("M4 (GH-182): the balance is read AFTER the account lock and BEFORE the first insert; a merchant plan does not read it", async () => {
+    const t = planWith(pgError("23514", "x"));
+    await expect(t.repo.insert({ ...plan(), returnFeeApplies: true })).rejects.toBeDefined();
+    const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
+    expect(at("for share")).toBe(0);
+    expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
+    expect(at("insert into")).toBeGreaterThan(at("core.return_balance"));
+    const m = planWith(pgError("23514", "x"));
+    await expect(m.repo.insert({ ...plan(), returnFeeApplies: false })).rejects.toBeDefined();
+    expect(m.statements.some((x) => x.includes("core.return_balance"))).toBe(false);
   });
 });

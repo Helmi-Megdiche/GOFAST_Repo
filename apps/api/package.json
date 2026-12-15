@@ -11,10 +11,12 @@
     "db:migrate": "node --experimental-strip-types src/db/cli.ts",
     "staff:totp": "node --experimental-strip-types src/auth/staff-totp-main.ts",
     "driver:enrol": "node dist/driver-enrol.js",
+    "driver:sim": "node dist/driver-sim.js",
     "test": "vitest run && node scripts/test-shifted.mjs",
     "test:int": "vitest run --config vitest.int.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@fastgo/contract": "workspace:*",
     "@fastgo/domain": "workspace:*",
     "@fastgo/i18n": "workspace:*",
@@ -26,6 +28,7 @@
     "@node-rs/argon2": "^2.2.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "busboy": "^1.6.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6.0.0",
@@ -37,8 +40,10 @@
   },
   "devDependencies": {
     "@fastgo/config": "workspace:*",
+    "@types/busboy": "^1.5.5",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
+    "altcha-lib": "1.4.1",
     "eslint": "^10.14.0",
     "testcontainers": "^12.2.1",
     "tsup": "^8.5.0",

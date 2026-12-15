@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig, requireBackends } from "./config.ts";
+import {
+  EXAMPLE_ALTCHA_HMAC_KEY,
+  EXAMPLE_S3_SECRET_KEY,
+  loadConfig,
+  requireBackends,
+  requireContact,
+} from "./config.ts";
 
 describe("loadConfig", () => {
   it("has defaults", () => {
@@ -66,6 +72,7 @@ describe("loadConfig", () => {
     expect(() =>
       loadConfig({
         NODE_ENV: "production",
+        ALLOWED_ORIGINS: "https://gofast.example",
         SMS_PROVIDER: "fake",
         TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
       }),
@@ -95,6 +102,7 @@ describe("loadConfig", () => {
     const example = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString("base64");
     const prod = {
       NODE_ENV: "production",
+      ALLOWED_ORIGINS: "https://gofast.example",
       SMS_PROVIDER: "fake",
       PUBLIC_WEB_URL: "https://gofast.example",
     } as const;
@@ -120,7 +128,80 @@ describe("loadConfig", () => {
   });
   it("refuses the fake SMS sender in production", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", TOTP_KEY: Buffer.alloc(32, 5).toString("base64") }),
+      loadConfig({
+        NODE_ENV: "production",
+        ALLOWED_ORIGINS: "https://gofast.example",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      }),
     ).toThrow(/SMS_PROVIDER/);
+  });
+  it("GH-192 S3: production refuses an empty or http:// ALLOWED_ORIGINS; development accepts both", () => {
+    const prod = { NODE_ENV: "production", TOTP_KEY: Buffer.alloc(32, 5).toString("base64") };
+    expect(() => loadConfig(prod)).toThrow(/ALLOWED_ORIGINS is required in production/);
+    expect(() => loadConfig({ ...prod, ALLOWED_ORIGINS: " , " })).toThrow(
+      /ALLOWED_ORIGINS is required/,
+    );
+    expect(() =>
+      loadConfig({ ...prod, ALLOWED_ORIGINS: "https://gofast.example,http://gofast.example" }),
+    ).toThrow(/ALLOWED_ORIGINS: http:\/\/gofast.example is not https/);
+    // CONTROL: https origins pass this check (the next refusal is the fake SMS sender)
+    expect(() =>
+      loadConfig({ ...prod, ALLOWED_ORIGINS: "https://gofast.example,https://bo.gofast.example" }),
+    ).toThrow(/SMS_PROVIDER/);
+    expect(loadConfig({}).allowedOrigins).toEqual([]);
+    expect(loadConfig({ ALLOWED_ORIGINS: "http://localhost:3000" }).allowedOrigins).toEqual([
+      "http://localhost:3000",
+    ]);
+  });
+});
+
+describe("GH-27: the contact form's settings", () => {
+  const prod = {
+    NODE_ENV: "production",
+    ALLOWED_ORIGINS: "https://gofast.example",
+    TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+  } as const;
+  const contact = {
+    ALTCHA_HMAC_KEY: "a".repeat(40),
+    S3_ENDPOINT: "http://s3:8333",
+    S3_BUCKET: "gofast-files",
+    S3_ACCESS_KEY: "ak",
+    S3_SECRET_KEY: "real-secret",
+  };
+
+  it("RV-27: production refuses the example ALTCHA_HMAC_KEY and the example S3_SECRET_KEY; development accepts them", () => {
+    expect(() =>
+      loadConfig({ ...prod, ...contact, ALTCHA_HMAC_KEY: EXAMPLE_ALTCHA_HMAC_KEY }),
+    ).toThrow(/ALTCHA_HMAC_KEY.*example/);
+    expect(() => loadConfig({ ...prod, ...contact, S3_SECRET_KEY: EXAMPLE_S3_SECRET_KEY })).toThrow(
+      /S3_SECRET_KEY.*example/,
+    );
+    // CONTROL: real values pass these checks (the next refusal is the fake SMS sender, which is not about them).
+    expect(() => loadConfig({ ...prod, ...contact })).toThrow(/SMS_PROVIDER/);
+    expect(
+      loadConfig({ ALTCHA_HMAC_KEY: EXAMPLE_ALTCHA_HMAC_KEY, S3_SECRET_KEY: EXAMPLE_S3_SECRET_KEY })
+        .altchaHmacKey,
+    ).toBe(EXAMPLE_ALTCHA_HMAC_KEY);
+  });
+
+  it("an ALTCHA_HMAC_KEY under 32 characters and an S3_ENDPOINT that is not a URL are refused", () => {
+    expect(() => loadConfig({ ALTCHA_HMAC_KEY: "short" })).toThrow(/ALTCHA_HMAC_KEY/);
+    expect(() => loadConfig({ S3_ENDPOINT: "not a url" })).toThrow(/S3_ENDPOINT/);
+  });
+
+  it("the api cannot start without the captcha key and the file store; the region defaults to us-east-1", () => {
+    expect(() => requireContact(loadConfig({}))).toThrow(
+      /Missing environment: ALTCHA_HMAC_KEY, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY/,
+    );
+    expect(requireContact(loadConfig(contact))).toEqual({
+      altchaHmacKey: "a".repeat(40),
+      s3: {
+        endpoint: "http://s3:8333",
+        bucket: "gofast-files",
+        accessKey: "ak",
+        secretKey: "real-secret",
+        region: "us-east-1",
+      },
+    });
   });
 });
