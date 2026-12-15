@@ -37,12 +37,13 @@ restore() {
 # shellcheck disable=SC2329
 cleanup() {
   local rc=$?
+  trap '' INT TERM # a second Ctrl-C must not cut the restore
   trap - EXIT
   if [ "$TOUCHED" = 1 ]; then
     echo "t59: putting the stack back: Redis up, api=1, worker=1" >&2
     if ! restore >&2; then
       echo "t59: RESTORE FAILED: look at 'docker compose -p $PROJECT ps' and fix it by hand" >&2
-      [ "$rc" -ne 0 ] || rc=1
+      if [ "$rc" = 0 ] || [ "$rc" = 3 ]; then rc=1; fi # a skipped row (3) does not hide a stack left broken
     fi
   fi
   [ -z "$WORK" ] || rm -rf "$WORK"
@@ -59,8 +60,16 @@ PWFILE="$SEC/staging-basic-password"
 [ -f "$PWFILE" ] || { echo "refused: $PWFILE is missing" >&2; exit 2; }
 IFS= read -r PW < "$PWFILE" || true
 [ -n "$PW" ] || { echo "refused: $PWFILE is empty" >&2; exit 2; }
-BASIC_USER="${STAGING_USER:-gofast}"
-PORT="${HTTPS_PORT:-443}"
+# The user and the port come from restic.env too (the caller's environment never decides), else gofast and 443.
+unset STAGING_USER HTTPS_PORT
+BASIC_USER=gofast; PORT=443
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    STAGING_USER=?*) BASIC_USER=${line#*=} ;;
+    HTTPS_PORT=*) PORT=${line#*=} ;;
+  esac
+done < "$SEC/restic.env"
+[[ "$BASIC_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "refused: STAGING_USER in restic.env has an odd shape" >&2; exit 2; }
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "refused: HTTPS_PORT must be a number" >&2; exit 2; }
 STOP_SECONDS="${T59_STOP_SECONDS:-30}"; INTERVAL="${T59_INTERVAL:-2}"; WAIT="${T59_WAIT:-20}"
 [[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$INTERVAL" =~ ^[0-9]+$ && "$WAIT" =~ ^[0-9]+$ ]] || { echo "refused: T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT must be whole numbers" >&2; exit 2; }
@@ -139,9 +148,12 @@ ensure_customer() {
   compose_up 2 1
 }
 
-# ---- an order, as the order form sends it (shapes of apps/api/src/int/orders.api.int.test.ts) ----
+# Pins: staging holds only the Grand Tunis zones (apps/api/migrations/0009_zones_grand_tunis.sql), the int-test squares near
+# 10.05/36.05 are outside them (R201). Departure 10.1/36.8 is the pin of the web tests (pricing.test.ts) and lies inside a 0009
+# zone; arrival 10.17/36.87 lies inside another one (both checked point-in-polygon against the migration's GeoJSON).
+# ---- an order, as the order form sends it (body shapes of apps/api/src/int/orders.api.int.test.ts; the pins are NOT its squares) ----
 quote_and_body() { # writes $WORK/order.json from a fresh quote; sets CODE of the quote
-  write_json "$WORK/q.json" '{"service":"standard","parcel_type":"small","parcels":[{"weight_g":1000}],"departure":{"text":"12 Rue du Test","pin":{"x":10.05,"y":36.05}},"arrival":{"text":"34 Avenue du Test","pin":{"x":10.15,"y":36.05}}}'
+  write_json "$WORK/q.json" '{"service":"standard","parcel_type":"small","parcels":[{"weight_g":1000}],"departure":{"text":"12 Rue du Test","pin":{"x":10.1,"y":36.8}},"arrival":{"text":"34 Avenue du Test","pin":{"x":10.17,"y":36.87}}}'
   api POST /v1/quotes "$WORK/q.json"
   [ "$CODE" = 201 ] || return 0
   local id total; id=$(jfield "$WORK/body" id)
@@ -151,7 +163,7 @@ quote_and_body() { # writes $WORK/order.json from a fresh quote; sets CODE of th
 }
 order_body_for() { # quote-id total file
   local s e; s=$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%S.000Z); e=$(date -u -d '+26 hours' +%Y-%m-%dT%H:%M:%S.000Z)
-  write_json "$3" "{\"quote_id\":\"$1\",\"accepted_total_millimes\":$2,\"sender\":{\"name\":\"Expediteur T59\",\"phone\":\"$PHONE\",\"address\":{\"text\":\"12 Rue du Test\",\"pin\":{\"x\":10.05,\"y\":36.05}},\"slot\":{\"start_at\":\"$s\",\"end_at\":\"$e\"}},\"recipient\":{\"name\":\"Destinataire T59\",\"phone\":\"+21620999001\",\"address\":{\"text\":\"34 Avenue du Test\",\"pin\":{\"x\":10.15,\"y\":36.05}},\"instructions\":\"\",\"sms_locale\":\"fr\",\"save\":false},\"parcel\":{\"type\":\"small\",\"parcels\":[{\"weight_g\":1000}],\"content\":\"Documents\",\"fragile\":false,\"packaging\":false},\"service\":{\"code\":\"standard\"},\"payment_mode\":\"cashPickup\",\"terms_accepted\":true}"
+  write_json "$3" "{\"quote_id\":\"$1\",\"accepted_total_millimes\":$2,\"sender\":{\"name\":\"Expediteur T59\",\"phone\":\"$PHONE\",\"address\":{\"text\":\"12 Rue du Test\",\"pin\":{\"x\":10.1,\"y\":36.8}},\"slot\":{\"start_at\":\"$s\",\"end_at\":\"$e\"}},\"recipient\":{\"name\":\"Destinataire T59\",\"phone\":\"+21620999001\",\"address\":{\"text\":\"34 Avenue du Test\",\"pin\":{\"x\":10.17,\"y\":36.87}},\"instructions\":\"\",\"sms_locale\":\"fr\",\"save\":false},\"parcel\":{\"type\":\"small\",\"parcels\":[{\"weight_g\":1000}],\"content\":\"Documents\",\"fragile\":false,\"packaging\":false},\"service\":{\"code\":\"standard\"},\"payment_mode\":\"cashPickup\",\"terms_accepted\":true}"
 }
 
 list_has() { # order id: the customer's list (newest first) holds it
@@ -166,21 +178,22 @@ list_has() { # order id: the customer's list (newest first) holds it
 # ================= phase 1: two API copies =================
 phase_copies() {
   compose_up 2 1
-  local ids n id before after total=0 seen=0 bad=0 i
+  local ids n id since before after total=0 seen=0 bad=0 i
   ids=$(gcompose ps -q api | sort -u)
   n=$(printf '%s\n' "$ids" | grep -c . || true)
   row copies api-containers 2 "$n"
   [ "$n" = 2 ] || stop_here "need two api containers to go on"
-  declare -A base
-  for id in $ids; do base[$id]=$(docker logs "$id" 2>&1 | grep -c '/v1/me' || true); done
   # /v1/me without a session (401): the container healthchecks hit /v1/health every 5 s, so health lines say nothing about Caddy.
+  # The request log line (apps/api/src/http/request-log.ts) is JSON: ..."route":"/v1/me","status":401,... Only this route with
+  # this status counts, and only lines logged since just before the 40 calls.
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   for ((i = 0; i < 40; i++)); do
     api GET /v1/me; [ "$CODE" = 401 ] || bad=$((bad + 1))
   done
   row copies answers-401 40 "$((40 - bad))"
   for id in $ids; do
-    after=$(docker logs "$id" 2>&1 | grep -c '/v1/me' || true)
-    after=$((after - base[$id])); total=$((total + after))
+    after=$(docker logs --since "$since" "$id" 2>&1 | grep -c '"route":"/v1/me","status":401' || true)
+    total=$((total + after))
     [ "$after" -gt 0 ] && seen=$((seen + 1))
   done
   row copies containers-that-answered 2 "$seen"

@@ -40,6 +40,9 @@ if [ "$1" = logs ]; then cat "$ST/log.${*: -1}" 2> /dev/null; exit 0; fi
 args=" $* "
 case "$args" in
   *" up "*)
+    case "$args" in *"--scale api=1 "*)
+      [ -z "${FAKE_SLOW_RESTORE:-}" ] || { : > "$ST/restoring"; sleep 2; }
+      if [ "${FAKE_UP_FAIL:-}" = restore ]; then echo "restore failed" >&2; exit 1; fi ;; esac
     case "$args" in *" redis "*)
       if [ "${FAKE_UP_FAIL:-}" = always ] || { [ "${FAKE_UP_FAIL:-}" = once ] && [ ! -f "$ST/up_failed_once" ]; }; then
         : > "$ST/up_failed_once"; echo "up failed" >&2; exit 1; fi ;; esac
@@ -91,7 +94,10 @@ case "$method $path" in
     # which container saw it
     n=$(cat "$ST/api"); c=$(( ($(cat "$ST/rr" 2> /dev/null || echo 0) % n) + 1 )); echo $(( $(cat "$ST/rr" 2> /dev/null || echo 0) + 1 )) > "$ST/rr"
     [ -z "${FAKE_ONE_ANSWERS:-}" ] || c=1
-    echo "http_request GET /v1/me $code" >> "$ST/log.api-$c" ;;
+    if [ -n "${FAKE_DECOY:-}" ] && [ "$c" = 2 ]; then
+      echo '{"event":"http_request","method":"GET","route":"/v1/me/orders","status":401,"ms":1}' >> "$ST/log.api-$c"
+      echo '{"event":"http_request","method":"GET","route":"/v1/me","status":200,"ms":1}' >> "$ST/log.api-$c"
+    else echo "{\"event\":\"http_request\",\"method\":\"GET\",\"route\":\"/v1/me\",\"status\":$code,\"ms\":1}" >> "$ST/log.api-$c"; fi ;;
   "POST /v1/sessions")
     if [ -f "$ST/account" ] && [ "$redis" = up ]; then : > "$ST/session"; rm -f "$ST/redis_restarted"; answer 201 '{}'; else answer 401; fi ;;
   "POST /v1/phone-checks") answer 202 '{}'
@@ -180,6 +186,24 @@ suite() { # script
   check "ok: the work directory is removed" bash -c '! ls "$1"/ | grep -q t59-tmp' _ "$ROOT"
   check "ok: every compose call names the project with -p gofast" bash -c '! grep "^docker compose" "$1" | grep -qv "^docker compose -p gofast --project-directory"' _ "$CALLS"
 
+  check "ok: every docker logs call is limited with --since (lines of the 40 calls only)" bash -c 'grep "^docker logs" "$1" | grep -qv -- "--since" && exit 1; grep -q "^docker logs --since" "$1"' _ "$CALLS"
+  new_env; EXTRA="FAKE_DECOY=1" run "$s" $FLAG; EXTRA=""
+  check "decoy log lines (/v1/me/orders 401, /v1/me 200) are not counted: one container answered, FAIL" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)"
+  new_env; EXTRA="FAKE_UP_FAIL=restore" run "$s" $FLAG; EXTRA=""
+  check "only the final restore fails after a normal run (would exit 3): exit 1 and RESTORE FAILED" bash -c '[ "$1" = 1 ] && [[ "$2" == *"RESTORE FAILED"* ]] && ! printf "%s\n" "$3" | grep -q "	FAIL$"' _ "$RC" "$ERR" "$OUT"
+  # a second signal during the restore must not cut it short (the work directory is still removed, the exit code is the run's)
+  new_env
+  ( env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" T59_STOP_SECONDS=6 T59_INTERVAL=0 T59_WAIT=1 FAKE_SLOW_RESTORE=1 \
+      bash "$s" $FLAG > "$T/out" 2> "$T/err" & echo $! > "$T/pid"; wait $!; echo $? > "$T/rc" ) > /dev/null 2>&1 &
+  for _ in $(seq 1 100); do [ -f "$ST/restoring" ] && break; sleep 0.1; done
+  kill -TERM "$(cat "$T/pid")" 2> /dev/null; for _ in $(seq 1 100); do [ -f "$T/rc" ] && break; sleep 0.1; done
+  check "a TERM during the restore does not cut it: work directory removed, Redis up, api=1, worker=1, exit 3" bash -c '! ls "$1"/ | grep -q t59-tmp && [ "$(cat "$2/redis")" = up ] && [ "$(cat "$2/api")" = 1 ] && [ "$(cat "$3/rc")" = 3 ]' _ "$ROOT" "$ST" "$T"
+  # the pins: inside the Grand Tunis zones of 0009, not the int-test squares
+  check "ok: quote and order pins are the Grand Tunis ones (10.1/36.8 and 10.17/36.87), never 36.05" bash -c 'grep -q "10.17" "$1" && grep -q "36.87" "$1" && ! grep -v "^#" "$1" | grep -q "36.05"' _ "$s"
+  # user and port come from restic.env, not from the caller's environment
+  new_env; printf 'STAGING_USER=opsuser\nHTTPS_PORT=8443\n' >> "$ROOT/secrets/restic.env"; EXTRA="STAGING_USER=evil HTTPS_PORT=9999" run "$s" $FLAG; EXTRA=""
+  check "STAGING_USER and HTTPS_PORT are read from restic.env: the caller's values are ignored" bash -c 'grep -q "user = \"opsuser:" "$1" && ! grep -q "evil" "$1" && grep "^curl" "$2" | grep -q ":8443/v1" && ! grep "^curl" "$2" | grep -q ":9999"' _ "$CFGLOG" "$CALLS"
+
   # 2. A broken stack: one container answers everything (the two "copies" are not both reached).
   new_env; EXTRA="FAKE_ONE_ANSWERS=1" run "$s" $FLAG; EXTRA=""
   check "one container answers all 40: FAIL on containers-that-answered, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 1 ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)" "$RC"
@@ -244,7 +268,7 @@ suite() { # script
       emptypw) : > "$ROOT/secrets/staging-basic-password"; run "$s" $FLAG ;;
       notstaging) sed -i 's/^GOFAST_ENV=.*/GOFAST_ENV=production/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
       otherhost) sed -i 's/^STAGING_HOST=.*/STAGING_HOST=192.0.2.77/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
-      badport) EXTRA="HTTPS_PORT=abc" run "$s" $FLAG; EXTRA="" ;;
+      badport) printf "HTTPS_PORT=abc\n" >> "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
     esac
     case "$case" in noflag|badflag|extra) want=64 ;; *) want=2 ;; esac
     check "refused [$case]: exit $want, no docker, no curl, nothing restored" bash -c '[ "$1" = "$2" ] && ! grep -qE "^(docker|curl)" "$3"' _ "$RC" "$want" "$CALLS"
@@ -279,6 +303,12 @@ if [ "${1:-}" != --no-twins ]; then
   twin delta-not-read '/orders-without-2xx-answer/s/"\$((after - before))"/"$n201"/'
   twin redis-not-stopped '/^  gcompose stop redis >&2$/d'
   twin db-count-skipped 's/dbn=\$(sql "select count(\*) from core.orders where id in (\$list)")/dbn=$n201/'
+  twin restore-rc3 's/if \[ "\$rc" = 0 \] || \[ "\$rc" = 3 \]; then rc=1; fi.*/[ "$rc" -ne 0 ] || rc=1/'
+  twin second-signal-cuts "/trap '' INT TERM/d"
+  twin loose-route-grep "s/grep -c '\"route\":\"\/v1\/me\",\"status\":401'/grep -c '\/v1\/me'/"
+  twin no-since-copies 's/docker logs --since "\$since" "\$id" 2>&1 | grep -c .\"route/docker logs "$id" 2>\&1 | grep -c '"'"'"route/'
+  twin int-test-pins 's/"x":10.1,"y":36.8/"x":10.05,"y":36.05/'
+  twin env-user-port 's/^unset STAGING_USER HTTPS_PORT/BASIC_USER=${STAGING_USER:-gofast}; PORT=${HTTPS_PORT:-443}/;s/^BASIC_USER=gofast; PORT=443$/true/;/STAGING_USER=?\*) BASIC_USER/d;/HTTPS_PORT=\*) PORT/d'
   twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
 fi
 echo "t59.test.sh: $pass passed, $fail failed"
