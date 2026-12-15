@@ -1,0 +1,257 @@
+CashSegment:
+  type: string
+  enum: [b2b, b2c]
+  description: >-
+    The cash segment of a collection (R304, D8): `b2b` is a merchant order, COD included; `b2c` is a private customer. Each segment has its own
+    ceiling.
+CashKind:
+  type: string
+  enum: [freight, cod]
+  description: What the driver collected, the delivery fee (`freight`) or the cash on delivery of a parcel (`cod`, PRO-04).
+CashSessionStatus:
+  type: string
+  enum: [open, declared, counted, gapPending, escalated, closed]
+  description: >-
+    FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted;
+    the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed).
+    From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704);
+    management decides an `escalated` session, and its decision closes it.
+CashParty:
+  type: object
+  description: A staff member or driver, by id and display name.
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+CashTotals:
+  type: object
+  description: >-
+    The amounts the session must hand over, computed from its entries and never typed (R705). `total` is `b2b` plus `b2c`, and also `cod` plus
+    `freight`.
+  required: [total_millimes, b2b_millimes, b2c_millimes, cod_millimes, freight_millimes]
+  additionalProperties: false
+  properties:
+    total_millimes: { $ref: "common.yaml#/Money" }
+    b2b_millimes: { $ref: "common.yaml#/Money" }
+    b2c_millimes: { $ref: "common.yaml#/Money" }
+    cod_millimes: { $ref: "common.yaml#/Money" }
+    freight_millimes: { $ref: "common.yaml#/Money" }
+CashCeilingState:
+  type: object
+  description: >-
+    The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning
+    level (PROVISIONAL: 80 % of the ceiling), `reached` when the ceiling is reached.
+  required: [held_millimes, ceiling_millimes, state]
+  additionalProperties: false
+  properties:
+    held_millimes: { $ref: "common.yaml#/Money" }
+    ceiling_millimes: { $ref: "common.yaml#/Money" }
+    state:
+      type: string
+      enum: [ok, warn, reached]
+CashCeilings:
+  type: object
+  required: [b2b, b2c]
+  additionalProperties: false
+  properties:
+    b2b: { $ref: "#/CashCeilingState" }
+    b2c: { $ref: "#/CashCeilingState" }
+CashReceipt:
+  type: object
+  description: A digital receipt (D8, R702). One is issued to each party when the session is counted and confirmed.
+  required: [number, party, issued_at]
+  additionalProperties: false
+  properties:
+    number: { type: string }
+    party:
+      type: string
+      enum: [driver, cashier]
+    issued_at: { $ref: "common.yaml#/UtcTimestamp" }
+CashResolution:
+  type: object
+  description: How a gap was settled (R704, R705).
+  required: [decision, reason, by, at]
+  additionalProperties: false
+  properties:
+    decision:
+      type: string
+      enum: [justified, unjustified]
+    reason: { type: string }
+    by: { $ref: "#/CashParty" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+CashEntry:
+  type: object
+  description: One cash collection of a mission, a line of the session's expected amount (R304).
+  required:
+    - id
+    - mission_id
+    - tracking_number
+    - parcel_id
+    - segment
+    - kind
+    - expected_millimes
+    - collected_millimes
+    - reason
+    - collected_at
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    parcel_id:
+      description: The parcel of a `cod` entry. Null for a `freight` entry, which is for the whole order.
+      type: [string, "null"]
+      format: uuid
+    segment: { $ref: "#/CashSegment" }
+    kind: { $ref: "#/CashKind" }
+    expected_millimes: { $ref: "common.yaml#/Money" }
+    collected_millimes: { $ref: "common.yaml#/Money" }
+    reason:
+      description: Why the collected amount differs from the expected one. Null when it does not.
+      type: [string, "null"]
+    collected_at: { $ref: "common.yaml#/UtcTimestamp" }
+CashSession:
+  type: object
+  description: >-
+    The cash a driver holds and must hand over (FIN-06, R701-R705, D8). Nullable fields are always present and null until the step happens. The
+    expected total is computed from the entries and never typed (R705): the cashier counts blind and sends only what they counted.
+  required:
+    - id
+    - driver
+    - status
+    - opened_at
+    - handover_due_at
+    - late
+    - expected
+    - ceilings
+    - declared_millimes
+    - declared_at
+    - counted_millimes
+    - counted_at
+    - counted_by
+    - count_reason
+    - gap_millimes
+    - driver_confirmed_at
+    - driver_agreed
+    - driver_reason
+    - resolution
+    - receipts
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    driver: { $ref: "#/CashParty" }
+    status: { $ref: "#/CashSessionStatus" }
+    opened_at: { $ref: "common.yaml#/UtcTimestamp" }
+    handover_due_at:
+      description: >-
+        When the handover is due (R701, PROVISIONAL: 18:00 Africa/Tunis on the day after the oldest unremitted collection, Helmi 14-15 Dec).
+        Null when nothing was collected yet.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    late:
+      description: True when the session is not closed and `handover_due_at` is past. A late driver gets no new cash mission (R304, `cashNotRemitted`).
+      type: boolean
+    expected: { $ref: "#/CashTotals" }
+    ceilings:
+      description: The held cash against the ceilings (R304, R701), for an `open` session. Null in any other status.
+      oneOf: [{ $ref: "#/CashCeilings" }, { type: "null" }]
+    declared_millimes:
+      description: The amount the driver says they hand over (D8). Null until declared.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    declared_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    counted_millimes:
+      description: The amount the cashier counted. Null until counted.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    counted_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    counted_by:
+      oneOf: [{ $ref: "#/CashParty" }, { type: "null" }]
+    count_reason:
+      description: The cashier's reason for a gap. Null when there is none.
+      type: [string, "null"]
+    gap_millimes:
+      description: >-
+        The counted amount minus the expected total (R705), computed by the server. Negative when the driver is short, so it is an integer of
+        either sign, never a float. Null until counted.
+      oneOf:
+        - { $ref: "common.yaml#/Money" }
+        - { type: integer, maximum: -1 }
+        - { type: "null" }
+    driver_confirmed_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    driver_agreed:
+      description: Whether the driver agreed with the count (R702). Null until they answered.
+      type: [boolean, "null"]
+    driver_reason:
+      description: The driver's reason when they disagreed. Null otherwise.
+      type: [string, "null"]
+    resolution:
+      description: Null until the gap is resolved (R704, R705).
+      oneOf: [{ $ref: "#/CashResolution" }, { type: "null" }]
+    receipts:
+      type: array
+      items: { $ref: "#/CashReceipt" }
+CashSessionDetail:
+  description: A session with its entries (`GET /v1/cash-sessions/{id}`).
+  allOf:
+    - $ref: "#/CashSession"
+    - type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items: { $ref: "#/CashEntry" }
+  unevaluatedProperties: false
+CashSessionList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/CashSession" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+CashHandoverRequest:
+  type: object
+  description: D8. The amount the driver hands over. The server compares it with nothing, the count comes later (R705).
+  required: [declared_millimes]
+  additionalProperties: false
+  properties:
+    declared_millimes: { $ref: "common.yaml#/Money" }
+CashCountRequest:
+  type: object
+  description: >-
+    R705. The cashier sends what they counted and nothing else: there is no expected amount in the body, the server computes the total from the
+    entries. A gap needs a `reason` (422 `reasonRequired`, field `reason`).
+  required: [counted_millimes]
+  additionalProperties: false
+  properties:
+    counted_millimes: { $ref: "common.yaml#/Money" }
+    reason:
+      type: string
+      minLength: 1
+CashConfirmRequest:
+  type: object
+  description: R702. The driver agrees with the count or not. A `reason` is needed when `agree` is false (422 `reasonRequired`, field `reason`).
+  required: [agree]
+  additionalProperties: false
+  properties:
+    agree: { type: boolean }
+    reason:
+      type: string
+      minLength: 1
+CashResolveRequest:
+  type: object
+  description: R704, R705. The accountant or management settles a gap with a reason.
+  required: [decision, reason]
+  additionalProperties: false
+  properties:
+    decision:
+      type: string
+      enum: [justified, unjustified]
+    reason:
+      type: string
+      minLength: 1

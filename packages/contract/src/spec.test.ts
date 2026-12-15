@@ -86,6 +86,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   logistique: ["logistics"],
   "service client": ["customer_service"],
   comptable: ["accountant"],
+  caissier: ["cashier"],
   direction: ["management"],
   admin: ["admin"],
   public: ["public"],
@@ -109,8 +110,9 @@ function cahierRows(): Map<string, CahierRow> {
     text
       .replace(/\(own\)/g, "")
       .replace(/^read /, "")
-      .split(/,| and /)
-      .map((n) => n.trim().toLowerCase())
+      // FIN-06 row: "Driver (own) read, Caissier counts, Comptable or Direction decides"
+      .split(/,| and | or /)
+      .map((n) => n.trim().toLowerCase().replace(/\s+(read|counts|decides)$/, ""))
       .filter((n) => n && n !== "limited attempts")
       .flatMap((n) => CAHIER_ROLES[n] ?? (n.startsWith("public") ? ["public"] : [`?${n}`]));
   for (const line of technique.split("\n")) {
@@ -169,7 +171,7 @@ describe("operations", () => {
     },
   );
 
-  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss only", () => {
+  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss and resolveCashGap only", () => {
     const users = operations
       .filter(({ op }) =>
         Object.values(op.responses as Record<string, Json>).some(
@@ -177,7 +179,7 @@ describe("operations", () => {
         ),
       )
       .map(({ op }) => op.operationId);
-    expect(users).toEqual(["validateLoss"]);
+    expect(users).toEqual(["validateLoss", "resolveCashGap"]);
   });
 
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
@@ -568,7 +570,7 @@ describe("GH-49 driver routes", () => {
       );
   });
 
-  it("#186 decisions: the driver bearer is accepted on the driver routes, devices and sign-out only", () => {
+  it("#186 decisions: the driver bearer is accepted on the driver routes, devices, sign-out and the driver side of cash sessions only", () => {
     const bearer = operations
       .filter((o) => JSON.stringify(o.op.security ?? []).includes("driverBearer"))
       .map((o) => o.id)
@@ -576,11 +578,15 @@ describe("GH-49 driver routes", () => {
     expect(bearer).toEqual(
       [
         "acceptMission",
+        "confirmCashCount",
         "createMissionEvent",
+        "declareCashHandover",
         "deleteDevice",
         "deleteSession",
+        "getCashSession",
         "getDriverDuty",
         "getDriverSession",
+        "listCashSessions",
         "listDevices",
         "listMissions",
         "refuseMission",
@@ -840,8 +846,14 @@ describe("the cahier", () => {
     // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
     "POST /v1/tickets": "the staff side of claims comes with #44",
     "GET /v1/tickets": "the staff side of claims comes with #44",
+    // FIN-06: the row's roles are for the whole family; each action keeps the roles of its step (DR27-DR29), never wider than the row.
+    "POST /v1/cash-sessions/{}/count": "only the cashier counts (DR28)",
+    "POST /v1/cash-sessions/{}/resolve": "the accountant or management decides (DR29)",
     "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
   };
+
+  // DR27: staff roles that read cash sessions, wider than the table row's "Driver (own) read"; the row gives no staff read list.
+  const WIDER_THAN_ROW = new Set(["GET /v1/cash-sessions"]);
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
     const rows = cahierRows();
@@ -859,9 +871,9 @@ describe("the cahier", () => {
         `${key} role names`,
       ).toEqual([]);
       const roles = op["x-roles"] as string[];
-      if (DIFFERENT_ROLES[key]) {
+      if (DIFFERENT_ROLES[key] || WIDER_THAN_ROW.has(key)) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
-        if (!key.startsWith("POST /v1/sessions"))
+        if (!key.startsWith("POST /v1/sessions") && !WIDER_THAN_ROW.has(key))
           for (const r of roles) expect(allowed, key).toContain(r);
       } else {
         expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());

@@ -1,0 +1,33 @@
+post:
+  operationId: countCashSession
+  summary: Count the cash of a session
+  description: >-
+    FIN-06, DR28, R705, D8. The cashier sends what they counted, and no expected amount: the server computes the total from the entries and the
+    gap (counted minus expected). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDeclared` (the driver
+    has not declared the handover); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (the gap is not 0 and no reason is given). The session
+    becomes `counted` and waits for the driver (R702).
+  tags: [cash]
+  x-roles: [cashier]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/CashSessionId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/cash.yaml#/CashCountRequest" }
+  responses:
+    "200":
+      description: The session is `counted`. A replay with the same key and content answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/cash.yaml#/CashSession" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

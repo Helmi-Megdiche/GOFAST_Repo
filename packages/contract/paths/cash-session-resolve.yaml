@@ -1,0 +1,32 @@
+post:
+  operationId: resolveCashGap
+  summary: Resolve a cash gap
+  description: >-
+    FIN-06, DR29, R704, R705, CC2. The accountant or management settles a session in `gapPending` (or `escalated`) with a decision and a reason.
+    Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who
+    counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing
+    written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve).
+  tags: [cash]
+  x-roles: [accountant, management]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/CashSessionId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/cash.yaml#/CashResolveRequest" }
+  responses:
+    "200":
+      description: The session is `closed` or `escalated`. A replay with the same key and content answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/cash.yaml#/CashSession" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDeniedOrSameActor" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
