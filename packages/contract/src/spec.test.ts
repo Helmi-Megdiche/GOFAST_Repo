@@ -1460,11 +1460,28 @@ describe("BO-01 dashboard (26d)", () => {
     expect(String(counts("on_time_delivery")?.description)).toMatch(/only when no order\s+was delivered/);
     for (const d of [counts("late"), counts("on_time_delivery"), props("AtRiskOrder").eta_at]) {
       const text = String(d?.description);
+      expect(text).toContain("delivery_slot_end");
+      expect(text).toContain("first `picked_up`");
       expect(text).toContain("Helmi, 15 Dec, dashboard card A");
       expect(text).toContain("reponses-gofast.md:27");
       expect(text).toContain("+ 12 h");
     }
     expect(String(counts("late")?.description)).toContain("FE-02");
+    expect(String(counts("late")?.description)).toMatch(/only to Express and Standard/);
+    expect(String(counts("delivery_success")?.description)).toContain("recipientRefused");
+    expect(String(counts("delivery_success")?.description)).toMatch(/final status event/);
+    expect(String(counts("on_time_delivery")?.description)).toMatch(/final status event/);
+    const finals = ["delivered", "partially_delivered", "returned", "lost", "canceled"];
+    const statuses = (schemas.OrderStatus?.enum ?? []) as string[];
+    const listed = String(counts("in_progress")?.description).match(/`(\w+)`/g)?.map((x) => x.slice(1, -1)) ?? [];
+    const inProgress = statuses.filter((x) => !finals.includes(x));
+    expect(inProgress.length).toBeGreaterThan(0);
+    for (const st of inProgress) expect(listed, st).toContain(st);
+    for (const st of finals) expect(String(counts("in_progress")?.description)).toContain(st);
+    expect(String(props("AtRiskOrder").minutes_left?.description)).toMatch(/floor/);
+    expect(String(props("Dashboard").period_start?.description)).toMatch(/6 days ago[^]*29 days ago/);
+    expect(String(props("HourCount").last_week?.description)).toMatch(/full hour/);
+    expect(String(props("DashboardToHandle").unassigned?.description)).toMatch(/proposed.*accepted.*arrived/);
     expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
     expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
     const handle = props("DashboardToHandle");
@@ -1479,7 +1496,9 @@ describe("BO-01 dashboard (26d)", () => {
     expect(nullable(handle.open_incidents)).toBe(false);
     expect(String(handle.open_incidents?.description)).toMatch(/pickup_failed[^.]*delivery_failed/);
     const drivers = props("DashboardDrivers");
-    for (const key of ["available", "on_run", "offline"]) expect(nullable(drivers[key]), key).toBe(true);
+    for (const key of ["available", "offline"]) expect(nullable(drivers[key]), key).toBe(true);
+    expect(nullable(drivers.on_run)).toBe(false);
+    expect(String(drivers.on_run?.description)).toMatch(/even if off duty/);
     expect(String(schemas.DashboardDrivers?.description)).toContain("driver_devices.last_seen_at");
     expect(JSON.stringify(schemas.DashboardDrivers)).not.toMatch(/G-40|300/);
     const money = props("DashboardMoney");
@@ -1536,7 +1555,7 @@ describe("BO-01 dashboard (26d)", () => {
       "status",
       "eta_at",
       "minutes_left",
-      "driver_first_name",
+      "driver_name",
     ]);
     expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last/);
   });

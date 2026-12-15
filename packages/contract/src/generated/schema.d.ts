@@ -1056,11 +1056,11 @@ export interface components {
         };
         /** @description An order that is late or has no driver. It carries no phone number or address. */
         AtRiskOrder: {
-            /** @description The first name of the driver on the order. Null while no driver is assigned. */
-            driver_first_name: string | null;
-            /** @description The promised time (Helmi, 15 Dec, dashboard card A): Express = actual pickup + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of the actual pickup (FE-02), Programmée = end of the chosen slot. Null before pickup (no promise yet), for example an order with no driver. */
+            /** @description `accounts.full_name` of the driver. Before pickup: the driver of the active pickup mission (`accepted` or `arrived`). After pickup: the driver of the finished pickup mission (there is no delivery mission in 26a). Null when there is none, or when the name is null. */
+            driver_name: string | null;
+            /** @description The promised time, defined as in `counts.late` (Helmi, 15 Dec, dashboard card A): Express = first `picked_up` status event (`core.status_events.occurred_at`) + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of that event (FE-02), Programmée = `delivery_slot_end`, known from creation. Null for Express and Standard before pickup (no promise yet), for example an order with no driver. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description Whole minutes until `eta_at` (the same promise), negative when late. Null when `eta_at` is null. */
+            /** @description floor of (`eta_at` - `generated_at`) in minutes, negative when late. Null when `eta_at` is null. */
             minutes_left: number | null;
             /** Format: uuid */
             order_id: string;
@@ -1148,7 +1148,7 @@ export interface components {
          */
         ContactRequestType: "question" | "quote" | "claim";
         Dashboard: {
-            /** @description Up to 10 orders, late or with no driver, ordered by `eta_at` ascending (the most late first), nulls last, then oldest order first. */
+            /** @description Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then oldest order first. */
             at_risk: components["schemas"]["AtRiskOrder"][];
             /** @description Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. Future hours of today carry null counts. */
             by_hour: components["schemas"]["HourCount"][] | null;
@@ -1161,33 +1161,34 @@ export interface components {
             period: "today" | "7d" | "30d";
             /** @description End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`. */
             period_end: components["schemas"]["UtcTimestamp"];
+            /** @description Africa/Tunis midnight, as UTC: `today` = midnight today; `7d` = midnight 6 days ago; `30d` = midnight 29 days ago (the span includes today). */
             period_start: components["schemas"]["UtcTimestamp"];
             to_handle: components["schemas"]["DashboardToHandle"];
         };
         DashboardCount: number;
         DashboardCounts: {
-            /** @description Per order: `part` delivered over `whole` = delivered + partially_delivered + returned + lost. `canceled` is excluded. Customer refusals are to be excluded too once P1c gives the failure reason: null until then. */
+            /** @description Per order, over the orders whose final status event (`to_status` `delivered`, `partially_delivered`, `returned` or `lost`) has `occurred_at` in the period: `part` = delivered + partially_delivered, `whole` = those four. `canceled` is excluded. Customer refusals are to be excluded too: the reason `recipientRefused` exists (0028_dispatch_a.sql:65) but nothing writes it yet, so this stays null until P1c gives the failure reason. */
             delivery_success: components["schemas"]["DashboardRatio"] | null;
             /** @description Status events with `to_status` `delivery_failed` (parcels) and `occurred_at` in [`period_start`, `period_end`). Each failure counts: a parcel that fails twice counts twice. */
             failed_deliveries: components["schemas"]["DashboardCount"];
             /** @description Status events with `to_status` `pickup_failed` (orders) and `occurred_at` in [`period_start`, `period_end`). Each failure counts. */
             failed_pickups: components["schemas"]["DashboardCount"];
-            /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed` (RV-14: every non-final state, listed here so a new state is a contract change). The late ones are part of it. */
+            /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed`: exactly `OrderStatus` minus the final states `delivered`, `partially_delivered`, `returned`, `lost`, `canceled` (RV-14, so a new state is a contract change). The late ones are part of it. */
             in_progress: components["schemas"]["DashboardCount"];
-            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is past. Promised time, derived by the API (no stored column) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = actual pickup time (first `picked_up` status event) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = end of the Tunis calendar day (Africa/Tunis) of the actual pickup (FE-02 "dans la journée"); Programmée = end of the chosen slot. Before pickup there is no promised time, so the order is not late by this rule. */
+            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is before `generated_at`. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event (FE-02 "dans la journée"); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. An Express or Standard order before pickup is not late by this rule. */
             late: components["schemas"]["DashboardCount"];
-            /** @description Among the orders delivered in the period, `part` delivered at or before their promised time over `whole` delivered. Null only when no order was delivered in the period. Promised time, derived by the API (no stored column) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = actual pickup time (first `picked_up` status event) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = end of the Tunis calendar day (Africa/Tunis) of the actual pickup (FE-02 "dans la journée"); Programmée = end of the chosen slot. Before pickup there is no promised time, so the order is not late by this rule. */
+            /** @description Among the orders whose final status event (`to_status` `delivered` or `partially_delivered`) has `occurred_at` in the period, `part` whose event time is at or before their promised time over `whole`. Null only when no order was delivered in the period. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event (FE-02 "dans la journée"); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. */
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, an admin setting [À FIXER]. Every count is null until that setting exists. */
+        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, an admin setting [À FIXER]. `available` and `offline` are null until that setting exists; `on_run` is always computable. */
         DashboardDrivers: {
             /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists. */
             available: components["schemas"]["DashboardCount"] | null;
             /** @description Off duty, or not seen within the presence window. Null until the presence window setting exists. */
             offline: components["schemas"]["DashboardCount"] | null;
-            /** @description With an accepted or arrived mission. Null until the presence window setting exists. */
-            on_run: components["schemas"]["DashboardCount"] | null;
+            /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
+            on_run: components["schemas"]["DashboardCount"];
         };
         /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. */
         DashboardMoney: {
@@ -1208,10 +1209,10 @@ export interface components {
             critical_claims: components["schemas"]["DashboardCount"] | null;
             /** @description Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`. */
             open_incidents: components["schemas"]["DashboardCount"];
-            /** @description Orders `confirmed` with no active pickup mission (no driver). All of them are counted, with no threshold. */
+            /** @description Orders in `confirmed` with no pickup mission in `proposed`, `accepted` or `arrived` (the active set of `missions_one_active_pickup`, 0028_dispatch_a.sql:322). All of them are counted, with no threshold. */
             unassigned: {
                 count: components["schemas"]["DashboardCount"];
-                /** @description Since when the oldest of them has been waiting. Null when `count` is 0. */
+                /** @description Time of the latest `confirmed` status event (`to_status` `confirmed`) of the order that has waited longest. Null when `count` is 0. */
                 oldest_waiting_since: components["schemas"]["UtcTimestamp"] | null;
             };
             /** @description R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist. */
@@ -1337,11 +1338,11 @@ export interface components {
             phone_check_id?: components["schemas"]["PhoneCheckId"] | null;
         };
         HourCount: {
-            /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). */
+            /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). The current hour counts up to `generated_at`. */
             current: components["schemas"]["DashboardCount"] | null;
             /** @description The Tunis hour (Africa/Tunis), not UTC. */
             hour: number;
-            /** @description The same hour on the same weekday one week earlier. Null for a future hour of today. */
+            /** @description The same hour on the same weekday one week earlier. Null for a future hour of today. For the current hour it is the full hour a week earlier, not cut at the clock time. */
             last_week: components["schemas"]["DashboardCount"] | null;
         };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
@@ -1688,7 +1689,7 @@ export interface components {
         /** @description The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0. */
         OrdersCreated: {
             current: components["schemas"]["DashboardCount"];
-            /** @description Orders created in the previous span. For `today`: the same weekday last week, up to the same clock time (Africa/Tunis). For `7d` and `30d`: the previous span of the same length, ending at `period_start`. */
+            /** @description Orders created in the previous span. For `today`: the same weekday last week, from Tunis midnight to the same clock time as `generated_at`. For `7d` and `30d`: the previous span of the same length, ending at `period_start`. */
             previous: components["schemas"]["DashboardCount"];
         };
         /** @description The pickup. `slot` is the window the driver comes in. */
