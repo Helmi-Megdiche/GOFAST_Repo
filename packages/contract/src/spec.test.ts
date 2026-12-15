@@ -2484,6 +2484,14 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(d).toMatch(/actor/);
   });
 
+  it("BO-04 R102 R805 GH-221: createOrder says the sender phone of a phone order is the account's (422 phoneRequired on sender.phone) and that a phone order is journaled", () => {
+    const d = String(op("createOrder")?.description).replace(/\s+/g, " ");
+    expect(d).toMatch(
+      /`sender\.phone` must be the customer account's phone \(R102\), else 422 RULE_REFUSED `phoneRequired` on `sender\.phone`/,
+    );
+    expect(d).toMatch(/Every phone order is journaled in the audit log \(R805/);
+  });
+
   it("BO-04 R102 R105 GH-221: createOrder answers one 404 for an unknown, closed, staff or driver customer, and 422 phoneNotVerified with no staff bypass", () => {
     const d = String(op("createOrder")?.description);
     expect(d).toMatch(
