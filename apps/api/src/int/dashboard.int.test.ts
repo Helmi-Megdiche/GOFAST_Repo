@@ -492,9 +492,12 @@ describe("BO-01 DR01: boundaries of the promise, of the period and of the lists"
   it("DR01 drivers: a closed (non-active) driver account with an accepted mission does not raise on_run", async () => {
     const before = (await dash()).drivers.on_run;
     const closed = (await person("driver")).id;
-    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
-      closed,
-    ]);
+    // accounts_closed_erased (0016): a closed account holds no identity.
+    await q(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+         google_sub = null, password_hash = null, phone_verified_at = null where id = $1`,
+      [closed],
+    );
     const o2 = await order("express", "assigned", "2026-12-01T08:00:00Z");
     await mission(o2, closed, "pickup", "accepted");
     expect((await dash()).drivers.on_run).toBe(before);
