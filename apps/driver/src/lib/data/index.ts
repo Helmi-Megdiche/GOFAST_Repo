@@ -1,18 +1,30 @@
 import type { DriverAuthPort, DutyPort, MissionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
+import { createApiDuty } from "./api/duty";
+import { createApiMissions } from "./api/missions";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
 
 /**
  * The adapters, and the only place that picks one. `VITE_FG_API_DOMAINS` (see `api-domains.ts`) puts a domain on the API; empty means
- * the mock, which is the default in dev, in tests and in the e2e build. Only `auth` can be on the API for now (A1); duty and missions
- * stay on the mock until A2 (the mock duty and missions read the signed-in driver from whichever auth adapter is chosen).
+ * the mock, which is the default in dev, in tests and in the e2e build. `auth` is A1; `missions` is A2 and covers the duty switch and
+ * the missions together (the server refuses going off duty during a mission, and the offers depend on the duty). Both read the signed-in
+ * driver from whichever auth adapter is chosen; a 401 from them makes the API auth adapter ask the server and drop its session.
+ *
+ * `__FG_MOCK_AUTH__` is false in a build that lists `auth`: the mock auth adapter, and with it the fixture PINs, are then left out of the
+ * bundle (`pnpm --filter @fastgo/driver check:dist`).
  */
-const auth: DriverAuthPort = usesApi("auth") ? createApiAuth() : createMockAuthPort();
-const duty = createMockDutyPort(auth);
-const missions = createMockMissionPort(auth, duty);
+const auth: DriverAuthPort =
+  __FG_MOCK_AUTH__ && !usesApi("auth") ? createMockAuthPort() : createApiAuth();
+const onUnauthorized = () => void auth.restore();
+const duty: DutyPort = usesApi("missions")
+  ? createApiDuty(auth, { onUnauthorized })
+  : createMockDutyPort(auth);
+const missions: MissionPort = usesApi("missions")
+  ? createApiMissions(auth, duty, { onUnauthorized })
+  : createMockMissionPort(auth, duty);
 
 export function driverAuthPort(): DriverAuthPort {
   return auth;
@@ -26,11 +38,13 @@ export function missionPort(): MissionPort {
   return missions;
 }
 
+export { DutyRefused } from "./ports";
 export type {
   DeviceStatus,
   DriverAuthPort,
   DriverSession,
   DutyPort,
+  DutyRefusal,
   DutyState,
   Mission,
   MissionKind,

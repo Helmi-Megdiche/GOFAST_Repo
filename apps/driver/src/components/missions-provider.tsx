@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useSession } from "@/components/require-session";
 import { createServerClock } from "@/lib/server-clock";
-import { dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
+import { DutyRefused, dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
 
 import { POLL_MS } from "@/lib/poll";
 
@@ -22,6 +22,8 @@ type MissionsState = {
   /** Missions offered to the driver and not yet answered or expired, oldest first. Empty while off duty. */
   offers: Mission[];
   failed: boolean;
+  /** The server refused going off duty because a mission is accepted or arrived (LIV-02). Cleared by the next change or read. */
+  activeMission: boolean;
   busy: boolean;
   setOnDuty(onDuty: boolean): Promise<void>;
   /** Reads the duty state and the missions again now. */
@@ -51,6 +53,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [offers, setOffers] = useState<Mission[]>([]);
   const [failed, setFailed] = useState(false);
+  const [activeMission, setActiveMission] = useState(false);
   const [busy, setBusy] = useState(false);
   // A read that was asked earlier must not overwrite a newer one.
   const latest = useRef(0);
@@ -112,6 +115,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     async (onDuty: boolean) => {
       setBusy(true);
       setFailed(false);
+      setActiveMission(false);
       try {
         const state = await dutyPort().set(driverId, onDuty);
         latest.current += 1;
@@ -122,8 +126,10 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
           setOffers([]);
         }
         await refresh();
-      } catch {
-        setFailed(true);
+      } catch (error) {
+        // The refusal is not a failure: the duty stays as it was and the screen says why.
+        if (error instanceof DutyRefused) setActiveMission(true);
+        else setFailed(true);
       } finally {
         setBusy(false);
       }
@@ -137,13 +143,25 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       missions,
       offers,
       failed,
+      activeMission,
       busy,
       setOnDuty,
       refresh,
       serverNowMs,
       noteServerTime,
     }),
-    [duty, missions, offers, failed, busy, setOnDuty, refresh, serverNowMs, noteServerTime],
+    [
+      duty,
+      missions,
+      offers,
+      failed,
+      activeMission,
+      busy,
+      setOnDuty,
+      refresh,
+      serverNowMs,
+      noteServerTime,
+    ],
   );
   return <MissionsContext value={value}>{children}</MissionsContext>;
 }

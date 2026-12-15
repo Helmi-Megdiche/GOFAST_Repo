@@ -6,6 +6,7 @@ export default [
     ignores: [
       "dist/**",
       "dist-e2e/**",
+      "dist-api/**",
       "dist-devapk/**",
       "android/**",
       "test-results/**",

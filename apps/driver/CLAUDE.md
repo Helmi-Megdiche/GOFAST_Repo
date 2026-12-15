@@ -48,6 +48,7 @@ From the repo root: `pnpm --filter @fastgo/driver <script>`.
 | `dev`               | Vite dev server on http://127.0.0.1:3010 (the dev-only enrolment screen is on)                                                 |
 | `build`             | `vite build` into `dist/` (Turborepo caches `dist/**`). `dist/` is the production and Capacitor folder only                    |
 | `android:devapk`    | `VITE_FG_DEV=1 vite build --outDir dist-devapk` then `FG_CAP_WEBDIR=dist-devapk cap sync android`: the DEV web bundle copied into the Android project. Needs Node 24 (the Capacitor CLI) |
+| `check:dist:api`    | builds with `auth,missions` on the API into `dist-api/` and fails if a fixture PIN is in the bundle (CI does)                                       |
 | `check:dist`        | fails if `dist/` holds the dev enrolment screen or the dev offer tool (run after `build`; CI does)                                                   |
 | `preview <port>`    | serves `dist/` on that port, for example `pnpm --filter @fastgo/driver preview 3110`                                           |
 | `lint`              | ESLint, shared React base of `@fastgo/config` (logical CSS only, no hex colors, hooks and a11y rules)                          |
@@ -127,7 +128,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 
 ## API adapter (A1: sign-in, cookie transport)
 
-- **Switch:** `VITE_FG_API_DOMAINS`, a comma list read at build time (`lib/data/api-domains.ts`). Only `auth` is known; an unknown name throws; empty or unset is the mock
+- **Switch:** `VITE_FG_API_DOMAINS`, a comma list read at build time (`lib/data/api-domains.ts`). `auth` (A1) and `missions` (A2: duty, list, accept, refuse, the `arrived` event) are known; an unknown name throws; empty or unset is the mock
   (dev, unit tests and e2e). `lib/data/index.ts` is the only place that picks an adapter. The duty and missions mocks read the signed-in driver from whichever auth adapter is chosen.
 - **Client:** `lib/data/api/client.ts`, `openapi-fetch` typed on `@fastgo/contract`. Same origin (empty base URL: the API has no CORS, the driver host must be in the API's `ALLOWED_ORIGINS`),
   `credentials: "same-origin"`, `Accept-Language` from the stored app language, 10 s timeout; a cut or a timeout is a `NetworkError` (the port says `unavailable`).
@@ -163,7 +164,7 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 
 - The PIN count and the lock must live on the server. The client lock (`pinState` in localStorage) is display only: clearing it lifts the
   mock lock, and a real client could do the same.
-- The fixtures (Sami, Amine and their PINs) must not be in the production bundle: **not done in A1, gate in A2** (inline the domain flag so the mock imports fold away, and add a `check:dist` marker for the fixture PIN).
+- The fixtures (Sami, Amine and their PINs) must not be in the production bundle: **done in A2**: `vite.config.ts` defines `__FG_MOCK_AUTH__` (false when `VITE_FG_API_DOMAINS` lists `auth`), `data/index.ts` picks the mock auth behind it so the mock and `fixtures/drivers.ts` fold away, the mock missions import ids only (`fixtures/driver-ids.ts`), and `pnpm --filter @fastgo/driver check:dist:api` builds with `auth,missions` and fails if a fixture PIN is in the bundle. A build with `VITE_FG_DEV=1` keeps the PINs (dev screen).
 - The dev-only enrolment screen is kept out of production bundles by the inline flag condition in `app.tsx`; `pnpm --filter @fastgo/driver check:dist` fails a
   bundle that holds it (CI runs it after the build). The e2e build goes to `dist-e2e/`, never to `dist/` (the Capacitor `webDir`).
 
