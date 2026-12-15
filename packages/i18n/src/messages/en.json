@@ -2071,7 +2071,8 @@
       "offTitle": "You are off duty",
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "goOn": "Go on duty",
-      "goOff": "Go off duty"
+      "goOff": "Go off duty",
+      "activeMission": "You cannot go off duty during a mission in progress. Finish it first."
     },
     "profile": {
       "signOut": "Sign out"

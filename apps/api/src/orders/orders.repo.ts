@@ -18,6 +18,7 @@ import {
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
+  type GuestPlan,
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
@@ -112,7 +113,7 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
     const any: SQL[] = [];
     if (s.phone) any.push(sql`o.sender_phone = ${s.phone}`, sql`r.phone_e164 = ${s.phone}`);
     if (s.trackingPrefix) any.push(sql`o.tracking_number like ${`${s.trackingPrefix}%`}`);
-    // The names go through the trigram indexes of 0034 (ILIKE with a pattern of 3 characters at least).
+    // The names go through the trigram indexes of 0036 (ILIKE with a pattern of 3 characters at least).
     if (s.namePattern)
       any.push(sql`o.sender_name ilike ${s.namePattern}`, sql`r.name ilike ${s.namePattern}`);
     conds.push(sql`(${sql.join(any, sql` or `)})`);
@@ -173,12 +174,69 @@ export class OrdersRepo implements OrdersPort {
     });
   }
 
-  async readQuote(actor: Actor, id: string): Promise<ReadQuote | null> {
+  async readQuote(actor: Actor | null, id: string): Promise<ReadQuote | null> {
     return this.run(actor, (tx) => this.pricing.readQuote(tx, id));
   }
 
-  async settings(actor: Actor): Promise<Settings> {
+  async settings(actor: Actor | null): Promise<Settings> {
     return this.run(actor, (tx) => this.pricing.settingsRow(tx));
+  }
+
+  async phoneAccount(
+    phone: string,
+  ): Promise<{ kind: "none" | "light" | "full"; returnBalanceMillimes: number }> {
+    const r = await this.db.withNoActor((tx) =>
+      tx.execute(sql`select state, return_balance from core.order_phone_account(${phone})`),
+    );
+    const row = r.rows[0] as { state: "none" | "light" | "full"; return_balance: string | number };
+    return { kind: row.state, returnBalanceMillimes: Number(row.return_balance) };
+  }
+
+  async guestOrderOwner(scope: string): Promise<string | null> {
+    if (!scope.startsWith("guest:")) return null;
+    const r = await this.db.withNoActor((tx) =>
+      tx.execute(sql`select core.guest_order_owner(${scope}) as owner`),
+    );
+    return ((r.rows as Raw[])[0]?.owner as string | null | undefined) ?? null;
+  }
+
+  async insertGuest(plan: GuestPlan): Promise<{ order: OrderOut; accountId: string }> {
+    const { guest, autoConfirmFor, ...base } = plan;
+    return this.db.withNoActor(async (tx) => {
+      let light: { id: string; created: boolean };
+      try {
+        light = (
+          await tx.execute(
+            sql`select id, created from core.light_account_for_order(${guest.phone}, ${guest.name}, ${guest.locale}, ${base.at.toISOString()}::timestamptz)`,
+          )
+        ).rows[0] as { id: string; created: boolean };
+      } catch (error) {
+        // a full account appeared with this phone after the check (a race): the same answer as the check gives
+        const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
+        if (cause?.code === "23505" && cause.constraint === "accounts_phone_full")
+          throw new ApiError("RULE_REFUSED", [{ name: "sender.phone", reason: "accountExists" }]);
+        throw error;
+      }
+      // B2: from here the transaction acts as the light account (transaction-local, as Db.withActor sets it).
+      await tx.execute(
+        sql`select set_config('app.user_id', ${light.id}, true), set_config('app.company_id', '', true), set_config('app.role', 'individual', true)`,
+      );
+      const actor: Actor = { userId: light.id, accountId: light.id, role: "individual" };
+      // S1 (review of #181): an account that holds personal data leaves a trace the day it is made: no phone, no name (R105), the
+      // light account as the actor (the audit policy of the app wants the actor to be the identity set above), in the same transaction.
+      if (light.created)
+        await tx.execute(
+          sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+              values (${light.id}::uuid, 'individual', 'account.createLight', 'account', ${light.id}, '{}'::jsonb)`,
+        );
+      const order = await this.insertIn(tx, {
+        ...base,
+        actor,
+        markPhoneVerified: false,
+        autoConfirm: autoConfirmFor(light.created),
+      });
+      return { order, accountId: light.id };
+    }, "createOrder");
   }
 
   async returnBalance(actor: Actor): Promise<number> {
@@ -206,7 +264,7 @@ export class OrdersRepo implements OrdersPort {
   }
 
   /**
-   * BO-04 (GH-221, P2c): the customer a staff member orders for, through `core.phone_order_customer` (0035): the definer reads the STORED role of
+   * BO-04 (GH-221, P2c): the customer a staff member orders for, through `core.phone_order_customer` (0037): the definer reads the STORED role of
    * the caller (42501 for anyone but Agent, Operations, Admin) and answers null for every account that is not a customer to order for.
    */
   async phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null> {
@@ -231,142 +289,133 @@ export class OrdersRepo implements OrdersPort {
 
   async insert(plan: OrderPlan): Promise<OrderOut> {
     // A customer's own order and a phone order differ in who owns the rows and whose account is guarded; the rest is one path.
-    return plan.customer ? this.definer(() => this.write(plan)) : this.write(plan);
+    const run = () => this.runRetry("createOrder", plan.actor, (tx) => this.insertIn(tx, plan));
+    return plan.customer ? this.definer(run) : run();
   }
 
-  private async write(plan: OrderPlan): Promise<OrderOut> {
+  /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
+  private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
-    return this.runRetry("createOrder", actor, async (tx) => {
-      let owner: { account: string | null; company: string | null };
-      if (plan.customer) {
-        // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
-        // committed since the service's read is seen here. Same order of locks as everywhere: the staff account, then the customer's.
-        const c = await this.readPhoneCustomer(tx, plan.customer.id);
-        if (!c) throw new ApiError("NOT_FOUND");
-        if (!c.phoneVerified)
-          throw new ApiError("RULE_REFUSED", [{ name: "customer_id", reason: "phoneNotVerified" }]);
-        if (plan.returnFeeApplies && cashOrderBlocked(body.payment_mode, c.returnBalanceMillimes))
+    let owner: { account: string | null; company: string | null };
+    if (plan.customer) {
+      // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
+      // committed since the service's read is seen here. Same order of locks as everywhere: the staff account, then the customer's.
+      const c = await this.readPhoneCustomer(tx, plan.customer.id);
+      if (!c) throw new ApiError("NOT_FOUND");
+      if (!c.phoneVerified)
+        throw new ApiError("RULE_REFUSED", [{ name: "customer_id", reason: "phoneNotVerified" }]);
+      if (plan.returnFeeApplies && cashOrderBlocked(body.payment_mode, c.returnBalanceMillimes))
+        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+      owner =
+        c.role === "merchant"
+          ? { account: null, company: c.companyId }
+          : { account: c.id, company: null };
+    } else {
+      owner =
+        actor.role === "merchant"
+          ? { account: null, company: actor.accountId }
+          : { account: actor.userId, company: null };
+      // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
+      // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
+      // later waits for this transaction (the account row is always locked first).
+      const open = (
+        await tx.execute(
+          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+        )
+      ).rows[0] as Raw | undefined;
+      if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
+      // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
+      // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
+      if (plan.returnFeeApplies) {
+        const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+        if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
           throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
-        owner =
-          c.role === "merchant"
-            ? { account: null, company: c.companyId }
-            : { account: c.id, company: null };
-      } else {
-        owner =
-          actor.role === "merchant"
-            ? { account: null, company: actor.accountId }
-            : { account: actor.userId, company: null };
-        await this.guardOwnAccount(tx, plan);
       }
-      const address = async (
-        a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
-        zoneId: string,
-      ) => {
-        const point = a.pin
-          ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
-          : sql`null`;
-        const r = await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
+    }
+    const address = async (
+      a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
+      zoneId: string,
+    ) => {
+      const point = a.pin
+        ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
+        : sql`null`;
+      const r = await tx.execute(
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${a.text}, ${a.landmark ?? ""}, ${point}, ${zoneId}::uuid,
                       ${at.toISOString()}::timestamptz)
               returning id`,
-        );
-        return (r.rows as Raw[])[0]!.id as string;
-      };
-      // GH-122 Q2 Q7: every row an order inserts is the ORDER's: archived at once, the pickup address too, so `archived_at is null`
-      // means "saved" in the address book and an edit there never changes an order. A recipient the customer asked to save
-      // (`save`) is a SEPARATE copy: its own address row and its own recipient row, not archived. The erasure of R105 covers both.
-      const keep = body.recipient.save === true;
-      const pickupId = await address(body.sender.address, quote.departureZoneId);
-      const deliveryId = await address(body.recipient.address, quote.arrivalZoneId);
-      const recipient = await tx.execute(
-        sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
+      );
+      return (r.rows as Raw[])[0]!.id as string;
+    };
+    // GH-122 Q2 Q7: every row an order inserts is the ORDER's: archived at once, the pickup address too, so `archived_at is null`
+    // means "saved" in the address book and an edit there never changes an order. A recipient the customer asked to save
+    // (`save`) is a SEPARATE copy: its own address row and its own recipient row, not archived. The erasure of R105 covers both.
+    const keep = body.recipient.save === true;
+    const pickupId = await address(body.sender.address, quote.departureZoneId);
+    const deliveryId = await address(body.recipient.address, quote.arrivalZoneId);
+    const recipient = await tx.execute(
+      sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
             values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone}, ${deliveryId}::uuid,
                     ${body.recipient.sms_locale ?? "fr"}, ${at.toISOString()}::timestamptz)
             returning id`,
-      );
-      const recipientId = (recipient.rows as Raw[])[0]!.id as string;
-      if (keep) {
-        // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
-        const copy = await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
+    );
+    const recipientId = (recipient.rows as Raw[])[0]!.id as string;
+    if (keep) {
+      // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
+      const copy = await tx.execute(
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""})
               returning id`,
-        );
-        await tx.execute(
-          sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale)
+      );
+      await tx.execute(
+        sql`insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.name}, ${body.recipient.phone},
                       ${(copy.rows as Raw[])[0]!.id as string}::uuid, ${body.recipient.sms_locale ?? "fr"})`,
-        );
-      }
-
-      const delivery = body.service.slot ?? null;
-      const { id: orderId, tracking } = await this.insertOrder(
-        tx,
-        plan,
-        owner,
-        pickupId,
-        recipientId,
-        delivery,
       );
-      const values = body.parcel.parcels.map(
-        (p, i) =>
-          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
-      );
-      await tx.execute(
-        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
-      );
-      await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
-      if (plan.customer)
-        await tx.execute(
-          sql`select core.journal_phone_order(${orderId}::uuid, ${plan.customer.id}::uuid)`,
-        );
-      if (plan.markPhoneVerified) {
-        await tx.execute(
-          sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,
-        );
-      }
-      // The SMS is written as a template key, the order and the language: no phone, no number, no text (R105, R903).
-      const payload = {
-        template: "tracking",
-        order_id: orderId,
-        locale: body.recipient.sms_locale ?? "fr",
-      };
-      await tx.execute(
-        sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
-      );
-      // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
-      if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
-        await tx.execute(
-          sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
-        );
-      }
-      return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
-    });
-  }
-
-  /**
-   * B1 (GH-23, RV-20) and R605 (GH-182, B1): the caller's own account, read again FOR SHARE inside the write transaction, before anything is
-   * written, and the return balance under that lock. The reads of the service are the early answers; these are the guard.
-   */
-  private async guardOwnAccount(tx: Tx, plan: OrderPlan): Promise<void> {
-    const { actor, body } = plan;
-    // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
-    // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
-    // later waits for this transaction (the account row is always locked first).
-    const open = (
-      await tx.execute(
-        sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
-      )
-    ).rows[0] as Raw | undefined;
-    if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
-    // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
-    // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
-    if (plan.returnFeeApplies) {
-      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
-      if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
-        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
     }
+
+    const delivery = body.service.slot ?? null;
+    const { id: orderId, tracking } = await this.insertOrder(
+      tx,
+      plan,
+      owner,
+      pickupId,
+      recipientId,
+      delivery,
+    );
+    const values = body.parcel.parcels.map(
+      (p, i) =>
+        sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
+    );
+    await tx.execute(
+      sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
+    );
+    await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
+    if (plan.customer)
+      await tx.execute(
+        sql`select core.journal_phone_order(${orderId}::uuid, ${plan.customer.id}::uuid)`,
+      );
+    if (plan.markPhoneVerified) {
+      await tx.execute(
+        sql`select core.mark_phone_verified(${actor.userId}::uuid, ${at.toISOString()}::timestamptz)`,
+      );
+    }
+    // The SMS is written as a template key, the order and the language: no phone, no number, no text (R105, R903).
+    const payload = {
+      template: "tracking",
+      order_id: orderId,
+      locale: body.recipient.sms_locale ?? "fr",
+    };
+    await tx.execute(
+      sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
+    );
+    // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
+    if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
+      await tx.execute(
+        sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
+      );
+    }
+    return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */

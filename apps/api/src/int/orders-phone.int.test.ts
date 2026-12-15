@@ -382,13 +382,15 @@ describe("BO-04 DR04 GH-221: who may and who may not", () => {
     expect(await orderCount()).toBe(before);
   });
 
-  it("BO-04: no session is 401", async () => {
+  it("BO-04: no session is a guest (#181): a body with customer_id and no Origin is refused 403, nothing is written", async () => {
     const client = await person("individual");
+    const before = await orderCount();
     const res = await call("POST", "/v1/orders", {
       body: phoneBody(await newQuote(), client.id),
       key: randomUUID(),
     });
-    expect(res.statusCode).toBe(401);
+    expect(res.statusCode).toBe(403);
+    expect(await orderCount()).toBe(before);
   });
 
   it("BO-04 DR04: a customer and a merchant who send customer_id get 400 VALIDATION_FAILED staffOnly on that field, nothing written", async () => {

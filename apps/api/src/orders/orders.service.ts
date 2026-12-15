@@ -160,6 +160,15 @@ export type ListInput = Omit<ListQuery, "staff"> & {
   late?: boolean;
 };
 
+/**
+ * #181: a guest order's plan: no actor yet (the light account is found or made inside the transaction). `autoConfirmFor`
+ * gets whether THIS order made the account (R209: a new light account is not verified before its own order).
+ */
+export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
+  guest: { phone: string; name: string; locale: Locale };
+  autoConfirmFor: (created: boolean) => (facts: LockedOrder) => boolean;
+};
+
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
 export class ScopeTaken extends Error {}
 
@@ -170,15 +179,33 @@ export interface OrdersPort {
     actor: Actor,
     scope: string,
   ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
-  readQuote(actor: Actor, id: string): Promise<ReadQuote | null>;
+  readQuote(actor: Actor | null, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
   /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
   phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
-  settings(actor: Actor): Promise<Settings>;
+  settings(actor: Actor | null): Promise<Settings>;
+  /**
+   * #181, R101: what the phone has, read only after the right code: no account, a light one (with its unpaid return fees,
+   * R605), or a full one.
+   */
+  phoneAccount(
+    phone: string,
+  ): Promise<{ kind: "none" | "light" | "full"; returnBalanceMillimes: number }>;
+  /**
+   * #181 R202: the owner of the order made under a guest scope (`guest:` only), read through a definer: a guest has no
+   * actor, and RLS shows nothing to nobody. Null when no order holds that scope.
+   */
+  guestOrderOwner(scope: string): Promise<string | null>;
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
+  /**
+   * #181 B2 (RV-22): ONE transaction: the light account of the sender phone (found or made, 0034), the identity of that
+   * account set for the rest of the transaction, then the same insert as `insert`. A failure leaves no account. A full
+   * account (a race) is `accountExists` on `sender.phone`.
+   */
+  insertGuest(plan: GuestPlan): Promise<{ order: OrderOut; accountId: string }>;
   list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor">;
   get(actor: Actor, id: string): Promise<OrderDetailOut | null>;
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
@@ -203,7 +230,7 @@ export type OrdersDeps = {
   /** The price of the quote's inputs on the grid in force at `at` (the pricing module). */
   priceAt: (spec: PriceSpec, at: Date) => Promise<Priced>;
   keys: Keys;
-  checks: Pick<PhoneChecks, "consume">;
+  checks: Pick<PhoneChecks, "consume" | "peek">;
   limiter: RateLimiter;
   now?: () => Date;
   newTrackingNumber?: () => string;
@@ -231,6 +258,8 @@ export function fieldsWithNul(body: OrderCreate): FieldError[] {
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const refuse = (name: string, reason: string) => new ApiError("RULE_REFUSED", [{ name, reason }]);
+/** The actor of a light account (#181): an individual, the account is its own user. */
+const lightActor = (id: string): Actor => ({ userId: id, accountId: id, role: "individual" });
 const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The orders of GH-22 (PR 4b-2a): create, list, get and the public tracking. Cancel and confirm come in 4b-2b. */
@@ -246,7 +275,11 @@ export class OrdersService {
    * R202, R204, R206, RV-05. Every refusal comes before the first write, and the phone proof (a write to Redis that
    * cannot be undone) is spent after all of them.
    */
-  async create(actor: Actor, body: OrderCreate, ctx: { scope: string | null }): Promise<OrderOut> {
+  async create(
+    actor: Actor,
+    body: OrderCreate,
+    ctx: { scope: string | null; guestScope?: string | null },
+  ): Promise<OrderOut> {
     const { port } = this.d;
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
     const phone = PHONE_ORDER_ROLES.includes(actor.role);
@@ -268,8 +301,215 @@ export class OrdersService {
         return done.order;
       }
     }
+    // #181 B1 (R202): the same call made as a guest, before its cookie arrived. Only an order this actor owns is found (RLS:
+    // the light account it became); then the same body answers it again, before any check and with no proof spent.
+    if (ctx.guestScope) {
+      const done = await port.findByScope(actor, ctx.guestScope);
+      if (done) {
+        if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+        return done.order;
+      }
+    }
     const at = this.now();
+    // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
+    let target: PhoneCustomer | null = null;
+    const { quote, settings } = await this.checkBody(actor, body, at, async () => {
+      if (!phone) return;
+      target = await port.phoneCustomer(actor, body.customer_id!);
+      if (!target) throw new ApiError("NOT_FOUND");
+    });
+    const customer = target as PhoneCustomer | null;
 
+    // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof. A phone order is for the stored account of
+    // the CUSTOMER (the definer read it): R102 has no staff bypass, and staff hold no proof for the customer's phone.
+    const account: AccountRow | null = customer
+      ? {
+          status: "active",
+          phone: customer.phone,
+          phoneVerified: customer.phoneVerified,
+          role: customer.role,
+        }
+      : await port.readAccount(actor);
+    if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    if (customer && !customer.phoneVerified) throw refuse("customer_id", "phoneNotVerified");
+    // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
+    // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
+    const returnFeeApplies = customer
+      ? customer.role === "individual"
+      : actor.role === "individual";
+    if (returnFeeApplies) {
+      const owed = customer ? customer.returnBalanceMillimes : await port.returnBalance(actor);
+      if (cashOrderBlocked(body.payment_mode, owed)) throw refuse("payment_mode", "returnFeeDue");
+    }
+
+    // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified. A phone order
+    // needs none (BO-04): the customer's phone is verified, and the staff member took the order by phone.
+    const needsProof = !customer && !(account.phoneVerified && account.phone === body.sender.phone);
+    const proofId = body.phone_check_id ?? null;
+    // Staff cannot bring an SMS proof for another phone: a phone order's sender phone is the customer account's (R102).
+    if (customer && normalizePhone(body.sender.phone) !== normalizePhone(customer.phone ?? ""))
+      throw refuse("sender.phone", "phoneRequired");
+    if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
+
+    // 5c. GH-187 (PRO-04, RV-19, RV-22): the COD rule, by the session AND the stored account (see `codOf`).
+    const codMillimes = this.codOf(
+      body,
+      quote,
+      settings,
+      customer
+        ? customer.role === "merchant"
+        : actor.role === "merchant" && account.role === "merchant",
+    );
+
+    // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
+    // account is marked verified only when the proved phone is the account's own.
+    if (needsProof && proofId) {
+      // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
+      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
+        throw refuse("phone_check_id", "invalid");
+    }
+
+    return this.write(actor, body, ctx.scope, at, quote, codMillimes, {
+      verifiedBefore: account.phoneVerified,
+      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
+      returnFeeApplies,
+      customer,
+    });
+  }
+
+  /**
+   * The write of a create, after every refusal: the plan and the insert, with the race of two calls on one key (R202).
+   * `verifiedBefore` is the account's phone_verified_at as it was BEFORE this order (R209): the proof of this order never
+   * confirms this order. Nothing here refuses the body again (RV-22: the guest's proof is already spent when it runs).
+   */
+  private async write(
+    actor: Actor,
+    body: OrderCreate,
+    scope: string | null,
+    at: Date,
+    quote: ReadQuote,
+    codMillimes: number[],
+    phone: {
+      verifiedBefore: boolean;
+      markPhoneVerified: boolean;
+      returnFeeApplies: boolean;
+      customer: PhoneCustomer | null;
+    },
+  ): Promise<OrderOut> {
+    const { port } = this.d;
+    const base = this.basePlan(body, scope, at, quote, codMillimes);
+    const plan: OrderPlan = {
+      ...base,
+      actor,
+      customer: phone.customer,
+      markPhoneVerified: phone.markPhoneVerified,
+      returnFeeApplies: phone.returnFeeApplies,
+      autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
+    };
+    try {
+      return await port.insert(plan);
+    } catch (error) {
+      if (!(error instanceof ScopeTaken) || !scope) throw error;
+      // The same key created the order in another transaction: answer that order (R202).
+      const done = await port.findByScope(actor, scope);
+      // #193: the other call's order is not visible yet: the "busy" answer, ask again with the same key.
+      if (!done) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
+      if (done.bodyHash !== base.bodyHash) throw new ApiError("KEY_REUSED");
+      return done.order;
+    }
+  }
+
+  /** What every create writes, whoever the actor is (a signed-in person or the light account of a guest). */
+  private basePlan(
+    body: OrderCreate,
+    scope: string | null,
+    at: Date,
+    quote: ReadQuote,
+    codMillimes: number[],
+  ): Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified" | "returnFeeApplies"> {
+    return {
+      customer: null,
+      scope,
+      at,
+      quote,
+      body,
+      freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",
+      codMillimes,
+      // A parcel with no COD is `null` for the domain rule (0 means none).
+      proofLevels: codMillimes.map((amount) =>
+        proofLevelFor(
+          { fragile: quote.fragile, codMillimes: amount > 0 ? amount : null },
+          {
+            totalDeclaredValueMillimes: quote.declaredValueMillimes,
+            strongerProofRequested: false,
+          },
+        ),
+      ),
+      addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
+      nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
+      newTrackingNumber: this.d.newTrackingNumber ?? randomTrackingCode,
+      bodyHash: bodyHashOf(this.d.keys, body),
+    };
+  }
+
+  /** R209: the proof of this order marks the account verified for the next orders; it does not confirm this one (#22). */
+  private autoConfirmWith(verifiedBefore: boolean): (f: LockedOrder) => boolean {
+    return (f) =>
+      canAutoConfirm({
+        status: f.status,
+        phoneVerified: verifiedBefore,
+        accountActive: true,
+        addressesPinned: !f.addressUnconfirmed,
+        totalMillimes: f.totalMillimes,
+        capMillimes: f.settings.autoConfirmMaxMillimes,
+        lines: f.lines,
+      });
+  }
+
+  /**
+   * GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant. For a signed-in create `merchant` is the session AND the stored
+   * account (the order is owned by the session's company, and the database trigger of 0023 refuses COD on an order with no
+   * company as the last line); for a guest it is false, so any COD amount is refused before the proof is spent. The cash
+   * ceiling counts all the cash of the order: COD total + the price when the payment is cashDelivery or cashPickup (Helmi's
+   * rule of 11 Dec). Refusing an order above it is a team decision (#189): our addition, the cahier only sets the ceiling per
+   * driver (R304). The ceiling is the admin setting `cash_ceiling_b2b_millimes` (0023). Returns the COD of each parcel (0 = none).
+   */
+  private codOf(
+    body: OrderCreate,
+    quote: ReadQuote,
+    settings: Settings,
+    merchant: boolean,
+  ): number[] {
+    const parcels = body.parcel.parcels;
+    const cod = body.parcel.cod_millimes;
+    const codRefusal = codProblem(
+      {
+        codMillimes: cod,
+        parcelCount: parcels.length,
+        merchant,
+        paymentMode: body.payment_mode,
+        orderTotalMillimes: quote.totalMillimes,
+      },
+      settings.cashCeilingB2bMillimes,
+    );
+    // A guard only: step 0b already refused a wrong length, so this branch is not reached today.
+    if (codRefusal === "length")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
+    if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);
+    return codAmountsOf(cod, parcels.length);
+  }
+
+  /**
+   * Steps 0a to 4 of the create: every refusal that needs no account (text, slots, quote, body against the quote, price,
+   * payment). Shared by the signed-in create and the guest create (#181), which runs them before it looks at the phone.
+   */
+  private async checkBody(
+    actor: Actor | null,
+    body: OrderCreate,
+    at: Date,
+    beforeQuote?: () => Promise<void>,
+  ): Promise<{ quote: ReadQuote; settings: Settings }> {
+    const { port } = this.d;
     // 0a. RV-22: text the database cannot hold, refused before anything is spent.
     const nul = fieldsWithNul(body);
     if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
@@ -289,10 +529,7 @@ export class OrdersService {
       at.getTime(),
     );
     if (slots.length > 0) throw new ApiError("RULE_REFUSED", slots);
-
-    // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
-    const target = phone ? await port.phoneCustomer(actor, body.customer_id!) : null;
-    if (phone && !target) throw new ApiError("NOT_FOUND");
+    await beforeQuote?.();
 
     // 1. The quote: unknown (or purged, 24 h after its expiry) is 404, expired is 410.
     const quote = await port.readQuote(actor, body.quote_id);
@@ -359,114 +596,77 @@ export class OrdersService {
     if (body.payment_mode === "cashDelivery" && body.freight_payer_accepted !== true)
       throw refuse("freight_payer_accepted", "freightPayerRequired");
 
-    // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof. A phone order is for the stored account of
-    // the CUSTOMER (the definer read it): R102 has no staff bypass, and staff hold no proof for the customer's phone.
-    const account: AccountRow | null = target
-      ? {
-          status: "active",
-          phone: target.phone,
-          phoneVerified: target.phoneVerified,
-          role: target.role,
+    return { quote, settings };
+  }
+
+  // ---- POST /v1/orders with no session: the guest (#181, CMD-03) -------------------------------------------
+
+  /**
+   * CMD-03, R101, R102. Every refusal of the body comes first (the same as a signed-in create, COD included: a guest is never
+   * a merchant), then the proof is read WITHOUT spending it. Only then is the phone looked at (R101: nothing before the right
+   * code says whether a phone has an account). A full account is refused with the proof kept (RV-31), and so is a light
+   * account that owes a return fee for a cash order (R605). Otherwise the proof is spent, the light account found or created,
+   * and the order made as that account in ONE transaction. The caller opens the session.
+   */
+  async createAsGuest(
+    body: OrderCreate,
+    ctx: { scope: string | null; locale: Locale },
+  ): Promise<{ order: OrderOut; accountId: string; replay: boolean }> {
+    const { port } = this.d;
+    const bodyHash = bodyHashOf(this.d.keys, body);
+    // R202 first (B1): an order already made with this scope (a retry whose first answer was lost, after the interceptor's
+    // lease) is answered again, before the proof is read: it was spent by the first call. Its owner comes from a definer
+    // (a guest has no actor); the order is then read as that owner. No new session for a replay.
+    if (ctx.scope) {
+      const owner = await port.guestOrderOwner(ctx.scope);
+      if (owner) {
+        const done = await port.findByScope(lightActor(owner), ctx.scope);
+        if (done) {
+          if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+          return { order: done.order, accountId: owner, replay: true };
         }
-      : await port.readAccount(actor);
-    if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
-    if (target && !target.phoneVerified) throw refuse("customer_id", "phoneNotVerified");
-    // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
-    // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
-    const returnFeeApplies = target ? target.role === "individual" : actor.role === "individual";
-    if (returnFeeApplies) {
-      const owed = target ? target.returnBalanceMillimes : await port.returnBalance(actor);
-      if (cashOrderBlocked(body.payment_mode, owed)) throw refuse("payment_mode", "returnFeeDue");
+      }
     }
-
-    // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified. A phone order
-    // needs none (BO-04): the customer's phone is verified, and the staff member took the order by phone.
-    const needsProof = !target && !(account.phoneVerified && account.phone === body.sender.phone);
+    const at = this.now();
+    const { quote, settings } = await this.checkBody(null, body, at);
+    // GH-187: the COD rule with `merchant: false`, before the proof is read (a COD body would reach the trigger of 0023 after the spend).
+    const codMillimes = this.codOf(body, quote, settings, false);
     const proofId = body.phone_check_id ?? null;
-    // Staff cannot bring an SMS proof for another phone: a phone order's sender phone is the customer account's (R102).
-    if (target && normalizePhone(body.sender.phone) !== normalizePhone(target.phone ?? ""))
-      throw refuse("sender.phone", "phoneRequired");
-    if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
-
-    // 5b. GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant, by the session AND the stored account (the order is owned by
-    // the session's company, and the database trigger of 0023 refuses COD on an order with no company as the last line). The
-    // cash ceiling counts all the cash of the order: COD total + the price when the payment is cashDelivery or cashPickup
-    // (Helmi's rule of 11 Dec). Refusing an order above it is a team decision (#189): our addition, the cahier only sets the
-    // ceiling per driver (R304). The ceiling is the admin setting `cash_ceiling_b2b_millimes` (0023), read in step 2.
-    const codRefusal = codProblem(
-      {
-        codMillimes: cod,
-        parcelCount: parcels.length,
-        merchant: target
-          ? target.role === "merchant"
-          : actor.role === "merchant" && account.role === "merchant",
-        paymentMode: body.payment_mode,
-        orderTotalMillimes: quote.totalMillimes,
-      },
-      settings.cashCeilingB2bMillimes,
-    );
-    // A guard only: step 0b already refused a wrong length, so this branch is not reached today.
-    if (codRefusal === "length")
-      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
-    if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);
-    const codMillimes = codAmountsOf(cod, parcels.length);
-
-    // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
-    // account is marked verified only when the proved phone is the account's own.
-    if (needsProof && proofId) {
-      // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
-      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
-        throw refuse("phone_check_id", "invalid");
-    }
-
-    const plan: OrderPlan = {
-      scope: ctx.scope,
-      at,
-      actor,
-      customer: target,
-      quote,
-      body,
-      freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",
-      codMillimes,
-      // A parcel with no COD is `null` for the domain rule (0 means none).
-      proofLevels: codMillimes.map((amount) =>
-        proofLevelFor(
-          { fragile: quote.fragile, codMillimes: amount > 0 ? amount : null },
-          {
-            totalDeclaredValueMillimes: quote.declaredValueMillimes,
-            strongerProofRequested: false,
-          },
-        ),
-      ),
-      addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
-      nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
-      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
-      returnFeeApplies,
-      // R209: the account's own phone_verified_at as it was BEFORE this order (read above). The proof of this order marks the account
-      // verified for the next orders; it does not confirm this one (supervisor, #22).
-      autoConfirm: (f) =>
-        canAutoConfirm({
-          status: f.status,
-          phoneVerified: account.phoneVerified,
-          accountActive: account.status === "active",
-          addressesPinned: !f.addressUnconfirmed,
-          totalMillimes: f.totalMillimes,
-          capMillimes: f.settings.autoConfirmMaxMillimes,
-          lines: f.lines,
-        }),
-      newTrackingNumber: this.d.newTrackingNumber ?? randomTrackingCode,
-      bodyHash,
+    if (!proofId) throw refuse("phone_check_id", "phoneRequired");
+    if (!(await this.d.checks.peek(proofId, body.sender.phone, "order")))
+      throw refuse("phone_check_id", "invalid");
+    // R101 (supervisor, #181 choice A): the phone is the problem, not the proof: 422 on `sender.phone`, the proof kept.
+    const phone = await port.phoneAccount(body.sender.phone);
+    if (phone.kind === "full") throw refuse("sender.phone", "accountExists");
+    // R605 (GH-182): a light account that owes a return fee cannot order in cash again by asking for a new code. Read after the
+    // right code (the balance of a phone is never shown before it) and refused before the spend (RV-22); the insert reads it
+    // again under the account lock as the last line.
+    if (phone.kind === "light" && cashOrderBlocked(body.payment_mode, phone.returnBalanceMillimes))
+      throw refuse("payment_mode", "returnFeeDue");
+    // RV-22: spent before the first write; a failure after this costs one more SMS, never a second use of the proof.
+    if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
+      throw refuse("phone_check_id", "invalid");
+    // B2: the light account and the order in ONE transaction. The checks above ran with this `at` and this quote: the write
+    // does not run them again (RV-22). A light account made by THIS order was not verified before it (R209: no
+    // self-confirmation); one made by an earlier order was.
+    const plan: GuestPlan = {
+      ...this.basePlan(body, ctx.scope, at, quote, codMillimes),
+      returnFeeApplies: true,
+      guest: { phone: body.sender.phone, name: body.sender.name, locale: ctx.locale },
+      autoConfirmFor: (created) => this.autoConfirmWith(!created),
     };
     try {
-      return await port.insert(plan);
+      const done = await port.insertGuest(plan);
+      return { ...done, replay: false };
     } catch (error) {
       if (!(error instanceof ScopeTaken) || !ctx.scope) throw error;
-      // The same key created the order in another transaction: answer that order (R202).
-      const done = await port.findByScope(actor, ctx.scope);
-      // #193: the other call's order is not visible yet: the #139 "busy" answer, ask again with the same key.
-      if (!done) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
-      if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
-      return done.order;
+      // Another call of the same key made the order (the account of this one rolled back with it): answer that order.
+      const owner = await port.guestOrderOwner(ctx.scope);
+      const found = owner ? await port.findByScope(lightActor(owner), ctx.scope) : null;
+      // #193: the other call's order is not visible yet: the "busy" answer, ask again with the same key.
+      if (!owner || !found) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
+      if (found.bodyHash !== plan.bodyHash) throw new ApiError("KEY_REUSED");
+      return { order: found.order, accountId: owner, replay: true };
     }
   }
 

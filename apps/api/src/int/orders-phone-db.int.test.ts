@@ -7,7 +7,7 @@ import type { Actor } from "../http/session.ts";
 import { OrdersRepo } from "../orders/orders.repo.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-221 (P2c): migration 0035 at the database level: BO-04 (the phone order: who may order for a customer, which accounts are a customer),
+// GH-221 (P2c): migration 0037 at the database level: BO-04 (the phone order: who may order for a customer, which accounts are a customer),
 // DR04 (the roles, from the STORED role: RV-19), R102 (the phone of the customer is reported as it is stored), R105 (a closed account),
 // R605 (the return balance of the customer), and the history of the order: the staff member is the actor of its events. Real Postgres, real RLS,
 // the login of the app. The HTTP behaviour is in orders-phone.int.test.ts. All names and phones are fake.

@@ -100,6 +100,9 @@ function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: nu
       inserted.push(plan as never);
       return { id: "o1" } as OrderOut;
     }),
+    phoneAccount: vi.fn(),
+    guestOrderOwner: vi.fn(async () => null),
+    insertGuest: vi.fn(),
     list: vi.fn(),
     get: vi.fn(),
     tracking: vi.fn(async () => null),

@@ -2071,7 +2071,8 @@
       "offTitle": "Vous êtes hors service",
       "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
       "goOn": "Passer en service",
-      "goOff": "Passer hors service"
+      "goOff": "Passer hors service",
+      "activeMission": "Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord."
     },
     "profile": {
       "signOut": "Se déconnecter"
