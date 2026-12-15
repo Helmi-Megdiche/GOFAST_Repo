@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3300;
+const PORT = Number(process.env.E2E_PORT ?? 3300);
 
 /**
  * The back-office e2e (GH-25 25b): a production build served on its own port. Every /v1 call is answered by the spec itself

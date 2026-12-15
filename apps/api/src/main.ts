@@ -6,6 +6,7 @@ import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
+import { cashOptions } from "./cash/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
@@ -47,6 +48,8 @@ await files
   );
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 const dispatch = dispatchOptions({ db });
+// GH-234 (C3): the cash sessions (FIN-06).
+const cash = cashOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
 // GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
 const drivers = driverOptions({
@@ -55,7 +58,7 @@ const drivers = driverOptions({
   authSecret,
   photos: { files, scanner: new ClamdScanner(clamd) },
 });
-const merged = mergeOptions(auth, pricing, orders, me, claims, dispatch, drivers, contact);
+const merged = mergeOptions(auth, pricing, orders, me, claims, dispatch, cash, drivers, contact);
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 const app = await createApp(config, {

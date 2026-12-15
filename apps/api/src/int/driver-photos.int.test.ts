@@ -22,7 +22,7 @@ import { MULTIPART_IP_GATE } from "../http/tokens.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-230 (LIV-10, R502, EX14, 0034): the photo of a failed pickup or delivery, over HTTP and in the database. Every test says what it
+// GH-230 (LIV-10, R502, EX14, 0036): the photo of a failed pickup or delivery, over HTTP and in the database. Every test says what it
 // protects. The scan and the object store are fakes here (the real clamd and S3 are tested apart: scan.test.ts, contact.int.test.ts).
 
 const ORIGIN = "https://gofast.example";
@@ -629,7 +629,7 @@ describe("GH-230 LIV-10: reading a photo (GET /v1/photos/{id})", () => {
   });
 });
 
-describe("GH-230 0034: what the database itself allows", () => {
+describe("GH-230 0036: what the database itself allows", () => {
   const f = "core.create_mission_photo(uuid, text, text, integer, text, timestamptz)";
   const g = "core.photo_file(uuid)";
 
@@ -676,7 +676,7 @@ describe("GH-230 0034: what the database itself allows", () => {
       ["photo_file", "fastgo_driver_writer", true],
     ]);
     for (const r of rows) expect(r.cfg).toContain("search_path=pg_catalog, core, pg_temp");
-    // RV-21: no table-level UPDATE; since 0036 (GH-230 slice 2) the one column the failure-event definer sets, `used_at`, and no other.
+    // RV-21: no table-level UPDATE; since 0037 (GH-230 slice 2) the one column the failure-event definer sets, `used_at`, and no other.
     const upd = await one(
       `select has_table_privilege('fastgo_driver_writer', 'core.mission_photos', 'UPDATE') as t,
               has_column_privilege('fastgo_driver_writer', 'core.mission_photos', 'used_at', 'UPDATE') as used,

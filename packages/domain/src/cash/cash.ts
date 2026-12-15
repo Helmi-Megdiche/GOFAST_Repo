@@ -1,3 +1,4 @@
+import { CASH_HANDOVER_DAY_OFFSET } from "../order/constants";
 import { tunisTimeToUtc } from "../order/slots";
 
 /** R304: B2B is a merchant order (COD included), B2C a private customer. */
@@ -37,7 +38,7 @@ export function ceilingState(
 
 /** R304, D8 (PROVISIONAL: plan #234, approved by Helmi 15 Dec 2026; admin-editable later): the handover is due the Tunis day after the oldest unremitted collection, at the cutoff hour (Tunis). */
 export function handoverDueAt(oldestCollectedAt: number, cutoffHourTunis: number): number {
-  return tunisTimeToUtc(oldestCollectedAt, 1, `${String(cutoffHourTunis).padStart(2, "0")}:00`);
+  return tunisTimeToUtc(oldestCollectedAt, CASH_HANDOVER_DAY_OFFSET, `${String(cutoffHourTunis).padStart(2, "0")}:00`);
 }
 
 export function handoverLate(
@@ -158,6 +159,8 @@ export function checkCashMove(status: CashSessionStatus, input: CashMoveInput): 
         input.resolverId === input.counterId
       )
         return refuse("countedBySelf");
+      // The API validates `decision` first (400, the contract's enum) and the type requires it; a caller that bypasses both gets
+      // `notPending`, never a close.
       if (input.decision !== "justified" && input.decision !== "unjustified")
         return refuse("notPending");
       if (!filled(input.reason)) return refuse("reasonRequired");

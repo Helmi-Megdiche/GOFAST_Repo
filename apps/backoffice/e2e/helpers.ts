@@ -31,7 +31,13 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
-export type Call = { method: string; path: string; search: string; body: unknown };
+export type Call = {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+  headers: Record<string, string>;
+};
 
 const unauthorized = {
   error: {
@@ -62,6 +68,13 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** POST /v1/orders/{id}/confirm and /cancel (26c-2): a reply, or a function of the id and the body. Not given: a failure of the test. */
+    confirm?: Reply | ((id: string, body: unknown) => Reply);
+    cancel?: Reply | ((id: string, body: unknown) => Reply);
+    /** POST /v1/orders/{id}/reschedule (26c-5). */
+    reschedule?: Reply | ((id: string, body: unknown) => Reply);
+    /** Wait this long before answering a POST of an order action, to see the busy state. */
+    actionDelayMs?: number;
   } = {},
 ) {
   const state = {
@@ -74,6 +87,9 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    confirm: initial.confirm,
+    cancel: initial.cancel,
+    reschedule: initial.reschedule,
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -87,7 +103,10 @@ export async function fakeApi(
     } catch {
       body = undefined;
     }
-    state.calls.push({ method: request.method(), path, search: url.search, body });
+    const call: Call = { method: request.method(), path, search: url.search, body, headers: {} };
+    // Not enumerable: specs that compare whole calls with toEqual keep working; a spec that wants a header reads it.
+    Object.defineProperty(call, "headers", { value: request.headers(), enumerable: false });
+    state.calls.push(call);
     const json = (reply: Exclude<Reply, "abort">) =>
       route.fulfill({
         status: reply.status,
@@ -123,6 +142,16 @@ export async function fakeApi(
           : pick;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
+    }
+    const action = /^\/v1\/orders\/([^/]+)\/(confirm|cancel|reschedule)$/.exec(path);
+    if (request.method() === "POST" && action) {
+      const pick = state[action[2] as "confirm" | "cancel" | "reschedule"];
+      if (pick !== undefined) {
+        const reply = typeof pick === "function" ? pick(action[1]!, body) : pick;
+        if (initial.actionDelayMs) await new Promise((r) => setTimeout(r, initial.actionDelayMs));
+        if (reply === "abort") return route.abort("connectionfailed");
+        return json(reply);
+      }
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

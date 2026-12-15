@@ -1,5 +1,5 @@
 -- GH-230 LIV-04 R502: the `pickedUp` and `pickupFailed` events of a pickup mission (POST /v1/missions/{id}/events), slice 2 of P1c.
--- Numbered 0036: main has 0034_light_account.sql and slice 1 (PR #282) has 0035_mission_photos.sql, so this one is above both.
+-- Numbered 0037: main has 0036_mission_photos.sql (PR #282) and 0035 (cash) below it, so this one is above both.
 --
 -- * Two definers owned by the NOLOGIN `fastgo_driver_writer`, in the shape of `mission_arrived` (0033): `mission_picked_up` and
 --   `mission_pickup_failed`. The caller comes from the request (`core.app_user_id()`), never from a parameter.

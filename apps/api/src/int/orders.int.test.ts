@@ -304,6 +304,7 @@ describe("definer functions", () => {
       "create_account",
       "create_claim",
       "create_contact_request",
+      "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "declare_loss",
       "driver_create_account",
       "driver_device_active",
@@ -325,8 +326,11 @@ describe("definer functions", () => {
       "loss_json",
       "mark_phone_verified",
       "mission_arrived",
+      "mission_picked_up",
+      "mission_pickup_failed",
       "move_parcel",
       "order_phone_account",
+      "photo_file",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
@@ -441,6 +445,10 @@ describe("definer functions", () => {
         "accept_mission",
         "refuse_mission",
         "mission_arrived",
+        "mission_picked_up",
+        "mission_pickup_failed",
+        "create_mission_photo",
+        "photo_file",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
@@ -453,6 +461,10 @@ describe("definer functions", () => {
             "accept_mission",
             "refuse_mission",
             "mission_arrived",
+            "mission_picked_up",
+            "mission_pickup_failed",
+            "create_mission_photo",
+            "photo_file",
           ].includes(f.proname),
           ro: false,
           worker: false,
