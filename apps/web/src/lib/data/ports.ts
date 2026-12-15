@@ -14,6 +14,16 @@ import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
+import type {
+  ClaimContext,
+  ClaimResult,
+  ClaimRow,
+  CreateClaimResult,
+  NewClaim,
+  PostMessageResult,
+  ReopenResult,
+} from "./claims";
+import type { AttachmentMeta } from "./claim-model";
 
 /**
  * W16. `pickup` is null when the source does not give the window (api, #140). `cancelOffer` and
@@ -302,4 +312,37 @@ export interface ProfilePort {
   closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
   /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
   closeAccount(session: Session): Promise<CloseOutcome>;
+}
+
+/**
+ * ESP-06 (GH-33): the client's claims (C06, C07). Like the others: codes, ISO dates and states, never
+ * text. 401 throws AuthRequiredError, a cut NetworkError, any other unexpected answer ServerError.
+ * RV-28: what the api does not carry is hidden by a capability here, never shown as a mock default.
+ */
+export interface ClaimsPort {
+  readonly kind: "mock" | "api";
+  /** The api L1 contract has no attachments (Part of #24): the form and the reply hide the picker. */
+  readonly attachmentsAvailable: boolean;
+  /** What is wrong with a message before it is sent (api: over the cap). The blank case is the form's own. */
+  messageProblem(message: string): "tooLong" | null;
+  /** GET /v1/tickets. */
+  list(session: Session): Promise<ClaimRow[]>;
+  /** GET /v1/tickets/{ref}. A claim that is not hers is `notFound`. */
+  get(session: Session, ref: string): Promise<ClaimResult>;
+  /** What C07 needs to open (`commande`, `facture`). */
+  context(
+    session: Session,
+    query: { commande: string | null; facture: string | null },
+  ): Promise<ClaimContext>;
+  /** POST /v1/tickets with an Idempotency-Key. */
+  create(session: Session, input: NewClaim, key: string): Promise<CreateClaimResult>;
+  /** POST /v1/tickets/{ref}/messages with an Idempotency-Key. */
+  postMessage(
+    session: Session,
+    ref: string,
+    input: { message: string; attachments: AttachmentMeta[] },
+    key: string,
+  ): Promise<PostMessageResult>;
+  /** POST /v1/tickets/{ref}/reopen (replay by state: no key). */
+  reopen(session: Session, ref: string): Promise<ReopenResult>;
 }

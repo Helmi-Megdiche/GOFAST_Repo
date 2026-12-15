@@ -30,9 +30,18 @@ import {
   updateAddress,
 } from "./address-book";
 import { loadAddressBook } from "./address-book-reader";
+import {
+  createClaim,
+  getClaim,
+  getClaimContext,
+  listClaims,
+  postClaimMessage,
+  reopenClaim,
+} from "./claims";
 import type {
   AddressBookPort,
   AuthPort,
+  ClaimsPort,
   OrderAccountPort,
   OrdersPort,
   PricingPort,
@@ -223,5 +232,20 @@ export function createMockOrderAccount(): OrderAccountPort {
       isVerifiedPhoneForSession(draftPhone) ? "verified" : "needsCode",
     returnBalanceMillimes,
     claimPhone: claimOrderPhone,
+  };
+}
+
+/** The mock claims behind ClaimsPort (ESP-06): today's functions, behaviour unchanged. */
+export function createMockClaims(): ClaimsPort {
+  return {
+    kind: "mock",
+    attachmentsAvailable: true,
+    messageProblem: () => null,
+    list: listClaims,
+    get: getClaim,
+    context: getClaimContext,
+    create: createClaim,
+    postMessage: postClaimMessage,
+    reopen: reopenClaim,
   };
 }
