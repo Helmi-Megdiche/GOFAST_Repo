@@ -219,3 +219,4 @@ Ctrl-C; `ignore` lets offers expire). Offers come from the dispatch route `POST 
 keeps the session token in memory only. Before any call it refuses: `NODE_ENV` or `APP_ENV` production, a database without
 `fastgo.staging_enrol = on` (read with `DATABASE_MIGRATOR_URL`), and a `SIM_API_URL` that is not `localhost`, `127.0.0.1`, `::1` or a host
 of `STAGING_API_HOSTS` in `sim-cli.ts` (empty until the staging server exists: add its host there, https only).
+Then, before any sign-in (so before any PIN is sent), it asks the API itself: `GET /v1/staging` must answer 200 `{ "staging_enrol": true }` (the API's own read of the database setting, public, nothing else in the answer), or the command stops.

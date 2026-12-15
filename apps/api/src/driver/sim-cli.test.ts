@@ -37,14 +37,25 @@ const signedIn = {
 type Route = Reply | ((n: number, body: unknown) => Reply);
 function fakeApi(routes: Record<string, Route>) {
   const calls: Call[] = [];
+  // S1: GET /v1/staging answers "staging" unless a test gives its own route; it is kept apart from `calls` (the sign-in and what
+  // follows), with its init, and `order` is every request in the order made.
+  const stagingCalls: { init: RequestInit | undefined; before: number }[] = [];
+  const order: string[] = [];
   const seen = new Map<string, number>();
   const fetch = (async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     const key = `${method} ${url.pathname}`;
+    order.push(key);
+    if (key === "GET /v1/staging") stagingCalls.push({ init, before: calls.length });
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
     const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+    if (key === "GET /v1/staging" && !routes[key])
+      return new Response(JSON.stringify({ staging_enrol: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     calls.push({
       method,
       url: url.pathname + url.search,
@@ -62,7 +73,7 @@ function fakeApi(routes: Record<string, Route>) {
       headers: { "content-type": "application/json", ...r.headers },
     });
   }) as typeof globalThis.fetch;
-  return { fetch, calls };
+  return { fetch, calls, stagingCalls, order };
 }
 
 function fakeClock(onSleep?: (totalMs: number) => void): Clock & { t: number } {
@@ -120,6 +131,11 @@ function harness(
   };
 }
 
+const stagingOk = () =>
+  new Response(JSON.stringify({ staging_enrol: true }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
 const signOutOk: Reply = { status: 204 };
 const signinOnly = { "POST /v1/driver/sessions": signedIn, "DELETE /v1/sessions": signOutOk };
 
@@ -463,7 +479,8 @@ describe("GH-205 T-sim: single commands", () => {
   it("a network failure is a line and exit 1, never the token", async () => {
     const h = harness({ routes: signinOnly });
     const failing: Deps = {
-      fetch: (async () => {
+      fetch: (async (input: string | URL) => {
+        if (String(input).endsWith("/v1/staging")) return stagingOk();
         throw new TypeError("fetch failed");
       }) as typeof fetch,
       clock: fakeClock(),
@@ -806,6 +823,7 @@ describe("GH-205 T-sim: review round 1", () => {
         redirect: init?.redirect,
         body: init?.body ? String(init.body) : undefined,
       });
+      if (String(input).endsWith("/v1/staging")) return stagingOk();
       if (String(input).startsWith("http://localhost:4000")) {
         if (init?.redirect === "error") throw new TypeError("fetch failed");
         return fakeFetch(evil, init);
@@ -827,8 +845,11 @@ describe("GH-205 T-sim: review round 1", () => {
       },
     );
     expect(code).toBe(1);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.redirect).toBe("error");
+    expect(seen.map((c) => c.url.replace("http://localhost:4000", ""))).toEqual([
+      "/v1/staging",
+      "/v1/driver/sessions",
+    ]);
+    expect(seen.every((c) => c.redirect === "error")).toBe(true);
     expect(seen.some((c) => c.url.includes(":4002"))).toBe(false);
     expect(lines.join("\n")).not.toContain(TOKEN);
   });
@@ -1085,5 +1106,106 @@ describe("GH-205 T-sim: review round 1", () => {
     });
     await h.run(["run", "--policy", "ignore", "--every", "5", "--for", "7"]);
     expect(clock.t - start).toBe(7000);
+  });
+});
+
+describe("GH-205 T-sim S1 (Helmi, 15 Dec): the API tells its own staging switch before any PIN is sent", () => {
+  const refused = async (staging: Route | undefined, extra: Record<string, Route> = {}) => {
+    const h = harness({
+      routes: { ...signinOnly, ...(staging ? { "GET /v1/staging": staging } : {}), ...extra },
+    });
+    const r = await h.run(["signin"]);
+    return { h, r };
+  };
+
+  it("asks GET /v1/staging first: no body, no token, no redirect, and before the sign-in", async () => {
+    const h = harness({ routes: signinOnly });
+    const r = await h.run(["signin"]);
+    expect(r.code).toBe(0);
+    expect(h.api.order.slice(0, 2)).toEqual(["GET /v1/staging", "POST /v1/driver/sessions"]);
+    expect(h.api.stagingCalls).toHaveLength(1);
+    const init = h.api.stagingCalls[0]!.init!;
+    expect(init.redirect).toBe("error");
+    expect(init.body).toBeUndefined();
+    expect(JSON.stringify(init.headers)).not.toMatch(/authorization/i);
+    expect(h.api.stagingCalls[0]!.before).toBe(0);
+  });
+
+  it("refuses unless the answer is 200 and staging_enrol is exactly true; nothing else is sent, so no PIN leaves", async () => {
+    const cases: [string, Route][] = [
+      ["false", { status: 200, body: { staging_enrol: false } }],
+      ["a string", { status: 200, body: { staging_enrol: "true" } }],
+      ["1", { status: 200, body: { staging_enrol: 1 } }],
+      ["a missing field", { status: 200, body: {} }],
+      ["an array", { status: 200, body: [true] }],
+      ["null", { status: 200 }],
+      ["404 (an API without the route)", { status: 404, body: { error: { code: "NOT_FOUND" } } }],
+      ["500", { status: 500, body: { staging_enrol: true } }],
+      ["204", { status: 204 }],
+      ["a redirect", { status: 307, headers: { location: "http://127.0.0.1:4002/v1/staging" } }],
+    ];
+    for (const [name, route] of cases) {
+      const { h, r } = await refused(route);
+      expect(r.code, name).toBe(1);
+      expect(r.text, name).toMatch(/staging/i);
+      expect(h.api.order, name).toEqual(["GET /v1/staging"]);
+      expect(r.text, name).not.toContain(PIN);
+      expect(r.text, name).not.toContain(TOKEN);
+    }
+  });
+
+  it("refuses when the request itself fails (a network error), with no sign-in", async () => {
+    const order: string[] = [];
+    const lines: string[] = [];
+    const code = await main(
+      ["signin"],
+      OK_ENV,
+      { log: (l) => lines.push(l), err: (l) => lines.push(l) },
+      {
+        fetch: (async (input: string | URL) => {
+          order.push(String(input));
+          throw new TypeError("fetch failed");
+        }) as typeof fetch,
+        clock: fakeClock(),
+        connect: async () => ({ query: async () => ({ rows: [1] }), close: async () => undefined }),
+      },
+    );
+    expect(code).toBe(1);
+    expect(order).toEqual(["http://localhost:4000/v1/staging"]);
+    expect(lines.join("\n")).not.toContain(PIN);
+  });
+
+  it("the database check stays: a database without the switch refuses even when the API says true, and the API is not asked", async () => {
+    const h = harness({
+      switchOn: false,
+      routes: { ...signinOnly, "GET /v1/staging": { status: 200, body: { staging_enrol: true } } },
+    });
+    const r = await h.run(["signin"]);
+    expect(r.code).toBe(1);
+    expect(h.api.order).toEqual([]);
+  });
+
+  it("every command asks first, then signs in (not only signin)", async () => {
+    for (const argv of [["duty", "on"], ["missions"]]) {
+      const { h } = await refused({ status: 200, body: { staging_enrol: false } });
+      expect(h.api.order).toEqual(["GET /v1/staging"]);
+      const h2 = harness({
+        routes: {
+          ...signinOnly,
+          "PUT /v1/driver/duty": { status: 200, body: { on_duty: true } },
+          "GET /v1/driver/missions": { status: 200, body: { items: [] } },
+        },
+      });
+      await h2.run(argv);
+      expect(h2.api.order[0]).toBe("GET /v1/staging");
+      const refusedRun = harness({
+        routes: {
+          ...signinOnly,
+          "GET /v1/staging": { status: 200, body: { staging_enrol: false } },
+        },
+      });
+      expect((await refusedRun.run(argv)).code).toBe(1);
+      expect(refusedRun.api.order).toEqual(["GET /v1/staging"]);
+    }
   });
 });

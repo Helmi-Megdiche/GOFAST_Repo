@@ -13,6 +13,9 @@ import type { Operator } from "../db/operator.ts";
 //   2. DATABASE_MIGRATOR_URL is needed and the database must have `fastgo.staging_enrol = on` (the same catalog read the enrolment
 //      definers do, migration 0022). A phone this database enrols and signs in is therefore a staging one (guard 4 is that sign-in).
 //   3. SIM_API_URL points at loopback, or at a host listed in STAGING_API_HOSTS (https only for the latter). Anything else is refused.
+//   3b. (round 2, S1) before any sign-in, GET /v1/staging on that API (no redirect, no secret): it must answer 200 with
+//      `staging_enrol: true`, the API's own read of the database setting. Guard 2 stays as an extra check, but it only proves the database
+//      this machine can reach; this one proves the API that would receive the PIN.
 //   4. (round 1, S4) HTTP_PROXY, HTTPS_PROXY, ALL_PROXY or NODE_USE_ENV_PROXY set (any case), or --use-env-proxy in NODE_OPTIONS: refused,
 //      so "localhost" is never the proxy's view of localhost. Every fetch also refuses redirects (B1) and the session is signed out at the
 //      end of every command (S3).
@@ -156,6 +159,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 function describe(method: string, path: string, r: Reply): string {
   const json = isRecord(r.json) ? r.json : null;
   if (r.status >= 200 && r.status < 300) {
+    if (path === "/v1/staging") return `staging_enrol=${String(json?.["staging_enrol"])}`;
     if (path === "/v1/driver/sessions")
       return `signed in, driver ${String(json?.["driver_id"] ?? "?")}`;
     if (json && Array.isArray(json["items"])) return `${json["items"].length} mission(s)`;
@@ -221,6 +225,15 @@ class Session {
       this.say(`${method} ${path} -> network error: ${(error as Error).message}`);
     }
     return reply;
+  }
+
+  /**
+   * S1 (Helmi, 15 Dec): the API tells its own staging switch, before any secret is sent. True only for a 200 whose body is exactly
+   * `{ staging_enrol: true }`; a 404 (an API without the route), a redirect, a network error or anything else is false.
+   */
+  async apiIsStaging(): Promise<boolean> {
+    const r = await this.call("GET", "/v1/staging");
+    return r.status === 200 && isRecord(r.json) && r.json["staging_enrol"] === true;
   }
 
   async signIn(deviceId: string, pin: string): Promise<boolean> {
@@ -441,6 +454,13 @@ export async function main(
 
   const session = new Session(origin, deps, out);
   try {
+    // S1: the guard that ties the switch to the API actually called (the database above may be another one: a tunnel, a local copy).
+    if (!(await session.apiIsStaging())) {
+      out.err(
+        "the API at SIM_API_URL does not say it is a staging one (GET /v1/staging must answer 200 with staging_enrol true): no PIN is sent",
+      );
+      return 1;
+    }
     if (!(await session.signIn(deviceId, pin))) return 1;
     return await execute(session, command, deps);
   } catch (error) {
