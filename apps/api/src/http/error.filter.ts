@@ -79,7 +79,7 @@ export class ErrorFilter implements ExceptionFilter {
 
     let code: ErrorCode = "INTERNAL_ERROR";
     let status = 500;
-    let fields: FieldError[] = [];
+    let fields: readonly FieldError[] = [];
     let retryAfter: number | undefined;
 
     if (error instanceof ApiError) {

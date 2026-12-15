@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { cancelFeeOf, cancelOption, isStorableTimestamp } from "@fastgo/domain";
+import { cancelFeeOf, cancelOption, cashOrderBlocked, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -13,6 +13,7 @@ import {
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
+  type OrderDetailOut,
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
@@ -123,15 +124,23 @@ export class OrdersRepo implements OrdersPort {
     return this.run(actor, (tx) => this.pricing.settingsRow(tx));
   }
 
+  async returnBalance(actor: Actor): Promise<number> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+      return Number((r.rows[0] as Raw).b);
+    });
+  }
+
   async readAccount(actor: Actor): Promise<AccountRow | null> {
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
-        sql`select status, phone_e164, phone_verified_at from core.accounts where id = ${actor.userId}::uuid`,
+        sql`select status, role, phone_e164, phone_verified_at from core.accounts where id = ${actor.userId}::uuid`,
       );
       const a = (r.rows as Raw[])[0];
       return a
         ? {
             status: a.status as string,
+            role: a.role as string,
             phone: (a.phone_e164 as string | null) ?? null,
             phoneVerified: a.phone_verified_at != null,
           }
@@ -157,6 +166,13 @@ export class OrdersRepo implements OrdersPort {
         )
       ).rows[0] as Raw | undefined;
       if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
+      // R605 (GH-182, B1): the return balance read again under the account lock, before anything is written. The service refused it
+      // before the proof was spent; a refusal here costs the proof only when a charge was written in between (a race).
+      if (plan.returnFeeApplies) {
+        const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
+        if (cashOrderBlocked(body.payment_mode, Number((r.rows[0] as Raw).b)))
+          throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
+      }
       const address = async (
         a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
         zoneId: string,
@@ -210,10 +226,10 @@ export class OrdersRepo implements OrdersPort {
       );
       const values = body.parcel.parcels.map(
         (p, i) =>
-          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevel})`,
+          sql`(${orderId}::uuid, ${i + 1}, ${`${tracking}-${i + 1}`}, ${body.parcel.type}, ${p.weight_g}, ${plan.proofLevels[i]!}, ${plan.codMillimes[i]!})`,
       );
       await tx.execute(
-        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level) values ${sql.join(values, sql`, `)}`,
+        sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
       );
       await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
       if (plan.markPhoneVerified) {
@@ -343,7 +359,7 @@ export class OrdersRepo implements OrdersPort {
     );
     const parcels = (
       await tx.execute(
-        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts from core.parcels
+        sql`select id, order_id, position, barcode, size, weight_declared_g, weight_measured_g, proof_level, status, attempts, cod_millimes from core.parcels
              where order_id in (${ids}) order by order_id, position nulls last, created_at, id`,
       )
     ).rows as Raw[];
@@ -415,10 +431,26 @@ export class OrdersRepo implements OrdersPort {
     return { items, more };
   }
 
-  async get(actor: Actor, id: string): Promise<OrderOut | null> {
+  async get(actor: Actor, id: string): Promise<OrderDetailOut | null> {
     return this.run(actor, async (tx) => {
       const order = (await this.read(tx, sql`o.id = ${id}::uuid`))[0];
-      return order ? stripCursor(order) : null;
+      if (!order) return null;
+      // 120b: the order's own events (not those of its parcels or missions), oldest first. Only the status and the
+      // time are named: never `actor_id` or `location` (the app may select every column, RV-18).
+      const events = (
+        await tx.execute(
+          sql`select e.to_status, e.occurred_at from core.status_events e
+               where e.order_id = ${id}::uuid and e.subject_type = 'order'
+               order by e.occurred_at, e.seq`,
+        )
+      ).rows as Raw[];
+      return {
+        ...stripCursor(order),
+        events: events.map((e) => ({
+          status: e.to_status as OrderDetailOut["events"][number]["status"],
+          at: iso(e.occurred_at),
+        })),
+      };
     });
   }
 
@@ -606,7 +638,14 @@ export function toOrder(
       proof_at: proofAt.get(p.id as string) ?? null,
       status: p.status as OrderOut["parcels"][number]["status"],
       attempts: int(p.attempts),
+      cod_millimes: int(p.cod_millimes),
     })),
+    // GH-187 (review S1): the cash still to collect, so a `canceled` parcel does not count (its own cod_millimes keeps the amount set
+    // at order time). A canceled order answers 0.
+    cod_total_millimes: parcels.reduce(
+      (sum, p) => (p.status === "canceled" ? sum : sum + int(p.cod_millimes)),
+      0,
+    ),
     loss_reported: parcels.some((p) => p.status === "lost"),
     cancel: r.canceled_at
       ? {

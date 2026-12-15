@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   # What a change needs, decided by .github/scripts/changes.sh (rules and tests are there, #114):
-  # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards.
+  # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards,
+  # `smoke` = the full-stack smoke job (GH-183).
   # A push to main is always everything. Plain git and bash, no third-party action.
   changes:
     name: Changed files
@@ -26,6 +27,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       api: ${{ steps.diff.outputs.api }}
       web: ${{ steps.diff.outputs.web }}
+      smoke: ${{ steps.diff.outputs.smoke }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -545,6 +547,116 @@ jobs:
           echo "API integration tests did not pass."
           exit 1
 
+  # GH-183: the full-stack smoke. The real stack (infra/compose: postgres, pgbouncer, redis, api, ws, web, Caddy) is built and
+  # started, seeded with one fake customer account and two fake staff accounts (an admin and an agent, GH-224), and 10
+  # Playwright tests (setup, SMK-01 to SMK-09) drive the website and the staff routes against the real API through Caddy
+  # (apps/web/playwright.smoke.config.ts). It catches what two green CIs missed in #157: no order could be placed.
+  # NOT a required check and NOT part of the "E2E" summary below: a red smoke does not block a merge until the team decides.
+  # The worker is not started (`--scale worker=0`): the SMS codes then stay in core.outbox, where sms-code.sh reads them.
+  # No image layer cache for now: the first CI runs give the build time (Task 3b decides). Fake data only.
+  e2e-smoke:
+    name: E2E full stack (smoke)
+    needs: [changes]
+    if: ${{ needs.changes.outputs.smoke == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Playwright version
+        id: pw
+        working-directory: apps/web
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium and its system libraries
+        working-directory: apps/web
+        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
+        timeout-minutes: 12
+        env:
+          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+
+      # Plain build, no layer cache (review S3): the first CI runs give the build time, then 3b decides whether a cache pays.
+      # The web is built with the API domains and the site URL of the smoke env file inlined.
+      - name: Build the images
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env build api web caddy
+
+      # No worker: it would send the SMS and empty the code from core.outbox (smoke/sms-code.sh). --wait: every service healthy.
+      - name: Start the stack
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
+
+      - name: Seed the smoke account and the fake staff (GH-224)
+        working-directory: infra/compose
+        run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
+
+      # smoke.env sets WAF_ENGINE=On (GH-235): the smoke tests are the false-positive test of the WAF, a block is a 403 in a test.
+      - name: Run the smoke tests
+        run: pnpm --filter @fastgo/web test:e2e:smoke
+
+      # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Only WAF hits are logged (blocked 403/413 or a rule matched), not app 4xx/5xx, so the count is WAF hits only. Not a gate: a 403 already fails a test.
+      - name: WAF hits in the job summary
+        if: ${{ always() }}
+        working-directory: infra/compose
+        run: |
+          n=$(docker compose --env-file smoke/smoke.env logs --no-color caddy 2>/dev/null | grep -c '"transaction"' || true)
+          echo "WAF (WAF_ENGINE=On), audit lines in the smoke run: ${n:-0}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report, traces and screenshots
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-smoke-failures
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report-smoke
+          retention-days: 14
+
+      - name: Container logs
+        if: ${{ failure() || cancelled() }}
+        working-directory: infra/compose
+        run: |
+          docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api web caddy migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+
+      - name: Upload the container logs
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-compose-logs
+          path: smoke-compose.log
+          retention-days: 14
+
+      - name: Stop the stack and erase its data
+        if: ${{ always() }}
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env down -v
+
   # Server scripts and workflows (#14 PR 4): shell only, no pnpm, about a minute. Linters and the base image are
   # pinned by digest. The deploy tests use fake docker, curl and git; the setup test changes users, so it runs
   # in a throwaway container.
@@ -565,6 +677,9 @@ jobs:
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
+          infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
+          infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
+          infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
@@ -576,6 +691,28 @@ jobs:
           bash .github/scripts/install-chromium.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
+          bash infra/proof/test/staging-only.test.sh
+          bash infra/proof/test/backup.test.sh
+          bash infra/proof/test/restore-test.test.sh
+          bash infra/proof/test/t58.test.sh
+
+      # The WAF (GH-235): builds the Caddy of infra/docker/caddy.Dockerfile with xcaddy (versions read from that file) and
+      # runs it against a stub upstream: attacks 403, normal use passes, 5 MB ok and 6 MB 413, /ws, no secrets in the logs.
+      # Go 1.26 is what coraza-caddy v2.6.2 needs (the runner's Go is older: the toolchain is fetched, pinned here).
+      # Go modules and build cache: the xcaddy build is about 2 minutes cold. Keyed on the Dockerfile (versions) and the test script.
+      - name: Go cache for the WAF test
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-waf-${{ runner.os }}-${{ hashFiles('infra/docker/caddy.Dockerfile', 'infra/compose/waf.test.sh') }}
+
+      - name: WAF tests (Caddy with Coraza, built here)
+        timeout-minutes: 10
+        env:
+          GOTOOLCHAIN: go1.26.0
+        run: bash infra/compose/waf.test.sh
 
       - name: actionlint (all workflows)
         run: >-

@@ -1,7 +1,7 @@
 import { lastValueFrom, of } from "rxjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./errors.ts";
-import { IdempotencyInterceptor, type IdempotencyStore } from "./idempotency.ts";
+import { IdempotencyInterceptor, MAX_WAIT_MS, type IdempotencyStore } from "./idempotency.ts";
 
 // #193: a second call with the same key that is still running after the wait answers the #139 "busy" (409 STATE_CONFLICT,
 // field `request`, reason `busy`): the one 409 a client may get from any write and must ask again for, with the same key.
@@ -28,7 +28,7 @@ describe("#193: the idempotency wait gives up with 409 request busy", () => {
     const answer = lastValueFrom(
       new IdempotencyInterceptor(store).intercept(context, { handle }),
     ).catch((e: unknown) => e);
-    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS + 1_000);
     const e = (await answer) as ApiError;
     expect(e).toBeInstanceOf(ApiError);
     expect([e.status, e.code, e.fields]).toEqual([

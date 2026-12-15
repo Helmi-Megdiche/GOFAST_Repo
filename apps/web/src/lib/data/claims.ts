@@ -1,7 +1,11 @@
 import {
   attachmentError,
   type AttachmentError,
-  CLAIM_REOPEN_WINDOW_MS,
+  canReopen,
+  canReply,
+  claimStateOf,
+  type ClaimState,
+  reopenableUntilMs,
   type ServiceCode,
 } from "@fastgo/domain";
 import { now } from "../order/clock";
@@ -32,24 +36,17 @@ import type { Session } from "./session";
  * réclamation"). Replay by key (ADR-6). No refund is ever computed here (R802, R803).
  */
 
-/** What the client sees: the three mockup statuses (H13) plus "archived" (R804), which is derived. */
-export type ClaimState = "open" | "toComplete" | "resolved" | "archived";
-
-/** R804: archived once the reopen window after the closing has passed, or when `archivedAt` is set.
- * A `resolved` ticket must have `closedAt` (the back-office sets both in one write): without it the window never starts and the claim would stay reopenable forever. */
-export function claimStateOf(ticket: Ticket, atMs: number): ClaimState {
-  if (ticket.archivedAt) return "archived";
-  if (ticket.status === "resolved" && ticket.closedAt) {
-    if (atMs >= Date.parse(ticket.closedAt) + CLAIM_REOPEN_WINDOW_MS) return "archived";
-  }
-  return ticket.status;
-}
+/**
+ * What the client sees: the three mockup statuses (H13) plus "archived" (R804), which is derived. GH-24 S1: the rule is the one of the API
+ * (packages/domain/src/claims/state.ts): archived from exactly `closedAt` + 30 days, or when `archivedAt` is set.
+ */
+export { claimStateOf, type ClaimState } from "@fastgo/domain";
 
 /** Until when a closed claim can be reopened; null when it is not closed. */
-const reopenableUntil = (ticket: Ticket): string | null =>
-  ticket.status === "resolved" && ticket.closedAt
-    ? new Date(Date.parse(ticket.closedAt) + CLAIM_REOPEN_WINDOW_MS).toISOString()
-    : null;
+const reopenableUntil = (ticket: Ticket): string | null => {
+  const until = reopenableUntilMs(ticket);
+  return until === null ? null : new Date(until).toISOString();
+};
 
 function ownTicket(session: Session, ref: string): Ticket | null {
   seedBillingFixtures();
@@ -90,7 +87,10 @@ export async function listClaims(session: Session): Promise<ClaimRow[]> {
 
 export type ClaimOrderInfo = {
   code: string;
-  service: ServiceCode;
+  /** null: the source does not say (api, GET /v1/tickets/{id} has no order block). */
+  service: ServiceCode | null;
+  /** Api only: the value is not known here, so the rules block must not say "no declared value" (RV-28). */
+  declaredValueUnknown?: true;
   /** R802: the declared value of the order's parcels, when there is one. Shown, never used in a refund. */
   declaredValueMillimes: number | null;
   /** When the last parcel was handed over, if any. */
@@ -174,8 +174,8 @@ export async function getClaim(session: Session, ref: string): Promise<ClaimResu
           attachments: m.attachments,
         })),
       reopenableUntil: state === "resolved" ? reopenableUntil(ticket) : null,
-      canReply: state === "open" || state === "toComplete",
-      canReopen: state === "resolved",
+      canReply: canReply(state),
+      canReopen: canReopen(state),
     },
   };
 }
@@ -242,6 +242,12 @@ export type ClaimError =
   | "invoiceNotFound"
   | "categoryInvalid"
   | "messageRequired"
+  /** Api: a NUL character (400 on `message`). */
+  | "messageInvalid"
+  /** Api: the text as sent is over the cap (400 maxLength on `message`). */
+  | "messageTooLong"
+  /** Api: 403, the account may not do this (closed during the request). */
+  | "accessDenied"
   | "idempotencyConflict"
   | `attachment.${AttachmentError}`;
 
@@ -400,7 +406,9 @@ export type ReopenResult =
   | { status: "reopened" }
   | { status: "notFound" }
   | { status: "notClosed" }
-  | { status: "archived" };
+  | { status: "archived" }
+  /** Api: 403. */
+  | { status: "denied" };
 
 /** Mock of the reopen route: allowed while the claim is closed and the window has not passed (R804). */
 export async function reopenClaim(session: Session, ref: string): Promise<ReopenResult> {

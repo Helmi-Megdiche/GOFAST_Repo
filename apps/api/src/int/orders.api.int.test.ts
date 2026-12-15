@@ -710,6 +710,24 @@ describe("GH-22 R503: a bad slot is a 422 before the proof is spent, never a 500
       (b) => ({ sender: { ...b.sender, slot: window(-3, -1) } }),
       "sender.slot",
     ],
+    // GH-26 R7 (answer A, comment on #26, 8 Dec 19:43Z): the pickup starts where the delivery slot ends (built from one clock read)
+    [
+      "a pickup that starts where the delivery slot ends",
+      (b) => {
+        const delivery = window(48, 50);
+        return {
+          service: { code: "scheduled", slot: delivery },
+          sender: {
+            ...b.sender,
+            slot: {
+              start_at: delivery.end_at,
+              end_at: new Date(Date.parse(delivery.end_at) + 3_600_000).toISOString(),
+            },
+          },
+        };
+      },
+      "sender.slot",
+    ],
   ];
   for (const [index, [name, over, field]] of cases.entries()) {
     it(`${name}: 422 slotInvalid on ${field}, nothing written, and the same proof still works`, async () => {
@@ -1064,6 +1082,46 @@ describe("GH-22 RV-22: every database check the input can reach is answered firs
 });
 
 describe("GH-22 T55: GET /v1/orders and GET /v1/orders/{id}", () => {
+  it("GH-120 120b: GET /v1/orders/{id} carries the order's own events, oldest first, status and time only; the list carries none", async () => {
+    ip = "10.20.3.4";
+    const a = await customer();
+    const b = await customer();
+    const order = (await place(a, orderBody(await newQuote(), a))).json();
+    const canceled = await call("POST", `/v1/orders/${order.id}/cancel`, {
+      body: { accepted_fee: "none" },
+      cookie: a.cookie,
+    });
+    expect(canceled.statusCode, JSON.stringify(canceled.json())).toBe(200);
+    // an event of another subject (a parcel) must not show among the order's events
+    await q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at)
+       select o.id, 'parcel', p.id, 'received', 'canceled', now() from core.orders o join core.parcels p on p.order_id = o.id where o.id = $1 limit 1`,
+      [order.id],
+    );
+    const stored = (
+      await q(
+        `select to_status, occurred_at from core.status_events where order_id = $1 and subject_type = 'order' order by occurred_at, seq`,
+        [order.id],
+      )
+    ).rows;
+    expect(stored.length).toBeGreaterThanOrEqual(2);
+    const read = await call("GET", `/v1/orders/${order.id}`, { cookie: a.cookie });
+    expect(read.statusCode).toBe(200);
+    const detail = read.json();
+    expect(detail.events).toEqual(
+      stored.map((e) => ({ status: e.to_status, at: new Date(e.occurred_at).toISOString() })),
+    );
+    expect(detail.events[0].status).toBe("received");
+    expect(detail.events.at(-1).status).toBe("canceled");
+    // RV-18: never who made a change, or where
+    expect(JSON.stringify(detail)).not.toMatch(/actor_id|location|subject_id/);
+    const listed = (await call("GET", "/v1/orders?limit=5", { cookie: a.cookie })).json().items;
+    expect(listed.find((o: { id: string }) => o.id === order.id)).not.toHaveProperty("events");
+    expect((await call("GET", `/v1/orders/${order.id}`, { cookie: b.cookie })).statusCode).toBe(
+      404,
+    );
+  });
+
   it("each customer lists and reads only their own orders, newest first, with a cursor; another's order is 404", async () => {
     ip = "10.20.3.1";
     const a = await customer();
@@ -1845,5 +1903,293 @@ describe("GH-22 R209 R202: POST /v1/orders/{id}/confirm", () => {
       await holder.end().catch(() => undefined);
       await lagging.close();
     }
+  });
+});
+
+// ---- GH-187 PRO-04: COD amount on merchant orders ---------------------------------------------------------------------------------
+
+/** A signed-in merchant: an account, its company and the membership, seeded as superuser. `verified: false` asks for a proof. */
+async function merchant(
+  verified = true,
+): Promise<{ cookie: string; phone: string; id: string; company: string }> {
+  phoneSeq += 1;
+  const phone = `+2162187${String(1000 + phoneSeq)}`;
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at)
+       values ('merchant', 'merchant', 'Marchand Test', $1, ${verified ? "now()" : "null"}) returning id`,
+      [phone],
+    )
+  ).rows[0].id as string;
+  const company = (
+    await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+  ).rows[0].id as string;
+  await q(
+    `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
+    [company, id],
+  );
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+  const { SessionStore } = await import("../auth/sessions.ts");
+  return { cookie: await new SessionStore(redis).create(id, false, validFrom), phone, id, company };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const withCod = (b: any, cod: number[] | undefined) => ({
+  ...b,
+  parcel: { ...b.parcel, ...(cod === undefined ? {} : { cod_millimes: cod }) },
+});
+const parcelRows = async (orderId: string) =>
+  (
+    await q(
+      "select position, cod_millimes, proof_level from core.parcels where order_id = $1 order by position",
+      [orderId],
+    )
+  ).rows;
+
+describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant only", () => {
+  it("a merchant order with COD on 1 of 2 parcels: the amounts, the total and the proof levels, in the answer, the reads and the rows", async () => {
+    ip = "10.21.87.1";
+    const m = await merchant();
+    const res = await place(m, withCod(orderBody(await newQuote(), m), [0, 400_000]));
+    expect(res.statusCode).toBe(201);
+    const order = res.json();
+    expect(order.cod_total_millimes).toBe(400_000);
+    expect(
+      order.parcels.map((p: { cod_millimes: number; proof_level: string }) => [
+        p.cod_millimes,
+        p.proof_level,
+      ]),
+    ).toEqual([
+      [0, "codeOrPhotoWithPosition"],
+      [400_000, "codeOrAgentPhoneWithSignatureAndPhoto"],
+    ]);
+    expect(await parcelRows(order.id)).toEqual([
+      { position: 1, cod_millimes: "0", proof_level: "codeOrPhotoWithPosition" },
+      {
+        position: 2,
+        cod_millimes: "400000",
+        proof_level: "codeOrAgentPhoneWithSignatureAndPhoto",
+      },
+    ]);
+    expect(
+      (await q("select owner_company_id from core.orders where id = $1", [order.id])).rows[0]
+        .owner_company_id,
+    ).toBe(m.company);
+    const read = (await call("GET", `/v1/orders/${order.id}`, { cookie: m.cookie })).json();
+    expect([read.cod_total_millimes, read.parcels[1].cod_millimes]).toEqual([400_000, 400_000]);
+    const list = (await call("GET", "/v1/orders", { cookie: m.cookie })).json();
+    expect(list.items.find((o: { id: string }) => o.id === order.id).cod_total_millimes).toBe(
+      400_000,
+    );
+  });
+
+  it("no COD (omitted): the total is 0 and every parcel answers 0, for a customer too", async () => {
+    ip = "10.21.87.2";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    expect(order.cod_total_millimes).toBe(0);
+    expect(order.parcels.map((p: { cod_millimes: number }) => p.cod_millimes)).toEqual([0, 0]);
+  });
+
+  it("an individual is 422 codMerchantOnly: no row, and the phone proof still works for the same order without COD", async () => {
+    ip = "10.21.87.3";
+    const who = await customer(false);
+    const quote = await newQuote();
+    const proofId = await proof(who.phone, "order");
+    const before = await orders();
+    const res = await place(
+      who,
+      withCod({ ...orderBody(quote, who), phone_check_id: proofId }, [0, 1]),
+    );
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.fields).toEqual([
+      { name: "parcel.cod_millimes", reason: "codMerchantOnly" },
+    ]);
+    expect(await orders()).toBe(before);
+    const ok = await place(
+      who,
+      withCod({ ...orderBody(quote, who), phone_check_id: proofId }, [0, 0]),
+    );
+    expect(ok.statusCode).toBe(201); // the proof was not spent by the refusal
+  });
+
+  it("a guest (no session) is 401 before any check, and nothing is written", async () => {
+    ip = "10.21.87.4";
+    const who = await customer();
+    const before = await orders();
+    const res = await call("POST", "/v1/orders", {
+      body: withCod(orderBody(await newQuote(), who), [0, 1]),
+      key: randomUUID(),
+    });
+    expect(res.statusCode).toBe(401);
+    expect(await orders()).toBe(before);
+  });
+
+  it("Helmi 11 Dec: COD 1 000 DT on a cash order is refused (its price counts), the exact ceiling passes, one millime more is refused; the proof is not spent", async () => {
+    ip = "10.21.87.5";
+    const m = await merchant(false);
+    const quote = await newQuote();
+    const price = quote.total_millimes as number;
+    const proofId = await proof(m.phone, "order");
+    const before = await orders();
+    for (const payment of [
+      { payment_mode: "cashPickup" },
+      { payment_mode: "cashDelivery", freight_payer_accepted: true },
+    ]) {
+      for (const cod of [
+        [1_000_000, 0],
+        [1, 1_000_000 - price],
+      ]) {
+        const res = await place(
+          m,
+          withCod({ ...orderBody(quote, m, payment), phone_check_id: proofId }, cod),
+        );
+        expect([res.statusCode, res.json().error.fields], `${payment.payment_mode} ${cod}`).toEqual(
+          [422, [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]],
+        );
+      }
+    }
+    expect(await orders()).toBe(before);
+    const exact = await place(
+      m,
+      withCod({ ...orderBody(quote, m), phone_check_id: proofId }, [0, 1_000_000 - price]),
+    );
+    expect(exact.statusCode).toBe(201);
+    expect(exact.json().cod_total_millimes).toBe(1_000_000 - price);
+  });
+
+  it("COD 1 000 DT on an `account` order is not refused by the ceiling: it stops at contractRequired, as every account order until contracts exist", async () => {
+    ip = "10.21.87.6";
+    const m = await merchant();
+    const res = await place(
+      m,
+      withCod(orderBody(await newQuote(), m, { payment_mode: "account" }), [1_000_000, 0]),
+    );
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      422,
+      [{ name: "payment_mode", reason: "contractRequired" }],
+    ]);
+  });
+
+  it("an array whose length is not the number of parcels is 400 on parcel.cod_millimes, nothing written", async () => {
+    ip = "10.21.87.7";
+    const m = await merchant();
+    const quote = await newQuote();
+    const before = await orders();
+    for (const cod of [[400_000], [0, 0, 1]]) {
+      const res = await place(m, withCod(orderBody(quote, m), cod));
+      expect([res.statusCode, res.json().error.code, res.json().error.fields], String(cod)).toEqual(
+        [400, "VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]],
+      );
+    }
+    expect(await orders()).toBe(before);
+  });
+
+  it("R202: a replay of the key with other COD amounts is KEY_REUSED, the order keeps its first amounts", async () => {
+    ip = "10.21.87.8";
+    const m = await merchant();
+    const body = orderBody(await newQuote(), m);
+    const key = randomUUID();
+    const first = await place(m, withCod(body, [0, 400_000]), key);
+    expect(first.statusCode).toBe(201);
+    const again = await place(m, withCod(body, [0, 300_000]), key);
+    expect([again.statusCode, again.json().error.code]).toEqual([409, "KEY_REUSED"]);
+    expect((await place(m, withCod(body, [0, 400_000]), key)).json().id).toBe(first.json().id);
+    expect((await parcelRows(first.json().id))[1].cod_millimes).toBe("400000");
+  });
+
+  it("RV-22: a COD parcel inserted directly on an individual's order is refused by the database trigger", async () => {
+    ip = "10.21.87.9";
+    const who = await customer();
+    const order = (await place(who, orderBody(await newQuote(), who))).json();
+    await expect(
+      q(
+        "insert into core.parcels (order_id, position, size, weight_declared_g, proof_level, cod_millimes) values ($1, 3, 'small', 1000, 'codeOrAgentPhoneWithSignatureAndPhoto', 1)",
+        [order.id],
+      ),
+    ).rejects.toThrow(/COD only on a merchant order/);
+  });
+});
+
+describe("GH-187 round 1 fixes: the ceiling setting (B1), the total of a canceled order (S1), bad COD values (M4)", () => {
+  it("B1: the ceiling is the admin setting cash_ceiling_b2b_millimes: at 500 DT a COD that the default allows is refused, at 1 500 DT one it refuses passes", async () => {
+    ip = "10.21.87.10";
+    const m = await merchant();
+    const quote = await newQuote();
+    const price = quote.total_millimes as number;
+    try {
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = 500000");
+      const above = await place(m, withCod(orderBody(quote, m), [1, 500_000 - price]));
+      expect([above.statusCode, above.json().error.fields]).toEqual([
+        422,
+        [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }],
+      ]);
+      const exact = await place(m, withCod(orderBody(quote, m), [0, 500_000 - price]));
+      expect(exact.statusCode).toBe(201);
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = 1500000");
+      const high = await place(m, withCod(orderBody(await newQuote(), m), [1_200_000, 0]));
+      expect([high.statusCode, high.json().cod_total_millimes]).toEqual([201, 1_200_000]);
+    } finally {
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = 1000000");
+    }
+  });
+
+  it("S1: a canceled order answers cod_total_millimes 0 (no cash left to collect); each parcel keeps the amount set at order time", async () => {
+    ip = "10.21.87.11";
+    const m = await merchant();
+    const order = (await place(m, withCod(orderBody(await newQuote(), m), [0, 300_000]))).json();
+    expect(order.cod_total_millimes).toBe(300_000);
+    expect((await cancelCall(m, order.id, "none")).statusCode).toBe(200);
+    const read = (await call("GET", `/v1/orders/${order.id}`, { cookie: m.cookie })).json();
+    expect(read.status).toBe("canceled");
+    expect(read.parcels.map((p: { status: string }) => p.status)).toEqual(["canceled", "canceled"]);
+    expect(read.parcels.map((p: { cod_millimes: number }) => p.cod_millimes)).toEqual([0, 300_000]);
+    expect(read.cod_total_millimes).toBe(0);
+    const list = (await call("GET", "/v1/orders", { cookie: m.cookie })).json();
+    expect(list.items.find((o: { id: string }) => o.id === order.id).cod_total_millimes).toBe(0);
+  });
+
+  it('M4: bad values of parcel.cod_millimes: -1, 1.5 and "100" are 400 (contract), a huge integer is refused by the ceiling (merchant) or codMerchantOnly (customer); nothing written', async () => {
+    ip = "10.21.87.12";
+    const m = await merchant();
+    const who = await customer();
+    const quote = await newQuote();
+    const before = await orders();
+    const at = (reason: string) => [{ name: "parcel.cod_millimes.1", reason }];
+    const cases: [string, { cookie: string; phone: string }, unknown, number, string, unknown][] = [
+      ["-1", m, -1, 400, "VALIDATION_FAILED", at("minimum")],
+      ["1.5", m, 1.5, 400, "VALIDATION_FAILED", at("type")],
+      ['"100"', m, "100", 400, "VALIDATION_FAILED", at("type")],
+      [
+        "huge, merchant",
+        m,
+        Number.MAX_SAFE_INTEGER,
+        422,
+        "RULE_REFUSED",
+        [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }],
+      ],
+      [
+        "huge, customer",
+        who,
+        Number.MAX_SAFE_INTEGER,
+        422,
+        "RULE_REFUSED",
+        [{ name: "parcel.cod_millimes", reason: "codMerchantOnly" }],
+      ],
+    ];
+    for (const [label, as, value, status, code, fields] of cases) {
+      const res = await place(as, withCod(orderBody(quote, as), [0, value as number]));
+      expect([res.statusCode, res.json().error.code, res.json().error.fields], label).toEqual([
+        status,
+        code,
+        fields,
+      ]);
+    }
+    expect(cases).toHaveLength(5);
+    expect(await orders()).toBe(before);
   });
 });

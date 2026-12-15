@@ -31,12 +31,15 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #20 | Web on the real API | Helmi | Issue open. 20-d (#126), 20-e (#133), the order flow (#138, #165) and close account (#172) are merged |
 | #33 | Client space and public pages on the real API | Helmi | The rest waits on Ala's routes |
 | #22, #120 | Orders, states, public tracking, cancel; read gaps | Ala | 120a merged (#147). 120b open |
+| #26 | Dispatch and incidents (26a: declare, validate, retry, return, assign, unassign, reschedule; 0028) | Ala | 26a PR open (supervisor final 14 Dec). Picked up, delivered and failed are driver moves: #49/#50. 26b and 26c (back-office screens) next |
 | #140 | API and contract return the pickup window | Ala | Open |
 | #152, #161 | Cancel amount check; findings from the local API run (#157) | Ala | Open |
 | #125 | Order flow reads | Ala | Phone check moved (#138). Balance and e-mail routes wait for the API |
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
+| #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Built on `infra/GH-183-smoke-job`: green on Helmi's PC 11 Dec (9/9); pending the first green CI run. Not a required check. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
+| #235 | H1 hardening proofs on staging (T57 to T61) | Helmi | Staging guard and backups with a restore test merged (#236, T57 script ready, waits for staging). WAF PR in progress: Caddy with Coraza and OWASP CRS, `WAF_ENGINE`, smoke job in blocking mode, `infra/proof/waf/t58.sh` (T58 ready, waits for staging). PR 2b (GH-235) ships the Caddy image to staging through the deploy (`gofast-caddy` by digest, four-word forced command). Once it merges, staging may be bootstrapped; make the `gofast-caddy` package private on GHCR after its first push |
 
 ## Waiting for a decision
 
@@ -79,7 +82,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 1 | Ala | #120b, #140, #152, #161; balance and e-mail routes (#125) |
 | 2 | Helmi | Decide #163 and #166 |
 | 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
-| 4 | Helmi | Driver app (`apps/driver`, #49 to #52), not started |
+| 4 | Helmi | Driver app (`apps/driver`, #49 to #52). A1 (sign-in on the API, cookie transport) in review. **Driver app, known gap:** the fixture drivers and their PINs are still in the production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); gate the mock imports in A2, before any real build |
 | 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
 
 ## Before launch
