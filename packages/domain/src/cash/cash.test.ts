@@ -3,6 +3,7 @@ import {
   CASH_CEILING_B2B_MILLIMES,
   CASH_CEILING_B2C_MILLIMES,
   CASH_HANDOVER_CUTOFF_HOUR_TUNIS,
+  CASH_HANDOVER_DAY_OFFSET,
   CASH_WARN_PERCENT,
 } from "../order/constants";
 import {
@@ -25,6 +26,7 @@ describe("R304 D8 cash constants", () => {
     expect(CASH_CEILING_B2B_MILLIMES).toBe(1_000_000);
     expect(CASH_WARN_PERCENT).toBe(80);
     expect(CASH_HANDOVER_CUTOFF_HOUR_TUNIS).toBe(18);
+    expect(CASH_HANDOVER_DAY_OFFSET).toBe(1);
   });
 });
 
@@ -176,6 +178,11 @@ describe("R702 R705 CC2 checkCashMove", () => {
       ok: true,
       to: "counted",
     });
+  });
+  it("R705 count: gap 0 with a reason is counted too", () => {
+    expect(
+      checkCashMove("declared", { action: "count", gapMillimes: 0, reason: "rien à signaler" }),
+    ).toEqual({ ok: true, to: "counted" });
   });
   it("R705 count: gap ≠ 0 needs a non-empty reason", () => {
     expect(checkCashMove("declared", { action: "count", gapMillimes: -500 })).toEqual({

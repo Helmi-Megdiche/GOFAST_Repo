@@ -39,6 +39,7 @@ post:
     is refused `accountExists` with the proof already spent, and the client asks for a new code.
   tags: [orders]
   x-roles: [individual, merchant, guest]
+  x-opens-session: true
   security:
     - sessionCookie: []
     - {}

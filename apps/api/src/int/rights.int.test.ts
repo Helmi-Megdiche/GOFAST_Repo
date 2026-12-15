@@ -229,11 +229,17 @@ const EXPECTED: Record<string, Expect> = {
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
   "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // GH-234 (0035) RV-21: the cash tables. The app reads them under RLS and writes none: the definers of fastgo_cash_writer do. Nothing for the
+  // read-only login (money tied to a driver).
+  "gestion.cash_sessions": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.cash_entries": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.cash_receipts": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.staff_alerts": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
   "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
-  // GH-230 (0034): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
+  // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
 };
@@ -410,7 +416,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "accepted_at",
         "arrived_at",
         "driver_id",
-        "end_reason", // GH-230 (0034): a proposal taken back (`withdrawn`) is a mission that was never accepted
+        "end_reason", // GH-230 (0036): a proposal taken back (`withdrawn`) is a mission that was never accepted
         "expires_at",
         "finished_at",
         "id",
@@ -422,7 +428,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["accepted_at", "arrived_at", "refusal_reason", "status"],
     },
   },
-  // GH-230 (0034): create_mission_photo inserts the photo and its (already scanned) file; photo_file reads them back. No UPDATE on either
+  // GH-230 (0036): create_mission_photo inserts the photo and its (already scanned) file; photo_file reads them back. No UPDATE on either
   // (RV-21): `used_at` is set by the later failure-event definers, with their own grant.
   "core.mission_photos": {
     c: {
@@ -657,6 +663,108 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "gestion.audit_events": { t: ["INSERT"] },
 };
 
+// GH-234 (0035): the owner of the cash definers. It locks the account, order, missions and parcels it reads with UPDATE on ONE harmless column
+// whose UPDATE policy has WITH CHECK (false), so it can lock them FOR SHARE but never change them (as the claim writer does on accounts).
+// The four cash tables are its own; it audits (insert only) and reads the cash settings.
+const CASH_WRITER: Record<string, Rights> = {
+  "core.accounts": {
+    c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] },
+  },
+  "core.orders": {
+    c: {
+      SELECT: ["id", "owner_company_id", "payment_mode", "total_millimes", "tracking_number"],
+      UPDATE: ["updated_at"],
+    },
+  },
+  "core.missions": {
+    c: {
+      SELECT: ["driver_id", "end_reason", "id", "kind", "order_id", "status"],
+      UPDATE: ["expires_at"],
+    },
+  },
+  "core.parcels": {
+    c: { SELECT: ["cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
+  },
+  "core.pricing_settings": {
+    c: {
+      SELECT: [
+        "cash_ceiling_b2b_millimes",
+        "cash_ceiling_b2c_millimes",
+        "cash_handover_cutoff_hour",
+        "cash_warn_percent",
+      ],
+    },
+  },
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
+  "gestion.cash_sessions": {
+    t: ["SELECT"],
+    c: {
+      INSERT: ["driver_id", "opened_at", "status"],
+      UPDATE: [
+        "closed_at",
+        "count_reason",
+        "counted_at",
+        "counted_by",
+        "counted_millimes",
+        "declared_at",
+        "declared_millimes",
+        "driver_agreed",
+        "driver_confirmed_at",
+        "driver_reason",
+        "escalated_at",
+        "escalated_by",
+        "escalation_reason",
+        "expected_at_count_millimes",
+        "resolution_reason",
+        "resolved_at",
+        "resolved_by",
+        "resolved_decision",
+        "status",
+      ],
+    },
+  },
+  "gestion.cash_entries": {
+    t: ["SELECT"],
+    c: {
+      INSERT: [
+        "collected_at",
+        "collected_millimes",
+        "driver_id",
+        "expected_millimes",
+        "kind",
+        "mission_id",
+        "order_id",
+        "parcel_id",
+        "reason",
+        "segment",
+        "session_id",
+      ],
+    },
+  },
+  "gestion.cash_receipts": {
+    t: ["SELECT"],
+    c: { INSERT: ["issued_at", "party", "session_id"] },
+  },
+  // Insert only: the alerts are read by the staff through the app's policy, the writer never reads one back.
+  "gestion.staff_alerts": {
+    c: {
+      INSERT: [
+        "created_at",
+        "dedupe_key",
+        "details",
+        "driver_id",
+        "entity",
+        "entity_id",
+        "kind",
+        "recipient_role",
+        "rule",
+      ],
+    },
+  },
+};
+
 const TABLE_PRIVS = ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"];
 
 /** The rights of one login on every table, as the database computes them (table level, then column level). */
@@ -840,6 +948,26 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(CLAIM_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-234: fastgo_cash_writer (owner of the cash definers) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_cash_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = CASH_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_cash_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(CASH_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
+  it("GH-234: the migrator may SET ROLE to the cash writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_cash_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_cash_writer', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
   it("GH-205: fastgo_driver_writer (owner of the driver writes) has exactly the rights of the map", async () => {
     const got = await rightsOf("fastgo_driver_writer");
     for (const [table, r] of Object.entries(got)) {
@@ -922,6 +1050,7 @@ describe("grant test: every table, as it is in the database", () => {
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
       { rolname: "fastgo_account_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
+      { rolname: "fastgo_cash_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_claim_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_driver_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
