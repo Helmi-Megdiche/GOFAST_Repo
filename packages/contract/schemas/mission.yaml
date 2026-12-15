@@ -414,8 +414,10 @@ ProofResult:
     proof_status:
       description: >-
         `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline:
-        true`); the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is
-        no retry.
+        true`). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof
+        is stored with `code_verified` false. For `stateChanged` no state changes (the parcel already left `in_transit`; `code_verified`
+        is the result of the compare; R407 alert). An agent alert goes out. The phone does not resend that queued item. After a time
+        rejection an online proof stays open; only `codeInvalid` closes the `agentRequired` gate (R401).
       $ref: "#/ProofStatus"
     reason:
       description: Null when `verified`.

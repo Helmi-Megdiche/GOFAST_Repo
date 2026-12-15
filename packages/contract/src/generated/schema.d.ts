@@ -2000,7 +2000,7 @@ export interface components {
             /** @description The status of the delivery mission after this proof: `finished` once every parcel is settled (a verified proof, a `deliveryFailed` or an agent's decision). */
             mission_status: components["schemas"]["MissionStatus"];
             parcel_id: components["schemas"]["ResourceId"];
-            /** @description `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline: true`); the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, and there is no retry. */
+            /** @description `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline: true`). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof is stored with `code_verified` false. For `stateChanged` no state changes (the parcel already left `in_transit`; `code_verified` is the result of the compare; R407 alert). An agent alert goes out. The phone does not resend that queued item. After a time rejection an online proof stays open; only `codeInvalid` closes the `agentRequired` gate (R401). */
             proof_status: components["schemas"]["ProofStatus"];
             /** @description Null when `verified`. */
             reason: components["schemas"]["ProofRejectReason"] | null;
