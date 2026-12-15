@@ -776,7 +776,7 @@ describe("T45 R701: the warning at 80 % of the ceiling (HTTP)", () => {
 describe("R703 R705: the refusals of each step, with nothing written (HTTP)", () => {
   it("D8 declare: a session already declared is 409 notOpen, one with no cash is 422 noCash, a negative amount is 400", async () => {
     const d = await inState("declared");
-    const before = await snapshot();
+
     expect(
       errOf(
         await post(

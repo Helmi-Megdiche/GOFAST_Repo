@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../http/errors.ts";
+import { type ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { cashErrorOf } from "./cash.repo.ts";
-import { CashService, type CashPort, type CashWrite, type LockedCash } from "./cash.service.ts";
+import { CashService } from "./cash.service.ts";
+import type { CashPort, CashWrite, LockedCash } from "./cash.service.ts";
 
 // GH-234 C3: the decisions of the cash routes under the lock, with a port that records what would be written (R702, R703, R705, CC2).
 

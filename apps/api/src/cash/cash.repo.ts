@@ -113,10 +113,12 @@ export class CashRepo implements CashPort {
       const page = ids.slice(0, q.limit);
       const items: CashSessionOut[] = [];
       for (const row of page) {
-        const { entries: _entries, ...session } = await first(
+        // the list's items have no `entries` (CashSession, not CashSessionDetail)
+        const session = await first(
           tx,
           sql`select gestion.read_cash_session(${row.id}::uuid, ${now().toISOString()}::timestamptz) as r`,
         );
+        delete session.entries;
         items.push(session as CashSessionOut);
       }
       const last = page[page.length - 1];
