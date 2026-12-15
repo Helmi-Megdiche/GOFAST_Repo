@@ -46,8 +46,7 @@ declare
   v_open int;
   v_at_risk jsonb;
 begin
-  if core.app_role() is null
-     or core.app_role() not in ('management', 'operations', 'agent', 'logistics', 'customer_service', 'admin') then
+  if core.app_role() is null or not core.staff_reads_dashboard() then
     raise exception 'forbidden' using errcode = 'insufficient_privilege';
   end if;
   if p_period is null or p_period not in ('today', '7d', '30d') or p_at is null then

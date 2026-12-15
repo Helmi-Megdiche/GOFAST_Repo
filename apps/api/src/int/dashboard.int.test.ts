@@ -489,6 +489,17 @@ describe("BO-01 DR01: boundaries of the promise, of the period and of the lists"
     expect(ids).not.toContain(id.proposed);
   });
 
+  it("DR01 drivers: a closed (non-active) driver account with an accepted mission does not raise on_run", async () => {
+    const before = (await dash()).drivers.on_run;
+    const closed = (await person("driver")).id;
+    await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
+      closed,
+    ]);
+    const o2 = await order("express", "assigned", "2026-12-01T08:00:00Z");
+    await mission(o2, closed, "pickup", "accepted");
+    expect((await dash()).drivers.on_run).toBe(before);
+  });
+
   it("DR01 at_risk: at most 10 rows, the most late first", async () => {
     for (let i = 0; i < 8; i += 1) {
       const extra = await order("express", "confirmed", "2026-12-01T08:00:00Z");
@@ -497,6 +508,11 @@ describe("BO-01 DR01: boundaries of the promise, of the period and of the lists"
     const { at_risk } = await dash();
     expect(at_risk).toHaveLength(10);
     expect(at_risk[0].minutes_left).toBeLessThan(0);
+    // the most late first: minutes_left never decreases down the list (nulls last)
+    const left = at_risk.map((r: { minutes_left: number | null }) => r.minutes_left);
+    const known = left.filter((m: number | null): m is number => m !== null);
+    expect(known).toEqual([...known].sort((a: number, b: number) => a - b));
+    expect(left.slice(0, known.length)).toEqual(known);
   });
 });
 
