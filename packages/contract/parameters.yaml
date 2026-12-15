@@ -154,3 +154,10 @@ TicketRef:
   required: true
   description: The claim's reference `T-NNNN` (the cahier's `{id}`).
   schema: { $ref: "schemas/claim.yaml#/TicketRef" }
+CashSessionId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

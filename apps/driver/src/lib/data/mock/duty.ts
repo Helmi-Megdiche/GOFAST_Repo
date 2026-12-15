@@ -1,5 +1,6 @@
 import { now } from "../../clock";
 import type { DriverAuthPort, DutyPort, DutyState } from "../ports";
+import { DutyRefused } from "../ports";
 import { DUTY_KEY, readTable, writeTable } from "./tables";
 
 const OFF: DutyState = { onDuty: false, since: null };
@@ -10,7 +11,15 @@ const isDutyState = (value: unknown): value is DutyState => {
   return typeof v.onDuty === "boolean" && (v.since === null || typeof v.since === "string");
 };
 
-export function createMockDutyPort(auth: Pick<DriverAuthPort, "currentSession">): DutyPort {
+/**
+ * `hasActiveMission` says whether the driver has an `accepted` or `arrived` mission. It is a function, given by the caller and called
+ * only when going off duty, so this file does not import the missions adapter (which imports the duty port: a circular import).
+ * Like the API, going off duty then throws `DutyRefused("activeMission")` (LIV-02).
+ */
+export function createMockDutyPort(
+  auth: Pick<DriverAuthPort, "currentSession">,
+  hasActiveMission: (driverId: string) => Promise<boolean> = async () => false,
+): DutyPort {
   // The duty belongs to the driver (RV-17), and only the signed-in driver reads or changes it (RV-19).
   function requireDriver(driverId: string): void {
     if (auth.currentSession()?.driverId !== driverId)
@@ -25,6 +34,7 @@ export function createMockDutyPort(auth: Pick<DriverAuthPort, "currentSession">)
 
     async set(driverId, onDuty) {
       requireDriver(driverId);
+      if (!onDuty && (await hasActiveMission(driverId))) throw new DutyRefused("activeMission");
       const table = readTable(DUTY_KEY, isDutyState);
       const previous = table.get(driverId) ?? OFF;
       const next: DutyState = onDuty

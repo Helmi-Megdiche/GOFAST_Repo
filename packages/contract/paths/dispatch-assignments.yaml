@@ -49,7 +49,7 @@ delete:
     DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes
     `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back
     to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not
-    say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`.
+    say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`. A mission of `kind: delivery` is always refused with `notUnassignable`: L1 has no removal or reassignment of a delivery-leg driver (a pickup mission only).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: key

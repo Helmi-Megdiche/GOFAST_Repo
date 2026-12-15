@@ -89,7 +89,10 @@ MissionStatus:
   enum: [proposed, accepted, refused, expired, arrived, finished]
 MissionKind:
   type: string
-  description: The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient.
+  description: >-
+    The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient. A `delivery`
+    mission is made after `pickedUp`: the pickup driver gets it by default, and it goes out as a new dispatch offer instead when R304
+    applies on a cash leg or the parcel goes through the depot (Helmi, 14 Dec).
   enum: [pickup, delivery]
 DiscountMillimes:
   type: integer

@@ -30,6 +30,15 @@ info:
       wait (#193); ask again, with the same key. Every keyed route (`x-replay: key`) declares it
       in its 409 (`StateConflictOrKeyReused`); the other routes do not (one error body per status
       per operation), the body is `StateConflict`'s (#139).
+    - A write that carries the session cookie, and every write marked `x-opens-session: true`
+      (createSession, createAccount, createGoogleSession, createStaffSession) even without one,
+      need an allowed Origin and a JSON body, checked first; otherwise 403 ACCESS_DENIED (#9,
+      #192). The one exception to JSON is the contact form (GH-27), a multipart body on a route
+      whose contract takes one, still from an allowed Origin and only with a cookie: a route that
+      opens a session never takes multipart. `x-opens-session: cookie-transport` is
+      createDriverSession: the same rule, but only when `transport` is not `bearer`, checked in
+      its handler after the body (400 before 403, unlike the other openers, which answer 403 first).
+      A test lists the handlers that set the session cookie and fails when one lacks the flag.
 servers:
   - url: /
     description: Same origin. Every route is under `/v1`.
@@ -58,6 +67,8 @@ tags:
     description: The driver app's sign-in by device and PIN, devices and availability.
   - name: missions
     description: The driver's missions and their events.
+  - name: cash
+    description: Driver cash sessions, handover, count and gap resolution (FIN-06, R701-R705, D8).
 security:
   - sessionCookie: []
 paths:
@@ -119,6 +130,20 @@ paths:
     $ref: paths/driver-profile.yaml
   /v1/positions:
     $ref: paths/positions.yaml
+  /v1/parcels/{id}/proofs:
+    $ref: paths/parcel-proofs.yaml
+  /v1/cash-sessions:
+    $ref: paths/cash-sessions.yaml
+  /v1/cash-sessions/{id}:
+    $ref: paths/cash-session.yaml
+  /v1/cash-sessions/{id}/handover:
+    $ref: paths/cash-session-handover.yaml
+  /v1/cash-sessions/{id}/count:
+    $ref: paths/cash-session-count.yaml
+  /v1/cash-sessions/{id}/confirm:
+    $ref: paths/cash-session-confirm.yaml
+  /v1/cash-sessions/{id}/resolve:
+    $ref: paths/cash-session-resolve.yaml
   /v1/parcels/{id}/retry:
     $ref: paths/parcel-retry.yaml
   /v1/parcels/{id}/return:
@@ -147,6 +172,12 @@ paths:
     $ref: paths/mission-refuse.yaml
   /v1/missions/{id}/events:
     $ref: paths/mission-events.yaml
+  /v1/missions/{id}/photos:
+    $ref: paths/mission-photos.yaml
+  /v1/parcels:
+    $ref: paths/parcels.yaml
+  /v1/photos/{id}:
+    $ref: paths/photo.yaml
   /v1/me:
     $ref: paths/me.yaml
   /v1/me/balance:

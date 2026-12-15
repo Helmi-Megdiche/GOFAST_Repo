@@ -888,12 +888,17 @@ describe("RV-21: protected columns", () => {
       const { order } = await fresh("confirmed");
       const before = await orderRow(order);
       expect(before.ended_at).toBeNull();
+      // JS dates keep milliseconds only, Postgres keeps microseconds: two updates in the same millisecond would read
+      // as equal here. Wait a few ms so that "moves" is measurable (flaky on CI otherwise, #269).
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+      await tick();
       // The status is moved by the owner of the tables here (the app login cannot, GH-22 RV-21): the trigger is the same.
       await q("update core.orders set status = 'delivered' where id = $1", [order]);
       const after = await orderRow(order);
       expect(after.ended_at).not.toBeNull();
       expect(after.updated_at.getTime()).toBeGreaterThan(before.updated_at.getTime());
       // A later edit moves updated_at, never ended_at.
+      await tick();
       await app().withActor(staff("agent"), (tx) =>
         tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
       );

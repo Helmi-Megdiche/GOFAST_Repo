@@ -100,6 +100,8 @@ jobs:
       - run: pnpm build
       # GH-49: the production bundle of the driver app must not hold the dev-only enrolment screen.
       - run: pnpm --filter @fastgo/driver check:dist
+      # GH-49 A2: a build with auth on the API must not hold the fixture PINs.
+      - run: pnpm --filter @fastgo/driver check:dist:api
 
   # On a push to main, the merge commit usually has the same git tree as the merge commit
   # that already passed e2e on its PR (main did not move in between). Same tree = same code,
