@@ -103,6 +103,25 @@ export const CLAIM_FLAT_CAP_MILLIMES = 100_000;
 /** R804: a closed claim can be reopened for 30 days, then it is archived. Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * HOUR;
 
+/**
+ * GH-24: the longest claim message, in Unicode code points (as JSON Schema's `maxLength` and PostgreSQL's `char_length` count;
+ * not the JavaScript `length`, which counts an emoji twice). Unsourced: a technical cap, not a business value (RV-07, supervisor 7589640587). Contract `maxLength`, service 400 and a
+ * DB CHECK (0031) use it.
+ */
+export const CLAIM_MESSAGE_MAX_CHARS = 2000;
+
+/**
+ * GH-27 (FE-06): the longest name on the contact form, in code points. Unsourced: a technical cap, not a business value (RV-07).
+ * Contract `maxLength`, service 400 and a DB CHECK (0032) use it.
+ */
+export const CONTACT_NAME_MAX_CHARS = 100;
+
+/**
+ * GH-27 (FE-06): the longest e-mail address on the contact form. Source: RFC 5321 (a path is at most 256 octets with its angle
+ * brackets, so an address is at most 254), not a business value. Contract `maxLength` and a DB CHECK (0032) use it.
+ */
+export const CONTACT_EMAIL_MAX_CHARS = 254;
+
 /** R804: GOFAST answers a claim within 48 h (text of C07). Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REPLY_DELAY_HOURS = 48;
 
@@ -113,6 +132,18 @@ export const CLAIM_REPLY_DELAY_HOURS = 48;
 export const CLAIM_ATTACHMENT_MAX_BYTES = MAX_ATTACHMENT_BYTES;
 export const CLAIM_ATTACHMENT_MAX_FILES = 5;
 export const CLAIM_ATTACHMENT_TYPES = ATTACHMENT_TYPES;
+
+/**
+ * R501 (docs/spec/reponses-gofast.md:47, GOFAST 6 Nov 2026, PROVISIONAL, admin-editable): two delivery attempts, then the parcel goes back to
+ * the sender. A retry is refused once the parcel has failed this many times.
+ */
+export const DELIVERY_ATTEMPTS_MAX = 2;
+
+/**
+ * R503 (docs/spec/reponses-gofast.md:48, PROVISIONAL): hours the recipient has to answer after a failed delivery before the return starts.
+ * The clock that starts the return is the worker's, not the staff routes'.
+ */
+export const RETURN_ANSWER_HOURS = 24;
 
 /**
  * GH-187: the B2B cash ceiling (R304), in millimes. Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md

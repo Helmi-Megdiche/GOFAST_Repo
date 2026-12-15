@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
-import { listClaims } from "@/lib/data/claims";
+import { claimsPort } from "@/lib/data";
 import { ClaimStateBadge } from "./claim-parts";
 import { useLoader } from "./use-loader";
 
@@ -12,7 +12,7 @@ import { useLoader } from "./use-loader";
 export function ClaimsList() {
   const t = useTranslations("claims.list");
   const c = useTranslations("claims.category");
-  const { state, reload } = useLoader((session) => listClaims(session), "claims");
+  const { state, reload } = useLoader((session) => claimsPort().list(session), "claims");
 
   if (state.status === "loading") {
     return (

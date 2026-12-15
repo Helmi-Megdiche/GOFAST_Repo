@@ -49,6 +49,8 @@ select 'create role fastgo_staff_auth nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_staff_auth') \gexec
 select 'create role fastgo_account_eraser nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_account_eraser') \gexec
+select 'create role fastgo_claim_writer nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_claim_writer') \gexec
 select 'create role fastgo_driver_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_driver_writer') \gexec
 
@@ -79,6 +81,9 @@ grant fastgo_staff_auth to fastgo_migrator with inherit false, set true;
 -- Migration 0016 (GH-23) hands the account-closing definer (close_account) to fastgo_account_eraser, with the same SET-only grant. 0016
 -- stops if this line is missing.
 grant fastgo_account_eraser to fastgo_migrator with inherit false, set true;
+-- Migration 0031 (GH-24) hands the claim definers (create_claim, reply_claim, reopen_claim) to fastgo_claim_writer, with the same SET-only
+-- grant. 0031 stops if this line is missing.
+grant fastgo_claim_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0022 (GH-205 DA1) hands the driver definers (remove a phone, last seen, staging enrol) to fastgo_driver_writer, with the same
 -- SET-only grant. 0022 stops if this line is missing.
 grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;

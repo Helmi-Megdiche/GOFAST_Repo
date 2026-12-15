@@ -147,18 +147,21 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
   it("the customer reads the public message only; the agent reads both", async () => {
     const app = open(db.url("fastgo_app"));
     const me = merchant(ids.userA, ids.companyA);
-    const ticket = await app.withActor(me, async (tx) => {
-      const t = await tx.execute(
-        sql`insert into core.tickets (order_id, opened_by, category) values (${orderA}, ${ids.userA}, 'delay') returning id`,
-      );
-      const id = (t.rows[0] as { id: string }).id;
-      await tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body)
-                           values (${id}, ${ids.userA}, 'Mon colis est en retard')`);
-      return id;
-    });
-    await app.withActor(staff("agent"), (tx) =>
-      tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body, is_internal)
-                     values (${ticket}, ${staffId}, 'Chauffeur contacté', true)`),
+    // GH-24 B1 (0031): the app login writes neither table any more (the client goes through core.create_claim, the staff side through
+    // its own definers with #44), so the superuser writes the two rows here; this test is about who READS them.
+    const ticket = (
+      await db.superClient.query(
+        `insert into core.tickets (order_id, opened_by, category) values ($1, $2, 'delay') returning id`,
+        [orderA, ids.userA],
+      )
+    ).rows[0].id as string;
+    await db.superClient.query(
+      `insert into core.ticket_messages (ticket_id, author_id, body, author_kind) values ($1, $2, 'Mon colis est en retard', 'client')`,
+      [ticket, ids.userA],
+    );
+    await db.superClient.query(
+      `insert into core.ticket_messages (ticket_id, author_id, body, is_internal, author_kind) values ($1, $2, 'Chauffeur contacté', true, 'staff')`,
+      [ticket, staffId],
     );
     const mine = await app.withActor(me, (tx) =>
       tx.execute(sql`select body from core.ticket_messages`),
@@ -175,26 +178,33 @@ describe("T30: an internal ticket note is never visible to the customer", () => 
       ),
     );
     expect(other.rows).toEqual([{ t: "0", m: "0" }]);
-    // The customer cannot write an internal note either.
+    // The customer cannot write an internal note either: since GH-24 the app has no INSERT on the table at all (42501).
     await expectDbError(
       app.withActor(me, (tx) =>
         tx.execute(sql`insert into core.ticket_messages (ticket_id, author_id, body, is_internal)
                        values (${ticket}, ${ids.userA}, 'note', true)`),
       ),
-      /row-level security/,
+      /permission denied/,
     );
   });
 });
 
 describe("status_events: append-only, the worker may only empty the position (D9)", () => {
   const eventId = randomUUID();
-  it("the app adds an event as itself and cannot change or delete it", async () => {
+  it("the app can no longer add an event (GH-26 S4: only the definers write the history), and cannot change or delete one", async () => {
+    // the row is written by the owner, as a definer would; the later tests read it
+    await q(
+      `insert into core.status_events (event_id, order_id, subject_type, subject_id, from_status, to_status, actor_id, location)
+       values ($1, $2, 'order', $2, 'received', 'confirmed', $3, 'SRID=4326;POINT(10.18 36.8)')`,
+      [eventId, orderA, staffId],
+    );
     const app = open(db.url("fastgo_app"));
-    await app.withActor(staff("agent"), (tx) =>
-      tx.execute(sql`insert into core.status_events (event_id, order_id, subject_type, subject_id, from_status,
-                       to_status, actor_id, location)
-                     values (${eventId}, ${orderA}, 'order', ${orderA}, 'received', 'confirmed', ${staffId},
-                             'SRID=4326;POINT(10.18 36.8)')`),
+    await expectDbError(
+      app.withActor(staff("agent"), (tx) =>
+        tx.execute(sql`insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id)
+                       values (${orderA}, 'order', ${orderA}, 'received', 'confirmed', ${staffId})`),
+      ),
+      /permission denied/,
     );
     await expectDbError(
       app.withActor(staff("admin"), (tx) =>
@@ -277,31 +287,53 @@ describe("definer functions", () => {
          from pg_proc p where p.pronamespace = 'core'::regnamespace and p.prosecdef order by 1`,
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
+      "accept_mission",
       "account_for_login",
       "address_book_backfill",
       "assert_order_actor",
+      "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
+      "claim_actor",
+      "claim_for_update",
       "close_account",
       "confirm_order",
+      "contact_order_id",
       "create_account",
+      "create_claim",
+      "create_contact_request",
+      "declare_loss",
       "driver_create_account",
       "driver_device_active",
       "driver_device_hint",
       "driver_devices_driver_check",
       "driver_enrol",
       "driver_me",
+      "driver_missions",
       "driver_sign_in_row",
+      "lock_assign",
+      "lock_loss",
+      "lock_mission",
       "lock_order",
+      "lock_parcel",
+      "lock_reschedule",
       "login_account",
+      "loss_json",
       "mark_phone_verified",
+      "mission_arrived",
+      "move_parcel",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
+      "refuse_mission",
       "rehash_password",
       "remove_driver_device",
+      "reopen_claim",
+      "reply_claim",
+      "reschedule_order",
       "session_account",
+      "set_driver_duty",
       "set_password",
       "sms_tracking_payload",
       "staff_totp_enrol",
@@ -311,6 +343,8 @@ describe("definer functions", () => {
       "staff_totp_use",
       "touch_driver_device",
       "tracking",
+      "unassign_mission",
+      "validate_loss",
     ]);
     for (const f of r.rows) {
       // GH-10 round 2: account_for_login was replaced by login_account (0006); the app may no longer call it.
@@ -339,6 +373,38 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GH-27: the order lookup of the contact form belongs to fastgo_public_reader and only fastgo_claim_writer may call it (not the app).
+      if (f.proname === "contact_order_id") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_public_reader",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // GH-24: the claim definers belong to fastgo_claim_writer; the app calls the three writers, nobody calls the two helpers directly.
+      // GH-27: create_contact_request too, called by the app.
+      if (
+        [
+          "claim_actor",
+          "claim_for_update",
+          "create_claim",
+          "reply_claim",
+          "reopen_claim",
+          "create_contact_request",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_claim_writer",
+          app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // GH-205: the driver writes belong to fastgo_driver_writer (the app calls remove and touch; the staging command, as the migrator,
       // creates and enrols; the trigger function is called by nobody); the pre-session reads to fastgo_public_reader. Checked in full
       // in driver-db.int.test.ts.
@@ -348,11 +414,24 @@ describe("definer functions", () => {
         "driver_enrol",
         "driver_create_account",
         "driver_devices_driver_check",
+        "set_driver_duty",
+        "driver_missions",
+        "accept_mission",
+        "refuse_mission",
+        "mission_arrived",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_driver_writer",
-          app: ["remove_driver_device", "touch_driver_device"].includes(f.proname),
+          app: [
+            "remove_driver_device",
+            "touch_driver_device",
+            "set_driver_duty",
+            "driver_missions",
+            "accept_mission",
+            "refuse_mission",
+            "mission_arrived",
+          ].includes(f.proname),
           ro: false,
           worker: false,
         });
@@ -369,6 +448,18 @@ describe("definer functions", () => {
         "confirm_order",
         "lock_order",
         "pickup_arrivals",
+        "assign_mission",
+        "declare_loss",
+        "lock_assign",
+        "lock_loss",
+        "lock_mission",
+        "lock_parcel",
+        "lock_reschedule",
+        "loss_json",
+        "move_parcel",
+        "reschedule_order",
+        "unassign_mission",
+        "validate_loss",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
@@ -380,6 +471,7 @@ describe("definer functions", () => {
           "account_for_login",
           "sms_tracking_payload",
           "assert_order_actor",
+          "loss_json", // GH-26: internal, called by the other definers only
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),
@@ -841,9 +933,9 @@ describe("RV-21: protected columns", () => {
       ["weight_declared_g", "1", true],
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
-      ["cod_millimes", "1", false], // GH-187 (0023): frozen at order time, no UPDATE grant
+      ["cod_millimes", "1", false], // GH-26 RV-21 (0028) and GH-187 (0023): no UPDATE grant, frozen at order time
       ["proof_level", "'codeOrPhotoWithPosition'", true],
-      ["attempts", "1", true],
+      ["attempts", "1", false], // GH-26 R5 (0028): only the trigger counts, the login has no right on it
       ["updated_at", "now() + interval '1 day'", false],
       ["status", "'delivered'", false], // GH-22 RV-01: no longer granted: the definers move it
       ["position", "9", false], // GH-22: set once, at creation
@@ -986,7 +1078,7 @@ describe("RV-21: protected columns", () => {
           tx.execute(sql`insert into core.status_events (order_id, subject_type, subject_id, to_status, actor_id)
                          values (${order}, 'order', ${order}, 'delivered', ${ids.userA})`),
         ),
-        /row-level security/,
+        /permission denied/, // GH-26 S4: the login has no INSERT on the history at all (it was a row-level security refusal before)
       );
       expect(
         (await q("select count(*)::int as n from core.status_events where order_id = $1", [order]))

@@ -710,6 +710,24 @@ describe("GH-22 R503: a bad slot is a 422 before the proof is spent, never a 500
       (b) => ({ sender: { ...b.sender, slot: window(-3, -1) } }),
       "sender.slot",
     ],
+    // GH-26 R7 (answer A, comment on #26, 8 Dec 19:43Z): the pickup starts where the delivery slot ends (built from one clock read)
+    [
+      "a pickup that starts where the delivery slot ends",
+      (b) => {
+        const delivery = window(48, 50);
+        return {
+          service: { code: "scheduled", slot: delivery },
+          sender: {
+            ...b.sender,
+            slot: {
+              start_at: delivery.end_at,
+              end_at: new Date(Date.parse(delivery.end_at) + 3_600_000).toISOString(),
+            },
+          },
+        };
+      },
+      "sender.slot",
+    ],
   ];
   for (const [index, [name, over, field]] of cases.entries()) {
     it(`${name}: 422 slotInvalid on ${field}, nothing written, and the same proof still works`, async () => {
@@ -1543,7 +1561,7 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     const order = (await place(who, orderBody(await newQuote(), who))).json();
     await q("update core.orders set status = 'assigned' where id = $1", [order.id]);
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'arrived', now(), '2000-01-01T00:00:00Z')",
       [order.id],
     );
     const before = { status: await statusOf(order.id), events: await eventCount(order.id) };
@@ -1571,7 +1589,7 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     const order = (await place(who, orderBody(await newQuote(), who))).json();
     await q("update core.orders set status = 'assigned' where id = $1", [order.id]);
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'arrived', now(), '2000-01-01T00:00:00Z')",
       [order.id],
     );
     const shown = (await call("GET", `/v1/orders/${order.id}`, { cookie: who.cookie })).json()
@@ -1669,7 +1687,7 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     const agent = { cookie: await staffSession("agent") };
     await q("update core.orders set status = 'assigned' where id = $1", [order.id]);
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'arrived', now(), '2000-01-01T00:00:00Z')",
       [order.id],
     );
     expect((await cancelCall(agent, order.id, "backOfficeDecides")).statusCode).toBe(422); // not the fee that applies, not none
@@ -1682,7 +1700,7 @@ describe("GH-22 R212 RV-05 R202: POST /v1/orders/{id}/cancel", () => {
     const chosen = (await place(a, orderBody(await newQuote(), a))).json();
     await q("update core.orders set status = 'assigned' where id = $1", [chosen.id]);
     await q(
-      "insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())",
+      "insert into core.missions (order_id, kind, status, arrived_at, accepted_at) values ($1, 'pickup', 'arrived', now(), '2000-01-01T00:00:00Z')",
       [chosen.id],
     );
     const noAmount = await cancelCall(agent, chosen.id, "applies", null); // Q10 staff send the amount too

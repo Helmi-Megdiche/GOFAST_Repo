@@ -1,6 +1,11 @@
 import type { components } from "@fastgo/contract";
 import {
   afterPinAttempt,
+  checkMissionMove,
+  MISSION_EVENT_MAX_SKEW_MS,
+  MISSION_REFUSAL_REASON_MAX_CODE_POINTS,
+  MISSION_REFUSAL_REASON_MIN_CODE_POINTS,
+  type MissionStatus,
   INITIAL_PIN_STATE,
   isPinFormat,
   isStorableTimestamp,
@@ -14,7 +19,8 @@ import type { Passwords } from "../auth/password.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { SessionStore } from "../auth/sessions.ts";
-import type { Db } from "../db/index.ts";
+import type { Db, Tx } from "../db/index.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
@@ -49,6 +55,50 @@ export type SignedInDriver = {
   sessionId: string;
   cookie: boolean;
 };
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+type MissionRow = Record<string, unknown>;
+const stamp = (v: unknown) => (v === null || v === undefined ? null : iso(v));
+const win = (a: unknown, b: unknown) =>
+  a === null || a === undefined || b === null || b === undefined
+    ? null
+    : { start_at: iso(a), end_at: iso(b) };
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** The contract's Mission, from a row of `core.driver_missions` (it carries exactly these fields: no phone, no earnings). */
+function toMission(r: MissionRow): Schemas["Mission"] {
+  const stop = (p: "pickup" | "delivery") => ({
+    name: (r[`${p}_name`] as string | null) ?? null,
+    street: r[`${p}_street`] as string,
+    zone_id: r[`${p}_zone_id`] as string,
+    zone_name: (r[`${p}_zone_name`] as string | null) ?? "",
+    note: (r[`${p}_note`] as string | null) ?? null,
+    latitude: num(r[`${p}_latitude`]),
+    longitude: num(r[`${p}_longitude`]),
+    window: win(r[`${p}_window_start`], r[`${p}_window_end`]),
+  });
+  return {
+    id: r.id as string,
+    order_id: r.order_id as string,
+    tracking_number: r.tracking_number as string,
+    kind: r.kind as Schemas["Mission"]["kind"],
+    status: r.status as Schemas["Mission"]["status"],
+    offered_at: iso(r.offered_at),
+    expires_at: stamp(r.expires_at),
+    arrived_at: stamp(r.arrived_at),
+    finished_at: stamp(r.finished_at),
+    service: r.service as Schemas["Mission"]["service"],
+    pickup: stop("pickup"),
+    delivery: stop("delivery"),
+    parcels: {
+      count: Number(r.parcel_count),
+      size: r.parcel_size as Schemas["Mission"]["parcels"]["size"],
+      weight_grams: Number(r.weight_grams),
+    },
+    cash_to_collect_millimes: num(r.cash_to_collect_millimes),
+    proof_level: r.proof_level as Schemas["Mission"]["proof_level"],
+  };
+}
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
@@ -309,11 +359,230 @@ export class DriverService {
         ),
       );
     } catch (error) {
-      const e = error as { code?: string; cause?: { code?: string } };
-      const code = e.cause?.code ?? e.code;
+      const code = pgCode(error);
       if (code === "P0002") throw new ApiError("NOT_FOUND");
       if (code === "42501") throw new ApiError("ACCESS_DENIED");
       throw error;
+    }
+  }
+
+  /**
+   * `GET /v1/driver/duty` (LIV-02): the caller's own row under the RLS (a driver reads only their own). No row is "off, never set".
+   */
+  async duty(actor: Actor): Promise<Schemas["DutyState"]> {
+    const row = (
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select on_duty, since from core.driver_duty where driver_id = ${actor.userId}::uuid`,
+        ),
+      )
+    ).rows[0] as { on_duty: boolean; since: string | Date | null } | undefined;
+    return row
+      ? { on_duty: row.on_duty, since: row.since === null ? null : iso(row.since) }
+      : { on_duty: false, since: null };
+  }
+
+  /**
+   * `PUT /v1/driver/duty` (LIV-02): the definer takes the driver from the request's actor, never from a parameter, and decides (replay by
+   * state, 55000 for an `accepted` or `arrived` mission). The clock is the injected one (RV-08).
+   */
+  async setDuty(actor: Actor, on: boolean): Promise<Schemas["DutyState"]> {
+    try {
+      const row = (
+        await this.d.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select on_duty, since from core.set_driver_duty(${on}::boolean, ${this.now().toISOString()}::timestamptz)`,
+          ),
+        )
+      ).rows[0] as { on_duty: boolean; since: string | Date | null };
+      return { on_duty: row.on_duty, since: row.since === null ? null : iso(row.since) };
+    } catch (error) {
+      const code = pgCode(error);
+      if (code === "55000" && pgHint(error) === "activeMission")
+        throw new ApiError("STATE_CONFLICT", [{ name: "on_duty", reason: "activeMission" }]);
+      if (code === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
+  // ---- missions (GH-205 DA3, LIV-03, LIV-04) ---------------------------------------------------------------------------------------
+
+  /**
+   * One mission of the caller, in ANY state (the definer reads the driver from the actor: another driver's is no row). `at` is the
+   * request's one clock reading (N6). `acceptedAt` is internal: the API checks `occurred_at` against it first (RV-22) and never sends it.
+   */
+  private async oneMission(
+    tx: Tx,
+    id: string,
+    at: Date,
+  ): Promise<{ mission: Schemas["Mission"]; acceptedAt: Date | null } | undefined> {
+    const row = (
+      await tx.execute(
+        sql`select * from core.driver_missions(null::text[], null::timestamptz, null::uuid, 1, ${at.toISOString()}::timestamptz, ${id}::uuid)`,
+      )
+    ).rows[0] as MissionRow | undefined;
+    return row
+      ? {
+          mission: toMission(row),
+          acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
+        }
+      : undefined;
+  }
+
+  /** `GET /v1/missions` (LIV-04): live missions, oldest offer first, keyset cursor on (offered_at, id). */
+  async listMissions(
+    actor: Actor,
+    q: { status?: string[]; cursor?: string; limit: number },
+  ): Promise<Schemas["MissionList"]> {
+    let afterAt: string | null = null;
+    let afterId: string | null = null;
+    if (q.cursor) {
+      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
+        Buffer.from(q.cursor, "base64url").toString("utf8"),
+      );
+      if (
+        !m ||
+        !isStorableTimestamp(m[1]!) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(m[2]!)
+      )
+        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+      afterAt = m[1]!;
+      afterId = m[2]!;
+    }
+    const at = this.now();
+    const statuses = q.status && q.status.length > 0 ? `{${q.status.join(",")}}` : null;
+    const rows = (
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select * from core.driver_missions(${statuses}::text[], ${afterAt}::timestamptz, ${afterId}::uuid, ${q.limit + 1}, ${at.toISOString()}::timestamptz)`,
+        ),
+      )
+    ).rows as MissionRow[];
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map(toMission),
+      next_cursor:
+        rows.length > q.limit && last
+          ? Buffer.from(`${last.cursor_at as string}|${last.id as string}`, "utf8").toString(
+              "base64url",
+            )
+          : null,
+      server_time: at.toISOString(),
+    };
+  }
+
+  /** The database's refusals, in the contract's words. The reason of a 55000 or a 22023 is in the hint. */
+  private missionError(error: unknown): never {
+    const code = pgCode(error);
+    const hint = pgHint(error);
+    if (code === "P0002") throw new ApiError("NOT_FOUND");
+    if (code === "42501") throw new ApiError("ACCESS_DENIED");
+    if (code === "55000" && (hint === "expired" || hint === "notOffered" || hint === "illegalMove"))
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: hint }]);
+    if (code === "55000" && hint === "eventReused")
+      throw new ApiError("STATE_CONFLICT", [{ name: "event_id", reason: "eventReused" }]);
+    if (code === "55000" && hint === "offDuty")
+      throw new ApiError("RULE_REFUSED", [{ name: "on_duty", reason: "offDuty" }]);
+    if (code === "22023" && (hint === "reason" || hint === "occurred_at"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: hint, reason: "invalid" }]);
+    throw error;
+  }
+
+  /** `POST /v1/missions/{id}/accept`: the definer decides (replay by state, expired, notOffered, offDuty), under the locks. */
+  async acceptMission(actor: Actor, id: string): Promise<Schemas["Mission"]> {
+    const at = this.now();
+    try {
+      return await this.d.db.withActor(actor, async (tx) => {
+        await tx.execute(
+          sql`select core.accept_mission(${id}::uuid, ${at.toISOString()}::timestamptz)`,
+        );
+        const m = await this.oneMission(tx, id, at);
+        if (!m) throw new ApiError("NOT_FOUND");
+        return m.mission;
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      return this.missionError(error);
+    }
+  }
+
+  /** `POST /v1/missions/{id}/refuse`: the reason is checked here first (400), then the definer decides. */
+  async refuseMission(
+    actor: Actor,
+    id: string,
+    reason: string,
+  ): Promise<Schemas["MissionRefused"]> {
+    const text = reason.trim();
+    const points = [...text].length;
+    // RV-22: a text the database would refuse (a NUL, a lone surrogate) is a 400 here, before anything is written.
+    if (LONE_SURROGATE.test(text) || text.includes("\u0000"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "invalid" }]);
+    if (points < MISSION_REFUSAL_REASON_MIN_CODE_POINTS)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "minLength" }]);
+    if (points > MISSION_REFUSAL_REASON_MAX_CODE_POINTS)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "maxLength" }]);
+    try {
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select core.refuse_mission(${id}::uuid, ${text}, ${this.now().toISOString()}::timestamptz)`,
+        ),
+      );
+      return { id, status: "refused" };
+    } catch (error) {
+      return this.missionError(error);
+    }
+  }
+
+  /**
+   * `POST /v1/missions/{id}/events`, type `arrived`. THE ORDER OF THE ANSWERS (the same as in `core.mission_arrived`): 400 on the body
+   * (`occurred_at` unreadable, ahead of the skew, or before the acceptance), then 404 (not his mission), then for a mission that can never
+   * arrive (proposed, refused, expired) 409 illegalMove, then the database: the replay of the same event (200, even when the mission has
+   * moved on, e.g. finished by a cancel), 409 eventReused, 409 illegalMove for the other states. The mission is read in any state (S1).
+   */
+  async createMissionEvent(
+    actor: Actor,
+    id: string,
+    body: Schemas["MissionEventRequest"],
+  ): Promise<Schemas["Mission"]> {
+    const received = this.now();
+    if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
+    if (Date.parse(body.occurred_at) > received.getTime() + MISSION_EVENT_MAX_SKEW_MS)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "inTheFuture" }]);
+    try {
+      return await this.d.db.withActor(actor, async (tx) => {
+        const read = await this.oneMission(tx, id, received);
+        if (!read) throw new ApiError("NOT_FOUND");
+        const { mission } = read;
+        // An `arrived` or `finished` mission may be a replay: the definer answers it first.
+        const maybeReplay = mission.status === "arrived" || mission.status === "finished";
+        const verdict = checkMissionMove(
+          { kind: mission.kind, status: mission.status as MissionStatus },
+          "arrived",
+          null,
+          [],
+          "public",
+        );
+        if (!("ok" in verdict) && !maybeReplay)
+          throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "illegalMove" }]);
+        // RV-22: the arrival before the acceptance is refused here first; the definer keeps the same check as the last line.
+        if (
+          mission.status === "accepted" &&
+          read.acceptedAt !== null &&
+          Date.parse(body.occurred_at) < read.acceptedAt.getTime()
+        )
+          throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
+        await tx.execute(
+          sql`select core.mission_arrived(${id}::uuid, ${body.event_id}::uuid, ${body.occurred_at}::timestamptz, ${received.toISOString()}::timestamptz)`,
+        );
+        const after = await this.oneMission(tx, id, received);
+        if (!after) throw new ApiError("NOT_FOUND");
+        return after.mission;
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      return this.missionError(error);
     }
   }
 

@@ -85,6 +85,16 @@ Une mission suit son propre fil : proposée, acceptée, refusée, expirée, livr
 | R211 | Le règlement sur compte s'arrête quand le plafond du contrat est dépassé ou qu'une facture reste impayée après le délai prévu |
 | R212 | Le client annule gratuitement avant l'arrivée du livreur, avec frais ensuite selon les CGV. Après la prise en charge, il passe par une réclamation |
 
+### 3. Attribuer un livreur
+
+| Réf. | Règle |
+|---|---|
+| R301 | Une mission part seulement pour une commande confirmée |
+| R302 | Le livreur est disponible, couvre la zone et conduit un véhicule adapté, avec assurance et visite à jour |
+| R303 | Sans réponse dans le temps fixé, la mission passe au livreur suivant. Des refus répétés alertent le responsable logistique |
+| R304 | Un livreur au plafond d'espèces, ou qui n'a pas remis sa caisse à temps, ne reçoit plus de mission avec encaissement |
+| R305 | Un livreur sur iPhone garde l'application ouverte pendant son service. Si sa position s'arrête, il est prévenu, le dispatch le voit et le contacte avant de lui proposer une mission |
+
 ### 4. Remettre le colis
 
 | Envoi | Preuve demandée |
@@ -98,8 +108,12 @@ La preuve la plus forte l'emporte quand plusieurs cas s'appliquent.
 | Réf. | Règle |
 |---|---|
 | R401 | Un colis passe à Remis seulement avec sa preuve. Des codes faux répétés renvoient vers un agent |
+| R402 | Sans réseau, l'application contrôle le code avec une empreinte reçue à la mission. Le serveur revérifie tout au retour du réseau, y compris l'heure |
+| R403 | Une remise loin de l'adresse reste possible et crée une alerte |
+| R404 | Les alertes répétées pour un même livreur remontent au responsable des opérations |
 | R405 | Le suivi par numéro montre l'état, les dates et les villes, sans donnée personnelle ni position |
 | R406 | Le lien du destinataire a son propre code aléatoire et cesse de fonctionner après la livraison, passé le délai fixé |
+| R407 | Sur iPhone, une preuve prise sans réseau part quand l'application est rouverte avec du réseau. L'application le rappelle au livreur, et le back-office alerte si une preuve manque après la fin de la mission |
 
 ### 5. Quand la livraison échoue
 
@@ -122,11 +136,18 @@ La preuve la plus forte l'emporte quand plusieurs cas s'appliquent.
 | R605 | Un particulier règle les frais de retour quand il récupère son colis ; sinon, le solde bloque ses prochaines commandes en espèces |
 | R606 | Si le colis revient sans faute de FastGo, le port reste dû. Si FastGo est en faute, un avoir et un remboursement tracé sont faits |
 | R607 | Si le destinataire refuse un envoi en port dû, le port et le retour reviennent à l'expéditeur, qui l'a accepté à la commande |
+| R608 | Le comptable saisit chaque règlement avec son mode, sa référence et sa date. Une annulation laisse une trace |
 
-### 7. COD
+### 7. Suivre l'argent liquide et le COD
 
 | Réf. | Règle |
 |---|---|
+| R701 | Le livreur et le responsable logistique sont prévenus avant que le plafond d'espèces soit atteint |
+| R702 | Le livreur et le caissier confirment chaque remise, et chacun reçoit un reçu |
+| R703 | Les caisses sont rapprochées chaque jour. Un écart crée une alerte et demande un motif |
+| R704 | La direction traite un écart non justifié. Une retenue demande un avis juridique et une clause au contrat |
+| R705 | La personne qui compte ne change pas le montant attendu et ne valide pas l'écart |
+| R706 | S'il n'y a qu'un comptable, la direction contrôle chaque semaine les écarts, les règlements annulés et les avoirs |
 | R707 | Le COD est reversé selon le contrat, avec un relevé par colis et, si le contrat le prévoit, la déduction des factures échues |
 | R708 | Le COD reste séparé du chiffre d'affaires de FastGo |
 
@@ -138,6 +159,7 @@ La preuve la plus forte l'emporte quand plusieurs cas s'appliquent.
 | R802 | L'indemnité ne dépasse pas la valeur déclarée ; sans valeur déclarée, le forfait des CGV s'applique |
 | R803 | Le service client propose l'avoir, le responsable des opérations le valide et le comptable l'émet |
 | R804 | Un dossier clos peut être rouvert pendant un délai fixé, puis il est archivé |
+| R805 | Les actions sensibles entrent dans un journal non modifiable, gardé selon la décision D9 |
 
 ### 9. Choisir la langue
 
@@ -147,6 +169,9 @@ La preuve la plus forte l'emporte quand plusieurs cas s'appliquent.
 | R902 | Chaque utilisateur choisit sa langue depuis le site ou son compte. Ce choix reste enregistré et ne modifie ni ses commandes ni ses réglages |
 | R903 | L'expéditeur ou l'agent choisit la langue du SMS envoyé au destinataire, le français par défaut. Le destinataire peut changer de langue sur son lien |
 | R904 | Les SMS, les e-mails et les notifications partent dans la langue enregistrée. Le code, le montant et le numéro de suivi restent identiques dans les trois langues |
+| R905 | Une personne désignée par FastGo relit les textes arabes et anglais avant l'ouverture. Le juriste indique quelle version des CGV fait foi et la langue des documents légaux |
+
+Si la direction active plus tard le paiement en ligne (L3), une commande sera confirmée sur notification signée du prestataire et aucune donnée de carte ne passera par les serveurs de FastGo.
 
 ## Droits des personnes extérieures
 

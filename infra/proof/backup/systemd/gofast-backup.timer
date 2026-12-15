@@ -1,0 +1,13 @@
+# Staging backup schedule (H1 T57, #235).
+# OnCalendar is [À FIXER] by Helmi (README "Backups on staging"). The value below is a PROVISIONAL TEAM VALUE
+# (daily, 02:30 UTC), commented out on purpose: until Helmi sets one, the timer has no schedule and never fires.
+[Unit]
+Description=GoFast staging backup schedule
+
+[Timer]
+# OnCalendar=*-*-* 02:30:00 UTC
+# OnCalendar=[À FIXER]
+Persistent=true
+
+[Install]
+WantedBy=timers.target

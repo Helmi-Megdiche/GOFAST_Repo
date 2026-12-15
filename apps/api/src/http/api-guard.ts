@@ -117,6 +117,9 @@ export class ApiGuard implements CanActivate {
     if (op.body) {
       if (req.body === undefined || req.body === null) {
         if (op.bodyRequired) fields.push({ name: "body", reason: "required" });
+      } else if (op.multipart && req.uploads === undefined) {
+        // GH-27: a multipart route takes nothing else (a JSON body would skip the file rules of the parser).
+        fields.push({ name: "body", reason: "invalidBody" });
       } else if (!op.body(req.body)) {
         fields.push(...toFields(op.body.errors as AjvError[]));
       }

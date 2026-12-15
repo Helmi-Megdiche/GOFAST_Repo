@@ -10,8 +10,11 @@ on:
 permissions:
   contents: read
 
+# One group per PR (a new push cancels the old run). Every push to main gets its own group, so a newer
+# main commit never replaces a queued run of an older one (6 of 47 main runs were cancelled before).
+# Main runs can now finish out of order and deploy.sh refuses an older commit, so a deploy run can go red on purpose.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -56,6 +59,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The depth-1 checkout has no main: fetch its tip so the migration-number test (b) runs instead of skipping.
+      - name: Fetch main for the migration-number test
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -604,7 +611,7 @@ jobs:
       # The web is built with the API domains and the site URL of the smoke env file inlined.
       - name: Build the images
         working-directory: infra/compose
-        run: docker compose --env-file smoke/smoke.env build api web
+        run: docker compose --env-file smoke/smoke.env build api web caddy
 
       # No worker: it would send the SMS and empty the code from core.outbox (smoke/sms-code.sh). --wait: every service healthy.
       - name: Start the stack
@@ -615,8 +622,17 @@ jobs:
         working-directory: infra/compose
         run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
 
+      # smoke.env sets WAF_ENGINE=On (GH-235): the smoke tests are the false-positive test of the WAF, a block is a 403 in a test.
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
+
+      # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Only WAF hits are logged (blocked 403/413 or a rule matched), not app 4xx/5xx, so the count is WAF hits only. Not a gate: a 403 already fails a test.
+      - name: WAF hits in the job summary
+        if: ${{ always() }}
+        working-directory: infra/compose
+        run: |
+          n=$(docker compose --env-file smoke/smoke.env logs --no-color caddy 2>/dev/null | grep -c '"transaction"' || true)
+          echo "WAF (WAF_ENGINE=On), audit lines in the smoke run: ${n:-0}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report, traces and screenshots
         if: ${{ failure() || cancelled() }}
@@ -666,8 +682,11 @@ jobs:
           koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
-          .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh
+          .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
+          infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
+          infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
+          infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
@@ -679,6 +698,28 @@ jobs:
           bash .github/scripts/install-chromium.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
+          bash infra/proof/test/staging-only.test.sh
+          bash infra/proof/test/backup.test.sh
+          bash infra/proof/test/restore-test.test.sh
+          bash infra/proof/test/t58.test.sh
+
+      # The WAF (GH-235): builds the Caddy of infra/docker/caddy.Dockerfile with xcaddy (versions read from that file) and
+      # runs it against a stub upstream: attacks 403, normal use passes, 5 MB ok and 6 MB 413, /ws, no secrets in the logs.
+      # Go 1.26 is what coraza-caddy v2.6.2 needs (the runner's Go is older: the toolchain is fetched, pinned here).
+      # Go modules and build cache: the xcaddy build is about 2 minutes cold. Keyed on the Dockerfile (versions) and the test script.
+      - name: Go cache for the WAF test
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-waf-${{ runner.os }}-${{ hashFiles('infra/docker/caddy.Dockerfile', 'infra/compose/waf.test.sh') }}
+
+      - name: WAF tests (Caddy with Coraza, built here)
+        timeout-minutes: 10
+        env:
+          GOTOOLCHAIN: go1.26.0
+        run: bash infra/compose/waf.test.sh
 
       - name: actionlint (all workflows)
         run: >-

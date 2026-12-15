@@ -77,7 +77,7 @@ export function createApiProfile(client: Client): ProfilePort {
     closeAvailable: true,
     addressBookAvailable: true,
     invoicesAvailable: false,
-    claimsAvailable: false,
+    claimsAvailable: true,
 
     async get() {
       const { data, error, response } = await client.GET("/v1/me");
@@ -106,7 +106,7 @@ export function createApiProfile(client: Client): ProfilePort {
     // R902 / RV-17: the body is {locale} alone, so the name and the toggles are never rewritten.
     setLocale: (_session, locale) => write(client, { locale }),
 
-    // No route says whether an order is open or an amount is due: DELETE /v1/me decides (409 activeOrder).
+    // No route says whether an order is open or an amount is due: DELETE /v1/me decides (409 activeOrder or amountDue).
     closeBlocker: (session) => (isIndividual(session) ? null : "notAllowed"),
 
     /**
@@ -138,6 +138,10 @@ export function createApiProfile(client: Client): ProfilePort {
         const fields = asErrorBody(error)?.error.fields ?? [];
         if (fields.some((f) => f.name === "orders" && f.reason === "activeOrder")) {
           return { status: "refused", reason: "activeOrder" };
+        }
+        // R605 (GH-182): a return fee is still owed; the API names the field `amount_due`.
+        if (fields.some((f) => f.name === "amount_due" && f.reason === "amountDue")) {
+          return { status: "refused", reason: "amountDue" };
         }
       }
       if (status === 403) return { status: "forbidden" };

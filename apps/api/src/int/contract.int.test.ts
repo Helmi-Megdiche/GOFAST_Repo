@@ -13,6 +13,9 @@ import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
+import { claimsOptions } from "../claims/wiring.ts";
+import { contactOptions } from "../contact/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -103,7 +106,7 @@ beforeAll(async () => {
     )
   ).rows[0].id as string;
   await q(
-    `insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())`,
+    `insert into core.missions (order_id, kind, status, accepted_at, arrived_at) values ($1, 'pickup', 'arrived', '2000-01-01T00:00:00Z', now())`,
     [assigned],
   );
   const canceled = (
@@ -137,6 +140,10 @@ beforeAll(async () => {
     pricingOptions(deps),
     ordersOptions(deps),
     meOptions(deps),
+    claimsOptions(deps),
+    // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
+    // is tested in contact.int.test.ts).
+    contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
     driverOptions(deps),
   );
   app = await createApp(
@@ -225,6 +232,29 @@ beforeAll(async () => {
   const phone = (
     await q("select id from core.driver_devices where driver_id = $1", [enrolled.driverId])
   ).rows[0].id as string;
+  // GH-205 DA3: two live missions for this driver (an offer on a confirmed order, and an accepted delivery leg with a COD-free cash
+  // amount), so listMissions answers 200 with real rows and the response schema is checked on them.
+  {
+    const confirmed = (
+      await q(
+        `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+         values ('FG-MSSN-0001', $1, $1, 'standard', 'cashDelivery', 'recipient', 10000, $2, $3, 'confirmed', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
+        [account, address, recipient],
+      )
+    ).rows[0].id as string;
+    await q(
+      `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1)`,
+      [confirmed],
+    );
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'pickup', 'proposed')`,
+      [confirmed, enrolled.driverId],
+    );
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, accepted_at) values ($1, $2, 'delivery', 'accepted', now())`,
+      [confirmed, enrolled.driverId],
+    );
+  }
   driverBearer = await new SessionStore(redis).create(enrolled.driverId, true, driverFrom, {
     deviceId: phone,
     bearer: true,
@@ -346,6 +376,16 @@ describe("Schemathesis against the contract", () => {
     });
   }
 
+  // GH-182: the return balance of the signed-in private customer (200, 0 here). `negative_data_rejection` is off as for the other
+  // signed-in runs (the fixed Cookie header is always sent).
+  it("finds no difference on getMyBalance, signed in as a private customer", async () => {
+    await schemathesis(
+      ["getMyBalance"],
+      ["unsupported_method", "negative_data_rejection"],
+      [`Cookie: session=${holderCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
@@ -371,6 +411,29 @@ describe("Schemathesis against the contract", () => {
     );
   });
 
+  // GH-24: the claim routes, signed in as the customer who owns the example order (FG-7K4M-2QXP, the contract's example), so a generated
+  // createTicket opens a claim (201) and the others meet it or a 404. A schema-valid category outside the list, or a blank message, answers
+  // 400, so `positive_data_acceptance` is off as for the address book; `negative_data_rejection` too (the Cookie header is fixed). The
+  // success paths, the rights and the states are in claims.int.test.ts.
+  it("finds no difference on the claim routes, signed in", async () => {
+    await schemathesis(
+      ["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-27: the public contact form and its captcha. A schema-valid form answers 422 (`captcha` `failed`: Schemathesis cannot solve the
+  // proof of work), and 429 after the per-IP limit, both documented, so `positive_data_acceptance` is off. Every other check runs,
+  // `negative_data_rejection` included (no Cookie header here): a form that breaks the schema must be 400 before the limit and the
+  // captcha. The 201 path, the file and the refusals are in contact.int.test.ts.
+  it("finds no difference on the contact form and its captcha (public)", async () => {
+    await schemathesis(
+      ["getCaptchaChallenge", "createContactRequest"],
+      ["unsupported_method", "positive_data_acceptance"],
+    );
+  });
+
   // GH-205 DA1: the two public driver routes answer 404 to a schema-valid body or id that is not an enrolled phone (and 429 after the
   // limits), which Schemathesis reads as "rejected" (`positive_data_acceptance`); both are in the contract. The success paths, the lock
   // and the rights are in driver-signin.int.test.ts.
@@ -391,6 +454,26 @@ describe("Schemathesis against the contract", () => {
   it("finds no difference on the driver session and the phones, signed in with the bearer", async () => {
     await schemathesis(
       ["getDriverSession", "listDevices", "deleteDevice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-205 DA2: the availability routes with the bearer. Every body Schemathesis sends is a valid boolean or a refused one (400); a driver
+  // with no mission never meets the 409 (that answer is in the contract and in driver-duty.int.test.ts). `ignored_auth` is off for the
+  // reason given above.
+  it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverDuty", "setDriverDuty"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
+  // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
+  // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
+  it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${driverBearer}`],
     );

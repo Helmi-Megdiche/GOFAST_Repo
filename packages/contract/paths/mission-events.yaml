@@ -13,7 +13,11 @@ post:
     reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at`
     long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The
     driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another
-    driver's mission answers 404.
+    driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission
+    moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a
+    time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`,
+    `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type`
+    or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than `accepted`.
   tags: [missions]
   x-roles: [driver]
   x-replay: event
