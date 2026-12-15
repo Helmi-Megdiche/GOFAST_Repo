@@ -1,4 +1,4 @@
--- GH-26 (26d, BO-01, DR01): the back-office dashboard. Numbered 0037 (0034 and 0035 are taken by open PRs).
+-- GH-26 (26d, BO-01, DR01): the back-office dashboard. Numbered 0038 (0037 is the pickup events, the highest on main).
 --
 -- * Why a definer: under `fastgo_app` the policy `core.staff_reads_orders()` leaves out the management role, which DR01 allows to see the
 --   dashboard (Helmi, 15 Dec). One function owned by the NOLOGIN `fastgo_order_writer` (as 0028) reads the counts. It returns aggregates and the

@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
+import { NOTIFICATIONS, uuid } from "./contract-fixtures";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 
 /**
@@ -18,9 +20,11 @@ type Call = {
 };
 type Handler = (call: Call) => Reply | Promise<Reply>;
 
+const ACCOUNT_ID = uuid(1);
+
 const meBody = (over: Record<string, unknown> = {}) => ({
-  account_id: "acc-customer",
-  user_id: "acc-customer",
+  account_id: ACCOUNT_ID,
+  user_id: ACCOUNT_ID,
   kind: "customer",
   role: null,
   contract: null,
@@ -30,7 +34,7 @@ const meBody = (over: Record<string, unknown> = {}) => ({
   email: null,
   google: false,
   locale: "fr",
-  notifications: { sms: true, email: false, offers: false },
+  notifications: NOTIFICATIONS,
   ...over,
 });
 
@@ -41,19 +45,21 @@ const err = (code: ErrorCode, fields: components["schemas"]["FieldError"][] = []
 
 async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
   const state = { me: meBody(), calls: [] as Call[], unexpected: [] as string[] };
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "fg.mock.session",
-      JSON.stringify({
-        accountId: "acc-customer",
-        userId: "acc-customer",
-        role: null,
-        kind: "customer",
-        contract: null,
-        phoneVerified: true,
-        maskedPhone: "+216 55 ••• 456",
-      }),
-    ),
+  await page.addInitScript(
+    (accountId) =>
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId: accountId,
+          role: null,
+          kind: "customer",
+          contract: null,
+          phoneVerified: true,
+          maskedPhone: "+216 55 ••• 456",
+        }),
+      ),
+    ACCOUNT_ID,
   );
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
@@ -71,7 +77,11 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
       on[key] ?? (key === "GET /v1/me" ? () => ({ status: 200, body: state.me }) : undefined);
     if (!handler) {
       state.unexpected.push(key);
-      return route.fulfill({ status: 501 });
+      // 501 is the "not faked by this spec" fallback: it fails the test through `unexpected`.
+      return route.fulfill({
+        status: 501,
+        headers: offContract("fallback: this spec fakes no such route"),
+      });
     }
     const reply = await handler(call);
     if (reply === "abort") return route.abort("failed");
@@ -321,11 +331,14 @@ test("GH-160: a locked draft (hidden by an earlier 401) is removed with the acco
 }) => {
   await fakeApi(page, { "DELETE /v1/me": noContent });
   await seedDraft(page);
-  await page.evaluate((key) => {
-    const draft = JSON.parse(localStorage.getItem(key)!) as object;
-    const lock = { userId: "acc-customer", until: Date.now() + 30 * 60_000 };
-    localStorage.setItem(key, JSON.stringify({ ...draft, lock }));
-  }, DRAFT_KEY);
+  await page.evaluate(
+    ({ key, userId }) => {
+      const draft = JSON.parse(localStorage.getItem(key)!) as object;
+      const lock = { userId, until: Date.now() + 30 * 60_000 };
+      localStorage.setItem(key, JSON.stringify({ ...draft, lock }));
+    },
+    { key: DRAFT_KEY, userId: ACCOUNT_ID },
+  );
   await openClose(page);
   await confirmButton(page).click();
   await expect(page).toHaveURL(/\/fr$/);

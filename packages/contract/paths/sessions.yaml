@@ -12,6 +12,7 @@ post:
     `POST /v1/driver/sessions` (cahier p.54, ticket #49).
   tags: [auth]
   x-roles: [public]
+  x-opens-session: true
   x-replay: none
   x-cahier: cahier
   security: []

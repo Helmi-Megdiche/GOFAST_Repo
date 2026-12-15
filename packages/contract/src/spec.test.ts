@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
+import { pbkdf2Sync } from "node:crypto";
+import { FAILURE_REASONS } from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -19,6 +21,7 @@ const technique = read(new URL("../../../docs/spec/technique-api.md", import.met
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 const ROLES = [
   "public",
+  "guest",
   "individual",
   "merchant",
   "agent",
@@ -73,7 +76,9 @@ function cahierRoutes(): Set<string> {
     if (!route?.startsWith("/v1/") || cells.length < 6) continue;
     const base = route.replace(/ \(L\d\)$/, "").replace(/\{[^}]*\}/g, "{}");
     for (const action of (cells[2] ?? "").split(",").map((a) => a.trim())) {
-      const [method, suffix = ""] = action.split(" ");
+      const [method, rawSuffix = ""] = action.split(" ");
+      // "POST batch" (/v1/positions) is a word, not a sub-path.
+      const suffix = rawSuffix.startsWith("/") ? rawSuffix : "";
       routes.add(`${method} ${base}${suffix.replace(/\{[^}]*\}/g, "{}")}`);
     }
   }
@@ -94,7 +99,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   public: ["public"],
   driver: ["driver"],
   "driver on duty": ["driver"],
-  "any account": ROLES.filter((r) => r !== "public"),
+  "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
   no: "none",
@@ -134,7 +139,8 @@ function cahierRows(): Map<string, CahierRow> {
       replay: CAHIER_REPLAY[(cells[4] ?? "").toLowerCase()] ?? "?",
     };
     for (const action of (cells[2] ?? "").split(",").map((a) => a.trim())) {
-      const [method, suffix = ""] = action.split(" ");
+      const [method, rawSuffix = ""] = action.split(" ");
+      const suffix = rawSuffix.startsWith("/") ? rawSuffix : "";
       rows.set(`${method} ${base}${suffix.replace(/\{[^}]*\}/g, "{}")}`, row);
     }
   }
@@ -161,6 +167,35 @@ describe("operations", () => {
     },
   );
 
+  // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the five openers are flagged", () => {
+    const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
+    for (const { method, op, id } of flagged) {
+      expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
+      expect(method, id).toBe("POST");
+      // createOrder is open to a guest and to signed-in roles (#181): its guest branch opens the session.
+      expect(op["x-roles"], id).toEqual(
+        id === "createOrder" ? ["individual", "merchant", "guest"] : ["public"],
+      );
+      expect(Object.keys(op.responses as object), id).toContain("403");
+    }
+    expect(
+      flagged
+        .filter((o) => o.op["x-opens-session"] === true)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual([
+      "createAccount",
+      "createGoogleSession",
+      "createOrder",
+      "createSession",
+      "createStaffSession",
+    ]);
+    expect(
+      flagged.filter((o) => o.op["x-opens-session"] === "cookie-transport").map((o) => o.id),
+    ).toEqual(["createDriverSession"]);
+  });
+
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
     "%s: a public route has no security, a driver route takes the cookie or the driver bearer, any other keeps the cookie",
     (_name, { op }) => {
@@ -168,6 +203,9 @@ describe("operations", () => {
       if (roles.includes("public")) {
         expect(roles).toEqual(["public"]);
         expect(op.security).toEqual([]);
+      } else if (roles.includes("guest")) {
+        // #181: the cookie, or none (a guest)
+        expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -414,6 +452,23 @@ describe("GH-49 driver routes", () => {
     ["acceptMission", "POST", "/v1/missions/{id}/accept", ["driver"], "state", "cahier"],
     ["refuseMission", "POST", "/v1/missions/{id}/refuse", ["driver"], "state", "cahier"],
     ["createMissionEvent", "POST", "/v1/missions/{id}/events", ["driver"], "event", "cahier"],
+    ["createMissionPhoto", "POST", "/v1/missions/{id}/photos", ["driver"], "key", "addition"],
+    [
+      "listParcels",
+      "GET",
+      "/v1/parcels",
+      ["operations", "agent", "logistics", "customer_service", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getPhoto",
+      "GET",
+      "/v1/photos/{id}",
+      ["operations", "agent", "logistics", "customer_service", "admin"],
+      "none",
+      "addition",
+    ],
   ] as const;
 
   it.each(ROUTES)(
@@ -660,6 +715,9 @@ describe("GH-49 driver routes", () => {
         "acceptMission",
         "confirmCashCount",
         "createMissionEvent",
+        "createMissionPhoto",
+        "createParcelProof",
+        "createPositions",
         "declareCashHandover",
         "deleteDevice",
         "deleteSession",
@@ -782,7 +840,8 @@ describe("GH-49 driver routes", () => {
   it("B3 (c) and S6: a refused first try records nothing, and the position is for D6", () => {
     const text = description("createMissionEvent");
     expect(text).toMatch(/records nothing: the same `event_id` can be sent again/);
-    expect(text).toMatch(/position .*D6/s);
+    expect(text).toMatch(/`position`/);
+    expect(text).not.toMatch(/D6/);
   });
 
   it("S1: every driver route answers with the Date header, said in the conventions and on the list", () => {
@@ -884,16 +943,20 @@ describe("GH-49 driver routes", () => {
     expect(JSON.stringify(props("MissionRefuseRequest").reason)).not.toContain("maxLength");
   });
 
-  it("the event envelope requires event_id (uuid), occurred_at (date-time) and type, whose only value is arrived", () => {
+  it("every event variant requires event_id (uuid), occurred_at (date-time) and type; `arrived` is unchanged", () => {
     expect(bodyRef("createMissionEvent")).toBe(schemaRef("MissionEventRequest"));
-    expect(required("MissionEventRequest")).toEqual(["event_id", "occurred_at", "type"]);
-    expect(props("MissionEventRequest").event_id).toMatchObject({ $ref: schemaRef("ResourceId") });
+    expect(required("MissionEventArrived")).toEqual(["event_id", "occurred_at", "type"]);
+    expect(props("MissionEventArrived").event_id).toMatchObject({ $ref: schemaRef("ResourceId") });
     expect(schemas.ResourceId).toMatchObject({ type: "string", format: "uuid" });
-    expect(props("MissionEventRequest").occurred_at).toMatchObject({
+    expect(props("MissionEventArrived").occurred_at).toMatchObject({
       $ref: schemaRef("UtcTimestamp"),
     });
     expect(schemas.UtcTimestamp).toMatchObject({ type: "string", format: "date-time" });
-    expect(schemas.MissionEventType?.enum).toEqual(["arrived"]);
+    expect(
+      Object.keys(
+        (schemas.MissionEventRequest?.discriminator as Json).mapping as Record<string, string>,
+      ),
+    ).toEqual(["arrived", "pickedUp", "pickupFailed", "deliveryFailed"]);
     const text = description("createMissionEvent");
     expect(text).toMatch(/scoped per driver/);
     expect(text).toMatch(/answers 200 with the current mission/);
@@ -922,7 +985,8 @@ describe("the cahier", () => {
     "POST /v1/sessions": "the caller has no session; any account may sign in",
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
-    "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
+    "POST /v1/orders":
+      "creating an order for a customer (staff) is not in this version; `guest` is CMD-03 (#181)",
     // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
     "POST /v1/tickets": "the staff side of claims comes with #44",
     "GET /v1/tickets": "the staff side of claims comes with #44",
@@ -957,7 +1021,7 @@ describe("the cahier", () => {
       } else if (DIFFERENT_ROLES[key]) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
         if (!key.startsWith("POST /v1/sessions"))
-          for (const r of roles) expect(allowed, key).toContain(r);
+          for (const r of roles.filter((x) => x !== "guest")) expect(allowed, key).toContain(r);
       } else {
         expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());
       }
@@ -1151,6 +1215,15 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(order.address_unconfirmed).toMatchObject({ type: "boolean" });
     for (const side of ["departure", "arrival"])
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
+  });
+
+  it("#181: only createOrder takes a guest, with the cookie optional and the Set-Cookie of its 201 described", () => {
+    const guests = operations.filter((o) => (o.op["x-roles"] as string[]).includes("guest"));
+    expect(guests.map((o) => o.id)).toEqual(["createOrder"]);
+    const op = guests[0]!.op;
+    const created = (op.responses as Record<string, Json>)["201"] as Json;
+    expect(Object.keys((created.headers ?? {}) as Json)).toEqual(["Set-Cookie"]);
+    expect(String(op.description)).toContain("accountExists");
   });
 
   it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
@@ -1514,6 +1587,827 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
     expect(text).not.toContain("not added yet");
     expect(text).toMatch(/delivery leg[^"]*COD/);
+  });
+});
+
+describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone assignment, positions", () => {
+  const find = (id: string) => operations.find((o) => o.id === id) as Operation;
+  const text = (o: unknown) => JSON.stringify(o);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const rolesOf = (id: string) => [...(find(id).op["x-roles"] as string[])].sort();
+  const DR07 = ["admin", "agent", "logistics", "operations"];
+  // one vocabulary for the drivers list and the 422 of the assignment (B1, B2)
+  const REASONS = [
+    "onDuty",
+    "free",
+    "busy",
+    "offDuty",
+    "notAvailable",
+    "positionLost",
+    "callOnly",
+    "zoneNotCovered",
+    "insuranceExpired",
+    "inspectionExpired",
+    "cashCeiling",
+    "cashNotRemitted",
+  ];
+  const BLOCKS_APP = REASONS.filter((r) => !["onDuty", "free", "busy"].includes(r));
+  const BLOCKS_PHONE = BLOCKS_APP.filter((r) => !["positionLost", "callOnly"].includes(r));
+
+  it("DR07 BO-06: GET /v1/dispatch/queue is a cahier route for Agt, Log, Ops and Adm, with no replay", () => {
+    const { op, method, path } = find("listDispatchQueue");
+    expect(`${method} ${path}`).toBe("GET /v1/dispatch/queue");
+    expect(rolesOf("listDispatchQueue")).toEqual(DR07);
+    expect(op["x-cahier"]).toBe("cahier");
+    expect(op["x-replay"]).toBe("none");
+    const names = parametersOf(op).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["zone", "service", "cursor", "limit"]));
+  });
+
+  it("BO-06: a queue item carries the fields of the plan, money is Money and the counts are the header's", () => {
+    expect(Object.keys(props("DispatchQueueItem")).sort()).toEqual(
+      [
+        "order_id",
+        "tracking_number",
+        "service",
+        "pickup_slot",
+        "departure",
+        "arrival",
+        "parcel_count",
+        "cod_total_millimes",
+        "payment_mode",
+        "fragile",
+        "bulky",
+        "waiting_since",
+        "refusals",
+      ].sort(),
+    );
+    expect(props("DispatchQueueItem").cod_total_millimes).toEqual({
+      $ref: "#/components/schemas/Money",
+    });
+    expect(Object.keys(props("DispatchQueueCounts")).sort()).toEqual([
+      "drivers_available",
+      "drivers_on_run",
+      "waiting",
+    ]);
+    expect(schemas.DispatchQueue?.required).toEqual(
+      expect.arrayContaining(["items", "next_cursor", "counts"]),
+    );
+  });
+
+  it("R303 G-39: the queue answers the refusals threshold, an admin setting that is provisional", () => {
+    expect(props("DispatchQueue").refusals_alert_after).toBeDefined();
+    expect(text(props("DispatchQueue").refusals_alert_after)).toContain("mission_refusals_alert");
+    expect(text(props("DispatchQueue").refusals_alert_after)).toContain("G-39");
+    expect(text(props("DispatchQueueItem").refusals)).toContain("R303");
+    expect(String(props("DispatchQueueItem").bulky?.description)).toContain("any parcel");
+  });
+
+  it("DR07 BO-06: GET /v1/dispatch/drivers is an addition with DR08 roles, takes order_id and no pagination", () => {
+    const { op } = find("listDispatchDrivers");
+    expect(op["x-cahier"]).toBe("addition");
+    // DR08, not DR07: the list carries driver phones and DR19 refuses Agent
+    expect(rolesOf("listDispatchDrivers")).toEqual(["admin", "logistics", "operations"]);
+    expect(String(op.description)).toMatch(/phones?/);
+    expect(String(op.description)).toContain("DR19");
+    const order = parametersOf(op).find((p) => p.name === "order_id");
+    expect(order).toMatchObject({ in: "query", required: true });
+    expect(Object.keys(op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "404", "409"]),
+    );
+  });
+
+  it("BO-06 R302 R304 R305: the reasons are an enum of codes and a driver carries the fields of the plan", () => {
+    expect(schemas.DispatchDriverReason?.enum).toEqual(REASONS);
+    expect(Object.keys(props("DispatchDriver")).sort()).toEqual(
+      [
+        "driver_id",
+        "name",
+        "phone",
+        "on_duty",
+        "last_seen_at",
+        "device_platform",
+        "active_missions",
+        "vehicle_kind",
+        "position_at",
+        "cash",
+        "eligible",
+        "reasons",
+      ].sort(),
+    );
+    expect(text(props("DispatchDriver").device_platform)).toContain('"android","ios"');
+    // no distance, no float: the cash is null until cash sessions exist
+    expect(props("DispatchDriver").cash?.type).toBe("null");
+    expect(text(schemas.DispatchDriverList)).toContain("fewest");
+    expect(text(schemas.DispatchDriverList)).toContain("`free` before `busy`");
+    expect(text(schemas.DispatchDriver)).not.toMatch(/distance_|_km/);
+  });
+
+  it("DR19 R302: the driver profile is read by Dir, Ops, Log, Adm and written by Log and Adm, replay by state", () => {
+    const get = find("getDriverProfile");
+    const patch = find("updateDriverProfile");
+    expect(get.path).toBe("/v1/drivers/{id}/profile");
+    expect(patch.path).toBe(get.path);
+    expect(rolesOf("getDriverProfile")).toEqual(["admin", "logistics", "management", "operations"]);
+    expect(rolesOf("updateDriverProfile")).toEqual(["admin", "logistics"]);
+    expect(get.op["x-cahier"]).toBe("addition");
+    expect(patch.op["x-cahier"]).toBe("addition");
+    expect(patch.op["x-replay"]).toBe("state");
+    expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
+  });
+
+  it("R302 G-41: the profile has zones, a provisional vehicle_kind list, and the two expiry dates from BO-11", () => {
+    expect(Object.keys(props("DriverProfile")).sort()).toEqual([
+      "driver_id",
+      "inspection_until",
+      "insurance_until",
+      "vehicle_kind",
+      "zones",
+    ]);
+    expect(schemas.VehicleKind?.enum).toEqual(["scooter", "moto", "voiture", "utilitaire_leger"]);
+    expect(String(schemas.VehicleKind?.description)).toContain("reponses-gofast.md");
+    expect(String(schemas.VehicleKind?.description)).toContain("G-41");
+    expect(String(schemas.VehicleKind?.description)).not.toMatch(/PROVISIONAL team list/);
+    expect(text(props("DriverProfile").insurance_until)).toContain('"format":"date"');
+    expect(text(props("DriverProfile").insurance_until)).toContain("BO-11");
+    expect(text(props("DriverProfile").inspection_until)).toContain('"format":"date"');
+    expect(schemas.DriverProfileChange?.minProperties).toBe(1);
+    expect(schemas.DriverProfileChange?.additionalProperties).toBe(false);
+  });
+
+  it("DR08 BO-07: assignments take `via` (app by default, phone) and an optional StaffReason, and answer accepted for phone", () => {
+    const create = props("AssignmentCreate");
+    expect(schemas.AssignmentVia?.enum).toEqual(["app", "phone"]);
+    expect(text(create.via)).toContain("`app`");
+    expect(text(create.via)).toContain("AssignmentVia");
+    expect(text(create.reason)).toContain("StaffReason");
+    expect(schemas.AssignmentCreate?.required).toEqual(["order_id", "driver_id"]);
+    expect(((props("Assignment").status as Json).enum as string[]).sort()).toEqual([
+      "accepted",
+      "proposed",
+    ]);
+    expect(rolesOf("assignMission")).toEqual(["admin", "logistics", "operations"]);
+    expect(rolesOf("unassignMission")).toEqual(["admin", "logistics", "operations"]);
+  });
+
+  it("R301 R302 R304 R305: assignMission names every 422 reason on driver_id with the codes of the drivers list", () => {
+    const d = String(find("assignMission").op.description);
+    for (const reason of ["notADriver", ...BLOCKS_APP, "notAssignable", "alreadyAssigned"])
+      expect(d, reason).toContain(`\`${reason}\``);
+    expect(d).toContain("never `on_duty` alone");
+    expect(d).toMatch(/cash sessions/);
+    expect(d).toContain("G-40");
+    expect(d).toContain("G-41");
+    expect(d).toContain("300 s");
+    expect(d).not.toContain("[À FIXER]");
+    expect(d).toContain("The pickup driver delivers by default");
+    expect(d).toContain("passes through the depot");
+    expect(d).toContain("P1c (#230)");
+    expect(d).toContain("driver_presence_seconds");
+    expect(d).toContain("DispatchDriverReason");
+  });
+
+  it("B1 B2 S1 R305: one presence rule, eligible = an app offer is accepted, and the mapping is in DispatchDriverReason", () => {
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toContain("driver_presence_seconds");
+    expect(r).not.toContain("[À FIXER]");
+    expect(r).toContain("300 s, 5 minutes, admin-editable, team decision G-40");
+    expect(r).toContain("well above the interval at which the app sends positions");
+    expect(r).not.toContain("G-41");
+    expect(r).toContain("same code");
+    for (const code of BLOCKS_APP) expect(r, code).toContain(`\`${code}\``);
+    // iPhone only, app only; Android with recent requests is available (T13)
+    expect(r).toMatch(/positionLost.*`ios`/s);
+    expect(r).toContain("`via: phone`");
+    expect(r).toMatch(/Android/);
+    expect(r).toContain("T13");
+    // phone lifts only these two
+    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c)).sort()).toEqual([
+      "callOnly",
+      "positionLost",
+    ]);
+    expect(r).toMatch(/callOnly.*422/s);
+    const elig = String(props("DispatchDriver").eligible?.description);
+    expect(elig).toContain("`via: app`");
+    expect(elig).toContain("DispatchDriverReason");
+    expect(text(schemas.DispatchDriverReason?.enum)).toBe(JSON.stringify(REASONS));
+    expect(String(schemas.DispatchDriver?.description)).not.toMatch(
+      /except those a phone call lifts/,
+    );
+  });
+
+  it("R302 G-40 round 1: position_at is the latest occurred_at capped at reception, so presence never moves backwards nor extends on a fast clock", () => {
+    const pa = String(props("DispatchDriver").position_at?.description);
+    expect(pa).toContain("latest");
+    expect(pa).toMatch(/never moves backwards/);
+    expect(pa).toContain("reception");
+    expect(pa).toMatch(/never later than/);
+    const pos = String(find("createPositions").op.description);
+    expect(pos).toContain("latest");
+    expect(pos).toMatch(/never moves backwards/);
+    expect(pos).toContain("reception");
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toContain("`position_at`");
+    expect(r).toContain("server time");
+  });
+
+  it("R305 T21 round 1: a stale on-duty iPhone driver gets positionLost next to notAvailable, whether or not requests continue", () => {
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toMatch(/positionLost[^;]*alongside `notAvailable`/s);
+    expect(r).toMatch(/whether or not/);
+    expect(r).toMatch(/array/);
+    expect(String(props("DispatchDriver").reasons?.description)).toContain("alongside");
+    // phone assignment stays refused for positionLost only with via: app
+    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c))).toContain("positionLost");
+  });
+
+  it("round 1: an order with an active pickup mission answers alreadyAssigned everywhere; notAssignable is only a state other than confirmed", () => {
+    const orderParam = String(
+      ((components.parameters as Record<string, Json>).DispatchOrderId as Json).description,
+    );
+    const drivers = String(find("listDispatchDrivers").op.description);
+    const assign = String(find("assignMission").op.description);
+    for (const d of [orderParam, drivers, assign]) {
+      expect(d).toContain("`alreadyAssigned`");
+      expect(d).toContain("`notAssignable`");
+      expect(d).not.toMatch(/active pickup mission,? answers 409 STATE_CONFLICT, reason `notAssignable`/);
+      expect(d).not.toMatch(/no active pickup mission, else[^.]*`notAssignable`/);
+    }
+    expect(drivers).toMatch(/not `confirmed`[^.]*`notAssignable`/);
+    expect(drivers).toMatch(/active pickup mission[^.]*`alreadyAssigned`/);
+  });
+
+  it("R302 round 1: drivers_available is the drivers who pass every R302 check, papers included, with no active mission", () => {
+    const d = String(props("DispatchQueueCounts").drivers_available?.description);
+    expect(d).toContain("papers");
+    expect(d).toContain("R302");
+    expect(d).toMatch(/no active mission/);
+    expect(d).toContain("zone");
+  });
+
+  it("round 1: a duplicate event_id in one batch is recorded once and the repeat is counted once in ignored", () => {
+    const d = String(find("createPositions").op.description);
+    expect(d).toMatch(/twice in the same batch|duplicate `event_id`/);
+    expect(d).toMatch(/recorded once/);
+    expect(d).toMatch(/repeat[^.]*`ignored`/);
+  });
+
+  it("R304 S2: cash reasons apply per leg: a pickup mission collects cash when the payment is cashPickup", () => {
+    const d = String(find("assignMission").op.description);
+    expect(d).toMatch(/cashPickup/);
+    expect(d).toMatch(/pickup leg/);
+    expect(d).toMatch(/delivery missions/);
+    // COD or cashDelivery do not refuse a pickup mission
+    expect(d).not.toMatch(/COD, or payment `cashPickup` or `cashDelivery`/);
+    expect(String(schemas.DispatchDriverReason?.description)).toContain("cashPickup");
+  });
+
+  it("R303 G-32 G-39: the offer ends at expires_at, the worker re-offers, the alert is the admin setting after 3 refusals", () => {
+    expect(Object.keys(props("Assignment"))).toEqual(expect.arrayContaining(["via", "expires_at"]));
+    expect(schemas.Assignment?.required).not.toContain("via");
+    const a = String(schemas.Assignment?.description);
+    expect(a).toContain("expires_at");
+    expect(a).toContain("G-32");
+    expect(a).toContain("next eligible driver");
+    const d = String(find("assignMission").op.description);
+    expect(d).toContain("G-39");
+    expect(d).toContain("mission_refusals_alert");
+    expect(d).toContain("3 refusals");
+    expect(String(props("Mission").expires_at?.description)).toContain("mission_refusals_alert");
+  });
+
+  it("R305 LIV-10: POST /v1/positions is a cahier route for the driver, replay by event, 100 items at most, personal data (D9, R405)", () => {
+    const { op, method, path } = find("createPositions");
+    expect(`${method} ${path}`).toBe("POST /v1/positions");
+    expect(op["x-roles"]).toEqual(["driver"]);
+    expect(op["x-cahier"]).toBe("cahier");
+    expect(op["x-replay"]).toBe("event");
+    expect(op.security).toEqual([{ sessionCookie: [] }, { driverBearer: [] }]);
+    expect(Object.keys(op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "409"]),
+    );
+    const items = props("PositionBatch").items as Json;
+    expect(items.maxItems).toBe(100);
+    expect(String(items.description)).toContain("technical cap, not a business value");
+    expect(Object.keys(props("PositionSample")).sort()).toEqual([
+      "accuracy_m",
+      "event_id",
+      "lat",
+      "lng",
+      "occurred_at",
+    ]);
+    expect(schemas.PositionSample?.required).toEqual(
+      expect.arrayContaining(["event_id", "occurred_at", "lat", "lng", "accuracy_m"]),
+    );
+    const d = String(op.description);
+    expect(d).toContain("D9");
+    expect(d).toContain("90 days");
+    expect(d).toContain("R405");
+    expect(d).toContain("eventReused");
+    // S4: no 409 offDuty for the batch; each point is judged by occurred_at against the duty periods
+    expect(d).not.toMatch(/409 STATE_CONFLICT on\s+`on_duty`/);
+    expect(d).toContain("duty periods");
+    expect(d).toContain("`ignored`");
+    expect(d).toMatch(/never stored/);
+    expect(d).toMatch(/duty history/);
+    expect(String(props("PositionBatchResult").ignored?.description)).toContain("never stored");
+    // no read route yet
+    expect(d).not.toContain("seen by staff only");
+    expect(d).toMatch(/no route to read positions/);
+    for (const f of ["lat", "lng", "accuracy_m"])
+      expect(props("PositionSample")[f]?.type, f).toBe("number");
+    expect(text(schemas.PositionBatch)).toContain("D9");
+  });
+
+  it("R301 to R305: regles.md has section 3 between sections 2 and 4, and the five rules in the cahier's words", () => {
+    const regles = read(new URL("../../../docs/spec/regles.md", import.meta.url));
+    const at = (h: string) => regles.indexOf(h);
+    expect(at("### 2. Passer une commande")).toBeLessThan(at("### 3. Attribuer un livreur"));
+    expect(at("### 3. Attribuer un livreur")).toBeLessThan(at("### 4. Remettre le colis"));
+    for (const id of ["R301", "R302", "R303", "R304", "R305"])
+      expect(regles).toMatch(new RegExp(`^\\| ${id} \\| `, "m"));
+    for (const row of [
+      "| R301 | Une mission part seulement pour une commande confirmée |",
+      "| R302 | Le livreur est disponible, couvre la zone et conduit un véhicule adapté, avec assurance et visite à jour |",
+      "| R303 | Sans réponse dans le temps fixé, la mission passe au livreur suivant. Des refus répétés alertent le responsable logistique |",
+      "| R304 | Un livreur au plafond d'espèces, ou qui n'a pas remis sa caisse à temps, ne reçoit plus de mission avec encaissement |",
+      "| R305 | Un livreur sur iPhone garde l'application ouverte pendant son service. Si sa position s'arrête, il est prévenu, le dispatch le voit et le contacte avant de lui proposer une mission |",
+    ])
+      expect(regles).toContain(row + "\n");
+  });
+
+  it("DR07 DR08 DR19: no existing route got wider roles, and every new route is a cahier route or an addition on purpose", () => {
+    expect(rolesOf("assignMission")).not.toContain("agent");
+    const additions = operations
+      .filter((o) => o.op["x-cahier"] === "addition" && /dispatch|\/drivers/.test(o.path))
+      .map((o) => o.id)
+      .sort();
+    expect(additions).toEqual([
+      "getDriver",
+      "getDriverProfile",
+      "listDispatchDrivers",
+      "listDrivers",
+      "updateDriverProfile",
+    ]);
+  });
+
+  it("DR19 BO-11 GH-223: GET /v1/drivers is an addition read by Dir, Ops, Log, Adm, no replay, cursor pages", () => {
+    const o = find("listDrivers");
+    expect(o.path).toBe("/v1/drivers");
+    expect(o.method).toBe("GET");
+    expect(rolesOf("listDrivers")).toEqual(["admin", "logistics", "management", "operations"]);
+    expect(o.op["x-cahier"]).toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(text(o.op.parameters)).toContain("components/parameters/Cursor");
+    expect(text(o.op.parameters)).toContain("components/parameters/Limit");
+    expect(String(o.op.description)).toContain("DR19");
+  });
+
+  it("BO-11 GH-223: a driver row has the profile fields and the paper states, no device id", () => {
+    expect(Object.keys(props("DriverListItem")).sort()).toEqual([
+      "device_platform",
+      "driver_id",
+      "inspection_until",
+      "insurance_until",
+      "last_seen_at",
+      "name",
+      "on_duty",
+      "papers",
+      "phone",
+      "vehicle_kind",
+      "zones",
+    ]);
+    expect(Object.keys(props("DriverListItem"))).not.toContain("device_id");
+    expect(text(props("DriverListItem").device_platform)).toContain("last_seen_at");
+    expect(text(props("DriverListItem").device_platform)).toContain('"null"');
+    expect(text(props("DriverListItem").last_seen_at)).toContain('"null"');
+    expect(text(props("DriverListItem").vehicle_kind)).toContain("VehicleKind");
+    expect(text(props("DriverListItem").insurance_until)).toContain('"format":"date"');
+    expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
+  });
+
+  it("DR19 BO-11 GH-223: GET /v1/drivers/{id} returns one list row, same roles as the list, 404 when unknown", () => {
+    const o = find("getDriver");
+    expect(o.path).toBe("/v1/drivers/{id}");
+    expect(o.method).toBe("GET");
+    expect(rolesOf("getDriver")).toEqual(rolesOf("listDrivers"));
+    expect(o.op.tags).toEqual(find("listDrivers").op.tags);
+    expect(o.op["x-cahier"]).toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(text(o.op.parameters)).toContain("components/parameters/DriverId");
+    const ref = (r: Json) =>
+      (((r["200"] as Json).content as Json)["application/json"] as Json).schema as Json;
+    const itemRef = ((props("DriverList").items as Json).items as Json).$ref;
+    expect(itemRef).toBe("#/components/schemas/DriverListItem");
+    expect(ref(o.op.responses as Json).$ref).toBe("#/components/schemas/DriverListItem");
+    expect(ref(find("listDrivers").op.responses as Json).$ref).toBe(
+      "#/components/schemas/DriverList",
+    );
+    expect(Object.keys(o.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+    );
+    expect(String(o.op.description)).toContain("DR19");
+  });
+
+  it("BO-11 GH-223: GET /v1/devices has an optional driver_id uuid filter and keeps its roles", () => {
+    const p = parametersOf(find("listDevices").op).find((x) => x.name === "driver_id");
+    expect(p).toBeDefined();
+    expect(p?.in).toBe("query");
+    expect(p?.required ?? false).toBe(false);
+    expect(text(p?.schema)).toMatch(/uuid|ResourceId/);
+    const d = String(p?.description);
+    expect(d).toMatch(/unknown driver_id/);
+    expect(d).toMatch(/another driver's id/);
+    expect(d).toMatch(/200 with an empty page/);
+    expect(d).toMatch(/never 403 or 404/);
+    const resp = find("listDevices").op.responses as Json;
+    expect(Object.keys(resp)).toContain("200");
+    expect(Object.keys(resp)).not.toContain("404");
+    expect(rolesOf("listDevices")).toEqual(["admin", "driver", "logistics"]);
+  });
+
+  it("R302 GH-223: paper states are ok, expired, missing; expired and missing block assignment; GES-03 is L2", () => {
+    expect(schemas.PaperState?.enum).toEqual(["ok", "expired", "missing"]);
+    const d = String(schemas.PaperState?.description);
+    expect(d).toContain("R302");
+    expect(d).not.toMatch(/GES-03|30 days|expiresSoon/);
+    const desc = String(find("listDrivers").op.description);
+    expect(desc).toContain("missing");
+    expect(desc).toContain("R302");
+    expect(desc).not.toMatch(/GES-03|expiresSoon/);
+    expect(desc).toContain("DR19");
+    expect(desc).toMatch(/`phone`[^.]*DR19[^.]*dispatch-drivers/s);
+    expect(Object.keys(props("DriverPapers")).sort()).toEqual(["inspection", "insurance"]);
+    expect(schemas.DriverPapers?.required).toEqual(["insurance", "inspection"]);
+  });
+
+  it("GH-223: no active_device_id in the drivers schemas; device_platform is the device with the latest last_seen_at", () => {
+    for (const n of ["DriverListItem", "DriverProfile", "DispatchDriver"]) {
+      if (schemas[n]) expect(text(schemas[n]), n).not.toContain("active_device_id");
+    }
+    for (const n of ["DriverListItem", "DispatchDriver"]) {
+      expect(text(props(n).device_platform), n).toContain("most recent `last_seen_at`");
+      expect(text(props(n).device_platform), n).not.toContain("latest device");
+      expect(text(props(n).device_platform), n).toContain("enrol");
+    }
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("driver_devices.last_seen_at");
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("no single active phone");
+    expect(String(find("assignMission").op.description)).toContain("`accepted_at`");
+    expect(text(props("DriverListItem").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
+    expect(text(props("DriverProfile").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
+  });
+
+  it("GH-223: the zones route uses the same tag as zone-checks", () => {
+    expect(find("listZones").op.tags).toEqual(find("createZoneCheck")?.op.tags ?? ["pricing"]);
+  });
+
+  it("DR18 GH-223: GET /v1/zones is the cahier route, read by Admin, Ops, Log, Dir, no replay, no write here", () => {
+    const o = find("listZones");
+    expect(o.path).toBe("/v1/zones");
+    expect(rolesOf("listZones")).toEqual(["admin", "logistics", "management", "operations"]);
+    expect(o.op["x-cahier"]).not.toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(operations.filter((x) => x.path === "/v1/zones").map((x) => x.method)).toEqual(["GET"]);
+    expect(String(o.op.description)).toContain("Agent");
+    expect(Object.keys(props("ZoneStaff")).sort()).toEqual([
+      "active",
+      "governorate",
+      "governorate_ar",
+      "governorate_en",
+      "id",
+      "name",
+      "name_ar",
+      "name_en",
+    ]);
+    expect(schemas.ZoneStaff?.required).toContain("active");
+  });
+});
+
+describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const required = (name: string) => (schemas[name]?.required ?? []) as string[];
+  const op = (id: string) => operations.find((o) => o.id === id);
+  const description = (id: string) => String(op(id)?.op.description);
+  const ref = (name: string) => `#/components/schemas/${name}`;
+  const text = (value: unknown) => JSON.stringify(value);
+  const variants = (schemas.MissionEventRequest?.oneOf ?? []) as Json[];
+  const answerRefOf = (id: string, status: string): string | undefined =>
+    (
+      (((op(id)?.op.responses as Json)[status] as Json | undefined)?.content as Json | undefined)?.[
+        "application/json"
+      ] as Json | undefined
+    )?.schema
+      ? ((
+          (
+            (((op(id)?.op.responses as Json)[status] as Json).content as Json)[
+              "application/json"
+            ] as Json
+          ).schema as Json
+        ).$ref as string)
+      : undefined;
+
+  it("the body is a oneOf of four variants discriminated by `type`, one per event type, every one with event_id, occurred_at, client_sent_at and position", () => {
+    expect(variants.map((v) => v.$ref)).toEqual([
+      ref("MissionEventArrived"),
+      ref("MissionEventPickedUp"),
+      ref("MissionEventPickupFailed"),
+      ref("MissionEventDeliveryFailed"),
+    ]);
+    expect((schemas.MissionEventRequest?.discriminator as Json).propertyName).toBe("type");
+    const types = ["arrived", "pickedUp", "pickupFailed", "deliveryFailed"];
+    const names = [
+      "MissionEventArrived",
+      "MissionEventPickedUp",
+      "MissionEventPickupFailed",
+      "MissionEventDeliveryFailed",
+    ];
+    names.forEach((name, i) => {
+      expect(props(name).type, name).toMatchObject({ const: types[i] });
+      expect(required(name), name).toEqual(
+        expect.arrayContaining(["event_id", "occurred_at", "type"]),
+      );
+      expect(required(name), name).not.toContain("position");
+      expect(required(name), name).not.toContain("client_sent_at");
+      expect(props(name).position, name).toMatchObject({ $ref: ref("MissionPosition") });
+      expect(props(name).client_sent_at, name).toMatchObject({ $ref: ref("UtcTimestamp") });
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    });
+    expect(required("MissionPosition")).toEqual(["lat", "lng", "accuracy_m"]);
+  });
+
+  it("pickedUp carries barcodes; pickupFailed needs a R502 reason code, a note for `other` and a photo", () => {
+    expect(required("MissionEventPickedUp")).toContain("parcels");
+    expect(props("MissionEventPickedUp").parcels).toMatchObject({ type: "array", minItems: 1 });
+    expect(required("MissionEventPickupFailed")).toEqual(
+      expect.arrayContaining(["reason_code", "photo_id"]),
+    );
+    expect(required("MissionEventPickupFailed")).not.toContain("reason_note");
+    expect(props("MissionEventPickupFailed").reason_code).toMatchObject({
+      $ref: ref("FailureReasonCode"),
+    });
+    expect(schemas.FailureReasonCode?.enum).toEqual([...FAILURE_REASONS]);
+    expect(text(props("MissionEventPickupFailed").reason_note)).toMatch(/`other`/);
+  });
+
+  it("the delivery proof is not a mission event: POST /v1/parcels/{id}/proofs carries it (cahier route, driver, replay by event)", () => {
+    expect(schemas).not.toHaveProperty("MissionEventDelivered");
+    expect(schemas).not.toHaveProperty("DeliveredParcel");
+    expect(text(schemas.MissionEventRequest)).not.toContain("delivered");
+    const o = op("createParcelProof");
+    expect(o?.path).toBe("/v1/parcels/{id}/proofs");
+    expect(o?.method).toBe("POST");
+    expect(o?.op["x-cahier"]).toBe("cahier");
+    expect(o?.op["x-roles"]).toEqual(["driver"]);
+    expect(o?.op["x-replay"]).toBe("event");
+    expect(required("ParcelProofRequest")).toEqual([
+      "event_id",
+      "occurred_at",
+      "client_sent_at",
+      "proof",
+    ]);
+    expect(props("ParcelProofRequest").position).toMatchObject({ $ref: ref("MissionPosition") });
+    expect(props("ParcelProofRequest").proof).toMatchObject({ $ref: ref("DeliveryProof") });
+    expect(required("DeliveryProof")).toEqual([
+      "kind",
+      "code",
+      "checked_offline",
+      "offline_failed_attempts",
+    ]);
+    expect(props("DeliveryProof").kind).toMatchObject({ const: "code" });
+    expect(description("createMissionEvent")).toMatch(
+      /every parcel has a verified proof or a `deliveryFailed`/,
+    );
+    expect(text(props("MissionEventDeliveryFailed").parcels)).toContain(ref("FailedParcel"));
+    expect(required("FailedParcel")).toEqual(
+      expect.arrayContaining(["parcel_id", "reason_code", "photo_id", "offline_failed_attempts"]),
+    );
+    expect(required("FailedParcel")).not.toContain("reason_note");
+  });
+
+  it("the event answer is still the Mission; the proof answers proof_status and reason, 200 for an offline proof and 422 codeInvalid for an online one", () => {
+    expect(answerRefOf("createMissionEvent", "200")).toBe(ref("Mission"));
+    expect(props("Mission")).not.toHaveProperty("proof_results");
+    expect(answerRefOf("createParcelProof", "200")).toBe(ref("ProofResult"));
+    expect(required("ProofResult")).toEqual([
+      "parcel_id",
+      "proof_status",
+      "reason",
+      "mission_status",
+    ]);
+    expect(schemas.ProofStatus?.enum).toEqual(["verified", "rejected"]);
+    expect(schemas.ProofRejectReason?.enum).toEqual([
+      "codeInvalid",
+      "timeOutOfWindow",
+      "clockUntrusted",
+      "missionEnded",
+      "stateChanged",
+    ]);
+    const d = description("createParcelProof");
+    expect(d).toMatch(/200 and not 422/);
+    expect(d).toMatch(/422 RULE_REFUSED on `proof\.code` with the reason `codeInvalid`/);
+    expect(d).toMatch(/`code_verified`/);
+    expect(Object.keys(op("createParcelProof")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "404", "409", "422"]),
+    );
+    expect(description("createMissionEvent")).toMatch(/The order of the answers/);
+    expect(Object.keys(op("createMissionEvent")?.op.responses as Json)).not.toContain("422");
+  });
+
+  it("every value the cahier does not give is a server setting marked PROVISIONAL or [À FIXER], never a number stated as fact", () => {
+    const d = description("createParcelProof");
+    expect(d).toMatch(/R401[^.]*\[À FIXER\]/);
+    expect(d).toMatch(/R403[^.]*\[À FIXER\]/);
+    expect(d).toContain("PROVISIONAL");
+    const check = text(schemas.OfflineCheck);
+    expect(check).toContain("PROVISIONAL");
+    expect(check).toMatch(/\[À FIXER\]/);
+    expect(schemas.OfflineCheck?.properties).not.toHaveProperty("max_attempts.default");
+    expect(text(props("DeliveryProof").code)).toMatch(/4 digits|four digits/);
+  });
+
+  it("MissionParcels may list the parcels with a nullable offline_check, on a delivery mission the driver accepted only", () => {
+    expect(required("MissionParcels")).toEqual(["count", "size", "weight_grams"]);
+    expect(text(props("MissionParcels").items)).toContain(ref("MissionParcel"));
+    expect(required("MissionParcel")).toEqual(["parcel_id", "barcode", "offline_check"]);
+    expect(text(props("MissionParcel").offline_check)).toContain('"null"');
+    expect(required("OfflineCheck")).toEqual([
+      "alg",
+      "salt",
+      "iterations",
+      "fingerprint",
+      "max_attempts",
+      "valid_until",
+    ]);
+    expect(props("OfflineCheck").alg).toMatchObject({ const: "pbkdf2-sha256-t8" });
+    expect(text(props("MissionParcel").offline_check)).toMatch(/never in an offer/);
+    expect(text(schemas.MissionKind)).toMatch(/R304/);
+  });
+
+  it("POST /v1/missions/{id}/photos: multipart, one jpeg or png of 5 MB at most, answers photo_id, usable once", () => {
+    const o = op("createMissionPhoto");
+    const content = (o?.op.requestBody as Json).content as Json;
+    expect(Object.keys(content)).toEqual(["multipart/form-data"]);
+    expect(JSON.stringify(content)).toContain("image/jpeg, image/png");
+    expect(o?.op.responses as Json).toHaveProperty("201");
+    expect(required("MissionPhotoCreated")).toEqual(["photo_id"]);
+    const d = description("createMissionPhoto");
+    expect(d).toMatch(/5 MB/);
+    expect(d).toMatch(/once/);
+    expect(d).toMatch(/scanned/);
+  });
+
+  it("GH-230 review: R401 counts rejected offline proofs, then agentRequired before any compare (B2)", () => {
+    const d = description("createParcelProof");
+    expect(d).toMatch(
+      /A rejected offline\s+proof with the reason `codeInvalid` is a rejected proof for the gate \(a time rejection is not\)/,
+    );
+    expect(d).toMatch(/The gate closes\s+ONLY on a wrong code \(R401/);
+    expect(d).toMatch(/proof rejected with the reason `codeInvalid`, or whose failure count/);
+    expect(d).toMatch(
+      /422 RULE_REFUSED `agentRequired` for any further proof,\s+online or offline, before the code is compared/,
+    );
+    expect(d).toMatch(
+      /adds its `offline_failed_attempts`, then its own\s+guess, to the count before the compare/,
+    );
+  });
+
+  it("GH-230 review: the error order is written, replay first, offline queue items drain with 200 (B3, S2)", () => {
+    const d = description("createParcelProof");
+    expect(d).toMatch(/The order of the answers, the first that applies/);
+    const at = (s: string) => d.search(new RegExp(s.replace(/ /g, "\\s+")));
+    expect(at("3\\. Replay, before any state check")).toBeGreaterThan(at("2\\. 404"));
+    expect(at("5\\. A state that no longer allows")).toBeGreaterThan(at("3\\. Replay"));
+    expect(at("6\\. The R401 gate")).toBeGreaterThan(at("5\\. A state"));
+    expect(d).toMatch(/found in any state/);
+    expect(d).toMatch(/captured after it answers 200 `rejected` with the reason\s+`missionEnded`/);
+    expect(d).toMatch(/recorded under its `event_id`/);
+    const photo = description("createMissionPhoto");
+    expect(photo).toMatch(/200 `MissionPhotoNotStored`/);
+    expect(photo).toMatch(/replay of the `Idempotency-Key`/);
+    expect(schemas.MissionPhotoNotStored?.required).toEqual(["stored", "reason"]);
+    expect(Object.keys(op("createMissionPhoto")?.op.responses as Json)).toContain("200");
+    expect(description("createMissionEvent")).toMatch(/clockUntrusted/);
+  });
+
+  it("GH-230 review: the delivery leg states and the end path of a rejected parcel are written (B4, S4)", () => {
+    const m = String(schemas.Mission?.description);
+    expect(m).toMatch(/The delivery leg/);
+    expect(m).toMatch(/`taken` or\s+`at_depot`/);
+    expect(m).toMatch(/accepts it/);
+    expect(m).toMatch(/`in_transit`/);
+    expect(description("acceptMission")).toMatch(/`in_transit`/);
+    expect(description("createMissionEvent")).toMatch(/needs each named parcel `in_transit`/);
+    const d = description("createParcelProof");
+    expect(d).toMatch(/settled by an agent/);
+    expect(d).toMatch(/ends by the driver's `deliveryFailed`/);
+    expect(String(schemas.MissionEventPickedUp?.description)).toMatch(
+      /`canceled`[^.]*jamais remis au livreur/,
+    );
+  });
+
+  it("GH-230 round 2: no delivery-leg reassignment in L1, cancel time compared, provisional departure (N1, N2)", () => {
+    const m = String(schemas.Mission?.description);
+    expect(m).toMatch(/L1 has NO removal or reassignment of a delivery-leg driver/);
+    expect(m).toMatch(/records `deliveryFailed` with a reason/);
+    expect(m).toMatch(/line 47 lets such a parcel go only/);
+    expect(m).toMatch(/PROVISIONAL team choice/);
+    expect(m).toMatch(/created `proposed` \(he accepts it like any offer\)/);
+    expect(m).toMatch(/if it is still\s+`picked_up`/);
+    expect(description("acceptMission")).toMatch(/PROVISIONAL team choice/);
+    expect(description("createMissionPhoto")).toMatch(/never reassigned in L1/);
+    const d = description("createParcelProof");
+    expect(d).not.toMatch(/mission reassigned/);
+    expect(d).toMatch(/compared with the moment the\s+state ended/);
+    expect(d).toMatch(
+      /captured before that moment, but received after the parcel left `in_transit`/,
+    );
+    expect(d).toMatch(
+      /A `missionEnded` rejection makes no compare,\s+does not count for R401 and does not trigger the `agentRequired` gate/,
+    );
+    expect(d).toMatch(/the code is NOT compared/);
+    expect(d).toMatch(/still `verified` \(T53\)/);
+    expect(d).toMatch(/`offline_check` is null/);
+    expect(d).toMatch(/atomically under a row lock/);
+  });
+
+  it("GH-230 round 3: end paths of a rejected parcel, late offline proofs change no state, one rule for the count, no delivery unassign (R3-B1, R3-B2, S1, S2)", () => {
+    const d = description("createParcelProof");
+    expect(d).not.toMatch(/returns it/);
+    expect(d).toMatch(/`in_transit` does not go to `returning`/);
+    expect(d).toMatch(/`POST \/v1\/parcels\/\{id\}\/loss-declarations`/);
+    expect(d).toMatch(/Perdu is allowed from `in_transit`, regles\.md line 47/);
+    expect(d).toMatch(
+      /changes no state, whatever the code: the parcel does not move to `handed_over`/,
+    );
+    expect(d).toMatch(
+      /200 `rejected` with the reason\s+`stateChanged`, an agent alert goes out \(R407\)/,
+    );
+    expect(d).toMatch(
+      /makes no compare and adds no guess of its own to the count; the phone's reported `offline_failed_attempts` are added/,
+    );
+    expect(d).not.toMatch(/counts as a failure \(R401\): the count includes it/);
+    const m = String(schemas.Mission?.description);
+    expect(m).not.toMatch(/existing staff routes/);
+    expect(m).toMatch(
+      /A staff-side `deliveryFailed`\s+does not exist in this slice \(follow-up ticket\)/,
+    );
+    expect(m).toMatch(/only staff move for an `in_transit` parcel is the loss\s+declaration/);
+    expect(description("unassignMission")).toMatch(
+      /`kind: delivery` is always refused with `notUnassignable`/,
+    );
+  });
+
+  it("GH-230 review: the offline fingerprint derivation is pinned, with a vector recomputed here (B5, S1)", () => {
+    const text2 = String(schemas.OfflineCheck?.description);
+    const salt = Buffer.from([...Array(16).keys()]);
+    const parcelId = "0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f";
+    const idBytes = Buffer.from(parcelId.replace(/-/g, ""), "hex");
+    expect(idBytes.length).toBe(16);
+    const key = pbkdf2Sync(
+      Buffer.from("4821", "ascii"),
+      Buffer.concat([salt, idBytes]),
+      100_000,
+      32,
+      "sha256",
+    );
+    expect(text2).toContain(key.toString("hex"));
+    expect(text2).toContain(salt.toString("base64url"));
+    expect(text2).toContain(parcelId);
+    expect(key.toString("hex").slice(0, 2)).toBe("b6");
+    expect(text2).toMatch(/fingerprint `b6`/);
+    expect(text2).toMatch(/no\s+`info` input/);
+    expect(text(props("OfflineCheck").alg)).toMatch(/dkLen 32/);
+    expect(text(props("OfflineCheck").iterations)).toMatch(/Not the current setting/);
+    expect(props("OfflineCheck").max_attempts).toMatchObject({ minimum: 1 });
+    expect(text(props("MissionParcel").offline_check)).toMatch(
+      /Null when the parcel has no attempt left/,
+    );
+    expect(text(props("OfflineCheck").max_attempts)).toMatch(/server compares with its own count/);
+  });
+
+  it("GH-230 review: gaps are stated, not hidden (S3)", () => {
+    expect(String(schemas.ParcelProofRequest?.description)).toMatch(/plan of #230[^]*gap/);
+  });
+
+  it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {
+    const o = op("listParcels");
+    const names = ((o?.op.parameters ?? []) as Json[]).map(
+      (p) => (p.$ref ? String(p.$ref).split("/").pop() : p.name) as string,
+    );
+    expect(names).toEqual(expect.arrayContaining(["status", "Cursor", "Limit"]));
+    expect(description("listParcels")).toMatch(/Newest failure first/);
+    expect(op("getPhoto")?.op["x-roles"]).toEqual(op("listParcels")?.op["x-roles"]);
+    expect(required("ParcelQueueItem")).toEqual(
+      expect.arrayContaining([
+        "parcel_id",
+        "barcode",
+        "order_id",
+        "tracking_number",
+        "status",
+        "attempts",
+        "last_failure",
+      ]),
+    );
   });
 });
 

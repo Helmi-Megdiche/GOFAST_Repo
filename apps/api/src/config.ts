@@ -45,6 +45,9 @@ const Env = z.object({
   S3_ACCESS_KEY: z.string().min(1).optional(),
   S3_SECRET_KEY: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).default("us-east-1"),
+  /** GH-230 (#216): clamd of infra/compose (the `clamav` service). Required by the api process: a photo is stored after a clean scan only. */
+  CLAMAV_HOST: z.string().min(1).optional(),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 });
 
 /**
@@ -82,6 +85,8 @@ export type Config = {
     secretKey?: string;
     region: string;
   };
+  /** GH-230: where clamd listens (INSTREAM over TCP). */
+  clamav: { host?: string; port: number };
 };
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
@@ -154,6 +159,21 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       );
     }
   }
+  // GH-192: the writes that open a session need an allowed Origin, so an empty list locks everybody out, and an http:// origin in production
+  // lets a network attacker forge the Origin of the site. Refused at start-up, before the SMS check (which stops every production start until a provider exists).
+  if (e.NODE_ENV === "production") {
+    if (allowedOrigins.length === 0) {
+      throw new Error(
+        "Invalid environment: ALLOWED_ORIGINS is required in production (the origins of the website and the back-office, https://...): nobody could sign in",
+      );
+    }
+    const insecure = allowedOrigins.find((o) => !o.startsWith("https://"));
+    if (insecure !== undefined) {
+      throw new Error(
+        `Invalid environment: ALLOWED_ORIGINS: ${insecure} is not https:// (refused in production)`,
+      );
+    }
+  }
   if (e.NODE_ENV === "production" && e.SMS_PROVIDER === "fake") {
     throw new Error(
       "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",
@@ -195,7 +215,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       secretKey: e.S3_SECRET_KEY,
       region: e.S3_REGION,
     },
+    clamav: { host: e.CLAMAV_HOST, port: e.CLAMAV_PORT },
   };
+}
+
+/** GH-230: where the api's virus scan listens. Throws at start-up when `CLAMAV_HOST` is missing (no scan, no photo: fail closed). */
+export function requireScanner(config: Config): { host: string; port: number } {
+  if (!config.clamav.host) throw new Error("Missing environment: CLAMAV_HOST");
+  return { host: config.clamav.host, port: config.clamav.port };
 }
 
 /** GH-27: what the contact form needs in the `api` process (the captcha key and the file store). Throws at start-up when missing. */

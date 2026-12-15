@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -18,6 +19,12 @@ export interface FileStore {
   put(key: string, bytes: Buffer, contentType: string): Promise<void>;
   /** Removes the object; a missing object is not an error. */
   delete(key: string): Promise<void>;
+}
+
+/** GH-230: reads an object back (the staff read of a failure photo). Separate from `FileStore`, which only writes. */
+export interface FileReader {
+  /** The object's bytes. Throws `FileStoreUnavailable` when the store cannot be reached, a plain Error when the object is missing. */
+  get(key: string): Promise<Buffer>;
 }
 
 /** Thrown when the store cannot be reached or refuses a write: the route answers 503 PROVIDER_UNAVAILABLE. */
@@ -42,7 +49,7 @@ export type S3Config = {
 };
 
 /** The real store: one bucket, path-style addressing (SeaweedFS), short timeouts so a dead store answers 503 quickly. */
-export class S3FileStore implements FileStore {
+export class S3FileStore implements FileStore, FileReader {
   private readonly client: S3Client;
   constructor(
     private readonly config: S3Config,
@@ -88,6 +95,22 @@ export class S3FileStore implements FileStore {
       } catch (retry) {
         throw new FileStoreUnavailable(retry);
       }
+    }
+  }
+
+  async get(key: string): Promise<Buffer> {
+    try {
+      const out = await this.client.send(
+        new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
+      );
+      return Buffer.from(
+        await (out.Body as { transformToByteArray(): Promise<Uint8Array> }).transformToByteArray(),
+      );
+    } catch (error) {
+      // A row that points at a missing object is a bug or a lost file, not an outage: it is a 500, never a 503.
+      if ((error as { name?: string }).name === "NoSuchKey")
+        throw new Error(`object missing: ${key}`, { cause: error });
+      throw new FileStoreUnavailable(error);
     }
   }
 
@@ -138,7 +161,7 @@ export class S3FileStore implements FileStore {
 }
 
 /** For the unit tests: a map, and a switch that makes it fail like a store that is down. */
-export class MemoryFileStore implements FileStore {
+export class MemoryFileStore implements FileStore, FileReader {
   readonly objects = new Map<string, { bytes: Buffer; contentType: string }>();
   down = false;
   failDelete = false;
@@ -148,6 +171,12 @@ export class MemoryFileStore implements FileStore {
   async put(key: string, bytes: Buffer, contentType: string): Promise<void> {
     if (this.down) throw new FileStoreUnavailable();
     this.objects.set(key, { bytes: Buffer.from(bytes), contentType });
+  }
+  async get(key: string): Promise<Buffer> {
+    if (this.down) throw new FileStoreUnavailable();
+    const object = this.objects.get(key);
+    if (!object) throw new Error(`object missing: ${key}`);
+    return Buffer.from(object.bytes);
   }
   async delete(key: string): Promise<void> {
     if (this.down || this.failDelete) throw new FileStoreUnavailable();

@@ -1,0 +1,275 @@
+import type { components } from "@fastgo/contract";
+import type { Locale } from "@fastgo/i18n";
+import type { ApiClient } from "./api";
+
+// 26c-6 BO-11 DR19 DR20 R302: the reads and writes of the drivers screens (A12 list, A13 profile), mapped to what a screen does with them.
+// A cut or a timeout on a read is `unavailable` (on a write it is `unsure`); a 401 asks the session to read again; a 403 is the no-access page (reads) or a message (writes).
+
+export type DriverItem = components["schemas"]["DriverListItem"];
+export type DriverProfile = components["schemas"]["DriverProfile"];
+export type DriverProfileChange = components["schemas"]["DriverProfileChange"];
+export type Zone = components["schemas"]["ZoneStaff"];
+export type Device = components["schemas"]["Device"];
+export type PaperState = components["schemas"]["PaperState"];
+export type VehicleKind = components["schemas"]["VehicleKind"];
+
+const VEHICLE_RECORD: Record<VehicleKind, true> = {
+  scooter: true,
+  moto: true,
+  voiture: true,
+  utilitaire_leger: true,
+};
+/** GOFAST's list (reponses-gofast.md). A new kind in the contract fails the typecheck above. */
+export const VEHICLE_KINDS = Object.keys(VEHICLE_RECORD) as VehicleKind[];
+
+const PAPER_RECORD: Record<PaperState, true> = { ok: true, expired: true, missing: true };
+/** R302: only `ok` lets a driver be assigned. The state comes from the API: no date is compared in the browser. */
+export const PAPER_STATES = Object.keys(PAPER_RECORD) as PaperState[];
+export const PLATFORMS = ["android", "ios"] as const;
+
+export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
+const failure = (code: number): Failure["status"] =>
+  code === 401 ? "unauthorized" : code === 403 ? "forbidden" : "unavailable";
+
+/** A driver whose insurance or inspection is not `ok` cannot be assigned (R302). */
+export const isBlocked = (item: Pick<DriverItem, "papers">): boolean =>
+  item.papers.insurance !== "ok" || item.papers.inspection !== "ok";
+
+/** The name and governorate of a zone in the language of the screen (GET /v1/zones carries fr, ar and en). The screen joins them with the catalog (`backoffice.drivers.zone`). */
+export function zoneParts(zone: Zone, locale: Locale): { name: string; governorate: string } {
+  return locale === "ar"
+    ? { name: zone.name_ar, governorate: zone.governorate_ar }
+    : locale === "en"
+      ? { name: zone.name_en, governorate: zone.governorate_en }
+      : { name: zone.name, governorate: zone.governorate };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE = 100;
+/** Staff lists are small; a runaway cursor loop stops here and the read is `unavailable` rather than silently partial. */
+const MAX_PAGES = 50;
+
+type PageRead<T> = {
+  ok: boolean;
+  status: number;
+  page?: { items: T[]; next_cursor: string | null };
+};
+
+/** Every page of a cursor list, or the failure of the first page that failed. A runaway cursor is `unavailable`, never a partial list. */
+async function readAll<T>(
+  get: (cursor: string | null) => Promise<PageRead<T>>,
+): Promise<{ items: T[] } | Failure> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const read: PageRead<T> = await get(cursor);
+    if (!read.ok || !read.page) return { status: failure(read.status) };
+    items.push(...read.page.items);
+    if (read.page.next_cursor === null) return { items };
+    cursor = read.page.next_cursor;
+  }
+  return { status: "unavailable" };
+}
+
+export type DriversAnswer =
+  | { status: "ok"; items: DriverItem[]; nextCursor: string | null }
+  | { status: "rejected" }
+  | Failure;
+
+/** GET /v1/drivers, one page. A 400 is a stale cursor: the screen starts again from the first page. */
+export async function fetchDrivers(
+  client: ApiClient,
+  cursor: string | null,
+): Promise<DriversAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/drivers", {
+      params: { query: { limit: 20, ...(cursor ? { cursor } : {}) } },
+    });
+    if (response.ok && data)
+      return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+    if (response.status === 400) return { status: "rejected" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type DriverAnswer =
+  { status: "ok"; item: DriverItem; profile: DriverProfile } | { status: "notFound" } | Failure;
+
+/**
+ * One driver: GET /v1/drivers/{id} (name, phone, duty and the state of the papers, DR19) and GET /v1/drivers/{id}/profile (what the form
+ * edits), read together. A 404 on either is `notFound`; any other failure of either is the failure of the read.
+ */
+export async function fetchDriver(client: ApiClient, id: string): Promise<DriverAnswer> {
+  if (!UUID.test(id)) return { status: "notFound" };
+  try {
+    const params = { params: { path: { id } } };
+    const [row, prof] = await Promise.all([
+      client.GET("/v1/drivers/{id}", params),
+      client.GET("/v1/drivers/{id}/profile", params),
+    ]);
+    if (row.response.status === 401 || prof.response.status === 401)
+      return { status: "unauthorized" };
+    if (row.response.status === 404 || prof.response.status === 404) return { status: "notFound" };
+    if (!row.response.ok || !row.data) return { status: failure(row.response.status) };
+    if (!prof.response.ok || !prof.data) return { status: failure(prof.response.status) };
+    return { status: "ok", item: row.data, profile: prof.data };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type ZonesAnswer = { status: "ok"; zones: Zone[] } | Failure;
+
+/** GET /v1/zones, every page (active and switched-off zones). */
+export async function fetchZones(client: ApiClient): Promise<ZonesAnswer> {
+  try {
+    const all = await readAll<Zone>(async (cursor) => {
+      const { data, response } = await client.GET("/v1/zones", {
+        params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      });
+      return { ok: response.ok, status: response.status, page: data };
+    });
+    return "items" in all ? { status: "ok", zones: all.items } : all;
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type DevicesAnswer = { status: "ok"; devices: Device[] } | Failure;
+
+/** GET /v1/devices?driver_id=, every page: the phones of one driver (Logistique and Admin; an unknown id is an empty page, never a 404). */
+export async function fetchDevices(client: ApiClient, driverId: string): Promise<DevicesAnswer> {
+  try {
+    const all = await readAll<Device>(async (cursor) => {
+      const { data, response } = await client.GET("/v1/devices", {
+        params: { query: { driver_id: driverId, limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      });
+      return { ok: response.ok, status: response.status, page: data };
+    });
+    return "items" in all ? { status: "ok", devices: all.items } : all;
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** The field names the form can show an error on. */
+export const FORM_FIELDS = [
+  "zones",
+  "vehicle_kind",
+  "insurance_until",
+  "inspection_until",
+] as const;
+export type FormField = (typeof FORM_FIELDS)[number];
+
+/** The profile as the form holds it: dates as typed (`""` is empty), the vehicle `""` when not set. */
+export type DriverForm = {
+  zones: string[];
+  vehicle: VehicleKind | "";
+  insurance: string;
+  inspection: string;
+};
+
+export const formFromProfile = (p: DriverProfile): DriverForm => ({
+  zones: [...p.zones],
+  vehicle: p.vehicle_kind ?? "",
+  insurance: p.insurance_until ?? "",
+  inspection: p.inspection_until ?? "",
+});
+
+const sameSet = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/**
+ * The PATCH body: only what differs from the profile, zones as the WHOLE list (it replaces the previous one). An emptied field is `null`.
+ * `null` when nothing changed: the screen says so and sends nothing (the body would be refused, `minProperties: 1`).
+ */
+export function patchBody(profile: DriverProfile, form: DriverForm): DriverProfileChange | null {
+  const body: DriverProfileChange = {};
+  if (!sameSet(profile.zones, form.zones)) body.zones = [...form.zones];
+  const vehicle = form.vehicle === "" ? null : form.vehicle;
+  if (vehicle !== profile.vehicle_kind) body.vehicle_kind = vehicle;
+  const insurance = form.insurance === "" ? null : form.insurance;
+  if (insurance !== profile.insurance_until) body.insurance_until = insurance;
+  const inspection = form.inspection === "" ? null : form.inspection;
+  if (inspection !== profile.inspection_until) body.inspection_until = inspection;
+  return Object.keys(body).length === 0 ? null : body;
+}
+
+/** A write that was refused or did not happen. `invalid` carries the fields the 400 names (any other name is `form`). */
+export type WriteFailure =
+  | { status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure" }
+  | { status: "invalid"; fields: (FormField | "form")[] };
+
+type ErrorBody = { error?: { fields?: { name: string; reason: string }[] } } | undefined;
+const isBusy = (error: unknown): boolean =>
+  ((error as ErrorBody)?.error?.fields ?? []).some(
+    (f) => f.name === "request" && f.reason === "busy",
+  );
+
+/**
+ * `unsure`: the request may have reached the server and been applied (a cut after the send, a 502 or 504 from the gateway). Not the same as
+ * `unavailable` (a refusal that wrote nothing). Both writes replay by state, so sending again is safe.
+ */
+const GATEWAY = new Set([502, 504]);
+const writeFailure = (code: number): Exclude<WriteFailure["status"], "invalid"> =>
+  GATEWAY.has(code) ? "unsure" : failure(code);
+
+export type UpdateAnswer = { status: "ok"; profile: DriverProfile } | WriteFailure;
+
+/**
+ * PATCH /v1/drivers/{id}/profile. Replay by state (x-replay: state): no Idempotency-Key, the same body can be sent again. A 409 `busy`
+ * wrote nothing: the screen offers to send the same body again.
+ */
+export async function updateProfile(
+  client: ApiClient,
+  id: string,
+  body: DriverProfileChange,
+): Promise<UpdateAnswer> {
+  try {
+    const { data, error, response } = await client.PATCH("/v1/drivers/{id}/profile", {
+      params: { path: { id } },
+      body,
+    });
+    if (response.ok && data) return { status: "ok", profile: data };
+    if (response.status === 400) {
+      const names = ((error as ErrorBody)?.error?.fields ?? []).map((f) => f.name);
+      const fields = [
+        ...new Set(
+          (names.length === 0 ? ["form"] : names).map((n) =>
+            (FORM_FIELDS as readonly string[]).includes(n) ? (n as FormField) : ("form" as const),
+          ),
+        ),
+      ];
+      return { status: "invalid", fields };
+    }
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    return { status: writeFailure(response.status) };
+  } catch {
+    // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
+  }
+}
+
+export type RevokeAnswer = { status: "ok" } | WriteFailure;
+
+/**
+ * DELETE /v1/devices/{id} (DR20). Replay by state: a phone already removed answers 204 again. A 404 is a phone that does not exist (any
+ * more): the screen refreshes its list. Revoking puts the driver off duty (Helmi, 14 Dec 2026).
+ */
+export async function revokeDevice(client: ApiClient, id: string): Promise<RevokeAnswer> {
+  try {
+    const { error, response } = await client.DELETE("/v1/devices/{id}", {
+      params: { path: { id } },
+    });
+    if (response.ok) return { status: "ok" };
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    return { status: writeFailure(response.status) };
+  } catch {
+    // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
+  }
+}

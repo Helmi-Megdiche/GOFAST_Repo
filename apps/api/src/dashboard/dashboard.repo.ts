@@ -11,7 +11,7 @@ const pgCode = (error: unknown): string | undefined => {
 };
 
 /**
- * BO-01: one call of the definer `core.dashboard` (0037). Under `fastgo_app` the orders policy leaves out management (DR01 allows it),
+ * BO-01: one call of the definer `core.dashboard` (0038). Under `fastgo_app` the orders policy leaves out management (DR01 allows it),
  * so the aggregates come from a function owned by `fastgo_order_writer`; it checks the role itself (42501 = 403).
  */
 export class DashboardRepo implements DashboardPort {

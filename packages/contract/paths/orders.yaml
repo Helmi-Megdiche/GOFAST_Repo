@@ -13,7 +13,7 @@ post:
     spent, and again when the order is written) and `slotInvalid` (field
     `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a
     delivery slot or a pickup window already over; checked before the phone proof is spent),
-    and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose
+    and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose
     length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an
     account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier
     only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is
@@ -21,12 +21,28 @@ post:
     answer of 6 Nov), counted as the COD total plus the order total when
     the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone
     proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is
-    KEY_REUSED. A proof for `sender.phone` lets the order
+    KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that
+    owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order
     through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the
     tracking SMS in the outbox in one transaction. The cahier's role list for the route family
     also names staff; creating an order on behalf of a customer is not in this version.
+    **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed
+    `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED
+    `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone
+    has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the
+    order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password
+    reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is
+    idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and
+    body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A
+    light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both
+    before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order
+    is refused `accountExists` with the proof already spent, and the client asks for a new code.
   tags: [orders]
-  x-roles: [individual, merchant]
+  x-roles: [individual, merchant, guest]
+  x-opens-session: true
+  security:
+    - sessionCookie: []
+    - {}
   x-replay: key
   x-cahier: cahier
   parameters:
@@ -39,6 +55,10 @@ post:
   responses:
     "201":
       description: The order exists. A replay with the same key and content answers 201 with the same body.
+      headers:
+        Set-Cookie:
+          description: "Only for a guest (#181): the session of the light account, the same cookie as a sign-in. A replay sets none."
+          schema: { type: string }
       content:
         application/json:
           schema: { $ref: "../schemas/order.yaml#/Order" }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Patch, Post } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,6 +30,12 @@ class StubController {
     if (slow) await new Promise((r) => setTimeout(r, 50));
     return { n, quote_id: body.quote_id };
   }
+  @Patch("me")
+  @Operation("updateMe")
+  updateMe() {
+    return {};
+  }
+
   @Get("me")
   @HttpCode(200)
   @Operation("getMe")
@@ -95,7 +101,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 
 const send = (
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PATCH",
   url: string,
   init: { payload?: unknown; headers?: Record<string, string> } = {},
 ) =>
@@ -149,12 +155,18 @@ describe("health and errors", () => {
 
 describe("order of checks: auth 401, roles 403, validation 400, handler", () => {
   it("401 before anything else, even with an invalid body", async () => {
+    const r = await send("PATCH", "/v1/me", { payload: { name: 5 } });
+    expect(r.statusCode).toBe(401);
+    expect(r.json().error.code).toBe("AUTH_REQUIRED");
+  });
+
+  it("#181: a route open to a guest (createOrder) takes no session, so an invalid body is a 400, not a 401", async () => {
     const r = await send("POST", "/v1/orders", {
       payload: {},
       headers: { "idempotency-key": KEY },
     });
-    expect(r.statusCode).toBe(401);
-    expect(r.json().error.code).toBe("AUTH_REQUIRED");
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe("VALIDATION_FAILED");
   });
 
   it("403 for a role the contract does not list, before validation", async () => {

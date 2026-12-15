@@ -1,6 +1,13 @@
 import { useLocale } from "next-intl";
-import { formatDateParts, formatMillimes, type DateStyle, type Locale } from "@fastgo/i18n";
+import {
+  formatDate,
+  formatDateParts,
+  formatMillimes,
+  type DateStyle,
+  type Locale,
+} from "@fastgo/i18n";
 import { Ltr } from "@fastgo/ui";
+import { dateOnlyToInstant } from "@/lib/dates";
 
 /** An amount in millimes for the current language, always left-to-right. */
 export function Money({ millimes }: { millimes: number }) {
@@ -25,4 +32,10 @@ export function DateTime({
       )}
     </span>
   );
+}
+
+/** A calendar date (YYYY-MM-DD, no time) in the current language, left-to-right. */
+export function DateOnly({ value }: { value: string }) {
+  const locale = useLocale() as Locale;
+  return <Ltr>{formatDate(dateOnlyToInstant(value), locale, "date")}</Ltr>;
 }

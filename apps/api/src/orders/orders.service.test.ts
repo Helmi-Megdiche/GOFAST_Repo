@@ -8,6 +8,7 @@ import {
   bodyHashOf,
   type CancelDecision,
   fieldsWithNul,
+  type GuestPlan,
   type LockedOrder,
   type OrderCreate,
   type OrderOut,
@@ -20,6 +21,7 @@ import {
 // GH-22 (PR 4b-2a): the order of the checks of createOrder, with a fake database. The real one is in orders.api.int.test.ts.
 
 const keys = new Keys("k".repeat(40));
+const bodyHashFor = (b: OrderCreate) => bodyHashOf(keys, b);
 // RV-08: `pnpm test` runs this suite twice, the second time with the system date 40 days ahead (src/test-setup.ts, as in packages/domain).
 // The service reads the real clock here (no injected `now`), and every date of the fixtures is built from it: a date written as a
 // literal (a quote that expires on 2026-11-25, a slot on 2026-11-21) is expired, or in the past, in the shifted run, and the run fails.
@@ -88,6 +90,8 @@ function build(
     q?: ReadQuote | null;
     priced?: { totalMillimes: number; priceListValidFrom: Date };
     proofOk?: boolean;
+    phoneKind?: "none" | "light" | "full";
+    guestOwner?: string | null;
     returnBalance?: number;
     settings?: Settings;
   } = {},
@@ -112,8 +116,25 @@ function build(
     tracking: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
+    phoneAccount: vi.fn(async () => ({
+      kind: opts.phoneKind ?? "none",
+      returnBalanceMillimes: opts.returnBalance ?? 0,
+    })),
+    guestOrderOwner: vi.fn(async () => opts.guestOwner ?? null),
+    // #181 B2: one transaction in the repo; here the plan is kept, with the account the repo would have found or made.
+    insertGuest: vi.fn(async (plan: GuestPlan) => {
+      const created = (opts.phoneKind ?? "none") === "none";
+      inserted.push({
+        ...plan,
+        actor: { userId: "light-1", accountId: "light-1", role: "individual" },
+        autoConfirm: plan.autoConfirmFor(created),
+        markPhoneVerified: false,
+      });
+      return { order: { id: "o1" } as OrderOut, accountId: "light-1" };
+    }),
   };
   const consume = vi.fn(async () => opts.proofOk ?? true);
+  const peek = vi.fn(async () => opts.proofOk ?? true);
   const counts = new Map<string, number>();
   const limiter = {
     hit: vi.fn(async (k: string, limit: number) => {
@@ -135,11 +156,11 @@ function build(
     port,
     priceAt,
     keys,
-    checks: { consume } as never,
+    checks: { consume, peek } as never,
     limiter: limiter as never,
     newTrackingNumber: () => "FG-AAAA-0001",
   });
-  return { service, port, consume, priceAt, inserted, limiter };
+  return { service, port, consume, peek, priceAt, inserted, limiter };
 }
 
 const reasonOf = async (p: Promise<unknown>) => {
@@ -879,6 +900,283 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
     expect(
       (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(facts()),
     ).toBe(false);
+  });
+});
+
+describe("#181 CMD-03: a guest order (no session)", () => {
+  const guest = (b: OrderCreate) => ({ ...b, phone_check_id: "check-1" }) as OrderCreate;
+  const ctx = { scope: null, locale: "fr" as const };
+
+  it("no proof: 422 phoneRequired, and the phone is never looked at", async () => {
+    const { service, port } = build();
+    expect(await reasonOf(service.createAsGuest(body(), ctx))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "phone_check_id", reason: "phoneRequired" }],
+    });
+    expect(port.phoneAccount).not.toHaveBeenCalled();
+  });
+
+  it("R101: a wrong proof is invalid before the phone is looked at (mutation: look first)", async () => {
+    const { service, port, consume } = build({ proofOk: false, phoneKind: "full" });
+    expect((await reasonOf(service.createAsGuest(guest(body()), ctx))).fields).toEqual([
+      { name: "phone_check_id", reason: "invalid" },
+    ]);
+    expect(port.phoneAccount).not.toHaveBeenCalled();
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it("a body refusal comes before the proof is read (mutation: read the proof first)", async () => {
+    const { service, peek } = build({ q: null });
+    expect((await reasonOf(service.createAsGuest(guest(body()), ctx))).code).toBe("NOT_FOUND");
+    expect(peek).not.toHaveBeenCalled();
+  });
+
+  it("a full account: 422 accountExists, the proof is NOT spent (RV-31; mutation: spend first)", async () => {
+    const { service, consume, port } = build({ phoneKind: "full" });
+    expect((await reasonOf(service.createAsGuest(guest(body()), ctx))).fields).toEqual([
+      { name: "sender.phone", reason: "accountExists" },
+    ]);
+    expect(consume).not.toHaveBeenCalled();
+    expect(port.insertGuest).not.toHaveBeenCalled();
+    expect(port.insert).not.toHaveBeenCalled();
+  });
+
+  it.each([["none"], ["light"]] as const)(
+    "%s: the proof is spent once, the light account made, the order inserted as it with no second proof",
+    async (phoneKind) => {
+      const { service, consume, port, inserted } = build({
+        phoneKind,
+        account: { status: "active", phone: "+21620000001", phoneVerified: true },
+      });
+      const r = await service.createAsGuest(guest(body()), ctx);
+      expect(r.accountId).toBe("light-1");
+      expect(consume).toHaveBeenCalledTimes(1);
+      expect(port.insertGuest).toHaveBeenCalledTimes(1);
+      expect((port.insertGuest as ReturnType<typeof vi.fn>).mock.calls[0]![0].guest).toEqual({
+        phone: "+21620000001",
+        name: "S",
+        locale: "fr",
+      });
+      expect(port.insert).not.toHaveBeenCalled();
+      expect((inserted[0] as { actor: { userId: string; role: string } }).actor).toEqual({
+        userId: "light-1",
+        accountId: "light-1",
+        role: "individual",
+      });
+    },
+  );
+
+  it("a proof that was spent meanwhile (peek ok, consume refused): invalid, no account", async () => {
+    const { service, port, consume } = build();
+    consume.mockResolvedValueOnce(false);
+    expect((await reasonOf(service.createAsGuest(guest(body()), ctx))).fields).toEqual([
+      { name: "phone_check_id", reason: "invalid" },
+    ]);
+    expect(port.insertGuest).not.toHaveBeenCalled();
+  });
+
+  it("B1 R202: an order already made with this guest scope is answered again first: no proof read, no new order, no session", async () => {
+    const { service, port, peek, consume } = build({ guestOwner: "light-9" });
+    (port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-first" },
+      bodyHash: bodyHashFor(guest(body())),
+    });
+    const r = await service.createAsGuest(guest(body()), {
+      scope: "guest:abc|POST /v1/orders|k",
+      locale: "fr",
+    });
+    expect(r).toEqual({ order: { id: "o-first" }, accountId: "light-9", replay: true });
+    expect((port.findByScope as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toEqual({
+      userId: "light-9",
+      accountId: "light-9",
+      role: "individual",
+    });
+    expect(peek).not.toHaveBeenCalled();
+    expect(consume).not.toHaveBeenCalled();
+    expect(port.insertGuest).not.toHaveBeenCalled();
+  });
+
+  it("B1 R202: the same guest scope with another body is KEY_REUSED, nothing spent", async () => {
+    const { service, port, consume } = build({ guestOwner: "light-9" });
+    (port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-first" },
+      bodyHash: "another-print",
+    });
+    expect(
+      (
+        await reasonOf(
+          service.createAsGuest(guest(body()), {
+            scope: "guest:abc|POST /v1/orders|k",
+            locale: "fr",
+          }),
+        )
+      ).code,
+    ).toBe("KEY_REUSED");
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it("B1 R202: signed in, a create looks up the guest scope of its proof after its own: the order made as a guest is answered again, nothing checked or spent", async () => {
+    const { service, port, consume } = build({
+      account: { status: "active", phone: "+21620000001", phoneVerified: true },
+    });
+    const b = guest(body());
+    (port.findByScope as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_a: Actor, scope: string) =>
+        scope === "guest:abc|POST /v1/orders|k"
+          ? { order: { id: "o-guest" }, bodyHash: bodyHashFor(b) }
+          : null,
+    );
+    const r = await service.create(actor, b, {
+      scope: "acc|POST /v1/orders|k",
+      guestScope: "guest:abc|POST /v1/orders|k",
+    });
+    expect(r).toEqual({ id: "o-guest" });
+    expect(port.readQuote).not.toHaveBeenCalled();
+    expect(consume).not.toHaveBeenCalled();
+    expect(port.insert).not.toHaveBeenCalled();
+  });
+
+  it("R202: a ScopeTaken from the guest insert (the other call of the key won) answers that call's order; none found: 409 busy (#193)", async () => {
+    const won = build({ guestOwner: null });
+    (won.port.insertGuest as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ScopeTaken());
+    (won.port.guestOrderOwner as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("light-7");
+    (won.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-other" },
+      bodyHash: bodyHashFor(guest(body())),
+    });
+    const scope = { scope: "guest:abc|POST /v1/orders|k", locale: "fr" as const };
+    expect(await won.service.createAsGuest(guest(body()), scope)).toEqual({
+      order: { id: "o-other" },
+      accountId: "light-7",
+      replay: true,
+    });
+    const lost = build();
+    (lost.port.insertGuest as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ScopeTaken());
+    // #193: the "busy" answer (ask again with the same key).
+    expect(await reasonOf(lost.service.createAsGuest(guest(body()), scope))).toEqual({
+      code: "STATE_CONFLICT",
+      fields: [{ name: "request", reason: "busy" }],
+    });
+  });
+});
+
+describe("#181 review: the guest's write after the spend", () => {
+  const ctx = { scope: null, locale: "fr" as const };
+  const guest = (b: OrderCreate) => ({ ...b, phone_check_id: "check-1" }) as OrderCreate;
+  const confirmable = {
+    status: "received",
+    addressUnconfirmed: false,
+    totalMillimes: 1000,
+    settings: { autoConfirmMaxMillimes: 1_000_000 },
+    lines: [],
+  };
+
+  it("RV-22: the body is checked once, before the spend; nothing reads the quote or the clock again after it", async () => {
+    const { service, port } = build();
+    await service.createAsGuest(guest(body()), ctx);
+    expect(port.readQuote).toHaveBeenCalledTimes(1);
+    expect(port.readAccount).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["none", false],
+    ["light", true],
+  ] as const)(
+    "R209: phone %s, verified before this order = %s (a new light account never confirms its own order)",
+    async (phoneKind, verified) => {
+      const { service, inserted } = build({ phoneKind });
+      await service.createAsGuest(guest(body()), ctx);
+      const plan = inserted[0] as {
+        autoConfirm: (f: unknown) => boolean;
+        markPhoneVerified: boolean;
+      };
+      expect(plan.autoConfirm(confirmable)).toBe(verified);
+      expect(plan.markPhoneVerified).toBe(false);
+    },
+  );
+});
+
+describe("#181 review B1 (R605, GH-187, RV-22): the guest path runs main's refusals before the proof is spent", () => {
+  const ctx = { scope: null, locale: "fr" as const };
+  const guest = (over: Partial<OrderCreate> = {}) =>
+    ({ ...body(over), phone_check_id: "check-1" }) as OrderCreate;
+
+  // Mutation: drop `this.codOf(...)` from createAsGuest and the COD body reaches `consume`, then the trigger of 0023 (a 500 with the proof spent).
+  it("a COD amount from a guest is 422 codMerchantOnly on parcel.cod_millimes; the proof is neither read nor spent, nothing is written", async () => {
+    const t = build({ phoneKind: "none" });
+    const withCod = guest({ parcel: { ...body().parcel, cod_millimes: [50_000] } });
+    expect(await reasonOf(t.service.createAsGuest(withCod, ctx))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "codMerchantOnly" }],
+    });
+    expect(t.peek).not.toHaveBeenCalled();
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.port.phoneAccount).not.toHaveBeenCalled();
+    expect(t.port.insertGuest).not.toHaveBeenCalled();
+  });
+
+  it("a wrong COD length is 400 VALIDATION_FAILED before the proof, as for a signed-in call", async () => {
+    const t = build();
+    const bad = guest({ parcel: { ...body().parcel, cod_millimes: [0, 0] } });
+    expect(await reasonOf(t.service.createAsGuest(bad, ctx))).toEqual({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "parcel.cod_millimes", reason: "length" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+  });
+
+  it("a COD list of zeros is no COD: the guest order goes through", async () => {
+    const t = build();
+    await t.service.createAsGuest(guest({ parcel: { ...body().parcel, cod_millimes: [0] } }), ctx);
+    expect(t.port.insertGuest).toHaveBeenCalledTimes(1);
+  });
+
+  // Mutation: delete the `phone.kind === "light" && cashOrderBlocked(...)` check and this test is red (the proof would be spent, then the
+  // check under the lock would refuse it: the guest has lost a code for nothing).
+  it.each([
+    ["cashPickup", {}],
+    ["cashDelivery", { payment_mode: "cashDelivery", freight_payer_accepted: true }],
+  ] as const)(
+    "R605: a light account that owes a return fee orders in %s: 422 returnFeeDue on payment_mode, the proof is read but NOT spent",
+    async (_name, over) => {
+      const t = build({ phoneKind: "light", returnBalance: 5000 });
+      expect(await reasonOf(t.service.createAsGuest(guest(over), ctx))).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+      });
+      expect(t.peek).toHaveBeenCalledTimes(1);
+      expect(t.consume).not.toHaveBeenCalled();
+      expect(t.port.insertGuest).not.toHaveBeenCalled();
+    },
+  );
+
+  it("R605: the balance is read AFTER the right code: a wrong proof is `invalid` and never says a fee is due (R101)", async () => {
+    const t = build({ phoneKind: "light", returnBalance: 5000, proofOk: false });
+    expect((await reasonOf(t.service.createAsGuest(guest(), ctx))).fields).toEqual([
+      { name: "phone_check_id", reason: "invalid" },
+    ]);
+    expect(t.port.phoneAccount).not.toHaveBeenCalled();
+  });
+
+  it("R605: a full account is accountExists before any balance (nothing is said about fees of a full account)", async () => {
+    const t = build({ phoneKind: "full", returnBalance: 5000 });
+    expect((await reasonOf(t.service.createAsGuest(guest(), ctx))).fields).toEqual([
+      { name: "sender.phone", reason: "accountExists" },
+    ]);
+  });
+
+  it("R605: a light account with no fee, and a new phone, are not refused; the plan keeps the check under the lock (returnFeeApplies) and the COD columns", async () => {
+    for (const phoneKind of ["light", "none"] as const) {
+      const t = build({ phoneKind, returnBalance: 0 });
+      await t.service.createAsGuest(guest(), ctx);
+      const plan = (t.port.insertGuest as ReturnType<typeof vi.fn>).mock.calls[0]![0];
+      expect(plan.returnFeeApplies, phoneKind).toBe(true);
+      expect(plan.codMillimes).toEqual([0]);
+      expect(plan.proofLevels).toHaveLength(1);
+      expect(t.consume).toHaveBeenCalledTimes(1);
+    }
   });
 });
 

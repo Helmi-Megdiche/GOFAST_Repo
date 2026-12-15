@@ -36,6 +36,12 @@ export type MultipartLimits = {
    * or not, so its limit is higher than the service's own one (the 400-then-429 order of the service holds for normal use).
    */
   ipGate?: (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+  /**
+   * Operations that take neither the per-IP gate nor an in-flight slot (the busboy size limits and the read deadline still apply).
+   * For an authenticated route (the driver photo): drivers share carrier CGNAT addresses with the public contact form, so they
+   * must not share its bucket or its slots (review GH-230 B2).
+   */
+  ungated?: ReadonlySet<string>;
 };
 
 /** What the tests read and what the app can log. */
@@ -89,7 +95,9 @@ export function registerMultipart(
   let inFlight = 0;
   const holds = new WeakMap<IncomingMessage, { held: boolean; closed: boolean }>();
   fastify.addHook("onRequest", async (req, reply) => {
-    if (!routeOf(req)) return;
+    const op = routeOf(req);
+    if (!op) return;
+    if (limits.ungated?.has(op.operationId)) return;
     const hold = { held: false, closed: false };
     holds.set(req.raw, hold);
     reply.raw.once("close", () => {

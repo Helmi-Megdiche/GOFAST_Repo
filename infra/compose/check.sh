@@ -92,16 +92,19 @@ for s in api worker; do
   r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
   is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
 done
-# #215: the worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (zINSTREAM scans come later, #27; PING proves the path).
-clamping() { "${DC[@]}" exec -T worker node -e '
+# #215, GH-230: the worker and the api (it scans a driver's photo, INSTREAM) reach clamd at CLAMAV_HOST:CLAMAV_PORT; PING proves the path.
+# clamping <host> <port> [service]: the probe runs inside that service's container (default worker).
+clamping() { "${DC[@]}" exec -T "${3:-worker}" node -e '
   const s=require("net").connect(Number(process.argv[2]),process.argv[1]);let d="";
   s.setTimeout(5000,()=>{console.log("timeout");process.exit(1)});
   s.on("connect",()=>s.write("zPING\0"));s.on("data",b=>{d+=b;if(d.includes("\0")){console.log(d.replace(/\0/g,""));process.exit(0)}});
   s.on("error",e=>{console.log(e.code);process.exit(1)});' "$1" "$2" 2>&1 | tail -1 | tr -d '\r'; }
 r=$(clamping "$("${DC[@]}" exec -T worker printenv CLAMAV_HOST | tr -d '\r')" "$("${DC[@]}" exec -T worker printenv CLAMAV_PORT | tr -d '\r')")
 [ "$r" = PONG ] && ok "worker reaches clamd at CLAMAV_HOST:CLAMAV_PORT (PONG)" || bad "worker cannot reach clamd: '$r', expected PONG"
+r=$(clamping "$("${DC[@]}" exec -T api printenv CLAMAV_HOST | tr -d '\r')" "$("${DC[@]}" exec -T api printenv CLAMAV_PORT | tr -d '\r')" api)
+[ "$r" = PONG ] && ok "api reaches clamd at CLAMAV_HOST:CLAMAV_PORT (PONG)" || bad "api cannot reach clamd: '$r', expected PONG"
 # twin: the same probe on a port nobody serves must not answer PONG
-r=$(clamping clamav 3999)
+r=$(clamping clamav 3999 api)
 [ "$r" != PONG ] && ok "twin: the clamd probe fails on a closed port ($r)" || bad "twin: the clamd probe answered PONG on a closed port"
 is_origin "http://localhost:13000/" && bad "twin: a trailing slash passed the origin check" || ok "twin: the origin check refuses a trailing slash"
 # twin: the same probe on a port nobody serves must fail, so the probe above can fail
@@ -168,6 +171,7 @@ if [ "$MODE" = staging ]; then
   sh_ "${AUTH[@]}" "$SB/fr" | grep -qi '^www-authenticate:' && bad "staging 200 carries WWW-Authenticate" || ok "twin: the 200 with credentials has no WWW-Authenticate (header check can tell the two apart)"
   r=$("${DC[@]}" exec -T api printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging api: PUBLIC_WEB_URL is the staging origin" || bad "staging api PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
   r=$("${DC[@]}" exec -T api printenv TRUST_PROXY); [ "$r" = 1 ] && ok "staging api: TRUST_PROXY=1 (one hop: Caddy)" || bad "staging api TRUST_PROXY is '$r', expected 1"
+  r=$("${DC[@]}" exec -T api printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN,https://bo.$STAGING_DOMAIN" ] && ok "staging api: ALLOWED_ORIGINS has the site and the back-office (GH-192)" || bad "staging api ALLOWED_ORIGINS is '$r', expected the site and https://bo.$STAGING_DOMAIN"
   r=$("${DC[@]}" ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep '^migrate '); [ "$r" = "migrate exited 0" ] && ok "staging: migrate exited 0" || bad "staging migrate: $r"
   exit $fail
 fi

@@ -1,0 +1,97 @@
+post:
+  operationId: createParcelProof
+  summary: Send the delivery proof of a parcel
+  description: >-
+    Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, R401, R402. The driver of the delivery mission that holds
+    the parcel, the mission `arrived`, sends the recipient's code, checked online or offline. The parcel is `in_transit`: it went
+    there when the driver accepted the delivery mission (see `Mission`, "The delivery leg"). Every parcel has a code, so the proof
+    kind is the code (plan of #230); photo proofs are a gap, noted in the PR.
+
+    The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew
+    setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his
+    delivery missions holds it (L1 has no removal or reassignment of a delivery-leg driver, so the mission keeps its driver); any other parcel, or an
+    unknown one, 404. 3. Replay, before any state check: the same `event_id` with the same parcel and `occurred_at` answers again
+    the first verdict and changes nothing, 200 `verified` or `rejected`, or the same 422 an online wrong code got first (it is
+    recorded under its `event_id`, so a resend after a lost answer does not count the failure twice). 4. The same `event_id` with
+    another parcel or `occurred_at`: 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver.
+    5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel
+    not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an
+    online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the
+    state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured after
+    it answers 200 `rejected` with the reason `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A
+    `missionEnded` rejection makes no compare, does not count for R401 and does not trigger the `agentRequired` gate of step 6. A proof
+    captured before that moment, but received after the parcel left `in_transit` (it went `delivery_failed`, `lost` or `handed_over` by
+    an agent) or the mission finished, is compared (the time checks, then the code) and stored with `code_verified` set to the result,
+    but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason
+    `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a
+    proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof,
+    online or offline, before the code is compared; nothing is stored. The phone drops the queued item on this answer. The gate closes
+    ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`,
+    `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not
+    block the online retry (PROVISIONAL, Helmi's choice). 7. The code is
+    compared (below).
+
+    The R401 count belongs to the parcel and is kept by the server, changed atomically under a row lock on the parcel (parallel tries,
+    T53). Each proof sent adds its `offline_failed_attempts`, then its own guess, to the count before the compare. A right code
+    that arrives while the count is within the limit is still `verified` (T53), whatever the wrong tries before it. A wrong code online answers 422 RULE_REFUSED on `proof.code` with the reason `codeInvalid`
+    and `details.attempts_left`, stores no proof; when the count reaches the R401 limit the answer is 422 `agentRequired` and the
+    parcel goes to an agent. The R401 limit is a server setting with no value ([À FIXER], GOFAST decides). A right code answers 200,
+    `proof_status` `verified`: the parcel is `handed_over` and the proof is stored with `code_verified` true.
+
+    Offline (`checked_offline: true`) the server re-checks everything on reception, including the time: `occurred_at` not before the
+    acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the `offline_check` nor the code's
+    expiry, and never before the driver's previous event; and `client_sent_at` compared with
+    the reception time (a gap over the skew means the phone's clock is untrusted; `client_sent_at` is required here). The time checks
+    come first: when one fails, the code is NOT compared (the reason would tell whether the code was right, an oracle), and that
+    rejection makes no compare and adds no guess of its own to the count; the phone's reported `offline_failed_attempts` are added to the
+    count for every proof sent, this one included (stated here once). When all checks
+    pass the answer is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not
+    422: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted` or `missionEnded`), the parcel
+    stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, the phone does not resend the item. A rejected offline
+    proof with the reason `codeInvalid` is a rejected proof for the gate (a time rejection is not): the next proof of the parcel answers 422
+    `agentRequired` (step 6), so the driver cannot guess the code by sending proofs again. `offline_failed_attempts` at or over the
+    attempts the server has left for the parcel (the R401 limit minus the failures the server counted, read at reception; not the
+    `max_attempts` the phone was given, which moves between reads) is the same rejected path plus a driver alert (R404). After a rejected proof the parcel's `offline_check` is null on the next read.
+
+    A parcel left `rejected` or `agentRequired` is settled by an agent (back-office), who hands it over with his own validation; the parcel is `in_transit`,
+    so it ends by the driver's `deliveryFailed` on the events route and then R501 (regles.md line 48: retry or return from
+    `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`,
+    `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is
+    settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office
+    alerts if a proof is missing after the end of the mission. A `position` far from the address does not refuse the proof: it raises
+    an alert (R403) and the answer does not say so ([À FIXER], no value). The phone wipes the `offline_check` of the answered parcel.
+    Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: event
+  x-cahier: cahier
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/mission.yaml#/ParcelProofRequest" }
+        examples:
+          offline:
+            summary: Code checked offline, one wrong try before
+            value:
+              event_id: 3f6c1b52-0b0e-4a3a-9d55-0a1d2f6a7b03
+              occurred_at: "2026-12-15T11:02:00Z"
+              client_sent_at: "2026-12-15T11:40:00Z"
+              proof: { kind: code, code: "4821", checked_offline: true, offline_failed_attempts: 1 }
+  responses:
+    "200":
+      description: >-
+        The proof is recorded (or was already): `verified`, or `rejected` for an offline proof the server refused.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/ProofResult" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

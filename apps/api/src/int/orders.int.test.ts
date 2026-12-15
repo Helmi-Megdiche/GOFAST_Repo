@@ -297,13 +297,15 @@ describe("definer functions", () => {
       "cancel_order",
       "claim_actor",
       "claim_for_update",
+      "claim_light_account",
       "close_account",
       "confirm_order",
       "contact_order_id",
       "create_account",
       "create_claim",
       "create_contact_request",
-      "dashboard", // GH-26 (0037): the staff dashboard, owned by fastgo_order_writer
+      "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
+      "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "driver_create_account",
       "driver_device_active",
@@ -313,6 +315,8 @@ describe("definer functions", () => {
       "driver_me",
       "driver_missions",
       "driver_sign_in_row",
+      "guest_order_owner",
+      "light_account_for_order",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -323,7 +327,11 @@ describe("definer functions", () => {
       "loss_json",
       "mark_phone_verified",
       "mission_arrived",
+      "mission_picked_up",
+      "mission_pickup_failed",
       "move_parcel",
+      "order_phone_account",
+      "photo_file",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
@@ -406,6 +414,24 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GH-181 (review S2): the light-account definers belong to fastgo_account_writer, not to the public reader; the app calls all four.
+      if (
+        [
+          "claim_light_account",
+          "guest_order_owner",
+          "light_account_for_order",
+          "order_phone_account",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // GH-205: the driver writes belong to fastgo_driver_writer (the app calls remove and touch; the staging command, as the migrator,
       // creates and enrols; the trigger function is called by nobody); the pre-session reads to fastgo_public_reader. Checked in full
       // in driver-db.int.test.ts.
@@ -420,6 +446,10 @@ describe("definer functions", () => {
         "accept_mission",
         "refuse_mission",
         "mission_arrived",
+        "mission_picked_up",
+        "mission_pickup_failed",
+        "create_mission_photo",
+        "photo_file",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
@@ -432,6 +462,10 @@ describe("definer functions", () => {
             "accept_mission",
             "refuse_mission",
             "mission_arrived",
+            "mission_picked_up",
+            "mission_pickup_failed",
+            "create_mission_photo",
+            "photo_file",
           ].includes(f.proname),
           ro: false,
           worker: false,
@@ -450,7 +484,7 @@ describe("definer functions", () => {
         "lock_order",
         "pickup_arrivals",
         "assign_mission",
-        "dashboard", // GH-26 (0037)
+        "dashboard", // GH-26 (0038)
         "declare_loss",
         "lock_assign",
         "lock_loss",
