@@ -2,6 +2,20 @@
 // (browsers, Node 24, Next.js). Declared here by hand because tsconfig has no DOM lib.
 declare const crypto: {
   getRandomValues<T extends ArrayBufferView>(array: T): T;
+  readonly subtle: {
+    importKey(
+      format: "raw",
+      keyData: Uint8Array,
+      algorithm: string,
+      extractable: boolean,
+      usages: string[],
+    ): Promise<unknown>;
+    deriveBits(
+      algorithm: { name: "PBKDF2"; hash: "SHA-256"; salt: Uint8Array; iterations: number },
+      baseKey: unknown,
+      length: number,
+    ): Promise<ArrayBuffer>;
+  };
 };
 
 declare class URL {
