@@ -701,6 +701,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
 | `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |

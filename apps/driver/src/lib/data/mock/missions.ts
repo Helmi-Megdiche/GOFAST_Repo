@@ -163,6 +163,20 @@ export function createMockMissionPort(
       return { ok: true, mission: toMission(next), serverNow: serverNow() };
     },
 
+    async arrived(missionId) {
+      const own = ownRow(missionId);
+      if (own === null) return refused("notFound");
+      const { missions, row } = own;
+      // Replay: already arrived answers ok again. The mock keeps no event ids (the server does), so `eventReused` never happens here.
+      if (row.status === "arrived")
+        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      if (!("ok" in checkMissionMove(row, "arrived", null, [], "public")))
+        return refused("illegalMove");
+      const next: Row = { ...row, status: "arrived" };
+      if (!save(missions, next)) return refused("unavailable");
+      return { ok: true, mission: toMission(next), serverNow: serverNow() };
+    },
+
     async refuse(missionId, rawReason) {
       const reason = cleanRefusalReason(rawReason);
       const own = ownRow(missionId);
