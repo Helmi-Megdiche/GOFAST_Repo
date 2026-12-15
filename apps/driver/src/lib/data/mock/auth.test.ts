@@ -63,7 +63,7 @@ describe("device status", () => {
     enrollDevice(DEVICE_A, SAMI.id);
     expect(await auth.deviceStatus()).toEqual({
       known: true,
-      driver: { id: SAMI.id, firstName: SAMI.firstName },
+      driver: { firstName: SAMI.firstName },
       lockedUntil: null,
     });
   });

@@ -1,0 +1,37 @@
+post:
+  operationId: declareLoss
+  summary: Declare a parcel lost (first step)
+  description: >-
+    DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not
+    move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new
+    row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or
+    `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of
+    someone else).
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/dispatch.yaml#/LossDeclarationCreate" }
+  responses:
+    "200":
+      description: The same person had already declared it; the open declaration is returned.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/LossDeclaration" }
+    "201":
+      description: The declaration is filed.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/LossDeclaration" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

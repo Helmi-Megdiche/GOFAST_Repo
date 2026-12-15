@@ -46,6 +46,7 @@ const parcel = (over: Partial<Parcel> = {}): Parcel => ({
   proof_at: null,
   status: "to_collect",
   attempts: 0,
+  cod_millimes: 0,
   ...over,
 });
 
@@ -62,6 +63,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   freight_payer: "sender",
   fragile: false,
   total_millimes: 12500,
+  cod_total_millimes: 0,
   lines: [{ kind: "base", unit_millimes: 12500, count: 1, millimes: 12500 }],
   created_at: "2026-11-10T08:00:00Z",
   eta_at: null,

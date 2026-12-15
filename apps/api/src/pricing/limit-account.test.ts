@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createApp } from "../app.ts";
-import { type Actor, SessionResolver } from "../http/session.ts";
+import { type Actor, type Credentials, SessionResolver } from "../http/session.ts";
 import { PricingController } from "./pricing.controller.ts";
 import { type Ctx, PricingService } from "./pricing.service.ts";
 
@@ -11,7 +11,7 @@ const seen: Ctx[] = [];
 const ACCOUNT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 class Sessions extends SessionResolver {
   fail = false;
-  override async resolve(cookies: Record<string, string | undefined>): Promise<Actor | null> {
+  override async resolve({ cookies }: Credentials): Promise<Actor | null> {
     if (this.fail) throw new Error("redis is down");
     return cookies.fg_session === "good"
       ? { accountId: ACCOUNT, userId: ACCOUNT, role: "individual" }

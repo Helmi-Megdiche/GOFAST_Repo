@@ -60,7 +60,9 @@ export function AppShell({
                 as={Link}
                 href={pathOf(item.slug)}
                 icon={item.icon}
-                current={pathname === pathOf(item.slug)}
+                current={
+                  pathname === pathOf(item.slug) || pathname.startsWith(`${pathOf(item.slug)}/`)
+                }
               >
                 {t(`nav.items.${item.label}`)}
               </NavItem>

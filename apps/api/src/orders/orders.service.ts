@@ -1,10 +1,13 @@
 import type { components } from "@fastgo/contract";
 import {
+  cashOrderBlocked,
   addressPriceKey,
   canAutoConfirm,
   cancelFeeOf,
   cancelOption,
   checkOrderSlots,
+  codAmountsOf,
+  codProblem,
   isQuoteValid,
   isStorableTimestamp,
   MAX_PARCELS,
@@ -61,7 +64,13 @@ export const TRACKING_LIMITS = {
 export const bodyHashOf = (keys: Keys, body: OrderCreate): string =>
   keys.mac("order-body", canonical(body));
 
-export type AccountRow = { status: string; phone: string | null; phoneVerified: boolean };
+/** The stored account (RV-19): `role` decides who may ask for COD, never the session's claim alone. */
+export type AccountRow = {
+  status: string;
+  phone: string | null;
+  phoneVerified: boolean;
+  role: string;
+};
 
 /** Everything the transaction that creates an order needs: all checks are done, nothing is left to decide. */
 export type OrderPlan = {
@@ -71,11 +80,19 @@ export type OrderPlan = {
   quote: ReadQuote;
   body: OrderCreate;
   freightPayer: "sender" | "recipient";
-  proofLevel: ProofLevel;
+  /** GH-187: the COD of each parcel, in the order of `body.parcel.parcels` (0 = none). */
+  codMillimes: number[];
+  /** The proof level of each parcel, same order (`proofLevelFor` with that parcel's COD). */
+  proofLevels: ProofLevel[];
   addressUnconfirmed: boolean;
   nullLines: string[];
   /** The account phone was proved by this order: mark it verified in the same transaction. */
   markPhoneVerified: boolean;
+  /**
+   * R605 (GH-182): the return balance blocks a cash order of this actor (a private customer). The insert reads it again under the
+   * account lock, as its last check.
+   */
+  returnFeeApplies: boolean;
   /** R209: asked inside the transaction, after the insert, with the facts read under the lock. True confirms the order. */
   autoConfirm: (facts: LockedOrder) => boolean;
   newTrackingNumber: () => string;
@@ -104,6 +121,8 @@ export interface OrdersPort {
   ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
   readQuote(actor: Actor, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
+  /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
+  returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor): Promise<Settings>;
   /** One transaction: addresses, recipient, order (tracking number retried in a savepoint), parcels, history, outbox. */
   insert(plan: OrderPlan): Promise<OrderOut>;
@@ -192,6 +211,10 @@ export class OrdersService {
     // 0a. RV-22: text the database cannot hold, refused before anything is spent.
     const nul = fieldsWithNul(body);
     if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
+    // 0b. GH-187: one COD amount per parcel, or none at all (the full COD rule runs below, once the account is read).
+    const cod = body.parcel.cod_millimes;
+    if (cod !== undefined && cod.length !== body.parcel.parcels.length)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
 
     // 0. The slots (R503): a window that ends before it starts, a delivery slot that is not for `scheduled` (or missing for it), a
     // pickup window already over. Refused here, so the CHECKs of the database never see them and the proof is not spent.
@@ -273,10 +296,37 @@ export class OrdersService {
     // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof.
     const account = await port.readAccount(actor);
     if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
+    // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
+    const returnFeeApplies = actor.role === "individual";
+    if (returnFeeApplies && cashOrderBlocked(body.payment_mode, await port.returnBalance(actor)))
+      throw refuse("payment_mode", "returnFeeDue");
+
     // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified.
     const needsProof = !(account.phoneVerified && account.phone === body.sender.phone);
     const proofId = body.phone_check_id ?? null;
     if (needsProof && !proofId) throw refuse("phone_check_id", "phoneRequired");
+
+    // 5b. GH-187 (PRO-04, RV-19, RV-22): COD only for a merchant, by the session AND the stored account (the order is owned by
+    // the session's company, and the database trigger of 0023 refuses COD on an order with no company as the last line). The
+    // cash ceiling counts all the cash of the order: COD total + the price when the payment is cashDelivery or cashPickup
+    // (Helmi's rule of 11 Dec). Refusing an order above it is a team decision (#189): our addition, the cahier only sets the
+    // ceiling per driver (R304). The ceiling is the admin setting `cash_ceiling_b2b_millimes` (0023), read in step 2.
+    const codRefusal = codProblem(
+      {
+        codMillimes: cod,
+        parcelCount: parcels.length,
+        merchant: actor.role === "merchant" && account.role === "merchant",
+        paymentMode: body.payment_mode,
+        orderTotalMillimes: quote.totalMillimes,
+      },
+      settings.cashCeilingB2bMillimes,
+    );
+    // A guard only: step 0b already refused a wrong length, so this branch is not reached today.
+    if (codRefusal === "length")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "parcel.cod_millimes", reason: "length" }]);
+    if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);
+    const codMillimes = codAmountsOf(cod, parcels.length);
 
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
     // account is marked verified only when the proved phone is the account's own.
@@ -293,13 +343,21 @@ export class OrdersService {
       quote,
       body,
       freightPayer: body.payment_mode === "cashDelivery" ? "recipient" : "sender",
-      proofLevel: proofLevelFor(
-        { fragile: quote.fragile, codMillimes: null },
-        { totalDeclaredValueMillimes: quote.declaredValueMillimes, strongerProofRequested: false },
+      codMillimes,
+      // A parcel with no COD is `null` for the domain rule (0 means none).
+      proofLevels: codMillimes.map((amount) =>
+        proofLevelFor(
+          { fragile: quote.fragile, codMillimes: amount > 0 ? amount : null },
+          {
+            totalDeclaredValueMillimes: quote.declaredValueMillimes,
+            strongerProofRequested: false,
+          },
+        ),
       ),
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
       nullLines: quote.lines.filter((l) => l.millimes === null).map((l) => l.kind),
       markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
+      returnFeeApplies,
       // R209: the account's own phone_verified_at as it was BEFORE this order (read above). The proof of this order marks the account
       // verified for the next orders; it does not confirm this one (supervisor, #22).
       autoConfirm: (f) =>

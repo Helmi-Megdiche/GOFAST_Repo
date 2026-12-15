@@ -8,7 +8,7 @@ const op = (operationId: string) => ({ operationId }) as never;
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe"])
+    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe", "getMyBalance"])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
@@ -19,6 +19,21 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
 
   it.each(["listServices", "createZoneCheck", "createQuote", "getQuote"])(
     "GH-10: %s (public pricing) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each([
+    "declareLoss",
+    "validateLoss",
+    "retryParcel",
+    "foundParcel",
+    "returnParcel",
+    "assignMission",
+    "unassignMission",
+  ])(
+    "GH-26: %s (staff incidents) is on the allow-list (the contract roles and the definers decide)",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
     },
@@ -47,33 +62,81 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-one of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"])(
+    "GH-24: %s is on the allow-list (the RLS and the definers answer 404 for another's claim)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each(["getCaptchaChallenge", "createContactRequest"])(
+    "GH-27: %s (the public contact form) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each([
+    "getDriverSession",
+    "getDriverDevice",
+    "createDriverSession",
+    "listDevices",
+    "deleteDevice",
+  ])(
+    "GH-205: %s is on the allow-list (driver_me, the RLS of driver_devices and remove_driver_device decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these forty-two of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
+      "assignMission",
       "cancelOrder",
       "closeMe",
       "confirmOrder",
       "createAddress",
+      "createContactRequest",
+      "createDriverSession",
       "createOrder",
       "createQuote",
       "createRecipient",
+      "createTicket",
+      "createTicketMessage",
       "createZoneCheck",
+      "declareLoss",
       "deleteAddress",
+      "deleteDevice",
       "deleteRecipient",
       "deleteSession",
+      "foundParcel",
+      "getCaptchaChallenge",
+      "getDriverDevice",
+      "getDriverSession",
       "getMe",
+      "getMyBalance",
       "getOrder",
       "getQuote",
+      "getTicket",
       "listAddresses",
+      "listDevices",
       "listOrders",
       "listRecipients",
       "listServices",
+      "listTickets",
+      "reopenTicket",
+      "rescheduleOrder",
+      "retryParcel",
+      "returnParcel",
+      "unassignMission",
       "updateAddress",
       "updateMe",
       "updateRecipient",
+      "validateLoss",
     ]);
   });
 });

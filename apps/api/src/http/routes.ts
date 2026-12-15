@@ -41,9 +41,18 @@ export function routesOf(controllers: object[]): Route[] {
 }
 
 /**
+ * The public operations that may still be `x-replay: key`. Their scope is `anonymous|route|key`, shared by every caller, so a replay
+ * must not hand one person's answer to another. GH-27 createContactRequest: the fingerprint holds the whole form, the file's sha256
+ * and the captcha answer, which is single-use, so only the first caller's exact bytes replay its answer (`{ reference, received_at }`),
+ * and another body with the same key answers 409 KEY_REUSED, which says nothing about the first request. Add an id only with that
+ * reasoning written next to it.
+ */
+export const PUBLIC_KEYED: ReadonlySet<string> = new Set(["createContactRequest"]);
+
+/**
  * Boot check. The contract is the only list of routes, so: every Nest route has an `@Operation`,
  * the id exists, its method and path are the contract's, and an id is bound once. A public
- * operation cannot be `x-replay: key` (the replay scope needs an account). Throws all problems at once.
+ * operation cannot be `x-replay: key` (the replay scope needs an account), except those of PUBLIC_KEYED. Throws all problems at once.
  */
 export function auditRoutes(routes: Route[], operations: Map<string, Op>): void {
   const problems: string[] = [];
@@ -66,7 +75,7 @@ export function auditRoutes(routes: Route[], operations: Map<string, Op>): void 
     bound.set(r.id, where);
   }
   for (const op of operations.values()) {
-    if (op.roles.includes("public") && op.replay === "key")
+    if (op.roles.includes("public") && op.replay === "key" && !PUBLIC_KEYED.has(op.operationId))
       problems.push(`${op.operationId} is public with x-replay: key (the scope needs an account)`);
   }
   if (problems.length > 0)

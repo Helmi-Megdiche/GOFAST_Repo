@@ -115,10 +115,37 @@ services:
     ports:
       - "127.0.0.1:${S3_PORT:-18333}:8333"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      # Review S2: the S3 gateway itself (8333) answers, not only the master (9333). Without keys it answers 403: that is "up".
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -qE 'HTTP/1.[01] [234]'"]
       interval: 5s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
+
+  # Virus scan for uploaded files (#215, cahier tools table: ClamAV). clamd on 3310, inside the compose network only: no
+  # host port. The worker scans every file before anyone is served it (#27). The non-`_base` image carries a signature
+  # database from its build day, so clamd starts without a download; freshclam then keeps the `clamdb` volume up to date
+  # (off on the laptop and in CI: CLAMAV_NO_FRESHCLAMD in the env file). Runs as the `clamav` user (/init-unprivileged).
+  # About 1.2 GiB of RAM once the signatures are loaded, about 2.4 GiB during a reload (ClamAV docs); the limit is 3 GiB.
+  # On the servers it runs on P only: see infra/servers/README.md.
+  # The image's own healthcheck (a PING to clamd) is kept; only the timing is set here.
+  clamav:
+    image: clamav/clamav@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd # 1.5.5-debian
+    user: clamav
+    mem_limit: 3g
+    entrypoint: ["/init-unprivileged"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      CLAMAV_NO_FRESHCLAMD: ${CLAMAV_NO_FRESHCLAMD:-false}
+      FRESHCLAM_CHECKS: "12" # signature checks per day
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s # loading the signatures takes a minute or two
     restart: unless-stopped
 
   # One-shot: applies apps/api/migrations straight to postgres as fastgo_migrator (never through
@@ -152,6 +179,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # Review S2: the file store is up before the api boots (the bucket is made at boot, and again on the first upload if needed).
+      s3:
+        condition: service_healthy
     environment: &api-env
       NODE_ENV: ${APP_ENV:-development}
       TRUST_PROXY: ${TRUST_PROXY:-0} # hops in front of the api; 1 = Caddy. Env files choose it.
@@ -159,6 +189,13 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       AUTH_SECRET: ${AUTH_SECRET:?set it in the env file}
       TOTP_KEY: ${TOTP_KEY:?set it in the env file}
+      # GH-27: the contact form's captcha key and its file store (the s3 service below; same keys as SeaweedFS).
+      ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set it in the env file}
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: ${S3_BUCKET:-gofast-files}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set it in the env file}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set it in the env file}
+      S3_REGION: us-east-1
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
       # Required when APP_ENV=production, and without it the worker leaves sms.tracking rows pending (GH-162).
@@ -218,6 +255,10 @@ services:
       DATABASE_URL: postgres://fastgo_worker:${FASTGO_WORKER_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
+      # clamd for the file scan job (#215, #27). No depends_on on purpose: the SMS jobs must not wait for ClamAV; the
+      # scan job retries while clamd is down, and an unscanned file is simply not served.
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
     command: ["node", "dist/worker.js"]
     healthcheck:
       test:
@@ -264,7 +305,11 @@ services:
   # The only service with public ports. Routes in ./Caddyfile. CADDY_BIND is 0.0.0.0 on a server and
   # 127.0.0.1 on the laptop (.env.example), so the fake-password stack is not reachable from the LAN.
   caddy:
-    image: caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d # 2.10-alpine
+    # Caddy 2.11 with the Coraza WAF module (infra/docker/caddy.Dockerfile, GH-235). CI builds it and deploy.sh runs it by digest on staging.
+    image: ${CADDY_IMAGE:-gofast-caddy:local}
+    build:
+      context: ../docker
+      dockerfile: caddy.Dockerfile
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -281,6 +326,8 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
       CADDY_MODE: ${CADDY_MODE:-open}
+      # Off, DetectionOnly or On. No default: a missing value must stop the stack, not turn the WAF off.
+      WAF_ENGINE: ${WAF_ENGINE:?set WAF_ENGINE (Off, DetectionOnly or On) in the env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -299,5 +346,6 @@ volumes:
   pgdata:
   redisdata:
   s3data:
+  clamdb:
   caddy_data:
   caddy_config:

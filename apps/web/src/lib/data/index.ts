@@ -7,10 +7,14 @@ import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
+import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
+import { contactClient, createApiContact } from "../api/contact";
 import {
   createMockAddressBook,
+  createMockClaims,
   createMockAuth,
+  createMockContact,
   createMockHome,
   createMockOrderAccount,
   createMockOrders,
@@ -20,6 +24,8 @@ import {
 import type {
   AddressBookPort,
   AuthPort,
+  ClaimsPort,
+  ContactPort,
   HomePort,
   OrderAccountPort,
   OrdersPort,
@@ -86,6 +92,23 @@ export function addressBookPort(
   return port;
 }
 
+const apiClaims = new Map<string, ClaimsPort>();
+
+/** The claims (C06, C07, ESP-06). Under `account`; the api adapter holds no rows. */
+export function claimsPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): ClaimsPort {
+  if (!usesApi("account", flag)) return createMockClaims();
+  const key = locale ?? "";
+  let port = apiClaims.get(key);
+  if (!port) {
+    port = createApiClaims(createApiClient({ locale }));
+    apiClaims.set(key, port);
+  }
+  return port;
+}
+
 /** C01 (GH-149). Under `account`; the api adapter holds no state. */
 export function homePort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
@@ -129,4 +152,15 @@ export function orderAccountPort(
   return usesApi("auth", flag)
     ? createApiOrderAccount(createApiClient({ locale }))
     : createMockOrderAccount();
+}
+
+/**
+ * The public contact form (FE-06, GH-33). It has no session, so it follows `orders`: auth, orders and
+ * pricing go together, which makes `orders` the flag of "the deployed API is used" (the public tracking
+ * lookup is under it too). It needs neither the locale (no server text is ever shown) nor a cache.
+ */
+export function contactPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+): ContactPort {
+  return usesApi("orders", flag) ? createApiContact(contactClient()) : createMockContact();
 }

@@ -25,7 +25,7 @@ const keys = new Keys("k".repeat(40));
 // literal (a quote that expires on 2026-11-25, a slot on 2026-11-21) is expired, or in the past, in the shifted run, and the run fails.
 const NOW = new Date();
 const actor: Actor = { accountId: "acc", userId: "acc", role: "individual" };
-const settings = { maxParcels: 10 } as Settings;
+const settings = { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 } as Settings;
 const mac = (text: string, pin: { x: number; y: number } | null) =>
   keys.mac("quote-address", addressPriceKey({ text, pin }));
 const FROM = { text: "12 rue A", landmark: "", pin: { x: 10.05, y: 36.05 } };
@@ -79,22 +79,30 @@ const body = (over: Partial<OrderCreate> = {}): OrderCreate =>
 
 function build(
   opts: {
-    account?: { status: string; phone: string | null; phoneVerified: boolean } | null;
+    account?: {
+      status: string;
+      phone: string | null;
+      phoneVerified: boolean;
+      role?: string;
+    } | null;
     q?: ReadQuote | null;
     priced?: { totalMillimes: number; priceListValidFrom: Date };
     proofOk?: boolean;
+    returnBalance?: number;
+    settings?: Settings;
   } = {},
 ) {
   const inserted: unknown[] = [];
   const port: OrdersPort = {
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
+    returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
     readAccount: vi.fn(async () =>
       opts.account === undefined
-        ? { status: "active", phone: "+21620000001", phoneVerified: false }
-        : opts.account,
+        ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
+        : opts.account && { role: "individual", ...opts.account },
     ),
-    settings: vi.fn(async () => settings),
+    settings: vi.fn(async () => opts.settings ?? settings),
     insert: vi.fn(async (plan) => {
       inserted.push(plan);
       return { id: "o1" } as OrderOut;
@@ -450,6 +458,15 @@ describe("GH-22 R503 R504: the slots are checked before the proof is spent and b
       { sender: { ...body().sender, slot: win(-3, -1) } },
       "sender.slot",
     ],
+    // GH-26 R7 (answer A, comment on #26, 8 Dec 19:43Z): the pickup starts before the delivery slot ends
+    [
+      "a pickup that starts where the delivery slot ends",
+      {
+        service: { code: "scheduled", slot: win(48, 50) },
+        sender: { ...body().sender, slot: win(50, 52) },
+      },
+      "sender.slot",
+    ],
   ];
   for (const [name, over, field] of cases) {
     it(`${name}: 422 slotInvalid on ${field}, no proof spent, nothing written`, async () => {
@@ -474,6 +491,25 @@ describe("GH-22 R503 R504: the slots are checked before the proof is spent and b
     await t.service.create(actor, body({ service: { code: "scheduled", slot: win(48, 50) } }), {
       scope: null,
     });
+    expect(t.inserted).toHaveLength(1);
+  });
+  it("R7: a pickup that starts one minute before the delivery slot ends goes through", async () => {
+    const t = build({
+      q: quote({ service: "scheduled" }),
+      account: { status: "active", phone: "+21620000001", phoneVerified: true },
+    });
+    const start = new Date(win(50, 51).start_at).getTime() - 60_000;
+    await t.service.create(
+      actor,
+      body({
+        service: { code: "scheduled", slot: win(48, 50) },
+        sender: {
+          ...body().sender,
+          slot: { start_at: new Date(start).toISOString(), end_at: win(51, 51).end_at },
+        },
+      }),
+      { scope: null },
+    );
     expect(t.inserted).toHaveLength(1);
   });
 });
@@ -841,5 +877,221 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
     expect(
       (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(facts()),
     ).toBe(false);
+  });
+});
+
+describe("GH-182 R605: a return balance refuses a cash order before the proof is spent (B1, first read)", () => {
+  const PROOF = "11111111-1111-4111-8111-111111111111";
+  const withProof = (over: Partial<OrderCreate> = {}) => ({ ...body(over), phone_check_id: PROOF });
+
+  it("cashPickup and cashDelivery with a balance: 422 returnFeeDue on payment_mode, the proof NOT spent, nothing inserted", async () => {
+    for (const over of [
+      {},
+      { payment_mode: "cashDelivery", freight_payer_accepted: true },
+    ] as const) {
+      const t = build({ returnBalance: 5000 });
+      expect(await reasonOf(t.service.create(actor, withProof(over), { scope: null }))).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+      });
+      expect(t.consume).not.toHaveBeenCalled();
+      expect(t.inserted).toEqual([]);
+    }
+  });
+
+  it("S1: an unverified customer with a balance and NO proof gets returnFeeDue, not phoneRequired (no SMS for nothing)", async () => {
+    const t = build({
+      returnBalance: 5000,
+      account: { status: "active", phone: "+21620000001", phoneVerified: false },
+    });
+    expect(await reasonOf(t.service.create(actor, body(), { scope: null }))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "payment_mode", reason: "returnFeeDue" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+  });
+
+  it("a balance of 0: the order goes through, and the insert is told to read the balance again (returnFeeApplies)", async () => {
+    const t = build({ returnBalance: 0 });
+    await t.service.create(actor, withProof(), { scope: null });
+    expect(t.inserted).toHaveLength(1);
+    expect(t.inserted[0]).toMatchObject({ returnFeeApplies: true });
+  });
+
+  it("a payment on account is refused for what it is today (contractRequired), not for the balance", async () => {
+    const t = build({ returnBalance: 5000 });
+    expect(
+      (
+        await reasonOf(
+          t.service.create(actor, withProof({ payment_mode: "account" }), { scope: null }),
+        )
+      ).fields,
+    ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("a merchant member is never refused for a return balance, and the insert does not read it (R605 names the private customer)", async () => {
+    const merchant: Actor = { accountId: "co", userId: "acc", role: "merchant" };
+    const t = build({ returnBalance: 5000 });
+    await t.service.create(merchant, withProof(), { scope: null });
+    expect(t.port.returnBalance).not.toHaveBeenCalled();
+    expect(t.inserted[0]).toMatchObject({ returnFeeApplies: false });
+  });
+
+  it("R202: a replay of a key that already made the order answers it, whatever the balance now", async () => {
+    const t = build({ returnBalance: 5000 });
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-first" },
+      bodyHash: bodyHashOf(keys, withProof()),
+    });
+    expect(await t.service.create(actor, withProof(), { scope: "s" })).toEqual({ id: "o-first" });
+    expect(t.port.returnBalance).not.toHaveBeenCalled();
+  });
+});
+
+describe("GH-187 PRO-04: COD on merchant orders, checked before any write and before the phone proof (RV-22)", () => {
+  const merchant: Actor = { accountId: "company-1", userId: "user-1", role: "merchant" };
+  const merchantRow = {
+    status: "active",
+    phone: "+21620000001",
+    phoneVerified: false,
+    role: "merchant",
+  };
+  const two = (q: Partial<ReadQuote> = {}) =>
+    quote({ parcels: [{ weight_g: 1000 }, { weight_g: 2000 }], ...q });
+  const codBody = (cod: number[] | undefined, over: Partial<OrderCreate> = {}): OrderCreate => {
+    const b = body(over);
+    return {
+      ...b,
+      phone_check_id: "11111111-1111-4111-8111-111111111111",
+      parcel: {
+        ...b.parcel,
+        parcels: [{ weight_g: 1000 }, { weight_g: 2000 }],
+        ...(cod === undefined ? {} : { cod_millimes: cod }),
+      },
+    };
+  };
+  const refusedUnspent = async (
+    t: ReturnType<typeof build>,
+    who: Actor,
+    b: OrderCreate,
+  ): Promise<{ code: string; fields: unknown }> => {
+    const r = await reasonOf(t.service.create(who, b, { scope: null }));
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+    return r;
+  };
+
+  it("a merchant order with COD on 1 of 2 parcels: the amounts and a proof level per parcel go to the insert (COD: the strongest)", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    await t.service.create(merchant, codBody([0, 400_000]), { scope: null });
+    expect(t.inserted).toHaveLength(1);
+    expect(t.inserted[0]).toMatchObject({
+      codMillimes: [0, 400_000],
+      proofLevels: ["codeOrPhotoWithPosition", "codeOrAgentPhoneWithSignatureAndPhoto"],
+    });
+  });
+
+  it("omitted COD: every parcel 0, the usual proof level", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    await t.service.create(merchant, codBody(undefined), { scope: null });
+    expect(t.inserted[0]).toMatchObject({
+      codMillimes: [0, 0],
+      proofLevels: ["codeOrPhotoWithPosition", "codeOrPhotoWithPosition"],
+    });
+  });
+
+  it("an individual with an amount above 0 is 422 codMerchantOnly, nothing written, the proof not spent; zeros pass", async () => {
+    const t = build({ q: two() });
+    expect(await refusedUnspent(t, actor, codBody([0, 1]))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "codMerchantOnly" }],
+    });
+    const zeros = build({ q: two() });
+    await zeros.service.create(actor, codBody([0, 0]), { scope: null });
+    expect(zeros.inserted).toHaveLength(1);
+  });
+
+  it("RV-19: a merchant session whose stored account is not a merchant is refused codMerchantOnly", async () => {
+    const t = build({ q: two(), account: { ...merchantRow, role: "individual" } });
+    expect((await refusedUnspent(t, merchant, codBody([0, 1]))).fields).toEqual([
+      { name: "parcel.cod_millimes", reason: "codMerchantOnly" },
+    ]);
+  });
+
+  it("a length other than the number of parcels is 400 on parcel.cod_millimes, before the quote is read", async () => {
+    for (const cod of [[400_000], [0, 0, 1]]) {
+      const t = build({ q: two(), account: merchantRow });
+      expect(await refusedUnspent(t, merchant, codBody(cod)), String(cod)).toEqual({
+        code: "VALIDATION_FAILED",
+        fields: [{ name: "parcel.cod_millimes", reason: "length" }],
+      });
+      expect(t.port.readQuote).not.toHaveBeenCalled();
+    }
+  });
+
+  it("Helmi 11 Dec: the ceiling counts the cash price of a cash order: COD 1 000 DT with a cash price is refused, the exact ceiling passes", async () => {
+    for (const payment_mode of ["cashPickup", "cashDelivery"] as const) {
+      const over = { payment_mode, freight_payer_accepted: true } as Partial<OrderCreate>;
+      const t = build({ q: two(), account: merchantRow });
+      expect(
+        await refusedUnspent(t, merchant, codBody([1_000_000, 0], over)),
+        payment_mode,
+      ).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }],
+      });
+      // COD + the price (6 000) exactly at 1 000 DT passes; one millime more is refused
+      const exact = build({ q: two(), account: merchantRow });
+      await exact.service.create(merchant, codBody([0, 1_000_000 - 6000], over), { scope: null });
+      expect(exact.inserted, payment_mode).toHaveLength(1);
+      const above = build({ q: two(), account: merchantRow });
+      expect(
+        (await refusedUnspent(above, merchant, codBody([1, 1_000_000 - 6000], over))).fields,
+      ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
+    }
+  });
+
+  it("B1: the ceiling is the admin setting read with the other settings, not the constant: 500 DT and 1 500 DT", async () => {
+    const at = (ceiling: number) => ({
+      q: two(),
+      account: merchantRow,
+      settings: { ...settings, cashCeilingB2bMillimes: ceiling },
+    });
+    // 500 DT: COD 494 DT + the cash price (6 DT) passes, one millime more is refused (the default would pass both)
+    const low = build(at(500_000));
+    await low.service.create(merchant, codBody([0, 494_000]), { scope: null });
+    expect(low.inserted).toHaveLength(1);
+    expect(low.port.settings).toHaveBeenCalledTimes(1);
+    expect(
+      (await refusedUnspent(build(at(500_000)), merchant, codBody([1, 494_000]))).fields,
+    ).toEqual([{ name: "parcel.cod_millimes", reason: "codAboveCeiling" }]);
+    // 1 500 DT: COD 1 200 DT, refused at the default, passes
+    const high = build(at(1_500_000));
+    await high.service.create(merchant, codBody([1_200_000, 0]), { scope: null });
+    expect(high.inserted).toHaveLength(1);
+  });
+
+  it("a non-cash (account) order is not refused by the ceiling at COD 1 000 DT: today it stops at contractRequired, as every account order (PR 3b)", async () => {
+    const t = build({ q: two(), account: merchantRow });
+    expect(
+      (await refusedUnspent(t, merchant, codBody([1_000_000, 0], { payment_mode: "account" })))
+        .fields,
+    ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("R202: the COD amounts are in the body print, so a replay of the key with other amounts is KEY_REUSED", async () => {
+    expect(bodyHashOf(keys, codBody([0, 400_000]))).not.toBe(
+      bodyHashOf(keys, codBody([0, 400_001])),
+    );
+    const t = build({ q: two(), account: merchantRow });
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o0" } as OrderOut,
+      bodyHash: bodyHashOf(keys, codBody([0, 400_000])),
+    });
+    expect(
+      (await reasonOf(t.service.create(merchant, codBody([0, 300_000]), { scope: "s" }))).code,
+    ).toBe("KEY_REUSED");
+    expect(t.inserted).toEqual([]);
   });
 });

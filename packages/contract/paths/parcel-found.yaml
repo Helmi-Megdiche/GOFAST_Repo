@@ -1,0 +1,29 @@
+post:
+  operationId: foundParcel
+  summary: A lost parcel is found (back to the depot)
+  description: >-
+    DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT,
+    reason `staleFrom` (the parcel is not in `from`) or `notLost`.
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/dispatch.yaml#/ParcelMove" }
+  responses:
+    "200":
+      description: The parcel is in `at_depot`.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/ParcelMoveResult" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

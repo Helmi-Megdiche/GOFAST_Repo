@@ -1,0 +1,16 @@
+# Throwaway database for infra/proof/backup/restore-test.sh (H1 T57, #235). Always used with -p gofast-restore-<date>.
+# No `name:`, no ports, no named volume: nothing here can collide with the running staging project or be reached from outside.
+# No POSTGRES_DB: the database `fastgo` is created by restore-test.sh from template0 (nothing of the image's postgis setup in it).
+# Same image as infra/compose/compose.yaml (keep the digest in step with it).
+services:
+  postgres:
+    image: postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6 # 17-3.5
+    environment:
+      POSTGRES_PASSWORD: ${RESTORE_PG_PASSWORD:?set by restore-test.sh}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

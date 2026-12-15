@@ -38,6 +38,8 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
       [{ name: "freight_payer_accepted", reason: "freightPayerRequired" }],
       "freightPayerNotAccepted",
     ],
+    // GH-182 R605: the API's reason and the mock's are one name, one message.
+    [422, "RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }], "returnFeeDue"],
     [422, "RULE_REFUSED", [{ name: "sender.slot", reason: "slotInvalid" }], "slotPast"],
     [422, "RULE_REFUSED", [{ name: "parcel.parcels", reason: "tooManyParcels" }], "orderInvalid"],
     [422, "RULE_REFUSED", [{ name: "x", reason: "newReason" }], "orderInvalid"],
