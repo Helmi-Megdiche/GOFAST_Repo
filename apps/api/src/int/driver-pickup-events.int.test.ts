@@ -215,6 +215,26 @@ const parcelStatuses = async (order: string) =>
       (r) => [r.barcode as string, r.status as string],
     ),
   );
+/** The parcel ROWS, counted by status (what the history must match, B1: an UPDATE that changed 0 rows leaves `to_collect`). */
+const parcelCounts = async (order: string) =>
+  Object.fromEntries(
+    (
+      await q(
+        "select status, count(*)::int as n from core.parcels where order_id = $1 group by status",
+        [order],
+      )
+    ).rows.map((r) => [r.status as string, r.n as number]),
+  );
+/** The parcel events of the pickup, by target status: they must equal the rows. */
+const parcelEvents = async (order: string) =>
+  Object.fromEntries(
+    (
+      await q(
+        "select to_status, count(*)::int as n from core.status_events where order_id = $1 and subject_type = 'parcel' group by to_status",
+        [order],
+      )
+    ).rows.map((r) => [r.to_status as string, r.n as number]),
+  );
 const eventCount = async (order: string) =>
   Number(
     (await one("select count(*)::int as n from core.status_events where order_id = $1", [order])).n,
@@ -228,7 +248,7 @@ const deliveryMissions = async (order: string) =>
   ).rows;
 
 describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
-  it("T-pickedUp-2of3: two of three scanned: those are taken, the third is canceled, the order is picked_up, the pickup is finished, one delivery mission is proposed to the same driver", async () => {
+  it("T20 LIV-04 pickedUp: two of three scanned: those are taken, the third is canceled, the order is picked_up, the pickup is finished, one delivery mission is proposed to the same driver", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const r = await pickedUp(d, m.id, [m.barcodes[0]!, m.barcodes[2]!], {
@@ -245,6 +265,9 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
       [m.barcodes[1]!]: "canceled",
       [m.barcodes[2]!]: "taken",
     });
+    // The rows, not only the events: 1 `canceled` and 2 `taken`, none left `to_collect`, and the events say the same.
+    expect(await parcelCounts(m.order)).toEqual({ taken: 2, canceled: 1 });
+    expect(await parcelEvents(m.order)).toEqual({ taken: 2, canceled: 1 });
     expect(await orderStatus(m.order)).toBe("picked_up");
     const row = await one(
       "select status, end_reason, finished_at from core.missions where id = $1",
@@ -279,14 +302,29 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(ev.some((e) => e.clock_untrusted)).toBe(false);
   });
 
-  it("T-pickedUp-all: all three scanned: nothing is canceled", async () => {
+  it("T20 LIV-04 pickedUp: one of three scanned: the rows are 1 taken and 2 canceled, and the events match", async () => {
+    const d = await driver();
+    const m = await mission(d.id);
+    expect((await pickedUp(d, m.id, [m.barcodes[1]!])).statusCode).toBe(200);
+    expect(await parcelStatuses(m.order)).toEqual({
+      [m.barcodes[0]!]: "canceled",
+      [m.barcodes[1]!]: "taken",
+      [m.barcodes[2]!]: "canceled",
+    });
+    expect(await parcelCounts(m.order)).toEqual({ taken: 1, canceled: 2 });
+    expect(await parcelEvents(m.order)).toEqual({ taken: 1, canceled: 2 });
+  });
+
+  it("T20 LIV-04 pickedUp: all three scanned: nothing is canceled", async () => {
     const d = await driver();
     const m = await mission(d.id);
     expect((await pickedUp(d, m.id, m.barcodes)).statusCode).toBe(200);
     expect(Object.values(await parcelStatuses(m.order))).toEqual(["taken", "taken", "taken"]);
+    expect(await parcelCounts(m.order)).toEqual({ taken: 3 });
+    expect(await parcelEvents(m.order)).toEqual({ taken: 3 });
   });
 
-  it("T-pickedUp-0: no barcode is a 400 on parcels and nothing is written", async () => {
+  it("T20 LIV-04 pickedUp: no barcode is a 400 on parcels and nothing is written", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const before = await eventCount(m.order);
@@ -297,7 +335,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(await deliveryMissions(m.order)).toEqual([]);
   });
 
-  it("T-pickedUp-unknown: a barcode of nobody, or of another order, is a 400 on parcels and nothing is written, even for the good ones", async () => {
+  it("T20 LIV-04 pickedUp: a barcode of nobody, or of another order, is a 400 on parcels and nothing is written, even for the good ones", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const other = await mission(d.id);
@@ -313,7 +351,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(await orderStatus(m.order)).toBe("assigned");
   });
 
-  it("T-pickedUp-state: a scanned parcel that is not to_collect is a 409 on parcels[i].status and nothing is written", async () => {
+  it("T20 LIV-04 pickedUp: a scanned parcel that is not to_collect is a 409 on parcels[i].status and nothing is written", async () => {
     const d = await driver();
     const m = await mission(d.id);
     await q("update core.parcels set status = 'taken' where barcode = $1", [m.barcodes[1]]);
@@ -325,7 +363,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect((await parcelStatuses(m.order))[m.barcodes[0]!]).toBe("to_collect");
   });
 
-  it("T-pickedUp-replay: the same event again after the mission finished is 200, with the same mission, and writes nothing (one delivery mission)", async () => {
+  it("T20 LIV-04 pickedUp: the same event again after the mission finished is 200, with the same mission, and writes nothing (one delivery mission)", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const body = { event_id: randomUUID(), occurred_at: iso() };
@@ -338,7 +376,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(await deliveryMissions(m.order)).toHaveLength(1);
   });
 
-  it("T-pickedUp-reused: the event id of another mission, another type or another time is 409 eventReused and writes nothing", async () => {
+  it("T20 LIV-04 pickedUp: the event id of another mission, another type or another time is 409 eventReused and writes nothing", async () => {
     const d = await driver();
     const a = await mission(d.id);
     const b = await mission(d.id);
@@ -374,7 +412,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     ).toBeNull();
   });
 
-  it("T-pickedUp-driver: an event id is scoped per driver: two drivers send the same id, both succeed", async () => {
+  it("T20 LIV-04 pickedUp: an event id is scoped per driver: two drivers send the same id, both succeed", async () => {
     const d1 = await driver();
     const d2 = await driver();
     const a = await mission(d1.id);
@@ -384,7 +422,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect((await pickedUp(d2, b.id, [b.barcodes[0]!], { event_id: id })).statusCode).toBe(200);
   });
 
-  it("T-pickedUp-moves: an accepted mission, a delivery mission and another driver's mission are refused (409, 409, 404) and nothing is written", async () => {
+  it("T20 LIV-04 pickedUp: an accepted mission, a delivery mission and another driver's mission are refused (409, 409, 404) and nothing is written", async () => {
     const d = await driver();
     const e = await driver();
     const accepted = await mission(d.id, { status: "accepted" });
@@ -401,7 +439,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     }
   });
 
-  it("T-pickedUp-clock: a client_sent_at beyond the skew marks the rows clock_untrusted and still records; a position far away never refuses (R403)", async () => {
+  it("T20 LIV-04 pickedUp: a client_sent_at beyond the skew marks the rows clock_untrusted and still records; a position far away never refuses (R403)", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const sent = new Date(clock.now + 3_600_000).toISOString();
@@ -419,20 +457,69 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(ev).toEqual([{ clock_untrusted: true, has_pos: true, accuracy_m: 9000 }]);
   });
 
-  it("T-pickedUp-delivery-once: a delivery mission that is already active is not doubled", async () => {
+  it("T20 LIV-04 pickedUp: a delivery mission that is already active is not doubled, for the same driver or for another", async () => {
     const d = await driver();
-    const m = await mission(d.id);
+    const e = await driver();
+    const same = await mission(d.id);
     await q(
       "insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'delivery', 'proposed')",
-      [m.order, d.id],
+      [same.order, d.id],
     );
-    expect((await pickedUp(d, m.id, [m.barcodes[0]!])).statusCode).toBe(200);
-    expect(await deliveryMissions(m.order)).toHaveLength(1);
+    expect((await pickedUp(d, same.id, [same.barcodes[0]!])).statusCode).toBe(200);
+    expect(await deliveryMissions(same.order)).toEqual([
+      { driver_id: d.id, status: "proposed", expires_at: null },
+    ]);
+    // A delivery mission that staff already gave to ANOTHER driver stays theirs: no second one for the pickup driver (S2).
+    const other = await mission(d.id);
+    await q(
+      "insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'delivery', 'proposed')",
+      [other.order, e.id],
+    );
+    expect((await pickedUp(d, other.id, [other.barcodes[0]!])).statusCode).toBe(200);
+    expect(await deliveryMissions(other.order)).toEqual([
+      { driver_id: e.id, status: "proposed", expires_at: null },
+    ]);
+    expect(await orderStatus(other.order)).toBe("picked_up");
+  });
+
+  it("T20 LIV-04 pickedUp: after a staff reassign, a second pickedUp creates no delivery mission and moves nothing", async () => {
+    const d = await driver();
+    const e = await driver();
+    // (a) the delivery goes to another driver after the pickup: the old driver's second pickedUp (new event id) is 409, and the
+    // same event id again is the replay (200); either way the delivery stays with the new driver.
+    const m = await mission(d.id);
+    const first = await pickedUp(d, m.id, [m.barcodes[0]!]);
+    expect(first.statusCode).toBe(200);
+    await q("update core.missions set driver_id = $2 where order_id = $1 and kind = 'delivery'", [
+      m.order,
+      e.id,
+    ]);
+    const before = await eventCount(m.order);
+    expect((await pickedUp(d, m.id, [m.barcodes[0]!])).statusCode).toBe(409);
+    expect(await deliveryMissions(m.order)).toEqual([
+      { driver_id: e.id, status: "proposed", expires_at: null },
+    ]);
+    expect(await eventCount(m.order)).toBe(before);
+    // (b) the pickup itself is reassigned before the event: the old driver gets 404 and nothing changes; the new one picks up and
+    // the delivery goes to the new one.
+    const r = await mission(d.id);
+    await q("update core.missions set driver_id = $2 where id = $1", [r.id, e.id]);
+    expect((await pickedUp(d, r.id, [r.barcodes[0]!])).statusCode).toBe(404);
+    expect(await orderStatus(r.order)).toBe("assigned");
+    expect(await parcelCounts(r.order)).toEqual({ to_collect: 3 });
+    expect(await deliveryMissions(r.order)).toEqual([]);
+    expect((await pickedUp(e, r.id, [r.barcodes[0]!])).statusCode).toBe(200);
+    expect(await deliveryMissions(r.order)).toEqual([
+      { driver_id: e.id, status: "proposed", expires_at: null },
+    ]);
+    // the old driver again, after the new one finished it: still 404, still one delivery mission, for the new driver.
+    expect((await pickedUp(d, r.id, [r.barcodes[0]!])).statusCode).toBe(404);
+    expect((await deliveryMissions(r.order)).map((x) => x.driver_id)).toEqual([e.id]);
   });
 });
 
 describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
-  it("T-pickupFailed: the order is pickup_failed, the mission is finished with end_reason pickupFailed, the parcels stay to_collect, the photo is used, the failure is kept", async () => {
+  it("T18 R502 pickupFailed: the order is pickup_failed, the mission is finished with end_reason pickupFailed, the parcels stay to_collect, the photo is used, the failure is kept", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const ph = await photo(d.id, m.id);
@@ -467,7 +554,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
     expect(await deliveryMissions(m.order)).toEqual([]);
   });
 
-  it("T-pickupFailed-reasons: each reason of the R502 list is recorded; a reason that is not in it is a 400; other needs a note", async () => {
+  it("T18 R502 pickupFailed: each reason of the R502 list is recorded; a reason that is not in it is a 400; other needs a note", async () => {
     const d = await driver();
     for (const code of [
       "recipientAbsent",
@@ -497,7 +584,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
     ).toBe(200);
   });
 
-  it("T-pickupFailed-photo: an unknown photo, another mission's photo and another driver's photo are 400 on photo_id (nothing written); a used photo is 400 photoUsed", async () => {
+  it("T18 R502 pickupFailed: an unknown photo, another mission's photo and another driver's photo are 400 on photo_id (nothing written); a used photo is 400 photoUsed", async () => {
     const d = await driver();
     const e = await driver();
     const m = await mission(d.id);
@@ -529,7 +616,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
     ]);
   });
 
-  it("T-pickupFailed-replay: the same event after the photo was used is 200 and writes nothing", async () => {
+  it("T18 R502 pickupFailed: the same event after the photo was used is 200 and writes nothing", async () => {
     const d = await driver();
     const m = await mission(d.id);
     const ph = await photo(d.id, m.id);
@@ -550,7 +637,7 @@ describe("LIV-04 R502 GH-230 slice 2: pickupFailed", () => {
     ).toBe(1);
   });
 
-  it("T-pickupFailed-moves: an accepted mission and a delivery mission are 409 illegalMove, the photo stays unused", async () => {
+  it("T18 R502 pickupFailed: an accepted mission and a delivery mission are 409 illegalMove, the photo stays unused", async () => {
     const d = await driver();
     for (const o of [{ status: "accepted" }, { kind: "delivery" }]) {
       const m = await mission(d.id, o);

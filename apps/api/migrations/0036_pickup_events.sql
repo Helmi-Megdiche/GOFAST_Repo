@@ -167,7 +167,9 @@ begin
   if v_status <> 'arrived' or v_kind <> 'pickup' or v_order_status <> 'assigned' then
     raise exception 'a % % mission of an order % cannot be picked up', v_status, v_kind, v_order_status using errcode = '55000', hint = 'illegalMove';
   end if;
-  -- 4. the time (5 minutes = MISSION_EVENT_MAX_SKEW_MS)
+  -- 4. the time (5 minutes = MISSION_EVENT_MAX_SKEW_MS). Bounded by the acceptance only, as the contract says (createMissionEvent): it is
+  -- not compared with `arrived_at`. That is itself an `occurred_at` (clamped to the reception), and events queued offline (LIV-10) or taken
+  -- on two clocks can reach the server a few seconds out of order; refusing them would lose a real pickup. A tighter bound is a contract change.
   if p_occurred_at < v_accepted or p_occurred_at > p_at + interval '5 minutes' then
     raise exception 'occurred_at is before the acceptance or too far ahead' using errcode = '22023', hint = 'occurred_at';
   end if;
@@ -197,17 +199,24 @@ begin
   if v_n = 0 then
     raise exception 'the event id was used for another event' using errcode = '55000', hint = 'eventReused';
   end if;
-  update core.missions set status = 'finished', finished_at = v_time where id = p_mission;
-
-  -- The parcels: scanned -> taken, the others of the order still to collect -> canceled.
-  for r in select p.id, (p.barcode = any (p_barcodes)) as scanned from core.parcels p
+  -- The parcels first, then the mission (B1). The parcels policy lets the writer update them only while the caller's pickup mission of the
+  -- order is `arrived`: finishing the mission first would make every UPDATE below change 0 rows without an error (RV-21), and the history
+  -- would no longer match the rows. Each UPDATE is checked for one row. `p.barcode = any (p_barcodes)` is NULL for a parcel with no
+  -- barcode, and `case when NULL` takes the else branch: a parcel without a barcode is not scanned, so it goes to `canceled` (RV-23).
+  for r in select p.id, coalesce(p.barcode = any (p_barcodes), false) as scanned from core.parcels p
             where p.order_id = v_order and p.status = 'to_collect' order by p.id loop
     update core.parcels set status = case when r.scanned then 'taken' else 'canceled' end where id = r.id;
+    get diagnostics v_n = row_count;
+    if v_n <> 1 then raise exception 'the parcel % was not updated', r.id using errcode = '55000'; end if;
     insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at,
                                     location, accuracy_m, clock_untrusted)
       values (v_order, 'parcel', r.id, 'to_collect', case when r.scanned then 'taken' else 'canceled' end, v_actor, v_time, p_at,
               v_loc, p_accuracy, p_untrusted);
   end loop;
+  update core.missions set status = 'finished', finished_at = v_time where id = p_mission;
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then raise exception 'the mission was not updated' using errcode = '55000'; end if;
+
   -- The order: at least one parcel is scanned (checked above), so it is `picked_up` (Prise en charge).
   update core.orders set status = 'picked_up' where id = v_order;
   insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at,
@@ -290,7 +299,7 @@ begin
   if v_status <> 'arrived' or v_kind <> 'pickup' or v_order_status <> 'assigned' then
     raise exception 'a % % mission of an order % cannot fail', v_status, v_kind, v_order_status using errcode = '55000', hint = 'illegalMove';
   end if;
-  -- 4. the time
+  -- 4. the time: bounded by the acceptance only, not by `arrived_at` (see `mission_picked_up`: offline and two-clock events, a contract bound)
   if p_occurred_at < v_accepted or p_occurred_at > p_at + interval '5 minutes' then
     raise exception 'occurred_at is before the acceptance or too far ahead' using errcode = '22023', hint = 'occurred_at';
   end if;
