@@ -1,15 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
-import {
-  ID_A,
-  ID_B,
-  ID_C,
-  ITEMS,
-  LAST_ITEM,
-  ORDER_A,
-  ORDER_NO_COD,
-  order,
-} from "./orders-fixtures";
+import { ID_A, ID_B, ID_C, ITEMS, LAST_ITEM, ORDER_A, ORDER_NO_COD, order } from "./orders-fixtures";
 
 // 26c-1 BO-03, DR03 (A02 list, A03 detail): read only, against a faked /v1. The fake answers are typed on the contract (orders-fixtures.ts).
 
