@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016  # the single-quoted bash -c bodies and fake scripts are meant to expand in the child shell
+# Tests for infra/proof/t59/t59.sh (H1 T59, #235). Fake docker, curl, getent and ip on PATH; no network, no real host, no docker daemon.
+# Run: bash infra/proof/test/t59.test.sh
+# RV-12: the suite also runs against broken copies of t59.sh ("twins"); each one MUST make it fail.
+# Fake values only (RFC 5737 address, .invalid names, a fake password).
+set -uo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+T59_DIR=$(cd "$HERE/../t59" && pwd)
+REAL="${T59_SH:-$T59_DIR/t59.sh}"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+pass=0; fail=0; VERBOSE=1
+D="staging.example.invalid"; H="192.0.2.10"; BASICPW='fake-basic-"pw"\x-4242'
+
+check() { local name="$1"; shift
+  if "$@" >/dev/null 2>&1; then pass=$((pass+1)); [ "$VERBOSE" = 1 ] && echo "  ok   $name"
+  else fail=$((fail+1)); [ "$VERBOSE" = 1 ] && echo "  FAIL $name"; fi
+  return 0; }
+
+# The fake stack. State lives in files under $ST: api, worker (replica counts), redis (up|stopped), orders.ids (one id per
+# order), keys/<key> (the order id an Idempotency-Key got), outbox (id TAB phone TAB code TAB attempts TAB processed),
+# log.<container id> (what that container logged). FAKE_* variables pick a broken behaviour.
+make_bin() {
+  BIN="$TMP/bin"; mkdir -p "$BIN"
+  cat > "$BIN/getent" <<'EOF2'
+#!/usr/bin/env bash
+printf '%s STREAM %s\n' "$FAKE_GETENT" "$2"
+EOF2
+  cat > "$BIN/ip" <<'EOF2'
+#!/usr/bin/env bash
+printf '1: lo    inet 127.0.0.1/8 scope host lo\n'
+for a in $FAKE_IP; do printf '2: eth0    inet %s/24 brd 192.0.2.255 scope global eth0\n' "$a"; done
+EOF2
+  cat > "$BIN/docker" <<'EOF2'
+#!/usr/bin/env bash
+echo "docker $*" >> "$CALLS"
+if [ "$1" = logs ]; then cat "$ST/log.$2" 2> /dev/null; exit 0; fi
+[ "$1" = compose ] || exit 0
+args=" $* "
+case "$args" in
+  *" up "*)
+    [ -z "${FAKE_UP_FAIL:-}" ] || [ -f "$ST/up_failed_once" ] || { : > "$ST/up_failed_once"; echo "up failed" >&2; exit 1; }
+    for a in "$@"; do case "$a" in api=*) echo "${a#api=}" > "$ST/api" ;; worker=*) echo "${a#worker=}" > "$ST/worker" ;; esac; done
+    case "$args" in *" redis "*) echo up > "$ST/redis" ;; esac ;;
+  *" stop redis"*) echo stopped > "$ST/redis" ;;
+  *" ps -q api"*)
+    n=$(cat "$ST/api"); [ -z "${FAKE_ONE_CONTAINER:-}" ] || n=1
+    for ((i = 1; i <= n; i++)); do echo "api-$i"; done ;;
+  *" ps -q worker"*)
+    n=$(cat "$ST/worker"); for ((i = 1; i <= n; i++)); do echo "worker-$i"; done ;;
+  *" psql "*)
+    sqlq="${*: -1}"
+    case "$sqlq" in
+      *"count(*) from core.orders o join"*) wc -l < "$ST/orders.ids" | tr -d ' ' ;;
+      *"payload->>'code'"*) [ -s "$ST/outbox" ] && tail -1 "$ST/outbox" | cut -f3 ;;
+    esac ;;
+esac
+exit 0
+EOF2
+  cat > "$BIN/curl" <<'EOF2'
+#!/usr/bin/env bash
+# fake curl: logs argv, keeps the -K config (stdin), answers like the API through Caddy
+echo "curl $*" >> "$CALLS"
+out=""; method=GET; url=""; key=""; data=""; prev=""
+for a in "$@"; do
+  case "$prev" in -o) out="$a" ;; -X) method="$a" ;; --data-binary) data="${a#@}" ;; esac
+  case "$a" in https://*) url="$a" ;; Idempotency-Key:*) key="${a#Idempotency-Key: }" ;; esac
+  prev="$a"
+done
+cat >> "$CFGLOG"
+path="/${url#https://*/}"; path="/${url#https://*:443/}"
+body=""; code=200
+answer() { code="$1"; body="${2:-}"; }
+redis=$(cat "$ST/redis")
+newid() { printf '%08x-0000-4000-8000-%012x' "$RANDOM$RANDOM" "$((RANDOM * RANDOM))"; }
+case "$method $path" in
+  "GET /v1/me")
+    if [ "$redis" = stopped ]; then answer "${FAKE_REDIS_STATUS:-503}"
+    elif [ -f "$ST/session" ] && { [ ! -f "$ST/redis_restarted" ] || [ -z "${FAKE_SESSIONS_LOST:-}" ]; }; then answer 200 '{"name":"Client T59"}'
+    else answer 401; fi
+    # which container saw it
+    n=$(cat "$ST/api"); c=$(( ($(cat "$ST/rr" 2> /dev/null || echo 0) % n) + 1 )); echo $(( $(cat "$ST/rr" 2> /dev/null || echo 0) + 1 )) > "$ST/rr"
+    [ -z "${FAKE_ONE_ANSWERS:-}" ] || c=1
+    echo "http_request GET /v1/me $code" >> "$ST/log.api-$c" ;;
+  "POST /v1/sessions")
+    if [ -f "$ST/account" ] && [ "$redis" = up ]; then : > "$ST/session"; rm -f "$ST/redis_restarted"; answer 201 '{}'; else answer 401; fi ;;
+  "POST /v1/phone-checks") answer 202 '{}'
+    ph=$(grep -o '"phone":"[^"]*"' "$data" | cut -d'"' -f4)
+    printf 'row-%s\t%s\t424242\t0\t\n' "$RANDOM" "$ph" >> "$ST/outbox" ;;
+  "POST /v1/phone-checks/verify") answer 200 '{"phone_check_id":"11111111-1111-4111-8111-111111111111"}' ;;
+  "POST /v1/accounts") : > "$ST/account"; : > "$ST/session"; answer 201 '{}' ;;
+  "POST /v1/quotes") answer 201 "{\"id\":\"$(newid)\",\"total_millimes\":48500}" ;;
+  "POST /v1/orders")
+    if [ "$redis" = stopped ] && [ -z "${FAKE_REDIS_ORDERS_OK:-}" ]; then
+      answer "${FAKE_REDIS_STATUS:-503}"
+      [ -z "${FAKE_GHOST_ORDER:-}" ] || echo "$(newid)" >> "$ST/orders.ids"
+    elif [ ! -f "$ST/session" ]; then answer 401
+    elif [ -f "$ST/keys/$key" ] && [ -z "${FAKE_REPLAY_DUP:-}" ]; then answer 201 "{\"id\":\"$(cat "$ST/keys/$key")\"}"
+    else
+      id=$(newid); mkdir -p "$ST/keys"; echo "$id" > "$ST/keys/$key"
+      if [ "${FAKE_LOST_ORDER:-}" = 1 ] && [ "$redis" = stopped ]; then :; else echo "$id" >> "$ST/orders.ids"; fi
+      [ -z "${FAKE_DELTA_SKEW:-}" ] || echo "$(newid)" >> "$ST/orders.ids"
+      answer 201 "{\"id\":\"$id\",\"status\":\"received\"}"
+    fi ;;
+  "GET /v1/orders"*)
+    [ -f "$ST/session" ] && [ "$redis" = up ] && answer 200 "{\"items\":[$(sed 's/.*/{"id":"&"}/' "$ST/orders.ids" | tr '\n' ',' | sed 's/,$//')]}" || answer 401 ;;
+  *) answer 404 ;;
+esac
+[ -z "$out" ] || printf '%s' "$body" > "$out"
+printf '%s' "$code"
+EOF2
+  chmod +x "$BIN"/*
+}
+
+new_env() { # fresh server root, empty stack state, empty call log
+  T=$(mktemp -d "$TMP/t.XXXX"); ROOT="$T/root"; ST="$T/st"; CALLS="$T/calls"; CFGLOG="$T/cfg"; : > "$CALLS"; : > "$CFGLOG"
+  mkdir -p "$ROOT/secrets" "$ROOT/repo/infra/compose" "$ST/keys"
+  printf 'GOFAST_ENV=staging\nSTAGING_HOST=%s\nSTAGING_DOMAIN=%s\nRESTIC_REPOSITORY=sftp:fake@fakebox.invalid:/r\nRESTIC_PASSWORD_COMMAND=cat /nonexistent/pw\n' "$H" "$D" > "$ROOT/secrets/restic.env"
+  chmod 600 "$ROOT/secrets/restic.env"
+  printf '%s\n' "$BASICPW" > "$ROOT/secrets/staging-basic-password"
+  printf 'STAGING_DOMAIN=%s\n' "$D" > "$ROOT/secrets/staging.env"
+  echo 1 > "$ST/api"; echo 1 > "$ST/worker"; echo up > "$ST/redis"; : > "$ST/orders.ids"; : > "$ST/outbox"
+  [ -z "${PRE_ACCOUNT:-1}" ] || { : > "$ST/account"; }
+}
+
+run() { # script [args...]; extra env in EXTRA (words). Sets OUT (stdout), ERR, RC
+  local script="$1"; shift
+  # shellcheck disable=SC2086
+  env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" \
+    T59_STOP_SECONDS=6 T59_INTERVAL=0 ${EXTRA:-} bash "$script" "${@:-}" > "$T/out" 2> "$T/err"
+  RC=$?; OUT=$(cat "$T/out"); ERR=$(cat "$T/err")
+}
+FLAG=--fake-data-only-confirmed
+cell() { # phase check column(1-based) -> the cell of that row
+  printf '%s\n' "$OUT" | awk -F'\t' -v p="$1" -v c="$2" -v n="$3" '$1 == p && $2 == c { print $n; exit }'; }
+verdict() { cell "$1" "$2" 5; }
+got() { cell "$1" "$2" 4; }
+has_call() { grep -qF -- "$1" "$CALLS"; }
+no_call() { ! grep -qF -- "$1" "$CALLS"; }
+orders_in_db() { wc -l < "$ST/orders.ids" | tr -d ' '; }
+
+suite() { # script
+  local s="$1"
+  make_bin
+  # 1. Good run: phases copies and replay.
+  new_env; run "$s" $FLAG
+  check "ok: no FAIL row, exit 3 only because the live screens are a SKIP" bash -c '[ "$1" = 3 ] && ! printf "%s\n" "$2" | grep -q "	FAIL$"' _ "$RC" "$OUT"
+  check "ok: header, then every row has 5 tab-separated cells" bash -c 'printf "%s\n" "$1" | head -1 | grep -qx "phase	check	expected	got	result" && ! printf "%s\n" "$1" | awk -F"\t" "NF != 5 { bad = 1 } END { exit !bad }"' _ "$OUT"
+  check "ok: two api containers, 40 answers, both containers saw requests" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ]' _ "$(verdict copies api-containers)" "$(got copies api-containers)"
+  check "ok: the 40 requests reached both containers" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ] && [ "$3" = PASS ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)" "$(verdict copies requests-logged-by-both)"
+  check "ok: compose scales api to 2 with --no-build --no-recreate, in the project gofast with the staging override" bash -c 'grep "^docker compose" "$1" | grep -q -- "-p gofast .*compose.staging.yaml .*up -d --no-build --no-recreate --wait --scale api=2 --scale worker=1 api worker"' _ "$CALLS"
+  check "ok: replay: 20 answers 201, one order id per key, count delta 10" bash -c '[ "$1" = PASS ] && [ "$2" = PASS ] && [ "$3" = PASS ] && [ "$4" = 10 ]' _ "$(verdict replay answers-201)" "$(verdict replay same-order-id-per-key)" "$(verdict replay orders-delta)" "$(got replay orders-delta)"
+  check "ok: the DB really holds 10 orders for the customer" test "$(orders_in_db)" = 10
+  check "ok: the list read after the phase holds the last order" test "$(verdict replay list-after-phase)" = PASS
+  check "ok: the live screens row is a SKIP, never a pass" bash -c '[[ "$1" == SKIP* ]]' _ "$(verdict live screens-update-live)"
+  check "ok: the count is the customer by phone, never a global count" bash -c 'grep -q "a.phone_e164 = .+21620000059." "$1" && ! grep -q "select count(\*) from core.orders\"" "$1"' _ "$CALLS"
+  check "ok: the database is only read: psql runs in a read-only session, as the postgres role, no host port" bash -c '! grep -E " psql " "$1" | grep -qv "default_transaction_read_only = on" && grep -E " psql " "$1" | grep -q -- "-U postgres" && ! grep -E "psql .*( -h | -p )" "$1"' _ "$CALLS"
+  check "ok: the basic-auth password reaches curl through -K - only (not in argv, not in the output)" bash -c '! grep -qF -e "fake-basic" "$1" && grep "^curl" "$1" | grep -q -- "-K -" && ! printf "%s" "$2" | grep -qF "fake-basic" && grep -q "user = \"gofast:fake-basic-\\\\\"pw\\\\\"" "$3"' _ "$CALLS" "$OUT$ERR" "$CFGLOG"
+  check "ok: the sign-up password never appears in argv" bash -c '! grep "^curl" "$1" | grep -q "t59-fake-password"' _ "$CALLS"
+  check "ok: the trap put the stack back (api=1 worker=1 redis up), and said so" bash -c '[ "$(cat "$1/api")" = 1 ] && [ "$(cat "$1/worker")" = 1 ] && [ "$(cat "$1/redis")" = up ] && [[ "$2" == *"putting the stack back"* ]]' _ "$ST" "$ERR"
+  check "ok: the work directory is removed" bash -c '! ls "$1"/ | grep -q t59-tmp' _ "$ROOT"
+  check "ok: every compose call names the project with -p gofast" bash -c '! grep "^docker compose" "$1" | grep -qv "^docker compose -p gofast --project-directory"' _ "$CALLS"
+
+  # 2. A broken stack: one container answers everything (the two "copies" are not both reached).
+  new_env; EXTRA="FAKE_ONE_ANSWERS=1" run "$s" $FLAG; EXTRA=""
+  check "one container answers all 40: FAIL on containers-that-answered, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 1 ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)" "$RC"
+  # Two copies requested but compose gives one container.
+  new_env; EXTRA="FAKE_ONE_CONTAINER=1" run "$s" $FLAG; EXTRA=""
+  check "only one api container: FAIL on api-containers, exit 1, no replay started" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ -z "$3" ]' _ "$(verdict copies api-containers)" "$RC" "$(verdict replay answers-201)"
+  # A replay creates a second order.
+  new_env; EXTRA="FAKE_REPLAY_DUP=1" run "$s" $FLAG; EXTRA=""
+  check "a replay creates a second order: FAIL on same-order-id-per-key and on orders-delta, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = FAIL ] && [ "$3" = 1 ] && [ "$4" = 20 ]' _ "$(verdict replay same-order-id-per-key)" "$(verdict replay orders-delta)" "$RC" "$(got replay orders-delta)"
+  # The count moves by something else than 10 (an order the replay did not explain).
+  new_env; EXTRA="FAKE_DELTA_SKEW=1" run "$s" $FLAG; EXTRA=""
+  check "count delta is not 10: FAIL on orders-delta, exit 1" bash -c '[ "$1" = FAIL ] && [ "$2" = 1 ] && [ "$3" = 20 ]' _ "$(verdict replay orders-delta)" "$RC" "$(got replay orders-delta)"
+  # 3. The customer does not exist yet: signed up with the worker stopped, code read from the outbox.
+  new_env; rm -f "$ST/account"; run "$s" $FLAG
+  check "no account: signed up through the API with the worker scaled to 0 first, then worker back to 1" bash -c 'grep -q -- "--scale worker=0" "$1" && grep -q "/v1/accounts" "$1" && [ "$(cat "$2/worker")" = 1 ] && [ "$3" = 3 ]' _ "$CALLS" "$ST" "$RC"
+  check "no account: the code was read from the outbox (read only), not from a log" bash -c "grep -q \"payload->>'code'\" \"\$1\"" _ "$CALLS"
+
+  # 4. Refused before anything runs.
+  local case
+  for case in noflag badflag extra missingpw emptypw notstaging otherhost badport; do
+    new_env
+    case "$case" in
+      noflag) run "$s" ;;
+      badflag) run "$s" --yes ;;
+      extra) run "$s" $FLAG extra ;;
+      missingpw) rm -f "$ROOT/secrets/staging-basic-password"; run "$s" $FLAG ;;
+      emptypw) : > "$ROOT/secrets/staging-basic-password"; run "$s" $FLAG ;;
+      notstaging) sed -i 's/^GOFAST_ENV=.*/GOFAST_ENV=production/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
+      otherhost) sed -i 's/^STAGING_HOST=.*/STAGING_HOST=192.0.2.77/' "$ROOT/secrets/restic.env"; run "$s" $FLAG ;;
+      badport) EXTRA="HTTPS_PORT=abc" run "$s" $FLAG; EXTRA="" ;;
+    esac
+    case "$case" in noflag|badflag|extra) want=64 ;; *) want=2 ;; esac
+    check "refused [$case]: exit $want, no docker, no curl, nothing restored" bash -c '[ "$1" = "$2" ] && ! grep -qE "^(docker|curl)" "$3"' _ "$RC" "$want" "$CALLS"
+  done
+  # The flag is only checked after the guard? A run from another machine: the guard refuses first and says nothing about hosts.
+  check "refused: the reason names no host name or address" bash -c '! printf "%s" "$1" | grep -qF -e "'"$D"'" -e "'"$H"'"' _ "$ERR"
+}
+
+echo "== t59.sh"
+suite "$REAL"
+echo "== twins (each broken copy must fail the suite)"
+twin() { # name, sed program: the broken copy goes next to the real one so the relative sourcing still works
+  local name="$1" prog="$2" f="$T59_DIR/.twin-$1.sh" out
+  sed "$prog" "$REAL" > "$f"
+  if cmp -s "$REAL" "$f"; then fail=$((fail+1)); echo "  FAIL twin $name: the sed program changed nothing"; rm -f "$f"; return; fi
+  out=$(VERBOSE=1 T59_SH="$f" bash "$0" --no-twins 2>&1 | grep -c '^  FAIL')
+  rm -f "$f"
+  if [ "$out" -gt 0 ]; then pass=$((pass+1)); echo "  ok   twin $name fails the suite ($out checks)"; else fail=$((fail+1)); echo "  FAIL twin $name passed the suite"; fi
+}
+if [ "${1:-}" != --no-twins ]; then
+  twin no-guard '/MUT-guard/d'
+  twin no-restore-trap 's/^  gcompose up -d --no-build --no-recreate --wait --scale api=1 --scale worker=1 redis api worker.*/  true/'
+  twin single-copy 's/compose_up 2 1$/compose_up 1 1/'
+  twin one-container-ok 's/\[ "\$after" -gt 0 \] \&\& seen=\$((seen + 1))/seen=2/'
+  twin global-count 's/where a.phone_e164 = .\$PHONE.\"/\"/'
+  twin write-db 's/default_transaction_read_only = on/default_transaction_read_only = off/'
+  twin password-in-argv 's/-K - -b/-u "$BASIC_USER:$PW" -b/'
+fi
+echo "t59.test.sh: $pass passed, $fail failed"
+[ "$fail" = 0 ]

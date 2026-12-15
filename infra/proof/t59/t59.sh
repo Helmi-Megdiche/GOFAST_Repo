@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# T59 evidence on staging (H1, GH-235): "Une tâche est rejouée, deux copies de l'API tournent, puis Redis s'arrête
+# -> Aucun doublon, les écrans restent à jour et aucune commande n'est perdue". Run ON the staging host, as root:
+#   t59.sh --fake-data-only-confirmed
+# Four phases, each prints TSV rows "phase, check, expected, got, result" (PASS, FAIL, SKIP or INFO):
+#   copies  two API containers answer through Caddy (two distinct container ids saw requests)
+#   replay  10 orders, each sent twice with the same Idempotency-Key: one order per key, the customer's count moves by 10
+#   worker  two workers, one SMS code: one outbox row closed after one attempt, the fake SMS sender got one message   (Task 2)
+#   redis   Redis stopped for 30 s while orders are placed: no 5xx but 503, no order lost, none without a 2xx answer   (Task 3)
+# Values come only from /opt/gofast/secrets/restic.env (guard, like the backup scripts) and the basic-auth password from
+# /opt/gofast/secrets/staging-basic-password, which reaches curl through `-K -` (never argv, never a log).
+# Exit codes: 0 every row passed   1 a row failed (or a step could not run)   2 refused (guard, flag, missing file)
+#             3 no row failed but a row was skipped (the live screens, phase 2d: a SKIP is never a pass)   64 usage
+# On ANY exit after the stack was touched, a trap puts it back: Redis up, one api, one worker, and says so on stderr.
+# The database is only read (psql as postgres in a read-only session, no host port); every write goes through the API.
+# The fake customer is made through the API with the worker stopped (the code is read from the outbox, like smoke/seed.mjs).
+# GOFAST_ROOT, T59_STOP_SECONDS and T59_INTERVAL (seconds, default 30 and 2) exist for the tests.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null  # ../lib/staging-only.sh, sourced at run time (CI runs shellcheck without -x)
+. "$HERE/../lib/staging-only.sh"
+# shellcheck source=/dev/null  # ../lib/backup-common.sh, sourced at run time (CI runs shellcheck without -x)
+. "$HERE/../lib/backup-common.sh"
+
+[ "$#" = 1 ] && [ "$1" = --fake-data-only-confirmed ] || { echo "usage: t59.sh --fake-data-only-confirmed" >&2; exit 64; }
+
+umask 077
+WORK=""; TOUCHED=0
+fails=0; skips=0
+
+# ---- the restore trap: whatever happens after the stack was touched, one api, one worker, Redis up ----
+# shellcheck disable=SC2329  # restore and cleanup run through the EXIT trap
+restore() {
+  gcompose up -d --no-build --no-recreate --wait --scale api=1 --scale worker=1 redis api worker # MUT-restore
+}
+# shellcheck disable=SC2329
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if [ "$TOUCHED" = 1 ]; then
+    echo "t59: putting the stack back: Redis up, api=1, worker=1" >&2
+    if ! restore >&2; then
+      echo "t59: RESTORE FAILED: look at 'docker compose -p $PROJECT ps' and fix it by hand" >&2
+      [ "$rc" -ne 0 ] || rc=1
+    fi
+  fi
+  [ -z "$WORK" ] || rm -rf "$WORK"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+trap 'echo "t59: a command failed at line $LINENO" >&2' ERR
+
+load_restic_env || exit 2
+staging_only_guard "${STAGING_DOMAIN:-}" local # MUT-guard
+
+PWFILE="$SEC/staging-basic-password"
+[ -f "$PWFILE" ] || { echo "refused: $PWFILE is missing" >&2; exit 2; }
+IFS= read -r PW < "$PWFILE" || true
+[ -n "$PW" ] || { echo "refused: $PWFILE is empty" >&2; exit 2; }
+BASIC_USER="${STAGING_USER:-gofast}"
+PORT="${HTTPS_PORT:-443}"
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "refused: HTTPS_PORT must be a number" >&2; exit 2; }
+STOP_SECONDS="${T59_STOP_SECONDS:-30}"; INTERVAL="${T59_INTERVAL:-2}"
+[[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$INTERVAL" =~ ^[0-9]+$ ]] || { echo "refused: T59_STOP_SECONDS and T59_INTERVAL must be whole numbers" >&2; exit 2; }
+BASE="https://$STAGING_DOMAIN:$PORT"
+
+WORK=$(mktemp -d "$ROOT/t59-tmp.XXXXXX")
+JAR="$WORK/jar"
+
+# Fake accounts of this proof (Tunisian format). Public values: this repo is public and staging holds fake data only.
+PHONE="+21620000059"; PASSWORD="t59-fake-password-1"; NAME="Client T59"
+[[ "$PHONE" =~ ^\+216[0-9]{8}$ ]] || exit 2 # the phone goes into SQL
+
+# ---- output ----
+printf 'phase\tcheck\texpected\tgot\tresult\n'
+row() { # phase check expected got [verdict]: PASS when expected = got, unless a verdict is given
+  local res=${5:-}
+  if [ -z "$res" ]; then if [ "$3" = "$4" ]; then res=PASS; else res=FAIL; fi; fi
+  case "$res" in FAIL) fails=$((fails + 1)) ;; SKIP*) skips=$((skips + 1)) ;; esac
+  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$res"
+}
+stop_here() { # a step that later steps depend on has failed: say so, the trap restores, exit 1
+  echo "t59: $1" >&2; exit 1
+}
+
+# ---- HTTP through Caddy: sets CODE, the body is in $WORK/body ----
+curlcfg() { local p=${PW//\\/\\\\}; p=${p//\"/\\\"}; printf 'user = "%s:%s"\n' "$BASIC_USER" "$p"; }
+api() { # method path [json-file] [idempotency-key]
+  local args=(-s -o "$WORK/body" -w '%{http_code}' --max-time 20 -K - -b "$JAR" -c "$JAR" -X "$1"
+    -H "Origin: https://$STAGING_DOMAIN" -H 'Accept: application/json')
+  [ -z "${3:-}" ] || args+=(-H 'Content-Type: application/json' --data-binary "@$3")
+  [ -z "${4:-}" ] || args+=(-H "Idempotency-Key: $4")
+  : > "$WORK/body"
+  CODE=$(curlcfg | curl "${args[@]}" "$BASE$2" 2> /dev/null) || true
+  [[ "$CODE" =~ ^[0-9]{3}$ ]] || CODE=000
+}
+jfield() { # file key: the first string value of "key" in a JSON file
+  grep -om1 "\"$2\":\"[^\"]*\"" "$1" | cut -d'"' -f4 || true
+}
+newkey() { cat /proc/sys/kernel/random/uuid; }
+
+# ---- database, read only ----
+sql() { # statement -> stdout, one row per line
+  gcompose exec -T postgres psql -q -U postgres -d fastgo -v ON_ERROR_STOP=1 -At \
+    -c 'set default_transaction_read_only = on' -c "$1"
+}
+orders_of() { # the number of orders of the fake customer (never a global count)
+  sql "select count(*) from core.orders o join core.accounts a on a.id = o.owner_account_id where a.phone_e164 = '$PHONE'"
+}
+
+compose_up() { # api=N worker=M: only these two services are scaled, nothing is rebuilt or recreated
+  TOUCHED=1
+  gcompose up -d --no-build --no-recreate --wait --scale "api=$1" --scale "worker=$2" api worker >&2
+}
+
+# ---- the fake customer: sign in, else sign up with the worker stopped ----
+write_json() { printf '%s' "$2" > "$1"; }
+sign_in() {
+  write_json "$WORK/in.json" "{\"identifier\":\"$PHONE\",\"password\":\"$PASSWORD\"}"
+  api POST /v1/sessions "$WORK/in.json"
+}
+ensure_customer() {
+  sign_in
+  [ "$CODE" = 201 ] && return 0
+  [ "$CODE" = 401 ] || stop_here "sign-in answered $CODE"
+  compose_up 2 0 # the worker is stopped: the code stays in the outbox instead of going to the sender
+  write_json "$WORK/pc.json" "{\"phone\":\"$PHONE\",\"purpose\":\"signUp\"}"
+  api POST /v1/phone-checks "$WORK/pc.json"; [ "$CODE" = 202 ] || stop_here "phone check answered $CODE"
+  local code
+  code=$(sql "select payload->>'code' from core.outbox where topic = 'sms.code' and processed_at is null and payload->>'phone' = '$PHONE' and payload->>'purpose' = 'signUp' order by created_at desc limit 1")
+  [[ "$code" =~ ^[0-9]+$ ]] || stop_here "no code waits in the outbox for the fake customer"
+  write_json "$WORK/vf.json" "{\"phone\":\"$PHONE\",\"purpose\":\"signUp\",\"code\":\"$code\"}"
+  api POST /v1/phone-checks/verify "$WORK/vf.json"; [ "$CODE" = 200 ] || stop_here "verify answered $CODE"
+  local check; check=$(jfield "$WORK/body" phone_check_id)
+  write_json "$WORK/su.json" "{\"kind\":\"customer\",\"name\":\"$NAME\",\"phone\":\"$PHONE\",\"phone_check_id\":\"$check\",\"password\":\"$PASSWORD\",\"locale\":\"fr\",\"terms_accepted\":true}"
+  api POST /v1/accounts "$WORK/su.json"; [ "$CODE" = 201 ] || stop_here "sign-up answered $CODE"
+  compose_up 2 1
+}
+
+# ---- an order, as the order form sends it (shapes of apps/api/src/int/orders.api.int.test.ts) ----
+quote_and_body() { # writes $WORK/order.json from a fresh quote; sets CODE of the quote
+  write_json "$WORK/q.json" '{"service":"standard","parcel_type":"small","parcels":[{"weight_g":1000}],"departure":{"text":"12 Rue du Test","pin":{"x":10.05,"y":36.05}},"arrival":{"text":"34 Avenue du Test","pin":{"x":10.15,"y":36.05}}}'
+  api POST /v1/quotes "$WORK/q.json"
+  [ "$CODE" = 201 ] || return 0
+  local id total; id=$(jfield "$WORK/body" id)
+  total=$(grep -om1 '"total_millimes":[0-9]*' "$WORK/body" | cut -d: -f2 || true)
+  [ -n "$id" ] && [ -n "$total" ] || { CODE=000; return 0; }
+  order_body_for "$id" "$total" "$WORK/order.json"
+}
+order_body_for() { # quote-id total file
+  local s e; s=$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%S.000Z); e=$(date -u -d '+26 hours' +%Y-%m-%dT%H:%M:%S.000Z)
+  write_json "$3" "{\"quote_id\":\"$1\",\"accepted_total_millimes\":$2,\"sender\":{\"name\":\"Expediteur T59\",\"phone\":\"$PHONE\",\"address\":{\"text\":\"12 Rue du Test\",\"pin\":{\"x\":10.05,\"y\":36.05}},\"slot\":{\"start_at\":\"$s\",\"end_at\":\"$e\"}},\"recipient\":{\"name\":\"Destinataire T59\",\"phone\":\"+21620999001\",\"address\":{\"text\":\"34 Avenue du Test\",\"pin\":{\"x\":10.15,\"y\":36.05}},\"instructions\":\"\",\"sms_locale\":\"fr\",\"save\":false},\"parcel\":{\"type\":\"small\",\"parcels\":[{\"weight_g\":1000}],\"content\":\"Documents\",\"fragile\":false,\"packaging\":false},\"service\":{\"code\":\"standard\"},\"payment_mode\":\"cashPickup\",\"terms_accepted\":true}"
+}
+
+list_has() { # order id: the customer's list (newest first) holds it
+  api GET "/v1/orders?limit=20"
+  [ "$CODE" = 200 ] && grep -q "\"$1\"" "$WORK/body"
+}
+
+# ---- fake data: nothing marks a fake account in the database, so the operator confirms it (the flag) ----
+# [À FIXER] (plan): nothing marks the smoke or fake accounts (seed.mjs only uses the +21620/+21621 phone ranges), so the
+# flag stands in for "core.orders holds fake data only"; GOFAST_ENV=staging is already enforced by the guard.
+
+# ================= phase 1: two API copies =================
+phase_copies() {
+  compose_up 2 1
+  local ids n id before after total=0 seen=0 bad=0 i
+  ids=$(gcompose ps -q api | sort -u)
+  n=$(printf '%s\n' "$ids" | grep -c . || true)
+  row copies api-containers 2 "$n"
+  [ "$n" = 2 ] || stop_here "need two api containers to go on"
+  declare -A base
+  for id in $ids; do base[$id]=$(docker logs "$id" 2>&1 | grep -c '/v1/me' || true); done
+  # /v1/me without a session (401): the container healthchecks hit /v1/health every 5 s, so health lines say nothing about Caddy.
+  for ((i = 0; i < 40; i++)); do
+    api GET /v1/me; [ "$CODE" = 401 ] || bad=$((bad + 1))
+  done
+  row copies answers-401 40 "$((40 - bad))"
+  for id in $ids; do
+    after=$(docker logs "$id" 2>&1 | grep -c '/v1/me' || true)
+    after=$((after - base[$id])); total=$((total + after))
+    [ "$after" -gt 0 ] && seen=$((seen + 1))
+  done
+  row copies containers-that-answered 2 "$seen"
+  row copies requests-logged-by-both 40 "$total" "$([ "$total" -ge 40 ] && echo PASS || echo FAIL)"
+}
+
+# ================= phase 2: idempotent replays =================
+phase_replay() {
+  ensure_customer
+  local before after i key id1 id2 same=0 ok201=0 last=""
+  before=$(orders_of)
+  for ((i = 0; i < 10; i++)); do
+    quote_and_body; [ "$CODE" = 201 ] || stop_here "quote answered $CODE"
+    key=$(newkey)
+    api POST /v1/orders "$WORK/order.json" "$key"; [ "$CODE" = 201 ] && ok201=$((ok201 + 1)); id1=$(jfield "$WORK/body" id)
+    api POST /v1/orders "$WORK/order.json" "$key"; [ "$CODE" = 201 ] && ok201=$((ok201 + 1)); id2=$(jfield "$WORK/body" id)
+    if [ -n "$id1" ] && [ "$id1" = "$id2" ]; then same=$((same + 1)); fi
+    last=$id1
+  done
+  after=$(orders_of)
+  row replay answers-201 20 "$ok201"
+  row replay same-order-id-per-key 10 "$same"
+  row replay orders-delta 10 "$((after - before))"
+  if [ -n "$last" ] && list_has "$last"; then row replay list-after-phase "last order listed" "last order listed"
+  else row replay list-after-phase "last order listed" "missing ($CODE)"; fi
+}
+
+phase_copies
+phase_replay
+
+# the live screens (WebSocket /v1/live) are phase 2d: nothing to prove yet, never a pass
+row live screens-update-live "ws updates" "not built (phase 2d)" "SKIP (phase 2d: no /v1/live route yet)"
+
+[ "$fails" = 0 ] || exit 1
+[ "$skips" = 0 ] || exit 3
+exit 0
