@@ -2,7 +2,7 @@ import type { components } from "@fastgo/contract";
 
 // Fake dashboards for the back-office e2e. Typed on the contract. Fake tracking numbers and names only.
 
-type Dashboard = components["schemas"]["Dashboard"];
+export type Dashboard = components["schemas"]["Dashboard"];
 
 export const RISK_ID_A = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01";
 export const RISK_ID_B = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d02";

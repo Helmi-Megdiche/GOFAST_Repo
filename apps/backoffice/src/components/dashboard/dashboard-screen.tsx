@@ -256,7 +256,8 @@ function MoneyBlock({ money }: { money: NonNullable<Dashboard["money"]> }) {
   const amount = (v: number | null) => (v === null ? <Na /> : <Money millimes={v} />);
   return (
     <Section id="money-title" title={t("title")}>
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* auto-fit with a floor: a tile is never narrower than "123 456,789 TND" in the tile font, beside the sidebar too */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
         <KpiTile label={t("invoiced")} value={amount(money.invoiced_millimes)} />
         <KpiTile label={t("cash")} value={amount(money.cash_with_drivers_millimes)} />
         <KpiTile label={t("cod")} value={amount(money.cod_to_pay_out_millimes)} />

@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { formatMillimes } from "@fastgo/i18n";
+import type { Dashboard } from "./dashboard-fixtures";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
 import { BIG, FULL, MONEY_NULL, RISK_ID_A, SPARSE, WEEK } from "./dashboard-fixtures";
 
@@ -240,25 +242,48 @@ test("BO-01 the comparison with a non-zero previous period, and grouped counts",
   }
 });
 
+const SIX_DIGITS: Dashboard = {
+  ...BIG,
+  money: {
+    invoiced_millimes: 123456789,
+    cash_with_drivers_millimes: 234567891,
+    cod_to_pay_out_millimes: 345678912,
+  },
+};
+
 for (const locale of LOCALES) {
-  test(`DR02 every amount fits its tile at 1440px in ${locale.code}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: BIG } });
-    await page.goto(`/${locale.code}/tableau-de-bord?period=7d`);
-    const money = page.locator("section", { has: page.locator("#money-title") });
-    await expect(money).toBeVisible();
-    const fits = await money.locator("[class*=grid-cols] > div").evaluateAll((tiles) =>
-      tiles.map((tile) => {
-        const value = tile.querySelector("span:nth-child(2)") as HTMLElement;
-        return value.scrollWidth <= value.clientWidth && value.scrollWidth <= tile.clientWidth;
-      }),
-    );
-    expect(fits).toEqual([true, true, true]);
-    const text = await money.innerText();
-    expect(text.replace(/[\u00a0\u202f\s٬,.]/g, "")).toContain(
-      "12345678900".replace(/0{3}$/, "000").slice(0, 8),
-    );
-  });
+  for (const width of [900, 1024, 1440]) {
+    test(`DR02 every amount fits its tile at ${width}px in ${locale.code}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: SIX_DIGITS } });
+      await page.goto(`/${locale.code}/tableau-de-bord?period=7d`);
+      const money = page.locator("section", { has: page.locator("#money-title") });
+      await expect(money).toBeVisible();
+      const tiles = money.locator("[class*=grid-cols] > div");
+      await expect(tiles).toHaveCount(3);
+      const measured = await tiles.evaluateAll((els) =>
+        els.map((tile) => {
+          const value = tile.querySelector("span:nth-child(2)") as HTMLElement;
+          return {
+            text: value.textContent,
+            value: [value.scrollWidth, value.clientWidth],
+            tile: [tile.scrollWidth, tile.clientWidth],
+          };
+        }),
+      );
+      const m = SIX_DIGITS.money!;
+      const expected = [
+        m.invoiced_millimes,
+        m.cash_with_drivers_millimes,
+        m.cod_to_pay_out_millimes,
+      ].map((v) => formatMillimes(v!, locale.code));
+      expect(measured.map((x) => x.text)).toEqual(expected);
+      for (const x of measured) {
+        expect(x.value[0]).toBeLessThanOrEqual(x.value[1]!);
+        expect(x.tile[0]).toBeLessThanOrEqual(x.tile[1]!);
+      }
+    });
+  }
 }
 
 test("BO-01 future hours say so in words, and the chart keeps a fixed height", async ({ page }) => {
