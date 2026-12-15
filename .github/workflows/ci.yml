@@ -679,7 +679,7 @@ jobs:
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
           infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
           infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
-          infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh
+          infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
@@ -694,6 +694,7 @@ jobs:
           bash infra/proof/test/staging-only.test.sh
           bash infra/proof/test/backup.test.sh
           bash infra/proof/test/restore-test.test.sh
+          bash infra/proof/test/t58.test.sh
 
       # The WAF (GH-235): builds the Caddy of infra/docker/caddy.Dockerfile with xcaddy (versions read from that file) and
       # runs it against a stub upstream: attacks 403, normal use passes, 5 MB ok and 6 MB 413, /ws, no secrets in the logs.
