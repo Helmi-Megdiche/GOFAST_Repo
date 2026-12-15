@@ -4,7 +4,7 @@ post:
   description: >-
     DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays
     `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created
-    `accepted` and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a
+    `accepted`, with `accepted_at` set to the assignment time, and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a
     `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker that re-offers it to the next eligible driver
     and alerts the logistics manager after 3 refusals (G-39, admin setting `mission_refusals_alert`, PROVISIONAL) is not in this version. Idempotent
     by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or

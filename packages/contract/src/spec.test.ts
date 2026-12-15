@@ -1780,7 +1780,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     for (const n of ["DriverListItem", "DispatchDriver"]) {
       expect(text(props(n).device_platform), n).toContain("most recent `last_seen_at`");
       expect(text(props(n).device_platform), n).not.toContain("latest device");
+      expect(text(props(n).device_platform), n).toContain("enrol");
     }
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("driver_devices.last_seen_at");
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("no single active phone");
+    expect(String(find("assignMission").op.description)).toContain("`accepted_at`");
     expect(text(props("DriverListItem").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
     expect(text(props("DriverProfile").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
   });

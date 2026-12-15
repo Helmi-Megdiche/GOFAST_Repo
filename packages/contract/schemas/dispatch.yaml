@@ -306,10 +306,10 @@ DispatchDriver:
       type: boolean
       description: "LIV-02. Never enough alone (DA2): read it with `last_seen_at` and `position_at`."
     last_seen_at:
-      description: The last request the driver's devices made. Null when none.
+      description: The most recent `driver_devices.last_seen_at` across the driver's enrolled devices (a driver can have several phones; there is no single active phone). Null when none.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     device_platform:
-      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). Null when no device is enrolled.
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled.
       oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
     active_missions:
       type: integer
