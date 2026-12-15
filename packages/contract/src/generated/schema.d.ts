@@ -44,6 +44,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cash-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List cash sessions
+         * @description FIN-06, DR27, R304, R701-R705. Staff (management, operations, logistics, accountant, cashier) see every driver's session; a driver sees only their own (EX17), and `driver_id` is ignored for a driver. Newest first (by `opened_at`), cursor pagination. `late` keeps the `open` or `declared` sessions past their handover time (R304, D8); a `counted`, `gapPending`, `escalated` or `closed` session is never late. A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once it is `declared`, new collections open a new session. `ceilings.*.held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`). Money is in millimes. The totals are computed from the entries, never typed (R705).
+         */
+        get: operations["listCashSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a cash session with its entries
+         * @description FIN-06, DR27, R304, R701-R705. The session and its entries. Another driver's session answers 404 for a driver (EX17). The total is computed from the entries and never typed (R705). A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once it is `declared`, new collections open a new session. `ceilings.*.held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`). `late` is true for an `open` or `declared` session past its handover time only (R304, D8).
+         */
+        get: operations["getCashSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree or disagree with the count
+         * @description FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session; any other answer makes it `gapPending`. The two digital receipts (one for the driver, one for the cashier, R702, D8, T27) are issued at this step in every case, whatever the gap and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         */
+        post: operations["confirmCashCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the cash of a session
+         * @description FIN-06, DR28, R705, D8. The cashier sends what they counted, and no expected amount: the server computes the total from the entries and the gap (counted minus expected). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDeclared` (the driver has not declared the handover); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (the gap is not 0 and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. The session becomes `counted` and waits for the driver (R702). The cashier sees the expected amount (DR27, A22) but cannot change it or validate the gap (R705).
+         */
+        post: operations["countCashSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare the cash handover
+         * @description FIN-06, D8, R701. The driver says how much cash they hand over; the server keeps the amount and compares nothing yet. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notOpen` (the session is not `open`); 422 RULE_REFUSED, reason `noCash` (the session has no collection, its total is 0). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         */
+        post: operations["declareCashHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a cash gap
+         * @description FIN-06, DR29, R704, R705, CC2. The accountant or management settles a session in `gapPending` (or `escalated`) with a decision and a reason. Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve; an accountant on an `escalated` session also gets 409 `notPending`, only management decides it, R704); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming). 409 KEY_REUSED when the key was used with other content. An unjustified decision by the accountant is also kept in `escalation`.
+         */
+        post: operations["resolveCashGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contact-requests": {
         parameters: {
             query?: never;
@@ -1150,6 +1270,152 @@ export interface components {
             /** @description HMAC-SHA256 of the challenge with the server's key. */
             signature: string;
         };
+        CashCeilings: {
+            b2b: components["schemas"]["CashCeilingState"];
+            b2c: components["schemas"]["CashCeilingState"];
+        };
+        /** @description The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), in this segment. */
+        CashCeilingState: {
+            ceiling_millimes: components["schemas"]["Money"];
+            held_millimes: components["schemas"]["Money"];
+            /** @enum {string} */
+            state: "ok" | "warn" | "reached";
+        };
+        /** @description R702. The driver agrees with the count or not. A `reason` is needed when `agree` is false (422 `reasonRequired`, field `reason`). */
+        CashConfirmRequest: {
+            agree: boolean;
+            reason?: string;
+        };
+        /** @description R705. The cashier sends what they counted and nothing else: there is no expected amount in the body, the server computes the total from the entries (the cashier sees it but cannot change it). A gap needs a `reason` (422 `reasonRequired`, field `reason`). */
+        CashCountRequest: {
+            counted_millimes: components["schemas"]["Money"];
+            reason?: string;
+        };
+        /** @description One cash collection of a mission, a line of the session's expected amount (R304). */
+        CashEntry: {
+            collected_at: components["schemas"]["UtcTimestamp"];
+            collected_millimes: components["schemas"]["Money"];
+            expected_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["CashKind"];
+            mission_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: uuid
+             * @description The parcel of a `cod` entry. Null for a `freight` entry, which is for the whole order.
+             */
+            parcel_id: string | null;
+            /** @description Why the collected amount differs from the expected one. Null when it does not. */
+            reason: string | null;
+            segment: components["schemas"]["CashSegment"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description The accountant's unjustified decision on a gap (R704), kept when management closes the session later (`resolution` then holds management's decision). */
+        CashEscalation: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+            /** @enum {string} */
+            decision: "unjustified";
+            reason: string;
+        };
+        /** @description D8. The amount the driver hands over. The server compares it with nothing, the count comes later (R705). */
+        CashHandoverRequest: {
+            declared_millimes: components["schemas"]["Money"];
+        };
+        /**
+         * @description What the driver collected, the delivery fee (`freight`) or the cash on delivery of a parcel (`cod`, PRO-04).
+         * @enum {string}
+         */
+        CashKind: "freight" | "cod";
+        /** @description A staff member or driver, by id and display name. */
+        CashParty: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+        };
+        /** @description A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`), whatever the gap and whatever the answer: one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session. */
+        CashReceipt: {
+            issued_at: components["schemas"]["UtcTimestamp"];
+            number: string;
+            /** @enum {string} */
+            party: "driver" | "cashier";
+        };
+        /** @description How a gap was settled (R704, R705). */
+        CashResolution: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+            /** @enum {string} */
+            decision: "justified" | "unjustified";
+            reason: string;
+        };
+        /** @description R704, R705. The accountant or management settles a gap with a reason. */
+        CashResolveRequest: {
+            /** @enum {string} */
+            decision: "justified" | "unjustified";
+            reason: string;
+        };
+        /**
+         * @description The cash segment of a collection (R304, D8): `b2b` is a merchant order, COD included; `b2c` is a private customer. Each segment has its own ceiling.
+         * @enum {string}
+         */
+        CashSegment: "b2b" | "b2c";
+        /** @description A cash session as the list and the steps return it (R701-R705). No extra field is allowed. */
+        CashSession: components["schemas"]["CashSessionFields"];
+        /** @description A session with its entries (`GET /v1/cash-sessions/{id}`). */
+        CashSessionDetail: components["schemas"]["CashSessionFields"] & {
+            entries: components["schemas"]["CashEntry"][];
+        };
+        /** @description The fields of a cash session, shared by `CashSession` and `CashSessionDetail` (no extra field is allowed by either). The cash a driver holds and must hand over (FIN-06, R701-R705, D8). A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once the session is `declared`, new collections open a new session. Nullable fields are always present and null until the step happens. The expected total is computed from the entries and never typed (R705): the cashier sees `expected` (DR27, A22) and sends only what they counted; they cannot change the expected amount or validate the gap. */
+        CashSessionFields: {
+            /** @description The held cash against the ceilings (R304, R701), for an `open` session. Null in any other status. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), not only this one. */
+            ceilings: components["schemas"]["CashCeilings"] | null;
+            /** @description The cashier's reason for a gap. Null when there is none. */
+            count_reason: string | null;
+            counted_at: components["schemas"]["UtcTimestamp"] | null;
+            counted_by: components["schemas"]["CashParty"] | null;
+            /** @description The amount the cashier counted. Null until counted. */
+            counted_millimes: components["schemas"]["Money"] | null;
+            declared_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The amount the driver says they hand over (D8). Null until declared. */
+            declared_millimes: components["schemas"]["Money"] | null;
+            driver: components["schemas"]["CashParty"];
+            /** @description Whether the driver agreed with the count (R702). Null until they answered. */
+            driver_agreed: boolean | null;
+            driver_confirmed_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The driver's reason when they disagreed. Null otherwise. */
+            driver_reason: string | null;
+            /** @description The accountant's unjustified decision (R704). Null when the accountant did not escalate. Kept after management closes the session. */
+            escalation: components["schemas"]["CashEscalation"] | null;
+            expected: components["schemas"]["CashTotals"];
+            /** @description The counted amount minus the expected total (R705), computed by the server. Negative when the driver is short, so it is an integer of either sign, never a float. Null until counted. */
+            gap_millimes: components["schemas"]["Money"] | number | null;
+            /** @description When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 18:00 Africa/Tunis on the day after the oldest unremitted collection). Null when nothing was collected yet. */
+            handover_due_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description True when the session is `open` or `declared` and `handover_due_at` is past (R304, D8). A `counted`, `gapPending`, `escalated` or `closed` session is never late: the cash is already in the till. A late driver gets no new cash mission (R304, `cashNotRemitted`). */
+            late: boolean;
+            opened_at: components["schemas"]["UtcTimestamp"];
+            receipts: components["schemas"]["CashReceipt"][];
+            /** @description Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision. */
+            resolution: components["schemas"]["CashResolution"] | null;
+            status: components["schemas"]["CashSessionStatus"];
+        };
+        CashSessionList: {
+            items: components["schemas"]["CashSession"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it.
+         * @enum {string}
+         */
+        CashSessionStatus: "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
+        /** @description The amounts the session must hand over, computed from its entries and never typed (R705). `total` is `b2b` plus `b2c`, and also `cod` plus `freight`. */
+        CashTotals: {
+            b2b_millimes: components["schemas"]["Money"];
+            b2c_millimes: components["schemas"]["Money"];
+            cod_millimes: components["schemas"]["Money"];
+            freight_millimes: components["schemas"]["Money"];
+            total_millimes: components["schemas"]["Money"];
+        };
         /**
          * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
          * @enum {string}
@@ -1977,7 +2243,7 @@ export interface components {
                 code?: "RULE_REFUSED";
             };
         };
-        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` answers it, through the response `AccessDeniedOrSameActor`. */
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` and `resolveCashGap` answer it, through the response `AccessDeniedOrSameActor`. */
         SameActorBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
@@ -2208,7 +2474,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` only (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` and `resolveCashGap` only (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -2318,6 +2584,7 @@ export interface components {
         AssignmentMissionId: string;
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
+        CashSessionId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
@@ -2393,6 +2660,212 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCashSessions: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps one driver's sessions. Staff only. */
+                driver_id?: string;
+                /** @description True keeps the `open` or `declared` sessions past their handover time, false the others (R304, D8). */
+                late?: boolean;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the sessions in any of these states. */
+                status?: components["schemas"]["CashSessionStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSessionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCashSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSessionDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    confirmCashCount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `closed` or `gapPending`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    countCashSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashCountRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `counted`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareCashHandover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `declared`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resolveCashGap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `closed` or `escalated`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

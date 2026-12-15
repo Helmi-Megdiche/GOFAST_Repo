@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
@@ -86,6 +88,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   logistique: ["logistics"],
   "service client": ["customer_service"],
   comptable: ["accountant"],
+  caissier: ["cashier"],
   direction: ["management"],
   admin: ["admin"],
   public: ["public"],
@@ -109,8 +112,14 @@ function cahierRows(): Map<string, CahierRow> {
     text
       .replace(/\(own\)/g, "")
       .replace(/^read /, "")
-      .split(/,| and /)
-      .map((n) => n.trim().toLowerCase())
+      // FIN-06 row: "Driver (own) read, Caissier counts, Comptable or Direction decides"
+      .split(/,| and | or /)
+      .map((n) =>
+        n
+          .trim()
+          .toLowerCase()
+          .replace(/\s+(read|counts|decides)$/, ""),
+      )
       .filter((n) => n && n !== "limited attempts")
       .flatMap((n) => CAHIER_ROLES[n] ?? (n.startsWith("public") ? ["public"] : [`?${n}`]));
   for (const line of technique.split("\n")) {
@@ -169,7 +178,7 @@ describe("operations", () => {
     },
   );
 
-  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss only", () => {
+  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss and resolveCashGap only", () => {
     const users = operations
       .filter(({ op }) =>
         Object.values(op.responses as Record<string, Json>).some(
@@ -177,7 +186,7 @@ describe("operations", () => {
         ),
       )
       .map(({ op }) => op.operationId);
-    expect(users).toEqual(["validateLoss"]);
+    expect(users).toEqual(["validateLoss", "resolveCashGap"]);
   });
 
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
@@ -641,7 +650,7 @@ describe("GH-49 driver routes", () => {
       );
   });
 
-  it("#186 decisions: the driver bearer is accepted on the driver routes, devices and sign-out only", () => {
+  it("#186 decisions: the driver bearer is accepted on the driver routes, devices, sign-out and the driver side of cash sessions only", () => {
     const bearer = operations
       .filter((o) => JSON.stringify(o.op.security ?? []).includes("driverBearer"))
       .map((o) => o.id)
@@ -649,11 +658,15 @@ describe("GH-49 driver routes", () => {
     expect(bearer).toEqual(
       [
         "acceptMission",
+        "confirmCashCount",
         "createMissionEvent",
+        "declareCashHandover",
         "deleteDevice",
         "deleteSession",
+        "getCashSession",
         "getDriverDuty",
         "getDriverSession",
+        "listCashSessions",
         "listDevices",
         "listMissions",
         "refuseMission",
@@ -913,8 +926,15 @@ describe("the cahier", () => {
     // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
     "POST /v1/tickets": "the staff side of claims comes with #44",
     "GET /v1/tickets": "the staff side of claims comes with #44",
+    // FIN-06: the row's roles are for the whole family; each action keeps the roles of its step (DR27-DR29), never wider than the row.
+    "POST /v1/cash-sessions/{}/count": "only the cashier counts (DR28)",
+    "POST /v1/cash-sessions/{}/resolve": "the accountant or management decides (DR29)",
     "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
   };
+
+  // DR27: the row gives no staff read list, so the list is wider than the row; its roles are pinned exactly, nothing else is exempt.
+  const LIST_ROLES = ["management", "operations", "logistics", "accountant", "cashier", "driver"];
+  const WIDER_THAN_ROW: Record<string, string[]> = { "GET /v1/cash-sessions": LIST_ROLES };
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
     const rows = cahierRows();
@@ -932,7 +952,9 @@ describe("the cahier", () => {
         `${key} role names`,
       ).toEqual([]);
       const roles = op["x-roles"] as string[];
-      if (DIFFERENT_ROLES[key]) {
+      if (WIDER_THAN_ROW[key]) {
+        expect([...roles].sort(), `${key} roles`).toEqual([...WIDER_THAN_ROW[key]].sort());
+      } else if (DIFFERENT_ROLES[key]) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
         if (!key.startsWith("POST /v1/sessions"))
           for (const r of roles) expect(allowed, key).toContain(r);
@@ -1495,6 +1517,195 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
   });
 });
 
+describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
+  const opOf = (id: string) => operations.find((o) => o.id === id)?.op as Json;
+  const text = (id: string) => String(opOf(id).description);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => void;
+  const UUID = "0b9e7c1e-6f1a-4c55-9d0a-3f2f4a6a1b11";
+  const T = "2026-12-10T09:00:00Z";
+  const session = {
+    id: UUID,
+    driver: { id: UUID, name: "Driver Test" },
+    status: "open",
+    opened_at: T,
+    handover_due_at: null,
+    late: false,
+    expected: {
+      total_millimes: 0,
+      b2b_millimes: 0,
+      b2c_millimes: 0,
+      cod_millimes: 0,
+      freight_millimes: 0,
+    },
+    ceilings: null,
+    declared_millimes: null,
+    declared_at: null,
+    counted_millimes: null,
+    counted_at: null,
+    counted_by: null,
+    count_reason: null,
+    gap_millimes: null,
+    driver_confirmed_at: null,
+    driver_agreed: null,
+    driver_reason: null,
+    resolution: null,
+    escalation: null,
+    receipts: [],
+  };
+  const entry = {
+    id: UUID,
+    mission_id: UUID,
+    tracking_number: "FG-AB12-CD34",
+    parcel_id: null,
+    segment: "b2c",
+    kind: "freight",
+    expected_millimes: 5000,
+    collected_millimes: 5000,
+    reason: null,
+    collected_at: T,
+  };
+  const validator = () => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return (name: string, body: unknown) => {
+      const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+      if (!validate) throw new Error(`no schema ${name}`);
+      return validate(body)
+        ? []
+        : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+    };
+  };
+
+  it("GH-234 R1 CashSession and CashSessionDetail accept their own sample, and CashSession refuses entries (closed objects)", () => {
+    const check = validator();
+    expect(check("CashSession", session)).toEqual([]);
+    expect(check("CashSessionDetail", { ...session, entries: [entry] })).toEqual([]);
+    expect(check("CashSession", { ...session, entries: [] }).length).toBeGreaterThan(0);
+    expect(
+      check("CashSessionDetail", { ...session, entries: [], extra: 1 }).length,
+    ).toBeGreaterThan(0);
+    expect(check("CashSessionDetail", session).length).toBeGreaterThan(0);
+  });
+
+  it("GH-234 R1 both session schemas are allOf CashSessionFields with unevaluatedProperties false", () => {
+    expect(schemas.CashSessionFields).toBeDefined();
+    expect(schemas.CashSession?.unevaluatedProperties).toBe(false);
+    expect(schemas.CashSessionDetail?.unevaluatedProperties).toBe(false);
+    expect(JSON.stringify(schemas.CashSession)).toContain("#/components/schemas/CashSessionFields");
+    expect(JSON.stringify(schemas.CashSessionDetail)).toContain(
+      "#/components/schemas/CashSessionFields",
+    );
+  });
+
+  it("DR27 DR28 DR29 EX17: cash roles are pinned exactly", () => {
+    const READ = ["management", "operations", "logistics", "accountant", "cashier", "driver"];
+    const table: Record<string, string[]> = {
+      listCashSessions: READ,
+      getCashSession: READ,
+      countCashSession: ["cashier"],
+      resolveCashGap: ["accountant", "management"],
+      declareCashHandover: ["driver"],
+      confirmCashCount: ["driver"],
+    };
+    for (const [id, roles] of Object.entries(table))
+      expect([...(opOf(id)["x-roles"] as string[])].sort(), id).toEqual([...roles].sort());
+  });
+
+  it("R705: CashCountRequest has no expected* property and is closed", () => {
+    const keys = Object.keys(props("CashCountRequest"));
+    expect(keys.filter((k) => k.startsWith("expected"))).toEqual([]);
+    expect(schemas.CashCountRequest?.additionalProperties).toBe(false);
+    expect(JSON.stringify(schemas.CashSession)).not.toMatch(/blind/);
+    expect(JSON.stringify(schemas.CashCountRequest)).not.toMatch(/blind/);
+  });
+
+  it.each([
+    ["declareCashHandover", ["notOpen", "noCash"]],
+    ["countCashSession", ["notDeclared", "reasonRequired"]],
+    ["confirmCashCount", ["notCounted", "reasonRequired"]],
+    ["resolveCashGap", ["notPending", "reasonRequired", "countedBySelf"]],
+  ])("R702 R704 R705: %s describes each of its reasons", (id, reasons) => {
+    for (const reason of reasons) expect(text(id), reason).toContain(`\`${reason}\``);
+  });
+
+  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap"])(
+    "R202: %s is keyed, 409 is StateConflictOrKeyReused and 422 RULE_REFUSED is declared",
+    (id) => {
+      const responses = opOf(id).responses as Record<string, Json>;
+      expect(opOf(id)["x-replay"]).toBe("key");
+      expect(JSON.stringify(responses["409"])).toContain("StateConflictOrKeyReused");
+      expect(responses["422"], id).toBeDefined();
+    },
+  );
+
+  it("R704: resolve says an accountant on an escalated session gets 409 notPending (management only)", () => {
+    expect(text("resolveCashGap")).toMatch(/accountant[^.]*`escalated`[^.]*409[^.]*`notPending`/);
+  });
+
+  it("R702 D8 T27: receipts are issued at confirm whatever the gap or the answer, one per party", () => {
+    const confirm = text("confirmCashCount");
+    expect(confirm).toMatch(/receipt/i);
+    expect(confirm).toMatch(/whatever|whether|in every case|any answer/i);
+    expect(confirm).not.toMatch(
+      /Agreeing with a gap of 0 closes the session and issues the digital receipts/,
+    );
+    const receipt = String(schemas.CashReceipt?.description);
+    expect(receipt).toMatch(/confirm/i);
+    expect(receipt).not.toMatch(/counted and confirmed/);
+    expect(receipt).toMatch(/driver/);
+    expect(receipt).toMatch(/cashier/);
+  });
+
+  it("R704: CashSession.escalation keeps the accountant's unjustified decision next to resolution", () => {
+    const fields = schemas.CashSessionFields as Json;
+    expect(fields.required).toContain("escalation");
+    const escalation = (fields.properties as Record<string, Json>).escalation as Json;
+    expect(JSON.stringify(escalation)).toContain('"null"');
+    expect(JSON.stringify(escalation)).toContain("CashEscalation");
+    const e = schemas.CashEscalation as Json;
+    expect(e.required).toEqual(["decision", "reason", "by", "at"]);
+    expect(((e.properties as Json).decision as Json).enum).toEqual(["unjustified"]);
+  });
+
+  it("R304 D8: late is for open or declared sessions only, in the schema and the list filter", () => {
+    const lateDesc = String(
+      (schemas.CashSessionFields?.properties as Record<string, Json>).late?.description,
+    );
+    expect(lateDesc).toMatch(/`open` or `declared`/);
+    expect(lateDesc).toContain("R304");
+    expect(lateDesc).not.toContain("R701");
+    const filter = JSON.stringify(
+      (opOf("listCashSessions").parameters as Json[]).find((p) => p.name === "late"),
+    );
+    expect(filter).toMatch(/`open` or `declared`/);
+    expect(filter).toContain("R304");
+    expect(filter).not.toContain("R701");
+    expect(text("listCashSessions")).toMatch(/`open` or `declared`/);
+  });
+
+  it("D8 R304: the list and get describe one open session per driver and what held_millimes sums", () => {
+    for (const body of [
+      text("listCashSessions"),
+      text("getCashSession"),
+      JSON.stringify(schemas.CashSessionFields),
+    ]) {
+      expect(body).toMatch(/at most one `open` session/);
+      expect(body).toMatch(/new session|opens one/);
+    }
+    const ceilings = JSON.stringify(schemas.CashSessionFields?.properties);
+    expect(ceilings).toMatch(/held_millimes[^"]*sums|sums[^"]*not yet counted/);
+  });
+
+  it("PROVISIONAL wording names plan #234 in the cash schemas", () => {
+    const all = JSON.stringify([schemas.CashSessionFields, schemas.CashCeilingState]);
+    expect(all).toContain(
+      "PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later)",
+    );
+  });
+});
+
 describe("BO-01 dashboard (26d)", () => {
   const dash = operations.find((o) => o.id === "getDashboard");
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
@@ -1537,7 +1748,9 @@ describe("BO-01 dashboard (26d)", () => {
     expect(nullable(counts("late"))).toBe(false);
     expect(counts("late")).toMatchObject({ $ref: "#/components/schemas/DashboardCount" });
     expect(nullable(counts("on_time_delivery"))).toBe(true);
-    expect(String(counts("on_time_delivery")?.description)).toMatch(/only when no order\s+was delivered/);
+    expect(String(counts("on_time_delivery")?.description)).toMatch(
+      /only when no order\s+was delivered/,
+    );
     for (const d of [counts("late"), counts("on_time_delivery"), props("AtRiskOrder").eta_at]) {
       const text = String(d?.description);
       expect(text).toContain("delivery_slot_end");
@@ -1553,15 +1766,22 @@ describe("BO-01 dashboard (26d)", () => {
     expect(String(counts("on_time_delivery")?.description)).toMatch(/final status event/);
     const finals = ["delivered", "partially_delivered", "returned", "lost", "canceled"];
     const statuses = (schemas.OrderStatus?.enum ?? []) as string[];
-    const listed = String(counts("in_progress")?.description).match(/`(\w+)`/g)?.map((x) => x.slice(1, -1)) ?? [];
+    const listed =
+      String(counts("in_progress")?.description)
+        .match(/`(\w+)`/g)
+        ?.map((x) => x.slice(1, -1)) ?? [];
     const inProgress = statuses.filter((x) => !finals.includes(x));
     expect(inProgress.length).toBeGreaterThan(0);
     for (const st of inProgress) expect(listed, st).toContain(st);
     for (const st of finals) expect(String(counts("in_progress")?.description)).toContain(st);
     expect(String(props("AtRiskOrder").minutes_left?.description)).toMatch(/floor/);
-    expect(String(props("Dashboard").period_start?.description)).toMatch(/6 days ago[^]*29 days ago/);
+    expect(String(props("Dashboard").period_start?.description)).toMatch(
+      /6 days ago[^]*29 days ago/,
+    );
     expect(String(props("HourCount").last_week?.description)).toMatch(/full hour/);
-    expect(String(props("DashboardToHandle").unassigned?.description)).toMatch(/proposed.*accepted.*arrived/);
+    expect(String(props("DashboardToHandle").unassigned?.description)).toMatch(
+      /proposed.*accepted.*arrived/,
+    );
     expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
     expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
     const handle = props("DashboardToHandle");
@@ -1598,7 +1818,9 @@ describe("BO-01 dashboard (26d)", () => {
     const previous = props("OrdersCreated").previous;
     expect(previous).toBeDefined();
     expect(String(previous?.description)).toMatch(/same weekday last week/);
-    expect(String(previous?.description)).toContain("[period_start - (generated_at - period_start), period_start)");
+    expect(String(previous?.description)).toContain(
+      "[period_start - (generated_at - period_start), period_start)",
+    );
   });
 
   it("money is optional, x-roles is DR02 within the route roles, and every amount is Money in millimes", () => {
@@ -1637,19 +1859,27 @@ describe("BO-01 dashboard (26d)", () => {
       "minutes_left",
       "driver_name",
     ]);
-    expect(String(props("Dashboard").at_risk?.description)).toMatch(/nulls last, then `created_at` ascending.*then `id` ascending/);
+    expect(String(props("Dashboard").at_risk?.description)).toMatch(
+      /nulls last, then `created_at` ascending.*then `id` ascending/,
+    );
     expect(String(props("AtRiskOrder").driver_name?.description)).toContain(
       "of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise",
     );
   });
 
   it("pins the previous span, subject_type and the promise edge cases", () => {
-    expect(JSON.stringify(schemas.OrdersCreated)).toContain("[period_start - (generated_at - period_start), period_start)");
+    expect(JSON.stringify(schemas.OrdersCreated)).toContain(
+      "[period_start - (generated_at - period_start), period_start)",
+    );
     expect(JSON.stringify(schemas.OrdersCreated)).toContain("orders.created_at");
     const c = (n: string) => String(props("DashboardCounts")[n]?.description);
     expect(c("failed_pickups")).toContain("`subject_type = 'order'`");
     expect(c("failed_deliveries")).toContain("`subject_type = 'parcel'`");
-    for (const d of [c("late"), c("on_time_delivery"), String(props("AtRiskOrder").eta_at?.description)]) {
+    for (const d of [
+      c("late"),
+      c("on_time_delivery"),
+      String(props("AtRiskOrder").eta_at?.description),
+    ]) {
       expect(d).toContain("next Tunis midnight");
       expect(d).toMatch(/at or before|exactly at that instant is on time/);
       expect(d).toContain("when `delivery_slot_end` is null there is no promise");
@@ -1709,7 +1939,9 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     });
     expect((query("listOrders", "unassigned")?.schema as Json).type).toBe("boolean");
     expect((query("listOrders", "late")?.schema as Json).type).toBe("boolean");
-    expect(String(query("listOrders", "q")?.description)).toMatch(/at least 3 characters, trigram index\) are searched from P2/);
+    expect(String(query("listOrders", "q")?.description)).toMatch(
+      /at least 3 characters, trigram index\) are searched from P2/,
+    );
   });
 
   it("BO-03: `q` of 1 or 2 characters that is not a tracking prefix answers an empty page, no 400", () => {
@@ -1741,7 +1973,11 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
 
   it("BO-03: the active mission is MISSION_ACTIVE (proposed, accepted, arrived); a proposed one has a driver and is not 'Sans livreur'", () => {
     const m = schemas.OrderStaffMission as Json;
-    expect(((m.properties as Json).status as Json).enum).toEqual(["proposed", "accepted", "arrived"]);
+    expect(((m.properties as Json).status as Json).enum).toEqual([
+      "proposed",
+      "accepted",
+      "arrived",
+    ]);
     const bp = (schemas.OrderStaff as Json).properties as Record<string, Json>;
     expect(String(bp.driver?.description)).toMatch(/proposed/);
     expect(String(query("listOrders", "unassigned")?.description)).toMatch(/proposed/);
