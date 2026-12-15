@@ -51,3 +51,16 @@ export const MISSION_REFUSAL_REASON_MAX_CODE_POINTS = 2000;
  * (`core.mission_arrived`, 0033): a test compares them.
  */
 export const MISSION_EVENT_MAX_SKEW_MS = 5 * MINUTE;
+
+/**
+ * Driver app offline delivery-code check (LIV-06, R402, GH-230).
+ */
+
+/** Source: design of 15 Dec, `OfflineCheck` in packages/contract (alg `pbkdf2-sha256-t8`): the only fingerprint width allowed. */
+export const OFFLINE_FINGERPRINT_BITS = 8;
+
+/**
+ * PROVISIONAL technical guard, not a business value and not from the cahier or GOFAST: the most PBKDF2 iterations the phone accepts
+ * from the server, so a bad value cannot freeze the app. The contract `iterations` has no `maximum` yet (noted in the PR).
+ */
+export const MAX_ITERATIONS = 10_000_000;
