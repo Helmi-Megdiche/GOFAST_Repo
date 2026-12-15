@@ -404,6 +404,24 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GH-181 (review S2): the light-account definers belong to fastgo_account_writer, not to the public reader; the app calls all four.
+      if (
+        [
+          "claim_light_account",
+          "guest_order_owner",
+          "light_account_for_order",
+          "order_phone_account",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // GH-205: the driver writes belong to fastgo_driver_writer (the app calls remove and touch; the staging command, as the migrator,
       // creates and enrols; the trigger function is called by nobody); the pre-session reads to fastgo_public_reader. Checked in full
       // in driver-db.int.test.ts.

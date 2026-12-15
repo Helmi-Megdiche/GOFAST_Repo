@@ -17,9 +17,10 @@ end $$;
 
 -- ---- fastgo_account_writer: what the four definers need, and nothing more ---------------------------------------------------------
 grant usage on schema core to fastgo_account_writer;
--- accounts: read the columns that say "light" (the hash and the Google id only to test them against NULL); insert a light account only;
+-- accounts: read the columns that say "light" (the hash and the Google id only to test them against NULL) and the three the claim's UPDATE reads
+-- in its expressions (e-mail and locale for coalesce, sessions_valid_from for greatest); insert a light account only;
 -- update only the columns of the claim (never role, status, phone or the Google id) and lock the row.
-grant select (id, role, status, phone_e164, password_hash, google_sub) on core.accounts to fastgo_account_writer;
+grant select (id, role, status, phone_e164, password_hash, google_sub, email, locale, sessions_valid_from) on core.accounts to fastgo_account_writer;
 grant insert (kind, role, full_name, phone_e164, phone_verified_at, locale) on core.accounts to fastgo_account_writer;
 grant update (password_hash, full_name, email, locale, updated_at, sessions_valid_from) on core.accounts to fastgo_account_writer;
 create policy account_writer_select on core.accounts for select to fastgo_account_writer using (true);
