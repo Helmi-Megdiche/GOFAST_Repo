@@ -2360,6 +2360,81 @@
         "labelInactive": "{name}, {governorate} (switched off)",
         "unknown": "…"
       }
+    },
+    "dashboard": {
+      "loading": "Loading the dashboard…",
+      "error": "The dashboard is not answering. Try again in a moment.",
+      "retry": "Try again",
+      "refresh": "Refresh",
+      "updated": "Updated at <time></time>",
+      "na": "Not available yet",
+      "periods": {
+        "label": "Period",
+        "today": "Today",
+        "7d": "<n>7</n> days",
+        "30d": "<n>30</n> days"
+      },
+      "handle": {
+        "title": "To handle now",
+        "unassigned": "Orders without a driver",
+        "unassignedSince": "The oldest has waited since <date></date>",
+        "incidents": "Open incidents",
+        "unconfirmed": "Orders waiting too long for confirmation",
+        "claims": "Critical claims",
+        "open": "Open",
+        "openFor": "Open: {label}"
+      },
+      "counts": {
+        "title": "Activity",
+        "created": "Orders created",
+        "compareToday": "<n>{change} %</n> compared with the same day last week",
+        "compareSpan": "<n>{change} %</n> compared with the previous period",
+        "compareNone": "No comparison: no orders in the previous period",
+        "onTime": "Delivered on time",
+        "success": "Success, customer refusals left out",
+        "percent": "<n>{percent} %</n>",
+        "ratio": "<n>{part}</n> of <n>{whole}</n>",
+        "late": "Late",
+        "lateDetail": "Out of <n>{count}</n> in progress",
+        "failedPickups": "Failed pickups",
+        "failedDeliveries": "Failed deliveries"
+      },
+      "hours": {
+        "title": "Orders per hour",
+        "today": "Today",
+        "lastWeek": "Same day last week",
+        "chart": "Orders created per hour, today and last week",
+        "table": "Show the figures hour by hour",
+        "hour": "Hour",
+        "future": "Not yet"
+      },
+      "drivers": {
+        "title": "Drivers",
+        "available": "Available",
+        "onRun": "On a run",
+        "offline": "Offline"
+      },
+      "money": {
+        "title": "Money",
+        "invoiced": "Invoiced in the period",
+        "cash": "Cash held by drivers",
+        "cod": "COD to pay out"
+      },
+      "atRisk": {
+        "title": "Orders at risk",
+        "caption": "Late orders and orders without a driver",
+        "empty": "No order at risk.",
+        "code": "Number",
+        "offer": "Offer",
+        "status": "Status",
+        "delay": "Time",
+        "driver": "Driver",
+        "late": "Over by {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "left": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} left",
+        "noPromise": "No deadline yet",
+        "noDriver": "No driver",
+        "assign": "Assign a driver"
+      }
     }
   },
   "driverApp": {

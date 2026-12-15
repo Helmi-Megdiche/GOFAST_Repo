@@ -15,7 +15,7 @@ export function generateStaticParams() {
   );
 }
 
-/** A screen of the back-office, as a placeholder: the title, and an empty state. The screens are #26 and later; the dashboard too. */
+/** A screen of the back-office, as a placeholder: the title, and an empty state. The screens are #26 and later; the dashboard and the orders have their own route. */
 export default async function SectionPage({ params }: Props) {
   const { section } = await params;
   const locale = await resolveLocale(params);
