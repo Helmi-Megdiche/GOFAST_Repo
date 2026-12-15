@@ -1,8 +1,11 @@
 import { type Actor, OwnerCheck } from "../http/session.ts";
 import type { Operation } from "../http/tokens.ts";
 
-/** The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe"]);
+/**
+ * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
+ * getMyBalance reads the caller's own return fees (core.return_balance under the caller's login and its RLS).
+ */
+const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard
@@ -33,6 +36,24 @@ const ADDRESS_BOOK = new Set([
 ]);
 
 /**
+ * The client's claims of GH-24. The check is the RLS and the definers: a read goes through the actor's own login (the order's current owner
+ * or company), and create, reply and reopen ask the definers of 0031, which read the stored account and answer "not found" for any other.
+ */
+const CLAIMS = new Set([
+  "createTicket",
+  "listTickets",
+  "getTicket",
+  "createTicketMessage",
+  "reopenTicket",
+]);
+
+/**
+ * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
+ * are listed so the list stays the whole map of the contract.
+ */
+const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
+
+/**
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
  * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
  */
@@ -60,6 +81,18 @@ const DRIVER = new Set([
   "deleteDevice",
 ]);
 
+/**
+ * GH-205 DA2: the driver's availability (LIV-02). The check is the database: the read is the caller's own row under the RLS, and
+ * `set_driver_duty` takes the driver from the request's actor and reads the stored account itself.
+ */
+const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
+
+/**
+ * GH-205 DA3: the driver's missions (LIV-03, LIV-04). The check is the database: every definer reads the driver from the request's actor
+ * and the stored account, and another driver's mission is "not found" (EX14).
+ */
+const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -69,8 +102,12 @@ export class AuthOwners extends OwnerCheck {
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
+      CLAIMS.has(id) ||
+      CONTACT.has(id) ||
       DISPATCH.has(id) ||
-      DRIVER.has(id)
+      DRIVER.has(id) ||
+      DUTY.has(id) ||
+      MISSIONS.has(id)
     );
   }
 }

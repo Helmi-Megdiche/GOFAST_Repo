@@ -289,8 +289,12 @@ export const missions = core.table("missions", {
   endReason: text("end_reason"),
   offeredAt: tstz("offered_at").notNull().defaultNow(),
   expiresAt: tstz("expires_at"),
+  /** GH-205 DA3 (0033): set by `core.accept_mission`. */
+  acceptedAt: tstz("accepted_at"),
   arrivedAt: tstz("arrived_at"),
   finishedAt: tstz("finished_at"),
+  /** GH-205 DA3 (0033): the motivated refusal (LIV-03), set by `core.refuse_mission`. */
+  refusalReason: text("refusal_reason"),
   createdAt: createdAt(),
 });
 
@@ -308,6 +312,8 @@ export const statusEvents = core.table("status_events", {
   occurredAt: tstz("occurred_at").notNull().defaultNow(),
   receivedAt: tstz("received_at").notNull().defaultNow(),
   location: geography("location", "Point"),
+  /** GH-205 DA3 (0033): the id the driver's phone gave the event, unique per actor. */
+  clientEventId: uuid("client_event_id"),
   /** Orders events that share an instant (0011). */
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   /** GH-26 R3 (0028): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */
@@ -383,14 +389,18 @@ export const outbox = core.table("outbox", {
 export const tickets = core.table("tickets", {
   id: uuid("id").primaryKey().defaultRandom(),
   orderId: uuid("order_id").references(() => orders.id),
-  openedBy: uuid("opened_by")
-    .notNull()
-    .references(() => accounts.id),
+  // GH-27 (0032): NULL only for a contact request (category `contact`, opened by nobody signed in); CHECK tickets_party.
+  openedBy: uuid("opened_by").references(() => accounts.id),
   category: text("category").notNull(),
   status: text("status").notNull().default("open"),
   closedAt: tstz("closed_at"),
+  // GH-24 S3 (0031): the FIRST closing time, set once by a trigger and never cleared; the R804 window starts here.
+  firstClosedAt: tstz("first_closed_at"),
   archivedAt: tstz("archived_at"),
   createdAt: createdAt(),
+  // GH-24 (0031): `T-` and at least 4 digits, set by the database (default core.ticket_ref(nextval(...))); the app never writes it.
+  ref: text("ref").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const ticketMessages = core.table("ticket_messages", {
@@ -398,12 +408,51 @@ export const ticketMessages = core.table("ticket_messages", {
   ticketId: uuid("ticket_id")
     .notNull()
     .references(() => tickets.id),
-  authorId: uuid("author_id")
-    .notNull()
-    .references(() => accounts.id),
+  // GH-27 (0032): NULL exactly for the text of a contact request (author_kind `contact`).
+  authorId: uuid("author_id").references(() => accounts.id),
   body: text("body").notNull(),
   isInternal: boolean("is_internal").notNull().default(false),
   createdAt: createdAt(),
+  // GH-24 (0031): who wrote it, `client` or `staff`; an answer never carries a staff id or name. GH-27 (0032): or `contact`. No default (GH-24 S2): the writer says which.
+  authorKind: text("author_kind").notNull(),
+});
+
+/** GH-27 (0032): an uploaded file. Stored unscanned (`scanned_at` NULL) and served to nobody until the scan (#215). */
+export const files = core.table("files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storageKey: text("storage_key").notNull().unique(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  sha256: text("sha256").notNull(),
+  scannedAt: tstz("scanned_at"),
+  createdAt: createdAt(),
+});
+
+/** GH-27 (0032): the files of a ticket (one for a contact request). */
+export const ticketFiles = core.table(
+  "ticket_files",
+  {
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => tickets.id),
+    fileId: uuid("file_id")
+      .notNull()
+      .unique()
+      .references(() => files.id),
+  },
+  (t) => [primaryKey({ columns: [t.ticketId, t.fileId] })],
+);
+
+/** GH-27 (0032): who sent a contact request. Written by core.create_contact_request only; read by staff with #44. */
+export const ticketContacts = core.table("ticket_contacts", {
+  ticketId: uuid("ticket_id")
+    .primaryKey()
+    .references(() => tickets.id),
+  requestType: text("request_type").notNull(),
+  name: text("name").notNull(),
+  phoneE164: text("phone_e164").notNull(),
+  email: text("email").notNull(),
+  trackingCode: text("tracking_code"),
 });
 
 // 0022 (GH-205 DA1): the driver's phones. The app never writes them (definers in the migration); hashes are not readable by the app.

@@ -20,6 +20,7 @@ post:
     session (see the `driverBearer` scheme). The sign-out is `DELETE /v1/sessions`. Every driver route answers with the standard `Date` header, the server clock the phone uses.
   tags: [driver]
   x-roles: [public]
+  x-opens-session: cookie-transport
   x-replay: none
   x-cahier: addition
   security: []

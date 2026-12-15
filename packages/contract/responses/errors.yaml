@@ -18,7 +18,7 @@ AccessDeniedOrSameActor:
   description: >-
     403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates
     their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's
-    error table; used by `validateLoss` only (the contract test lists this exception).
+    error table; used by `validateLoss` and `resolveCashGap` only (the contract test lists this exception).
   content:
     application/json:
       schema:
@@ -42,6 +42,18 @@ KeyReused:
   content:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/KeyReusedBody" }
+StateConflictOrKeyReused:
+  description: >-
+    409 STATE_CONFLICT or KEY_REUSED. On every keyed route, STATE_CONFLICT is a state refusal named in the route's description (a reason
+    in `fields`), or `fields: [{ name: request, reason: busy }]`: the call with the same Idempotency-Key is still running after the wait,
+    or the database was busy (#139, #193); nothing was written, ask again with the same key. KEY_REUSED is the Idempotency-Key already
+    used with other content.
+  content:
+    application/json:
+      schema:
+        oneOf:
+          - { $ref: "../schemas/error.yaml#/StateConflictBody" }
+          - { $ref: "../schemas/error.yaml#/KeyReusedBody" }
 QuoteExpired:
   description: 410 QUOTE_EXPIRED. The price is to be revalidated (R205).
   content:

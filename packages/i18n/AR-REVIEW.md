@@ -470,6 +470,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.attachmentTooMany` | الحد الأقصى {count} ملفات. | {count} fichiers au maximum. | [ ] |
 | `claims.new.errors.categoryRequired` | اختر موضوعًا. | Choisissez un sujet. | [ ] |
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
+| `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |
@@ -531,6 +532,16 @@ native-speaker review before release (CLAUDE.md).
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
+| `contact.captcha.error` | فشل التحقق. حاول مرة أخرى. | La vérification a échoué. Réessayez. | [ ] |
+| `contact.captcha.expired` | انتهت صلاحية التحقق. حدّد المربع مرة أخرى. | La vérification a expiré. Cochez la case à nouveau. | [ ] |
+| `contact.captcha.group` | التحقق من أنك لست روبوتًا | Vérification anti-robot | [ ] |
+| `contact.captcha.unavailable` | تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة. | La vérification anti-robot n'a pas pu être chargée. Rechargez la page. | [ ] |
+| `contact.captcha.verified` | تم التحقق | Vérifié | [ ] |
+| `contact.errors.invalid` | بعض الحقول غير صالحة. تحقق من النموذج وأعد المحاولة. | Certains champs sont invalides. Vérifiez le formulaire et réessayez. | [ ] |
+| `contact.errors.keyReused` | تعذّر ربط طلبك بإرسال سابق. أرسله مرة أخرى وستحصل على مرجع. | Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence. | [ ] |
+| `contact.errors.unavailable` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
+| `contact.errors.wait` | طلبات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `contact.errors.waitSoon` | طلبات كثيرة. أعد المحاولة بعد قليل. | Trop de demandes. Réessayez dans quelques instants. | [ ] |
 | `contact.eyebrow` | اتصل بنا | Contact | [ ] |
 | `contact.form.attach` | إضافة مرفق (5 ميغابايت) | Ajouter une pièce jointe (5 Mo) | [ ] |
 | `contact.form.captcha` | أنا لست روبوتًا | Je ne suis pas un robot | [ ] |
@@ -550,6 +561,7 @@ native-speaker review before release (CLAUDE.md).
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
+| `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |
@@ -742,6 +754,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
+| `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
+| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] bidi: the Latin `driver:enrol` inside RTL parentheses can be reordered by the bidi algorithm; check on a device or wrap it in an isolate (dev screen only) |
+| `driverApp.dev.deviceIdSave` | استخدام هذا المعرّف | Utiliser cet identifiant | [ ] |
+| `driverApp.dev.deviceIdSaved` | تم حفظ المعرّف على هذا الجهاز. | Identifiant enregistré sur cet appareil. | [ ] |
 | `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
 | `driverApp.dev.enrol` | تعيين هذا الجهاز كجهاز معروف | Marquer cet appareil comme connu | [ ] |
 | `driverApp.dev.offerNoSession` | سجّل الدخول أولاً: يُنشأ العرض للسائق المتصل. | Connectez-vous d'abord : l'offre est créée pour le livreur connecté. | [ ] |
@@ -753,6 +769,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
 | `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
@@ -798,9 +815,11 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
 | `driverApp.proof.codeOrSignatureAndPhoto` | رمز، أو توقيع وصورة | Code, ou signature et photo | [ ] |
+| `driverApp.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.signIn.erase` | مسح | Effacer | [ ] |
 | `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
 | `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
+| `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
 | `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
 | `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
@@ -852,6 +871,8 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.documentRequired` | أضف هذه الوثيقة. | Ajoutez ce document. | [ ] |
 | `forms.errors.emailInvalid` | عنوان البريد الإلكتروني غير صالح. | Adresse e-mail invalide. | [ ] |
 | `forms.errors.freightPayerRequired` | اقبل هذه الشروط للدفع عند التسليم. | Acceptez ces conditions pour payer à la livraison. | [ ] |
+| `forms.errors.messageTooLong` | لا يمكن أن تتجاوز الرسالة 2000 حرف. | Le message ne peut pas dépasser 2 000 caractères. | [ ] |
+| `forms.errors.nameTooLong` | لا يمكن أن يتجاوز الاسم 100 حرف. | Le nom ne peut pas dépasser 100 caractères. | [ ] |
 | `forms.errors.parcelTypeRequired` | اختر نوع الشحنة. | Choisissez un type d'envoi. | [ ] |
 | `forms.errors.passwordTooShort` | 10 أحرف على الأقل. | 10 caractères au minimum. | [ ] |
 | `forms.errors.paymentRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
@@ -1299,7 +1320,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.errors.phoneNotVerified` | يجب التحقق من هاتفك برسالة نصية. | Votre téléphone doit être vérifié par SMS. | [ ] |
 | `order.review.errors.quoteExpired` | انتهت صلاحية السعر. أُعيد حسابه. | Le prix a expiré. Il a été recalculé. | [ ] |
 | `order.review.errors.quoteNotAccepted` | اقبل السعر الجديد للمتابعة. | Acceptez le nouveau prix pour continuer. | [ ] |
-| `order.review.errors.returnBalanceDue` | يجب تسوية رصيد رسوم الإرجاع قبل أي طلب نقدي جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces. | [ ] |
+| `order.review.errors.returnFeeDue` | يجب تسوية رصيد رسوم الإرجاع قبل أي طلب نقدي جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande en espèces. | [ ] |
 | `order.review.errors.serviceUnavailable` | هذه الخدمة لم تعد متاحة لهذين العنوانين. اختر خدمة أخرى. | Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre. | [ ] |
 | `order.review.errors.slotPast` | انقضى الموعد المختار. اختر موعدًا آخر. | Le créneau choisi est passé. Choisissez-en un autre. | [ ] |
 | `order.review.errors.termsRequired` | وافق على شروط البيع للتأكيد. | Acceptez les CGV pour valider. | [ ] |

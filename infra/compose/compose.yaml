@@ -115,7 +115,8 @@ services:
     ports:
       - "127.0.0.1:${S3_PORT:-18333}:8333"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      # Review S2: the S3 gateway itself (8333) answers, not only the master (9333). Without keys it answers 403: that is "up".
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -qE 'HTTP/1.[01] [234]'"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -178,6 +179,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # Review S2: the file store is up before the api boots (the bucket is made at boot, and again on the first upload if needed).
+      s3:
+        condition: service_healthy
     environment: &api-env
       NODE_ENV: ${APP_ENV:-development}
       TRUST_PROXY: ${TRUST_PROXY:-0} # hops in front of the api; 1 = Caddy. Env files choose it.
@@ -185,6 +189,13 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       AUTH_SECRET: ${AUTH_SECRET:?set it in the env file}
       TOTP_KEY: ${TOTP_KEY:?set it in the env file}
+      # GH-27: the contact form's captcha key and its file store (the s3 service below; same keys as SeaweedFS).
+      ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set it in the env file}
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: ${S3_BUCKET:-gofast-files}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set it in the env file}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set it in the env file}
+      S3_REGION: us-east-1
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
       # Required when APP_ENV=production, and without it the worker leaves sms.tracking rows pending (GH-162).
@@ -294,7 +305,11 @@ services:
   # The only service with public ports. Routes in ./Caddyfile. CADDY_BIND is 0.0.0.0 on a server and
   # 127.0.0.1 on the laptop (.env.example), so the fake-password stack is not reachable from the LAN.
   caddy:
-    image: caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d # 2.10-alpine
+    # Caddy 2.11 with the Coraza WAF module (infra/docker/caddy.Dockerfile, GH-235). CI builds it and deploy.sh runs it by digest on staging.
+    image: ${CADDY_IMAGE:-gofast-caddy:local}
+    build:
+      context: ../docker
+      dockerfile: caddy.Dockerfile
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -311,6 +326,8 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
       CADDY_MODE: ${CADDY_MODE:-open}
+      # Off, DetectionOnly or On. No default: a missing value must stop the stack, not turn the WAF off.
+      WAF_ENGINE: ${WAF_ENGINE:?set WAF_ENGINE (Off, DetectionOnly or On) in the env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

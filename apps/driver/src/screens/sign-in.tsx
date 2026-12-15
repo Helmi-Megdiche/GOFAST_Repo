@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Icon, Ltr } from "@fastgo/ui";
+import { Alert, Button, Icon, Ltr } from "@fastgo/ui";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
-import { now } from "@/lib/clock";
 import { driverAuthPort, type DeviceStatus } from "@/lib/data";
 import { nextAfterSignIn } from "@/lib/guard";
+import { serverClock } from "@/lib/server-clock";
+import { restoreSession, useSessionChanges } from "@/lib/session-restore";
 import { DarkFrame } from "./dark-frame";
 
 type Problem = { kind: "wrong" } | { kind: "error" } | null;
@@ -21,8 +22,12 @@ export function SignInScreen() {
   const locale = useLocale();
   const navigate = useNavigate();
   const { search } = useLocation();
+  useSessionChanges();
 
   const [device, setDevice] = useState<DeviceStatus | null>(null);
+  // The lookup was lost or refused: never shown as "unknown device" (RV-28). `attempt` runs it again.
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Only the number of digits is state (the boxes show dots); the digits themselves stay in pinRef until they are submitted.
   const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -41,20 +46,26 @@ export function SignInScreen() {
         if (!current) return;
         setDevice(status);
         if (status.known) setLockedUntil(status.lockedUntil);
+      })
+      .catch(() => {
+        if (current) setLookupFailed(true);
       });
     return () => {
       current = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     lockedRef.current = lockedUntil !== null;
   }, [lockedUntil]);
 
-  // The lock ends by itself: when its time comes the keypad opens again.
+  // The lock ends by itself: when its time comes the keypad opens again. Lock times are server time, so the timer is too (a wrong phone clock).
   useEffect(() => {
     if (lockedUntil === null) return;
-    const id = setTimeout(() => setLockedUntil(null), Math.max(0, lockedUntil - now()));
+    const id = setTimeout(
+      () => setLockedUntil(null),
+      Math.max(0, lockedUntil - serverClock.nowMs()),
+    );
     return () => clearTimeout(id);
   }, [lockedUntil]);
 
@@ -71,6 +82,9 @@ export function SignInScreen() {
         if (result.reason === "locked") {
           setProblem(null);
           setLockedUntil(result.lockedUntil);
+        } else if (result.reason === "unknownDevice") {
+          // The device was removed after the lookup: the same screen as an unknown device, not a keypad that cannot work.
+          setDevice({ known: false });
         } else if (result.reason === "wrong") {
           setProblem({ kind: "wrong" });
         } else {
@@ -133,6 +147,27 @@ export function SignInScreen() {
   if (driverAuthPort().currentSession() !== null)
     return <Navigate replace to={nextAfterSignIn(search, locale)} />;
 
+  if (device === null && lookupFailed) {
+    return (
+      <DarkFrame>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+          <Alert tone="error">{t("genericError")}</Alert>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setLookupFailed(false);
+              // A lost start-up restore left "signed out": ask who is signed in again too (RV-31).
+              void restoreSession();
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t("retry")}
+          </Button>
+        </div>
+      </DarkFrame>
+    );
+  }
+
   if (device === null) {
     return (
       <DarkFrame>
@@ -151,7 +186,9 @@ export function SignInScreen() {
   return (
     <DarkFrame>
       <h1 className="text-center text-lg font-semibold">
-        {t("signIn.greeting", { name: device.driver.firstName })}
+        {device.driver.firstName === ""
+          ? t("signIn.greetingNoName")
+          : t("signIn.greeting", { name: device.driver.firstName })}
       </h1>
       <div
         role="group"

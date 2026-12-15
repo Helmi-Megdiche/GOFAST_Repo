@@ -608,7 +608,22 @@
       "title": "Your request is registered.",
       "ticket": "Ticket",
       "text": "An acknowledgement is sent to you automatically.",
-      "again": "Send another request"
+      "again": "Send another request",
+      "textApi": "This reference is your acknowledgement. Keep it for any question about your request."
+    },
+    "captcha": {
+      "group": "Anti-robot check",
+      "verified": "Verified",
+      "error": "The check failed. Try again.",
+      "expired": "The check expired. Tick the box again.",
+      "unavailable": "The anti-robot check could not be loaded. Reload the page."
+    },
+    "errors": {
+      "invalid": "Some fields are invalid. Check the form and try again.",
+      "wait": "Too many requests. Try again in {minutes} min.",
+      "waitSoon": "Too many requests. Try again in a few moments.",
+      "unavailable": "The request could not be sent. You can safely try again: it will be saved only once.",
+      "keyReused": "Your request could not be matched with an earlier one. Send it again: you will get a reference."
     }
   },
   "driver": {
@@ -716,7 +731,9 @@
       "codeIncomplete": "Enter the full code.",
       "freightPayerRequired": "Accept these terms to pay on delivery.",
       "documentRequired": "Add this document.",
-      "attachmentBadType": "Only images and PDF files are accepted."
+      "attachmentBadType": "Only images and PDF files are accepted.",
+      "nameTooLong": "The name cannot be longer than 100 characters.",
+      "messageTooLong": "The message cannot be longer than 2,000 characters."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
@@ -1039,7 +1056,7 @@
         "network": "The connection was lost. Try again.",
         "draftChanged": "Your order was changed in another tab. Check it, then confirm.",
         "serviceUnavailable": "This service is no longer available for these addresses. Choose another one.",
-        "returnBalanceDue": "A return fee balance must be settled before a new cash order.",
+        "returnFeeDue": "A return fee balance must be settled before a new cash order.",
         "freightPayerNotAccepted": "Accept the pay-on-delivery terms to confirm.",
         "accountClosed": "This account is closed. Sign in or create an account to order.",
         "orderInvalid": "Some details are not accepted. Check the order.",
@@ -1605,7 +1622,8 @@
         "attachmentTooMany": "{count} files at most.",
         "network": "The request could not be sent. You can safely try again: it will be saved only once.",
         "refused": "The request was refused. Check the fields and try again.",
-        "categoryRequired": "Choose a subject."
+        "categoryRequired": "Choose a subject.",
+        "messageTooLong": "Your message is too long: {max} characters at most."
       },
       "categoryPlaceholder": "Choose a subject"
     },
@@ -2125,7 +2143,8 @@
       "submit": "Confirm",
       "wrong": "Wrong code.",
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
-      "footer": "Device recognised. Forgot your code? Call your manager."
+      "footer": "Device recognised. Forgot your code? Call your manager.",
+      "greetingNoName": "Hello, enter your code"
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
@@ -2136,7 +2155,8 @@
       "offTitle": "You are off duty",
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "goOn": "Go on duty",
-      "goOff": "Go off duty"
+      "goOff": "Go off duty",
+      "activeMission": "You cannot go off duty during a mission in progress. Finish it first."
     },
     "profile": {
       "signOut": "Sign out"
@@ -2152,7 +2172,11 @@
       "offerOffDuty": "You are off duty: no offer is created. Go on duty first.",
       "offerNoSession": "Sign in first: the offer is made for the signed-in driver.",
       "sendOfferNoDelay": "Send an offer with no delay",
-      "offerSentNoDelay": "Offer sent. It does not expire: no countdown."
+      "offerSentNoDelay": "Offer sent. It does not expire: no countdown.",
+      "deviceIdLabel": "Device id (printed by driver:enrol)",
+      "deviceIdSave": "Use this id",
+      "deviceIdSaved": "Id saved on this device.",
+      "deviceIdInvalid": "This is not a valid id (UUID)."
     },
     "missions": {
       "header": "On duty",
@@ -2210,7 +2234,8 @@
       "codeOrPhotoWithPosition": "Code, or photo with position",
       "codeOrSignatureAndPhoto": "Code, or signature and photo",
       "codeOrAgentPhoneWithSignatureAndPhoto": "Code required; failing that, phone validation with signature and photo"
-    }
+    },
+    "retry": "Try again"
   },
   "pwa": {
     "name": "GOFAST",

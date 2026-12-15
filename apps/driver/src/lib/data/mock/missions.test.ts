@@ -471,3 +471,28 @@ describe("mock tool: send a new offer (dev only)", () => {
     expect(await devTool.sendTestOffer(AMINE.id)).toEqual({ ok: false, reason: "notFound" });
   });
 });
+
+describe("mission port: arrived event (LIV-06)", () => {
+  const event = {
+    eventId: "44444444-4444-4444-8444-444444444444",
+    occurredAt: new Date(T0).toISOString(),
+  };
+
+  it("LIV-06 an accepted mission becomes arrived, and a replay answers ok again", async () => {
+    putMissions({ id: "m1", status: "accepted" });
+    const first = await port.arrived("m1", event);
+    expect(first.ok && first.mission.status).toBe("arrived");
+    const again = await port.arrived("m1", event);
+    expect(again.ok && again.mission.status).toBe("arrived");
+  });
+
+  it("LIV-06 a proposed mission cannot arrive: illegalMove, nothing written", async () => {
+    putMissions({ id: "m1", status: "proposed" });
+    expect(await port.arrived("m1", event)).toMatchObject({ ok: false, reason: "illegalMove" });
+    expect((await port.list(SAMI.id)).missions[0]?.status).toBe("proposed");
+  });
+
+  it("LIV-06 an unknown mission is notFound", async () => {
+    expect(await port.arrived("nope", event)).toMatchObject({ ok: false, reason: "notFound" });
+  });
+});
