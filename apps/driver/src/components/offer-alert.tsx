@@ -36,9 +36,12 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
     case "notOffered":
     case "notFound":
       return "gone";
-    // The reason is checked on the screen first; a storage problem can simply be sent again (the server replays by state).
+    // `invalidTime`, `eventReused` and `illegalMove` answer the arrived event only. The reason is checked on the screen first; a storage problem can simply be sent again (the server replays by state).
     case "invalidReason":
     case "unavailable":
+    case "invalidTime":
+    case "eventReused":
+    case "illegalMove":
       return null;
   }
 }

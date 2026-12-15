@@ -1,0 +1,36 @@
+get:
+  operationId: listParcels
+  summary: List parcels by state (queue of undelivered parcels)
+  description: >-
+    Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09
+    (Ops, Agt, Log, SC, Adm; every other role gets 403). `status` is required and repeatable, so a screen asks for the queue it shows
+    (for example `delivery_failed`). Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest
+    order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo
+    of the last failure is read with `GET /v1/photos/{id}`.
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: status
+      in: query
+      required: true
+      description: Repeatable. Keeps the parcels in any of these states.
+      style: form
+      explode: true
+      schema:
+        type: array
+        minItems: 1
+        items: { $ref: "../schemas/common.yaml#/ParcelStatus" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/mission.yaml#/ParcelQueueList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

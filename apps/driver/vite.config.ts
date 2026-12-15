@@ -9,7 +9,18 @@ export default defineConfig(({ mode }) => {
   const apiOrigin =
     loadEnv(mode, import.meta.dirname, "FG_").FG_API_ORIGIN || process.env.FG_API_ORIGIN;
   const proxy = apiOrigin ? { "/v1": { target: apiOrigin } } : undefined;
+  const domains = loadEnv(mode, import.meta.dirname, "VITE_").VITE_FG_API_DOMAINS;
   return {
+    // `__FG_MOCK_AUTH__` is false when VITE_FG_API_DOMAINS lists `auth`: the mock auth adapter and the fixture PINs are then left out of the
+    // bundle (src/lib/data/index.ts, scripts/check-dist-no-dev.mjs). True otherwise (dev, tests, e2e).
+    define: {
+      __FG_MOCK_AUTH__: JSON.stringify(
+        !(domains ?? "")
+          .split(",")
+          .map((name) => name.trim())
+          .includes("auth"),
+      ),
+    },
     server: { proxy },
     preview: { proxy },
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },

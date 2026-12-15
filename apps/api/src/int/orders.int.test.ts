@@ -287,6 +287,7 @@ describe("definer functions", () => {
          from pg_proc p where p.pronamespace = 'core'::regnamespace and p.prosecdef order by 1`,
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
+      "accept_mission",
       "account_for_login",
       "address_book_backfill",
       "assert_order_actor",
@@ -309,6 +310,7 @@ describe("definer functions", () => {
       "driver_devices_driver_check",
       "driver_enrol",
       "driver_me",
+      "driver_missions",
       "driver_sign_in_row",
       "lock_assign",
       "lock_loss",
@@ -319,10 +321,12 @@ describe("definer functions", () => {
       "login_account",
       "loss_json",
       "mark_phone_verified",
+      "mission_arrived",
       "move_parcel",
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
+      "refuse_mission",
       "rehash_password",
       "remove_driver_device",
       "reopen_claim",
@@ -411,13 +415,23 @@ describe("definer functions", () => {
         "driver_create_account",
         "driver_devices_driver_check",
         "set_driver_duty",
+        "driver_missions",
+        "accept_mission",
+        "refuse_mission",
+        "mission_arrived",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_driver_writer",
-          app: ["remove_driver_device", "touch_driver_device", "set_driver_duty"].includes(
-            f.proname,
-          ),
+          app: [
+            "remove_driver_device",
+            "touch_driver_device",
+            "set_driver_duty",
+            "driver_missions",
+            "accept_mission",
+            "refuse_mission",
+            "mission_arrived",
+          ].includes(f.proname),
           ro: false,
           worker: false,
         });
@@ -874,12 +888,17 @@ describe("RV-21: protected columns", () => {
       const { order } = await fresh("confirmed");
       const before = await orderRow(order);
       expect(before.ended_at).toBeNull();
+      // JS dates keep milliseconds only, Postgres keeps microseconds: two updates in the same millisecond would read
+      // as equal here. Wait a few ms so that "moves" is measurable (flaky on CI otherwise, #269).
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+      await tick();
       // The status is moved by the owner of the tables here (the app login cannot, GH-22 RV-21): the trigger is the same.
       await q("update core.orders set status = 'delivered' where id = $1", [order]);
       const after = await orderRow(order);
       expect(after.ended_at).not.toBeNull();
       expect(after.updated_at.getTime()).toBeGreaterThan(before.updated_at.getTime());
       // A later edit moves updated_at, never ended_at.
+      await tick();
       await app().withActor(staff("agent"), (tx) =>
         tx.execute(sql`update core.orders set recipient_id = recipient_id where id = ${order}`),
       );

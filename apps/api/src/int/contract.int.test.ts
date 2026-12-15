@@ -106,7 +106,7 @@ beforeAll(async () => {
     )
   ).rows[0].id as string;
   await q(
-    `insert into core.missions (order_id, kind, status, arrived_at) values ($1, 'pickup', 'arrived', now())`,
+    `insert into core.missions (order_id, kind, status, accepted_at, arrived_at) values ($1, 'pickup', 'arrived', '2000-01-01T00:00:00Z', now())`,
     [assigned],
   );
   const canceled = (
@@ -232,6 +232,29 @@ beforeAll(async () => {
   const phone = (
     await q("select id from core.driver_devices where driver_id = $1", [enrolled.driverId])
   ).rows[0].id as string;
+  // GH-205 DA3: two live missions for this driver (an offer on a confirmed order, and an accepted delivery leg with a COD-free cash
+  // amount), so listMissions answers 200 with real rows and the response schema is checked on them.
+  {
+    const confirmed = (
+      await q(
+        `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+         values ('FG-MSSN-0001', $1, $1, 'standard', 'cashDelivery', 'recipient', 10000, $2, $3, 'confirmed', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
+        [account, address, recipient],
+      )
+    ).rows[0].id as string;
+    await q(
+      `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1)`,
+      [confirmed],
+    );
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status) values ($1, $2, 'pickup', 'proposed')`,
+      [confirmed, enrolled.driverId],
+    );
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, accepted_at) values ($1, $2, 'delivery', 'accepted', now())`,
+      [confirmed, enrolled.driverId],
+    );
+  }
   driverBearer = await new SessionStore(redis).create(enrolled.driverId, true, driverFrom, {
     deviceId: phone,
     bearer: true,
@@ -261,7 +284,14 @@ afterAll(async () => {
 
 // Schemathesis 4 tests the running API against the bundled contract. Only the operations that have a
 // handler are included; each PR adds its own `--include-operation-id` as it lands (PR 4a, PR 4b).
-const IMPLEMENTED = ["getHealth", "listServices", "createZoneCheck", "getQuote", "getTracking"];
+const IMPLEMENTED = [
+  "getHealth",
+  "getStaging",
+  "listServices",
+  "createZoneCheck",
+  "getQuote",
+  "getTracking",
+];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
 async function schemathesis(
@@ -315,7 +345,13 @@ describe("Schemathesis against the contract", () => {
   // GH-25 T60: the staff sign-in answers 401 to a schema-valid body that is not a staff member with the right code, which Schemathesis
   // reads as "rejected" (`positive_data_acceptance`); the contract documents that 401, and 429 after the limits. Every other check runs.
   it("finds no difference on createStaffSession, which answers 401 for a valid body", async () => {
-    await schemathesis(["createStaffSession"], ["unsupported_method", "positive_data_acceptance"]);
+    // GH-192: the sign-in needs an allowed Origin without a cookie; without it every generated request is a 403 and the run checks
+    // only the guard (a 403 counts as a valid rejection), never the validation (400).
+    await schemathesis(
+      ["createStaffSession"],
+      ["unsupported_method", "positive_data_acceptance"],
+      [`Origin: ${ORIGIN}`],
+    );
   });
 
   // GH-22: the order routes, signed in as a customer who owns an order. createOrder refuses a schema-valid body in many ways
@@ -441,6 +477,16 @@ describe("Schemathesis against the contract", () => {
   it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
     await schemathesis(
       ["getDriverDuty", "setDriverDuty"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${driverBearer}`],
+    );
+  });
+  // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
+  // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
+  // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
+  it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${driverBearer}`],
     );
