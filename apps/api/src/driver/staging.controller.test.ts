@@ -1,0 +1,78 @@
+import "reflect-metadata";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { loadOperations } from "../http/spec.ts";
+import type { Db } from "../db/index.ts";
+import { StagingController, StagingService } from "./staging.controller.ts";
+
+// GH-205 T-sim S1 (Helmi, 15 Dec): the API tells its own staging switch, so the test driver can refuse a non-staging API before it
+// sends a PIN. The switch itself is read in SQL (the catalog read of the enrolment definers); the database test is
+// src/int/staging.int.test.ts.
+
+/** A Db whose one query answers `rows` and records the SQL text it was given. */
+const dbWith = (rows: unknown[], seen: string[] = []) =>
+  ({
+    withNoActor: async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        execute: async (q: { queryChunks?: unknown[] }) => {
+          seen.push(JSON.stringify(q.queryChunks ?? q));
+          return { rows };
+        },
+      }),
+  }) as unknown as Db;
+
+describe("GH-205 S1: StagingService reads the switch", () => {
+  it("true only when the database says true", async () => {
+    expect(await new StagingService(dbWith([{ on: true }])).enrolOn()).toBe(true);
+  });
+
+  it("false for false, for no row and for anything that is not the boolean true", async () => {
+    for (const rows of [[{ on: false }], [], [{ on: "t" }], [{ on: 1 }], [{}]])
+      expect(await new StagingService(dbWith(rows)).enrolOn()).toBe(false);
+  });
+
+  it("reads the catalog the way the definers do: database level, setrole 0, this database, no session setting", async () => {
+    const seen: string[] = [];
+    await new StagingService(dbWith([{ on: false }], seen)).enrolOn();
+    const text = seen.join(" ");
+    expect(text).toContain("pg_db_role_setting");
+    expect(text).toContain("setrole = 0");
+    expect(text).toContain("current_database()");
+    expect(text).toContain("fastgo.staging_enrol=on");
+    expect(text).not.toMatch(/current_setting/);
+  });
+});
+
+describe("GH-205 S1: GET /v1/staging", () => {
+  const operation = loadOperations().get("getStaging");
+
+  it("is in the contract: GET /v1/staging, public, an addition", () => {
+    expect(operation).toMatchObject({ method: "GET", path: "/v1/staging" });
+  });
+
+  it("the controller answers exactly { staging_enrol } and no other field", async () => {
+    for (const on of [true, false])
+      expect(
+        await new StagingController({ enrolOn: async () => on } as StagingService).get(),
+      ).toEqual({
+        staging_enrol: on,
+      });
+  });
+
+  let app: NestFastifyApplication | undefined;
+  afterAll(() => app?.close());
+
+  it("over HTTP, with no session: 200 and the body", async () => {
+    app = await createApp(
+      { trustProxy: false },
+      {
+        controllers: [StagingController],
+        providers: [{ provide: StagingService, useValue: { enrolOn: async () => true } }],
+      },
+    );
+    const r = await app.inject({ method: "GET", url: "/v1/staging" });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ staging_enrol: true });
+  });
+});
