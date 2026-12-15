@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useReducer } from "react";
+import { createContext, useContext } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
-import { useLocale } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { driverAuthPort, type DriverSession } from "@/lib/data";
 import { signInRedirect } from "@/lib/guard";
+import { useRestoring, useSessionChanges } from "@/lib/session-restore";
+import { DarkFrame } from "@/screens/dark-frame";
 
 const SessionContext = createContext<DriverSession | null>(null);
 
@@ -15,19 +17,26 @@ export function useSession(): DriverSession {
 
 /**
  * Guard of every screen except AL01, AL22 and not-found (LIV-01): no valid session sends to AL01 with the target kept.
- * The session is read again on every render (RV-19), and when another tab changes the storage (sign-out there, RV-33).
+ * The session is read again on every render (RV-19), and when the port says it changed (a 401, a sign-out here or in another tab, RV-33).
+ * While the server is asked who is signed in (app start), a loading state shows: the driver is not sent to AL01 on a guess.
  */
 export function RequireSession() {
   const locale = useLocale();
+  const t = useTranslations("driverApp");
   const { pathname, search } = useLocation();
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
-
-  useEffect(() => {
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, []);
+  const restoring = useRestoring();
+  useSessionChanges();
 
   const session = driverAuthPort().currentSession();
+  if (session === null && restoring) {
+    return (
+      <DarkFrame>
+        <p role="status" className="text-center text-on-inverse-muted">
+          {t("loading")}
+        </p>
+      </DarkFrame>
+    );
+  }
   if (session === null) return <Navigate replace to={signInRedirect(locale, pathname, search)} />;
   return (
     <SessionContext value={session}>

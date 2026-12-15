@@ -283,6 +283,13 @@ describe("GH-118: a real SIGTERM on the api process", () => {
           REDIS_URL: redisUrl,
           AUTH_SECRET: "s".repeat(40),
           TOTP_KEY: Buffer.alloc(32, 6).toString("base64"), // required at boot since GH-25 (RV-27: every place that starts the process)
+          // GH-27 (RV-27): the contact form's captcha key and file store are required at boot too. The S3 client connects only when a
+          // file is sent, which this test never does, so no store runs behind the endpoint.
+          ALTCHA_HMAC_KEY: "h".repeat(40),
+          S3_ENDPOINT: "http://127.0.0.1:9",
+          S3_BUCKET: "gofast-files-test",
+          S3_ACCESS_KEY: "test-access",
+          S3_SECRET_KEY: "test-secret",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });

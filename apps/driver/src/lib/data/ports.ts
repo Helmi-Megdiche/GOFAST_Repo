@@ -9,7 +9,8 @@ export type DriverSession = { driverId: string; firstName: string; deviceId: str
 
 export type DeviceStatus =
   | { known: false }
-  | { known: true; driver: { id: string; firstName: string }; lockedUntil: number | null };
+  /** `firstName` is all the public lookup gives (contract `DriverDeviceHint`: no id). It is empty when the lookup was rate limited (429). */
+  | { known: true; driver: { firstName: string }; lockedUntil: number | null };
 
 export type SignInResult =
   | { ok: true; session: DriverSession }
@@ -18,19 +19,37 @@ export type SignInResult =
   | { ok: false; reason: "locked"; lockedUntil: number }
   | { ok: false; reason: "unknownDevice" | "badFormat" | "unavailable" };
 
+/** `ok: false`: the server did not confirm the end of the session (lost answer, 403, 5xx), so the driver is still signed in. */
+export type SignOutResult = { ok: true } | { ok: false };
+
 /** LIV-01: known device and PIN. */
 export interface DriverAuthPort {
   deviceStatus(): Promise<DeviceStatus>;
   /**
-   * The API adapter (not built yet) sends `transport` (`signInTransport()` in `lib/platform.ts`): `bearer` in the Android app, `cookie`
-   * in the iPhone PWA and the browser. With `bearer` it keeps the answer's `session_token` only in the Android Keystore (a secure
-   * storage plugin), never in localStorage or Preferences. With `cookie` it keeps nothing: the httpOnly session cookie is the session.
+   * The API adapter sends `transport` (`signInTransport()` in `lib/platform.ts`): `bearer` in the Android app, `cookie`
+   * in the iPhone PWA and the browser. With `cookie` it keeps nothing but the answer in memory: the httpOnly session cookie is the
+   * session. With `bearer` (step A1b, not built) it will keep the answer's `session_token` only in the Android Keystore (a secure
+   * storage plugin), never in localStorage or Preferences; until then the API adapter answers `unavailable` on Android.
    */
   signIn(pin: string): Promise<SignInResult>;
-  /** The valid session of this device, or null. Read again from the stored device and driver every time (RV-19). */
+  /**
+   * The valid session of this device, or null. Mock: read again from the stored device and driver every time (RV-19). API: the answer
+   * of the server kept in memory only (never stored), set by `restore` or `signIn` and cleared by any 401 or by `signOut`.
+   */
   currentSession(): DriverSession | null;
-  /** Ends the session. The device id, the enrolment and the PIN count stay. */
-  signOut(): void;
+  /**
+   * Asks the server who is signed in (once at app start, before the guard runs). Mock: `currentSession()`. API: `GET /v1/driver/session`;
+   * a 401 clears the memory, a network error or a 5xx changes nothing (RV-31: a session is dropped only when the server says so).
+   */
+  restore(): Promise<DriverSession | null>;
+  /**
+   * Ends the session. The device id, the enrolment and the PIN count stay. The API adapter tells the server and leaves only on 204 or
+   * 401 (already over); on a lost answer, a 403 or a 5xx the cookie may still be valid, so the session stays and the result is
+   * `ok: false` (RV-31). The mock always answers `ok: true`.
+   */
+  signOut(): Promise<SignOutResult>;
+  /** Calls `listener` when the session changes here or elsewhere (a sign-in, a sign-out, a 401, another tab). Returns the unsubscribe. */
+  subscribe(listener: () => void): () => void;
 }
 
 export type DutyState = { onDuty: boolean; since: string | null };

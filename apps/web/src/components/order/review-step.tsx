@@ -116,7 +116,7 @@ function Review({
   const session = getSession();
   const allowAccount = canPayOnAccount(session);
   // R605: what the account owes for returned parcels, shown before it blocks the order.
-  // The api gives no amount yet, so there is no line there (GH-125).
+  // The api has GET /v1/me/balance (GH-182); the web does not read it yet, so no line there (GH-125).
   const returnBalance = orderAccountPort().returnBalanceMillimes(session?.accountId ?? null) ?? 0;
   // For the SMS note only: the click asks again.
   const proven = draftPhoneProven(draft);

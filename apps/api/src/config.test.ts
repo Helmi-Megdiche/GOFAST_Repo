@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig, requireBackends } from "./config.ts";
+import {
+  EXAMPLE_ALTCHA_HMAC_KEY,
+  EXAMPLE_S3_SECRET_KEY,
+  loadConfig,
+  requireBackends,
+  requireContact,
+} from "./config.ts";
 
 describe("loadConfig", () => {
   it("has defaults", () => {
@@ -122,5 +128,55 @@ describe("loadConfig", () => {
     expect(() =>
       loadConfig({ NODE_ENV: "production", TOTP_KEY: Buffer.alloc(32, 5).toString("base64") }),
     ).toThrow(/SMS_PROVIDER/);
+  });
+});
+
+describe("GH-27: the contact form's settings", () => {
+  const prod = {
+    NODE_ENV: "production",
+    TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+  } as const;
+  const contact = {
+    ALTCHA_HMAC_KEY: "a".repeat(40),
+    S3_ENDPOINT: "http://s3:8333",
+    S3_BUCKET: "gofast-files",
+    S3_ACCESS_KEY: "ak",
+    S3_SECRET_KEY: "real-secret",
+  };
+
+  it("RV-27: production refuses the example ALTCHA_HMAC_KEY and the example S3_SECRET_KEY; development accepts them", () => {
+    expect(() =>
+      loadConfig({ ...prod, ...contact, ALTCHA_HMAC_KEY: EXAMPLE_ALTCHA_HMAC_KEY }),
+    ).toThrow(/ALTCHA_HMAC_KEY.*example/);
+    expect(() => loadConfig({ ...prod, ...contact, S3_SECRET_KEY: EXAMPLE_S3_SECRET_KEY })).toThrow(
+      /S3_SECRET_KEY.*example/,
+    );
+    // CONTROL: real values pass these checks (the next refusal is the fake SMS sender, which is not about them).
+    expect(() => loadConfig({ ...prod, ...contact })).toThrow(/SMS_PROVIDER/);
+    expect(
+      loadConfig({ ALTCHA_HMAC_KEY: EXAMPLE_ALTCHA_HMAC_KEY, S3_SECRET_KEY: EXAMPLE_S3_SECRET_KEY })
+        .altchaHmacKey,
+    ).toBe(EXAMPLE_ALTCHA_HMAC_KEY);
+  });
+
+  it("an ALTCHA_HMAC_KEY under 32 characters and an S3_ENDPOINT that is not a URL are refused", () => {
+    expect(() => loadConfig({ ALTCHA_HMAC_KEY: "short" })).toThrow(/ALTCHA_HMAC_KEY/);
+    expect(() => loadConfig({ S3_ENDPOINT: "not a url" })).toThrow(/S3_ENDPOINT/);
+  });
+
+  it("the api cannot start without the captcha key and the file store; the region defaults to us-east-1", () => {
+    expect(() => requireContact(loadConfig({}))).toThrow(
+      /Missing environment: ALTCHA_HMAC_KEY, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY/,
+    );
+    expect(requireContact(loadConfig(contact))).toEqual({
+      altchaHmacKey: "a".repeat(40),
+      s3: {
+        endpoint: "http://s3:8333",
+        bucket: "gofast-files",
+        accessKey: "ak",
+        secretKey: "real-secret",
+        region: "us-east-1",
+      },
+    });
   });
 });

@@ -26,6 +26,34 @@ export const PROVISIONAL = {
    * resets it. Not in the cahier; NIST SP 800-63B asks for a cap. A question for GOFAST.
    */
   staffCodeFailuresBeforeLock: 10,
+  /**
+   * GH-27 (team decision, provisional, #189): how long an ALTCHA challenge of the contact form can be answered (minutes). Short: a
+   * solved challenge is good for one request only, and the form asks for a new one when it is sent.
+   */
+  captchaTtlMinutes: 10,
+  /**
+   * GH-27 (team decision, provisional, #189): the largest number of an ALTCHA challenge. The browser tries half of it on average
+   * (50 000 SHA-256, well under a second on a phone); raise it if spam gets through.
+   */
+  captchaMaxNumber: 100_000,
+  /**
+   * GH-27 (team decision, provisional, #189): per IP, new captcha challenges, and contact forms that reach the captcha check.
+   * Review M6: Tunisian mobile carriers put many people behind one IPv4 (CGNAT), so these per-IP values (and `multipartReadsPerIp`
+   * below) may refuse a real person on a busy evening: GOFAST can raise them (listed in #189 with the other provisional values).
+   */
+  captchaChallengesPerIp: { limit: 30, windowMs: 10 * 60_000 },
+  contactRequestsPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  /**
+   * GH-27 review S1 (a), (b), (c) (technical caps, not business rules, provisional, #189; source: the review of 14 Dec 2026, S1):
+   * - `multipartMaxInFlight`: multipart bodies read or handled at the same time by one api process (12 x about 10 MB held at most);
+   * - `multipartReadDeadlineMs`: a body must arrive within this time, else the request is destroyed (a 5 MB file in 60 s is
+   *   about 85 kbit/s, a poor mobile link);
+   * - `multipartReadsPerIp`: multipart POSTs per IP before the body is read, valid or not. Higher than `contactRequestsPerIp`
+   *   (10 per hour) so the service's own 400-then-429 order holds for normal use.
+   */
+  multipartMaxInFlight: 12,
+  multipartReadDeadlineMs: 60_000,
+  multipartReadsPerIp: { limit: 60, windowMs: 60 * 60_000 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;
