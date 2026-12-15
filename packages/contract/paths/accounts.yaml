@@ -10,6 +10,7 @@ post:
     probe e-mails.
   tags: [auth]
   x-roles: [public]
+  x-opens-session: true
   x-replay: none
   x-cahier: addition
   security: []

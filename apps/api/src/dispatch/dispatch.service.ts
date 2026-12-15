@@ -1,0 +1,412 @@
+import type { components } from "@fastgo/contract";
+import {
+  checkLossValidation,
+  checkOrderMove,
+  checkOrderSlots,
+  checkParcelMove,
+  checkUnassign,
+  checkStaffParcelMove,
+  nextOrderOutcome,
+  STAFF_PARCEL_MOVES,
+  type StaffParcelMove,
+} from "@fastgo/domain";
+import type { EndReason, MissionStatus, OrderStatus, ParcelStatus } from "@fastgo/domain";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+
+export type LossDeclarationIn = components["schemas"]["LossDeclarationCreate"];
+export type LossValidateIn = components["schemas"]["LossValidate"];
+export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
+export type ParcelMoveIn = components["schemas"]["ParcelMove"];
+export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
+export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
+export type RescheduleIn = components["schemas"]["OrderReschedule"];
+export type RescheduleOut = components["schemas"]["OrderRescheduled"];
+type Window = { start_at: string; end_at: string };
+/** `core.lock_reschedule`: the state of the order, its service and the windows it stores (B2, R7). */
+export type LockedReschedule = {
+  orderStatus: OrderStatus;
+  service: string;
+  pickupSlot: Window | null;
+  deliverySlot: Window | null;
+};
+export type RescheduleDecision =
+  | { kind: "replay"; result: RescheduleOut }
+  | {
+      kind: "reschedule";
+      from: OrderStatus;
+      start: string;
+      end: string;
+      /** B2 (R3): the staff member's reason, the note of the event; null when none. */
+      reasonNote: string | null;
+    };
+export type AssignmentIn = components["schemas"]["AssignmentCreate"];
+export type AssignmentOut = components["schemas"]["Assignment"];
+export type AssignmentEndOut = components["schemas"]["AssignmentEnd"];
+export type UnassignQuery = {
+  mission_id: string;
+  from: "proposed" | "accepted" | "arrived";
+  /** B2 (R3): the staff member's optional reason, the note of the events. */
+  reason?: string;
+};
+
+/** `core.lock_assign`: what assigning needs, under the lock (R4, B1). */
+export type LockedAssign = {
+  orderStatus: OrderStatus;
+  driverEligible: boolean;
+  /** The active pickup mission of the order (proposed, accepted or arrived, not ended), if any. */
+  activeMission: { id: string; status: MissionStatus } | null;
+};
+/** `core.lock_mission`: the mission and the state of its order, under the lock. */
+export type LockedMission = {
+  orderId: string;
+  orderStatus: OrderStatus;
+  mission: {
+    id: string;
+    kind: "pickup" | "delivery";
+    status: MissionStatus;
+    endReason: EndReason;
+    driverId: string | null;
+  };
+};
+export type AssignDecision = { kind: "assign"; orderStatus: OrderStatus };
+export type UnassignMissionDecision =
+  | { kind: "replay"; result: AssignmentEndOut }
+  | {
+      kind: "unassign";
+      from: MissionStatus;
+      endReason: "withdrawn" | "driverRemoved";
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+      /** B2 (R3): the staff member's reason, the note of the events; null when none. */
+      reasonNote: string | null;
+    };
+
+/** What `core.lock_parcel` says, under the lock: all the API needs to decide a move on one parcel (RV-22). */
+export type LockedParcel = {
+  orderId: string;
+  orderStatus: OrderStatus;
+  parcelStatus: ParcelStatus;
+  attempts: number;
+  /** Every parcel of the order, by id, to derive the order outcome (nextOrderOutcome). */
+  parcels: { id: string; status: ParcelStatus }[];
+  /** The open (not validated) declaration of this parcel, if any. */
+  openDeclaration: LossDeclarationOut | null;
+};
+/** `core.lock_loss`: the same, for the parcel of a declaration, plus the declaration. */
+export type LockedLoss = LockedParcel & { declaration: LossDeclarationOut };
+
+export type DeclareDecision =
+  | { kind: "replay"; declaration: LossDeclarationOut }
+  | { kind: "declare"; expectedStatus: ParcelStatus; reason: string };
+export type ValidateDecision =
+  | { kind: "replay"; declaration: LossDeclarationOut }
+  | {
+      kind: "validate";
+      expectedParcel: ParcelStatus;
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+    };
+
+export type ParcelMoveDecision =
+  | { kind: "replay"; parcel: ParcelMoveOut }
+  | {
+      kind: "move";
+      from: ParcelStatus;
+      to: ParcelStatus;
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+      /** The note of the event (R3): required for a return, null for a retry and a found. */
+      reasonNote: string | null;
+    };
+
+/** The storage of the loss moves. Each call takes the locks, calls `decide` with what it read, and writes what `decide` says (or nothing). */
+export interface DispatchPort {
+  declareLoss(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => DeclareDecision,
+    now: () => Date,
+  ): Promise<{ declaration: LossDeclarationOut; created: boolean }>;
+  validateLoss(
+    actor: Actor,
+    declarationId: string,
+    decide: (f: LockedLoss) => ValidateDecision,
+    now: () => Date,
+  ): Promise<LossDeclarationOut>;
+  /** R4: lock the order, decide, write one `proposed` pickup mission. */
+  assignMission(
+    actor: Actor,
+    orderId: string,
+    driverId: string,
+    decide: (f: LockedAssign) => AssignDecision,
+    now: () => Date,
+  ): Promise<AssignmentOut>;
+  /** R4: lock the order of a mission, decide, end the mission (and move the order back to `confirmed` when it was `assigned`). */
+  unassignMission(
+    actor: Actor,
+    missionId: string,
+    decide: (f: LockedMission) => UnassignMissionDecision,
+    now: () => Date,
+  ): Promise<AssignmentEndOut>;
+  /** B2: lock the order, decide, give a `pickup_failed` order its new pickup window and put it back to `confirmed`. */
+  rescheduleOrder(
+    actor: Actor,
+    orderId: string,
+    decide: (f: LockedReschedule) => RescheduleDecision,
+    now: () => Date,
+  ): Promise<RescheduleOut>;
+  /** A staff move on a parcel (retry, found): lock, decide, write. */
+  moveParcel(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => ParcelMoveDecision,
+    now: () => Date,
+  ): Promise<ParcelMoveOut>;
+}
+
+const conflict = (field: string, reason: string) =>
+  new ApiError("STATE_CONFLICT", [{ name: field, reason }]);
+
+/**
+ * RV-22: a staff reason is stored as a note. PostgreSQL text cannot hold a NUL character (22021, a 500), and the contract's `string` allows
+ * it: 400 before any lock or write. The length (1 to 500 where the contract says so) is the contract's, checked by the validator.
+ */
+function noteOf(field: string, value: string | undefined): string | null {
+  if (value === undefined) return null;
+  if (value.includes("\u0000"))
+    throw new ApiError("VALIDATION_FAILED", [{ name: field, reason: "invalid" }]);
+  return value;
+}
+
+/** A parcel from which the domain allows `lost` (PARCEL_NEXT), judged with the state of its order. */
+const lostable = (f: LockedParcel): boolean =>
+  "ok" in checkParcelMove(f.parcelStatus, "lost", f.orderStatus);
+
+/** The staff moves of the incidents (26a). Every rule is the domain's; this class orders the checks and maps the refusals. */
+export class DispatchService {
+  private readonly now: () => Date;
+  constructor(private readonly d: { port: DispatchPort; now?: () => Date }) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  /** DR11, step 1. Replay by state: the person whose declaration is still open gets it back. */
+  async declareLoss(
+    actor: Actor,
+    parcelId: string,
+    body: LossDeclarationIn,
+  ): Promise<{ declaration: LossDeclarationOut; created: boolean }> {
+    const reason = noteOf("reason", body.reason)!;
+    return this.d.port.declareLoss(
+      actor,
+      parcelId,
+      (f) => {
+        if (f.openDeclaration) {
+          if (f.openDeclaration.declared_by === actor.userId)
+            return { kind: "replay", declaration: f.openDeclaration };
+          throw conflict("parcel", "alreadyDeclared");
+        }
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        if (!lostable(f)) throw conflict("from", "notLostable");
+        return { kind: "declare", expectedStatus: f.parcelStatus, reason };
+      },
+      this.now,
+    );
+  }
+
+  /**
+   * DR11, step 2, R1. Never the person who declared it: 403 SAME_ACTOR comes first, before the replay and the state checks, and before
+   * any write. A declaration the caller already validated answers again with no new event.
+   */
+  async validateLoss(actor: Actor, id: string, body: LossValidateIn): Promise<LossDeclarationOut> {
+    return this.d.port.validateLoss(
+      actor,
+      id,
+      (f) => {
+        if (!("ok" in checkLossValidation(f.declaration.declared_by, actor.userId)))
+          throw new ApiError("SAME_ACTOR");
+        if (f.declaration.validated_by !== null) {
+          if (f.declaration.validated_by === actor.userId)
+            return { kind: "replay", declaration: f.declaration };
+          throw conflict("declaration", "alreadyValidated");
+        }
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        if (!lostable(f)) throw conflict("from", "notLostable");
+        // The order derives from its parcels once this one is lost (nextOrderOutcome), under the same lock.
+        const after = f.parcels.map((p) => (p.id === f.declaration.parcel_id ? "lost" : p.status));
+        const { status } = nextOrderOutcome(f.orderStatus, after);
+        return {
+          kind: "validate",
+          expectedParcel: f.parcelStatus,
+          orderFrom: f.orderStatus,
+          orderTo: status,
+        };
+      },
+      this.now,
+    );
+  }
+
+  /** R2, R501, DR10: a failed delivery goes back to the depot, with an attempt left. */
+  retry(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "retry", body, null);
+  }
+
+  /** DR10 (depot work): a parcel declared lost that turns up is back at the depot; a final order stays final (H4). */
+  found(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "found", body, null);
+  }
+
+  /**
+   * B2, R7, DR10. Replay by state: an order already `confirmed` with this window answers again. The window goes through the one rule of the
+   * slots (checkOrderSlots, the same as create) with the delivery slot stored on the order and the API clock, before any write.
+   */
+  async reschedule(actor: Actor, id: string, body: RescheduleIn): Promise<RescheduleOut> {
+    const reasonNote = noteOf("reason", body.reason);
+    return this.d.port.rescheduleOrder(
+      actor,
+      id,
+      (f) => {
+        const same = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+        if (
+          f.orderStatus === "confirmed" &&
+          f.pickupSlot &&
+          same(f.pickupSlot.start_at, body.slot.start_at) &&
+          same(f.pickupSlot.end_at, body.slot.end_at)
+        )
+          return { kind: "replay", result: { id, status: "confirmed", pickup_slot: body.slot } };
+        if (body.from !== f.orderStatus) throw conflict("from", "staleFrom");
+        // The move comes from the domain (ORDER_NEXT), not a status written here. With the contract's `from` (pickup_failed
+        // only) and the staleFrom check above it cannot refuse today: it keeps the one rule source if `from` ever widens.
+        if (!("ok" in checkOrderMove(f.orderStatus, "confirmed")))
+          throw conflict("from", "staleFrom");
+        const wrong = checkOrderSlots(
+          { serviceCode: f.service, serviceSlot: f.deliverySlot, pickupSlot: body.slot },
+          this.now().getTime(),
+        );
+        // Supervisor ruling (26a round 1): a scheduled order whose stored delivery slot is over needs a new delivery slot,
+        // which this route does not change (staff cancel instead): the domain's rule, on `service.slot`.
+        if (wrong.some((w) => w.name === "service.slot"))
+          throw new ApiError("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]);
+        if (wrong.some((w) => w.name === "sender.slot"))
+          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
+        return {
+          kind: "reschedule",
+          from: f.orderStatus,
+          start: body.slot.start_at,
+          end: body.slot.end_at,
+          reasonNote,
+        };
+      },
+      this.now,
+    );
+  }
+
+  /** DR08, R4, B1. The checks in this order: an active mission, the state of the order, the driver. The second assign never reaches a write. */
+  assign(actor: Actor, body: AssignmentIn): Promise<AssignmentOut> {
+    return this.d.port.assignMission(
+      actor,
+      body.order_id,
+      body.driver_id,
+      (f) => {
+        if (f.activeMission) throw conflict("order", "alreadyAssigned");
+        // The order goes `assigned` when the driver accepts: assignable is what ORDER_NEXT allows to move there (one rule source).
+        if (!("ok" in checkOrderMove(f.orderStatus, "assigned")))
+          throw conflict("order", "notAssignable");
+        if (!f.driverEligible)
+          throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
+        return { kind: "assign", orderStatus: f.orderStatus };
+      },
+      this.now,
+    );
+  }
+
+  /** DR08, R4. A mission already taken back is answered again (RV-25); `from` is the state the staff member saw; the rest is the domain's. */
+  async unassign(actor: Actor, q: UnassignQuery): Promise<AssignmentEndOut> {
+    const reasonNote = noteOf("reason", q.reason);
+    return this.d.port.unassignMission(
+      actor,
+      q.mission_id,
+      (f) => {
+        const m = f.mission;
+        if (
+          m.kind === "pickup" &&
+          m.status === "finished" &&
+          (m.endReason === "withdrawn" || m.endReason === "driverRemoved") &&
+          (m.endReason === "withdrawn") === (q.from === "proposed")
+        )
+          return {
+            kind: "replay",
+            result: {
+              mission_id: m.id,
+              order_id: f.orderId,
+              status: "finished",
+              end_reason: m.endReason,
+              order_status: "confirmed",
+            },
+          };
+        if (q.from !== m.status) throw conflict("from", "staleFrom");
+        const checked = checkUnassign(m, f.orderStatus);
+        if ("refused" in checked) throw conflict("mission", "notUnassignable");
+        return {
+          kind: "unassign",
+          from: m.status,
+          endReason: checked.endReason,
+          orderFrom: checked.orderFrom,
+          orderTo: checked.orderTo,
+          reasonNote,
+        };
+      },
+      this.now,
+    );
+  }
+
+  /** R501, DR10: staff send a parcel back, with a reason, at any attempt count (Q8). */
+  async returnParcel(actor: Actor, id: string, body: ParcelReturnIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "return", body, noteOf("reason", body.reason));
+  }
+
+  /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */
+  private staffMove(
+    actor: Actor,
+    id: string,
+    kind: StaffParcelMove,
+    body: ParcelMoveIn,
+    reasonNote: string | null,
+  ): Promise<ParcelMoveOut> {
+    const to = STAFF_PARCEL_MOVES[kind].to;
+    return this.d.port.moveParcel(
+      actor,
+      id,
+      (f) => {
+        if (f.parcelStatus === to)
+          return {
+            kind: "replay",
+            parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
+          };
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        const checked = checkStaffParcelMove(kind, {
+          status: f.parcelStatus,
+          attempts: f.attempts,
+        });
+        if ("refused" in checked) {
+          if (checked.refused === "attemptsExhausted")
+            throw new ApiError("RULE_REFUSED", [{ name: "attempts", reason: "attemptsExhausted" }]);
+          throw conflict(
+            "from",
+            { retry: "notRetryable", found: "notLost", return: "notReturnable" }[kind],
+          );
+        }
+        const after = f.parcels.map((p) => (p.id === id ? to : p.status));
+        return {
+          kind: "move",
+          from: f.parcelStatus,
+          to,
+          orderFrom: f.orderStatus,
+          orderTo: nextOrderOutcome(f.orderStatus, after).status,
+          reasonNote,
+        };
+      },
+      this.now,
+    );
+  }
+}

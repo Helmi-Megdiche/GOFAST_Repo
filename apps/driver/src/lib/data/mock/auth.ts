@@ -7,23 +7,19 @@ import {
 } from "@fastgo/domain";
 import { now } from "../../clock";
 import { readItem, removeItem, writeItem } from "../../storage";
+import { DEVICE_ID_KEY, getDeviceId } from "../device-id";
 import { findDriver } from "../fixtures/drivers";
-import type { DeviceStatus, DriverAuthPort, DriverSession, SignInResult } from "../ports";
+import type {
+  DeviceStatus,
+  DriverAuthPort,
+  DriverSession,
+  SignInResult,
+  SignOutResult,
+} from "../ports";
 import { DEVICES_KEY, PIN_STATE_KEY, readTable, writeTable } from "./tables";
 
-export const DEVICE_ID_KEY = "fg.driver.deviceId";
+export { DEVICE_ID_KEY, getDeviceId };
 export const SESSION_KEY = "fg.driver.session";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The id of this device, created on first launch and kept. A stored value that is not a UUID is replaced. */
-export function getDeviceId(): string {
-  const stored = readItem(DEVICE_ID_KEY);
-  if (stored !== null && UUID.test(stored)) return stored;
-  const id = crypto.randomUUID();
-  writeItem(DEVICE_ID_KEY, id);
-  return id;
-}
 
 const isString = (value: unknown): value is string => typeof value === "string";
 const isPinState = (value: unknown): value is PinState => {
@@ -53,6 +49,9 @@ export function enrollDevice(deviceId: string, driverId: string): boolean {
 }
 
 export function createMockAuthPort(): DriverAuthPort {
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+
   function currentSession(): DriverSession | null {
     const raw = readItem(SESSION_KEY);
     if (raw === null) return null;
@@ -80,7 +79,7 @@ export function createMockAuthPort(): DriverAuthPort {
       const lock = pinLock(state, now());
       return {
         known: true,
-        driver: { id: driver.id, firstName: driver.firstName },
+        driver: { firstName: driver.firstName },
         lockedUntil: lock.locked ? lock.until : null,
       };
     },
@@ -108,6 +107,7 @@ export function createMockAuthPort(): DriverAuthPort {
         if (!writeItem(SESSION_KEY, JSON.stringify({ driverId: driver.id, deviceId }))) {
           return { ok: false, reason: "unavailable" };
         }
+        notify();
         return {
           ok: true,
           session: { driverId: driver.id, firstName: driver.firstName, deviceId },
@@ -121,8 +121,24 @@ export function createMockAuthPort(): DriverAuthPort {
 
     currentSession,
 
-    signOut(): void {
+    async restore() {
+      return currentSession();
+    },
+
+    async signOut(): Promise<SignOutResult> {
       removeItem(SESSION_KEY);
+      notify();
+      return { ok: true };
+    },
+
+    subscribe(listener) {
+      // Another tab changes the stored session: the `storage` event is its signal.
+      listeners.add(listener);
+      window.addEventListener("storage", listener);
+      return () => {
+        listeners.delete(listener);
+        window.removeEventListener("storage", listener);
+      };
     },
   };
 }

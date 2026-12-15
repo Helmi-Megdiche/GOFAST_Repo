@@ -17,7 +17,9 @@ MissionStop:
       description: The délégation, in French, as `QuoteZone.zone_name`.
     note:
       type: [string, "null"]
-      description: The landmark or instruction of the address. Null when there is none.
+      description: >-
+        The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on
+        both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none.
     latitude:
       type: [number, "null"]
       minimum: -90
@@ -45,10 +47,109 @@ MissionParcels:
       type: integer
       minimum: 0
       description: The declared weight (`weight_declared_g` of the parcels), in grams.
+    items:
+      description: >-
+        P1c: the parcels one by one (barcode and offline check). Not in `required` only so that the API can adopt it in a later
+        slice (additive); once it does, it is always present on an `accepted` or `arrived` mission and absent while the
+        mission is `proposed` (an offer shows the totals only).
+      type: array
+      items: { $ref: "#/MissionParcel" }
+MissionParcel:
+  type: object
+  description: One parcel of the mission, for the scan (LIV-05) and for the offline code check (R402).
+  required: [parcel_id, barcode, offline_check]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    barcode:
+      type: string
+      description: The parcel's code-barre (BO-08, one per parcel); what `pickedUp` carries.
+    offline_check:
+      description: >-
+        R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by
+        the signed-in driver, in `accepted` or `arrived`: never in an offer, never in a WebSocket payload, never in a log. Null
+        for a pickup mission.
+      oneOf: [{ $ref: "#/OfflineCheck" }, { type: "null" }]
+OfflineCheck:
+  type: object
+  description: >-
+    What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit
+    code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts
+    it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code,
+    never per mission (two salts would let a driver intersect two buckets). Derivation, the same on the phone and on the API:
+    PBKDF2-HMAC-SHA256 with the password the 4-digit code as ASCII bytes, the salt the 16 random bytes of `salt` followed by the 16
+    bytes of `parcel_id` (the UUID without dashes, big-endian, as 16 bytes), `iterations` rounds, a derived key of 32 bytes (there is
+    no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`,
+    salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations:
+    derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers
+    a verified proof or `deliveryFailed`, when the mission ends, at sign-out, and at `valid_until`.
+    Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not
+    yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and
+    the attempt limit of R401 (no value: GOFAST decides).
+  required: [alg, salt, iterations, fingerprint, max_attempts, valid_until]
+  example:
+    alg: pbkdf2-sha256-t8
+    salt: AAECAwQFBgcICQoLDA0ODw
+    iterations: 100000
+    fingerprint: b6
+    max_attempts: 2
+    valid_until: "2026-12-15T21:00:00Z"
+  additionalProperties: false
+  properties:
+    alg:
+      type: string
+      const: pbkdf2-sha256-t8
+      description: >-
+        PBKDF2-HMAC-SHA256, password = the code as ASCII, salt = `salt` bytes then the 16 bytes of `parcel_id`, dkLen 32, the first
+        byte kept (`t8`, 8 bits), computed by WebCrypto on Android and in the iPhone PWA. Full derivation and a test vector on
+        `OfflineCheck`.
+    salt:
+      type: string
+      description: 16 random bytes, base64url without padding (the encoding is the contract's choice, the cahier gives none).
+    iterations:
+      type: integer
+      minimum: 1
+      description: >-
+        The PBKDF2 iteration count stored with this fingerprint, the one used to make it. Not the current setting: the setting may
+        change later, this count stays with the code. A server setting at the time of making (PROVISIONAL, [À FIXER]).
+    fingerprint:
+      type: string
+      pattern: "^[0-9a-f]{2}$"
+      description: The first 8 bits of the result as two lowercase hexadecimal characters.
+    max_attempts:
+      type: integer
+      minimum: 1
+      description: >-
+        The attempts left to the phone: the R401 limit minus the wrong codes already counted by the server at the time of sending
+        (one shared budget). At least 1: when no attempt is left, `offline_check` is null and the code is checked online (agent
+        after the limit). It is the phone's guide only: the server compares with its own count at reception
+        (`POST /v1/parcels/{id}/proofs`), not with this value. The R401 limit is a server setting with no value yet ([À FIXER], GOFAST decides).
+    valid_until:
+      description: After it the phone wipes the check and the code can only be verified online. A server setting (PROVISIONAL, [À FIXER]).
+      $ref: "common.yaml#/UtcTimestamp"
 Mission:
   type: object
   description: >-
     A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
+    `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by
+    default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when
+    R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his
+    cash handover) or when the parcel goes through the depot.
+    The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or
+    `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`),
+    those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still
+    `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the
+    departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it,
+    lines 34 and 47 do not name the trigger; a
+    parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the
+    proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by the driver's `deliveryFailed` (then R501, regles.md line 48) or by
+    a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it
+    `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to
+    Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a
+    reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed`
+    does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss
+    declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only
+    to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused.
     The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set.
   required:
     - id
@@ -104,8 +205,10 @@ Mission:
       description: >-
         The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the
         order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg
-        collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it
-        carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3).
+        collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08,
+        `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is
+        `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the
+        sum is 0.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     proof_level:
       description: >-
@@ -150,17 +253,41 @@ MissionRefuseRequest:
       description: >-
         Free text, required. Its minimum and maximum length are server settings (G-33, unsourced, setting): the contract only
         refuses an empty one. A text that breaks the settings answers 400 VALIDATION_FAILED on `reason`.
-MissionEventType:
-  type: string
-  description: >-
-    The kind of event the phone reports. `arrived`: the driver is at the pickup or the delivery address; it sets `arrived_at`.
-    Other types join with their features, each with its own plan (#183).
-  enum: [arrived]
-MissionEventRequest:
+MissionPosition:
   type: object
   description: >-
+    The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For a delivery proof it is what
+    R403 compares with the address.
+  required: [lat, lng, accuracy_m]
+  additionalProperties: false
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90 }
+    lng: { type: number, minimum: -180, maximum: 180 }
+    accuracy_m:
+      type: number
+      minimum: 0
+      description: The phone's estimate of the error, in metres.
+MissionEventRequest:
+  description: >-
     The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of
-    the action and reuses `event_id` on a retry.
+    the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone
+    sent this request, by its clock; the server compares it with its reception time, and a gap over the skew makes the phone's
+    clock untrusted for the time checks of R402) and the optional `position`.
+  oneOf:
+    - $ref: "#/MissionEventArrived"
+    - $ref: "#/MissionEventPickedUp"
+    - $ref: "#/MissionEventPickupFailed"
+    - $ref: "#/MissionEventDeliveryFailed"
+  discriminator:
+    propertyName: type
+    mapping:
+      arrived: "#/MissionEventArrived"
+      pickedUp: "#/MissionEventPickedUp"
+      pickupFailed: "#/MissionEventPickupFailed"
+      deliveryFailed: "#/MissionEventDeliveryFailed"
+MissionEventArrived:
+  type: object
+  description: The driver is at the address. Moves the mission from `accepted` to `arrived`.
   required: [event_id, occurred_at, type]
   additionalProperties: false
   properties:
@@ -170,4 +297,234 @@ MissionEventRequest:
     occurred_at:
       description: When the driver did it, by the phone's clock. The server records its own reception time besides.
       $ref: "common.yaml#/UtcTimestamp"
-    type: { $ref: "#/MissionEventType" }
+    client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    position: { $ref: "#/MissionPosition" }
+    type: { type: string, const: arrived }
+MissionEventPickedUp:
+  type: object
+  description: >-
+    LIV-05, LIV-06, BO-08. Pickup mission, `arrived`. `parcels` are the barcodes scanned, one per parcel; the order becomes
+    `Prise en charge` when at least one is scanned (regles.md line 33), the scanned parcels become `taken`, and the pickup mission is
+    `finished`. The parcels not scanned go to `canceled` (Annulé, "colis jamais remis au livreur", regles.md line 53) and take no
+    part in the delivery leg; the order keeps going with the scanned ones. Whether GOFAST wants this for a parcel the sender
+    forgot is for Helmi to confirm; the cahier text is followed.
+  required: [event_id, occurred_at, type, parcels]
+  additionalProperties: false
+  properties:
+    event_id: { $ref: "common.yaml#/ResourceId" }
+    occurred_at: { $ref: "common.yaml#/UtcTimestamp" }
+    client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    position: { $ref: "#/MissionPosition" }
+    type: { type: string, const: pickedUp }
+    parcels:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { type: string, minLength: 1 }
+      description: The barcodes scanned. An unknown barcode, or one of another order, answers 400 on `parcels` with the reason `unknownBarcode`.
+MissionEventPickupFailed:
+  type: object
+  description: >-
+    R502 for a pickup, regles.md "Collecte ratée" ("avec une photo"). Pickup mission, `arrived`. The order becomes `pickup_failed`
+    and the pickup mission is `finished`; staff reschedule (26a) or cancel.
+  required: [event_id, occurred_at, type, reason_code, photo_id]
+  additionalProperties: false
+  properties:
+    event_id: { $ref: "common.yaml#/ResourceId" }
+    occurred_at: { $ref: "common.yaml#/UtcTimestamp" }
+    client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    position: { $ref: "#/MissionPosition" }
+    type: { type: string, const: pickupFailed }
+    reason_code: { $ref: "#/FailureReasonCode" }
+    reason_note:
+      description: >-
+        Free text. Required, not blank, when `reason_code` is `other` ("commentaire obligatoire"): 400 on `reason_note` with the
+        reason `required`. Its maximum length is a server setting (unsourced).
+      type: string
+    photo_id: { $ref: "#/PhotoId" }
+FailureReasonCode:
+  type: string
+  description: >-
+    R502, GOFAST's answers of 6 Nov 2026: recipient absent, phone unreachable, recipient refuses the parcel, address incorrect or
+    not found, other. The domain's `FAILURE_REASONS`, copied value for value (a test imports `FAILURE_REASONS` from `@fastgo/domain` and compares).
+  enum: [recipientAbsent, phoneUnreachable, recipientRefused, addressIncorrect, other]
+PhotoId:
+  description: >-
+    The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once: an unknown one, one of another mission or one
+    already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`.
+  $ref: "common.yaml#/ResourceId"
+ParcelProofRequest:
+  type: object
+  description: >-
+    LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or
+    offline. The parcel is the path's. The only proof kind is the code, and every parcel gets one (plan of #230, source of the choice). This is
+    narrower than the cahier's table of proofs (GOFAST answers D8: the code only with COD, a photo with position otherwise; LIV-07 is
+    L1): a gap, noted in the PR, for Helmi and GOFAST to settle. Fields follow the
+    `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location`
+    (here `position`).
+  required: [event_id, occurred_at, client_sent_at, proof]
+  additionalProperties: false
+  properties:
+    event_id: { $ref: "common.yaml#/ResourceId" }
+    occurred_at:
+      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered.
+      $ref: "common.yaml#/UtcTimestamp"
+    client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    position: { $ref: "#/MissionPosition" }
+    proof: { $ref: "#/DeliveryProof" }
+DeliveryProof:
+  type: object
+  required: [kind, code, checked_offline, offline_failed_attempts]
+  additionalProperties: false
+  properties:
+    kind: { type: string, const: code }
+    code:
+      type: string
+      pattern: "^[0-9]{4}$"
+      description: The recipient's code, 4 digits (plan of #230, R402 design).
+    checked_offline:
+      type: boolean
+      description: True when the phone checked the code against `offline_check` without a network.
+    offline_failed_attempts:
+      type: integer
+      minimum: 0
+      description: >-
+        The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over
+        the attempts the server has left for the parcel (not the `max_attempts` the phone was given), together with the proof, is treated
+        as a tampered app (R404): same rejected path.
+ProofStatus:
+  type: string
+  enum: [verified, rejected]
+ProofRejectReason:
+  type: string
+  description: >-
+    Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
+    breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; makes no compare), `stateChanged` (the proof was captured before the parcel left
+    `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Only `codeInvalid` counts for R401 and
+    closes the `agentRequired` gate (R401 "codes faux répétés"; R402 asks only for a time check): `timeOutOfWindow`, `clockUntrusted`,
+    `missionEnded` and `stateChanged` do not count and do not close it.
+  enum: [codeInvalid, timeOutOfWindow, clockUntrusted, missionEnded, stateChanged]
+ProofResult:
+  type: object
+  description: The answer of `POST /v1/parcels/{id}/proofs`.
+  required: [parcel_id, proof_status, reason, mission_status]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    proof_status:
+      description: >-
+        `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline:
+        true`). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof
+        is stored with `code_verified` false. For `stateChanged` no state changes (the parcel already left `in_transit`; `code_verified`
+        is the result of the compare; R407 alert). An agent alert goes out. The phone does not resend that queued item. After a time
+        rejection an online proof stays open; only `codeInvalid` closes the `agentRequired` gate (R401).
+      $ref: "#/ProofStatus"
+    reason:
+      description: Null when `verified`.
+      oneOf: [{ $ref: "#/ProofRejectReason" }, { type: "null" }]
+    mission_status:
+      description: >-
+        The status of the delivery mission after this proof: `finished` once every parcel is settled (a verified proof, a
+        `deliveryFailed` or an agent's decision).
+      $ref: "common.yaml#/MissionStatus"
+MissionEventDeliveryFailed:
+  type: object
+  description: >-
+    R501, R502, LIV-06. Delivery mission, `arrived`. One entry per parcel whose delivery failed, each with its own photo (a photo
+    is usable once). The parcel becomes `delivery_failed` and its attempts count one more; the return follows R501 and the retry
+    and return routes of 26a.
+  required: [event_id, occurred_at, type, parcels]
+  additionalProperties: false
+  properties:
+    event_id: { $ref: "common.yaml#/ResourceId" }
+    occurred_at: { $ref: "common.yaml#/UtcTimestamp" }
+    client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    position: { $ref: "#/MissionPosition" }
+    type: { type: string, const: deliveryFailed }
+    parcels:
+      type: array
+      minItems: 1
+      items: { $ref: "#/FailedParcel" }
+FailedParcel:
+  type: object
+  required: [parcel_id, reason_code, photo_id, offline_failed_attempts]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    reason_code: { $ref: "#/FailureReasonCode" }
+    reason_note:
+      description: >-
+        Required, not blank, when `reason_code` is `other` (R502); else 400 on `parcels[i].reason_note`, reason `required`.
+      type: string
+    photo_id: { $ref: "#/PhotoId" }
+    offline_failed_attempts:
+      type: integer
+      minimum: 0
+      description: The wrong codes the phone refused offline for this parcel; the server adds them to the count (R401).
+MissionPhotoInput:
+  type: object
+  description: A `multipart/form-data` body with one file part named `file`.
+  required: [file]
+  additionalProperties: false
+  properties:
+    file:
+      type: string
+      format: binary
+      description: One jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes").
+MissionPhotoNotStored:
+  type: object
+  description: >-
+    The answer 200 of `POST /v1/missions/{id}/photos` for a queued photo that arrives after the mission can no longer take it
+    (cancel, `finished`, or, for a pickup mission only, a reassignment, regles.md line 31; a delivery mission is never reassigned in L1): nothing is stored, the phone drops the photo and its queue drains.
+  required: [stored, reason]
+  additionalProperties: false
+  properties:
+    stored: { type: boolean, const: false }
+    reason: { type: string, const: missionEnded }
+MissionPhotoCreated:
+  type: object
+  required: [photo_id]
+  additionalProperties: false
+  properties:
+    photo_id: { $ref: "common.yaml#/ResourceId" }
+ParcelFailure:
+  type: object
+  description: The latest failure of a parcel (R502).
+  required: [reason_code, reason_note, at, photo_id]
+  additionalProperties: false
+  properties:
+    reason_code: { $ref: "#/FailureReasonCode" }
+    reason_note: { type: [string, "null"] }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+    photo_id:
+      description: Read with `GET /v1/photos/{id}`. Null when there is none.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+ParcelQueueItem:
+  type: object
+  description: A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09).
+  required: [parcel_id, barcode, order_id, tracking_number, status, attempts, last_failure]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    barcode: { type: string }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    status: { $ref: "common.yaml#/ParcelStatus" }
+    attempts:
+      type: integer
+      minimum: 0
+      description: The delivery attempts that failed so far (R501).
+    last_failure:
+      description: Null when the parcel never failed.
+      oneOf: [{ $ref: "#/ParcelFailure" }, { type: "null" }]
+ParcelQueueList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/ParcelQueueItem" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.

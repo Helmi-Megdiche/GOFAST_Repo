@@ -1,0 +1,232 @@
+import {
+  CLAIM_MESSAGE_MAX_CHARS,
+  canReopen,
+  canReply,
+  isClaimCategory,
+  isValidTrackingCode,
+  normalizeTrackingCode,
+  type ClaimCategory,
+  type ClaimState,
+} from "@fastgo/domain";
+import type { components } from "@fastgo/contract";
+import type {
+  ClaimContext,
+  ClaimDetail,
+  ClaimOrderInfo,
+  ClaimRow,
+  CreateClaimResult,
+  PostMessageResult,
+  ReopenResult,
+} from "../data/claims";
+import type { ClaimsPort } from "../data/ports";
+import type { createApiClient } from "./client";
+import { asErrorBody, fieldNamesOf } from "./errors";
+import { fail, listAll } from "./orders-read";
+
+type Client = ReturnType<typeof createApiClient>;
+type Summary = components["schemas"]["TicketSummary"];
+type Detail = components["schemas"]["TicketDetail"];
+type ApiOrder = components["schemas"]["Order"];
+
+/**
+ * ESP-06 (GH-33): the claims on the real API, `/v1/tickets` (C06, C07). Nothing is kept here: no row
+ * outlives the call that read it. RV-28: the L1 contract has no attachment, no invoice number and no
+ * order block on a claim, so none is invented; the screens hide what is missing (`attachmentsAvailable`,
+ * `declaredValueUnknown`). Every refusal the contract lists is mapped to the mock's result; 401 and any
+ * other answer throw (AuthRequiredError, ServerError), a cut is a NetworkError from the client.
+ */
+
+const REF = /^T-[0-9]{4,}$/;
+
+const stateOf = (state: Summary["state"]): ClaimState =>
+  state === "to_complete" ? "toComplete" : state;
+
+/** A category the web has no label for is shown as "other", never as a raw key. */
+const categoryOf = (category: string): ClaimCategory =>
+  isClaimCategory(category) ? category : "other";
+
+const rowOf = (ticket: Summary): ClaimRow => ({
+  ref: ticket.ref,
+  category: categoryOf(ticket.category),
+  orderCode: ticket.order_code,
+  state: stateOf(ticket.state),
+  updatedAt: ticket.updated_at,
+});
+
+/** What the api gives of an order: its code, and its service when the order was read. Nothing else is known. */
+const orderInfo = (code: string, service: ClaimOrderInfo["service"]): ClaimOrderInfo => ({
+  code,
+  service,
+  declaredValueMillimes: null,
+  declaredValueUnknown: true,
+  deliveredAt: null,
+});
+
+function detailOf(ticket: Detail): ClaimDetail {
+  const state = stateOf(ticket.state);
+  return {
+    ref: ticket.ref,
+    category: categoryOf(ticket.category),
+    state,
+    createdAt: ticket.created_at,
+    updatedAt: ticket.updated_at,
+    invoiceNumber: null,
+    order: orderInfo(ticket.order_code, null),
+    messages: ticket.messages.map((m) => ({
+      id: m.id,
+      from: m.author === "client" ? "you" : "staff",
+      at: m.created_at,
+      body: m.body,
+      attachments: [],
+    })),
+    reopenableUntil: state === "resolved" ? ticket.reopenable_until : null,
+    canReply: canReply(state),
+    canReopen: canReopen(state),
+  };
+}
+
+/** The 400 of a message: blank is "required", over the cap is "too long", a NUL or anything else is "invalid". */
+function messageRefusal(
+  error: unknown,
+): "messageRequired" | "messageTooLong" | "messageInvalid" | null {
+  const fields = asErrorBody(error)?.error.fields ?? [];
+  const field = fields.find((f) => f.name === "message");
+  if (!field) return null;
+  if (field.reason === "minLength") return "messageRequired";
+  return field.reason === "maxLength" ? "messageTooLong" : "messageInvalid";
+}
+
+function stateReason(error: unknown): string | null {
+  const fields = asErrorBody(error)?.error.fields ?? [];
+  return fields.find((f) => f.name === "status")?.reason ?? null;
+}
+
+const isKeyReused = (error: unknown) => asErrorBody(error)?.error.code === "KEY_REUSED";
+
+export function createApiClaims(client: Client): ClaimsPort {
+  /** The order of hers with this number, read by its number (RV-32: the row must carry it). */
+  async function findOrder(code: string): Promise<ApiOrder | null> {
+    if (!isValidTrackingCode(code)) return null;
+    const tracking = normalizeTrackingCode(code);
+    const { data, error, response } = await client.GET("/v1/orders", {
+      params: { query: { tracking, limit: 1 } },
+    });
+    if (!response.ok || !data) fail(response.status, error);
+    return data.items.find((o) => o.tracking_number === tracking) ?? null;
+  }
+
+  return {
+    kind: "api",
+    attachmentsAvailable: false,
+    // S2: the contract caps the text as sent (code points, as the API's Ajv counts them), not the trimmed text.
+    messageProblem: (message) => ([...message].length > CLAIM_MESSAGE_MAX_CHARS ? "tooLong" : null),
+
+    async list() {
+      const { data, error, response } = await client.GET("/v1/tickets", { cache: "no-store" });
+      if (!response.ok || !data) fail(response.status, error);
+      return data.map(rowOf);
+    },
+
+    async get(_session, ref) {
+      if (!REF.test(ref)) return { status: "notFound" };
+      const { data, error, response } = await client.GET("/v1/tickets/{id}", {
+        cache: "no-store",
+        params: { path: { id: ref } },
+      });
+      if (response.status === 404) return { status: "notFound" };
+      if (!response.ok || !data) fail(response.status, error);
+      return { status: "found", claim: detailOf(data) };
+    },
+
+    async context(_session, query): Promise<ClaimContext> {
+      // No invoice is hers here: the invoices are not on the api yet, so none can be contested.
+      if (query.facture) return { status: "notFound" };
+      if (query.commande) {
+        const order = await findOrder(query.commande);
+        if (!order) return { status: "notFound" };
+        return {
+          status: "ready",
+          invoiceNumber: null,
+          orders: [
+            { code: order.tracking_number, service: order.service, createdAt: order.created_at },
+          ],
+          selected: orderInfo(order.tracking_number, order.service),
+        };
+      }
+      const all = await listAll(client);
+      return {
+        status: "ready",
+        invoiceNumber: null,
+        orders: all.map((o) => ({
+          code: o.tracking_number,
+          service: o.service,
+          createdAt: o.created_at,
+        })),
+        selected: null,
+      };
+    },
+
+    async create(_session, input, key): Promise<CreateClaimResult> {
+      const { data, error, response } = await client.POST("/v1/tickets", {
+        params: { header: { "Idempotency-Key": key } },
+        body: { order_code: input.orderCode, category: input.category, message: input.message },
+      });
+      if (response.ok && data) return { status: "created", ref: data.ref, replay: false };
+      if (response.status === 409 && isKeyReused(error)) {
+        return { status: "refused", error: "idempotencyConflict" };
+      }
+      if (response.status === 422 && fieldNamesOf(error).includes("order_code")) {
+        return { status: "refused", error: "orderNotFound" };
+      }
+      if (response.status === 400) {
+        if (fieldNamesOf(error).includes("category")) {
+          return { status: "refused", error: "categoryInvalid" };
+        }
+        const message = messageRefusal(error);
+        if (message) return { status: "refused", error: message };
+      }
+      if (response.status === 403) return { status: "refused", error: "accessDenied" };
+      return fail(response.status, error);
+    },
+
+    async postMessage(_session, ref, input, key): Promise<PostMessageResult> {
+      if (!REF.test(ref)) return { status: "notFound" };
+      const { error, response } = await client.POST("/v1/tickets/{id}/messages", {
+        params: { path: { id: ref }, header: { "Idempotency-Key": key } },
+        body: { message: input.message },
+      });
+      if (response.ok) return { status: "sent", replay: false };
+      if (response.status === 404) return { status: "notFound" };
+      if (response.status === 409) {
+        if (isKeyReused(error)) return { status: "refused", error: "idempotencyConflict" };
+        const reason = stateReason(error);
+        if (reason === "resolved") return { status: "closed" };
+        if (reason === "archived") return { status: "archived" };
+      }
+      if (response.status === 400) {
+        const message = messageRefusal(error);
+        if (message) return { status: "refused", error: message };
+      }
+      if (response.status === 403) return { status: "refused", error: "accessDenied" };
+      return fail(response.status, error);
+    },
+
+    async reopen(_session, ref): Promise<ReopenResult> {
+      if (!REF.test(ref)) return { status: "notFound" };
+      // Replay by state (x-replay: state): no key. 200 is "as it is now", so the state in the answer says
+      // whether it is open (reopened) or the claim was not resolved (to_complete: notClosed, as the mock).
+      const { data, error, response } = await client.POST("/v1/tickets/{id}/reopen", {
+        params: { path: { id: ref } },
+      });
+      if (response.ok && data) {
+        return data.state === "open" ? { status: "reopened" } : { status: "notClosed" };
+      }
+      if (response.status === 404) return { status: "notFound" };
+      if (response.status === 403) return { status: "denied" };
+      if (response.status === 409 && stateReason(error) === "archived") {
+        return { status: "archived" };
+      }
+      return fail(response.status, error);
+    },
+  };
+}

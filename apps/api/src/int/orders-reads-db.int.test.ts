@@ -90,8 +90,8 @@ const mission = async (
   } = {},
 ) =>
   q(
-    `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at)
-     values ($1, $2, $3, ${o.arrivedAgo ? `now() - interval '${o.arrivedAgo}'` : "null"}, $4, now() - interval '${o.offeredAgo ?? "0 minutes"}')`,
+    `insert into core.missions (order_id, kind, status, accepted_at, refusal_reason, arrived_at, end_reason, offered_at)
+     values ($1, $2, $3, '2000-01-01T00:00:00Z', case when $3::text = 'refused' then 'indisponible' end, ${o.arrivedAgo ? `now() - interval '${o.arrivedAgo}'` : "null"}, $4, now() - interval '${o.offeredAgo ?? "0 minutes"}')`,
     [order, o.kind ?? "pickup", o.status ?? "accepted", o.endReason ?? null],
   );
 
@@ -149,7 +149,8 @@ describe("GH-120a pickup_arrivals: what it returns", () => {
     });
     await mission(o, { kind: "delivery", arrivedAgo: "20 minutes", offeredAgo: "5 minutes" });
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).toBeNull(); // nothing counts: not arrived
-    await mission(o, { arrivedAgo: "15 minutes", offeredAgo: "10 minutes" });
+    // GH-26 B1 (0028): one ACTIVE pickup mission per order, so the older mission that counts is a finished one (a pickup that was done: a rescheduled order).
+    await mission(o, { status: "finished", arrivedAgo: "15 minutes", offeredAgo: "10 minutes" });
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).not.toBeNull();
     await mission(o, { offeredAgo: "1 minutes" }); // a newer mission that has not arrived replaces it, as in lock_order
     expect((await arrivals(owner(), [o]))[0]!.arrived_at).toBeNull();
@@ -354,7 +355,7 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
       },
     ) =>
       q(
-        `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`,
+        `insert into core.missions (order_id, kind, status, arrived_at, end_reason, offered_at, created_at, accepted_at, refusal_reason) values ($1, $2, $3, $4, $5, $6, $7, '2000-01-01T00:00:00Z', case when $3::text = 'refused' then 'indisponible' end)`,
         [
           order,
           o.kind ?? "pickup",
@@ -372,15 +373,15 @@ describe("GH-120a F2 (RV-15): one pick rule for the pickup mission", () => {
     await add(everything, { kind: "delivery", offered: 90, arrived: 91 });
     await add(everything, { offered: 10, arrived: 14 }); // the only one that counts
     const newerWins = await newOrder();
-    await add(newerWins, { offered: 10, arrived: 20 });
+    await add(newerWins, { status: "finished", offered: 10, arrived: 20 }); // GH-26 B1: the older one is a finished pickup, only one is active
     await add(newerWins, { offered: 30, arrived: 41 });
     const newerNotArrived = await newOrder();
-    await add(newerNotArrived, { offered: 10, arrived: 20 });
+    await add(newerNotArrived, { status: "finished", offered: 10, arrived: 20 });
     await add(newerNotArrived, { offered: 30, arrived: null }); // the newer one has not arrived: the answer is null
     const sameOffer = await newOrder(); // same `offered_at`: the later `created_at` decides
     await q(
-      `insert into core.missions (order_id, kind, status, arrived_at, offered_at, created_at) values
-         ($1, 'pickup', 'accepted', $2, $4, $4), ($1, 'pickup', 'accepted', $3, $4, $5)`,
+      `insert into core.missions (order_id, kind, status, arrived_at, offered_at, created_at, accepted_at) values
+         ($1, 'pickup', 'finished', $2, $4, $4, '2000-01-01T00:00:00Z'), ($1, 'pickup', 'accepted', $3, $4, $5, '2000-01-01T00:00:00Z')`,
       [sameOffer, at(21), at(22), at(40), at(41)],
     );
     const deliveryOnly = await newOrder();

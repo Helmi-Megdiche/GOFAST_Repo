@@ -24,6 +24,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/captcha-challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A captcha challenge for a public form
+         * @description Addition to the cahier (GH-27, FE-06). A new ALTCHA challenge (self-hosted proof of work, no third party, no cookie) for the contact form. Nothing is stored when it is made; the answer is checked by POST /v1/contact-requests. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`). Never cached (`Cache-Control: no-store`).
+         */
+        get: operations["getCaptchaChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List cash sessions
+         * @description FIN-06, DR27, R304, R701-R705. Staff (management, operations, logistics, accountant, cashier) see every driver's session; a driver sees only their own (EX17), and `driver_id` is ignored for a driver. Newest first (by `opened_at`), cursor pagination. `late` keeps the `open` or `declared` sessions past their handover time (R304, D8); a `counted`, `gapPending`, `escalated` or `closed` session is never late. A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once it is `declared`, new collections open a new session. `ceilings.*.held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`). Money is in millimes. The totals are computed from the entries, never typed (R705).
+         */
+        get: operations["listCashSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a cash session with its entries
+         * @description FIN-06, DR27, R304, R701-R705. The session and its entries. Another driver's session answers 404 for a driver (EX17). The total is computed from the entries and never typed (R705). A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once it is `declared`, new collections open a new session. `ceilings.*.held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`). `late` is true for an `open` or `declared` session past its handover time only (R304, D8).
+         */
+        get: operations["getCashSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree or disagree with the count
+         * @description FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session; any other answer makes it `gapPending`. The two digital receipts (one for the driver, one for the cashier, R702, D8, T27) are issued at this step in every case, whatever the gap and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         */
+        post: operations["confirmCashCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the cash of a session
+         * @description FIN-06, DR28, R705, D8. The cashier sends what they counted, and no expected amount: the server computes the total from the entries and the gap (counted minus expected). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDeclared` (the driver has not declared the handover); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (the gap is not 0 and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. The session becomes `counted` and waits for the driver (R702). The cashier sees the expected amount (DR27, A22) but cannot change it or validate the gap (R705).
+         */
+        post: operations["countCashSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare the cash handover
+         * @description FIN-06, D8, R701. The driver says how much cash they hand over; the server keeps the amount and compares nothing yet. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notOpen` (the session is not `open`); 422 RULE_REFUSED, reason `noCash` (the session has no collection, its total is 0). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         */
+        post: operations["declareCashHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash-sessions/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a cash gap
+         * @description FIN-06, DR29, R704, R705, CC2. The accountant or management settles a session in `gapPending` (or `escalated`) with a decision and a reason. Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve; an accountant on an `escalated` session also gets 409 `notPending`, only management decides it, R704); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming). 409 KEY_REUSED when the key was used with other content. An unjustified decision by the accountant is also kept in `escalation`.
+         */
+        post: operations["resolveCashGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the contact form (opens a ticket)
+         * @description Addition to the cahier (GH-27, FE-06). Opens a ticket of category `contact` with the request text as its first message, and the file if one is sent. The answer's `reference` (T-NNNN) is the acknowledgement on screen; no SMS is sent. Checks, in this order, all before anything is stored: 400 VALIDATION_FAILED for the form and the file (the size limit is enforced while reading the upload); 429 TOO_MANY_ATTEMPTS, limited per IP (a first, wider count is made before the body is read, and the same answer comes at once when the api is already reading too many uploads: send again after `Retry-After`); 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used; 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). Then the file is stored and the ticket is written in one transaction; 503 PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). The route is public: it never links the ticket to a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no second ticket.
+         */
+        post: operations["createContactRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a customer account by phone
+         * @description Addition to the cahier (BO-04, DR12). For the phone order: the agent gives the customer's E.164 phone and gets the account to use as `customer_id` of `createOrder`. One exact match or 404 NOT_FOUND. No list and no other search. Served by the API from P2 (#221). The phone order itself (staff roles and `customer_id` on `createOrder`) lands with its API in P2 (#221), so the guard never lets staff create an order the handler does not understand.
+         *     Roles are limited to Agent, Opérations and Admin (DR04): its only caller is the phone order. Each lookup is written to the audit log. Lookups are limited (429 TOO_MANY_ATTEMPTS, provisional value), so the route cannot be used to list accounts. A closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND as an unknown phone.
+         */
+        get: operations["findCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The back-office dashboard (screen A01)
+         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is absent for the others, never zero. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices": {
         parameters: {
             query?: never;
@@ -64,6 +265,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer a pickup to a driver
+         * @description DR08, R4. Creates one pickup mission, `proposed`, for an active driver account. The order stays `confirmed`: it becomes `assigned` when the driver accepts (driver app, not in this version). Idempotent by key (R202). No expiry is set on the proposal: GOFAST gave no delay (PROVISIONAL). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (the order is not `confirmed`) or `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED, reason `notADriver` on `driver_id`.
+         */
+        post: operations["assignMission"];
+        /**
+         * Take a pickup back from a driver
+         * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`. A mission of `kind: delivery` is always refused with `notUnassignable`: L1 has no removal or reassignment of a delivery-leg driver (a pickup mission only).
+         */
+        delete: operations["unassignMission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -93,7 +318,7 @@ export interface paths {
         };
         /**
          * Read the driver's availability
-         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own.
+         * @description Addition to the cahier (LIV-02 is a feature of the spec with no route in the table). Only the signed-in driver's own. The end of a session does not change `on_duty`. Dispatch must not trust `on_duty` alone: it also checks when the driver was last seen and their last position.
          */
         get: operations["getDriverDuty"];
         /**
@@ -168,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/loss-declarations/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a loss declaration (second step)
+         * @description DR11: Operations only, and never the person who declared it: that one answers 403 with the code SAME_ACTOR (technique-api.md:65), before anything is written. The 403 is either ACCESS_DENIED (the role) or SAME_ACTOR (the declarer). The parcel becomes `lost` and the order derives its state. Replay by state: a declaration already validated by the caller answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notLostable` (the domain allows no move to `lost` from the parcel's state) or `alreadyValidated` (by someone else).
+         */
+        post: operations["validateLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -184,7 +429,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final. After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -244,6 +489,26 @@ export interface paths {
         patch: operations["updateAddress"];
         trace?: never;
     };
+    "/v1/me/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The return balance of the signed-in private customer
+         * @description Addition to the cahier (R605, GH-182). The return fees the customer still owes, in millimes: one per returned parcel whose fee was not paid when it came back (PROVISIONAL: per parcel, G-35). While it is above 0, a new order paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue`, and closing the account with 409 `amountDue`. Paying it online is not offered (L3): it is settled in cash with GOFAST. Today it is always 0: the return flow that writes the fees comes with the driver work.
+         */
+        get: operations["getMyBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/recipients": {
         parameters: {
             query?: never;
@@ -301,7 +566,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired: an offer is still on at `expires_at` itself and over after it, as for accept and refuse; and whose order has not ended), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -323,7 +588,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a mission
-         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404.
+         * @description LIV-03. No body. Replay by state, checked first: a mission already `accepted` by the same driver answers 200 again with no new event, even after `expires_at` and even if the driver went off duty since. Otherwise the refusals, in this order, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); then 422 RULE_REFUSED `offDuty` (the driver is not on duty, see `PUT /v1/driver/duty`). Another driver's mission answers 404. Accepting a `delivery` mission is the departure toward the recipient: its parcels (`taken` or `at_depot`) go `in_transit` and the order goes to `in_transit` (En route) if still `picked_up`, in the same transaction. This departure trigger is a PROVISIONAL team choice (see `Mission`, "The delivery leg").
          */
         post: operations["acceptMission"];
         delete?: never;
@@ -343,9 +608,30 @@ export interface paths {
         put?: never;
         /**
          * Report an event of a mission
-         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`; for now the only type is `arrived`, which moves a mission from `accepted` to `arrived` (pickup or delivery). Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. The driver's position on each change (regles.md line 55) joins with the location step (D6) and is not in this version. Another driver's mission answers 404.
+         * @description Cahier, "Driver event" (R402). The body is the envelope `event_id`, `occurred_at`, `type`, plus the optional `client_sent_at` and `position`, and the fields of its type: `arrived` moves a mission from `accepted` to `arrived` (pickup or delivery); `pickedUp` (the parcels not scanned go to `canceled`, regles.md line 53), `pickupFailed` and `deliveryFailed` (P1c, LIV-05, LIV-06) need the mission `arrived`, `pickedUp` and `pickupFailed` on a `pickup` mission and `deliveryFailed` on a `delivery` mission (any other pair: 409 `illegalMove`). `deliveryFailed` needs each named parcel `in_transit` (it goes to `delivery_failed`); a parcel with a `rejected` or `agentRequired` proof is `in_transit`, so the driver may send it. The delivery proof is not an event of this route: it goes to `POST /v1/parcels/{id}/proofs`, and a delivery mission finishes when every parcel has a verified proof or a `deliveryFailed`. Event ids are scoped per driver. Replay by event: the same `event_id` with the same mission, `type` and `occurred_at` answers 200 with the current mission and changes nothing. The same `event_id` with another mission, `type` or `occurred_at` answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (this route replays by event, not by key, so KEY_REUSED is not the code here). A move the mission thread refuses (docs/spec/regles.md line 57, the domain's `checkMissionMove`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`, with nothing written, and records nothing: the same `event_id` can be sent again. `arrived_at` is the event's `occurred_at` when it is not before the acceptance of the mission and not later than the server's reception time plus a skew setting; otherwise 400 VALIDATION_FAILED on `occurred_at`, with nothing written. An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. `client_sent_at` is optional here; when it is sent and differs from the reception time by more than the skew, the phone's clock is untrusted: the event is kept with that mark (`clockUntrusted`, as on proofs) and is not refused. The driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`, `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type` or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`). For the three new types the 400 on the body also covers: `reason_note` missing for `other` (`required`), a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another mission or already used (`unknownPhoto`, `photoUsed`), a parcel named twice. A parcel not in the state the type needs (a parcel already `handed_over`, say) answers 409 STATE_CONFLICT with the field `parcels[i].status` and the reason `illegalMove`.
+         *     A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here). Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every parcel of the mission is settled (a verified proof, a `deliveryFailed` or an agent's decision); the phone wipes the `offline_check` of the answered parcels.
          */
         post: operations["createMissionEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the photo of a failure (R502)
+         * @description Addition to the cahier (plan of #230; the cahier gives no route for the photo of a failed pickup or delivery, R502, LIV-06). The photo goes through the API, not by a presigned upload, because it must be scanned (ClamAV, #216) before anyone can read it: the answer comes after the scan, so every `photo_id` answered is clean and stored. One jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes", narrowed to the two image types the app takes; the 5-file limit does not apply, one file per request); another type or a larger file answers 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`, a file the scan refuses 422 RULE_REFUSED on `file` with the reason `infected` (nothing is stored), and an unavailable scan or store 503 PROVIDER_UNAVAILABLE (send again). The `photo_id` is usable once, in a `pickupFailed` or `deliveryFailed` event of this mission (one photo per parcel); see `PhotoId`. The order of the answers: 400 on the file; 404 for another driver's mission (the mission is found in any state); replay of the `Idempotency-Key` (the first 201 again, before any state check); then the state. Allowed while the mission is `accepted` or `arrived`. A photo that arrives after the order was cancelled, the mission `finished` or, for a pickup mission only, reassigned (a queued photo, LIV-10; a delivery mission is never reassigned in L1) answers 200 `MissionPhotoNotStored` (`stored` false, reason `missionEnded`), nothing stored, so the phone's queue drains. A mission never `accepted` (`proposed`, `refused`, `expired`) answers 409 STATE_CONFLICT with the field `status` and the reason `illegalMove`. A photo taken offline is kept on the phone and sent when the network returns (LIV-10; on iPhone, when the app is reopened, R407). `Idempotency-Key` (R202): the same key with the same file answers the first 201 again and stores no second photo.
+         */
+        post: operations["createMissionPhoto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -382,12 +668,13 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account`, until contracts exist), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof. Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff; creating an order on behalf of a customer is not in this version.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -456,6 +743,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a failed pickup a new window
+         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+         */
+        post: operations["rescheduleOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List parcels by state (queue of undelivered parcels)
+         * @description Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09 (Ops, Agt, Log, SC, Adm; every other role gets 403). `status` is required and repeatable, so a screen asks for the queue it shows (for example `delivery_failed`). Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo of the last failure is read with `GET /v1/photos/{id}`.
+         */
+        get: operations["listParcels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A lost parcel is found (back to the depot)
+         * @description DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notLost`.
+         */
+        post: operations["foundParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/loss-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a parcel lost (first step)
+         * @description DR11, regles.md:52. The loss is declared here and validated by someone else (`/v1/loss-declarations/{id}/validate`). The parcel does not move yet. Replay by state: the person who already declared this parcel and whose declaration is still open gets it back with 200 and no new row. Refusals, with nothing written: 409 STATE_CONFLICT with the field `from` and the reason `staleFrom` (the parcel is elsewhere) or `notLostable` (the domain has no `lost` from that state); 409 with the field `parcel` and the reason `alreadyDeclared` (an open declaration of someone else).
+         */
+        post: operations["declareLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the delivery proof of a parcel
+         * @description Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, R401, R402. The driver of the delivery mission that holds the parcel, the mission `arrived`, sends the recipient's code, checked online or offline. The parcel is `in_transit`: it went there when the driver accepted the delivery mission (see `Mission`, "The delivery leg"). Every parcel has a code, so the proof kind is the code (plan of #230); photo proofs are a gap, noted in the PR.
+         *     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his delivery missions holds it (L1 has no removal or reassignment of a delivery-leg driver, so the mission keeps its driver); any other parcel, or an unknown one, 404. 3. Replay, before any state check: the same `event_id` with the same parcel and `occurred_at` answers again the first verdict and changes nothing, 200 `verified` or `rejected`, or the same 422 an online wrong code got first (it is recorded under its `event_id`, so a resend after a lost answer does not count the failure twice). 4. The same `event_id` with another parcel or `occurred_at`: 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver. 5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured after it answers 200 `rejected` with the reason `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A `missionEnded` rejection makes no compare, does not count for R401 and does not trigger the `agentRequired` gate of step 6. A proof captured before that moment, but received after the parcel left `in_transit` (it went `delivery_failed`, `lost` or `handed_over` by an agent) or the mission finished, is compared (the time checks, then the code) and stored with `code_verified` set to the result, but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof, online or offline, before the code is compared; nothing is stored. The phone drops the queued item on this answer. The gate closes ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`, `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not block the online retry (PROVISIONAL, Helmi's choice). 7. The code is compared (below).
+         *     The R401 count belongs to the parcel and is kept by the server, changed atomically under a row lock on the parcel (parallel tries, T53). Each proof sent adds its `offline_failed_attempts`, then its own guess, to the count before the compare. A right code that arrives while the count is within the limit is still `verified` (T53), whatever the wrong tries before it. A wrong code online answers 422 RULE_REFUSED on `proof.code` with the reason `codeInvalid` and `details.attempts_left`, stores no proof; when the count reaches the R401 limit the answer is 422 `agentRequired` and the parcel goes to an agent. The R401 limit is a server setting with no value ([À FIXER], GOFAST decides). A right code answers 200, `proof_status` `verified`: the parcel is `handed_over` and the proof is stored with `code_verified` true.
+         *     Offline (`checked_offline: true`) the server re-checks everything on reception, including the time: `occurred_at` not before the acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the `offline_check` nor the code's expiry, and never before the driver's previous event; and `client_sent_at` compared with the reception time (a gap over the skew means the phone's clock is untrusted; `client_sent_at` is required here). The time checks come first: when one fails, the code is NOT compared (the reason would tell whether the code was right, an oracle), and that rejection makes no compare and adds no guess of its own to the count; the phone's reported `offline_failed_attempts` are added to the count for every proof sent, this one included (stated here once). When all checks pass the answer is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not 422: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted` or `missionEnded`), the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, the phone does not resend the item. A rejected offline proof with the reason `codeInvalid` is a rejected proof for the gate (a time rejection is not): the next proof of the parcel answers 422 `agentRequired` (step 6), so the driver cannot guess the code by sending proofs again. `offline_failed_attempts` at or over the attempts the server has left for the parcel (the R401 limit minus the failures the server counted, read at reception; not the `max_attempts` the phone was given, which moves between reads) is the same rejected path plus a driver alert (R404). After a rejected proof the parcel's `offline_check` is null on the next read.
+         *     A parcel left `rejected` or `agentRequired` is settled by an agent (back-office), who hands it over with his own validation; the parcel is `in_transit`, so it ends by the driver's `deliveryFailed` on the events route and then R501 (regles.md line 48: retry or return from `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`, `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office alerts if a proof is missing after the end of the mission. A `position` far from the address does not refuse the proof: it raises an alert (R403) and the answer does not say so ([À FIXER], no value). The phone wipes the `offline_check` of the answered parcel. Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
+         */
+        post: operations["createParcelProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a failed delivery again (back to the depot)
+         * @description DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notRetryable`. Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
+         */
+        post: operations["retryParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a parcel back to the sender
+         * @description DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's. Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturnable`.
+         */
+        post: operations["returnParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/password-resets": {
         parameters: {
             query?: never;
@@ -510,6 +941,26 @@ export interface paths {
          * @description A wrong code gives 422 RULE_REFUSED with the field `code`, the reason `wrong`, `expired` or `noCode`, and `details.attempts_left`. Too many wrong codes lock the phone: 429 TOO_MANY_ATTEMPTS with `Retry-After`.
          */
         post: operations["verifyPhoneCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a failure photo (staff)
+         * @description Addition to the cahier (plan of #230, "staff photo read"). The photo of `ParcelFailure.photo_id`, the bytes of the jpeg or png. Same roles as `GET /v1/parcels`. A photo exists here only after the scan (see `POST /v1/missions/{id}/photos`), so there is no pending state; an unknown id answers 404. The 12 months of D9 (to be confirmed by the legal advisor) cover the proofs of delivery, not failure photos: the retention of a failure photo has no value yet ([À FIXER]).
+         */
+        get: operations["getPhoto"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -628,9 +1079,113 @@ export interface paths {
         put?: never;
         /**
          * Sign in to the back-office with a second factor
-         * @description T60, cahier p.54: the internal teams sign in with a second factor. Sets the session cookie (12 hours, not sliding) and answers with the signed-in person. A wrong password, an unknown account, a customer or a merchant, a driver (ticket #49), an account with no second factor enrolled, a closed account, a wrong code, a code outside the window and a code already used all give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer tells nothing more than a wrong password does. Attempts are limited per account and per IP (429 with `Retry-After`). After several wrong codes in a row (given with the right password), the account is locked until an administrator resets it with the operator command; a locked account gets the same 401 with the right code too.
+         * @description T60, cahier p.54: the internal teams sign in with a second factor. Sets the session cookie (12 hours, not sliding) and answers with the signed-in person. A wrong password, an unknown account, a customer or a merchant, a driver (ticket #49), an account with no second factor enrolled, a closed account, a wrong code, a code outside the window and a code already used all give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer tells nothing more than a wrong password does. Attempts are limited per account and per IP (429 with `Retry-After`). After several wrong codes in a row (given with the right password), the account is locked until an administrator resets it with the operator command; a locked account gets the same 401 with the right code too. GH-192: a call with no allowed Origin, or a body that is not JSON, answers 403 ACCESS_DENIED before any check, with or without a cookie (as the other routes that open a session).
          */
         post: operations["createStaffSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this API is a staging one
+         * @description Reports the database-level setting `fastgo.staging_enrol` (read from `pg_db_role_setting`, database level, `setrole` 0, exactly as the driver enrolment definers read it; a session `SET` cannot turn it on), so that staging tools (`driver:sim`) can refuse a non-staging API before they send a PIN. It reveals nothing else. Its answer is an addition to the cahier (supervisor on #205, 15 Dec 2026).
+         */
+        get: operations["getStaging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's claims
+         * @description The claims on the caller's orders (a merchant: on the company's orders, whoever opened them), newest change first. A member who left the company no longer sees its claims.
+         */
+        get: operations["listTickets"];
+        put?: never;
+        /**
+         * Open a claim on an order
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet (Part of #24).
+         */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one claim with its messages
+         * @description Addition to the cahier (the client space needs the detail). `{id}` is the reference `T-NNNN`. Internal notes are never returned (T30). Another account's claim answers 404 like an unknown one.
+         */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer on a claim
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. The archive date is 30 days after the FIRST closing of the claim (R804).
+         */
+        post: operations["createTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a resolved claim
+         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its FIRST closing (a later close does not restart the window); it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
+         */
+        post: operations["reopenTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -707,6 +1262,59 @@ export interface components {
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description A pickup mission offered to a driver. It is `proposed` until the driver answers (driver app, not in this version). */
+        Assignment: {
+            /** Format: uuid */
+            driver_id: string;
+            /** @enum {string} */
+            kind: "pickup";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** @enum {string} */
+            status: "proposed";
+        };
+        /** @description DR08. Offers the pickup of an order to a driver. The order must be `confirmed` with no active pickup mission. */
+        AssignmentCreate: {
+            /**
+             * Format: uuid
+             * @description An active account with the role `driver`.
+             */
+            driver_id: string;
+            /** Format: uuid */
+            order_id: string;
+        };
+        /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
+        AssignmentEnd: {
+            /** @enum {string} */
+            end_reason: "withdrawn" | "driverRemoved";
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /**
+             * @description The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the order moved since (for example a new assignment). Read the order for its current state.
+             * @enum {string}
+             */
+            order_status: "confirmed";
+            /** @enum {string} */
+            status: "finished";
+        };
+        /** @description An order that is late or has no driver. It carries no phone number or address. */
+        AtRiskOrder: {
+            /** @description `accounts.full_name` of the driver of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise (including a finished mission ended early, with an `end_reason`, and a null name). */
+            driver_name: string | null;
+            /** @description The promised time, defined as in `counts.late` (Helmi, 15 Dec, dashboard card A): Express = first `picked_up` status event (`core.status_events.occurred_at`, `subject_type = 'order'`) + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of that event, meaning the next Tunis midnight (FE-02; a delivery exactly at that instant is on time), Programmée = `delivery_slot_end`, known from creation (when `delivery_slot_end` is null there is no promise). Null for Express and Standard before pickup (no promise yet), for example an order with no driver. */
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description floor of (`eta_at` - `generated_at`) in minutes, negative when late. Null when `eta_at` is null. */
+            minutes_left: number | null;
+            /** Format: uuid */
+            order_id: string;
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -735,6 +1343,291 @@ export interface components {
             fee: components["schemas"]["CancelFee"];
             /** @enum {string} */
             status: "canceled";
+        };
+        /** @description An ALTCHA challenge (v1, SHA-256 proof of work). The client finds `number` such that sha256(salt + number) = challenge, with 0 <= number <= maxnumber, and sends back the payload described on `ContactRequestInput.altcha`. The salt carries `expires` (Unix seconds): the challenge expires a short time after it is made (provisional team decision, #189). Each solved challenge is accepted once. */
+        CaptchaChallenge: {
+            /** @enum {string} */
+            algorithm: "SHA-256";
+            challenge: string;
+            maxnumber: number;
+            /** @description Random hex, then `?expires=<unix seconds>&`. Signed with the challenge; changing it fails the check. */
+            salt: string;
+            /** @description HMAC-SHA256 of the challenge with the server's key. */
+            signature: string;
+        };
+        CashCeilings: {
+            b2b: components["schemas"]["CashCeilingState"];
+            b2c: components["schemas"]["CashCeilingState"];
+        };
+        /** @description The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), in this segment. */
+        CashCeilingState: {
+            ceiling_millimes: components["schemas"]["Money"];
+            held_millimes: components["schemas"]["Money"];
+            /** @enum {string} */
+            state: "ok" | "warn" | "reached";
+        };
+        /** @description R702. The driver agrees with the count or not. A `reason` is needed when `agree` is false (422 `reasonRequired`, field `reason`). */
+        CashConfirmRequest: {
+            agree: boolean;
+            reason?: string;
+        };
+        /** @description R705. The cashier sends what they counted and nothing else: there is no expected amount in the body, the server computes the total from the entries (the cashier sees it but cannot change it). A gap needs a `reason` (422 `reasonRequired`, field `reason`). */
+        CashCountRequest: {
+            counted_millimes: components["schemas"]["Money"];
+            reason?: string;
+        };
+        /** @description One cash collection of a mission, a line of the session's expected amount (R304). */
+        CashEntry: {
+            collected_at: components["schemas"]["UtcTimestamp"];
+            collected_millimes: components["schemas"]["Money"];
+            expected_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["CashKind"];
+            mission_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: uuid
+             * @description The parcel of a `cod` entry. Null for a `freight` entry, which is for the whole order.
+             */
+            parcel_id: string | null;
+            /** @description Why the collected amount differs from the expected one. Null when it does not. */
+            reason: string | null;
+            segment: components["schemas"]["CashSegment"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description The accountant's unjustified decision on a gap (R704), kept when management closes the session later (`resolution` then holds management's decision). */
+        CashEscalation: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+            /** @enum {string} */
+            decision: "unjustified";
+            reason: string;
+        };
+        /** @description D8. The amount the driver hands over. The server compares it with nothing, the count comes later (R705). */
+        CashHandoverRequest: {
+            declared_millimes: components["schemas"]["Money"];
+        };
+        /**
+         * @description What the driver collected, the delivery fee (`freight`) or the cash on delivery of a parcel (`cod`, PRO-04).
+         * @enum {string}
+         */
+        CashKind: "freight" | "cod";
+        /** @description A staff member or driver, by id and display name. */
+        CashParty: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+        };
+        /** @description A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`), whatever the gap and whatever the answer: one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session. */
+        CashReceipt: {
+            issued_at: components["schemas"]["UtcTimestamp"];
+            number: string;
+            /** @enum {string} */
+            party: "driver" | "cashier";
+        };
+        /** @description How a gap was settled (R704, R705). */
+        CashResolution: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+            /** @enum {string} */
+            decision: "justified" | "unjustified";
+            reason: string;
+        };
+        /** @description R704, R705. The accountant or management settles a gap with a reason. */
+        CashResolveRequest: {
+            /** @enum {string} */
+            decision: "justified" | "unjustified";
+            reason: string;
+        };
+        /**
+         * @description The cash segment of a collection (R304, D8): `b2b` is a merchant order, COD included; `b2c` is a private customer. Each segment has its own ceiling.
+         * @enum {string}
+         */
+        CashSegment: "b2b" | "b2c";
+        /** @description A cash session as the list and the steps return it (R701-R705). No extra field is allowed. */
+        CashSession: components["schemas"]["CashSessionFields"];
+        /** @description A session with its entries (`GET /v1/cash-sessions/{id}`). */
+        CashSessionDetail: components["schemas"]["CashSessionFields"] & {
+            entries: components["schemas"]["CashEntry"][];
+        };
+        /** @description The fields of a cash session, shared by `CashSession` and `CashSessionDetail` (no extra field is allowed by either). The cash a driver holds and must hand over (FIN-06, R701-R705, D8). A driver has at most one `open` session: a collection goes to it, or opens one when there is none; once the session is `declared`, new collections open a new session. Nullable fields are always present and null until the step happens. The expected total is computed from the entries and never typed (R705): the cashier sees `expected` (DR27, A22) and sends only what they counted; they cannot change the expected amount or validate the gap. */
+        CashSessionFields: {
+            /** @description The held cash against the ceilings (R304, R701), for an `open` session. Null in any other status. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), not only this one. */
+            ceilings: components["schemas"]["CashCeilings"] | null;
+            /** @description The cashier's reason for a gap. Null when there is none. */
+            count_reason: string | null;
+            counted_at: components["schemas"]["UtcTimestamp"] | null;
+            counted_by: components["schemas"]["CashParty"] | null;
+            /** @description The amount the cashier counted. Null until counted. */
+            counted_millimes: components["schemas"]["Money"] | null;
+            declared_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The amount the driver says they hand over (D8). Null until declared. */
+            declared_millimes: components["schemas"]["Money"] | null;
+            driver: components["schemas"]["CashParty"];
+            /** @description Whether the driver agreed with the count (R702). Null until they answered. */
+            driver_agreed: boolean | null;
+            driver_confirmed_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The driver's reason when they disagreed. Null otherwise. */
+            driver_reason: string | null;
+            /** @description The accountant's unjustified decision (R704). Null when the accountant did not escalate. Kept after management closes the session. */
+            escalation: components["schemas"]["CashEscalation"] | null;
+            expected: components["schemas"]["CashTotals"];
+            /** @description The counted amount minus the expected total (R705), computed by the server. Negative when the driver is short, so it is an integer of either sign, never a float. Null until counted. */
+            gap_millimes: components["schemas"]["Money"] | number | null;
+            /** @description When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 18:00 Africa/Tunis on the day after the oldest unremitted collection). Null when nothing was collected yet. */
+            handover_due_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description True when the session is `open` or `declared` and `handover_due_at` is past (R304, D8). A `counted`, `gapPending`, `escalated` or `closed` session is never late: the cash is already in the till. A late driver gets no new cash mission (R304, `cashNotRemitted`). */
+            late: boolean;
+            opened_at: components["schemas"]["UtcTimestamp"];
+            receipts: components["schemas"]["CashReceipt"][];
+            /** @description Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision. */
+            resolution: components["schemas"]["CashResolution"] | null;
+            status: components["schemas"]["CashSessionStatus"];
+        };
+        CashSessionList: {
+            items: components["schemas"]["CashSession"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it.
+         * @enum {string}
+         */
+        CashSessionStatus: "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
+        /** @description The amounts the session must hand over, computed from its entries and never typed (R705). `total` is `b2b` plus `b2c`, and also `cod` plus `freight`. */
+        CashTotals: {
+            b2b_millimes: components["schemas"]["Money"];
+            b2c_millimes: components["schemas"]["Money"];
+            cod_millimes: components["schemas"]["Money"];
+            freight_millimes: components["schemas"]["Money"];
+            total_millimes: components["schemas"]["Money"];
+        };
+        /**
+         * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
+         * @enum {string}
+         */
+        ClaimState: "open" | "to_complete" | "resolved" | "archived";
+        ContactRequestCreated: {
+            /** Format: date-time */
+            received_at: string;
+            /** @description The ticket's reference, the acknowledgement shown on screen. */
+            reference: components["schemas"]["TicketRef"];
+        };
+        /** @description The contact form, as `multipart/form-data`: text fields and at most one file part named `file`. Each text field is sent once. */
+        ContactRequestInput: {
+            /** @description The solved challenge: base64 of the JSON `{ "algorithm", "challenge", "number", "salt", "signature" }` (the ALTCHA widget's payload). A payload that is malformed, wrong, signed with another key, expired or already used answers 422 RULE_REFUSED (`captcha`, `failed`). */
+            altcha: string;
+            /**
+             * Format: email
+             * @description At most 254 characters (CONTACT_EMAIL_MAX_CHARS, the longest address SMTP carries).
+             */
+            email: string;
+            /**
+             * Format: binary
+             * @description Optional, one file. JPEG, PNG, WebP or PDF, read from its first bytes (the file name and the declared type are not trusted): another content answers 400 (`file`, `badType`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one byte more answers 400 (`file`, `tooLarge`). A second file answers 400 (`file`, `tooMany`). The file is stored unscanned and is served to nobody until a virus scan says it is clean (#215).
+             */
+            file?: string;
+            /** @description The request text, the first message of the ticket. Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 2 000 characters (code points, CLAIM_MESSAGE_MAX_CHARS). */
+            message: string;
+            /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 100 characters (code points), a technical limit with no source in the cahier (CONTACT_NAME_MAX_CHARS). */
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+            /** @description Optional; an empty value counts as absent. Trimmed and uppercased, then checked as a tracking number (FG-XXXX-XXXX): another value answers 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`). A code that matches an order links the ticket to it; one that matches none is kept as written. Nothing in the answer says whether it matched. */
+            tracking_code?: string;
+            type: components["schemas"]["ContactRequestType"];
+        };
+        /**
+         * @description What the person asks for (the form's type selector, also set by `?type=`).
+         * @enum {string}
+         */
+        ContactRequestType: "question" | "quote" | "claim";
+        /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
+        CustomerLookup: {
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "customer" | "merchant";
+            name: string;
+            phone_verified: boolean;
+        };
+        Dashboard: {
+            /** @description Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then `created_at` ascending (oldest order first), then `id` ascending. */
+            at_risk: components["schemas"]["AtRiskOrder"][];
+            /** @description Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. Future hours of today carry null counts. */
+            by_hour: components["schemas"]["HourCount"][] | null;
+            counts: components["schemas"]["DashboardCounts"];
+            drivers: components["schemas"]["DashboardDrivers"];
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description DR02 roles only; absent for the others. */
+            money?: components["schemas"]["DashboardMoney"];
+            /** @enum {string} */
+            period: "today" | "7d" | "30d";
+            /** @description End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`. */
+            period_end: components["schemas"]["UtcTimestamp"];
+            /** @description Africa/Tunis midnight, as UTC: `today` = midnight today; `7d` = midnight 6 days ago; `30d` = midnight 29 days ago (the span includes today). */
+            period_start: components["schemas"]["UtcTimestamp"];
+            to_handle: components["schemas"]["DashboardToHandle"];
+        };
+        DashboardCount: number;
+        DashboardCounts: {
+            /** @description Per order, over the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered`, `partially_delivered`, `returned` or `lost`) has `occurred_at` in the period: `part` = delivered + partially_delivered, `whole` = those four. `canceled` is excluded. Customer refusals are to be excluded too: the reason `recipientRefused` exists (0028_dispatch_a.sql:65) but nothing writes it yet, so this stays null until P1c gives the failure reason. */
+            delivery_success: components["schemas"]["DashboardRatio"] | null;
+            /** @description Status events with `subject_type = 'parcel'` and `to_status` `delivery_failed` and `occurred_at` in [`period_start`, `period_end`). Each failure counts: a parcel that fails twice counts twice. */
+            failed_deliveries: components["schemas"]["DashboardCount"];
+            /** @description Status events with `subject_type = 'order'` and `to_status` `pickup_failed` and `occurred_at` in [`period_start`, `period_end`). Each failure counts. */
+            failed_pickups: components["schemas"]["DashboardCount"];
+            /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed`: exactly `OrderStatus` minus the final states `delivered`, `partially_delivered`, `returned`, `lost`, `canceled` (RV-14, so a new state is a contract change). The late ones are part of it. */
+            in_progress: components["schemas"]["DashboardCount"];
+            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is before `generated_at`. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. An Express or Standard order before pickup is not late by this rule. */
+            late: components["schemas"]["DashboardCount"];
+            /** @description Among the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered` or `partially_delivered`) has `occurred_at` in the period, `part` whose event time is at or before their promised time over `whole`. Null only when no order was delivered in the period (or none of them has a promised time). Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. A delivered order with no promised time (a Programmée with null `delivery_slot_end`, which migration 0011 allows) is left out of both `part` and `whole`. The ratio is null when `whole` is 0. */
+            on_time_delivery: components["schemas"]["DashboardRatio"] | null;
+            orders_created: components["schemas"]["OrdersCreated"];
+        };
+        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, an admin setting [À FIXER]. `available` and `offline` are null until that setting exists; `on_run` is always computable. */
+        DashboardDrivers: {
+            /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists. */
+            available: components["schemas"]["DashboardCount"] | null;
+            /** @description Off duty, or not seen within the presence window. Null until the presence window setting exists. */
+            offline: components["schemas"]["DashboardCount"] | null;
+            /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
+            on_run: components["schemas"]["DashboardCount"];
+        };
+        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. */
+        DashboardMoney: {
+            /** @description R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2). */
+            cash_with_drivers_millimes: components["schemas"]["Money"] | null;
+            /** @description COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2). */
+            cod_to_pay_out_millimes: components["schemas"]["Money"] | null;
+            /** @description Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30). */
+            invoiced_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description A part over a whole, `part` <= `whole`. The screen computes the percentage; there is no target (none is in the spec). */
+        DashboardRatio: {
+            part: components["schemas"]["DashboardCount"];
+            whole: components["schemas"]["DashboardCount"];
+        };
+        DashboardToHandle: {
+            /** @description Open claims of critical priority. Null until claims have a priority (no such field exists yet). */
+            critical_claims: components["schemas"]["DashboardCount"] | null;
+            /** @description Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`. */
+            open_incidents: components["schemas"]["DashboardCount"];
+            /** @description Orders in `confirmed` with no pickup mission in `proposed`, `accepted` or `arrived` (the active set of `missions_one_active_pickup`, 0028_dispatch_a.sql:322). All of them are counted, with no threshold. */
+            unassigned: {
+                count: components["schemas"]["DashboardCount"];
+                /** @description Time of the latest `confirmed` status event (`to_status` `confirmed`) of the order that has waited longest. Null when `count` is 0. */
+                oldest_waiting_since: components["schemas"]["UtcTimestamp"] | null;
+            };
+            /** @description R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist. */
+            unconfirmed_too_long: components["schemas"]["DashboardCount"] | null;
+        };
+        DeliveryProof: {
+            /** @description True when the phone checked the code against `offline_check` without a network. */
+            checked_offline: boolean;
+            /** @description The recipient's code, 4 digits (plan of */
+            code: string;
+            /** @constant */
+            kind: "code";
+            /** @description The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over the attempts the server has left for the parcel (not the `max_attempts` the phone was given), together with the proof, is treated as a tampered app (R404): same rejected path. */
+            offline_failed_attempts: number;
         };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
@@ -829,6 +1722,20 @@ export interface components {
              */
             trace_id: string;
         };
+        FailedParcel: {
+            /** @description The wrong codes the phone refused offline for this parcel; the server adds them to the count (R401). */
+            offline_failed_attempts: number;
+            parcel_id: components["schemas"]["ResourceId"];
+            photo_id: components["schemas"]["PhotoId"];
+            reason_code: components["schemas"]["FailureReasonCode"];
+            /** @description Required, not blank, when `reason_code` is `other` (R502); else 400 on `parcels[i].reason_note`, reason `required`. */
+            reason_note?: string;
+        };
+        /**
+         * @description R502, GOFAST's answers of 6 Nov 2026: recipient absent, phone unreachable, recipient refuses the parcel, address incorrect or not found, other. The domain's `FAILURE_REASONS`, copied value for value (a test imports `FAILURE_REASONS` from `@fastgo/domain` and compares).
+         * @enum {string}
+         */
+        FailureReasonCode: "recipientAbsent" | "phoneUnreachable" | "recipientRefused" | "addressIncorrect" | "other";
         FieldError: {
             /** @description Numbers the client may show, for example `attempts_left`. */
             details?: {
@@ -855,6 +1762,14 @@ export interface components {
             /** @description Required for a new Google account, whose phone is verified once (R103). */
             phone_check_id?: components["schemas"]["PhoneCheckId"] | null;
         };
+        HourCount: {
+            /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). The current hour counts up to `generated_at`. */
+            current: components["schemas"]["DashboardCount"] | null;
+            /** @description The Tunis hour (Africa/Tunis), not UTC. */
+            hour: number;
+            /** @description The same hour on the same weekday one week earlier. Null for a future hour of today. For the current hour it is the full hour a week earlier, not cut at the clock time. */
+            last_week: components["schemas"]["DashboardCount"] | null;
+        };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
         InternalErrorBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -874,6 +1789,39 @@ export interface components {
          * @enum {string}
          */
         Locale: "fr" | "ar" | "en";
+        /** @description A declared loss. It is open while `validated_by` is null (RV-23). */
+        LossDeclaration: {
+            /** Format: date-time */
+            declared_at: string;
+            /** Format: uuid */
+            declared_by: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            parcel_id: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Null while the declaration is open.
+             */
+            validated_at: string | null;
+            /**
+             * Format: uuid
+             * @description Null while the declaration is open.
+             */
+            validated_by: string | null;
+        };
+        /** @description DR11. `from` is the state of the parcel the agent saw (RV-25): the declaration is refused with 409 STATE_CONFLICT, reason `staleFrom`, when the parcel is elsewhere. `reason` is free text: the cahier gives no list for a loss. */
+        LossDeclarationCreate: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: components["schemas"]["StaffReason"];
+        };
+        LossValidate: {
+            /** @description The state of the parcel the validator saw (RV-25). */
+            from: components["schemas"]["ParcelStatus"];
+        };
         /** @description The signed-in person and their account. Also the answer of every sign-in route. */
         Me: {
             account_id: components["schemas"]["ResourceId"];
@@ -904,11 +1852,11 @@ export interface components {
             name?: string;
             notifications?: components["schemas"]["NotificationPrefs"];
         };
-        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
+        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his cash handover) or when the parcel goes through the depot. The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`), those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it, lines 34 and 47 do not name the trigger; a parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by the driver's `deliveryFailed` (then R501, regles.md line 48) or by a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed` does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of its parcels (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so it carries the COD of its parcels plus the order total when the payment is `cashDelivery`. Built with the missions (DA3). */
+            /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the sum is 0. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
             delivery: components["schemas"]["MissionStop"];
@@ -929,21 +1877,67 @@ export interface components {
             status: components["schemas"]["MissionStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
-        /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. */
-        MissionEventRequest: {
+        /** @description The driver is at the address. Moves the mission from `accepted` to `arrived`. */
+        MissionEventArrived: {
+            client_sent_at?: components["schemas"]["UtcTimestamp"];
             /** @description Made by the phone. Scoped per driver, so the same id sent by two drivers is two events. */
             event_id: components["schemas"]["ResourceId"];
             /** @description When the driver did it, by the phone's clock. The server records its own reception time besides. */
             occurred_at: components["schemas"]["UtcTimestamp"];
-            type: components["schemas"]["MissionEventType"];
+            position?: components["schemas"]["MissionPosition"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "arrived";
         };
+        /** @description R501, R502, LIV-06. Delivery mission, `arrived`. One entry per parcel whose delivery failed, each with its own photo (a photo is usable once). The parcel becomes `delivery_failed` and its attempts count one more; the return follows R501 and the retry and return routes of 26a. */
+        MissionEventDeliveryFailed: {
+            client_sent_at?: components["schemas"]["UtcTimestamp"];
+            event_id: components["schemas"]["ResourceId"];
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            parcels: components["schemas"]["FailedParcel"][];
+            position?: components["schemas"]["MissionPosition"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "deliveryFailed";
+        };
+        /** @description LIV-05, LIV-06, BO-08. Pickup mission, `arrived`. `parcels` are the barcodes scanned, one per parcel; the order becomes `Prise en charge` when at least one is scanned (regles.md line 33), the scanned parcels become `taken`, and the pickup mission is `finished`. The parcels not scanned go to `canceled` (Annulé, "colis jamais remis au livreur", regles.md line 53) and take no part in the delivery leg; the order keeps going with the scanned ones. Whether GOFAST wants this for a parcel the sender forgot is for Helmi to confirm; the cahier text is followed. */
+        MissionEventPickedUp: {
+            client_sent_at?: components["schemas"]["UtcTimestamp"];
+            event_id: components["schemas"]["ResourceId"];
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            /** @description The barcodes scanned. An unknown barcode, or one of another order, answers 400 on `parcels` with the reason `unknownBarcode`. */
+            parcels: string[];
+            position?: components["schemas"]["MissionPosition"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pickedUp";
+        };
+        /** @description R502 for a pickup, regles.md "Collecte ratée" ("avec une photo"). Pickup mission, `arrived`. The order becomes `pickup_failed` and the pickup mission is `finished`; staff reschedule (26a) or cancel. */
+        MissionEventPickupFailed: {
+            client_sent_at?: components["schemas"]["UtcTimestamp"];
+            event_id: components["schemas"]["ResourceId"];
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            photo_id: components["schemas"]["PhotoId"];
+            position?: components["schemas"]["MissionPosition"];
+            reason_code: components["schemas"]["FailureReasonCode"];
+            /** @description Free text. Required, not blank, when `reason_code` is `other` ("commentaire obligatoire"): 400 on `reason_note` with the reason `required`. Its maximum length is a server setting (unsourced). */
+            reason_note?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pickupFailed";
+        };
+        /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone sent this request, by its clock; the server compares it with its reception time, and a gap over the skew makes the phone's clock untrusted for the time checks of R402) and the optional `position`. */
+        MissionEventRequest: components["schemas"]["MissionEventArrived"] | components["schemas"]["MissionEventPickedUp"] | components["schemas"]["MissionEventPickupFailed"] | components["schemas"]["MissionEventDeliveryFailed"];
         /**
-         * @description The kind of event the phone reports. `arrived`: the driver is at the pickup or the delivery address; it sets `arrived_at`. Other types join with their features, each with its own plan (#183).
-         * @enum {string}
-         */
-        MissionEventType: "arrived";
-        /**
-         * @description The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient.
+         * @description The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient. A `delivery` mission is made after `pickedUp`: the pickup driver gets it by default, and it goes out as a new dispatch offer instead when R304 applies on a cash leg or the parcel goes through the depot (Helmi, 14 Dec).
          * @enum {string}
          */
         MissionKind: "pickup" | "delivery";
@@ -954,13 +1948,48 @@ export interface components {
             /** @description The server's clock when it answered. The phone's clock can be wrong: it keeps the offset to this value and reads the countdown against `expires_at` (when it is set) with it. */
             server_time: components["schemas"]["UtcTimestamp"];
         };
+        /** @description One parcel of the mission, for the scan (LIV-05) and for the offline code check (R402). */
+        MissionParcel: {
+            /** @description The parcel's code-barre (BO-08, one per parcel); what `pickedUp` carries. */
+            barcode: string;
+            /** @description R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by the signed-in driver, in `accepted` or `arrived`: never in an offer, never in a WebSocket payload, never in a log. Null for a pickup mission. */
+            offline_check: components["schemas"]["OfflineCheck"] | null;
+            parcel_id: components["schemas"]["ResourceId"];
+        };
         /** @description What the driver carries on this mission, in total. */
         MissionParcels: {
             count: number;
+            /** @description P1c: the parcels one by one (barcode and offline check). Not in `required` only so that the API can adopt it in a later slice (additive); once it does, it is always present on an `accepted` or `arrived` mission and absent while the mission is `proposed` (an offer shows the totals only). */
+            items?: components["schemas"]["MissionParcel"][];
             /** @description The order's parcel size; the mission takes the order's, not one per parcel. */
             size: components["schemas"]["ParcelTypeCode"];
             /** @description The declared weight (`weight_declared_g` of the parcels), in grams. */
             weight_grams: number;
+        };
+        MissionPhotoCreated: {
+            photo_id: components["schemas"]["ResourceId"];
+        };
+        /** @description A `multipart/form-data` body with one file part named `file`. */
+        MissionPhotoInput: {
+            /**
+             * Format: binary
+             * @description One jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes").
+             */
+            file: string;
+        };
+        /** @description The answer 200 of `POST /v1/missions/{id}/photos` for a queued photo that arrives after the mission can no longer take it (cancel, `finished`, or, for a pickup mission only, a reassignment, regles.md line 31; a delivery mission is never reassigned in L1): nothing is stored, the phone drops the photo and its queue drains. */
+        MissionPhotoNotStored: {
+            /** @constant */
+            reason: "missionEnded";
+            /** @constant */
+            stored: false;
+        };
+        /** @description The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For a delivery proof it is what R403 compares with the address. */
+        MissionPosition: {
+            /** @description The phone's estimate of the error, in metres. */
+            accuracy_m: number;
+            lat: number;
+            lng: number;
         };
         /** @description The answer of a refusal, the mission id and its new status only, with no place and no parcel. */
         MissionRefused: {
@@ -986,7 +2015,7 @@ export interface components {
             longitude: number | null;
             /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
             name: string | null;
-            /** @description The landmark or instruction of the address. Null when there is none. */
+            /** @description The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
             note: string | null;
             street: string;
             /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
@@ -1011,6 +2040,34 @@ export interface components {
             email: boolean;
             offers: boolean;
             sms: boolean;
+        };
+        /**
+         * @description What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code, never per mission (two salts would let a driver intersect two buckets). Derivation, the same on the phone and on the API: PBKDF2-HMAC-SHA256 with the password the 4-digit code as ASCII bytes, the salt the 16 random bytes of `salt` followed by the 16 bytes of `parcel_id` (the UUID without dashes, big-endian, as 16 bytes), `iterations` rounds, a derived key of 32 bytes (there is no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`, salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations: derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers a verified proof or `deliveryFailed`, when the mission ends, at sign-out, and at `valid_until`. Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and the attempt limit of R401 (no value: GOFAST decides).
+         * @example {
+         *       "alg": "pbkdf2-sha256-t8",
+         *       "salt": "AAECAwQFBgcICQoLDA0ODw",
+         *       "iterations": 100000,
+         *       "fingerprint": "b6",
+         *       "max_attempts": 2,
+         *       "valid_until": "2026-12-15T21:00:00Z"
+         *     }
+         */
+        OfflineCheck: {
+            /**
+             * @description PBKDF2-HMAC-SHA256, password = the code as ASCII, salt = `salt` bytes then the 16 bytes of `parcel_id`, dkLen 32, the first byte kept (`t8`, 8 bits), computed by WebCrypto on Android and in the iPhone PWA. Full derivation and a test vector on `OfflineCheck`.
+             * @constant
+             */
+            alg: "pbkdf2-sha256-t8";
+            /** @description The first 8 bits of the result as two lowercase hexadecimal characters. */
+            fingerprint: string;
+            /** @description The PBKDF2 iteration count stored with this fingerprint, the one used to make it. Not the current setting: the setting may change later, this count stays with the code. A server setting at the time of making (PROVISIONAL, [À FIXER]). */
+            iterations: number;
+            /** @description The attempts left to the phone: the R401 limit minus the wrong codes already counted by the server at the time of sending (one shared budget). At least 1: when no attempt is left, `offline_check` is null and the code is checked online (agent after the limit). It is the phone's guide only: the server compares with its own count at reception (`POST /v1/parcels/{id}/proofs`), not with this value. The R401 limit is a server setting with no value yet ([À FIXER], GOFAST decides). */
+            max_attempts: number;
+            /** @description 16 random bytes, base64url without padding (the encoding is the contract's choice, the cahier gives none). */
+            salt: string;
+            /** @description After it the phone wipes the check and the code can only be verified online. A server setting (PROVISIONAL, [À FIXER]). */
+            valid_until: components["schemas"]["UtcTimestamp"];
         };
         /** @description An order as the list, the create and the confirm return it. */
         Order: components["schemas"]["OrderFields"];
@@ -1066,11 +2123,23 @@ export interface components {
         };
         /** @description One order as `GET /v1/orders/{id}` returns it: the `Order` plus its own history (120b). The list keeps `Order`, so it stays light. */
         OrderDetail: components["schemas"]["OrderFields"] & {
-            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never who made the change or where. */
+            /** @description The order's own events, oldest first (order of `occurred_at`, then of writing). Only the status and the time: never where. `actor` (who) is for staff only. */
             events: {
+                /** @description Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+                actor?: components["schemas"]["OrderEventActor"] | null;
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
+        OrderEventActor: {
+            /**
+             * @description `customer` covers an individual, a merchant account and its team member.
+             * @enum {string}
+             */
+            kind: "system" | "customer" | "staff" | "driver";
+            /** @description Null for `system`, and null once the account is closed (R105, RV-18). */
+            name: string | null;
         };
         /** @description The fields of an order, shared by `Order` and `OrderDetail` (no extra field is allowed by either). */
         OrderFields: {
@@ -1080,7 +2149,7 @@ export interface components {
             arrival: components["schemas"]["QuoteZone"];
             cancel: components["schemas"]["OrderCancelRecord"] | null;
             cancel_option: components["schemas"]["OrderCancelOption"];
-            /** @description The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
+            /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
@@ -1100,6 +2169,8 @@ export interface components {
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
+            /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
+            staff?: components["schemas"]["OrderStaff"] | null;
             status: components["schemas"]["OrderStatus"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -1149,6 +2220,27 @@ export interface components {
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };
+        /** @description B2, DR10. `from` is the state of the order the staff member saw (RV-25): only `pickup_failed` can be rescheduled. `slot` is the new pickup window, two UTC instants. `reason` is the staff member's optional reason (R3), stored as the note of the event and never shown to the customer or the recipient (R405). */
+        OrderReschedule: {
+            /** @enum {string} */
+            from: "pickup_failed";
+            reason?: components["schemas"]["StaffReason"];
+            slot: components["schemas"]["TimeWindow"];
+        };
+        OrderRescheduled: {
+            /** Format: uuid */
+            id: string;
+            pickup_slot: components["schemas"]["TimeWindow"];
+            /** @enum {string} */
+            status: "confirmed";
+        };
+        /** @description The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0. */
+        OrdersCreated: {
+            /** @description Orders whose `orders.created_at` is in the period. */
+            current: components["schemas"]["DashboardCount"];
+            /** @description Orders created in the previous span, counted on `orders.created_at`, as for `current` (the orders whose `created_at` is in the period). For `today`: the same weekday last week, from Tunis midnight to the same clock time as `generated_at`. For `7d` and `30d`: `[period_start - (generated_at - period_start), period_start)`, a span as long as the current one. */
+            previous: components["schemas"]["DashboardCount"];
+        };
         /** @description The pickup. `slot` is the window the driver comes in. */
         OrderSenderInput: {
             address: components["schemas"]["AddressInput"];
@@ -1156,11 +2248,91 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             slot: components["schemas"]["TimeWindow"];
         };
+        /** @description What only staff see on an order (BO-03). */
+        OrderStaff: {
+            /** @description The active mission. Null when there is none. */
+            active_mission: components["schemas"]["OrderStaffMission"] | null;
+            /**
+             * @description How the order was placed. `phone` is a phone order (BO-04).
+             * @enum {string}
+             */
+            channel: "web" | "phone" | "api";
+            /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
+            driver: components["schemas"]["OrderStaffDriver"] | null;
+        };
+        /** @description The driver of the active mission, as staff see it. */
+        OrderStaffDriver: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description The active mission of the order: `proposed`, `accepted` or `arrived` (the domain's `MISSION_ACTIVE`). Not `refused`, `expired` or `finished`. */
+        OrderStaffMission: {
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["MissionKind"];
+            /**
+             * @description Only the active states.
+             * @enum {string}
+             */
+            status: "proposed" | "accepted" | "arrived";
+        };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /** @description The latest failure of a parcel (R502). */
+        ParcelFailure: {
+            at: components["schemas"]["UtcTimestamp"];
+            /** @description Read with `GET /v1/photos/{id}`. Null when there is none. */
+            photo_id: components["schemas"]["ResourceId"] | null;
+            reason_code: components["schemas"]["FailureReasonCode"];
+            reason_note: string | null;
+        };
+        /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
+        ParcelMove: {
+            from: components["schemas"]["ParcelStatus"];
+        };
+        ParcelMoveResult: {
+            /** @description How many delivery attempts failed so far (R501). */
+            attempts: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            status: components["schemas"]["ParcelStatus"];
+        };
+        /** @description LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or offline. The parcel is the path's. The only proof kind is the code, and every parcel gets one (plan of #230, source of the choice). This is narrower than the cahier's table of proofs (GOFAST answers D8: the code only with COD, a photo with position otherwise; LIV-07 is L1): a gap, noted in the PR, for Helmi and GOFAST to settle. Fields follow the `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location` (here `position`). */
+        ParcelProofRequest: {
+            client_sent_at: components["schemas"]["UtcTimestamp"];
+            event_id: components["schemas"]["ResourceId"];
+            /** @description The time of the capture (`proofs.captured_at`), made by the phone when the code was entered. */
+            occurred_at: components["schemas"]["UtcTimestamp"];
+            position?: components["schemas"]["MissionPosition"];
+            proof: components["schemas"]["DeliveryProof"];
+        };
+        /** @description A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09). */
+        ParcelQueueItem: {
+            /** @description The delivery attempts that failed so far (R501). */
+            attempts: number;
+            barcode: string;
+            /** @description Null when the parcel never failed. */
+            last_failure: components["schemas"]["ParcelFailure"] | null;
+            order_id: components["schemas"]["ResourceId"];
+            parcel_id: components["schemas"]["ResourceId"];
+            status: components["schemas"]["ParcelStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        ParcelQueueList: {
+            items: components["schemas"]["ParcelQueueItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
+        ParcelReturn: {
+            from: components["schemas"]["ParcelStatus"];
+            reason: components["schemas"]["StaffReason"];
+        };
         /**
          * @description States of a parcel (docs/spec/regles.md, "États d'un colis").
          * @enum {string}
@@ -1210,6 +2382,8 @@ export interface components {
          * @example +21620123456
          */
         PhoneE164: string;
+        /** @description The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once: an unknown one, one of another mission or one already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`. */
+        PhotoId: components["schemas"]["ResourceId"];
         /** @description A point on the map, WGS84. `x` is the longitude and `y` the latitude, as in the web mock. */
         Pin: {
             x: number;
@@ -1222,6 +2396,23 @@ export interface components {
          * @enum {string}
          */
         ProofLevel: "codeOrPhotoWithPosition" | "codeOrSignatureAndPhoto" | "codeOrAgentPhoneWithSignatureAndPhoto";
+        /**
+         * @description Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at` breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; makes no compare), `stateChanged` (the proof was captured before the parcel left `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Only `codeInvalid` counts for R401 and closes the `agentRequired` gate (R401 "codes faux répétés"; R402 asks only for a time check): `timeOutOfWindow`, `clockUntrusted`, `missionEnded` and `stateChanged` do not count and do not close it.
+         * @enum {string}
+         */
+        ProofRejectReason: "codeInvalid" | "timeOutOfWindow" | "clockUntrusted" | "missionEnded" | "stateChanged";
+        /** @description The answer of `POST /v1/parcels/{id}/proofs`. */
+        ProofResult: {
+            /** @description The status of the delivery mission after this proof: `finished` once every parcel is settled (a verified proof, a `deliveryFailed` or an agent's decision). */
+            mission_status: components["schemas"]["MissionStatus"];
+            parcel_id: components["schemas"]["ResourceId"];
+            /** @description `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline: true`). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof is stored with `code_verified` false. For `stateChanged` no state changes (the parcel already left `in_transit`; `code_verified` is the result of the compare; R407 alert). An agent alert goes out. The phone does not resend that queued item. After a time rejection an online proof stays open; only `codeInvalid` closes the `agentRequired` gate (R401). */
+            proof_status: components["schemas"]["ProofStatus"];
+            /** @description Null when `verified`. */
+            reason: components["schemas"]["ProofRejectReason"] | null;
+        };
+        /** @enum {string} */
+        ProofStatus: "verified" | "rejected";
         /** @description The body of a PROVIDER_UNAVAILABLE answer. The code is fixed by the status. */
         ProviderUnavailableBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -1312,11 +2503,22 @@ export interface components {
         };
         /** Format: uuid */
         ResourceId: string;
+        /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
+        ReturnBalance: {
+            return_balance_millimes: components["schemas"]["Money"];
+        };
         /** @description The body of a RULE_REFUSED answer. The code is fixed by the status. */
         RuleRefusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
                 code?: "RULE_REFUSED";
+            };
+        };
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` and `resolveCashGap` answer it, through the response `AccessDeniedOrSameActor`. */
+        SameActorBody: {
+            error: components["schemas"]["ErrorInfo"] & {
+                /** @constant */
+                code?: "SAME_ACTOR";
             };
         };
         SavedAddress: {
@@ -1408,6 +2610,8 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
+        StaffReason: string;
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */
         StaffSignInRequest: {
             /** @description The 6 digits of the authenticator app (TOTP, 30 s). */
@@ -1423,6 +2627,67 @@ export interface components {
                 /** @constant */
                 code?: "STATE_CONFLICT";
             };
+        };
+        TicketCreated: {
+            ref: components["schemas"]["TicketRef"];
+        };
+        TicketDetail: {
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Oldest first. Internal notes are never included (T30). */
+            messages: components["schemas"]["TicketMessage"][];
+            order_code: components["schemas"]["TrackingNumber"];
+            ref: components["schemas"]["TicketRef"];
+            /**
+             * Format: date-time
+             * @description R804. While the claim is resolved, the end of the 30 days in which it can be reopened, counted from its FIRST closing (a later close does not restart it); otherwise null.
+             */
+            reopenable_until: string | null;
+            state: components["schemas"]["ClaimState"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TicketInput: {
+            /** @description PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`. */
+            category: string;
+            /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000 characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
+            message: string;
+            /** @description The order the claim is about: any order of the caller (or of the caller's company), in any state, canceled included; several claims per order are allowed. An unknown order and another account's answer the same 422 (`orderNotFound`). */
+            order_code: components["schemas"]["TrackingNumber"];
+        };
+        TicketMessage: {
+            /**
+             * @description Who wrote it. Never a name or an id of a GOFAST staff member.
+             * @enum {string}
+             */
+            author: "client" | "staff";
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["ResourceId"];
+        };
+        TicketMessageInput: {
+            /** @description As in TicketInput. */
+            message: string;
+        };
+        /**
+         * @description The claim's reference, `T-` and at least 4 digits, set by the database. Not a secret; another account's answers 404.
+         * @example T-2041
+         */
+        TicketRef: string;
+        TicketSummary: {
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            order_code: components["schemas"]["TrackingNumber"];
+            ref: components["schemas"]["TicketRef"];
+            state: components["schemas"]["ClaimState"];
+            /**
+             * Format: date-time
+             * @description The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
+             */
+            updated_at: string;
         };
         /** @description A pickup window, as two UTC instants (R503 lists the windows GOFAST offers). */
         TimeWindow: {
@@ -1480,6 +2745,15 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` and `resolveCashGap` only (the contract test lists this exception). */
+        AccessDeniedOrSameActor: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AccessDeniedBody"] | components["schemas"]["SameActorBody"];
+            };
+        };
         /** @description 401 AUTH_REQUIRED. The session is missing or expired, or the sign-in credentials are wrong. */
         AuthRequired: {
             headers: {
@@ -1496,15 +2770,6 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["InternalErrorBody"];
-            };
-        };
-        /** @description 409 KEY_REUSED. The Idempotency-Key was already used with other content. */
-        KeyReused: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["KeyReusedBody"];
             };
         };
         /** @description 404 NOT_FOUND. The resource is missing or belongs to someone else (regles.md:153). */
@@ -1552,6 +2817,15 @@ export interface components {
                 "application/json": components["schemas"]["StateConflictBody"];
             };
         };
+        /** @description 409 STATE_CONFLICT or KEY_REUSED. On every keyed route, STATE_CONFLICT is a state refusal named in the route's description (a reason in `fields`), or `fields: [{ name: request, reason: busy }]`: the call with the same Idempotency-Key is still running after the wait, or the database was busy (#139, #193); nothing was written, ask again with the same key. KEY_REUSED is the Idempotency-Key already used with other content. */
+        StateConflictOrKeyReused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["StateConflictBody"] | components["schemas"]["KeyReusedBody"];
+            };
+        };
         /** @description 429 TOO_MANY_ATTEMPTS. The attempt limit is reached. */
         TooManyAttempts: {
             headers: {
@@ -1575,19 +2849,30 @@ export interface components {
     };
     parameters: {
         AddressId: string;
+        /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+        AssignmentFrom: "proposed" | "accepted" | "arrived";
+        /** @description The mission to take back. */
+        AssignmentMissionId: string;
+        /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+        AssignmentReason: components["schemas"]["StaffReason"];
+        CashSessionId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
         /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
-        /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+        /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
         IdempotencyKey: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
+        LossDeclarationId: string;
         MissionId: string;
         OrderId: string;
+        ParcelId: string;
         QuoteId: string;
         RecipientId: string;
+        /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+        TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
     };
     requestBodies: never;
@@ -1622,6 +2907,325 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCaptchaChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new challenge. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptchaChallenge"];
+                };
+            };
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCashSessions: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps one driver's sessions. Staff only. */
+                driver_id?: string;
+                /** @description True keeps the `open` or `declared` sessions past their handover time, false the others (R304, D8). */
+                late?: boolean;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the sessions in any of these states. */
+                status?: components["schemas"]["CashSessionStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSessionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCashSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSessionDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    confirmCashCount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `closed` or `gapPending`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    countCashSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashCountRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `counted`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareCashHandover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `declared`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resolveCashGap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CashSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is `closed` or `escalated`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createContactRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ContactRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket is open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRequestCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    findCustomer: {
+        parameters: {
+            query: {
+                /** @description The customer's phone, E.164. */
+                phone: components["schemas"]["PhoneE164"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                /** @description The span to count. Default `today`. */
+                period?: "today" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -1676,6 +3280,76 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assignMission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The mission is `proposed`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unassignMission: {
+        parameters: {
+            query: {
+                /** @description The state of the mission the staff member saw (RV-25). Another state answers 409 STATE_CONFLICT, reason `staleFrom`. */
+                from: components["parameters"]["AssignmentFrom"];
+                /** @description The mission to take back. */
+                mission_id: components["parameters"]["AssignmentMissionId"];
+                /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
+                reason?: components["parameters"]["AssignmentReason"];
+            };
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mission is finished. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentEnd"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -1832,6 +3506,38 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["LossDeclarationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossValidate"];
+            };
+        };
+        responses: {
+            /** @description The loss is validated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2011,6 +3717,29 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The balance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnBalance"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2213,6 +3942,52 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createMissionPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["MissionPhotoInput"];
+            };
+        };
+        responses: {
+            /** @description The mission can no longer take the photo (cancel, finished, or a pickup reassignment); nothing is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionPhotoNotStored"];
+                };
+            };
+            /** @description The photo is scanned and stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionPhotoCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
     refuseMission: {
         parameters: {
             query?: never;
@@ -2250,16 +4025,28 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. `false` or absent: no filter. */
+                late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
+                q?: string;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */
+                service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
                 /** @description Last creation date to keep, a UTC date. */
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
+                unassigned?: boolean;
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
+                zone?: components["schemas"]["ResourceId"];
             };
             header?: never;
             path?: never;
@@ -2286,7 +4073,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer. */
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -2311,7 +4098,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["KeyReused"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             410: components["responses"]["QuoteExpired"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
@@ -2405,6 +4192,241 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    rescheduleOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReschedule"];
+            };
+        };
+        responses: {
+            /** @description The order is `confirmed` with the new window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRescheduled"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listParcels: {
+        parameters: {
+            query: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the parcels in any of these states. */
+                status: components["schemas"]["ParcelStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelQueueList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    foundParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossDeclarationCreate"];
+            };
+        };
+        responses: {
+            /** @description The same person had already declared it; the open declaration is returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            /** @description The declaration is filed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossDeclaration"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createParcelProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelProofRequest"];
+            };
+        };
+        responses: {
+            /** @description The proof is recorded (or was already): `verified`, or `rejected` for an offline proof the server refused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retryParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    returnParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelReturn"];
+            };
+        };
+        responses: {
+            /** @description The parcel is `returning`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createPasswordReset: {
         parameters: {
             query?: never;
@@ -2487,6 +4509,34 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2670,7 +4720,180 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch, true on staging only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        staging_enrol: boolean;
+                    };
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSummary"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketInput"];
+            };
+        };
+        responses: {
+            /** @description The claim is open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createTicketMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The message is added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketMessage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSummary"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

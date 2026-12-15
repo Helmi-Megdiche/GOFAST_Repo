@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { EXAMPLE_ALTCHA_HMAC_KEY, EXAMPLE_S3_SECRET_KEY } from "./config.ts";
 
 // GH-25 F1 (RV-27): an example value of a secret is the one fake value the code refuses in production, in every example file.
 // A copied example must never run on a key that is published in this public repository. The key is bytes 0 to 31 (config.ts).
@@ -37,5 +38,26 @@ describe("GH-25 F1: every tracked .env*.example", () => {
     }
     expect(setting).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("GH-27 (RV-27): the contact form's secrets in every tracked .env*.example", () => {
+  const settings = (name: string) => {
+    const out: string[] = [];
+    for (const file of examples)
+      for (const line of readFileSync(join(root, file), "utf8").split(/\r?\n/)) {
+        const m = new RegExp(`^\\s*${name}=(.*)$`).exec(line);
+        if (m) out.push(`${file}: ${(m[1] ?? "").replace(/\s+#.*$/, "").trim()}`);
+      }
+    return out;
+  };
+
+  it.each([
+    ["ALTCHA_HMAC_KEY", EXAMPLE_ALTCHA_HMAC_KEY, 3],
+    ["S3_SECRET_KEY", EXAMPLE_S3_SECRET_KEY, 3],
+  ])("%s is, wherever it is set, the one fake value production refuses", (name, fake, files) => {
+    const found = settings(name);
+    expect(found).toHaveLength(files);
+    expect(found.filter((f) => !f.endsWith(`: ${fake}`))).toEqual([]);
   });
 });

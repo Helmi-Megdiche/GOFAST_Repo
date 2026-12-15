@@ -33,5 +33,15 @@ export function pgCode(error: unknown): string | undefined {
   return undefined;
 }
 
+/** The `hint` a definer put on its error (`raise ... using hint = ...`), on the error itself or on its cause. */
+export function pgHint(error: unknown): string | undefined {
+  for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 4; depth++) {
+    const { hint, cause } = e as { hint?: unknown; cause?: unknown };
+    if (typeof hint === "string") return hint;
+    e = cause;
+  }
+  return undefined;
+}
+
 /** 55P03 (a lock not given in time) and 40P01 (a deadlock): the answer is "busy, ask again" (409). */
 export const BUSY_CODES: ReadonlySet<string> = new Set(["55P03", "40P01"]);

@@ -8,7 +8,7 @@ const op = (operationId: string) => ({ operationId }) as never;
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe"])
+    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe", "getMyBalance"])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
@@ -19,6 +19,21 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
 
   it.each(["listServices", "createZoneCheck", "createQuote", "getQuote"])(
     "GH-10: %s (public pricing) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each([
+    "declareLoss",
+    "validateLoss",
+    "retryParcel",
+    "foundParcel",
+    "returnParcel",
+    "assignMission",
+    "unassignMission",
+  ])(
+    "GH-26: %s (staff incidents) is on the allow-list (the contract roles and the definers decide)",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
     },
@@ -47,6 +62,20 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["createTicket", "listTickets", "getTicket", "createTicketMessage", "reopenTicket"])(
+    "GH-24: %s is on the allow-list (the RLS and the definers answer 404 for another's claim)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each(["getCaptchaChallenge", "createContactRequest"])(
+    "GH-27: %s (the public contact form) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each([
     "getDriverSession",
     "getDriverDevice",
@@ -60,38 +89,74 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these twenty-six of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["getDriverDuty", "setDriverDuty"])(
+    "GH-205 DA2: %s is on the allow-list (the RLS and set_driver_duty decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"])(
+    "GH-205 DA3: %s is on the allow-list (the definers read the actor and answer 404 for another driver's mission)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
+      "acceptMission",
+      "assignMission",
       "cancelOrder",
       "closeMe",
       "confirmOrder",
       "createAddress",
+      "createContactRequest",
       "createDriverSession",
+      "createMissionEvent",
       "createOrder",
       "createQuote",
       "createRecipient",
+      "createTicket",
+      "createTicketMessage",
       "createZoneCheck",
+      "declareLoss",
       "deleteAddress",
       "deleteDevice",
       "deleteRecipient",
       "deleteSession",
+      "foundParcel",
+      "getCaptchaChallenge",
       "getDriverDevice",
+      "getDriverDuty",
       "getDriverSession",
       "getMe",
+      "getMyBalance",
       "getOrder",
       "getQuote",
+      "getTicket",
       "listAddresses",
       "listDevices",
+      "listMissions",
       "listOrders",
       "listRecipients",
       "listServices",
+      "listTickets",
+      "refuseMission",
+      "reopenTicket",
+      "rescheduleOrder",
+      "retryParcel",
+      "returnParcel",
+      "setDriverDuty",
+      "unassignMission",
       "updateAddress",
       "updateMe",
       "updateRecipient",
+      "validateLoss",
     ]);
   });
 });

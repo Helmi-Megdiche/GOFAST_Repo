@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BUSY_CODES, pgCode } from "../db/retry.ts";
-import { ApiError, type ErrorCode, type FieldError, STATUS_OF } from "./errors.ts";
+import { ApiError, BUSY_FIELDS, type ErrorCode, type FieldError, STATUS_OF } from "./errors.ts";
 import { errorMessage } from "./messages.ts";
 import { routeOf } from "./request-log.ts";
 
@@ -79,7 +79,7 @@ export class ErrorFilter implements ExceptionFilter {
 
     let code: ErrorCode = "INTERNAL_ERROR";
     let status = 500;
-    let fields: FieldError[] = [];
+    let fields: readonly FieldError[] = [];
     let retryAfter: number | undefined;
 
     if (error instanceof ApiError) {
@@ -98,7 +98,7 @@ export class ErrorFilter implements ExceptionFilter {
       // Logged with the operation, the code and the trace id only (no SQL, no value): staging shows how often a person sees it.
       code = "STATE_CONFLICT";
       status = STATUS_OF[code];
-      fields = [{ name: "request", reason: "busy" }];
+      fields = BUSY_FIELDS;
       this.log.warn(
         JSON.stringify({
           event: "db_busy",
