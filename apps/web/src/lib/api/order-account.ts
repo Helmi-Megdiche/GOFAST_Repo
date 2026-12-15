@@ -30,7 +30,8 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
       }
     },
 
-    // R605: no API route gives the unpaid return balance yet, so there is no amount to show.
+    // R605: GET /v1/me/balance gives the unpaid return balance (GH-182); reading it here is the web's follow-up (GH-125).
+    // Until then there is no amount to show (the API still refuses a cash order with 422 returnFeeDue).
     returnBalanceMillimes: () => null,
 
     // CMD-03: the API creates no light account. R101 is the API's to say; the web writes nothing.

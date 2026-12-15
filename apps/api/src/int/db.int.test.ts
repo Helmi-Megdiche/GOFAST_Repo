@@ -65,6 +65,8 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
     await make("rv_in_order_writer", "", "grant fastgo_order_writer to rv_in_order_writer");
     // GH-23: a login in the account eraser could erase any person's identity (RV-27).
     await make("rv_in_eraser", "", "grant fastgo_account_eraser to rv_in_eraser");
+    // GH-24 S5: a login in the claim writer could write any person's claim or a staff answer.
+    await make("rv_in_claim_writer", "", "grant fastgo_claim_writer to rv_in_claim_writer");
     // GH-205: a login in the driver writer could remove any phone or enrol one.
     await make("rv_in_driver_writer", "", "grant fastgo_driver_writer to rv_in_driver_writer");
     try {
@@ -86,6 +88,9 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
       await expect(open(url("rv_in_eraser")).assertSafeRole()).rejects.toThrow(
         /fastgo_account_eraser/,
       );
+      await expect(open(url("rv_in_claim_writer")).assertSafeRole()).rejects.toThrow(
+        /fastgo_claim_writer/,
+      );
       await expect(open(url("rv_in_driver_writer")).assertSafeRole()).rejects.toThrow(
         /fastgo_driver_writer/,
       );
@@ -100,6 +105,7 @@ describe("boot check (RLS cannot be skipped by the login)", () => {
         "rv_in_staff_auth",
         "rv_in_order_writer",
         "rv_in_eraser",
+        "rv_in_claim_writer",
         "rv_in_driver_writer",
         "rv_clean",
       ]) {

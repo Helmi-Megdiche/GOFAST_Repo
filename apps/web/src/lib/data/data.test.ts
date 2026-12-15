@@ -4,6 +4,8 @@ import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
 import { requestCaptchaToken } from "./captcha";
 import { submitContact, type ContactInput } from "./contact";
+import { createMockContact } from "./mock-adapters";
+import type { ContactSubmission } from "./ports";
 import {
   DRIVER_DOCUMENTS,
   receivedDriverApplications,
@@ -260,5 +262,42 @@ describe("submitDriverApplication", () => {
     expect(JSON.stringify(receivedDriverApplications())).not.toMatch(
       /SECRET|Test Livreur|20000000/,
     );
+  });
+});
+
+describe("the mock contact port (FE-06, GH-33)", () => {
+  const file = (bytes: number) => new File([new Uint8Array(bytes)], "a.pdf");
+  const submission = (over: Partial<ContactSubmission> = {}): ContactSubmission => ({
+    type: "question",
+    name: "Test Client",
+    phone: "+216 20 000 000",
+    email: "client@example.com",
+    trackingCode: "",
+    message: "Bonjour",
+    attachment: null,
+    captcha: "",
+    ...over,
+  });
+
+  it("opens a ticket, and gives the same answers as the model for each refusal", async () => {
+    const port = createMockContact();
+    const ok = await port.submit(submission({ captcha: await requestCaptchaToken() }), "k");
+    expect(ok.status).toBe("created");
+    expect(await port.submit(submission(), "k")).toEqual({ status: "captchaFailed" });
+    expect(
+      await port.submit(
+        submission({
+          attachment: file(MAX_ATTACHMENT_BYTES + 1),
+          captcha: await requestCaptchaToken(),
+        }),
+        "k",
+      ),
+    ).toEqual({ status: "invalid", fields: { attachment: "attachmentTooLarge" }, other: false });
+    expect(
+      await port.submit(
+        submission({ trackingCode: "nope", captcha: await requestCaptchaToken() }),
+        "k",
+      ),
+    ).toEqual({ status: "invalid", fields: { trackingCode: "trackingInvalid" }, other: false });
   });
 });
