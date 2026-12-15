@@ -1,0 +1,25 @@
+get:
+  operationId: getStaging
+  summary: Whether this API is a staging one
+  description: >-
+    Reports the database-level setting `fastgo.staging_enrol` (read from `pg_db_role_setting`, database level, `setrole` 0, exactly as the
+    driver enrolment definers read it; a session `SET` cannot turn it on), so that staging tools (`driver:sim`) can refuse a non-staging
+    API before they send a PIN. It reveals nothing else. Its answer is an addition to the cahier (supervisor on #205, 15 Dec 2026).
+  tags: [system]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "200":
+      description: The switch, true on staging only.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [staging_enrol]
+            additionalProperties: false
+            properties:
+              staging_enrol:
+                type: boolean
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -58,11 +58,15 @@ tags:
     description: The driver app's sign-in by device and PIN, devices and availability.
   - name: missions
     description: The driver's missions and their events.
+  - name: cash
+    description: Driver cash sessions, handover, count and gap resolution (FIN-06, R701-R705, D8).
 security:
   - sessionCookie: []
 paths:
   /v1/health:
     $ref: paths/health.yaml
+  /v1/staging:
+    $ref: paths/staging.yaml
   /v1/sessions:
     $ref: paths/sessions.yaml
   /v1/sessions/google:
@@ -105,6 +109,18 @@ paths:
     $ref: paths/loss-declaration-validate.yaml
   /v1/dispatch/assignments:
     $ref: paths/dispatch-assignments.yaml
+  /v1/cash-sessions:
+    $ref: paths/cash-sessions.yaml
+  /v1/cash-sessions/{id}:
+    $ref: paths/cash-session.yaml
+  /v1/cash-sessions/{id}/handover:
+    $ref: paths/cash-session-handover.yaml
+  /v1/cash-sessions/{id}/count:
+    $ref: paths/cash-session-count.yaml
+  /v1/cash-sessions/{id}/confirm:
+    $ref: paths/cash-session-confirm.yaml
+  /v1/cash-sessions/{id}/resolve:
+    $ref: paths/cash-session-resolve.yaml
   /v1/parcels/{id}/retry:
     $ref: paths/parcel-retry.yaml
   /v1/parcels/{id}/return:

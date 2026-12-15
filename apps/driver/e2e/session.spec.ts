@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { SAMI, fill, knowDevice, signIn, text } from "./helpers";
+import { SAMI, fill, goOnDuty, knowDevice, putMissions, signIn, text } from "./helpers";
 
 const t = text("fr");
 
 test.describe("LIV-02 duty switch", () => {
   test("off by default, on, kept after a reload, and off again", async ({ page }) => {
     await signIn(page, "fr");
+    // going off duty is refused during an accepted or arrived mission (the fixtures hold some): start with none
+    await putMissions(page, {});
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.offTitle);
     await expect(page.getByText(t.home.offBody)).toBeVisible();
 
@@ -21,6 +23,20 @@ test.describe("LIV-02 duty switch", () => {
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.offTitle);
     await page.reload();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.offTitle);
+  });
+
+  test("going off duty is refused during an accepted mission: the alert shows and the duty stays on", async ({
+    page,
+  }) => {
+    await signIn(page, "fr");
+    await goOnDuty(page, "fr");
+    // the fixture driver has accepted missions
+    await page.getByRole("button", { name: t.home.goOff }).click();
+    await expect(page.getByText(t.home.activeMission)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
+    await expect(page.getByRole("button", { name: t.home.goOff })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
   });
 
   test("no location and no permission prompt in D0: the app never asks the browser for the position", async ({
