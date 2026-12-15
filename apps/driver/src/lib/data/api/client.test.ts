@@ -112,4 +112,49 @@ describe("driver api client (fake fetch, no network)", () => {
     await client.GET("/v1/driver/session");
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
+
+  it("S1: a body that never finishes is cut by the timeout and becomes NetworkError", async () => {
+    const stalled = () =>
+      new Response(new ReadableStream({ start() {} }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const client = createApiClient({
+      fetch: async () => stalled(),
+      baseUrl: "http://d.test",
+      timeoutMs: 20,
+    });
+    await expect(client.GET("/v1/health")).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("S1: a body that errors while it is read becomes NetworkError", async () => {
+    const broken = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("network error"));
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    const client = createApiClient({ fetch: async () => broken(), baseUrl: "http://d.test" });
+    await expect(client.GET("/v1/health")).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("S1: status, headers and body come through, and a 204 stays empty", async () => {
+    const answers = [
+      json(200, { status: "ok" }, { "retry-after": "7" }),
+      new Response(null, { status: 204 }),
+    ];
+    const client = createApiClient({
+      fetch: async () => answers.shift()!,
+      baseUrl: "http://d.test",
+    });
+    const ok = await client.GET("/v1/health");
+    expect(ok.response.status).toBe(200);
+    expect(ok.response.headers.get("retry-after")).toBe("7");
+    expect(ok.data).toEqual({ status: "ok" });
+    const none = await client.DELETE("/v1/sessions");
+    expect(none.response.status).toBe(204);
+  });
 });

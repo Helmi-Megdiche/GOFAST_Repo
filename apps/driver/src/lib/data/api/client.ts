@@ -37,14 +37,27 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const guarded = async (input: Request): Promise<Response> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // The timer must cover the body too: a connection that stalls after the headers is cut like any other. Racing the abort keeps this
+    // true even for a body that is not tied to the signal.
+    const cut = new Promise<never>((_, reject) =>
+      controller.signal.addEventListener("abort", () => reject(new NetworkError())),
+    );
+    cut.catch(() => {});
     try {
       const request = new Request(input, { signal: controller.signal, credentials: "same-origin" });
       request.headers.set("Accept-Language", locale());
-      const response = await send(request);
+      const response = await Promise.race([send(request), cut]);
       const date = response.headers.get("date");
       if (date !== null) onServerTime(date);
       if (response.status === 401 && !isSignInAttempt(input)) onUnauthorized?.();
-      return response;
+      // Read the whole body now, while the timer runs; any failure here is a lost answer (RV-35).
+      const body = await Promise.race([response.arrayBuffer(), cut]);
+      const empty = response.status === 204 || response.status === 205 || response.status === 304;
+      return new Response(empty ? null : body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     } catch {
       throw new NetworkError();
     } finally {
