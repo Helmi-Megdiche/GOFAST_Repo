@@ -305,6 +305,7 @@ describe("definer functions", () => {
       "create_claim",
       "create_contact_request",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
+      "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "driver_create_account",
       "driver_device_active",
@@ -485,6 +486,7 @@ describe("definer functions", () => {
         "lock_order",
         "pickup_arrivals",
         "assign_mission",
+        "dashboard", // GH-26 (0038)
         "declare_loss",
         "lock_assign",
         "lock_loss",
@@ -493,7 +495,7 @@ describe("definer functions", () => {
         "lock_reschedule",
         "loss_json",
         "move_parcel",
-        "find_customer", // GH-221 (0038): staff reads, owned by fastgo_order_writer, called by the app
+        "find_customer", // GH-221 (0039): staff reads, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "reschedule_order",
         "unassign_mission",

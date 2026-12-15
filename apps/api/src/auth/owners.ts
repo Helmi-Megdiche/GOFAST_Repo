@@ -69,6 +69,12 @@ const DISPATCH = new Set([
 ]);
 
 /**
+ * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
+ * service reads through the staff definer (`core.dashboard`), which checks the stored role.
+ */
+const DASHBOARD = new Set(["getDashboard"]);
+
+/**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
  * (a driver sees their own, staff who read cash see all), `read_cash_session` and the step definers read the stored role and answer "not found"
  * for a session the caller may not see (EX17), 42501 for a role that does not do the step (DR28, DR29).
@@ -132,6 +138,7 @@ export class AuthOwners extends OwnerCheck {
       CLAIMS.has(id) ||
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
+      DASHBOARD.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
       CASH.has(id) ||

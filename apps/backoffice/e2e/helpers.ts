@@ -68,6 +68,12 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** GET /v1/dispatch/queue: a reply, or a function of the query. */
+    queue?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/dispatch/drivers: a reply, or a function of the query. */
+    drivers?: Reply | ((query: URLSearchParams) => Reply);
+    /** POST /v1/dispatch/assignments: a reply, or a function of the call number (0 is the first). */
+    assign?: Reply | ((n: number) => Reply);
     /** POST /v1/orders/{id}/confirm and /cancel (26c-2): a reply, or a function of the id and the body. Not given: a failure of the test. */
     confirm?: Reply | ((id: string, body: unknown) => Reply);
     cancel?: Reply | ((id: string, body: unknown) => Reply);
@@ -75,6 +81,8 @@ export async function fakeApi(
     reschedule?: Reply | ((id: string, body: unknown) => Reply);
     /** Wait this long before answering a POST of an order action, to see the busy state. */
     actionDelayMs?: number;
+    /** Any other route (drivers, zones, devices): the first handler that answers wins. Gets the call, body included. */
+    handlers?: ((call: Call) => Reply | undefined)[];
   } = {},
 ) {
   const state = {
@@ -87,9 +95,18 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    queue:
+      initial.queue ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    drivers:
+      initial.drivers ??
+      ({ status: 200, body: { items: [] } } as Reply | ((query: URLSearchParams) => Reply)),
+    assign: initial.assign ?? ({ status: 201, body: {} } as Reply | ((n: number) => Reply)),
     confirm: initial.confirm,
     cancel: initial.cancel,
     reschedule: initial.reschedule,
+    handlers: initial.handlers ?? [],
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -143,6 +160,25 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }
+    if (request.method() === "GET" && path === "/v1/dispatch/queue") {
+      const reply = typeof state.queue === "function" ? state.queue(url.searchParams) : state.queue;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dispatch/drivers") {
+      const reply =
+        typeof state.drivers === "function" ? state.drivers(url.searchParams) : state.drivers;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "POST" && path === "/v1/dispatch/assignments") {
+      const n =
+        state.calls.filter((c) => c.method === "POST" && c.path === "/v1/dispatch/assignments")
+          .length - 1;
+      const reply = typeof state.assign === "function" ? state.assign(n) : state.assign;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
     const action = /^\/v1\/orders\/([^/]+)\/(confirm|cancel|reschedule)$/.exec(path);
     if (request.method() === "POST" && action) {
       const pick = state[action[2] as "confirm" | "cancel" | "reschedule"];
@@ -152,6 +188,11 @@ export async function fakeApi(
         if (reply === "abort") return route.abort("connectionfailed");
         return json(reply);
       }
+    }
+    for (const handler of state.handlers) {
+      const reply = handler(call);
+      if (reply === "abort") return route.abort("connectionfailed");
+      if (reply) return json(reply);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

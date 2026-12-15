@@ -1,7 +1,9 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { expect, offContract, test } from "./contract";
+import { apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
-import { funnelReply } from "./funnel-api";
+import { ACCOUNTS, funnelReply, meFor, orderFor, ZONES } from "./funnel-api";
 import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 /**
@@ -12,6 +14,9 @@ import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
 type Row = Record<string, unknown>;
 type Order = components["schemas"]["Order"];
+type OrderDetail = components["schemas"]["OrderDetail"];
+type Me = components["schemas"]["Me"];
+type OrderCreate = components["schemas"]["OrderCreate"];
 type Call = { method: string; path: string; body: Row | null };
 type Reply = { status: number; body?: unknown };
 
@@ -20,32 +25,11 @@ const CHECK_IDS = ["5b0f6a1e-3c5d-4f43-9a58-2a7b6a0c9d11", "6c1a7b2f-4d6e-4a54-8
 const UNAVAILABLE =
   "Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant.";
 
-const me = (over: Row = {}): Row => ({
-  account_id: "acc-customer",
-  user_id: "acc-customer",
-  kind: "customer",
-  role: null,
-  contract: null,
-  phone_verified: true,
-  name: "Nour H.",
-  phone: "+21620000000",
-  email: null,
-  google: false,
-  locale: "fr",
-  notifications: { sms: true, email: false, offers: false },
-  ...over,
-});
+const me = meFor;
 
 const refusal = (reason: string): Reply => ({
   status: 422,
-  body: {
-    error: {
-      code: "RULE_REFUSED",
-      message: "SERVER TEXT, never shown",
-      fields: [{ name: "phone_check_id", reason }],
-      trace_id: "tr-e2e",
-    },
-  },
+  body: apiError(422, [{ name: "phone_check_id", reason }]),
 });
 
 const NUMBER = "FG-5A1C-0007";
@@ -53,12 +37,13 @@ const ORDER_ID = "0b6f7f0e-1111-4222-8333-444455556666";
 /** Not the name the flow types ("Amel B."): only the API can put it on the screen (GH-137). */
 const API_RECIPIENT = "Salma Test";
 
-const apiOrder: Row = {
+const apiOrder: OrderDetail = {
   id: ORDER_ID,
   tracking_number: NUMBER,
   address_unconfirmed: false,
-  departure: { zone_id: "z1", zone_name: "Tunis" },
-  arrival: { zone_id: "z2", zone_name: "Sfax" },
+  cod_total_millimes: 0,
+  departure: { zone_id: ZONES.tunis, zone_name: "Tunis" },
+  arrival: { zone_id: ZONES.marsa, zone_name: "Sfax" },
   pickup_slot: {
     start_at: MORNING.toISOString(),
     end_at: new Date(MORNING.getTime() + 2 * 3_600_000).toISOString(),
@@ -75,12 +60,13 @@ const apiOrder: Row = {
   recipient: { name: API_RECIPIENT, phone: "+21650000000", address: "2 rue B", city: "Sfax" },
   parcels: [
     {
-      id: "p1",
+      id: uuid(301),
       index: 1,
       barcode: "BC-1",
       type: "medium",
       weight_declared_g: 2000,
       weight_measured_g: null,
+      cod_millimes: 0,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
@@ -91,7 +77,11 @@ const apiOrder: Row = {
   cancel: null,
   cancel_option: { option: "free", fee_millimes: null },
   fragile: false,
+  events: [{ status: "received", at: MORNING.toISOString() }],
 };
+
+/** The list keeps the `Order`: no `events`. */
+const listed = ({ events: _events, ...order }: OrderDetail): Order => order;
 
 /** What the API says once an order is over: the stored record, and nothing left to cancel. */
 const NO_CANCEL: Order["cancel_option"] = { option: "none", fee_millimes: null };
@@ -101,25 +91,28 @@ const CANCELED: Pick<Order, "cancel" | "cancel_option"> = {
 };
 
 /** A fake /v1. `account: null` is a guest (GET /v1/me answers 401, no session copy). */
-async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } = {}) {
-  const account = opts.account === undefined ? "acc-customer" : opts.account;
+async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial<Me> } = {}) {
+  const account = opts.account === undefined ? ACCOUNTS.customer : opts.account;
   const state = {
-    me: account === null ? null : me({ account_id: account, user_id: account, ...opts.me }),
+    me:
+      account === null
+        ? null
+        : (me({ account_id: account, user_id: account, ...opts.me }) as Me | null),
     meStatus: null as number | null,
     /** When set, GET /v1/me waits for it. */
     meGate: null as Promise<void> | null,
     /** The account that POST /v1/sessions signs in. */
-    signsIn: me(),
+    signsIn: me() as Me,
     orders: [] as Reply[],
     /** When set, every read of the placed order answers it. A 401 also ends the session. */
     readStatus: null as number | null,
     /** The list answer of GET /v1/orders?tracking=, given for the placed number only. */
-    found: [apiOrder] as Row[],
+    found: [listed(apiOrder)],
     /** The answer of GET /v1/orders/{id}. */
-    order: apiOrder,
+    order: apiOrder as OrderDetail,
     cancelStatus: 200,
     /** The order once a cancel answered, whatever it answered (GH-141). */
-    afterCancel: null as Row | null,
+    afterCancel: null as OrderDetail | null,
     /** When set, every read of the order fails once the cancel has arrived. */
     failReadsAfterCancel: false,
     calls: [] as Call[],
@@ -163,15 +156,15 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     } else if (key === "GET /v1/me") {
       if (state.meGate) await state.meGate;
       reply = state.meStatus
-        ? { status: state.meStatus, body: { error: { code: "INTERNAL" } } }
+        ? { status: state.meStatus, body: apiError(state.meStatus) }
         : state.me
           ? { status: 200, body: state.me }
-          : { status: 401, body: { error: { code: "AUTH_REQUIRED" } } };
+          : { status: 401, body: apiError(401) };
     } else if (key === "POST /v1/sessions") {
       state.me = state.signsIn;
       reply = { status: 201, body: state.me };
     } else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients") {
-      reply = state.me ? { status: 200, body: [] } : { status: 401 };
+      reply = state.me ? { status: 200, body: [] } : { status: 401, body: apiError(401) };
     } else if (key === "POST /v1/phone-checks") {
       reply = {
         status: 202,
@@ -181,9 +174,18 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
         },
       };
     } else if (key === "POST /v1/phone-checks/verify") {
-      reply = { status: 200, body: { phone_check_id: CHECK_IDS[checks++] } };
+      reply = {
+        status: 200,
+        body: {
+          phone_check_id: CHECK_IDS[checks++],
+          valid_until: new Date(MORNING.getTime() + 600_000).toISOString(),
+        },
+      };
     } else if (key === "POST /v1/orders") {
-      reply = state.orders.shift() ?? { status: 201, body: { tracking_number: NUMBER } };
+      reply = state.orders.shift() ?? {
+        status: 201,
+        body: orderFor(JSON.parse(raw!) as OrderCreate, { id: ORDER_ID, tracking_number: NUMBER }),
+      };
       if (reply.status === 401) state.me = null;
     } else if (
       key === "GET /v1/orders" ||
@@ -192,7 +194,7 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
     ) {
       if (state.readStatus === 401) state.me = null;
       reply = state.readStatus
-        ? { status: state.readStatus, body: { error: { code: "INTERNAL", trace_id: "tr-e2e" } } }
+        ? { status: state.readStatus, body: apiError(state.readStatus) }
         : key === "GET /v1/orders"
           ? {
               status: 200,
@@ -217,16 +219,16 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
               };
     } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
       if (state.cancelStatus === 401) state.me = null;
-      if (state.afterCancel) state.order = state.afterCancel as typeof apiOrder;
+      if (state.afterCancel) state.order = state.afterCancel;
       if (state.failReadsAfterCancel) state.readStatus = 500;
       reply = {
         status: state.cancelStatus,
         body:
           state.cancelStatus === 200
-            ? { fee: "none" }
+            ? { status: "canceled", fee: "none" }
             : state.cancelStatus === 409
-              ? { error: { code: "CONFLICT", fields: [{ name: "status", reason: "state" }] } }
-              : { error: { code: "AUTH_REQUIRED" } },
+              ? apiError(409, [{ name: "status", reason: "state" }])
+              : apiError(state.cancelStatus),
       };
     } else {
       state.unexpected.push(key);
@@ -236,6 +238,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Row } =
       status: reply.status,
       contentType: "application/json",
       body: reply.body === undefined ? undefined : JSON.stringify(reply.body),
+      headers: state.unexpected.includes(key)
+        ? offContract("501 fallback: a call this spec does not fake, caught by state.unexpected")
+        : undefined,
     });
   });
   const calls = (key: string) => state.calls.filter((c) => `${c.method} ${c.path}` === key);
@@ -445,7 +450,7 @@ test("the code step opened with a verified phone goes back to the review", async
 
 test("no return balance line: the mock balance is not read (R605, RV-28)", async ({ page }) => {
   const api = await fakeApi(page, {
-    account: "acc-customer-return-due",
+    account: ACCOUNTS.returnDue,
     me: { phone: "+21698000005" },
   });
   await review(page, "+216 98 000 005");
@@ -659,11 +664,11 @@ async function expireOnReview(page: Page, api: Api) {
 
 /** The lock written without its "storage" event: what the page's own next write must still catch. */
 const lockSilently = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((id) => {
     const draft = JSON.parse(localStorage.getItem("fg.order.draft.v1")!) as object;
-    const lock = { userId: "acc-customer", until: Date.now() + 30 * 60_000 };
+    const lock = { userId: id, until: Date.now() + 30 * 60_000 };
     localStorage.setItem("fg.order.draft.v1", JSON.stringify({ ...draft, lock }));
-  });
+  }, ACCOUNTS.customer);
 
 /** A second tab on the same device, signed out on the server: its first /v1 read answers 401. */
 async function expireInOtherTab(page: Page) {
@@ -701,7 +706,7 @@ test("GH-143 CMD-07: the same account signs in again and W15 has the draft", asy
 test("GH-143: another account signs in: the order form is empty", async ({ page }) => {
   const api = await fakeApi(page);
   await expireOnReview(page, api);
-  api.state.signsIn = me({ account_id: "acc-other", user_id: "acc-other" });
+  api.state.signsIn = me({ account_id: ACCOUNTS.other, user_id: ACCOUNTS.other });
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
   await expect(textbox(page, "Votre nom")).toHaveValue("");
@@ -815,7 +820,7 @@ test("GH-143 R202: a 401 on the order after the code: sign in, same bytes sent a
   const phone = { phone: "+21655123456" };
   const api = await fakeApi(page, { me: phone });
   api.state.signsIn = me(phone);
-  api.state.orders.push({ status: 401, body: { error: { code: "AUTH_REQUIRED" } } });
+  api.state.orders.push({ status: 401, body: apiError(401) });
   await review(page);
   await validate(page).click();
   await enterCode(page);

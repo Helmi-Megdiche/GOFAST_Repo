@@ -201,6 +201,220 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.dispatch.confirm.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.dispatch.confirm.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.dispatch.confirm.reason` | السبب (اختياري) | Motif (facultatif) | [ ] |
+| `backoffice.dispatch.confirm.reasonHint` | {max} حرف كحد أقصى. لا يظهر للعميل أبدًا. | {max} caractères au plus. Jamais montré au client. | [ ] |
+| `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
+| `backoffice.dispatch.confirm.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.dispatch.confirm.textOffer` | اقتراح الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
+| `backoffice.dispatch.confirm.textPhone` | تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا. | Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée. | [ ] |
+| `backoffice.dispatch.confirm.titleOffer` | تأكيد العرض | Confirmer l'offre | [ ] |
+| `backoffice.dispatch.confirm.titlePhone` | تأكيد التعيين عبر الهاتف | Confirmer l'affectation par téléphone | [ ] |
+| `backoffice.dispatch.counts` | في الانتظار: <n>{waiting}</n> · في مهمة: <n>{onRun}</n> · متاحون: <n>{available}</n> | En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n> | [ ] |
+| `backoffice.dispatch.drivers.agentNote` | دورك يسمح بعرض قائمة الانتظار فقط. اختيار السائق مخصص للوجستيات والعمليات والإدارة. | Votre rôle consulte la file. Le choix du livreur est réservé à la logistique, aux opérations et à l'administration. | [ ] |
+| `backoffice.dispatch.drivers.call` | اتصال | Appeler | [ ] |
+| `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
+| `backoffice.dispatch.drivers.clearSelection` | إلغاء الاختيار | Effacer le choix | [ ] |
+| `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
+| `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
+| `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.forbidden` | دورك لا يسمح برؤية السائقين. | Votre rôle ne peut pas voir les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.lastSeen` | آخر نشاط: <date></date> | Dernière activité : <date></date> | [ ] |
+| `backoffice.dispatch.drivers.lastSeenNone` | لا نشاط | Aucune activité | [ ] |
+| `backoffice.dispatch.drivers.list` | السائقون مرتبون | Livreurs classés | [ ] |
+| `backoffice.dispatch.drivers.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.dispatch.drivers.missions` | {count, plural, zero {لا مهام جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهام جارية} many {# مهمة جارية} other {# مهمة جارية}} | {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
+| `backoffice.dispatch.drivers.notAssignable` | هذا الطلب لم يعد ينتظر سائقًا. | Cette commande n'attend plus de livreur. | [ ] |
+| `backoffice.dispatch.drivers.notEligible` | لا عرض عبر التطبيق | Pas d'offre par l'application | [ ] |
+| `backoffice.dispatch.drivers.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
+| `backoffice.dispatch.drivers.offer` | اقتراح | Proposer | [ ] |
+| `backoffice.dispatch.drivers.offerAria` | اقتراح على {name} | Proposer à {name} | [ ] |
+| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار. | Cette commande n'est pas dans cette page de la file. | [ ] |
+| `backoffice.dispatch.drivers.phone` | تعيين عبر الهاتف | Affecté par téléphone | [ ] |
+| `backoffice.dispatch.drivers.phoneAria` | تعيين عبر الهاتف: {name} | Affecté par téléphone : {name} | [ ] |
+| `backoffice.dispatch.drivers.position` | آخر موقع: <date></date> | Dernière position : <date></date> | [ ] |
+| `backoffice.dispatch.drivers.positionNone` | لا موقع | Aucune position | [ ] |
+| `backoffice.dispatch.drivers.prompt` | اختر طلبًا من القائمة لعرض السائقين. | Choisissez une commande dans la file pour voir les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.title` | السائقون للطلب <code></code> | Livreurs pour <code></code> | [ ] |
+| `backoffice.dispatch.drivers.vehicle` | المركبة: {vehicle} | Véhicule : {vehicle} | [ ] |
+| `backoffice.dispatch.drivers.vehicleNone` | المركبة غير محددة | Véhicule non renseigné | [ ] |
+| `backoffice.dispatch.drivers.vehicleNote` | المركبة معروضة للعلم فقط: الاختيار يدوي. | Le véhicule est indiqué à titre d'information : vous choisissez à la main. | [ ] |
+| `backoffice.dispatch.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
+| `backoffice.dispatch.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
+| `backoffice.dispatch.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `backoffice.dispatch.drivers.vehicles.voiture` | سيارة | Voiture | [ ] |
+| `backoffice.dispatch.error` | تعذّر تحميل قائمة الانتظار. | Impossible de charger la file. | [ ] |
+| `backoffice.dispatch.filters.label` | تصفية قائمة الانتظار | Filtrer la file | [ ] |
+| `backoffice.dispatch.filters.service` | العرض | Offre | [ ] |
+| `backoffice.dispatch.filters.serviceAll` | كل العروض | Toutes les offres | [ ] |
+| `backoffice.dispatch.filters.zone` | منطقة الاستلام | Zone de collecte | [ ] |
+| `backoffice.dispatch.filters.zoneAll` | كل المناطق | Toutes les zones | [ ] |
+| `backoffice.dispatch.filters.zoneOther` | المنطقة المحددة | Zone du filtre | [ ] |
+| `backoffice.dispatch.loading` | جارٍ تحميل التوزيع… | Chargement du dispatch… | [ ] |
+| `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
+| `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
+| `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
+| `backoffice.dispatch.queue.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.dispatch.queue.columns.cod` | الدفع عند التسليم | Contre-remb. | [ ] |
+| `backoffice.dispatch.queue.columns.code` | الرقم | Numéro | [ ] |
+| `backoffice.dispatch.queue.columns.parcels` | الطرود | Colis | [ ] |
+| `backoffice.dispatch.queue.columns.refusals` | الرفض | Refus | [ ] |
+| `backoffice.dispatch.queue.columns.route` | المسار | Trajet | [ ] |
+| `backoffice.dispatch.queue.columns.service` | العرض | Offre | [ ] |
+| `backoffice.dispatch.queue.columns.slot` | فترة الاستلام | Créneau de collecte | [ ] |
+| `backoffice.dispatch.queue.columns.waiting` | الانتظار | Attente | [ ] |
+| `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
+| `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
+| `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
+| `backoffice.dispatch.queue.parcels` | {count, plural, zero {# طرد} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {count, plural, one {# colis} other {# colis}} | [ ] |
+| `backoffice.dispatch.queue.previous` | السابق | Précédent | [ ] |
+| `backoffice.dispatch.queue.refusals` | {count, plural, zero {لا رفض} one {رفض واحد} two {رفضان} few {# حالات رفض} many {# حالة رفض} other {# رفض}} | {count, plural, one {# refus} other {# refus}} | [ ] |
+| `backoffice.dispatch.queue.route` | {from} ← {to} | {from} → {to} | [ ] |
+| `backoffice.dispatch.queue.select` | عرض السائقين | Voir les livreurs | [ ] |
+| `backoffice.dispatch.queue.selectAria` | عرض السائقين، الطلب {code} | Voir les livreurs, commande {code} | [ ] |
+| `backoffice.dispatch.queue.slot` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
+| `backoffice.dispatch.queue.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {<n>#</n> طلبات في هذه الصفحة} many {<n>#</n> طلبًا في هذه الصفحة} other {<n>#</n> طلب في هذه الصفحة}} · الصفحة <n>{page}</n> | {count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n> | [ ] |
+| `backoffice.dispatch.queue.title` | قائمة الانتظار | File d'attente | [ ] |
+| `backoffice.dispatch.queue.waitingHours` | <n>{hours}</n> س <n>{minutes}</n> د | <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.queue.waitingMinutes` | <n>{minutes}</n> د | <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.reasons.busy` | في مهمة | Mission en cours | [ ] |
+| `backoffice.dispatch.reasons.callOnly` | اتصال فقط | Appel seulement | [ ] |
+| `backoffice.dispatch.reasons.cashCeiling` | بلغ سقف النقد | Plafond d'espèces atteint | [ ] |
+| `backoffice.dispatch.reasons.cashNotRemitted` | لم يسلّم الصندوق | Caisse non remise | [ ] |
+| `backoffice.dispatch.reasons.free` | متاح | Libre | [ ] |
+| `backoffice.dispatch.reasons.inspectionExpired` | الفحص الفني منتهٍ | Visite technique à renouveler | [ ] |
+| `backoffice.dispatch.reasons.insuranceExpired` | التأمين منتهٍ | Assurance à renouveler | [ ] |
+| `backoffice.dispatch.reasons.notAvailable` | لا إشارة حديثة | Aucun signe récent | [ ] |
+| `backoffice.dispatch.reasons.offDuty` | خارج الخدمة | Hors service | [ ] |
+| `backoffice.dispatch.reasons.onDuty` | في الخدمة | En service | [ ] |
+| `backoffice.dispatch.reasons.positionLost` | فُقد الموقع (آيفون) | Position perdue (iPhone) | [ ] |
+| `backoffice.dispatch.reasons.zoneNotCovered` | المنطقة غير مغطاة | Zone non couverte | [ ] |
+| `backoffice.dispatch.refresh` | تحديث | Actualiser | [ ] |
+| `backoffice.dispatch.refusals.alreadyAssigned` | لدى سائق هذا الاستلام بالفعل. | Un livreur a déjà cette collecte. | [ ] |
+| `backoffice.dispatch.refusals.busy` | الخدمة مشغولة: لم يُكتب شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
+| `backoffice.dispatch.refusals.callOnly` | لا يمكن لهذا السائق تلقي عرض في التطبيق: اتصل به. | Ce livreur ne peut pas recevoir d'offre dans l'application : appelez-le. | [ ] |
+| `backoffice.dispatch.refusals.cashCeiling` | بلغ هذا السائق سقف النقد. | Ce livreur a atteint son plafond d'espèces. | [ ] |
+| `backoffice.dispatch.refusals.cashNotRemitted` | لم يسلّم هذا السائق الصندوق في الوقت. | Ce livreur n'a pas remis sa caisse à temps. | [ ] |
+| `backoffice.dispatch.refusals.forbidden` | دورك لا يسمح بتعيين سائق. | Votre rôle ne peut pas affecter de livreur. | [ ] |
+| `backoffice.dispatch.refusals.inspectionExpired` | الفحص الفني لهذا السائق غير محدّث. | La visite technique de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.dispatch.refusals.insuranceExpired` | تأمين هذا السائق غير محدّث. | L'assurance de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.dispatch.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
+| `backoffice.dispatch.refusals.keyReused` | أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file. | [ ] |
+| `backoffice.dispatch.refusals.notADriver` | هذا الحساب ليس سائقًا. | Ce compte n'est pas un livreur. | [ ] |
+| `backoffice.dispatch.refusals.notAssignable` | لم يعد هذا الطلب قابلًا للتعيين (غير مؤكد). | Cette commande n'est plus à affecter (elle n'est pas confirmée). | [ ] |
+| `backoffice.dispatch.refusals.notAvailable` | هذا السائق في الخدمة لكن دون إشارة حديثة. | Ce livreur est en service mais n'a donné aucun signe récent. | [ ] |
+| `backoffice.dispatch.refusals.notFound` | هذا الطلب أو السائق لم يعد موجودًا. | Cette commande ou ce livreur n'existe plus. | [ ] |
+| `backoffice.dispatch.refusals.offDuty` | هذا السائق ليس في الخدمة. | Ce livreur n'est pas en service. | [ ] |
+| `backoffice.dispatch.refusals.positionLost` | فُقد موقع هذا السائق (آيفون): اتصل به. | La position de ce livreur iPhone est perdue : appelez-le. | [ ] |
+| `backoffice.dispatch.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
+| `backoffice.dispatch.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
+| `backoffice.dispatch.refusals.zoneNotCovered` | هذا السائق لا يغطي منطقة الاستلام. | Ce livreur ne couvre pas la zone de collecte. | [ ] |
+| `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
+| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
+| `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
+| `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
+| `backoffice.drivers.detail.devices.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.detail.devices.confirm` | نعم، إلغاء | Oui, révoquer | [ ] |
+| `backoffice.drivers.detail.devices.confirmText` | لن يتمكن الهاتف من تسجيل الدخول وسيصبح السائق خارج الخدمة. يتم تسجيل هذا الإجراء. | Le téléphone ne pourra plus se connecter et le livreur passera hors service. Cette action est enregistrée. | [ ] |
+| `backoffice.drivers.detail.devices.confirmTitle` | إلغاء هذا الهاتف؟ | Révoquer ce téléphone ? | [ ] |
+| `backoffice.drivers.detail.devices.enrolled` | سُجّل في <date></date> | Enregistré le <date></date> | [ ] |
+| `backoffice.drivers.detail.devices.errors.busy` | الخادم مشغول: لم يتغيّر شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
+| `backoffice.drivers.detail.devices.errors.forbidden` | دورك لا يسمح بإلغاء هاتف. | Votre rôle ne permet pas de révoquer un téléphone. | [ ] |
+| `backoffice.drivers.detail.devices.errors.gone` | لم يعد هذا الهاتف موجودًا. تم تحديث القائمة. | Ce téléphone n'existe plus. La liste est mise à jour. | [ ] |
+| `backoffice.drivers.detail.devices.errors.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.devices.errors.unavailable` | الخدمة لا تستجيب: لم يتغيّر شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
+| `backoffice.drivers.detail.devices.errors.unsure` | انقطع الاتصال: قد لا يكون الهاتف قد أُلغي. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : le téléphone n'est peut-être pas révoqué. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.devices.lastSeen` | آخر ظهور: <date></date> | Dernière connexion : <date></date> | [ ] |
+| `backoffice.drivers.detail.devices.loadError` | تعذّر تحميل الهواتف. | Impossible de charger les téléphones. | [ ] |
+| `backoffice.drivers.detail.devices.loading` | جارٍ تحميل الهواتف… | Chargement des téléphones… | [ ] |
+| `backoffice.drivers.detail.devices.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
+| `backoffice.drivers.detail.devices.none` | لا يوجد هاتف نشط. | Aucun téléphone actif. | [ ] |
+| `backoffice.drivers.detail.devices.revoke` | إلغاء هذا الهاتف | Révoquer ce téléphone | [ ] |
+| `backoffice.drivers.detail.devices.revoked` | تم إلغاء الهاتف. السائق خارج الخدمة. | Téléphone révoqué. Le livreur est hors service. | [ ] |
+| `backoffice.drivers.detail.devices.revoking` | جارٍ الإلغاء… | Révocation… | [ ] |
+| `backoffice.drivers.detail.devices.title` | الهواتف | Téléphones | [ ] |
+| `backoffice.drivers.detail.devices.unnamed` | هاتف بلا اسم | Téléphone sans nom | [ ] |
+| `backoffice.drivers.detail.edit.dateHint` | أفرغ الحقل لمحو التاريخ. | Videz le champ pour effacer la date. | [ ] |
+| `backoffice.drivers.detail.edit.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.edit.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
+| `backoffice.drivers.detail.edit.errors.forbidden` | دورك لا يسمح بتعديل هذا الملف. | Votre rôle ne permet pas de modifier cette fiche. | [ ] |
+| `backoffice.drivers.detail.edit.errors.form` | تم رفض بعض القيم. راجع الملف. | Certaines valeurs sont refusées. Vérifiez la fiche. | [ ] |
+| `backoffice.drivers.detail.edit.errors.inspection_until` | تاريخ الفحص غير صالح. | Date de visite invalide. | [ ] |
+| `backoffice.drivers.detail.edit.errors.insurance_until` | تاريخ التأمين غير صالح. | Date d'assurance invalide. | [ ] |
+| `backoffice.drivers.detail.edit.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.edit.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد لا يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.edit.errors.vehicle_kind` | اختر مركبة من القائمة. | Choisissez un véhicule de la liste. | [ ] |
+| `backoffice.drivers.detail.edit.errors.zones` | لا يمكن إسناد منطقة أو أكثر. أزل المناطق المعطّلة وأعد المحاولة. | Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez. | [ ] |
+| `backoffice.drivers.detail.edit.inspection` | الفحص الفني ساري حتى | Visite technique valable jusqu'au | [ ] |
+| `backoffice.drivers.detail.edit.insurance` | التأمين ساري حتى | Assurance valable jusqu'au | [ ] |
+| `backoffice.drivers.detail.edit.noChange` | لا توجد تغييرات للحفظ. | Aucun changement à enregistrer. | [ ] |
+| `backoffice.drivers.detail.edit.retryBusy` | إعادة محاولة الحفظ | Réessayer l'enregistrement | [ ] |
+| `backoffice.drivers.detail.edit.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.drivers.detail.edit.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.drivers.detail.edit.title` | تعديل الملف | Modifier la fiche | [ ] |
+| `backoffice.drivers.detail.edit.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.detail.edit.vehicleNone` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.detail.edit.zones` | المناطق المغطاة | Zones couvertes | [ ] |
+| `backoffice.drivers.detail.edit.zonesError` | تعذّر تحميل المناطق. | Impossible de charger les zones. | [ ] |
+| `backoffice.drivers.detail.edit.zonesHint` | يحلّ الاختيار محلّ القائمة الحالية. لا يمكن إسناد سوى المناطق النشطة. | La sélection remplace la liste actuelle. Seules les zones actives peuvent être données. | [ ] |
+| `backoffice.drivers.detail.edit.zonesLoading` | جارٍ تحميل المناطق… | Chargement des zones… | [ ] |
+| `backoffice.drivers.detail.error` | تعذّر تحميل هذا السائق. | Impossible de charger ce livreur. | [ ] |
+| `backoffice.drivers.detail.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.drivers.detail.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.detail.lastSeen` | آخر ظهور | Dernière connexion | [ ] |
+| `backoffice.drivers.detail.loading` | جارٍ تحميل السائق… | Chargement du livreur… | [ ] |
+| `backoffice.drivers.detail.notFound.text` | هذا السائق غير موجود. | Ce livreur n'existe pas. | [ ] |
+| `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
+| `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
+| `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
+| `backoffice.drivers.detail.until` | ساري حتى <date></date> | Valable jusqu'au <date></date> | [ ] |
+| `backoffice.drivers.detail.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.detail.vehicleTitle` | المركبة والوثائق | Véhicule et papiers | [ ] |
+| `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
+| `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
+| `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
+| `backoffice.drivers.list.columns.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.drivers.list.columns.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.list.columns.name` | السائق | Livreur | [ ] |
+| `backoffice.drivers.list.columns.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.list.columns.state` | الحالة | État | [ ] |
+| `backoffice.drivers.list.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.list.columns.zones` | المناطق | Zones | [ ] |
+| `backoffice.drivers.list.empty` | لا يوجد سائقون حتى الآن. | Aucun livreur pour le moment. | [ ] |
+| `backoffice.drivers.list.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.drivers.list.lastSeen` | آخر ظهور <date></date> | Vu le <date></date> | [ ] |
+| `backoffice.drivers.list.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.drivers.list.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
+| `backoffice.drivers.list.next` | التالي | Suivant | [ ] |
+| `backoffice.drivers.list.notSet` | غير مسجَّل | Non renseigné | [ ] |
+| `backoffice.drivers.list.notice` | لا يمكن إسناد مهمة إلى سائق انتهت صلاحية تأمينه أو فحصه الفني أو لم يُسجَّل (R302). | Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302). | [ ] |
+| `backoffice.drivers.list.offDuty` | خارج الخدمة | Hors service | [ ] |
+| `backoffice.drivers.list.onDuty` | في الخدمة | En service | [ ] |
+| `backoffice.drivers.list.open` | فتح | Ouvrir | [ ] |
+| `backoffice.drivers.list.pagination` | صفحات السائقين | Pages des livreurs | [ ] |
+| `backoffice.drivers.list.previous` | السابق | Précédent | [ ] |
+| `backoffice.drivers.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.list.summary` | {count, plural, =0 {لا سائقين في هذه الصفحة} one {سائق واحد في هذه الصفحة} two {سائقان في هذه الصفحة} few {# سائقين في هذه الصفحة} many {# سائقًا في هذه الصفحة} other {# سائق في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page} | [ ] |
+| `backoffice.drivers.list.zonesCount` | {count, plural, =0 {بلا مناطق} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {count, plural, =0 {Aucune zone} one {# zone} other {# zones}} | [ ] |
+| `backoffice.drivers.papers.expired` | منتهي | Expirée | [ ] |
+| `backoffice.drivers.papers.missing` | غير مسجَّل | Non renseignée | [ ] |
+| `backoffice.drivers.papers.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.platform.android` | أندرويد | Android | [ ] |
+| `backoffice.drivers.platform.ios` | آيفون (يجب أن يبقى التطبيق مفتوحًا) | iPhone (l'application doit rester ouverte) | [ ] |
+| `backoffice.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
+| `backoffice.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
+| `backoffice.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `backoffice.drivers.vehicles.voiture` | سيارة | Voiture | [ ] |
+| `backoffice.drivers.zone.label` | {name}، {governorate} | {name}, {governorate} | [ ] |
+| `backoffice.drivers.zone.labelInactive` | {name}، {governorate} (معطّلة) | {name}, {governorate} (désactivée) | [ ] |
+| `backoffice.drivers.zone.unknown` | … | … | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
 | `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |

@@ -60,6 +60,13 @@ create or replace function core.staff_moves_orders() returns boolean
   language sql stable parallel safe set search_path = pg_catalog, core
   as $$ select core.actor_has('agent', 'operations', 'logistics', 'admin') $$;
 
+-- The back-office dashboard (BO-01, DR01): the six roles that open it. Management reads its counts
+-- although it does not read orders row by row; the function behind it runs as definer.
+create or replace function core.staff_reads_dashboard() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('management', 'operations', 'agent', 'logistics', 'customer_service',
+                              'admin') $$;
+
 create or replace function core.staff_handles_tickets() returns boolean
   language sql stable parallel safe set search_path = pg_catalog, core
   as $$ select core.actor_has('agent', 'operations', 'customer_service', 'admin') $$;

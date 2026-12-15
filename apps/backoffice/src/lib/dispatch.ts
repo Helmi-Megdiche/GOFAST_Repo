@@ -1,0 +1,235 @@
+import type { components } from "@fastgo/contract";
+import type { ApiClient } from "./api";
+import type { QueueQuery } from "./dispatch-filters";
+
+// 26c-4 BO-06 BO-07 R301 R302 R303 R304 R305: the three calls of the dispatch screen, mapped to what the screen does with them. A cut or a
+// timeout is `unavailable`; a 401 asks the session to read again; a 403 is the no-access page.
+
+export type DispatchQueue = components["schemas"]["DispatchQueue"];
+export type QueueItem = components["schemas"]["DispatchQueueItem"];
+export type DispatchDriver = components["schemas"]["DispatchDriver"];
+export type DriverReason = components["schemas"]["DispatchDriverReason"];
+export type Assignment = components["schemas"]["Assignment"];
+export type AssignmentCreate = components["schemas"]["AssignmentCreate"];
+export type Via = components["schemas"]["AssignmentVia"];
+
+export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
+const failure = (code: number): Failure["status"] =>
+  code === 401 ? "unauthorized" : code === 403 ? "forbidden" : "unavailable";
+
+/** `rejected` is a 400: the query was refused (a stale or bad cursor), so a retry must not send the same cursor. */
+export type QueueAnswer = { status: "ok"; queue: DispatchQueue } | { status: "rejected" } | Failure;
+/** `notAssignable` is the 409 of the drivers route: the order is no longer waiting (R301). */
+export type DriversAnswer =
+  | { status: "ok"; drivers: DispatchDriver[] }
+  | { status: "notAssignable" }
+  | { status: "notFound" }
+  | Failure;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** GET /v1/dispatch/queue. */
+export async function fetchQueue(client: ApiClient, query: QueueQuery): Promise<QueueAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/dispatch/queue", { params: { query } });
+    if (response.ok && data) return { status: "ok", queue: data };
+    if (response.status === 400) return { status: "rejected" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** GET /v1/dispatch/drivers?order_id=. An id that is not a uuid cannot exist: not found, with no call. */
+export async function fetchDrivers(client: ApiClient, orderId: string): Promise<DriversAnswer> {
+  if (!UUID.test(orderId)) return { status: "notFound" };
+  try {
+    const { data, response } = await client.GET("/v1/dispatch/drivers", {
+      params: { query: { order_id: orderId } },
+    });
+    if (response.ok && data) return { status: "ok", drivers: data.items };
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409) return { status: "notAssignable" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** Reasons that refuse an offer through the app only: the phone assignment is allowed for them (BO-07). */
+export const APP_ONLY_REASONS = ["positionLost", "callOnly"] as const satisfies DriverReason[];
+
+/** Information, never blocking (DispatchDriverReason). */
+const INFO_RECORD: Record<DriverReason, boolean> = {
+  onDuty: true,
+  free: true,
+  busy: true,
+  offDuty: false,
+  notAvailable: false,
+  positionLost: false,
+  callOnly: false,
+  zoneNotCovered: false,
+  insuranceExpired: false,
+  inspectionExpired: false,
+  cashCeiling: false,
+  cashNotRemitted: false,
+};
+/** Every code of the contract, in the order of the record above. A new code in the contract fails the typecheck. */
+export const DRIVER_REASONS = Object.keys(INFO_RECORD) as DriverReason[];
+export const isInformation = (reason: DriverReason): boolean => INFO_RECORD[reason];
+
+/** The reasons that refuse every assignment, whatever the way. Both the app and the phone. */
+export function blocksPhone(driver: DispatchDriver): boolean {
+  return driver.reasons.some(
+    (r) => !INFO_RECORD[r] && !(APP_ONLY_REASONS as readonly string[]).includes(r),
+  );
+}
+
+/** What a driver can be given by the dispatcher: an app offer, a phone assignment, or nothing (call is still shown for phone ones). */
+export type DriverActions = { offer: boolean; call: boolean; phone: boolean };
+export function actionsOf(driver: DispatchDriver): DriverActions {
+  const phoneOk = !blocksPhone(driver);
+  const appOnly = driver.reasons.some((r) => (APP_ONLY_REASONS as readonly string[]).includes(r));
+  return {
+    offer: driver.eligible,
+    // "Call" replaces "Offer" when only the app cannot reach the driver; a driver blocked by another rule gets none.
+    call: !driver.eligible && appOnly && phoneOk,
+    phone: phoneOk,
+  };
+}
+
+/** The refusals the screen shows as text, from the 409 and the 422 of POST /v1/dispatch/assignments. */
+export type AssignRefusal =
+  | "notAssignable"
+  | "alreadyAssigned"
+  | "notADriver"
+  | Exclude<DriverReason, "onDuty" | "free" | "busy">;
+export const ASSIGN_REFUSALS: readonly AssignRefusal[] = [
+  "notAssignable",
+  "alreadyAssigned",
+  "notADriver",
+  ...DRIVER_REASONS.filter(
+    (r): r is Exclude<DriverReason, "onDuty" | "free" | "busy"> => !isInformation(r),
+  ),
+];
+
+export type AssignAnswer =
+  | { status: "created"; assignment: Assignment }
+  /** 409 with the field `request: busy`: nothing was written, ask again with the same request. */
+  | { status: "busy" }
+  | { status: "refused"; reason: AssignRefusal | "unknown" }
+  /** The answer is lost (a cut, a timeout, a 5xx): the request may have been done, so the same key must be sent again. */
+  | { status: "unavailable" }
+  | { status: "unauthorized" | "forbidden" | "notFound" | "invalid" | "keyReused" };
+
+/** Whether the answer ends the attempt on screen (the confirm step closes, the queue and the drivers are read again): `busy` and `unavailable` do not. */
+export const isFinal = (answer: AssignAnswer): boolean =>
+  answer.status !== "busy" && answer.status !== "unavailable";
+
+/**
+ * RV-39: the key is dropped only on an answer that proves what the server did with it: a created assignment or a refusal of the rules
+ * (409, 422). A 400, 403 or 404 can be answered before the key is looked up, and KEY_REUSED says the key exists: each keeps the key, like
+ * `busy` and a lost answer, so a retry of the same choice sends the same key and body.
+ */
+export const dropsKey = (answer: AssignAnswer): boolean =>
+  answer.status === "created" || answer.status === "refused";
+
+type Field = { name?: unknown; reason?: unknown };
+const fieldsOf = (body: unknown): Field[] => {
+  const fields = (body as { error?: { fields?: unknown } } | null)?.error?.fields;
+  return Array.isArray(fields) ? (fields as Field[]) : [];
+};
+const codeOf = (body: unknown): string | null => {
+  const code = (body as { error?: { code?: unknown } } | null)?.error?.code;
+  return typeof code === "string" ? code : null;
+};
+const refusalOf = (body: unknown): AssignRefusal | "unknown" => {
+  for (const field of fieldsOf(body))
+    if (
+      typeof field.reason === "string" &&
+      (ASSIGN_REFUSALS as readonly string[]).includes(field.reason)
+    )
+      return field.reason as AssignRefusal;
+  return "unknown";
+};
+
+/** The mapping of the answer of POST /v1/dispatch/assignments, apart from the network so it is tested alone. */
+export function mapAssignAnswer(status: number, body: unknown): AssignAnswer {
+  if (status === 201) return { status: "created", assignment: body as Assignment };
+  if (status === 401) return { status: "unauthorized" };
+  if (status === 403) return { status: "forbidden" };
+  if (status === 404) return { status: "notFound" };
+  if (status === 400) return { status: "invalid" };
+  if (status === 409) {
+    if (codeOf(body) === "KEY_REUSED") return { status: "keyReused" };
+    if (fieldsOf(body).some((f) => f.name === "request" && f.reason === "busy"))
+      return { status: "busy" };
+    return { status: "refused", reason: refusalOf(body) };
+  }
+  if (status === 422) return { status: "refused", reason: refusalOf(body) };
+  return { status: "unavailable" };
+}
+
+/** POST /v1/dispatch/assignments with the key of the attempt. The same key and the same body on every retry (R202). */
+export async function assign(
+  client: ApiClient,
+  key: string,
+  body: AssignmentCreate,
+): Promise<AssignAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/dispatch/assignments", {
+      params: { header: { "Idempotency-Key": key } },
+      body,
+    });
+    return mapAssignAnswer(response.status, data ?? error);
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** The longest reason of a phone assignment: `StaffReason.maxLength` in the contract (a test reads it there; RV-07). */
+export const REASON_MAX = 500;
+
+/** The body of a request, from what the dispatcher chose. `via` is always written, `reason` only when typed (trimmed, never empty). */
+export function assignBody(args: {
+  orderId: string;
+  driverId: string;
+  via: Via;
+  reason?: string;
+}): AssignmentCreate {
+  const reason = args.reason?.trim();
+  return {
+    order_id: args.orderId,
+    driver_id: args.driverId,
+    via: args.via,
+    ...(args.via === "phone" && reason ? { reason: reason.slice(0, REASON_MAX) } : {}),
+  };
+}
+
+/** Whether an order of the queue is at the alert threshold of R303 (G-39). A null threshold flags nothing. */
+export const atRefusalAlert = (refusals: number, threshold: number | null): boolean =>
+  threshold !== null && refusals >= threshold;
+
+/** The key under `backoffice.dispatch.refusals` that says an answer which is not a success. */
+export type RefusalKey =
+  | AssignRefusal
+  | "unknown"
+  | "busy"
+  | "unavailable"
+  | "forbidden"
+  | "notFound"
+  | "invalid"
+  | "keyReused";
+export function refusalKeyOf(answer: AssignAnswer): RefusalKey {
+  switch (answer.status) {
+    case "refused":
+      return answer.reason;
+    case "created":
+      return "unknown";
+    case "unauthorized":
+    case "unavailable":
+      return "unavailable";
+    default:
+      return answer.status;
+  }
+}

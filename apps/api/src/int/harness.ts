@@ -96,7 +96,7 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
-  // Migration 0038 (GH-221): trigram indexes for the staff search by name; the same line is in infra/servers/db-setup.sql.
+  // Migration 0039 (GH-221): trigram indexes for the staff search by name; the same line is in infra/servers/db-setup.sql.
   await superClient.query("create extension if not exists pg_trgm");
   await superClient.query("grant create on database fastgo to fastgo_migrator");
   await superClient.query("grant create on schema public to fastgo_migrator");

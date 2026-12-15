@@ -112,7 +112,7 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
     const any: SQL[] = [];
     if (s.phone) any.push(sql`o.sender_phone = ${s.phone}`, sql`r.phone_e164 = ${s.phone}`);
     if (s.trackingPrefix) any.push(sql`o.tracking_number like ${`${s.trackingPrefix}%`}`);
-    // The names go through the trigram indexes of 0038 (ILIKE with a pattern of 3 characters at least).
+    // The names go through the trigram indexes of 0039 (ILIKE with a pattern of 3 characters at least).
     if (s.namePattern)
       any.push(sql`o.sender_name ilike ${s.namePattern}`, sql`r.name ilike ${s.namePattern}`);
     conds.push(sql`(${sql.join(any, sql` or `)})`);
