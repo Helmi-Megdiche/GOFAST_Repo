@@ -55,6 +55,8 @@ select 'create role fastgo_claim_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_claim_writer') \gexec
 select 'create role fastgo_driver_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_driver_writer') \gexec
+select 'create role fastgo_cash_writer nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_cash_writer') \gexec
 
 \if :from_vars
   alter role fastgo_migrator password :'pw_migrator';
@@ -92,6 +94,9 @@ grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0034 (GH-181, CMD-03) hands the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
 -- guest_order_owner) to fastgo_account_writer, with the same SET-only grant. 0034 stops if this line is missing.
 grant fastgo_account_writer to fastgo_migrator with inherit false, set true;
+-- Migration 0035 (GH-234, FIN-06) hands the cash definers (record_cash_collection, the handover, count, confirm and resolve steps, reconcile_cash)
+-- to fastgo_cash_writer, with the same SET-only grant. 0035 stops if this line is missing.
+grant fastgo_cash_writer to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;
 grant create on database fastgo to fastgo_migrator;
