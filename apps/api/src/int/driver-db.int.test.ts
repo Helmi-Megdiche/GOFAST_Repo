@@ -191,7 +191,7 @@ describe("GH-205: first_name is generated from full_name (Ala, plan OK)", () => 
 });
 
 describe("GH-205: the definers", () => {
-  it("owners, SECURITY DEFINER, pinned search_path; EXECUTE: the app on six, the migrator alone on enrol, never PUBLIC, worker or readonly", async () => {
+  it("owners, SECURITY DEFINER, pinned search_path; EXECUTE: the app on seven, the migrator alone on enrol, never PUBLIC, worker or readonly", async () => {
     const fns = await rows(
       `select p.proname as f, pg_get_userbyid(p.proowner) as owner, p.prosecdef, p.proconfig,
               has_function_privilege('fastgo_app', p.oid, 'execute') as app,
@@ -201,7 +201,7 @@ describe("GH-205: the definers", () => {
               coalesce((select bool_or(a.grantee = 0) from aclexplode(p.proacl) a), false) as public
          from pg_proc p where p.pronamespace = 'core'::regnamespace
           and p.proname in ('driver_device_hint', 'driver_sign_in_row', 'driver_device_active', 'driver_me',
-                            'remove_driver_device', 'touch_driver_device', 'driver_enrol', 'driver_create_account',
+                            'remove_driver_device', 'touch_driver_device', 'driver_enrol', 'driver_create_account', 'set_driver_duty',
                             'driver_devices_driver_check') order by 1`,
     );
     const pinned = {
@@ -222,6 +222,7 @@ describe("GH-205: the definers", () => {
       { f: "driver_me", ...reader },
       { f: "driver_sign_in_row", ...reader },
       { f: "remove_driver_device", ...writer },
+      { f: "set_driver_duty", ...writer },
       { f: "touch_driver_device", ...writer },
     ]);
     expect(fns.filter((f) => f.migrator).map((f) => f.f)).toEqual([

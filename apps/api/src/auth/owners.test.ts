@@ -89,7 +89,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty-two of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["getDriverDuty", "setDriverDuty"])(
+    "GH-205 DA2: %s is on the allow-list (the RLS and set_driver_duty decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these forty-four of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -116,6 +123,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "foundParcel",
       "getCaptchaChallenge",
       "getDriverDevice",
+      "getDriverDuty",
       "getDriverSession",
       "getMe",
       "getMyBalance",
@@ -132,6 +140,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "rescheduleOrder",
       "retryParcel",
       "returnParcel",
+      "setDriverDuty",
       "unassignMission",
       "updateAddress",
       "updateMe",
