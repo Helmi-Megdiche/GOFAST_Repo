@@ -677,6 +677,28 @@ test("M1 C07 detail: a reopen answered 200 for a claim that is not open says it 
   await expect(main(page).getByText("Cette réclamation n'est plus close.")).toBeVisible();
 });
 
+/**
+ * A 401 write leaves for sign-in twice: the account guard replaces the route (soft) and the writer
+ * assigns the same URL (hard load, lands later). A goto fired between the two is interrupted, so the
+ * helper runs the click and returns once both navigations to `next` happened and the page is loaded.
+ */
+async function clickToSignIn(page: Page, click: () => Promise<void>, next: RegExp) {
+  let arrivals = 0;
+  const seen = (frame: { url(): string }) => {
+    if (next.test(frame.url())) arrivals += 1;
+  };
+  page.on("framenavigated", seen);
+  try {
+    await click();
+    await expect.poll(() => arrivals).toBeGreaterThanOrEqual(2);
+    await page.waitForLoadState("load");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  } finally {
+    page.off("framenavigated", seen);
+  }
+}
+
 test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of the form kept", async ({
   page,
 }) => {
@@ -710,8 +732,11 @@ test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of th
   await page.goto("/fr/compte/reclamations/T-3001");
   await page.waitForLoadState("networkidle");
   await main(page).getByLabel("Votre réponse").fill("Bonjour.");
-  await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
-  await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Freclamations%2FT-3001/);
+  await clickToSignIn(
+    page,
+    () => main(page).getByRole("button", { name: "Envoyer", exact: true }).click(),
+    /\/fr\/connexion\?next=%2Fcompte%2Freclamations%2FT-3001/,
+  );
   // reopen
   await page.goto("/fr/compte/reclamations/T-3002");
   await page.waitForLoadState("networkidle");
