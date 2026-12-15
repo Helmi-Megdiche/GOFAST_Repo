@@ -334,7 +334,8 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
   "core.recipient_links": { t: ["SELECT"] },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
-  // mark_phone_verified, set_password and rehash_password change only these four columns.
+  // mark_phone_verified, set_password and rehash_password change only these four columns. #181 (review S2): the claim of a light
+  // account, which also writes the name, the e-mail and the locale, is a definer of fastgo_account_writer, never of this role.
   "core.accounts": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["password_hash", "phone_verified_at", "sessions_valid_from", "updated_at"] },
@@ -348,11 +349,48 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
 };
 
+// GH-181 (0034): the owner of the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
+// guest_order_owner). It creates a light account, locks and claims one, reads the guest scopes and the return fees of a light account.
+// It never writes a role, a status, a phone or a Google id, and it reads no order column but the scope and its owner.
+const ACCOUNT_WRITER: Record<string, Rights> = {
+  "core.accounts": {
+    c: {
+      SELECT: [
+        "email",
+        "google_sub",
+        "id",
+        "locale",
+        "password_hash",
+        "phone_e164",
+        "role",
+        "sessions_valid_from",
+        "status",
+      ],
+      INSERT: ["full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
+      UPDATE: [
+        "email",
+        "full_name",
+        "locale",
+        "password_hash",
+        "sessions_valid_from",
+        "updated_at",
+      ],
+    },
+  },
+  "core.orders": { c: { SELECT: ["idempotency_scope", "owner_account_id"] } },
+  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+};
+
 // GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
-    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+    c: {
+      SELECT: ["id", "role", "status"],
+      INSERT: ["full_name", "kind", "phone_e164", "role"],
+      // DA3 round 1 S2 (0033): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
+      UPDATE: ["updated_at"],
+    },
   },
   // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
   "core.driver_duty": {
@@ -362,7 +400,87 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["on_duty", "since"],
     },
   },
-  "core.missions": { c: { SELECT: ["driver_id", "status"] } },
+  // GH-205 DA3 (0033): the four mission definers. The refusal reason is written, never read back.
+  "core.missions": {
+    c: {
+      SELECT: [
+        "accepted_at",
+        "arrived_at",
+        "driver_id",
+        "expires_at",
+        "finished_at",
+        "id",
+        "kind",
+        "offered_at",
+        "order_id",
+        "status",
+      ],
+      UPDATE: ["accepted_at", "arrived_at", "refusal_reason", "status"],
+    },
+  },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "arrival_zone_id",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "id",
+        "payment_mode",
+        "pickup_address_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "recipient_id",
+        "sender_name",
+        "service",
+        "status",
+        "total_millimes",
+        "tracking_number",
+      ],
+      UPDATE: ["status"],
+    },
+  },
+  "core.parcels": {
+    c: {
+      SELECT: [
+        "cod_millimes",
+        "id",
+        "order_id",
+        "proof_level",
+        "size",
+        "status",
+        "weight_declared_g",
+      ],
+    },
+  },
+  "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
+  "core.recipients": { c: { SELECT: ["address_id", "id", "name"] } },
+  "core.zones": { c: { SELECT: ["id", "name"] } },
+  "core.status_events": {
+    c: {
+      SELECT: [
+        "actor_id",
+        "client_event_id",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+      INSERT: [
+        "actor_id",
+        "client_event_id",
+        "from_status",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+    },
+  },
   "core.driver_devices": {
     c: {
       SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
@@ -708,6 +826,44 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(DRIVER_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("GH-181: fastgo_account_writer (owner of the light-account definers) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_account_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = ACCOUNT_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_account_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(ACCOUNT_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
+  // Review S2 of #181. Mutation: grant the update back to fastgo_public_reader and this test is red.
+  it("GH-181 RV-21: fastgo_public_reader (owner of the public definers) cannot rewrite a name or an e-mail, nor read a guest scope", async () => {
+    const r = await db.superClient.query(
+      `select has_column_privilege('fastgo_public_reader', 'core.accounts', 'full_name', 'UPDATE') as name_,
+              has_column_privilege('fastgo_public_reader', 'core.accounts', 'email', 'UPDATE') as email_,
+              has_column_privilege('fastgo_public_reader', 'core.accounts', 'locale', 'UPDATE') as locale_,
+              has_column_privilege('fastgo_public_reader', 'core.orders', 'idempotency_scope', 'SELECT') as scope_,
+              has_column_privilege('fastgo_public_reader', 'core.orders', 'owner_account_id', 'SELECT') as owner_`,
+    );
+    expect(r.rows[0]).toEqual({
+      name_: false,
+      email_: false,
+      locale_: false,
+      scope_: false,
+      owner_: false,
+    });
+  });
+
+  it("GH-181: the migrator may SET ROLE to the account writer but does not inherit its rights", async () => {
+    const r = await db.superClient.query(
+      `select pg_has_role('fastgo_migrator', 'fastgo_account_writer', 'SET') as can_set,
+              pg_has_role('fastgo_migrator', 'fastgo_account_writer', 'USAGE') as inherits`,
+    );
+    expect(r.rows[0]).toEqual({ can_set: true, inherits: false });
+  });
+
   it("GH-205: the migrator may SET ROLE to the driver writer but does not inherit its rights", async () => {
     const r = await db.superClient.query(
       `select pg_has_role('fastgo_migrator', 'fastgo_driver_writer', 'SET') as can_set,
@@ -738,6 +894,7 @@ describe("grant test: every table, as it is in the database", () => {
     };
     expect(attrs).toEqual([
       { rolname: "fastgo_account_eraser", rolcanlogin: false, ...safe },
+      { rolname: "fastgo_account_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_app", rolcanlogin: true, ...safe },
       { rolname: "fastgo_claim_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_driver_writer", rolcanlogin: false, ...safe },

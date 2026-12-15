@@ -9,7 +9,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Observable, defer, lastValueFrom } from "rxjs";
 import { PROVISIONAL } from "../provisional.ts";
-import { ApiError } from "./errors.ts";
+import { ApiError, BUSY_FIELDS } from "./errors.ts";
 import "./multipart.ts";
 
 export type Answer = { status: number; body: unknown };
@@ -32,8 +32,11 @@ export type Begin =
  */
 export abstract class IdempotencyStore {
   abstract begin(scope: string, fingerprint: string): Promise<Begin>;
-  /** Stores the answer of the call that got `new`. False when the lease was lost (another call took over). */
-  abstract complete(scope: string, token: string, answer: Answer): Promise<boolean>;
+  /**
+   * Stores the answer of the call that got `new`. False when the lease was lost (another call took over). `owner` is the
+   * account the answer belongs to when the scope does not say it (a guest order, #181), so closing it erases the answer.
+   */
+  abstract complete(scope: string, token: string, answer: Answer, owner?: string): Promise<boolean>;
   /** The call failed: forget the key so the same key can be tried again. */
   abstract abort(scope: string, token: string): Promise<void>;
   /** RV-18: the stored answers of a closed account are erased. Returns how many. */
@@ -80,7 +83,7 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
     });
     return { kind: "new", token };
   }
-  override async complete(scope: string, token: string, answer: Answer) {
+  override async complete(scope: string, token: string, answer: Answer, _owner?: string) {
     const e = this.entries.get(scope);
     if (e?.token !== token) return false;
     e.answer = answer;
@@ -117,8 +120,43 @@ export const scopeOf = (req: FastifyRequest): string | null => {
   const op = req.operation;
   const key = req.headers["idempotency-key"];
   if (op?.replay !== "key" || typeof key !== "string") return null;
-  return `${req.actor?.accountId ?? "anonymous"}|${op.method} ${op.path}|${key}`;
+  const owner = req.actor?.accountId ?? guestScopeOf(req);
+  if (owner) return `${owner}|${op.method} ${op.path}|${key}`;
+  // #181 (review S3): a guest with no proof is not keyed at all. Sharing `anonymous` would make two unrelated guests who send the same
+  // key meet (an undocumented 409), and the interceptor would write a `running` row before the service refuses `phoneRequired`.
+  if (op.roles.includes("guest")) return null;
+  return `anonymous|${op.method} ${op.path}|${key}`;
 };
+
+/**
+ * #181: a guest has no account yet. Its scope is a print of its own phone proof (a random id only that guest holds), so two
+ * guests who send the same key never meet. No proof: the call is refused before anything is written.
+ */
+function guestScopeOf(req: FastifyRequest): string | null {
+  if (req.actor) return null;
+  return proofPrintOf(req);
+}
+
+/**
+ * #181 R202 (supervisor B1): the scope this same call would have had as a guest, signed in or not, or null (no proof, or
+ * a route closed to guests). A signed-in create looks it up too, after its own scope: the retry of a guest order made
+ * after its 201 set the cookie (RV-39: the same key and bytes, now signed in as the light account) finds the first order
+ * instead of making a second one. A signed-in call keeps its account's scope for everything else (KEY_REUSED included).
+ */
+export function guestScopeFor(req: FastifyRequest): string | null {
+  const op = req.operation;
+  const key = req.headers["idempotency-key"];
+  if (op?.replay !== "key" || typeof key !== "string") return null;
+  const print = proofPrintOf(req);
+  return print ? `${print}|${op.method} ${op.path}|${key}` : null;
+}
+
+function proofPrintOf(req: FastifyRequest): string | null {
+  if (!req.operation?.roles.includes("guest")) return null;
+  const proof = (req.body as { phone_check_id?: unknown } | undefined)?.phone_check_id;
+  if (typeof proof !== "string") return null;
+  return `guest:${createHash("sha256").update(proof).digest("base64url")}`;
+}
 
 /** JSON with object keys sorted at every depth: key order in the body does not change the print. */
 export const canonical = (value: unknown): string =>
@@ -141,7 +179,8 @@ export const fingerprint = (
 
 const POLL_MS = 25; // first wait; it doubles up to POLL_MAX_MS, so a long first call is not hammered
 const POLL_MAX_MS = 500;
-const MAX_WAIT_MS = 30_000;
+/** The wait for a running call with the same key (30 s, the one source: the contract text says "the wait"). */
+export const MAX_WAIT_MS = 30_000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
@@ -178,14 +217,21 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return found.answer.body;
         }
         if (found.kind === "running") {
-          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT");
+          // #193: still running after the wait: the #139 "busy" answer, ask again with the same key.
+          if (Date.now() > giveUpAt) throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
           await sleep(wait);
           wait = Math.min(wait * 2, POLL_MAX_MS);
           continue;
         }
         try {
           const body = await lastValueFrom(next.handle(), { defaultValue: undefined });
-          await this.store.complete(scope, found.token, { status: reply.statusCode, body });
+          // a guest order (#181) is signed in by the handler: its answer then belongs to the new account
+          await this.store.complete(
+            scope,
+            found.token,
+            { status: reply.statusCode, body },
+            req.actor?.accountId,
+          );
           return body;
         } catch (error) {
           await this.store.abort(scope, found.token);

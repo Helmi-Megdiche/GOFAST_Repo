@@ -34,3 +34,33 @@ export const REFUSAL_REASON_MIN_LENGTH = 3;
 
 /** Unsourced, ask GOFAST: longest refusal reason, in characters. */
 export const REFUSAL_REASON_MAX_LENGTH = 200;
+
+/**
+ * GH-205 DA3 (supervisor on #205, 14 Dec: PROVISIONAL technical caps, no new GOFAST value; G-33 stays open). What the API accepts as a
+ * refusal reason, in code points after trimming: at least 1 (the contract refuses an empty one), at most the cap that a claim message
+ * also takes (the same technical limit, a free text). They are the API's: the phone's own `REFUSAL_REASON_*` above are its form's.
+ * The database says the same numbers (`core.missions.refusal_reason`, 0033): a test compares them.
+ */
+export const MISSION_REFUSAL_REASON_MIN_CODE_POINTS = 1;
+export const MISSION_REFUSAL_REASON_MAX_CODE_POINTS = 2000;
+
+/**
+ * GH-205 DA3 (supervisor on #205, 14 Dec: PROVISIONAL technical cap): how far after the server's reception time an `occurred_at` may be
+ * (a phone clock that runs ahead). Same value as the clock skew that the Google sign-in allows on a token's `iat` (`MAX_SKEW_S` = 300 s,
+ * #212). An `occurred_at` long before the reception is valid (an event kept offline, LIV-10). The database says the same number
+ * (`core.mission_arrived`, 0033): a test compares them.
+ */
+export const MISSION_EVENT_MAX_SKEW_MS = 5 * MINUTE;
+
+/**
+ * Driver app offline delivery-code check (LIV-06, R402, GH-230).
+ */
+
+/** Source: design of 15 Dec, `OfflineCheck` in packages/contract (alg `pbkdf2-sha256-t8`): the only fingerprint width allowed. */
+export const OFFLINE_FINGERPRINT_BITS = 8;
+
+/**
+ * PROVISIONAL technical guard, not a business value and not from the cahier or GOFAST: the most PBKDF2 iterations the phone accepts
+ * from the server, so a bad value cannot freeze the app. The contract `iterations` has no `maximum` yet (noted in the PR).
+ */
+export const MAX_ITERATIONS = 10_000_000;

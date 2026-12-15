@@ -6,6 +6,8 @@ import { parse } from "yaml";
 
 export type Role =
   | "public"
+  /** #181: no session is allowed too; the handler then acts for a guest (only createOrder). */
+  | "guest"
   | "individual"
   | "merchant"
   | "agent"
@@ -25,6 +27,13 @@ export type Operation = {
   path: string;
   roles: Role[];
   replay: "key" | "state" | "event" | "none";
+  /**
+   * GH-192: `x-opens-session: true`. The write sets the session cookie, so the CSRF guard asks for an allowed Origin and a JSON
+   * body even without a cookie.
+   */
+  opensSession: boolean;
+  /** GH-192: `x-opens-session: cookie-transport` (createDriverSession): the same rule when the body asks for the cookie, checked in the handler. */
+  opensSessionByCookieTransport: boolean;
   body: ValidateFunction | null;
   bodyRequired: boolean;
   /**
@@ -125,6 +134,8 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
         path,
         roles: op["x-roles"],
         replay: op["x-replay"],
+        opensSession: op["x-opens-session"] === true,
+        opensSessionByCookieTransport: op["x-opens-session"] === "cookie-transport",
         body: json
           ? ajv.compile({
               $ref: ptr("paths", path, method, "requestBody", "content", bodyType!, "schema"),

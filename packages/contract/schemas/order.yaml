@@ -291,9 +291,10 @@ OrderFields:
     total_millimes: { $ref: "common.yaml#/Money" }
     cod_total_millimes:
       description: >-
-        The sum of the `cod_millimes` of the parcels that are not `canceled` (PRO-04): the cash still to collect from the recipient
-        for the goods, on top of the freight when it is due at delivery. 0 when the order has no COD, and 0 once the order is
-        canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708).
+        The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the
+        recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order
+        has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or
+        of GOFAST's revenue (R708).
       x-cahier: addition
       $ref: "common.yaml#/Money"
     lines:

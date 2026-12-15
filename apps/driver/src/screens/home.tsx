@@ -13,7 +13,7 @@ import { useSession } from "@/components/require-session";
 export function HomeScreen() {
   const t = useTranslations("driverApp");
   const { firstName } = useSession();
-  const { duty, failed, busy, missions, setOnDuty } = useMissions();
+  const { duty, failed, activeMission, busy, missions, setOnDuty } = useMissions();
   const onDuty = duty?.onDuty === true;
 
   return (
@@ -39,6 +39,11 @@ export function HomeScreen() {
             {failed ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
                 {t("genericError")}
+              </Alert>
+            ) : null}
+            {activeMission ? (
+              <Alert tone="error" className="mx-4 mt-4 text-start">
+                {t("home.activeMission")}
               </Alert>
             ) : null}
             <MissionsList missions={missions} />

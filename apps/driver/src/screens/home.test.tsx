@@ -1,0 +1,103 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { IntlProvider } from "use-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages } from "@fastgo/i18n";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const t = messages.fr.driverApp;
+
+class Refused extends Error {
+  readonly reason = "activeMission";
+}
+
+const duty = {
+  get: vi.fn<(id: string) => Promise<{ onDuty: boolean; since: string | null }>>(),
+  set: vi.fn<(id: string, on: boolean) => Promise<{ onDuty: boolean; since: string | null }>>(),
+};
+const missions = {
+  list: vi.fn(() => Promise.resolve({ missions: [], serverNow: "2026-12-09T10:00:00.000Z" })),
+  offers: vi.fn(() => Promise.resolve({ missions: [], serverNow: "2026-12-09T10:00:00.000Z" })),
+  expireDue: vi.fn(() => Promise.resolve([])),
+};
+
+vi.mock("@/lib/data", () => ({
+  DutyRefused: Refused,
+  dutyPort: () => duty,
+  missionPort: () => missions,
+}));
+vi.mock("@/components/require-session", () => ({
+  useSession: () => ({ driverId: "d1", firstName: "Sami" }),
+}));
+vi.mock("@/components/enable-sound", () => ({ EnableSound: () => null }));
+vi.mock("@/components/missions-list", () => ({ MissionsList: () => null }));
+
+const { MissionsProvider } = await import("@/components/missions-provider");
+const { HomeScreen } = await import("./home");
+
+const ON = { onDuty: true, since: "2026-12-09T09:00:00.000Z" };
+let root: Root;
+let host: HTMLElement;
+
+async function mount() {
+  await act(async () => {
+    root.render(
+      <IntlProvider locale="fr" messages={messages.fr}>
+        <MissionsProvider>
+          <HomeScreen />
+        </MissionsProvider>
+      </IntlProvider>,
+    );
+  });
+}
+
+const goOff = async () =>
+  act(async () => {
+    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === t.home.goOff);
+    button?.click();
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  duty.get.mockResolvedValue(ON);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+describe("home screen going off duty (LIV-02)", () => {
+  it("LIV-02 DutyRefused(activeMission) shows home.activeMission, keeps the duty on, no genericError", async () => {
+    duty.set.mockRejectedValue(new Refused());
+    await mount();
+    await goOff();
+    expect(host.textContent).toContain(t.home.activeMission);
+    expect(host.textContent).not.toContain(t.genericError);
+    // The duty stays on: the switch still offers to go off.
+    expect(host.textContent).toContain(t.home.goOff);
+    expect(host.textContent).not.toContain(t.home.goOn);
+  });
+
+  it("LIV-02 a plain error shows genericError and not the activeMission alert", async () => {
+    duty.set.mockRejectedValue(new Error("boom"));
+    await mount();
+    await goOff();
+    expect(host.textContent).toContain(t.genericError);
+    expect(host.textContent).not.toContain(t.home.activeMission);
+  });
+
+  it("LIV-02 RV-44 the alert goes when the next read shows the mission ended (refresh clears it)", async () => {
+    duty.set.mockRejectedValue(new Refused());
+    await mount();
+    await goOff();
+    expect(host.textContent).toContain(t.home.activeMission);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(host.textContent).not.toContain(t.home.activeMission);
+  });
+});
