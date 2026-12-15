@@ -85,6 +85,10 @@ export const pricingSettings = core.table("pricing_settings", {
   autoConfirmMaxMillimes: millimes("auto_confirm_max_millimes").notNull().default(100000),
   /** GH-187 R304: the B2B cash ceiling of an order (1 000 DT), PROVISIONAL, admin-editable (0023). */
   cashCeilingB2bMillimes: millimes("cash_ceiling_b2b_millimes").notNull().default(1000000),
+  /** GH-234 R304: the B2C cash ceiling (500 DT, sourced), the warning level (80 %) and the handover cutoff hour (18, Africa/Tunis): PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026), admin-editable (0033). */
+  cashCeilingB2cMillimes: millimes("cash_ceiling_b2c_millimes").notNull().default(500000),
+  cashWarnPercent: integer("cash_warn_percent").notNull().default(80),
+  cashHandoverCutoffHour: integer("cash_handover_cutoff_hour").notNull().default(18),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
