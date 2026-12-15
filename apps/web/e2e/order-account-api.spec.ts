@@ -41,6 +41,7 @@ const apiOrder: OrderDetail = {
   id: ORDER_ID,
   tracking_number: NUMBER,
   address_unconfirmed: false,
+  cod_total_millimes: 0,
   departure: { zone_id: ZONES.tunis, zone_name: "Tunis" },
   arrival: { zone_id: ZONES.marsa, zone_name: "Sfax" },
   pickup_slot: {
@@ -65,6 +66,7 @@ const apiOrder: OrderDetail = {
       type: "medium",
       weight_declared_g: 2000,
       weight_measured_g: null,
+      cod_millimes: 0,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
