@@ -88,6 +88,53 @@ export class DriverController {
     return this.drivers.setDuty(req.actor as Signed, body.on_duty);
   }
 
+  @Get("missions")
+  @HttpCode(200)
+  @Operation("listMissions")
+  listMissions(
+    @Req() req: FastifyRequest,
+    @Query() query: { status?: string | string[]; cursor?: string; limit?: number | string },
+  ): Promise<Schemas["MissionList"]> {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.drivers.listMissions(req.actor as Signed, {
+      status: query.status === undefined ? undefined : [query.status].flat(),
+      cursor: query.cursor,
+      limit,
+    });
+  }
+
+  @Post("missions/:id/accept")
+  @HttpCode(200)
+  @Operation("acceptMission")
+  acceptMission(@Param("id") id: string, @Req() req: FastifyRequest): Promise<Schemas["Mission"]> {
+    return this.drivers.acceptMission(req.actor as Signed, id);
+  }
+
+  @Post("missions/:id/refuse")
+  @HttpCode(200)
+  @Operation("refuseMission")
+  refuseMission(
+    @Param("id") id: string,
+    @Body() body: Schemas["MissionRefuseRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["MissionRefused"]> {
+    return this.drivers.refuseMission(req.actor as Signed, id, body.reason);
+  }
+
+  @Post("missions/:id/events")
+  @HttpCode(200)
+  @Operation("createMissionEvent")
+  createMissionEvent(
+    @Param("id") id: string,
+    @Body() body: Schemas["MissionEventRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["Mission"]> {
+    return this.drivers.createMissionEvent(req.actor as Signed, id, body);
+  }
+
   @Get("devices")
   @HttpCode(200)
   @Operation("listDevices")

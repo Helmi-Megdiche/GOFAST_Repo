@@ -96,12 +96,20 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty-four of the operations of the contract, whatever the contract grows to", async () => {
+  it.each(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"])(
+    "GH-205 DA3: %s is on the allow-list (the definers read the actor and answer 404 for another driver's mission)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
+      "acceptMission",
       "assignMission",
       "cancelOrder",
       "closeMe",
@@ -109,6 +117,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createAddress",
       "createContactRequest",
       "createDriverSession",
+      "createMissionEvent",
       "createOrder",
       "createQuote",
       "createRecipient",
@@ -132,10 +141,12 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getTicket",
       "listAddresses",
       "listDevices",
+      "listMissions",
       "listOrders",
       "listRecipients",
       "listServices",
       "listTickets",
+      "refuseMission",
       "reopenTicket",
       "rescheduleOrder",
       "retryParcel",
