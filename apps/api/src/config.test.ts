@@ -5,6 +5,7 @@ import {
   loadConfig,
   requireBackends,
   requireContact,
+  requireScanner,
 } from "./config.ts";
 
 describe("loadConfig", () => {
@@ -202,6 +203,24 @@ describe("GH-27: the contact form's settings", () => {
         secretKey: "real-secret",
         region: "us-east-1",
       },
+    });
+  });
+});
+
+describe("GH-230 LIV-10: the virus scan's settings (clamd)", () => {
+  it("reads CLAMAV_HOST and CLAMAV_PORT, with the clamd port 3310 when unset", () => {
+    expect(loadConfig({ CLAMAV_HOST: "clamav" }).clamav).toEqual({ host: "clamav", port: 3310 });
+    expect(loadConfig({ CLAMAV_HOST: "clamav", CLAMAV_PORT: "3311" }).clamav.port).toBe(3311);
+  });
+  it("refuses a CLAMAV_PORT that is not a port", () => {
+    for (const bad of ["0", "70000", "abc", "33.5"])
+      expect(() => loadConfig({ CLAMAV_PORT: bad }), bad).toThrow(/CLAMAV_PORT/);
+  });
+  it("the api cannot start without CLAMAV_HOST (no scan, no photo: fail closed)", () => {
+    expect(() => requireScanner(loadConfig({}))).toThrow(/Missing environment: CLAMAV_HOST/);
+    expect(requireScanner(loadConfig({ CLAMAV_HOST: "clamav" }))).toEqual({
+      host: "clamav",
+      port: 3310,
     });
   });
 });

@@ -2,6 +2,7 @@ import type { components } from "@fastgo/contract";
 import {
   afterPinAttempt,
   checkMissionMove,
+  cleanFailureReason,
   MISSION_EVENT_MAX_SKEW_MS,
   MISSION_REFUSAL_REASON_MAX_CODE_POINTS,
   MISSION_REFUSAL_REASON_MIN_CODE_POINTS,
@@ -58,6 +59,20 @@ export type SignedInDriver = {
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 type MissionRow = Record<string, unknown>;
+/** A text[] from a list: sent as JSON, so a comma or a quote in a barcode is only data (an array parameter would be expanded). */
+const barcodes = (list: string[]) =>
+  sql`(select array_agg(t.x order by t.o) from jsonb_array_elements_text(${JSON.stringify(list)}::jsonb) with ordinality as t (x, o))`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Position = { lat: number | null; lng: number | null; accuracy: number | null };
+type EventExtra =
+  | ({ type: "pickedUp"; barcodes: string[]; untrusted: boolean } & Position)
+  | ({
+      type: "pickupFailed";
+      reasonCode: string;
+      note: string | null;
+      photoId: string;
+      untrusted: boolean;
+    } & Position);
 const stamp = (v: unknown) => (v === null || v === undefined ? null : iso(v));
 const win = (a: unknown, b: unknown) =>
   a === null || a === undefined || b === null || b === undefined
@@ -480,10 +495,31 @@ export class DriverService {
     if (code === "42501") throw new ApiError("ACCESS_DENIED");
     if (code === "55000" && (hint === "expired" || hint === "notOffered" || hint === "illegalMove"))
       throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: hint }]);
+    const parcelState = hint === undefined ? null : /^parcelState:(\d+)$/.exec(hint);
+    if (code === "55000" && parcelState)
+      throw new ApiError("STATE_CONFLICT", [
+        { name: `parcels[${parcelState[1]}].status`, reason: "illegalMove" },
+      ]);
     if (code === "55000" && hint === "eventReused")
       throw new ApiError("STATE_CONFLICT", [{ name: "event_id", reason: "eventReused" }]);
     if (code === "55000" && hint === "offDuty")
       throw new ApiError("RULE_REFUSED", [{ name: "on_duty", reason: "offDuty" }]);
+    if (
+      code === "22023" &&
+      (hint === "unknownBarcode" || hint === "duplicate" || hint === "parcels")
+    )
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "parcels", reason: hint === "parcels" ? "invalid" : hint },
+      ]);
+    if (code === "22023" && (hint === "unknownPhoto" || hint === "photoUsed"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "photo_id", reason: hint }]);
+    if (code === "22023" && hint === "required")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "required" }]);
+    if (
+      code === "22023" &&
+      (hint === "reason_code" || hint === "reason_note" || hint === "position")
+    )
+      throw new ApiError("VALIDATION_FAILED", [{ name: hint, reason: "invalid" }]);
     if (code === "22023" && (hint === "reason" || hint === "occurred_at"))
       throw new ApiError("VALIDATION_FAILED", [{ name: hint, reason: "invalid" }]);
     throw error;
@@ -535,24 +571,29 @@ export class DriverService {
   }
 
   /**
-   * `POST /v1/missions/{id}/events`, type `arrived`. THE ORDER OF THE ANSWERS (the same as in `core.mission_arrived`): 400 on the body
-   * (`occurred_at` unreadable, ahead of the skew, or before the acceptance), then 404 (not his mission), then for a mission that can never
-   * arrive (proposed, refused, expired) 409 illegalMove, then the database: the replay of the same event (200, even when the mission has
-   * moved on, e.g. finished by a cancel), 409 eventReused, 409 illegalMove for the other states. The mission is read in any state (S1).
+   * `POST /v1/missions/{id}/events`, types `arrived`, `pickedUp` and `pickupFailed` (`deliveryFailed` is refused until its own slice).
+   * THE ORDER OF THE ANSWERS (the same as in the definers `core.mission_arrived`, `mission_picked_up`, `mission_pickup_failed`): 400 on
+   * the body (`occurred_at` unreadable, ahead of the skew, or before the acceptance; the reason, the note, the barcodes, the position,
+   * `client_sent_at`), then 404 (not his mission), then for a mission that can never take an event (proposed, refused, expired) 409
+   * illegalMove, then the database: the replay of the same event (200, even when the mission has moved on, e.g. finished by a cancel, or
+   * the photo is used), 409 eventReused, 409 illegalMove for the other states, then what only the database knows (400 on an unknown
+   * barcode or photo, 409 on a parcel that is not `to_collect`). The mission is read in any state (S1).
    */
   async createMissionEvent(
     actor: Actor,
     id: string,
     body: Schemas["MissionEventRequest"],
   ): Promise<Schemas["Mission"]> {
-    // RV-22: only `arrived` is built; every other type is refused before any read or write, until its own feature lands.
-    if ((body.type as string) !== "arrived")
+    // RV-22: `deliveryFailed` and any unknown type are refused before any read or write, until their own feature lands.
+    const type = body.type as string;
+    if (type !== "arrived" && type !== "pickedUp" && type !== "pickupFailed")
       throw new ApiError("STATE_CONFLICT", [{ name: "type", reason: "illegalMove" }]);
     const received = this.now();
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
     if (Date.parse(body.occurred_at) > received.getTime() + MISSION_EVENT_MAX_SKEW_MS)
       throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "inTheFuture" }]);
+    const extra = type === "arrived" ? null : this.eventExtra(body, received);
     try {
       return await this.d.db.withActor(actor, async (tx) => {
         const read = await this.oneMission(tx, id, received);
@@ -569,16 +610,28 @@ export class DriverService {
         );
         if (!("ok" in verdict) && !maybeReplay)
           throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "illegalMove" }]);
-        // RV-22: the arrival before the acceptance is refused here first; the definer keeps the same check as the last line.
+        // RV-22: the event before the acceptance is refused here first; the definer keeps the same check as the last line. For `arrived`
+        // only an accepted mission is looked at (its answers of 0033); the new types look at any mission that was accepted.
         if (
-          mission.status === "accepted" &&
+          (type === "arrived" ? mission.status === "accepted" : true) &&
           read.acceptedAt !== null &&
           Date.parse(body.occurred_at) < read.acceptedAt.getTime()
         )
           throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
-        await tx.execute(
-          sql`select core.mission_arrived(${id}::uuid, ${body.event_id}::uuid, ${body.occurred_at}::timestamptz, ${received.toISOString()}::timestamptz)`,
-        );
+        const at = sql`${received.toISOString()}::timestamptz`;
+        const when = sql`${body.occurred_at}::timestamptz`;
+        const event = sql`${body.event_id}::uuid`;
+        if (extra === null) {
+          await tx.execute(sql`select core.mission_arrived(${id}::uuid, ${event}, ${when}, ${at})`);
+        } else if (extra.type === "pickedUp") {
+          await tx.execute(
+            sql`select core.mission_picked_up(${id}::uuid, ${event}, ${when}, ${barcodes(extra.barcodes)}, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at})`,
+          );
+        } else {
+          await tx.execute(
+            sql`select core.mission_pickup_failed(${id}::uuid, ${event}, ${when}, ${extra.reasonCode}, ${extra.note}, ${extra.photoId}::uuid, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at})`,
+          );
+        }
         const after = await this.oneMission(tx, id, received);
         if (!after) throw new ApiError("NOT_FOUND");
         return after.mission;
@@ -587,6 +640,66 @@ export class DriverService {
       if (error instanceof ApiError) throw error;
       return this.missionError(error);
     }
+  }
+
+  /**
+   * The body of a `pickedUp` or `pickupFailed`, checked BEFORE any read (RV-22: the database would refuse these too). 400 on the field
+   * that is wrong. `client_sent_at` far from the reception (more than the skew) marks the phone's clock untrusted: it never refuses.
+   */
+  private eventExtra(body: Schemas["MissionEventRequest"], received: Date): EventExtra {
+    const b = body as Record<string, unknown>;
+    const bad = (name: string, reason: string): never => {
+      throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
+    };
+    const sent = b.client_sent_at;
+    let untrusted = false;
+    if (sent !== undefined && sent !== null) {
+      if (typeof sent !== "string" || !isStorableTimestamp(sent) || Number.isNaN(Date.parse(sent)))
+        bad("client_sent_at", "invalid");
+      untrusted =
+        Math.abs(Date.parse(sent as string) - received.getTime()) > MISSION_EVENT_MAX_SKEW_MS;
+    }
+    let pos: { lat: number | null; lng: number | null; accuracy: number | null } = {
+      lat: null,
+      lng: null,
+      accuracy: null,
+    };
+    const p = b.position;
+    if (p !== undefined && p !== null) {
+      const q = p as Record<string, unknown>;
+      const ok = (v: unknown, lo: number, hi: number) =>
+        typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+      if (!ok(q.lat, -90, 90)) bad("position.lat", "invalid");
+      if (!ok(q.lng, -180, 180)) bad("position.lng", "invalid");
+      if (!ok(q.accuracy_m, 0, Number.MAX_VALUE)) bad("position.accuracy_m", "invalid");
+      pos = { lat: q.lat as number, lng: q.lng as number, accuracy: q.accuracy_m as number };
+    }
+    if (b.type === "pickedUp") {
+      const parcels = b.parcels;
+      if (!Array.isArray(parcels) || parcels.length < 1) return bad("parcels", "required");
+      if (parcels.some((c) => typeof c !== "string" || c === "" || c.includes("\u0000")))
+        return bad("parcels", "invalid");
+      if (new Set(parcels).size !== parcels.length) return bad("parcels", "duplicate");
+      return { type: "pickedUp", barcodes: parcels as string[], untrusted, ...pos };
+    }
+    const verdict = cleanFailureReason(
+      typeof b.reason_code === "string" ? b.reason_code : "",
+      typeof b.reason_note === "string" ? b.reason_note : null,
+    );
+    if ("refused" in verdict) {
+      return verdict.refused === "reasonCode"
+        ? bad("reason_code", "invalid")
+        : bad("reason_note", verdict.refused);
+    }
+    if (typeof b.photo_id !== "string" || !UUID.test(b.photo_id)) return bad("photo_id", "invalid");
+    return {
+      type: "pickupFailed",
+      reasonCode: verdict.reasonCode,
+      note: verdict.note,
+      photoId: b.photo_id,
+      untrusted,
+      ...pos,
+    };
   }
 
   private tooMany(retryAfterMs: number): ApiError {

@@ -17,12 +17,15 @@ export function Dialog({
   title,
   children,
   actions,
+  locked = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
   actions: ReactNode;
+  /** True while a request runs: Escape does not close the dialog, so the outcome is not lost. */
+  locked?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -39,6 +42,9 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
+      onCancel={(event) => {
+        if (locked) event.preventDefault();
+      }}
       className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-navy-deep/60"
     >
       <h2 id={titleId} className="text-h4">

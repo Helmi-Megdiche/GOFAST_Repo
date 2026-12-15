@@ -6,13 +6,15 @@ import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
+import { cashOptions } from "./cash/wiring.ts";
+import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
-import { loadConfig, requireBackends, requireContact } from "./config.ts";
+import { loadConfig, requireBackends, requireContact, requireScanner } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
@@ -21,6 +23,7 @@ import { onShutdown } from "./shutdown.ts";
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
 const { altchaHmacKey, s3 } = requireContact(config);
+const clamd = requireScanner(config);
 const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
 const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
@@ -48,8 +51,16 @@ const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 const dispatch = dispatchOptions({ db });
 // GH-221 (P2a): the customer lookup of the phone order.
 const customers = customersOptions({ db, redis, authSecret });
+// GH-234 (C3): the cash sessions (FIN-06).
+const cash = cashOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
-const drivers = driverOptions({ db, redis, authSecret });
+// GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
+const drivers = driverOptions({
+  db,
+  redis,
+  authSecret,
+  photos: { files, scanner: new ClamdScanner(clamd) },
+});
 const merged = mergeOptions(
   auth,
   pricing,
@@ -57,6 +68,7 @@ const merged = mergeOptions(
   me,
   claims,
   dispatch,
+  cash,
   drivers,
   contact,
   customers,

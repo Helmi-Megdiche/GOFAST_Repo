@@ -88,9 +88,15 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_account_writer to fastgo_migrator with inherit false, set true",
   );
+  // Migration 0035 (GH-234, C3) hands the cash definers (collection, handover, count, confirm, resolve, reconcile) to this role; the same
+  // lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_cash_writer nologin");
+  await superClient.query(
+    "grant fastgo_cash_writer to fastgo_migrator with inherit false, set true",
+  );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
-  // Migration 0036 (GH-221): trigram indexes for the staff search by name; the same line is in infra/servers/db-setup.sql.
+  // Migration 0038 (GH-221): trigram indexes for the staff search by name; the same line is in infra/servers/db-setup.sql.
   await superClient.query("create extension if not exists pg_trgm");
   await superClient.query("grant create on database fastgo to fastgo_migrator");
   await superClient.query("grant create on schema public to fastgo_migrator");
