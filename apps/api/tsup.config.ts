@@ -3,12 +3,13 @@ import { defineConfig } from "tsup";
 // One bundle per process. Workspace packages are source only, so they are bundled in.
 export default defineConfig({
   // driver-enrol: the staging command of GH-205 (it imports the domain and the API's key and password code, which plain Node cannot
-  // run from source).
+  // run from source). driver-sim: the staging test driver (GH-205), a client of the real API.
   entry: {
     main: "src/main.ts",
     ws: "src/ws.ts",
     worker: "src/worker.ts",
     "driver-enrol": "src/driver/enrol-main.ts",
+    "driver-sim": "src/driver/sim-main.ts",
   },
   format: ["esm"],
   target: "node24",

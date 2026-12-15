@@ -81,6 +81,18 @@ const DRIVER = new Set([
   "deleteDevice",
 ]);
 
+/**
+ * GH-205 DA2: the driver's availability (LIV-02). The check is the database: the read is the caller's own row under the RLS, and
+ * `set_driver_duty` takes the driver from the request's actor and reads the stored account itself.
+ */
+const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
+
+/**
+ * GH-205 DA3: the driver's missions (LIV-03, LIV-04). The check is the database: every definer reads the driver from the request's actor
+ * and the stored account, and another driver's mission is "not found" (EX14).
+ */
+const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -93,7 +105,9 @@ export class AuthOwners extends OwnerCheck {
       CLAIMS.has(id) ||
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
-      DRIVER.has(id)
+      DRIVER.has(id) ||
+      DUTY.has(id) ||
+      MISSIONS.has(id)
     );
   }
 }

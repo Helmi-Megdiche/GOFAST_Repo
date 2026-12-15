@@ -106,7 +106,7 @@ On a laptop or in CI there is no terminal: pass the 5 passwords as psql variable
 
 ## Back-office second factor: enrol and reset (GH-25)
 
-`TOTP_KEY` (32 bytes, base64) encrypts the TOTP secrets of the back-office accounts. It is required in production and is set in the server env file next to `AUTH_SECRET`; generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files, never send it by chat or e-mail.
+`TOTP_KEY` (32 bytes, base64) encrypts the TOTP secrets of the back-office accounts. It is required in production and is set in the server env file next to `AUTH_SECRET`; generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files, never send it by chat or e-mail. Staff sign-in is checked against the API's `ALLOWED_ORIGINS` (GH-192): set `BACKOFFICE_DOMAIN` (the back-office host, no scheme) in the same env file, or the back-office cannot sign anyone in. In production `ALLOWED_ORIGINS` must list the site and the back-office, both https.
 
 `ALTCHA_HMAC_KEY` (GH-27, 32 characters or more) signs the captcha challenges of the contact form. The api does not start without it, and production refuses the fake value of the example files. It goes in the server env file next to `AUTH_SECRET`, made on the host the same way (`openssl rand -base64 32`). The api also needs the file store: `S3_ACCESS_KEY` and `S3_SECRET_KEY` (the SeaweedFS keys, already in the env file; production refuses the fake secret key) and, optionally, `S3_BUCKET` (default `gofast-files`).
 
@@ -208,3 +208,15 @@ alter database fastgo set fastgo.staging_enrol = on;
 ```
 
 Never run this on production. Without it every call answers "for staging only".
+
+### Staging only: a test driver on the real API (GH-205)
+
+`pnpm --filter @fastgo/api driver:sim <command>` (after `pnpm build`; usage in `apps/api/src/driver/sim-cli.ts`) signs in as the driver
+enrolled above and plays the phone: `signin`, `duty on|off`, `missions`, `accept <id>`, `refuse <id> <reason>`, `arrived <id>`, and
+`run --policy accept|refuse|ignore [--every <s>] [--for <s>]` (on duty, applies the policy to each new offer, off duty at the end or on
+Ctrl-C; `ignore` lets offers expire). Offers come from the dispatch route `POST /v1/dispatch/assignments`, not from this command. It reads
+`SIM_API_URL`, `SIM_DEVICE_ID` (the device_id `driver:enrol` printed) and `DRIVER_PIN` from the environment, never from the command line, and
+keeps the session token in memory only. Before any call it refuses: `NODE_ENV` or `APP_ENV` production, a proxy in the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NODE_USE_ENV_PROXY` in any case, or `--use-env-proxy` in `NODE_OPTIONS`: unset them, a proxy changes where `localhost` leads), a database without
+`fastgo.staging_enrol = on` (read with `DATABASE_MIGRATOR_URL`), and a `SIM_API_URL` that is not `localhost`, `127.0.0.1`, `::1` or a host
+of `STAGING_API_HOSTS` in `sim-cli.ts` (empty until the staging server exists: add its host there, https only).
+Then, before any sign-in (so before any PIN is sent), it asks the API itself: `GET /v1/staging` must answer 200 `{ "staging_enrol": true }` (the API's own read of the database setting, public, nothing else in the answer), or the command stops.

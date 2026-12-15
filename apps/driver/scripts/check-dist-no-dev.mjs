@@ -1,5 +1,5 @@
 // GH-49 S2: a production bundle must not hold the dev-only enrolment screen (it marks a device as known without a PIN).
-// Usage: node scripts/check-dist-no-dev.mjs [distDir]   (default: dist). Run after `vite build` without VITE_FG_DEV=1.
+// Usage: node scripts/check-dist-no-dev.mjs [distDir] [--api-auth]   (default: dist). Run after `vite build` without VITE_FG_DEV=1.
 // The markers are `DEV_SCREEN_MARKER` of src/screens/dev.tsx and `DEV_OFFER_TOOL_MARKER` of src/lib/data/mock/dev-offers.ts (the
 // "send a new offer" tool, which is built from the dev screen only). The catalogs are bundled whole, so a catalog text would always be found.
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,7 +9,11 @@ const MARKERS = [
   ["the dev enrolment screen", "fg-driver-dev-enrolment-screen"],
   ["the dev offer tool", "fg-driver-dev-offer-tool"],
 ];
-const dist = path.resolve(process.argv[2] ?? "dist");
+// A build with `auth` in VITE_FG_API_DOMAINS (production) must not hold the fixture PINs either: pass --api-auth. The PINs are the strings of
+// `src/lib/data/fixtures/drivers.ts`; they are fake, and the check looks for the `pin` property with each value.
+const apiAuth = process.argv.includes("--api-auth");
+const PIN_PATTERNS = [/pin\s*:\s*["'`](2468|1357)["'`]/];
+const dist = path.resolve(process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "dist");
 const assets = path.join(dist, "assets");
 
 let files;
@@ -32,6 +36,13 @@ for (const [what, marker] of MARKERS) {
   );
   if (found.length > 0) leaks.push(`${what} (${found.join(", ")})`);
 }
+if (apiAuth) {
+  const pins = files.filter((name) => {
+    const text = readFileSync(path.join(assets, name), "utf8");
+    return PIN_PATTERNS.some((pattern) => pattern.test(text));
+  });
+  if (pins.length > 0) leaks.push(`the fixture PINs (${pins.join(", ")})`);
+}
 if (leaks.length > 0) {
   console.error(
     `check-dist-no-dev: dev-only code is in the bundle: ${leaks.join("; ")}. Was it built with VITE_FG_DEV=1, or is it reached from outside the gated dev screen of app.tsx?`,
@@ -39,5 +50,5 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen and no dev offer tool.`,
+  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen and no dev offer tool${apiAuth ? ", no fixture PIN" : ""}.`,
 );

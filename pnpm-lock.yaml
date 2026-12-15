@@ -555,12 +555,21 @@ importers:
       '@fastgo/config':
         specifier: workspace:*
         version: link:../config
+      '@fastgo/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@redocly/cli':
         specifier: 2.78.0
         version: 2.78.0
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.2
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
       eslint:
         specifier: ^10.14.0
         version: 10.14.0(jiti@2.7.0)(supports-color@10.2.2)

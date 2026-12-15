@@ -352,7 +352,101 @@ const PUBLIC_READER: Record<string, Rights> = {
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
-    c: { SELECT: ["id", "role", "status"], INSERT: ["full_name", "kind", "phone_e164", "role"] },
+    c: {
+      SELECT: ["id", "role", "status"],
+      INSERT: ["full_name", "kind", "phone_e164", "role"],
+      // DA3 round 1 S2 (0033): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
+      UPDATE: ["updated_at"],
+    },
+  },
+  // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
+  "core.driver_duty": {
+    c: {
+      SELECT: ["driver_id", "on_duty", "since"],
+      INSERT: ["driver_id"],
+      UPDATE: ["on_duty", "since"],
+    },
+  },
+  // GH-205 DA3 (0033): the four mission definers. The refusal reason is written, never read back.
+  "core.missions": {
+    c: {
+      SELECT: [
+        "accepted_at",
+        "arrived_at",
+        "driver_id",
+        "expires_at",
+        "finished_at",
+        "id",
+        "kind",
+        "offered_at",
+        "order_id",
+        "status",
+      ],
+      UPDATE: ["accepted_at", "arrived_at", "refusal_reason", "status"],
+    },
+  },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "arrival_zone_id",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "id",
+        "payment_mode",
+        "pickup_address_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "recipient_id",
+        "sender_name",
+        "service",
+        "status",
+        "total_millimes",
+        "tracking_number",
+      ],
+      UPDATE: ["status"],
+    },
+  },
+  "core.parcels": {
+    c: {
+      SELECT: [
+        "cod_millimes",
+        "id",
+        "order_id",
+        "proof_level",
+        "size",
+        "status",
+        "weight_declared_g",
+      ],
+    },
+  },
+  "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
+  "core.recipients": { c: { SELECT: ["address_id", "id", "name"] } },
+  "core.zones": { c: { SELECT: ["id", "name"] } },
+  "core.status_events": {
+    c: {
+      SELECT: [
+        "actor_id",
+        "client_event_id",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+      INSERT: [
+        "actor_id",
+        "client_event_id",
+        "from_status",
+        "occurred_at",
+        "order_id",
+        "received_at",
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+    },
   },
   "core.driver_devices": {
     c: {

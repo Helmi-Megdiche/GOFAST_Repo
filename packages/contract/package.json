@@ -24,8 +24,11 @@
   },
   "devDependencies": {
     "@fastgo/config": "workspace:*",
+    "@fastgo/domain": "workspace:*",
     "@redocly/cli": "2.78.0",
     "@types/node": "^24.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "eslint": "^10.14.0",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
