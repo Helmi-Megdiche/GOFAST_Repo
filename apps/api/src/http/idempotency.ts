@@ -120,7 +120,12 @@ export const scopeOf = (req: FastifyRequest): string | null => {
   const op = req.operation;
   const key = req.headers["idempotency-key"];
   if (op?.replay !== "key" || typeof key !== "string") return null;
-  return `${req.actor?.accountId ?? guestScopeOf(req) ?? "anonymous"}|${op.method} ${op.path}|${key}`;
+  const owner = req.actor?.accountId ?? guestScopeOf(req);
+  if (owner) return `${owner}|${op.method} ${op.path}|${key}`;
+  // #181 (review S3): a guest with no proof is not keyed at all. Sharing `anonymous` would make two unrelated guests who send the same
+  // key meet (an undocumented 409), and the interceptor would write a `running` row before the service refuses `phoneRequired`.
+  if (op.roles.includes("guest")) return null;
+  return `anonymous|${op.method} ${op.path}|${key}`;
 };
 
 /**

@@ -400,6 +400,111 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     expect(await orders()).toBe(before);
   });
 
+  it("review B1 GH-187: a guest with a COD amount gets 422 codMerchantOnly before the proof is spent, never a 500 from the trigger; the same proof then works", async () => {
+    ip = "10.20.9.20";
+    const phone = guestPhone();
+    const check = await proof(phone, "order");
+    const quote = await newQuote();
+    const before = await orders();
+    const withCod = orderBody(quote, { phone }, { phone_check_id: check });
+    withCod.parcel = { ...withCod.parcel, cod_millimes: [0, 5000] } as typeof withCod.parcel;
+    const refused = await asGuest(withCod);
+    expect(refused.statusCode, JSON.stringify(refused.json())).toBe(422);
+    expect(refused.json().error.fields).toEqual([
+      { name: "parcel.cod_millimes", reason: "codMerchantOnly" },
+    ]);
+    expect(await orders()).toBe(before);
+    expect(await accountOf(phone)).toHaveLength(0);
+    const ok = await asGuest(orderBody(quote, { phone }, { phone_check_id: check }));
+    expect(ok.statusCode, JSON.stringify(ok.json())).toBe(201);
+  });
+
+  it("review B1 R605: a light account that owes a return fee orders in cash again as a guest: 422 returnFeeDue, the proof is kept, nothing is written; once paid the same proof works", async () => {
+    ip = "10.20.9.21";
+    const phone = guestPhone();
+    const first = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(first.statusCode).toBe(201);
+    const orderId = first.json().id as string;
+    const [light] = await accountOf(phone);
+    await q("update core.orders set status = 'returned' where id = $1", [orderId]);
+    const parcel = (await q("select id from core.parcels where order_id = $1 limit 1", [orderId]))
+      .rows[0].id as string;
+    const fee = (
+      await q(
+        "insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) values ($1, $2, $3, 5000) returning id",
+        [parcel, orderId, light.id],
+      )
+    ).rows[0].id as string;
+    const check = await proof(phone, "order");
+    const quote = await newQuote();
+    const before = await orders();
+    const body = orderBody(quote, { phone }, { phone_check_id: check });
+    for (let i = 0; i < 2; i += 1) {
+      const r = await asGuest(body);
+      expect(r.statusCode, JSON.stringify(r.json())).toBe(422);
+      expect(r.json().error.fields).toEqual([{ name: "payment_mode", reason: "returnFeeDue" }]);
+      expect(r.headers["set-cookie"]).toBeUndefined();
+    }
+    expect(await orders()).toBe(before);
+    // R101: the balance is only said after the right code
+    const wrong = await asGuest(orderBody(quote, { phone }, { phone_check_id: randomUUID() }));
+    expect(wrong.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
+    await q("update core.return_charges set settled_at = now(), settled_by = $2 where id = $1", [
+      fee,
+      light.id,
+    ]);
+    const paid = await asGuest(body);
+    expect(paid.statusCode, JSON.stringify(paid.json())).toBe(201);
+  });
+
+  it("review S1: the creation of a light account leaves one audit row, with no phone and no name; a second order adds none", async () => {
+    ip = "10.20.9.22";
+    const phone = guestPhone();
+    for (let i = 0; i < 2; i += 1) {
+      const r = await asGuest(
+        orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+      );
+      expect(r.statusCode).toBe(201);
+    }
+    const [light] = await accountOf(phone);
+    const rows = (
+      await q(
+        "select actor_id, actor_role, action, entity, details::text as d from gestion.audit_events where action = 'account.createLight' and entity_id = $1",
+        [light.id],
+      )
+    ).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor_id: light.id,
+      actor_role: "individual",
+      entity: "account",
+      d: "{}",
+    });
+    expect(JSON.stringify(rows)).not.toContain(phone);
+    expect(JSON.stringify(rows)).not.toContain("Expéditeur");
+  });
+
+  it("review S3: two guests with no proof and one key both get 422 phoneRequired, and no idempotency row is written for either", async () => {
+    ip = "10.20.9.23";
+    const quote = await newQuote();
+    const key = randomUUID();
+    const rowsBefore = Number(
+      (await q("select count(*) as n from core.idempotency_keys")).rows[0].n,
+    );
+    const answers = await Promise.all(
+      ["+21620660001", "+21620660002"].map((phone) => asGuest(orderBody(quote, { phone }), key)),
+    );
+    for (const r of answers) {
+      expect(r.statusCode, JSON.stringify(r.json())).toBe(422);
+      expect(r.json().error.fields).toEqual([{ name: "phone_check_id", reason: "phoneRequired" }]);
+    }
+    expect(Number((await q("select count(*) as n from core.idempotency_keys")).rows[0].n)).toBe(
+      rowsBefore,
+    );
+  });
+
   it("sign-up with that phone makes the light account a full one: same id, its orders kept, the guest session ended", async () => {
     ip = "10.20.9.6";
     const phone = guestPhone();
@@ -2365,7 +2470,7 @@ describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant
     expect(ok.statusCode).toBe(201); // the proof was not spent by the refusal
   });
 
-  it("a guest (no session) is 401 before any check, and nothing is written", async () => {
+  it("a call with no session and no Origin is refused before any check (a guest must come from the site; #181), and nothing is written", async () => {
     ip = "10.21.87.4";
     const who = await customer();
     const before = await orders();
@@ -2373,7 +2478,7 @@ describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant
       body: withCod(orderBody(await newQuote(), who), [0, 1]),
       key: randomUUID(),
     });
-    expect(res.statusCode).toBe(401);
+    expect(res.statusCode).toBe(403);
     expect(await orders()).toBe(before);
   });
 
