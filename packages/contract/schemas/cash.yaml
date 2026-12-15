@@ -41,7 +41,8 @@ CashCeilingState:
   type: object
   description: >-
     The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning
-    level (PROVISIONAL: 80 % of the ceiling), `reached` when the ceiling is reached.
+    level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet
+    counted (`open` and `declared`), in this segment.
   required: [held_millimes, ceiling_millimes, state]
   additionalProperties: false
   properties:
@@ -59,7 +60,9 @@ CashCeilings:
     b2c: { $ref: "#/CashCeilingState" }
 CashReceipt:
   type: object
-  description: A digital receipt (D8, R702). One is issued to each party when the session is counted and confirmed.
+  description: >-
+    A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`), whatever the gap and whatever the answer:
+    one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session.
   required: [number, party, issued_at]
   additionalProperties: false
   properties:
@@ -77,6 +80,20 @@ CashResolution:
     decision:
       type: string
       enum: [justified, unjustified]
+    reason: { type: string }
+    by: { $ref: "#/CashParty" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+CashEscalation:
+  type: object
+  description: >-
+    The accountant's unjustified decision on a gap (R704), kept when management closes the session later (`resolution` then holds management's
+    decision).
+  required: [decision, reason, by, at]
+  additionalProperties: false
+  properties:
+    decision:
+      type: string
+      enum: [unjustified]
     reason: { type: string }
     by: { $ref: "#/CashParty" }
     at: { $ref: "common.yaml#/UtcTimestamp" }
@@ -111,11 +128,14 @@ CashEntry:
       description: Why the collected amount differs from the expected one. Null when it does not.
       type: [string, "null"]
     collected_at: { $ref: "common.yaml#/UtcTimestamp" }
-CashSession:
+CashSessionFields:
   type: object
   description: >-
-    The cash a driver holds and must hand over (FIN-06, R701-R705, D8). Nullable fields are always present and null until the step happens. The
-    expected total is computed from the entries and never typed (R705): the cashier counts blind and sends only what they counted.
+    The fields of a cash session, shared by `CashSession` and `CashSessionDetail` (no extra field is allowed by either). The cash a driver
+    holds and must hand over (FIN-06, R701-R705, D8). A driver has at most one `open` session: a collection goes to it, or opens one when there
+    is none; once the session is `declared`, new collections open a new session. Nullable fields are always present and null until the step
+    happens. The expected total is computed from the entries and never typed (R705): the cashier sees `expected` (DR27, A22) and sends only
+    what they counted; they cannot change the expected amount or validate the gap.
   required:
     - id
     - driver
@@ -136,8 +156,8 @@ CashSession:
     - driver_agreed
     - driver_reason
     - resolution
+    - escalation
     - receipts
-  additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     driver: { $ref: "#/CashParty" }
@@ -145,15 +165,19 @@ CashSession:
     opened_at: { $ref: "common.yaml#/UtcTimestamp" }
     handover_due_at:
       description: >-
-        When the handover is due (R701, PROVISIONAL: 18:00 Africa/Tunis on the day after the oldest unremitted collection, Helmi 14-15 Dec).
+        When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 18:00 Africa/Tunis on the day after the oldest unremitted collection).
         Null when nothing was collected yet.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     late:
-      description: True when the session is not closed and `handover_due_at` is past. A late driver gets no new cash mission (R304, `cashNotRemitted`).
+      description: >-
+        True when the session is `open` or `declared` and `handover_due_at` is past (R304, D8). A `counted`, `gapPending`, `escalated` or
+        `closed` session is never late: the cash is already in the till. A late driver gets no new cash mission (R304, `cashNotRemitted`).
       type: boolean
     expected: { $ref: "#/CashTotals" }
     ceilings:
-      description: The held cash against the ceilings (R304, R701), for an `open` session. Null in any other status.
+      description: >-
+        The held cash against the ceilings (R304, R701), for an `open` session. Null in any other status. `held_millimes` sums the cash of all
+        the driver's sessions not yet counted (`open` and `declared`), not only this one.
       oneOf: [{ $ref: "#/CashCeilings" }, { type: "null" }]
     declared_millimes:
       description: The amount the driver says they hand over (D8). Null until declared.
@@ -187,15 +211,24 @@ CashSession:
       description: The driver's reason when they disagreed. Null otherwise.
       type: [string, "null"]
     resolution:
-      description: Null until the gap is resolved (R704, R705).
+      description: Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision.
       oneOf: [{ $ref: "#/CashResolution" }, { type: "null" }]
+    escalation:
+      description: >-
+        The accountant's unjustified decision (R704). Null when the accountant did not escalate. Kept after management closes the session.
+      oneOf: [{ $ref: "#/CashEscalation" }, { type: "null" }]
     receipts:
       type: array
       items: { $ref: "#/CashReceipt" }
+CashSession:
+  description: A cash session as the list and the steps return it (R701-R705). No extra field is allowed.
+  allOf:
+    - $ref: "#/CashSessionFields"
+  unevaluatedProperties: false
 CashSessionDetail:
   description: A session with its entries (`GET /v1/cash-sessions/{id}`).
   allOf:
-    - $ref: "#/CashSession"
+    - $ref: "#/CashSessionFields"
     - type: object
       required: [entries]
       properties:
@@ -225,7 +258,7 @@ CashCountRequest:
   type: object
   description: >-
     R705. The cashier sends what they counted and nothing else: there is no expected amount in the body, the server computes the total from the
-    entries. A gap needs a `reason` (422 `reasonRequired`, field `reason`).
+    entries (the cashier sees it but cannot change it). A gap needs a `reason` (422 `reasonRequired`, field `reason`).
   required: [counted_millimes]
   additionalProperties: false
   properties:

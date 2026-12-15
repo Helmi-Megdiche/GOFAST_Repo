@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
@@ -112,7 +114,12 @@ function cahierRows(): Map<string, CahierRow> {
       .replace(/^read /, "")
       // FIN-06 row: "Driver (own) read, Caissier counts, Comptable or Direction decides"
       .split(/,| and | or /)
-      .map((n) => n.trim().toLowerCase().replace(/\s+(read|counts|decides)$/, ""))
+      .map((n) =>
+        n
+          .trim()
+          .toLowerCase()
+          .replace(/\s+(read|counts|decides)$/, ""),
+      )
       .filter((n) => n && n !== "limited attempts")
       .flatMap((n) => CAHIER_ROLES[n] ?? (n.startsWith("public") ? ["public"] : [`?${n}`]));
   for (const line of technique.split("\n")) {
@@ -852,8 +859,9 @@ describe("the cahier", () => {
     "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
   };
 
-  // DR27: staff roles that read cash sessions, wider than the table row's "Driver (own) read"; the row gives no staff read list.
-  const WIDER_THAN_ROW = new Set(["GET /v1/cash-sessions"]);
+  // DR27: the row gives no staff read list, so the list is wider than the row; its roles are pinned exactly, nothing else is exempt.
+  const LIST_ROLES = ["management", "operations", "logistics", "accountant", "cashier", "driver"];
+  const WIDER_THAN_ROW: Record<string, string[]> = { "GET /v1/cash-sessions": LIST_ROLES };
 
   it("gives every `cahier` route the roles and the replay of its table row", () => {
     const rows = cahierRows();
@@ -871,9 +879,11 @@ describe("the cahier", () => {
         `${key} role names`,
       ).toEqual([]);
       const roles = op["x-roles"] as string[];
-      if (DIFFERENT_ROLES[key] || WIDER_THAN_ROW.has(key)) {
+      if (WIDER_THAN_ROW[key]) {
+        expect([...roles].sort(), `${key} roles`).toEqual([...WIDER_THAN_ROW[key]].sort());
+      } else if (DIFFERENT_ROLES[key]) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
-        if (!key.startsWith("POST /v1/sessions") && !WIDER_THAN_ROW.has(key))
+        if (!key.startsWith("POST /v1/sessions"))
           for (const r of roles) expect(allowed, key).toContain(r);
       } else {
         expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());
@@ -1424,5 +1434,194 @@ describe("GH-187 COD amount on merchant orders (PRO-04, LIV-08)", () => {
     const text = JSON.stringify(props("Mission").cash_to_collect_millimes);
     expect(text).not.toContain("not added yet");
     expect(text).toMatch(/delivery leg[^"]*COD/);
+  });
+});
+
+describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
+  const opOf = (id: string) => operations.find((o) => o.id === id)?.op as Json;
+  const text = (id: string) => String(opOf(id).description);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => void;
+  const UUID = "0b9e7c1e-6f1a-4c55-9d0a-3f2f4a6a1b11";
+  const T = "2026-12-10T09:00:00Z";
+  const session = {
+    id: UUID,
+    driver: { id: UUID, name: "Driver Test" },
+    status: "open",
+    opened_at: T,
+    handover_due_at: null,
+    late: false,
+    expected: {
+      total_millimes: 0,
+      b2b_millimes: 0,
+      b2c_millimes: 0,
+      cod_millimes: 0,
+      freight_millimes: 0,
+    },
+    ceilings: null,
+    declared_millimes: null,
+    declared_at: null,
+    counted_millimes: null,
+    counted_at: null,
+    counted_by: null,
+    count_reason: null,
+    gap_millimes: null,
+    driver_confirmed_at: null,
+    driver_agreed: null,
+    driver_reason: null,
+    resolution: null,
+    escalation: null,
+    receipts: [],
+  };
+  const entry = {
+    id: UUID,
+    mission_id: UUID,
+    tracking_number: "FG-AB12-CD34",
+    parcel_id: null,
+    segment: "b2c",
+    kind: "freight",
+    expected_millimes: 5000,
+    collected_millimes: 5000,
+    reason: null,
+    collected_at: T,
+  };
+  const validator = () => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return (name: string, body: unknown) => {
+      const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+      if (!validate) throw new Error(`no schema ${name}`);
+      return validate(body)
+        ? []
+        : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+    };
+  };
+
+  it("GH-234 R1 CashSession and CashSessionDetail accept their own sample, and CashSession refuses entries (closed objects)", () => {
+    const check = validator();
+    expect(check("CashSession", session)).toEqual([]);
+    expect(check("CashSessionDetail", { ...session, entries: [entry] })).toEqual([]);
+    expect(check("CashSession", { ...session, entries: [] }).length).toBeGreaterThan(0);
+    expect(
+      check("CashSessionDetail", { ...session, entries: [], extra: 1 }).length,
+    ).toBeGreaterThan(0);
+    expect(check("CashSessionDetail", session).length).toBeGreaterThan(0);
+  });
+
+  it("GH-234 R1 both session schemas are allOf CashSessionFields with unevaluatedProperties false", () => {
+    expect(schemas.CashSessionFields).toBeDefined();
+    expect(schemas.CashSession?.unevaluatedProperties).toBe(false);
+    expect(schemas.CashSessionDetail?.unevaluatedProperties).toBe(false);
+    expect(JSON.stringify(schemas.CashSession)).toContain("#/components/schemas/CashSessionFields");
+    expect(JSON.stringify(schemas.CashSessionDetail)).toContain(
+      "#/components/schemas/CashSessionFields",
+    );
+  });
+
+  it("DR27 DR28 DR29 EX17: cash roles are pinned exactly", () => {
+    const READ = ["management", "operations", "logistics", "accountant", "cashier", "driver"];
+    const table: Record<string, string[]> = {
+      listCashSessions: READ,
+      getCashSession: READ,
+      countCashSession: ["cashier"],
+      resolveCashGap: ["accountant", "management"],
+      declareCashHandover: ["driver"],
+      confirmCashCount: ["driver"],
+    };
+    for (const [id, roles] of Object.entries(table))
+      expect([...(opOf(id)["x-roles"] as string[])].sort(), id).toEqual([...roles].sort());
+  });
+
+  it("R705: CashCountRequest has no expected* property and is closed", () => {
+    const keys = Object.keys(props("CashCountRequest"));
+    expect(keys.filter((k) => k.startsWith("expected"))).toEqual([]);
+    expect(schemas.CashCountRequest?.additionalProperties).toBe(false);
+    expect(JSON.stringify(schemas.CashSession)).not.toMatch(/blind/);
+    expect(JSON.stringify(schemas.CashCountRequest)).not.toMatch(/blind/);
+  });
+
+  it.each([
+    ["declareCashHandover", ["notOpen", "noCash"]],
+    ["countCashSession", ["notDeclared", "reasonRequired"]],
+    ["confirmCashCount", ["notCounted", "reasonRequired"]],
+    ["resolveCashGap", ["notPending", "reasonRequired", "countedBySelf"]],
+  ])("R702 R704 R705: %s describes each of its reasons", (id, reasons) => {
+    for (const reason of reasons) expect(text(id), reason).toContain(`\`${reason}\``);
+  });
+
+  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap"])(
+    "R202: %s is keyed, 409 is StateConflictOrKeyReused and 422 RULE_REFUSED is declared",
+    (id) => {
+      const responses = opOf(id).responses as Record<string, Json>;
+      expect(opOf(id)["x-replay"]).toBe("key");
+      expect(JSON.stringify(responses["409"])).toContain("StateConflictOrKeyReused");
+      expect(responses["422"], id).toBeDefined();
+    },
+  );
+
+  it("R704: resolve says an accountant on an escalated session gets 409 notPending (management only)", () => {
+    expect(text("resolveCashGap")).toMatch(/accountant[^.]*`escalated`[^.]*409[^.]*`notPending`/);
+  });
+
+  it("R702 D8 T27: receipts are issued at confirm whatever the gap or the answer, one per party", () => {
+    const confirm = text("confirmCashCount");
+    expect(confirm).toMatch(/receipt/i);
+    expect(confirm).toMatch(/whatever|whether|in every case|any answer/i);
+    expect(confirm).not.toMatch(
+      /Agreeing with a gap of 0 closes the session and issues the digital receipts/,
+    );
+    const receipt = String(schemas.CashReceipt?.description);
+    expect(receipt).toMatch(/confirm/i);
+    expect(receipt).not.toMatch(/counted and confirmed/);
+    expect(receipt).toMatch(/driver/);
+    expect(receipt).toMatch(/cashier/);
+  });
+
+  it("R704: CashSession.escalation keeps the accountant's unjustified decision next to resolution", () => {
+    const fields = schemas.CashSessionFields as Json;
+    expect(fields.required).toContain("escalation");
+    const escalation = (fields.properties as Record<string, Json>).escalation as Json;
+    expect(JSON.stringify(escalation)).toContain('"null"');
+    expect(JSON.stringify(escalation)).toContain("CashEscalation");
+    const e = schemas.CashEscalation as Json;
+    expect(e.required).toEqual(["decision", "reason", "by", "at"]);
+    expect(((e.properties as Json).decision as Json).enum).toEqual(["unjustified"]);
+  });
+
+  it("R304 D8: late is for open or declared sessions only, in the schema and the list filter", () => {
+    const lateDesc = String(
+      (schemas.CashSessionFields?.properties as Record<string, Json>).late?.description,
+    );
+    expect(lateDesc).toMatch(/`open` or `declared`/);
+    expect(lateDesc).toContain("R304");
+    expect(lateDesc).not.toContain("R701");
+    const filter = JSON.stringify(
+      (opOf("listCashSessions").parameters as Json[]).find((p) => p.name === "late"),
+    );
+    expect(filter).toMatch(/`open` or `declared`/);
+    expect(filter).toContain("R304");
+    expect(filter).not.toContain("R701");
+    expect(text("listCashSessions")).toMatch(/`open` or `declared`/);
+  });
+
+  it("D8 R304: the list and get describe one open session per driver and what held_millimes sums", () => {
+    for (const body of [
+      text("listCashSessions"),
+      text("getCashSession"),
+      JSON.stringify(schemas.CashSessionFields),
+    ]) {
+      expect(body).toMatch(/at most one `open` session/);
+      expect(body).toMatch(/new session|opens one/);
+    }
+    const ceilings = JSON.stringify(schemas.CashSessionFields?.properties);
+    expect(ceilings).toMatch(/held_millimes[^"]*sums|sums[^"]*not yet counted/);
+  });
+
+  it("PROVISIONAL wording names plan #234 in the cash schemas", () => {
+    const all = JSON.stringify([schemas.CashSessionFields, schemas.CashCeilingState]);
+    expect(all).toContain(
+      "PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later)",
+    );
   });
 });

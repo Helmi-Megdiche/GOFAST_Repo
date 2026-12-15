@@ -3,8 +3,11 @@ get:
   summary: List cash sessions
   description: >-
     FIN-06, DR27, R304, R701-R705. Staff (management, operations, logistics, accountant, cashier) see every driver's session; a driver sees only
-    their own (EX17), and `driver_id` is ignored for a driver. Newest first (by `opened_at`), cursor pagination. `late` keeps the sessions past
-    their handover time (R701). Money is in millimes. The totals are computed from the entries, never typed (R705).
+    their own (EX17), and `driver_id` is ignored for a driver. Newest first (by `opened_at`), cursor pagination. `late` keeps the `open` or `declared`
+    sessions past their handover time (R304, D8); a `counted`, `gapPending`, `escalated` or `closed` session is never late. A driver has at most
+    one `open` session: a collection goes to it, or opens one when there is none; once it is `declared`, new collections open a new session.
+    `ceilings.*.held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`). Money is in millimes. The
+    totals are computed from the entries, never typed (R705).
   tags: [cash]
   x-roles: [management, operations, logistics, accountant, cashier, driver]
   x-replay: none
@@ -25,7 +28,7 @@ get:
       schema: { type: string, format: uuid }
     - name: late
       in: query
-      description: True keeps the late sessions, false the others (R701).
+      description: True keeps the `open` or `declared` sessions past their handover time, false the others (R304, D8).
       schema: { type: boolean }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"

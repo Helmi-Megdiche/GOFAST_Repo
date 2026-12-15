@@ -2,10 +2,11 @@ post:
   operationId: confirmCashCount
   summary: Agree or disagree with the count
   description: >-
-    FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session and issues the digital receipts; any
-    other answer makes it `gapPending`. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409
+    FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session; any other answer makes it `gapPending`.
+    The two digital receipts (one for the driver, one for the cashier, R702, D8, T27) are issued at this step in every case, whatever the gap
+    and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409
     STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false
-    and no reason is given). Another driver's session answers 404.
+    and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
   tags: [cash]
   x-roles: [driver]
   x-replay: key
@@ -29,6 +30,6 @@ post:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
-    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
