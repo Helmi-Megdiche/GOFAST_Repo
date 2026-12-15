@@ -89,6 +89,8 @@ grant fastgo_claim_writer to fastgo_migrator with inherit false, set true;
 grant fastgo_driver_writer to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;
+-- Migration 0034 (GH-221) builds trigram indexes for the staff search by name; the migrator cannot create the extension, so it is made here.
+create extension if not exists pg_trgm;
 grant create on database fastgo to fastgo_migrator;
 grant create on schema public to fastgo_migrator;
 grant usage on schema public to fastgo_app, fastgo_readonly, fastgo_worker;

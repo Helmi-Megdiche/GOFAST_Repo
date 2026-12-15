@@ -54,6 +54,11 @@ export const PROVISIONAL = {
   multipartMaxInFlight: 12,
   multipartReadDeadlineMs: 60_000,
   multipartReadsPerIp: { limit: 60, windowMs: 60 * 60_000 },
+  /**
+   * GH-221 (P2a, BO-04, DR12): customer lookups by phone (`findCustomer`), per staff user, so the route cannot be used to list accounts.
+   * Provisional, admin-editable: not in the cahier, no GOFAST answer yet (counted with the other provisional values in #189).
+   */
+  customerLookupsPerStaff: { limit: 30, windowMs: 10 * 60_000 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

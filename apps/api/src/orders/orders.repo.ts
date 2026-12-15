@@ -1,11 +1,19 @@
 import { Logger } from "@nestjs/common";
-import { cancelFeeOf, cancelOption, cashOrderBlocked, isStorableTimestamp } from "@fastgo/domain";
+import {
+  cancelFeeOf,
+  cancelOption,
+  cashOrderBlocked,
+  FINAL_ORDER_STATES,
+  isStorableTimestamp,
+  MISSION_ACTIVE,
+} from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import type { ReadQuote, Settings } from "../pricing/pricing.service.ts";
+import { eventActorOf, isStaffRole } from "./staff-search.ts";
 import {
   type AccountRow,
   type CancelDecision,
@@ -80,6 +88,54 @@ const ORDER_JOINS = sql`
   left join core.addresses ra on ra.id = r.address_id
   left join core.zones dz on dz.id = coalesce(o.departure_zone_id, pa.zone_id)
   left join core.zones az on az.id = coalesce(o.arrival_zone_id, ra.zone_id)`;
+
+const inList = (values: readonly string[]): SQL =>
+  sql.join(
+    values.map((v) => sql`${v}`),
+    sql`, `,
+  );
+/** `core.missions` rows that count as running (`MISSION_ACTIVE` of the domain: proposed, accepted, arrived). */
+const ACTIVE_MISSION = sql`m.status in (${inList(MISSION_ACTIVE)})`;
+
+/**
+ * There is no ETA in the database yet: `eta_at` of every order is null (see `toOrder`). `late` therefore keeps nothing today, and starts
+ * to work the day this one expression reads the column. A question for the contract owner, listed in the PR (GH-221).
+ */
+const ETA_AT = sql`null::timestamptz`;
+
+/** BO-03 (GH-221): the staff filters of the list, as SQL. Every value is a bound parameter; the aliases are those of ORDER_JOINS. */
+function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
+  const conds: SQL[] = [];
+  const s = f.search;
+  if (s) {
+    const any: SQL[] = [];
+    if (s.phone) any.push(sql`o.sender_phone = ${s.phone}`, sql`r.phone_e164 = ${s.phone}`);
+    if (s.trackingPrefix) any.push(sql`o.tracking_number like ${`${s.trackingPrefix}%`}`);
+    // The names go through the trigram indexes of 0034 (ILIKE with a pattern of 3 characters at least).
+    if (s.namePattern)
+      any.push(sql`o.sender_name ilike ${s.namePattern}`, sql`r.name ilike ${s.namePattern}`);
+    conds.push(sql`(${sql.join(any, sql` or `)})`);
+  }
+  if (f.service?.length) conds.push(sql`o.service in (${inList(f.service)})`);
+  if (f.zone)
+    conds.push(
+      sql`(coalesce(o.departure_zone_id, pa.zone_id) = ${f.zone}::uuid or coalesce(o.arrival_zone_id, ra.zone_id) = ${f.zone}::uuid)`,
+    );
+  if (f.driverId)
+    conds.push(
+      sql`exists (select 1 from core.missions m where m.order_id = o.id and m.driver_id = ${f.driverId}::uuid and ${ACTIVE_MISSION})`,
+    );
+  // "Sans livreur": a confirmed order with no active pickup mission. A mission still `proposed` is active.
+  if (f.unassigned === true)
+    conds.push(
+      sql`o.status = 'confirmed' and not exists (select 1 from core.missions m where m.order_id = o.id and m.kind = 'pickup' and ${ACTIVE_MISSION})`,
+    );
+  if (f.late === true)
+    conds.push(
+      sql`(${ETA_AT} < ${f.at.toISOString()}::timestamptz and o.status not in (${inList(FINAL_ORDER_STATES)}))`,
+    );
+  return conds;
+}
 
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
@@ -435,23 +491,101 @@ export class OrdersRepo implements OrdersPort {
     return this.run(actor, async (tx) => {
       const order = (await this.read(tx, sql`o.id = ${id}::uuid`))[0];
       if (!order) return null;
-      // 120b: the order's own events (not those of its parcels or missions), oldest first. Only the status and the
-      // time are named: never `actor_id` or `location` (the app may select every column, RV-18).
+      // BO-03: who made a change, the channel and the driver are for staff. A customer's read joins nothing of `accounts` (the RLS would
+      // refuse it anyway) and gets null for both.
+      const staff = isStaffRole(actor.role);
+      // 120b: the order's own events (not those of its parcels or missions), oldest first. Only the status and the time are read here:
+      // the app login cannot read `actor_id` or `location` (0007, RV-18).
       const events = (
         await tx.execute(
-          sql`select e.to_status, e.occurred_at from core.status_events e
+          sql`select e.seq, e.to_status, e.occurred_at from core.status_events e
                where e.order_id = ${id}::uuid and e.subject_type = 'order'
                order by e.occurred_at, e.seq`,
         )
       ).rows as Raw[];
+      const actors = staff ? await this.eventActors(tx, id, events) : null;
       return {
         ...stripCursor(order),
+        staff: staff ? await this.staffBlock(tx, id) : null,
         events: events.map((e) => ({
           status: e.to_status as OrderDetailOut["events"][number]["status"],
           at: iso(e.occurred_at),
+          actor: actors ? eventActorOf(actors.get(String(e.seq))!) : null,
         })),
       };
     });
+  }
+
+  /**
+   * BO-03: who made each event, through `core.order_event_actors` (the app cannot read `actor_id`). The definer reads the STORED role: if
+   * it gives no row for an event that RLS showed, the session's claim and the stored account disagree and the read fails (RV-28), as
+   * `pickup_arrivals` does, instead of showing every change as a system one.
+   */
+  private async eventActors(
+    tx: Tx,
+    id: string,
+    events: Raw[],
+  ): Promise<Map<string, Parameters<typeof eventActorOf>[0]>> {
+    const rows = (await tx.execute(sql`select * from core.order_event_actors(${id}::uuid)`))
+      .rows as Raw[];
+    const by = new Map(
+      rows.map((r) => [
+        String(r.seq),
+        {
+          hasActor: r.has_actor === true,
+          role: (r.actor_role as string | null) ?? null,
+          name: (r.actor_name as string | null) ?? null,
+          status: (r.actor_status as string | null) ?? null,
+        },
+      ]),
+    );
+    if (events.some((e) => !by.has(String(e.seq)))) {
+      new Logger("orders").error(
+        `order_event_actors gave no row for an event of the order ${id} that the read returned: the actors are unknown`,
+      );
+      throw new ApiError("INTERNAL_ERROR");
+    }
+    return by;
+  }
+
+  /**
+   * BO-03 (GH-221): what only staff see on an order. The channel: an order created by a staff account (on behalf of the customer, BO-04) is
+   * `phone`, any other is `web`; `api` waits for API clients. The active mission is the latest of `MISSION_ACTIVE` and its driver.
+   * Runs under the staff login: the policies of `accounts` and `missions` are the ones that let staff read them (staff_reads_customers).
+   */
+  private async staffBlock(tx: Tx, id: string): Promise<NonNullable<OrderDetailOut["staff"]>> {
+    const creator = (
+      await tx.execute(
+        sql`select c.kind as creator_kind from core.orders o left join core.accounts c on c.id = o.created_by where o.id = ${id}::uuid`,
+      )
+    ).rows as Raw[];
+    const mission = (
+      await tx.execute(
+        sql`select m.id, m.kind, m.status, d.id as driver_id, d.full_name as driver_name, d.phone_e164 as driver_phone
+              from core.missions m left join core.accounts d on d.id = m.driver_id
+             where m.order_id = ${id}::uuid and ${ACTIVE_MISSION}
+             order by m.offered_at desc, m.created_at desc, m.id desc limit 1`,
+      )
+    ).rows as Raw[];
+    const m = mission[0];
+    return {
+      channel: creator[0]?.creator_kind === "staff" ? "phone" : "web",
+      driver:
+        m && m.driver_id && m.driver_phone
+          ? {
+              id: m.driver_id as string,
+              name: (m.driver_name as string | null) ?? "",
+              phone: m.driver_phone as string,
+            }
+          : null,
+      active_mission: m
+        ? {
+            id: m.id as string,
+            kind: m.kind as "pickup" | "delivery",
+            status: m.status as "proposed" | "accepted" | "arrived",
+          }
+        : null,
+    };
   }
 
   async list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor"> {
@@ -466,6 +600,7 @@ export class OrdersRepo implements OrdersPort {
     if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'UTC'`);
     if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'UTC')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
+    if (q.staff) conds.push(...staffConditions(q.staff));
     if (q.cursor) {
       const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
         Buffer.from(q.cursor, "base64url").toString("utf8"),

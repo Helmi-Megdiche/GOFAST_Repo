@@ -93,6 +93,12 @@ const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
  */
 const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
 
+/**
+ * GH-221 (P2a, BO-04, DR12): the phone order's lookup of a customer. The check is the definer `core.find_customer`: it reads the STORED role
+ * (Agent, Operations, Admin), answers only an active customer or merchant account, and writes the lookup to the audit log.
+ */
+const STAFF_LOOKUP = new Set(["findCustomer"]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -107,7 +113,8 @@ export class AuthOwners extends OwnerCheck {
       DISPATCH.has(id) ||
       DRIVER.has(id) ||
       DUTY.has(id) ||
-      MISSIONS.has(id)
+      MISSIONS.has(id) ||
+      STAFF_LOOKUP.has(id)
     );
   }
 }
