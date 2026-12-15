@@ -103,7 +103,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty-eight of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these fifty-four of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -113,7 +113,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "assignMission",
       "cancelOrder",
       "closeMe",
+      "confirmCashCount",
       "confirmOrder",
+      "countCashSession",
       "createAddress",
       "createContactRequest",
       "createDriverSession",
@@ -124,6 +126,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createTicket",
       "createTicketMessage",
       "createZoneCheck",
+      "declareCashHandover",
       "declareLoss",
       "deleteAddress",
       "deleteDevice",
@@ -131,6 +134,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteSession",
       "foundParcel",
       "getCaptchaChallenge",
+      "getCashSession",
       "getDriverDevice",
       "getDriverDuty",
       "getDriverSession",
@@ -140,6 +144,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getQuote",
       "getTicket",
       "listAddresses",
+      "listCashSessions",
       "listDevices",
       "listMissions",
       "listOrders",
@@ -149,6 +154,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "refuseMission",
       "reopenTicket",
       "rescheduleOrder",
+      "resolveCashGap",
       "retryParcel",
       "returnParcel",
       "setDriverDuty",

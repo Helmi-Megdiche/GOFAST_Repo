@@ -135,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Declare the cash handover
-         * @description FIN-06, D8, R701. The driver says how much cash they hand over; the server keeps the amount and compares nothing yet. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notOpen` (the session is not `open`); 422 RULE_REFUSED, reason `noCash` (the session has no collection, its total is 0). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         * @description FIN-06, D8, R702. The driver says how much cash they hand over; the server keeps the amount and compares nothing yet. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notOpen` (the session is not `open`); 422 RULE_REFUSED, reason `noCash` (the session has no collection, its total is 0). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
          */
         post: operations["declareCashHandover"];
         delete?: never;
@@ -425,6 +425,26 @@ export interface paths {
          * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`: `ok`, `expired`, `missing`, from R302 "avec assurance et visite à jour"). A paper that is `expired` or `missing` blocks assignment (R302). `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
          */
         get: operations["listDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one driver account with the state of their papers
+         * @description Addition to the cahier (BO-11 driver profile screen; the table has no route for drivers). Returns the same row as one entry of `GET /v1/drivers`. DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404.
+         */
+        get: operations["getDriver"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3553,6 +3573,8 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Optional. Narrows the list to the devices enrolled for that driver. It only filters what the caller may already see (a driver sees only their own devices; Logistique and Admin see any driver's). An unknown driver_id, or a driver passing another driver's id, gets 200 with an empty page, never 403 or 404, so the answer never reveals whether a driver id exists. */
+                driver_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
             };
@@ -3892,6 +3914,34 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

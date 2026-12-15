@@ -6,7 +6,7 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
 // because its message could hold a phone.
 describe("#139: worker passes and the database limits", () => {
-  const passWith = async (code: string) => {
+  const passWith = async (code: string, job: "sms" | "cash" = "sms") => {
     const failing = {
       withWorker: () =>
         Promise.reject(
@@ -20,9 +20,10 @@ describe("#139: worker passes and the database limits", () => {
       failing,
       { sender: { send: vi.fn() } as never },
       {
-        smsMs: 5,
+        smsMs: job === "sms" ? 5 : 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
+        cashMs: job === "cash" ? 5 : 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -41,6 +42,12 @@ describe("#139: worker passes and the database limits", () => {
       expect(lines.join("\n")).not.toContain("+216");
     },
   );
+
+  it("R304 the cash reconcile is a loop named `cash`: a database limit leaves one line with that job", async () => {
+    const lines = await passWith("55P03", "cash");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "cash", code: "55P03" });
+  });
 
   it("another failure (a unique violation) leaves no line", async () => {
     expect(await passWith("23505")).toEqual([]);
