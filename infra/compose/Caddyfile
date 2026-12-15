@@ -1,6 +1,7 @@
 # Caddy: the only public door of the stack (#14 PR 3). One file for the laptop and for staging.
 #   SITE_ADDRESS  site name. Laptop: localhost (Caddy's own internal certificate). Staging: STAGING_DOMAIN.
 #   CADDY_MODE    open (laptop) or staging (compose.staging.yaml): basic_auth, noindex, robots.txt, HSTS.
+#   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
 # Routes: /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
@@ -8,6 +9,8 @@
 {
 	# Admin API stays inside the container (the healthcheck uses it); it is never published.
 	admin 127.0.0.1:2019
+	# The WAF runs before everything else, basic_auth included: an attack is refused before it reaches any route.
+	order coraza_waf first
 }
 
 (acme) {
@@ -15,6 +18,41 @@
 
 (internal) {
 	tls internal
+}
+
+# WAF (H1, GH-235, T58): Coraza with the OWASP Core Rule Set, mode from WAF_ENGINE (Off, DetectionOnly, On).
+# Paranoia level 1, anomaly threshold 5 (the CRS defaults). Order matters: the recommended file sets its own values
+# first, ours come after and win.
+#   Body: SecRequestBodyLimit is 5.5 MiB (5 MiB attachment + multipart overhead); above it the answer is 413.
+#   JSON and form fields have no separate limit: SecRequestBodyNoFilesLimit is not implemented in Coraza, so the 5.5 MiB
+#   total is the only one (the API enforces its own body limits).
+#   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
+#   Parts A (header, holds the URI WITH its query string), H (rule matches, holds the matched value), Z (end). No request
+#   headers (B) and no bodies (C, I): no token or cookie header and no body (password, phone) reaches the logs (#185).
+#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs.
+#   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
+#   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
+(waf) {
+	coraza_waf {
+		load_owasp_crs
+		directives `
+			Include @coraza.conf-recommended
+			Include @crs-setup.conf.example
+			# CRS 911100 allows only GET HEAD POST OPTIONS by default (crs-setup, rule id 900200). The API contract uses PUT, PATCH
+			# and DELETE (packages/contract/paths); found by the smoke job in blocking mode (SMK-07, SMK-08). TRACE, CONNECT etc. stay blocked.
+			SecAction "id:900200,phase:1,pass,t:none,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
+			SecRuleEngine {$WAF_ENGINE}
+			SecRequestBodyLimit 5767168
+			SecRequestBodyLimitAction Reject
+			SecAuditEngine RelevantOnly
+			SecAuditLog /dev/stdout
+			SecAuditLogFormat JSON
+			SecAuditLogParts AHZ
+			Include @owasp_crs/*.conf
+			SecAuditLogRelevantStatus "^(403|413)$"
+			SecResponseBodyAccess Off
+		`
+	}
 }
 
 # Every answer: no Server header, no sniffing, no referrer leak. HSTS is added by `secure`.
@@ -67,6 +105,7 @@ Disallow: /
 {$SITE_ADDRESS:localhost} {
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open}
+	import waf
 
 	handle /v1/* {
 		# GH-27 (review): the largest body the api takes is the contact form (one 5 MB file and its text fields). Anything

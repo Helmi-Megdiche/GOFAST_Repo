@@ -305,7 +305,11 @@ services:
   # The only service with public ports. Routes in ./Caddyfile. CADDY_BIND is 0.0.0.0 on a server and
   # 127.0.0.1 on the laptop (.env.example), so the fake-password stack is not reachable from the LAN.
   caddy:
-    image: caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d # 2.10-alpine
+    # Caddy 2.11 with the Coraza WAF module (infra/docker/caddy.Dockerfile, GH-235). Shipping the image to staging is a separate PR.
+    image: ${CADDY_IMAGE:-gofast-caddy:local}
+    build:
+      context: ../docker
+      dockerfile: caddy.Dockerfile
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -322,6 +326,8 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
       CADDY_MODE: ${CADDY_MODE:-open}
+      # Off, DetectionOnly or On. No default: a missing value must stop the stack, not turn the WAF off.
+      WAF_ENGINE: ${WAF_ENGINE:?set WAF_ENGINE (Off, DetectionOnly or On) in the env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
