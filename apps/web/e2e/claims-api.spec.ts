@@ -723,8 +723,11 @@ test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of th
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Sujet").selectOption("damage");
   await page.getByLabel("Votre message").fill("Bonjour.");
-  await page.getByRole("button", { name: SEND_NEW }).click();
-  await page.waitForURL(/\/fr\/connexion\?next=/);
+  await clickToSignIn(
+    page,
+    () => page.getByRole("button", { name: SEND_NEW }).click(),
+    /\/fr\/connexion\?next=%2Fcompte%2Freclamations%2Fnouvelle/,
+  );
   expect(new URL(page.url()).searchParams.get("next")).toBe(
     `/compte/reclamations/nouvelle?commande=${ORDER}`,
   );
