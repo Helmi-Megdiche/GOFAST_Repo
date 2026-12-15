@@ -69,6 +69,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["getCaptchaChallenge", "createContactRequest"])(
+    "GH-27: %s (the public contact form) is on the allow-list",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each([
     "getDriverSession",
     "getDriverDevice",
@@ -82,7 +89,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these forty of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these forty-two of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -93,6 +100,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "closeMe",
       "confirmOrder",
       "createAddress",
+      "createContactRequest",
       "createDriverSession",
       "createOrder",
       "createQuote",
@@ -106,6 +114,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteRecipient",
       "deleteSession",
       "foundParcel",
+      "getCaptchaChallenge",
       "getDriverDevice",
       "getDriverSession",
       "getMe",

@@ -51,7 +51,7 @@ const claimOut = (r: Raw): ClaimRow => ({
 /** The list statement: the caller's claims, newest change first. */
 const listClaimsQuery = (actor: Actor) =>
   sql`select ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
-      where ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
+      where t.category <> 'contact' and ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
 
 /**
  * GH-24: reads under the actor (RLS), writes through the definers of 0031 only (the app login has no INSERT or UPDATE on either table,
@@ -103,7 +103,7 @@ export class ClaimsRepo implements ClaimsPort {
       const r = (
         await tx.execute(
           sql`select t.id, ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
-              where t.ref = ${ref} and ${ownOrder(actor)}`,
+              where t.ref = ${ref} and t.category <> 'contact' and ${ownOrder(actor)}`,
         )
       ).rows[0] as Raw | undefined;
       if (!r) return null;

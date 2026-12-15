@@ -48,6 +48,12 @@ const CLAIMS = new Set([
 ]);
 
 /**
+ * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
+ * are listed so the list stays the whole map of the contract.
+ */
+const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
+
+/**
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
  * (`core.lock_parcel`, `core.lock_loss`) check the stored role and answer "not found" for any other.
  */
@@ -85,6 +91,7 @@ export class AuthOwners extends OwnerCheck {
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||
       CLAIMS.has(id) ||
+      CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DRIVER.has(id)
     );

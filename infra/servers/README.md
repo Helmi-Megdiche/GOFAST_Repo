@@ -108,6 +108,8 @@ On a laptop or in CI there is no terminal: pass the 5 passwords as psql variable
 
 `TOTP_KEY` (32 bytes, base64) encrypts the TOTP secrets of the back-office accounts. It is required in production and is set in the server env file next to `AUTH_SECRET`; generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files, never send it by chat or e-mail.
 
+`ALTCHA_HMAC_KEY` (GH-27, 32 characters or more) signs the captcha challenges of the contact form. The api does not start without it, and production refuses the fake value of the example files. It goes in the server env file next to `AUTH_SECRET`, made on the host the same way (`openssl rand -base64 32`). The api also needs the file store: `S3_ACCESS_KEY` and `S3_SECRET_KEY` (the SeaweedFS keys, already in the env file; production refuses the fake secret key) and, optionally, `S3_BUCKET` (default `gofast-files`).
+
 The enrol and reset commands have no screen. An engineer from the ops team runs them on the staging host, in the repo checkout, with the operator login and the same `TOTP_KEY` as the running api:
 
 ```
