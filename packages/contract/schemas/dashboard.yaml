@@ -1,0 +1,204 @@
+# BO-01, the back-office dashboard (26d). Read only. Every value that cannot be computed yet is nullable, with the reason in its description. "Late" follows GOFAST's promises (Helmi, 15 Dec, dashboard card A).
+DashboardCount:
+  type: integer
+  minimum: 0
+DashboardRatio:
+  type: object
+  description: A part over a whole, `part` <= `whole`. The screen computes the percentage; there is no target (none is in the spec).
+  required: [part, whole]
+  additionalProperties: false
+  properties:
+    part: { $ref: "#/DashboardCount" }
+    whole: { $ref: "#/DashboardCount" }
+OrdersCreated:
+  type: object
+  description: The comparison of periods (BO-01). The screen computes the change (+12 %) and shows none when `previous` is 0.
+  required: [current, previous]
+  additionalProperties: false
+  properties:
+    current:
+      description: Orders whose `orders.created_at` is in the period.
+      $ref: "#/DashboardCount"
+    previous:
+      description: >-
+        Orders created in the previous span, counted on `orders.created_at`, as for `current` (the orders whose `created_at` is in the period). For `today`: the same weekday last week, from Tunis midnight to the same clock time as `generated_at`. For `7d` and `30d`: `[period_start - (generated_at - period_start), period_start)`, a span as long as the current one.
+      $ref: "#/DashboardCount"
+HourCount:
+  type: object
+  required: [hour, current, last_week]
+  additionalProperties: false
+  properties:
+    hour:
+      type: integer
+      minimum: 0
+      maximum: 23
+      description: The Tunis hour (Africa/Tunis), not UTC.
+    current:
+      description: Orders created in this hour today. Null for an hour that has not started yet (future hour). The current hour counts up to `generated_at`.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+    last_week:
+      description: The same hour on the same weekday one week earlier. Null for a future hour of today. For the current hour it is the full hour a week earlier, not cut at the clock time.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+DashboardCounts:
+  type: object
+  required:
+    - orders_created
+    - late
+    - in_progress
+    - failed_pickups
+    - failed_deliveries
+    - on_time_delivery
+    - delivery_success
+  additionalProperties: false
+  properties:
+    orders_created: { $ref: "#/OrdersCreated" }
+    late:
+      description: >-
+        Snapshot at `generated_at` of the orders not in a final state whose promised time is before `generated_at`. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. An Express or Standard order before pickup is not late by this rule.
+      $ref: "#/DashboardCount"
+    in_progress:
+      description: >-
+        Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`,
+        `picked_up`, `in_transit` and `pickup_failed`: exactly `OrderStatus` minus the final states `delivered`, `partially_delivered`, `returned`, `lost`, `canceled` (RV-14, so a new state is a contract change).
+        The late ones are part of it.
+      $ref: "#/DashboardCount"
+    failed_pickups:
+      description: >-
+        Status events with `subject_type = 'order'` and `to_status` `pickup_failed` and `occurred_at` in [`period_start`, `period_end`). Each failure counts.
+      $ref: "#/DashboardCount"
+    failed_deliveries:
+      description: >-
+        Status events with `subject_type = 'parcel'` and `to_status` `delivery_failed` and `occurred_at` in [`period_start`, `period_end`). Each failure
+        counts: a parcel that fails twice counts twice.
+      $ref: "#/DashboardCount"
+    on_time_delivery:
+      description: >-
+        Among the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered` or `partially_delivered`) has `occurred_at` in the period, `part` whose event time is at or before their promised time over `whole`. Null only when no order was delivered in the period (or none of them has a promised time). Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. A delivered order with no promised time (a Programmée with null `delivery_slot_end`, which migration 0011 allows) is left out of both `part` and `whole`. The ratio is null when `whole` is 0.
+      oneOf: [{ $ref: "#/DashboardRatio" }, { type: "null" }]
+    delivery_success:
+      description: >-
+        Per order, over the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered`, `partially_delivered`, `returned` or `lost`) has `occurred_at` in the period: `part` = delivered + partially_delivered, `whole` = those four. `canceled` is excluded. Customer refusals are to be excluded too: the reason `recipientRefused` exists (0028_dispatch_a.sql:65) but nothing writes it yet, so this stays null until P1c gives the failure reason.
+      oneOf: [{ $ref: "#/DashboardRatio" }, { type: "null" }]
+DashboardDrivers:
+  type: object
+  description: >-
+    Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the
+    presence window, an admin setting [À FIXER]. `available` and `offline` are null until that setting exists; `on_run` is always computable.
+  required: [available, on_run, offline]
+  additionalProperties: false
+  properties:
+    available:
+      description: On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+    on_run:
+      description: Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null.
+      $ref: "#/DashboardCount"
+    offline:
+      description: Off duty, or not seen within the presence window. Null until the presence window setting exists.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+DashboardToHandle:
+  type: object
+  required: [unconfirmed_too_long, unassigned, open_incidents, critical_claims]
+  additionalProperties: false
+  properties:
+    unconfirmed_too_long:
+      description: >-
+        R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin
+        setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist.
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+    unassigned:
+      description: >-
+        Orders in `confirmed` with no pickup mission in `proposed`, `accepted` or `arrived` (the active set of `missions_one_active_pickup`, 0028_dispatch_a.sql:322). All of them are counted, with no threshold.
+      type: object
+      required: [count, oldest_waiting_since]
+      additionalProperties: false
+      properties:
+        count: { $ref: "#/DashboardCount" }
+        oldest_waiting_since:
+          description: Time of the latest `confirmed` status event (`to_status` `confirmed`) of the order that has waited longest. Null when `count` is 0.
+          oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    open_incidents:
+      description: >-
+        Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`.
+      $ref: "#/DashboardCount"
+    critical_claims:
+      description: Open claims of critical priority. Null until claims have a priority (no such field exists yet).
+      oneOf: [{ $ref: "#/DashboardCount" }, { type: "null" }]
+DashboardMoney:
+  type: object
+  description: >-
+    DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role.
+  required: [invoiced_millimes, cash_with_drivers_millimes, cod_to_pay_out_millimes]
+  additionalProperties: false
+  properties:
+    invoiced_millimes:
+      description: >-
+        Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    cash_with_drivers_millimes:
+      description: R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    cod_to_pay_out_millimes:
+      description: >-
+        COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+AtRiskOrder:
+  type: object
+  description: An order that is late or has no driver. It carries no phone number or address.
+  required: [order_id, tracking_number, service, status, eta_at, minutes_left, driver_name]
+  additionalProperties: false
+  properties:
+    order_id: { type: string, format: uuid }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    status: { $ref: "common.yaml#/OrderStatus" }
+    eta_at:
+      description: >-
+        The promised time, defined as in `counts.late` (Helmi, 15 Dec, dashboard card A): Express = first `picked_up` status event (`core.status_events.occurred_at`, `subject_type = 'order'`) + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of that event, meaning the next Tunis midnight (FE-02; a delivery exactly at that instant is on time), Programmée = `delivery_slot_end`, known from creation (when `delivery_slot_end` is null there is no promise). Null for Express and Standard before pickup (no promise yet), for example an order with no driver.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    minutes_left:
+      description: floor of (`eta_at` - `generated_at`) in minutes, negative when late. Null when `eta_at` is null.
+      type: [integer, "null"]
+    driver_name:
+      description: >-
+        `accounts.full_name` of the driver of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise (including a finished mission ended early, with an `end_reason`, and a null name).
+      type: [string, "null"]
+Dashboard:
+  type: object
+  required: [period, period_start, period_end, generated_at, counts, by_hour, drivers, to_handle, at_risk]
+  additionalProperties: false
+  properties:
+    period:
+      type: string
+      enum: [today, 7d, 30d]
+    period_start:
+      description: >-
+        Africa/Tunis midnight, as UTC: `today` = midnight today; `7d` = midnight 6 days ago; `30d` = midnight 29 days ago (the span includes today).
+      $ref: "common.yaml#/UtcTimestamp"
+    period_end:
+      description: End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`.
+      $ref: "common.yaml#/UtcTimestamp"
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    counts: { $ref: "#/DashboardCounts" }
+    by_hour:
+      description: >-
+        Orders created per Tunis hour, 24 entries from 0 to 23. Only for `today`; null for `7d` and `30d`. Future hours of today carry
+        null counts.
+      oneOf:
+        - type: array
+          minItems: 24
+          maxItems: 24
+          items: { $ref: "#/HourCount" }
+        - type: "null"
+    drivers: { $ref: "#/DashboardDrivers" }
+    to_handle: { $ref: "#/DashboardToHandle" }
+    money:
+      description: DR02 roles only; absent for the others.
+      x-roles: [management, operations, admin]
+      $ref: "#/DashboardMoney"
+    at_risk:
+      description: >-
+        Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then `created_at` ascending (oldest order first), then `id` ascending.
+      type: array
+      maxItems: 10
+      items: { $ref: "#/AtRiskOrder" }
