@@ -132,7 +132,7 @@ DispatchOrderId:
   name: order_id
   in: query
   required: true
-  description: The order to find a driver for. It must be `confirmed` with no active pickup mission, else 409 STATE_CONFLICT, reason `notAssignable`.
+  description: The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`.
   schema:
     type: string
     format: uuid

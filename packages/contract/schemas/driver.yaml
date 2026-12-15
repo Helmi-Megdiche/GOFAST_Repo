@@ -189,7 +189,7 @@ DriverListItem:
       description: The last request the driver's devices made. Null when none.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     device_platform:
-      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). Null when no device is enrolled.
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled.
       oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
     vehicle_kind:
       description: From the driver profile. Null until set.

@@ -21,6 +21,7 @@ const technique = read(new URL("../../../docs/spec/technique-api.md", import.met
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 const ROLES = [
   "public",
+  "guest",
   "individual",
   "merchant",
   "agent",
@@ -98,7 +99,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   public: ["public"],
   driver: ["driver"],
   "driver on duty": ["driver"],
-  "any account": ROLES.filter((r) => r !== "public"),
+  "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
   no: "none",
@@ -167,12 +168,15 @@ describe("operations", () => {
   );
 
   // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
-  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the four openers are flagged", () => {
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the five openers are flagged", () => {
     const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
     for (const { method, op, id } of flagged) {
       expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
       expect(method, id).toBe("POST");
-      expect(op["x-roles"], id).toEqual(["public"]);
+      // createOrder is open to a guest and to signed-in roles (#181): its guest branch opens the session.
+      expect(op["x-roles"], id).toEqual(
+        id === "createOrder" ? ["individual", "merchant", "guest"] : ["public"],
+      );
       expect(Object.keys(op.responses as object), id).toContain("403");
     }
     expect(
@@ -180,7 +184,13 @@ describe("operations", () => {
         .filter((o) => o.op["x-opens-session"] === true)
         .map((o) => o.id)
         .sort(),
-    ).toEqual(["createAccount", "createGoogleSession", "createSession", "createStaffSession"]);
+    ).toEqual([
+      "createAccount",
+      "createGoogleSession",
+      "createOrder",
+      "createSession",
+      "createStaffSession",
+    ]);
     expect(
       flagged.filter((o) => o.op["x-opens-session"] === "cookie-transport").map((o) => o.id),
     ).toEqual(["createDriverSession"]);
@@ -193,6 +203,9 @@ describe("operations", () => {
       if (roles.includes("public")) {
         expect(roles).toEqual(["public"]);
         expect(op.security).toEqual([]);
+      } else if (roles.includes("guest")) {
+        // #181: the cookie, or none (a guest)
+        expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -972,7 +985,8 @@ describe("the cahier", () => {
     "POST /v1/sessions": "the caller has no session; any account may sign in",
     "POST /v1/sessions/google":
       "the caller has no session; the handler allows customers and merchants",
-    "POST /v1/orders": "creating an order for a customer (staff) is not in this version",
+    "POST /v1/orders":
+      "creating an order for a customer (staff) is not in this version; `guest` is CMD-03 (#181)",
     // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
     "POST /v1/tickets": "the staff side of claims comes with #44",
     "GET /v1/tickets": "the staff side of claims comes with #44",
@@ -1007,7 +1021,7 @@ describe("the cahier", () => {
       } else if (DIFFERENT_ROLES[key]) {
         // Still never wider than the cahier, except the two sign-in routes, which are public.
         if (!key.startsWith("POST /v1/sessions"))
-          for (const r of roles) expect(allowed, key).toContain(r);
+          for (const r of roles.filter((x) => x !== "guest")) expect(allowed, key).toContain(r);
       } else {
         expect([...roles].sort(), `${key} roles`).toEqual([...new Set(allowed)].sort());
       }
@@ -1201,6 +1215,15 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(order.address_unconfirmed).toMatchObject({ type: "boolean" });
     for (const side of ["departure", "arrival"])
       expect(order[side]).toMatchObject({ $ref: "#/components/schemas/QuoteZone" });
+  });
+
+  it("#181: only createOrder takes a guest, with the cookie optional and the Set-Cookie of its 201 described", () => {
+    const guests = operations.filter((o) => (o.op["x-roles"] as string[]).includes("guest"));
+    expect(guests.map((o) => o.id)).toEqual(["createOrder"]);
+    const op = guests[0]!.op;
+    const created = (op.responses as Record<string, Json>)["201"] as Json;
+    expect(Object.keys((created.headers ?? {}) as Json)).toEqual(["Set-Cookie"]);
+    expect(String(op.description)).toContain("accountExists");
   });
 
   it("GH-120 120b: getOrder answers OrderDetail (Order plus its events); the list, the create and the confirm keep Order", () => {
@@ -1773,6 +1796,62 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     );
   });
 
+  it("R302 G-40 round 1: position_at is the latest occurred_at capped at reception, so presence never moves backwards nor extends on a fast clock", () => {
+    const pa = String(props("DispatchDriver").position_at?.description);
+    expect(pa).toContain("latest");
+    expect(pa).toMatch(/never moves backwards/);
+    expect(pa).toContain("reception");
+    expect(pa).toMatch(/never later than/);
+    const pos = String(find("createPositions").op.description);
+    expect(pos).toContain("latest");
+    expect(pos).toMatch(/never moves backwards/);
+    expect(pos).toContain("reception");
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toContain("`position_at`");
+    expect(r).toContain("server time");
+  });
+
+  it("R305 T21 round 1: a stale on-duty iPhone driver gets positionLost next to notAvailable, whether or not requests continue", () => {
+    const r = String(schemas.DispatchDriverReason?.description);
+    expect(r).toMatch(/positionLost[^;]*alongside `notAvailable`/s);
+    expect(r).toMatch(/whether or not/);
+    expect(r).toMatch(/array/);
+    expect(String(props("DispatchDriver").reasons?.description)).toContain("alongside");
+    // phone assignment stays refused for positionLost only with via: app
+    expect(BLOCKS_APP.filter((c) => !BLOCKS_PHONE.includes(c))).toContain("positionLost");
+  });
+
+  it("round 1: an order with an active pickup mission answers alreadyAssigned everywhere; notAssignable is only a state other than confirmed", () => {
+    const orderParam = String(
+      ((components.parameters as Record<string, Json>).DispatchOrderId as Json).description,
+    );
+    const drivers = String(find("listDispatchDrivers").op.description);
+    const assign = String(find("assignMission").op.description);
+    for (const d of [orderParam, drivers, assign]) {
+      expect(d).toContain("`alreadyAssigned`");
+      expect(d).toContain("`notAssignable`");
+      expect(d).not.toMatch(/active pickup mission,? answers 409 STATE_CONFLICT, reason `notAssignable`/);
+      expect(d).not.toMatch(/no active pickup mission, else[^.]*`notAssignable`/);
+    }
+    expect(drivers).toMatch(/not `confirmed`[^.]*`notAssignable`/);
+    expect(drivers).toMatch(/active pickup mission[^.]*`alreadyAssigned`/);
+  });
+
+  it("R302 round 1: drivers_available is the drivers who pass every R302 check, papers included, with no active mission", () => {
+    const d = String(props("DispatchQueueCounts").drivers_available?.description);
+    expect(d).toContain("papers");
+    expect(d).toContain("R302");
+    expect(d).toMatch(/no active mission/);
+    expect(d).toContain("zone");
+  });
+
+  it("round 1: a duplicate event_id in one batch is recorded once and the repeat is counted once in ignored", () => {
+    const d = String(find("createPositions").op.description);
+    expect(d).toMatch(/twice in the same batch|duplicate `event_id`/);
+    expect(d).toMatch(/recorded once/);
+    expect(d).toMatch(/repeat[^.]*`ignored`/);
+  });
+
   it("R304 S2: cash reasons apply per leg: a pickup mission collects cash when the payment is cashPickup", () => {
     const d = String(find("assignMission").op.description);
     expect(d).toMatch(/cashPickup/);
@@ -1864,6 +1943,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "getDriver",
       "getDriverProfile",
       "listDispatchDrivers",
       "listDrivers",
@@ -1906,6 +1986,46 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
   });
 
+  it("DR19 BO-11 GH-223: GET /v1/drivers/{id} returns one list row, same roles as the list, 404 when unknown", () => {
+    const o = find("getDriver");
+    expect(o.path).toBe("/v1/drivers/{id}");
+    expect(o.method).toBe("GET");
+    expect(rolesOf("getDriver")).toEqual(rolesOf("listDrivers"));
+    expect(o.op.tags).toEqual(find("listDrivers").op.tags);
+    expect(o.op["x-cahier"]).toBe("addition");
+    expect(o.op["x-replay"]).toBe("none");
+    expect(text(o.op.parameters)).toContain("components/parameters/DriverId");
+    const ref = (r: Json) =>
+      (((r["200"] as Json).content as Json)["application/json"] as Json).schema as Json;
+    const itemRef = ((props("DriverList").items as Json).items as Json).$ref;
+    expect(itemRef).toBe("#/components/schemas/DriverListItem");
+    expect(ref(o.op.responses as Json).$ref).toBe("#/components/schemas/DriverListItem");
+    expect(ref(find("listDrivers").op.responses as Json).$ref).toBe(
+      "#/components/schemas/DriverList",
+    );
+    expect(Object.keys(o.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+    );
+    expect(String(o.op.description)).toContain("DR19");
+  });
+
+  it("BO-11 GH-223: GET /v1/devices has an optional driver_id uuid filter and keeps its roles", () => {
+    const p = parametersOf(find("listDevices").op).find((x) => x.name === "driver_id");
+    expect(p).toBeDefined();
+    expect(p?.in).toBe("query");
+    expect(p?.required ?? false).toBe(false);
+    expect(text(p?.schema)).toMatch(/uuid|ResourceId/);
+    const d = String(p?.description);
+    expect(d).toMatch(/unknown driver_id/);
+    expect(d).toMatch(/another driver's id/);
+    expect(d).toMatch(/200 with an empty page/);
+    expect(d).toMatch(/never 403 or 404/);
+    const resp = find("listDevices").op.responses as Json;
+    expect(Object.keys(resp)).toContain("200");
+    expect(Object.keys(resp)).not.toContain("404");
+    expect(rolesOf("listDevices")).toEqual(["admin", "driver", "logistics"]);
+  });
+
   it("R302 GH-223: paper states are ok, expired, missing; expired and missing block assignment; GES-03 is L2", () => {
     expect(schemas.PaperState?.enum).toEqual(["ok", "expired", "missing"]);
     const d = String(schemas.PaperState?.description);
@@ -1928,7 +2048,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     for (const n of ["DriverListItem", "DispatchDriver"]) {
       expect(text(props(n).device_platform), n).toContain("most recent `last_seen_at`");
       expect(text(props(n).device_platform), n).not.toContain("latest device");
+      expect(text(props(n).device_platform), n).toContain("enrol");
     }
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("driver_devices.last_seen_at");
+    expect(text(props("DispatchDriver").last_seen_at)).toContain("no single active phone");
+    expect(String(find("assignMission").op.description)).toContain("`accepted_at`");
     expect(text(props("DriverListItem").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
     expect(text(props("DriverProfile").zones)).toContain("the `id` of a zone of `GET /v1/zones`");
   });
@@ -1958,7 +2082,6 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(schemas.ZoneStaff?.required).toContain("active");
   });
 });
-
 
 describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;

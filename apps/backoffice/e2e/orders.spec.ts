@@ -259,7 +259,7 @@ test("DR03 a 500 on the list says the service does not answer, and Réessayer re
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
 });
 
-test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no action button", async ({
+test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm, assign or note button", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
@@ -284,8 +284,8 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(history).toHaveCount(3);
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
-  // Read only: no confirm, cancel, assign or note button anywhere in the page.
-  await expect(main.getByRole("button")).toHaveCount(0);
+  // 26c-2: Cancel is the one action (the fixture's cancel_option is withFee, the order is not `received`); no confirm, assign or note.
+  await expect(main.getByRole("button")).toHaveText(["Annuler la commande"]);
 });
 
 test("DR03 an order without COD shows no COD amount", async ({ page }) => {
