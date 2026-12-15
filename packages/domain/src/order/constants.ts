@@ -153,3 +153,18 @@ export const RETURN_ANSWER_HOURS = 24;
  * (500 DT) has no constant: no rule reads it yet.
  */
 export const CASH_CEILING_B2B_MILLIMES = 1_000_000;
+
+/**
+ * Sourced: GOFAST answers, 6 Nov 2026, D8 (docs/spec/reponses-gofast.md l.10): a driver holds at most 500 DT of
+ * private-customer (B2C) cash. R304 refuses a mission that would go above it unless Logistique agrees.
+ */
+export const CASH_CEILING_B2C_MILLIMES = 500_000;
+
+/** PROVISIONAL (Helmi, 14-15 Dec 2026, admin-editable later): R701 warns when held cash reaches 80 % of a ceiling. */
+export const CASH_WARN_PERCENT = 80;
+
+/**
+ * PROVISIONAL (Helmi, 14-15 Dec 2026, admin-editable later): R703 the handover is late from 18:00 Africa/Tunis on the
+ * day after the oldest unremitted collection.
+ */
+export const CASH_HANDOVER_CUTOFF_HOUR_TUNIS = 18;
