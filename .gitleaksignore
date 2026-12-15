@@ -9,3 +9,5 @@
 713f75570d68c03be5e33b34ee942cbd91a05885:apps/api/src/env-examples.test.ts:generic-api-key:8
 # GH-183: a comment in changes.test.sh ("...built from, infra/compose") read as a generic key; plain words, no secret.
 f3e33bcb842c2e68cb4238d79a500e54fbb894df:.github/scripts/changes.test.sh:generic-api-key:97
+# GH-235: SNAPID in backup.test.sh is a fake restic snapshot id (64 hex) for the fake restic; not a secret.
+4eb552c90b85236e85d39a71dbe9992b87418fbe:infra/proof/test/backup.test.sh:generic-api-key:14
