@@ -122,6 +122,7 @@ describe("loadConfig", () => {
       NODE_ENV: "production",
       SMS_PROVIDER: "fake",
       PUBLIC_WEB_URL: "https://gofast.example",
+      ALLOWED_ORIGINS: "https://gofast.example",
       TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
     } as const;
     const fake = "fake-client-id.apps.googleusercontent.com";

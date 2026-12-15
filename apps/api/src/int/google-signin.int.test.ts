@@ -411,6 +411,38 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
 });
 
 describe("GH-212 R103: refusals", () => {
+  it("GH-192: POST /v1/sessions/google with no cookie needs an allowed Origin and JSON: 403 ACCESS_DENIED before any token check, nothing written", async () => {
+    freshIp();
+    const accountCount = async () =>
+      Number((await q("select count(*) as n from core.accounts")).rows[0].n);
+    const before = await accountCount();
+    const body = { credential: "not-a-token" }; // a token check would answer 401/422, never 403
+    const none = await app.inject({
+      method: "POST",
+      url: "/v1/sessions/google",
+      remoteAddress: currentIp,
+      payload: body,
+    });
+    const foreign = await call("POST", "/v1/sessions/google", {
+      body,
+      headers: { origin: "https://evil.example" },
+    });
+    const form = await app.inject({
+      method: "POST",
+      url: "/v1/sessions/google",
+      remoteAddress: currentIp,
+      payload: new URLSearchParams(body).toString(),
+      headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+    });
+    for (const r of [none, foreign, form] as unknown as Res[])
+      expect([r.statusCode, r.json().error.code, r.headers["set-cookie"]]).toEqual([
+        403,
+        "ACCESS_DENIED",
+        undefined,
+      ]);
+    expect(await accountCount()).toBe(before);
+  });
+
   it("the join purpose is internal: the public phone-check routes refuse googleLink (400)", async () => {
     freshIp();
     const phone = nextPhone();

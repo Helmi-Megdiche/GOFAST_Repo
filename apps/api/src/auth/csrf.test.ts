@@ -209,8 +209,8 @@ describe("GH-192: every handler that sets the session cookie is flagged in the c
         setters.push({ file: f, id: part.slice(0, part.indexOf('"')) });
     }
   }
-  /** Flagged in the contract, handler not on this branch yet: createGoogleSession lands with PR #256. Remove the entry when it does. */
-  const NOT_YET_HANDLED = new Set(["createGoogleSession"]);
+  /** Every flagged operation has a handler now. */
+  const NOT_YET_HANDLED = new Set<string>();
 
   it("finds the handlers it is meant to find (the walk is not empty)", () => {
     expect(setters.map((s) => s.id).sort()).toEqual(
