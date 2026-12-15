@@ -62,6 +62,8 @@ export async function fakeApi(
     orders?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/orders/{id}: a reply, or a function of the id. */
     order?: Reply | ((id: string) => Reply);
+    /** GET /v1/dashboard: a reply, or a function of the query. */
+    dashboard?: Reply | ((query: URLSearchParams) => Reply);
   } = {},
 ) {
   const state = {
@@ -74,6 +76,8 @@ export async function fakeApi(
       ({ status: 200, body: { items: [], next_cursor: null } } as
         Reply | ((query: URLSearchParams) => Reply)),
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
+    dashboard:
+      initial.dashboard ?? ({ status: 404 } as Reply | ((query: URLSearchParams) => Reply)),
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -121,6 +125,12 @@ export async function fakeApi(
               (path === "/v1/orders" ? url.searchParams : path.split("/").pop()) as never,
             )
           : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dashboard") {
+      const pick = state.dashboard;
+      const reply = typeof pick === "function" ? pick(url.searchParams) : pick;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }
