@@ -201,7 +201,8 @@ export class DispatchRepo implements DispatchPort {
         kind: "pickup",
         status: done.status as AssignmentOut["status"],
         via: done.via as "app" | "phone",
-        expires_at: null,
+        expires_at:
+          done.expires_at == null ? null : new Date(done.expires_at as string).toISOString(),
       };
     });
   }

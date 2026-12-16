@@ -6,7 +6,7 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
 // because its message could hold a phone.
 describe("#139: worker passes and the database limits", () => {
-  const passWith = async (code: string, job: "sms" | "cash" = "sms") => {
+  const passWith = async (code: string, job: "sms" | "cash" | "offers" = "sms") => {
     const failing = {
       withWorker: () =>
         Promise.reject(
@@ -25,6 +25,7 @@ describe("#139: worker passes and the database limits", () => {
         idempotencyMs: 1_000_000,
         cashMs: job === "cash" ? 5 : 1_000_000,
         positionsMs: 1_000_000,
+        offersMs: job === "offers" ? 5 : 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -48,6 +49,16 @@ describe("#139: worker passes and the database limits", () => {
     const lines = await passWith("55P03", "cash");
     expect(lines.length).toBeGreaterThan(0);
     expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "cash", code: "55P03" });
+  });
+
+  it("T42 R303 the offer timeouts are a loop named `offers`: a database limit leaves one line with that job", async () => {
+    const lines = await passWith("57014", "offers");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_db_limit",
+      job: "offers",
+      code: "57014",
+    });
   });
 
   it("another failure (a unique violation) leaves no line", async () => {

@@ -759,7 +759,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
         kind: "pickup",
         status: "proposed",
         via: "app",
-        expires_at: null,
+        expires_at: expect.stringMatching(/Z$/), // GH-296 (R303, G-32): the end of the offer
       });
     }
     const order = await confirmed();
@@ -1524,12 +1524,8 @@ describe("T14 GH-290 R301 R302 R304 BO-07: assign with the rules of the driver (
       driver_id: driver.id,
       reason: "le plus proche",
     });
-    expect([res.statusCode, res.json().status, res.json().via, res.json().expires_at]).toEqual([
-      201,
-      "proposed",
-      "app",
-      null,
-    ]);
+    expect([res.statusCode, res.json().status, res.json().via]).toEqual([201, "proposed", "app"]);
+    expect(res.json().expires_at).toMatch(/Z$/); // GH-296 (R303, G-32)
     expect(await written(order)).toEqual({ missions: 1, events: 1, status: "confirmed" });
     expect(
       await one("select via, reason_note from core.status_events where order_id = $1", [order]),
