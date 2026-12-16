@@ -16,6 +16,10 @@ get:
   responses:
     "200":
       description: The recipient's view of the delivery.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
       content:
         application/json:
           schema: { $ref: "../schemas/order.yaml#/RecipientLink" }
