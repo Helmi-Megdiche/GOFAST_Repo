@@ -60,7 +60,8 @@
 	header {
 		-Server
 		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		# `?` = only when the app set none: the recipient link page (SUI-02, /{locale}/d/{token}) sends no-referrer.
+		?Referrer-Policy strict-origin-when-cross-origin
 	}
 	# Errors raised inside Caddy (the staging 401 from basic_auth) take the error route and skip the
 	# header block above, so Caddy's own `Server: Caddy` would survive on exactly those answers.
