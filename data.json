@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T04:51:15Z",
+    "readAt":  "2026-12-16T05:51:14Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,12 +252,12 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  303,
-                    "title":  "contract LIV-07 R403 R404: photo and signature delivery proofs (draft)",
+                    "n":  305,
+                    "title":  "SUI-01 GH-272: contract text for eta_at and the late filter (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "16 of 16 passed",
-                    "group":  "approval",
+                    "checks":  "running",
+                    "detail":  "3 passed, 3 running",
+                    "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
@@ -273,10 +273,20 @@
                 }
             ],
     "mainChecks":  {
-                       "state":  "green",
-                       "detail":  "17 passed, 0 running on e9acd76 (Merge pull request #302 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "running",
+                       "detail":  "4 passed, 9 running on 4c6d486 (Merge pull request #304 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  304,
+                       "title":  "api LIV-07 R403 R404: photo and signature proofs, distance alert, escalation",
+                       "at":  "2026-12-16T05:47:21Z"
+                   },
+                   {
+                       "n":  303,
+                       "title":  "contract LIV-07 R403 R404: photo and signature delivery proofs",
+                       "at":  "2026-12-16T05:36:53Z"
+                   },
                    {
                        "n":  302,
                        "title":  "BO-09 R501 R502 T18: A09 failed deliveries tab",
@@ -306,16 +316,6 @@
                        "n":  294,
                        "title":  "LIV-02 R305 BO-06 GH-293: driver positions, dispatch queue and drivers list",
                        "at":  "2026-12-16T02:44:49Z"
-                   },
-                   {
-                       "n":  291,
-                       "title":  "BO-06 BO-07 R302 R304: dispatch assignments with driver checks and phone assign",
-                       "at":  "2026-12-16T01:51:06Z"
-                   },
-                   {
-                       "n":  256,
-                       "title":  "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
-                       "at":  "2026-12-16T00:49:29Z"
                    }
                ]
 }
