@@ -1,5 +1,5 @@
 import type { components, paths } from "@fastgo/contract";
-import { isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
+import { FINAL_ORDER_STATES, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 
 // 26c-1 BO-03: the filters of A02 live in the address (status repeated, from, to, tracking, and the cursors of the pages already seen, in
 // order). This file is pure: it reads the address and writes it back, and builds the query of GET /v1/orders.
@@ -31,6 +31,8 @@ export type OrderFilters = {
   tracking: string | null;
   /** The value of the address when it is not a tracking number, kept to show in the field (never sent). */
   trackingRaw: string | null;
+  /** Only the open orders whose promised time (`eta_at`) is past (`late=1` in the address, `late=true` to the API; SUI-01 GH-272). */
+  late: boolean;
   /** The cursors of the pages already walked; the last one is the page shown. Empty is the first page. */
   cursors: string[];
   errors: { tracking: boolean; range: boolean };
@@ -63,6 +65,7 @@ export function parseOrderFilters(params: URLSearchParams): OrderFilters {
     to,
     tracking: trackingOk ? normalizeTrackingCode(rawTracking) : null,
     trackingRaw: trackingGiven && !trackingOk ? rawTracking : null,
+    late: params.get("late") === "1",
     cursors: params.getAll("cursor").filter((c) => c !== ""),
     errors: {
       tracking: trackingGiven && !trackingOk,
@@ -80,6 +83,7 @@ export function filtersToApiQuery(f: OrderFilters): OrdersQuery {
     if (f.to) query.to = f.to;
   }
   if (f.tracking) query.tracking = f.tracking;
+  if (f.late) query.late = true;
   const cursor = f.cursors.at(-1);
   if (cursor) query.cursor = cursor;
   return query;
@@ -92,6 +96,7 @@ export function filtersToSearch(f: OrderFilters): string {
   if (f.from) params.set("from", f.from);
   if (f.to) params.set("to", f.to);
   if (f.tracking) params.set("tracking", f.tracking);
+  if (f.late) params.set("late", "1");
   for (const c of f.cursors) params.append("cursor", c);
   return params.toString();
 }
@@ -99,7 +104,7 @@ export function filtersToSearch(f: OrderFilters): string {
 /** A change of filter goes back to the first page. */
 export function withFilters(
   f: OrderFilters,
-  change: Partial<Pick<OrderFilters, "status" | "from" | "to" | "tracking">>,
+  change: Partial<Pick<OrderFilters, "status" | "from" | "to" | "tracking" | "late">>,
 ): OrderFilters {
   const next = { ...f, ...change, trackingRaw: null, cursors: [] };
   return {
@@ -116,6 +121,21 @@ export function toggleStatus(f: OrderFilters, status: OrderStatus): OrderFilters
   if (set.has(status)) set.delete(status);
   else set.add(status);
   return withFilters(f, { status: ORDER_STATUSES.filter((s) => set.has(s)) });
+}
+
+export const toggleLate = (f: OrderFilters): OrderFilters => withFilters(f, { late: !f.late });
+
+/**
+ * SUI-01 GH-272: the minutes an open order is past its promised time at `now` (at least 1), or null when it is not late: no promise
+ * (`eta_at` null), the promise is ahead, or the state is final (the same test as the `late` filter of the API).
+ */
+export function lateMinutes(
+  order: { eta_at: string | null; status: OrderStatus },
+  now: Date,
+): number | null {
+  if (order.eta_at === null || FINAL_ORDER_STATES.includes(order.status)) return null;
+  const late = now.getTime() - new Date(order.eta_at).getTime();
+  return late > 0 ? Math.max(1, Math.floor(late / 60_000)) : null;
 }
 
 export const goNext = (f: OrderFilters, nextCursor: string): OrderFilters => ({

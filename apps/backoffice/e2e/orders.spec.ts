@@ -6,6 +6,7 @@ import {
   ID_C,
   ITEMS,
   LAST_ITEM,
+  listItem,
   ORDER_A,
   ORDER_NO_COD,
   order,
@@ -356,4 +357,65 @@ test("DR03 an id that is not a uuid is 'not found' with no call", async ({ page 
   await page.goto("/fr/commandes/nope");
   await expect(page.locator("main h1")).toHaveText("Commande introuvable");
   expect(api.calls.filter((c) => c.path.startsWith("/v1/orders"))).toEqual([]);
+});
+
+test("SUI-01 GH-272 the late chip is written to the address (late=1) and sent as late=true; the rows show how late they are", async ({
+  page,
+}) => {
+  // 12:48 UTC: the first promise (12:40) is 8 minutes past, the second is ahead, the third is delivered, the fourth has none.
+  await page.clock.setFixedTime(new Date("2026-12-10T12:48:00Z"));
+  const items = [
+    listItem({ id: ID_A, tracking_number: "FG-R9XT-4MLA", eta_at: "2026-12-10T12:40:00Z" }),
+    listItem({ id: ID_B, tracking_number: "FG-7K4M-2QXP", eta_at: "2026-12-10T15:00:00Z" }),
+    listItem({
+      id: ID_C,
+      tracking_number: "FG-D7WS-3KCN",
+      status: "delivered",
+      eta_at: "2026-12-10T09:00:00Z",
+    }),
+    listItem({
+      id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a04",
+      tracking_number: "FG-2B3C-4D5F",
+      status: "confirmed",
+      eta_at: null,
+    }),
+  ];
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    orders: (query) => ({
+      status: 200,
+      body: {
+        items: query.get("late") === "true" ? [items[0]!] : items,
+        next_cursor: null,
+      },
+    }),
+  });
+  await page.goto("/fr/commandes");
+  const row = (code: string) => page.getByRole("row", { name: new RegExp(code) });
+  await expect(row("FG-R9XT-4MLA")).toContainText("En retard −8 min");
+  for (const code of ["FG-7K4M-2QXP", "FG-D7WS-3KCN", "FG-2B3C-4D5F"])
+    await expect(row(code)).not.toContainText("En retard");
+  const chip = page.getByRole("button", { name: "En retard", exact: true });
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await chip.click();
+  await expect(page).toHaveURL(/\/fr\/commandes\?late=1$/);
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() => api.calls.filter((c) => c.path === "/v1/orders").at(-1)?.search)
+    .toBe("?late=true");
+  await expect(page.getByRole("link", { name: "FG-7K4M-2QXP" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page).toHaveURL(/\/fr\/commandes$/);
+});
+
+test("SUI-01 GH-272 late=1 in the address is read on arrival", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages });
+  await page.goto("/fr/commandes?late=1");
+  await expect(page.getByRole("button", { name: "En retard", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(() => api.calls.filter((c) => c.path === "/v1/orders").at(-1)?.search)
+    .toBe("?late=true");
 });

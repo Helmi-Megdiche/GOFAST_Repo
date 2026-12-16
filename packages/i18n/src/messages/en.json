@@ -1967,7 +1967,9 @@
         "empty": "No order matches these filters.",
         "error": "Orders could not be loaded.",
         "retry": "Try again",
-        "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}"
+        "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}",
+        "late": "Late",
+        "lateBy": "Late −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "detail": {
         "back": "Orders",

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
+  Badge,
   Button,
   Card,
   Chip,
@@ -25,11 +26,14 @@ import {
   filtersToSearch,
   goNext,
   goPrevious,
+  lateMinutes,
   parseOrderFilters,
+  toggleLate,
   toggleStatus,
   withFilters,
   type OrderFilters,
 } from "@/lib/order-filters";
+import { splitMinutes } from "@/lib/dashboard";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
 import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "./order-status";
@@ -38,8 +42,8 @@ import { useRead } from "./use-read";
 
 /**
  * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status chips, the two dates, the exact
- * tracking number and the cursors of the pages already seen. What the API does not return (driver, COD, lateness, zone filter, total
- * count) is not drawn.
+ * tracking number and the cursors of the pages already seen. What the API does not return (driver, zone filter, total count) is not drawn.
+ * SUI-01 GH-272: the `late` chip (`late=1`) and the "En retard" marker of a row use `eta_at`.
  */
 export function OrdersScreen() {
   const t = useTranslations("backoffice.orders.list");
@@ -55,6 +59,7 @@ export function OrdersScreen() {
   };
 
   const query = filtersToApiQuery(filters);
+  const now = new Date();
   // A malformed tracking number matches no order: nothing is asked, so the list never shows orders the person did not filter on.
   const { answer, reload } = useRead(
     (client) =>
@@ -100,7 +105,7 @@ export function OrdersScreen() {
               </THead>
               <TBody>
                 {answer.items.map((order) => (
-                  <OrderRow key={order.id} order={order} />
+                  <OrderRow key={order.id} order={order} now={now} />
                 ))}
               </TBody>
             </Table>
@@ -134,7 +139,7 @@ export function OrdersScreen() {
   );
 }
 
-function OrderRow({ order }: { order: Order }) {
+function OrderRow({ order, now }: { order: Order; now: Date }) {
   const t = useTranslations("backoffice.orders.list");
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
@@ -153,7 +158,10 @@ function OrderRow({ order }: { order: Order }) {
       <Td label={t("columns.offer")}>{offers(`${order.service}.name`)}</Td>
       <Td label={t("columns.payment")}>{payments(`${order.payment_mode}.title`)}</Td>
       <Td label={t("columns.status")}>
-        <OrderStatusBadge status={order.status} />
+        <span className="flex flex-col items-start gap-1">
+          <OrderStatusBadge status={order.status} />
+          <LateMarker order={order} now={now} />
+        </span>
       </Td>
       <Td label={t("columns.created")}>
         <DateTime value={order.created_at} />
@@ -165,6 +173,24 @@ function OrderRow({ order }: { order: Order }) {
         {order.cod_total_millimes > 0 ? <Money millimes={order.cod_total_millimes} /> : "–"}
       </Td>
     </Tr>
+  );
+}
+
+/** SUI-01 GH-272 (mockup A02): "En retard −8 min" under the status of an open order past its promised time. Nothing otherwise. */
+function LateMarker({ order, now }: { order: Order; now: Date }) {
+  const t = useTranslations("backoffice.orders.list");
+  const minutes = lateMinutes(order, now);
+  if (minutes === null) return null;
+  const { hours, minutes: rest } = splitMinutes(minutes);
+  return (
+    <Badge tone="danger">
+      {t.rich("lateBy", {
+        hours,
+        minutes: rest,
+        mm: String(rest).padStart(2, "0"),
+        n: (chunks) => <Ltr>{chunks}</Ltr>,
+      })}
+    </Badge>
   );
 }
 
@@ -197,7 +223,9 @@ function FilterBar({
     onChange(withFilters(filters, { from: parsed.from, to: parsed.to, tracking: parsed.tracking }));
   };
   const reset = () =>
-    onChange(withFilters(filters, { status: [], from: null, to: null, tracking: null }));
+    onChange(
+      withFilters(filters, { status: [], from: null, to: null, tracking: null, late: false }),
+    );
   return (
     <Card as="section" aria-label={t("filtersLabel")} className="flex flex-col gap-4">
       <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">
@@ -210,6 +238,9 @@ function FilterBar({
             {status(s)}
           </Chip>
         ))}
+        <Chip aria-pressed={filters.late} onClick={() => onChange(toggleLate(filters))}>
+          {t("late")}
+        </Chip>
       </div>
       <form
         onSubmit={submit}
