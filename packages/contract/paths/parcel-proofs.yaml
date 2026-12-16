@@ -12,14 +12,16 @@ post:
     only. `signatureAndPhoto` (a signature image and a photo, the `position` optional): `codeOrPhotoWithPosition` and
     `codeOrSignatureAndPhoto`. At `codeOrAgentPhoneWithSignatureAndPhoto` (cash on delivery) a proof without the code needs an agent
     on the phone, which is not in this version (follow-up): a photo or signatureAndPhoto there answers 422 RULE_REFUSED
-    `proofKindNotAllowed`, and so does a kind the level does not take. The images are photos of `POST /v1/missions/{id}/photos` of the
+    `proofKindNotAllowed` on the field `proof.kind` (step 4b), and so does a kind the level does not take. A gated parcel (step 6) is the
+    exception: it answers 422 `agentRequired` for every kind. The images are photos of `POST /v1/missions/{id}/photos` of the
     parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`,
     `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the
     offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401
     gate applies to every kind (a gated parcel answers 422 `agentRequired` for a photo too). The 400s for the photos (`proof.photo_id`
     or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice
-    in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: after the 404 and the replay, after the time checks of
-    step 5, and before the parcel state check.
+    in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: step 4a below. A photo is marked used when a proof row is stored
+    (`verified` or `rejected`), not on a 400 or a 422. A photo proof carries no `checked_offline`: it always follows the offline time and
+    state rules (steps 5 and 6), its window is the acceptance plus the offline validity setting, and the R401 count is not touched.
 
     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew
     setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his
@@ -28,6 +30,9 @@ post:
     the first verdict and changes nothing, 200 `verified` or `rejected`, or the same 422 an online wrong code got first (it is
     recorded under its `event_id`, so a resend after a lost answer does not count the failure twice). 4. The same `event_id` with
     another parcel or `occurred_at`: 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver.
+    4a. For a photo kind only, 400 VALIDATION_FAILED on `proof.photo_id` or `proof.signature_photo_id` (`unknownPhoto`, `photoUsed`), after
+    the replay and `eventReused` and before the state step. 4b. 422 RULE_REFUSED `proofKindNotAllowed` on `proof.kind`: the kind that
+    the parcel's `proof_level` does not take (also before the state step, after 4a).
     5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel
     not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an
     online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the
@@ -39,7 +44,8 @@ post:
     but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason
     `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a
     proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof,
-    online or offline, before the code is compared; nothing is stored. The phone drops the queued item on this answer. The gate closes
+    online or offline, before the code is compared (or, for a photo kind, before the time checks); nothing is stored. The field is `proof.code` for a code proof and
+    `proof.kind` for the others. The phone drops the queued item on this answer. The gate closes
     ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`,
     `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not
     block the online retry (PROVISIONAL, Helmi's choice). 7. The code is
@@ -73,11 +79,14 @@ post:
     `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is
     settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office
     alerts if a proof is missing after the end of the mission. R403, for every proof kind that has a `position`, the code included: when the distance from the delivery address to the `position` is over the
-    server setting `proof_distance_alert_m` (PROVISIONAL, default 500 m, [À FIXER] with GOFAST; empty = no alert), the proof still passes and a staff
+    server setting `proof_distance_alert_m` (PROVISIONAL team default 500 m, proposed by the team, the cahier gives no value, [À FIXER] GOFAST decides; empty = no alert), the proof still passes and a staff
     alert goes out (rule R403, the agent); the answer does not say so. No alert without an address position or a `position`.
     R404: when the delivery-proof alerts of one driver (R401, R402, R403, a tampered app, R407) reach the server setting
-    `driver_alerts_escalate_count` (PROVISIONAL, default 3) within `driver_alerts_window_hours` (PROVISIONAL, default 168), one alert goes up to the
-    operations manager, once per driver and day. The phone wipes the `offline_check` of the answered parcel.
+    `driver_alerts_escalate_count` (PROVISIONAL team default 3, [À FIXER] GOFAST decides) within `driver_alerts_window_hours` (PROVISIONAL team default 168, [À FIXER] GOFAST decides), one alert goes up to the
+    operations manager, once per driver and day. The phone wipes the `offline_check` of the answered parcel. R403 is checked on verified proofs only.
+    R404 is deduped to one escalation per driver per Tunis day. A queued photo proof whose upload is refused because the mission ended
+    (`POST /v1/missions/{id}/photos` answers `MissionPhotoNotStored`) is dropped by the phone: the parcel was settled another way, and the R407
+    missing-proof alert covers it.
     Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
   tags: [missions]
   x-roles: [driver]

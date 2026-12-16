@@ -32,8 +32,8 @@ post:
     database: `illegalMove`, replay, state, time, then `unknownParcel`, `unknownPhoto`, `photoUsed`, then the parcel state).
 
     A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance
-    is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value in the contract; the
-    delivery proofs of `POST /v1/parcels/{id}/proofs` use the server setting `proof_distance_alert_m`).
+    is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value in the cahier; the
+    delivery proofs of `POST /v1/parcels/{id}/proofs` use the server setting `proof_distance_alert_m`, PROVISIONAL team default 500 m, GOFAST decides).
     Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every
     parcel of the mission is settled (a verified proof, a `deliveryFailed` or an agent's decision); the phone wipes the `offline_check` of the answered parcels.
   tags: [missions]
