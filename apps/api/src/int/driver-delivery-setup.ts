@@ -8,6 +8,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { createApp } from "../app.ts";
 import { Db } from "../db/index.ts";
+import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -236,6 +237,18 @@ export async function startDelivery() {
     await q("update core.delivery_codes set code_hash = $2 where parcel_id = $1", [parcel, hash]);
   }
 
+  /** The codes of an order's parcels (by position), opened from `code_sealed` with the key the API derives (SUI-02): the tests' only way to know them. */
+  async function codesOf(order: string): Promise<string[]> {
+    const key = new Keys(SECRET).derive(DELIVERY_CODE_SEAL_INFO);
+    const rows = (
+      await q(
+        `select c.code_sealed from core.delivery_codes c join core.parcels p on p.id = c.parcel_id where p.order_id = $1 order by p.position`,
+        [order],
+      )
+    ).rows as { code_sealed: string }[];
+    return rows.map((r) => openDeliveryCode(key, r.code_sealed));
+  }
+
   async function stop() {
     await app?.close();
     await migrator?.end().catch(() => undefined);
@@ -260,6 +273,7 @@ export async function startDelivery() {
     proofBody,
     arrivedWithCodes,
     setCode,
+    codesOf,
     iso,
     stop,
   };

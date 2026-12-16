@@ -1833,8 +1833,7 @@
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
-    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
-    "deliveryCode": "GOFAST : votre colis est en route. Code de remise à donner au livreur : {codes}. Suivi {tracking_number}."
+    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}"
   },
   "backoffice": {
     "meta": {

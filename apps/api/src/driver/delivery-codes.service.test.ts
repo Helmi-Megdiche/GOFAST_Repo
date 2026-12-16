@@ -4,6 +4,7 @@ import { Keys } from "../auth/crypto.ts";
 import type { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "./delivery-code-seal.ts";
 import { DriverService } from "./driver.service.ts";
 
 // GH-230 slice 3 (LIV-07, R401, R402): the codes the API makes at the acceptance of a delivery leg. A fake database records every statement.
@@ -85,12 +86,13 @@ const jsonParam = (q: { text: string }) =>
   ) as string;
 
 describe("LIV-07 R401 R402 the codes made at the acceptance of a delivery leg", () => {
-  it("makes a distinct random 4-digit code, salt, HMAC and fingerprint per parcel, and queues one SMS row with the codes", async () => {
+  it("makes a distinct random 4-digit code, salt, HMAC, sealed copy and fingerprint per parcel, and sends no SMS", async () => {
     const { s, sent } = service("delivery", PARCELS, PARCELS);
     await s.acceptMission(actor, MISSION);
     const made = JSON.parse(jsonParam(find(sent, "make_delivery_codes")[0]!)) as {
       parcel_id: string;
       code_hash: string;
+      code_sealed: string;
       salt_hex: string;
       iterations: number;
       fingerprint: string;
@@ -98,42 +100,33 @@ describe("LIV-07 R401 R402 the codes made at the acceptance of a delivery leg", 
     expect(made.map((m) => m.parcel_id)).toEqual(PARCELS);
     expect(new Set(made.map((m) => m.salt_hex)).size).toBe(2);
     expect(new Set(made.map((m) => m.code_hash)).size).toBe(2);
-    for (const m of made) {
+    expect(new Set(made.map((m) => m.code_sealed)).size).toBe(2);
+    expect(find(sent, "core.outbox")).toHaveLength(0);
+    const sealKey = keys.derive(DELIVERY_CODE_SEAL_INFO);
+    for (const [i, m] of made.entries()) {
       expect(m.salt_hex).toMatch(/^[0-9a-f]{32}$/);
       expect(m.iterations).toBe(PROVISIONAL.offlineIterations);
       expect(m.fingerprint).toMatch(/^[0-9a-f]{2}$/);
-    }
-    const outbox = find(sent, "core.outbox");
-    expect(outbox).toHaveLength(1);
-    const payload = JSON.parse(jsonParam(outbox[0]!));
-    expect(payload.order_id).toBe(ORDER);
-    expect(payload.codes).toHaveLength(2);
-    // the HMAC and the fingerprint are those of the code in the SMS, per parcel
-    for (const [i, c] of (payload.codes as { code: string }[]).entries()) {
-      expect(c.code).toMatch(/^[0-9]{4}$/);
-      expect(made[i]!.code_hash).toBe(keys.mac("delivery-code", `${PARCELS[i]}:${c.code}`));
+      // the HMAC and the fingerprint are those of the code inside the sealed copy, per parcel
+      const code = openDeliveryCode(sealKey, m.code_sealed);
+      expect(code).toMatch(/^[0-9]{4}$/);
+      expect(m.code_hash).toBe(keys.mac("delivery-code", `${PARCELS[i]}:${code}`));
       expect(
         await checkOfflineCode(
-          c.code,
-          made[i]!.fingerprint,
-          Buffer.from(made[i]!.salt_hex, "hex"),
+          code,
+          m.fingerprint,
+          Buffer.from(m.salt_hex, "hex"),
           PARCELS[i]!,
-          made[i]!.iterations,
+          m.iterations,
         ),
       ).toBe(true);
     }
   });
 
-  it("makes nothing and queues nothing when no parcel needs a code (a replay of the accept)", async () => {
+  it("makes nothing when no parcel needs a code (a replay of the accept)", async () => {
     const { s, sent } = service("delivery", [], []);
     await s.acceptMission(actor, MISSION);
     expect(find(sent, "make_delivery_codes")).toHaveLength(0);
-    expect(find(sent, "core.outbox")).toHaveLength(0);
-  });
-
-  it("queues no SMS for a parcel the database did not store (it already had a code)", async () => {
-    const { s, sent } = service("delivery", PARCELS, []);
-    await s.acceptMission(actor, MISSION);
     expect(find(sent, "core.outbox")).toHaveLength(0);
   });
 

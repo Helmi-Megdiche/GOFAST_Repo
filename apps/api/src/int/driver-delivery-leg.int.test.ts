@@ -1,33 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
+import { createHmac } from "node:crypto";
 import { checkOfflineCode, offlineFingerprint } from "@fastgo/domain";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SmsSender } from "../auth/sms.ts";
-import { Db } from "../db/index.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { DELIVERY_CODE_SMS_TOPIC, runDeliveryCodeSms } from "../orders/tracking-sms.ts";
-import { type Env, startDelivery } from "./driver-delivery-setup.ts";
+import { type Env, SECRET, startDelivery } from "./driver-delivery-setup.ts";
 
-// GH-230 slice 3 (LIV-05, LIV-07, R401, R402, 0043): accepting the delivery leg is the departure; the codes are made once; the recipient
-// gets them by SMS; `offline_check` is shown only where the contract allows it. Every test says what it protects.
+// GH-230 slice 3 (LIV-05, LIV-07, R401, R402, 0043): accepting the delivery leg is the departure; the codes are made once and kept sealed
+// (no SMS, Helmi 16 Dec); `offline_check` is shown only where the contract allows it. Every test says what it protects.
 
 let env: Env;
-let worker: Db;
 beforeAll(async () => {
   env = await startDelivery();
-  worker = new Db(env.testDb.url("fastgo_worker"), 2);
 }, 240_000);
 afterAll(async () => {
-  await worker?.close();
   await env?.stop();
 });
-
-class Capture extends SmsSender {
-  sent: { phone: string; text: string }[] = [];
-  override async send(phone: string, text: string): Promise<void> {
-    this.sent.push({ phone, text });
-  }
-}
 
 describe("LIV-05 the acceptance of a delivery mission is the departure (PROVISIONAL)", () => {
   it("moves the parcels taken and at_depot to in_transit and the order to in_transit, with a history row each", async () => {
@@ -120,17 +108,18 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
       )
     ).rows.map((r) => r.code_hash);
     expect(after).toEqual(before);
+    expect(await env.codesOf(m.order)).toHaveLength(3);
     expect(
       (
         await env.one(
-          "select count(*)::int as n from core.outbox where topic = $1 and payload->>'order_id' = $2",
-          [DELIVERY_CODE_SMS_TOPIC, m.order],
+          "select count(*)::int as n from core.outbox where topic like 'sms.%' and payload->>'order_id' = $1",
+          [m.order],
         )
       ).n,
-    ).toBe(1);
+    ).toBe(0);
   });
 
-  it("a pickup acceptance makes no code and no SMS", async () => {
+  it("a pickup acceptance makes no code", async () => {
     const d = await env.driver();
     const m = await env.delivery(d.id, {
       n: 1,
@@ -148,7 +137,7 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
     ).toBe(0);
   });
 
-  it("the app role can read neither the hash nor the salt nor the fingerprint of a code", async () => {
+  it("the app role can read neither the hash nor the sealed code nor the salt nor the fingerprint of a code", async () => {
     const d = await env.driver();
     const m = await env.delivery(d.id, { n: 1 });
     await env.accept(d, m.mission);
@@ -157,6 +146,7 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
     try {
       for (const col of [
         "code_hash",
+        "code_sealed",
         "offline_salt",
         "offline_fingerprint",
         "offline_iterations",
@@ -170,28 +160,37 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
     }
   });
 
-  it("sends the recipient one SMS per order with every code, in the recipient's language, then empties the payload", async () => {
+  it("keeps each code sealed (AES-256-GCM, base64 iv|ciphertext|tag) for the recipient link: it opens to the code the HMAC was made from, and no SMS is queued", async () => {
     const d = await env.driver();
     const m = await env.delivery(d.id, { n: 2, locale: "ar" });
     await env.accept(d, m.mission);
-    const row = await env.one(
-      "select id, payload from core.outbox where topic = $1 and payload->>'order_id' = $2",
-      [DELIVERY_CODE_SMS_TOPIC, m.order],
-    );
-    const codes = row.payload.codes as { n: number; code: string }[];
-    expect(codes.map((c) => c.n)).toEqual([1, 2]);
-    expect(codes.every((c) => /^[0-9]{4}$/.test(c.code))).toBe(true);
-    const sms = new Capture();
-    await runDeliveryCodeSms(worker, sms);
-    const mine = sms.sent.filter((s) => s.phone === m.phone);
-    expect(mine).toHaveLength(1);
-    expect(mine[0]!.text).toContain(`1: ${codes[0]!.code}, 2: ${codes[1]!.code}`);
-    expect(mine[0]!.text).toContain("طردك");
-    const after = await env.one("select payload, processed_at from core.outbox where id = $1", [
-      row.id,
-    ]);
-    expect(after.payload).toEqual({});
-    expect(after.processed_at).not.toBeNull();
+    const rows = (
+      await env.q(
+        `select c.parcel_id, c.code_hash, c.code_sealed from core.delivery_codes c join core.parcels p on p.id = c.parcel_id
+          where p.order_id = $1 order by p.position`,
+        [m.order],
+      )
+    ).rows;
+    const codes = await env.codesOf(m.order);
+    expect(codes).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.code_sealed)).size).toBe(2);
+    for (const [i, r] of rows.entries()) {
+      expect(codes[i]).toMatch(/^[0-9]{4}$/);
+      expect(Buffer.from(r.code_sealed, "base64")).toHaveLength(12 + 4 + 16);
+      expect(r.code_sealed).not.toContain(codes[i]);
+      const hash = createHmac("sha256", SECRET)
+        .update(`delivery-code\0${r.parcel_id}:${codes[i]}`)
+        .digest("base64url");
+      expect(r.code_hash).toBe(hash);
+    }
+    expect(
+      (
+        await env.one(
+          "select count(*)::int as n from core.outbox where payload->>'order_id' = $1",
+          [m.order],
+        )
+      ).n,
+    ).toBe(0);
   });
 });
 
@@ -213,17 +212,12 @@ describe("R402 offline_check on GET /v1/missions", () => {
     expect(got.parcels.items).toBeUndefined();
   });
 
-  it("the owner's accepted delivery mission carries each parcel's offline_check, and its fingerprint is the domain's for the code of the SMS", async () => {
+  it("the owner's accepted delivery mission carries each parcel's offline_check, and its fingerprint is the domain's for the parcel's code", async () => {
     const { d, m } = await accepted(2);
     const got = await mission(d, m.mission);
     const items = got.parcels.items as any[];
     expect(items).toHaveLength(2);
-    const sms = (
-      await env.one(
-        "select payload from core.outbox where topic = $1 and payload->>'order_id' = $2",
-        [DELIVERY_CODE_SMS_TOPIC, m.order],
-      )
-    ).payload.codes as { code: string }[];
+    const sms = (await env.codesOf(m.order)).map((code) => ({ code }));
     for (const [i, item] of items.entries()) {
       expect(item.parcel_id).toBe(m.parcels[i]);
       expect(item.barcode).toMatch(/^FGP-/);

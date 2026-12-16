@@ -1833,8 +1833,7 @@
   },
   "apiSms": {
     "code": "GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد.",
-    "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",
-    "deliveryCode": "GOFAST: طردك في الطريق إليك. رمز التسليم الذي تعطيه للسائق: {codes}. رقم التتبع {tracking_number}."
+    "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}"
   },
   "backoffice": {
     "meta": {

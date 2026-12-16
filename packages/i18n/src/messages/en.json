@@ -1833,8 +1833,7 @@
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
-    "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
-    "deliveryCode": "GOFAST: your parcel is on its way. Delivery code to give the driver: {codes}. Tracking number {tracking_number}."
+    "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}"
   },
   "backoffice": {
     "meta": {

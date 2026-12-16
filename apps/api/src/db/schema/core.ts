@@ -358,6 +358,8 @@ export const deliveryCodes = core.table("delivery_codes", {
   offlineSalt: customType<{ data: Buffer }>({ dataType: () => "bytea" })("offline_salt"),
   offlineIterations: integer("offline_iterations"),
   offlineFingerprint: text("offline_fingerprint"),
+  // 0043 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
+  codeSealed: text("code_sealed"),
   createdAt: createdAt(),
 });
 
@@ -395,6 +397,7 @@ export const deliveryCodeColumns = withoutHashes(
   "offlineSalt",
   "offlineIterations",
   "offlineFingerprint",
+  "codeSealed",
 );
 export const recipientLinkColumns = withoutHashes(getTableColumns(recipientLinks), "tokenHash");
 

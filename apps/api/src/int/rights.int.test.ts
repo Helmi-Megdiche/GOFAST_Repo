@@ -520,6 +520,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       ],
       INSERT: [
         "code_hash",
+        "code_sealed",
         "expires_at",
         "offline_fingerprint",
         "offline_iterations",

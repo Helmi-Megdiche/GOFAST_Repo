@@ -26,7 +26,7 @@ import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import { DELIVERY_CODE_SMS_TOPIC } from "../orders/tracking-sms.ts";
+import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "./delivery-code-seal.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 type Schemas = components["schemas"];
@@ -628,14 +628,15 @@ export class DriverService {
 
   /**
    * LIV-07, R401, R402: a code for each parcel of the accepted delivery leg that has none. Every parcel has its own random 4-digit code and its
-   * own 16-byte salt (never shared). Only an HMAC of the code and its offline fingerprint are stored; the code itself goes into one SMS row of
-   * the outbox (the recipient, R904) that the worker empties after the send. Nothing is logged. True when codes were made.
+   * own 16-byte salt (never shared). Only an HMAC of the code and its offline fingerprint are stored; the code itself is kept
+   * only sealed (AES-256-GCM, `code_sealed`) for the recipient link (SUI-02, not built): no SMS. Nothing is logged. True when codes were made.
    */
   private async makeDeliveryCodes(tx: Tx, mission: Schemas["Mission"], at: Date): Promise<boolean> {
     const targets = (
       await tx.execute(sql`select core.delivery_code_targets(${mission.id}::uuid) as id`)
     ).rows.map((r) => (r as { id: string }).id);
     if (targets.length === 0) return false;
+    const sealKey = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
     const made = await Promise.all(
       targets.map(async (parcelId) => {
         const code = String(randomInt(0, 10_000)).padStart(4, "0");
@@ -646,6 +647,7 @@ export class DriverService {
           entry: {
             parcel_id: parcelId,
             code_hash: this.d.keys.mac(codePurpose, `${parcelId}:${code}`),
+            code_sealed: sealDeliveryCode(sealKey, code),
             salt_hex: salt.toString("hex"),
             iterations: PROVISIONAL.offlineIterations,
             fingerprint: await offlineFingerprint(
@@ -664,20 +666,7 @@ export class DriverService {
         sql`select core.make_delivery_codes(${mission.id}::uuid, ${JSON.stringify(made.map((m) => m.entry))}::jsonb, ${expires.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz) as id`,
       )
     ).rows.map((r) => (r as { id: string }).id);
-    const codes = made
-      .map((m, i) => ({ n: i + 1, parcelId: m.parcelId, code: m.code }))
-      .filter((m) => stored.includes(m.parcelId));
-    if (codes.length === 0) return false;
-    // The numbers are the parcel's rank among the targets (the database lists them in the order of the order's parcels).
-    const payload = {
-      template: "deliveryCode",
-      order_id: mission.order_id,
-      codes: codes.map((c) => ({ n: c.n, code: c.code })),
-    };
-    await tx.execute(
-      sql`insert into core.outbox (topic, payload) values (${DELIVERY_CODE_SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
-    );
-    return true;
+    return stored.length > 0;
   }
 
   /**
@@ -718,7 +707,7 @@ export class DriverService {
     try {
       r = await this.d.db.withActor(actor, async (tx) => {
         const res = await tx.execute(
-          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${received.toISOString()}::timestamptz) as r`,
+          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${received.toISOString()}::timestamptz) as r`,
         );
         return (res.rows[0] as { r: typeof r }).r;
       });
@@ -819,7 +808,8 @@ export class DriverService {
         )
           throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
         const at = sql`${received.toISOString()}::timestamptz`;
-        const when = sql`${body.occurred_at}::timestamptz`;
+        // UTC to PostgreSQL: an offset past 15:59 is a valid date-time that it refuses (a 500)
+        const when = sql`${new Date(Date.parse(body.occurred_at)).toISOString()}::timestamptz`;
         const event = sql`${body.event_id}::uuid`;
         if (extra === null) {
           await tx.execute(sql`select core.mission_arrived(${id}::uuid, ${event}, ${when}, ${at})`);

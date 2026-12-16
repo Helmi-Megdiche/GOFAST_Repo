@@ -29,11 +29,15 @@ alter table core.delivery_codes
   add column offline_salt bytea,
   add column offline_iterations integer,
   add column offline_fingerprint text,
+  add column code_sealed text,
   add constraint delivery_codes_offline_all_or_none check (
     (offline_salt is null) = (offline_iterations is null) and (offline_salt is null) = (offline_fingerprint is null)),
   add constraint delivery_codes_offline_salt check (offline_salt is null or octet_length(offline_salt) = 16),
   add constraint delivery_codes_offline_iterations check (offline_iterations is null or offline_iterations >= 1),
   add constraint delivery_codes_offline_fingerprint check (offline_fingerprint is null or offline_fingerprint ~ '^[0-9a-f]{2}$');
+-- SUI-02 (Helmi, 16 Dec 2026: no SMS of the code): `code_sealed` is the code itself, sealed by the API (AES-256-GCM, base64 of iv|ciphertext|tag; the
+-- key comes from the API's HMAC key, which the database never sees), kept for the recipient link, which is not built yet. Nothing reads it:
+-- the app has no grant on it, no definer returns it.
 
 -- One row per proof the server answered with a verdict: the replay by event id (per driver), the gate of R401, the attempts. The proof itself
 -- (`core.proofs`) is stored for a verified or rejected one; an online wrong code stores NO proof, only this row (so the replay answers the same 422).
@@ -109,7 +113,7 @@ create policy driver_writer_insert on core.proofs for insert to fastgo_driver_wr
 -- Delivery codes: of the parcels of his delivery missions. The hash and the salt are read by the definers only.
 grant select (id, parcel_id, code_hash, failed_attempts, expires_at, offline_salt, offline_iterations, offline_fingerprint)
   on core.delivery_codes to fastgo_driver_writer;
-grant insert (parcel_id, code_hash, expires_at, offline_salt, offline_iterations, offline_fingerprint) on core.delivery_codes to fastgo_driver_writer;
+grant insert (parcel_id, code_hash, code_sealed, expires_at, offline_salt, offline_iterations, offline_fingerprint) on core.delivery_codes to fastgo_driver_writer;
 grant update (failed_attempts) on core.delivery_codes to fastgo_driver_writer;
 create policy driver_writer_select on core.delivery_codes for select to fastgo_driver_writer
   using (exists (select 1 from core.parcels p join core.missions m on m.order_id = p.order_id
@@ -222,7 +226,7 @@ create function core.delivery_code_targets(p_mission uuid) returns setof uuid
    order by p.position, p.id
 $$;
 
--- Stores the codes the API made: p_codes is a JSON array of {parcel_id, code_hash, salt_hex, fingerprint, iterations}. Only for a parcel that
+-- Stores the codes the API made: p_codes is a JSON array of {parcel_id, code_hash, code_sealed, salt_hex, fingerprint, iterations}. Only for a parcel that
 -- is `in_transit` on the caller's accepted or arrived delivery mission and has no code: any other entry is skipped. Returns the parcels that got
 -- a code NOW (a replay, or a second call, returns none: the first code stays). Same lock order as every writer.
 create function core.make_delivery_codes(p_mission uuid, p_codes jsonb, p_expires_at timestamptz, p_at timestamptz) returns setof uuid
@@ -253,8 +257,8 @@ begin
   for e in select x from jsonb_array_elements(p_codes) x loop
     v_parcel := (e ->> 'parcel_id')::uuid;
     if not exists (select 1 from core.parcels p where p.id = v_parcel and p.order_id = v_order and p.status = 'in_transit') then continue; end if;
-    insert into core.delivery_codes (parcel_id, code_hash, expires_at, offline_salt, offline_iterations, offline_fingerprint)
-      values (v_parcel, e ->> 'code_hash', p_expires_at, decode(e ->> 'salt_hex', 'hex'), (e ->> 'iterations')::integer, e ->> 'fingerprint')
+    insert into core.delivery_codes (parcel_id, code_hash, code_sealed, expires_at, offline_salt, offline_iterations, offline_fingerprint)
+      values (v_parcel, e ->> 'code_hash', e ->> 'code_sealed', p_expires_at, decode(e ->> 'salt_hex', 'hex'), (e ->> 'iterations')::integer, e ->> 'fingerprint')
       on conflict (parcel_id) do nothing;
     get diagnostics v_n = row_count;
     if v_n = 1 then return next v_parcel; end if;
@@ -265,7 +269,8 @@ end $$;
 -- LIV-04, R402: `MissionParcels.items` of the caller's missions p_ids, one row per parcel. Rows only for a mission that is `accepted`, `arrived` or
 -- `finished` (an offer shows the totals only). The offline columns are NULL unless this is the caller's `delivery` mission in `accepted` or
 -- `arrived`, the parcel is `in_transit`, it has an offline code that has not expired and has an attempt left (the R401 limit p_limit minus the
--- failures counted), and no proof rejected with `codeInvalid` exists. `valid_until` is the validity (p_validity_s seconds from p_at) cut at the code's expiry.
+-- failures counted), and no proof rejected with `codeInvalid` exists. `valid_until` is FIXED: the mission's `accepted_at` plus the validity (p_validity_s seconds), cut at the code's expiry (the same value as the
+-- offline time check of `parcel_proof`, whenever it is read).
 create function core.driver_mission_items(p_ids uuid[], p_limit integer, p_validity_s integer, p_at timestamptz)
   returns table (mission_id uuid, parcel_id uuid, barcode text, offline_salt bytea, offline_iterations integer, offline_fingerprint text,
                  max_attempts integer, valid_until timestamptz)
@@ -273,7 +278,7 @@ create function core.driver_mission_items(p_ids uuid[], p_limit integer, p_valid
   select m.id, p.id, coalesce(p.barcode, ''),
          case when k.ok then c.offline_salt end, case when k.ok then c.offline_iterations end, case when k.ok then c.offline_fingerprint end,
          case when k.ok then p_limit - c.failed_attempts end,
-         case when k.ok then least(p_at + make_interval(secs => p_validity_s), c.expires_at) end
+         case when k.ok then least(m.accepted_at + make_interval(secs => p_validity_s), c.expires_at) end
     from core.missions m
     join core.parcels p on p.order_id = m.order_id
          and p.status not in ('canceled') and (m.kind = 'pickup' or p.status not in ('to_collect', 'taken', 'at_depot'))
@@ -296,7 +301,8 @@ $$;
 -- p_code_hash is the API's HMAC of the typed code with the parcel, compared with the stored one in constant time.
 create function core.parcel_proof(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
                                   p_lat double precision, p_lng double precision, p_accuracy double precision,
-                                  p_code_hash text, p_offline boolean, p_offline_failed integer, p_limit integer, p_at timestamptz)
+                                  p_code_hash text, p_offline boolean, p_offline_failed integer, p_limit integer, p_validity_s integer,
+                                  p_at timestamptz)
   returns jsonb
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -325,6 +331,7 @@ declare
   v_attempt uuid := gen_random_uuid();
   v_n integer;
   v_prev timestamptz;
+  v_valid_until timestamptz;
   v_total integer;
   v_handed integer;
   v_final integer;
@@ -406,7 +413,8 @@ begin
     v_reason := null;
     v_prev := greatest(coalesce(v_arrived, v_accepted), coalesce((select max(a.occurred_at) from core.proof_attempts a
                         join core.parcels q on q.id = a.parcel_id where a.driver_id = v_actor and q.order_id = v_order), v_accepted));
-    if p_occurred_at < v_prev or (v_dc.expires_at is not null and p_occurred_at > v_dc.expires_at) then v_reason := 'timeOutOfWindow';
+    v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
+    if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted'; end if;
     v_ok := v_reason is null and v_dc.code_hash is not null and core.ct_equal(p_code_hash, v_dc.code_hash);
     insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', coalesce(v_ok, false), v_time, v_loc);
@@ -437,10 +445,11 @@ begin
 
   if p_offline then
     -- The time checks come first and make no compare (the reason would be an oracle): not before the arrival or the acceptance, not before the
-    -- driver's previous proof on this order, not after the code's expiry; then the phone's clock.
+    -- driver's previous proof on this order, not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
     v_prev := greatest(coalesce(v_arrived, v_accepted), coalesce((select max(a.occurred_at) from core.proof_attempts a
                         join core.parcels q on q.id = a.parcel_id where a.driver_id = v_actor and q.order_id = v_order), v_accepted));
-    if p_occurred_at < v_prev or p_occurred_at > v_dc.expires_at then v_reason := 'timeOutOfWindow';
+    v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
+    if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted';
     else v_reason := null; end if;
     if v_reason is not null then
@@ -546,11 +555,11 @@ revoke execute on function core.delivery_code_targets(uuid) from public;
 revoke execute on function core.make_delivery_codes(uuid, jsonb, timestamptz, timestamptz) from public;
 revoke execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) from public;
 revoke execute on function core.parcel_proof(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                             text, boolean, integer, integer, timestamptz) from public;
+                                             text, boolean, integer, integer, integer, timestamptz) from public;
 grant execute on function core.delivery_code_targets(uuid) to fastgo_app;
 grant execute on function core.make_delivery_codes(uuid, jsonb, timestamptz, timestamptz) to fastgo_app;
 grant execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) to fastgo_app;
 grant execute on function core.parcel_proof(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                            text, boolean, integer, integer, timestamptz) to fastgo_app;
+                                            text, boolean, integer, integer, integer, timestamptz) to fastgo_app;
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_driver_writer;
