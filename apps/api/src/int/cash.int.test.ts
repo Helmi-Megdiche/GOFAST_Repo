@@ -773,6 +773,25 @@ describe("T45 R701: the warning at 80 % of the ceiling (HTTP)", () => {
   });
 });
 
+describe("T45 R701: the driver reads the warning on their own session (HTTP)", () => {
+  it("T45 R701 the driver sees the warning on their own session (signed in as that driver), below 80 % ok", async () => {
+    const driver = await person("driver");
+    const first = await collected(driver, { total: 799_999 });
+    const read = async () => {
+      const list = await get("/v1/cash-sessions?status=open", driver.cookie);
+      const one = await get(`/v1/cash-sessions/${first.session}`, driver.cookie);
+      expect([list.statusCode, one.statusCode]).toEqual([200, 200]);
+      expect(matchesContract("/v1/cash-sessions", "get", 200, list.json())).toBe(true);
+      const item = (list.json().items as Json[]).find((i) => i.id === first.session)!;
+      expect(matchesContract(ONE, "get", 200, one.json())).toBe(true);
+      return [item.ceilings.b2b.state, one.json().ceilings.b2b.state];
+    };
+    expect(await read()).toEqual(["ok", "ok"]);
+    await collected(driver, { total: 1 });
+    expect(await read()).toEqual(["warn", "warn"]);
+  });
+});
+
 describe("R703 R705: the refusals of each step, with nothing written (HTTP)", () => {
   it("D8 declare: a session already declared is 409 notOpen, one with no cash is 422 noCash, a negative amount is 400", async () => {
     const d = await inState("declared");
