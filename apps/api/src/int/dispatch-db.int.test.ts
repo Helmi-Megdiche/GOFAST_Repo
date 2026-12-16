@@ -865,7 +865,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
       await expectDbError(assign(as(role), await confirmed()), /order not found/);
   });
 
-  it("assign: one `proposed` pickup mission for the driver, an event with the staff id, the order stays `confirmed`, expires_at stays null (no delay given)", async () => {
+  it("assign: one `proposed` pickup mission for the driver, an event with the staff id, the order stays `confirmed`, expires_at = offered_at + 120 s (G-32, R303)", async () => {
     const order = await confirmed();
     const m = await assign(as("logistics"), order);
     expect(m).toMatchObject({ order_id: order, driver_id: staffIds.driver, status: "proposed" });
@@ -878,9 +878,12 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
         end_reason: null,
       }),
     ]);
-    expect(
-      (await one("select expires_at from core.missions where id = $1", [m.mission_id])).expires_at,
-    ).toBeNull();
+    const times = await one(
+      "select (expires_at - offered_at) = interval '120 seconds' as ok, expires_at from core.missions where id = $1",
+      [m.mission_id],
+    );
+    expect(times.ok).toBe(true);
+    expect(new Date(String(m.expires_at)).getTime()).toBe(new Date(times.expires_at).getTime());
     expect(await eventsOf(order, "mission")).toEqual([
       { from_status: null, to_status: "proposed", actor_id: staffIds.logistics },
     ]);

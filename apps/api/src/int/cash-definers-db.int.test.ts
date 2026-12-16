@@ -1293,6 +1293,37 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
   });
 });
 
+describe("gestion.order_alert (GH-296, 0048): the alert of an order", () => {
+  it("T42 R303: owned by fastgo_cash_writer, executable by fastgo_order_writer only; the app, worker, readonly and PUBLIC cannot", async () => {
+    const r = await rows(
+      `select pg_get_userbyid(p.proowner) as owner, p.prosecdef as def,
+              has_function_privilege('fastgo_app', p.oid, 'execute') as app, has_function_privilege('fastgo_worker', p.oid, 'execute') as worker,
+              has_function_privilege('fastgo_readonly', p.oid, 'execute') as ro, has_function_privilege('fastgo_order_writer', p.oid, 'execute') as writer,
+              exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as public_
+         from pg_proc p where p.pronamespace = 'gestion'::regnamespace and p.proname = 'order_alert'`,
+    );
+    expect(r).toEqual([
+      {
+        owner: "fastgo_cash_writer",
+        def: true,
+        app: false,
+        worker: false,
+        ro: false,
+        writer: true,
+        public_: false,
+      },
+    ]);
+  });
+
+  it("T42 R303: refuses any kind but missionRefusals", async () => {
+    await expect(
+      q(
+        `select gestion.order_alert('cashGap', 'R303', 'logistics', gen_random_uuid(), '{}'::jsonb, 'k', now())`,
+      ),
+    ).rejects.toThrow(/kind refused/);
+  });
+});
+
 describe("gestion.cash_session_json: the one builder, in the shape of the contract (CashSession, CashSessionDetail)", () => {
   const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Record<string, any>;
   const ajv = new Ajv2020({ strict: false, validateSchema: false });

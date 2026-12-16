@@ -495,7 +495,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "reason_note",
         "received_at",
       ],
-      // GH-230 (0048): the replay of a deliveryFailed reads its own failure rows.
+      // GH-230 (0049): the replay of a deliveryFailed reads its own failure rows.
       SELECT: ["client_event_id", "mission_id", "occurred_at", "received_at"],
     },
   },
@@ -733,11 +733,11 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-293 (0046): `size` and `cod_millimes` for the dispatch queue (bulky, COD total).
   "core.parcels": {
     c: {
-      SELECT: ["attempts", "barcode", "cod_millimes", "id", "order_id", "size", "status"], // barcode: GH-230 (0048), the parcel queue
+      SELECT: ["attempts", "barcode", "cod_millimes", "id", "order_id", "size", "status"], // barcode: GH-230 (0049), the parcel queue
       UPDATE: ["status"],
     },
   },
-  // GH-230 (0048): the parcel queue reads the latest failure of a parcel.
+  // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
   "core.mission_failures": {
     c: { SELECT: ["id", "occurred_at", "parcel_id", "photo_id", "reason_code", "reason_note"] },
   },
@@ -758,13 +758,23 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "driver_id",
         "end_reason",
+        "expires_at",
         "id",
         "kind",
         "offered_at",
         "order_id",
         "status",
       ],
-      INSERT: ["accepted_at", "driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission; GH-290: accepted_at (phone)
+      // GH-26 R4: assign_mission; GH-290: accepted_at (phone); GH-296 (0048): expires_at, the end of an app offer (R303, G-32)
+      INSERT: [
+        "accepted_at",
+        "driver_id",
+        "expires_at",
+        "kind",
+        "offered_at",
+        "order_id",
+        "status",
+      ],
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -807,7 +817,10 @@ const ORDER_WRITER: Record<string, Rights> = {
   }, // GH-293: the phone most recently seen and its platform
   "core.driver_profiles": { t: ["SELECT"] },
   "core.driver_zones": { t: ["SELECT"] },
-  "core.pricing_settings": { c: { SELECT: ["driver_presence_seconds", "mission_refusals_alert"] } }, // GH-293: the alert threshold of the queue
+  // GH-293: the alert threshold of the queue; GH-296 (0048): the delay of an offer (G-32)
+  "core.pricing_settings": {
+    c: { SELECT: ["driver_presence_seconds", "mission_offer_seconds", "mission_refusals_alert"] },
+  },
   // GH-293 (0046): the names of the two zones of an order in the queue.
   "core.zones": { c: { SELECT: ["id", "name"] } },
 };

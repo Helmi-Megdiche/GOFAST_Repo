@@ -1,5 +1,5 @@
 -- GH-230 LIV-06 BO-09 R501 R502: `deliveryFailed` on POST /v1/missions/{id}/events and the staff queue GET /v1/parcels (P1c slice 4).
--- Numbered 0048: main has 0047_delivery_proofs.sql, so this one stays above it (the unit test of the numbers checks it).
+-- Numbered 0049: main has 0048_offer_timeout.sql, so this one stays above it (the unit test of the numbers checks it).
 --
 -- * `mission_delivery_failed`: a definer owned by the NOLOGIN `fastgo_driver_writer`, in the shape of `mission_pickup_failed` (0037) and
 --   `parcel_proof` (0047). The caller comes from the request (`core.app_user_id()`), never from a parameter. Lock order as 0033: the driver's

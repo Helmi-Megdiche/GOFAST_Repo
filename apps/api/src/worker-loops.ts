@@ -5,6 +5,7 @@ import { type Db, pgCode } from "./db/index.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
+import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
 
@@ -16,6 +17,7 @@ export type WorkerEvery = {
   idempotencyMs: number;
   cashMs: number;
   positionsMs: number;
+  offersMs: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -23,6 +25,7 @@ export const WORKER_EVERY: WorkerEvery = {
   idempotencyMs: IDEMPOTENCY_PURGE_EVERY_MS,
   cashMs: CASH_RECONCILE_EVERY_MS,
   positionsMs: POSITION_PURGE_EVERY_MS,
+  offersMs: OFFER_TIMEOUT_EVERY_MS,
 };
 
 export type WorkerLoops = {
@@ -34,7 +37,7 @@ export type WorkerLoops = {
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
  * outbox and the tracking SMS, the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
- * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9). A failed pass is retried by the next one. Nothing of the error
+ * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
  * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
@@ -85,6 +88,8 @@ export function startWorkerLoops(
   loop("cash", every.cashMs, () => runCashReconcile(db));
   // D9 (GH-293): a position older than 90 days is deleted (personal data).
   loop("positions", every.positionsMs, () => purgeOldPositions(db));
+  // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
+  loop("offers", every.offersMs, () => runOfferTimeouts(db));
 
   return {
     async stop() {

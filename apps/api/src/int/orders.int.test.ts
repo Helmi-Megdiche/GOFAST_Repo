@@ -314,6 +314,7 @@ describe("definer functions", () => {
       "dispatch_counts",
       "dispatch_drivers",
       "dispatch_queue",
+      "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
@@ -345,14 +346,14 @@ describe("definer functions", () => {
       "make_delivery_codes",
       "mark_phone_verified",
       "mission_arrived",
-      "mission_delivery_failed", // GH-230 (0048)
+      "mission_delivery_failed", // GH-230 (0049)
       "mission_picked_up",
       "mission_pickup_failed",
       "move_parcel",
       "order_event_actors",
       "order_phone_account",
       "parcel_proof",
-      "parcel_queue", // GH-230 (0048): the staff read of GET /v1/parcels, owned by fastgo_order_writer
+      "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -365,6 +366,7 @@ describe("definer functions", () => {
       "reopen_claim",
       "reply_claim",
       "reschedule_order",
+      "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
       "set_driver_duty",
       "set_password",
@@ -473,7 +475,7 @@ describe("definer functions", () => {
         "mission_arrived",
         "mission_picked_up",
         "mission_pickup_failed",
-        "mission_delivery_failed", // GH-230 (0048)
+        "mission_delivery_failed", // GH-230 (0049)
         "create_mission_photo",
         "photo_file",
         // GH-230 (0047): the delivery leg and the proof by code
@@ -531,7 +533,8 @@ describe("definer functions", () => {
         "dispatch_counts",
         "dispatch_drivers",
         "dispatch_queue",
-        "parcel_queue", // GH-230 (0048)
+        "dispatch_ranked",
+        "parcel_queue", // GH-230 (0049)
         "dispatch_waiting",
         "lock_assign",
         "lock_loss",
@@ -545,6 +548,7 @@ describe("definer functions", () => {
         "phone_order_customer",
         "journal_phone_order",
         "reschedule_order",
+        "run_offer_timeouts", // GH-296 (0048): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
         "validate_loss",
       ].includes(f.proname);
@@ -562,11 +566,13 @@ describe("definer functions", () => {
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
           "dispatch_actor", // GH-293: internal, called by the dispatch reads only
           "dispatch_waiting",
+          "dispatch_ranked", // GH-296: internal, the ranking of the drivers
+          "run_offer_timeouts", // GH-296: the worker only
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),
         ro: false,
-        worker: f.proname === "sms_tracking_payload",
+        worker: f.proname === "sms_tracking_payload" || f.proname === "run_offer_timeouts",
       });
       expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
     }

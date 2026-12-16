@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, startDelivery } from "./driver-delivery-setup.ts";
 
-// GH-230 slice 4 (LIV-06, BO-09, R501, R502, T18, DR09, 0048): `deliveryFailed` on POST /v1/missions/{id}/events and the staff queue
+// GH-230 slice 4 (LIV-06, BO-09, R501, R502, T18, DR09, 0049): `deliveryFailed` on POST /v1/missions/{id}/events and the staff queue
 // GET /v1/parcels?status=. The recette ids are in the titles: T18 (a failed delivery keeps its reason, its photo and its count; two failures
 // close the retry, R501), DR09 (who reads the parcel queue). Every test says what it protects.
 
