@@ -424,9 +424,10 @@ begin
   -- The code row: every parcel of a delivery has one (the API makes it at the acceptance); a missing one cannot be proved.
   if v_dc.id is null then raise exception 'the parcel has no code' using errcode = '55000', hint = 'illegalMove'; end if;
 
-  -- 6. the gate of R401: a proof rejected with `codeInvalid`, or the count at the limit. A code that has expired is for an agent too.
+  -- 6. the gate of R401: a proof rejected with `codeInvalid`, or the count at the limit. An ONLINE proof with a code that has expired is for an agent
+  --    too; offline, the expiry is a time check of step 7 (`timeOutOfWindow` when captured after it).
   if exists (select 1 from core.proof_attempts a where a.parcel_id = p_parcel and a.verdict = 'rejected' and a.reason = 'codeInvalid')
-     or v_dc.failed_attempts >= p_limit or p_at > v_dc.expires_at then
+     or v_dc.failed_attempts >= p_limit or (not p_offline and p_at > v_dc.expires_at) then
     return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
 

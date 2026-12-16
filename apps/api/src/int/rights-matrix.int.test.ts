@@ -862,6 +862,49 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // GH-230 (LIV-06): the delivery proof. A delivery mission `arrived`, its parcel in transit, a code the test knows (the API's own HMAC).
+  createParcelProof: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, mission } = await driverWithMission("accepted");
+      const { order_id: order } = (
+        await q("select order_id from core.missions where id = $1", [mission])
+      ).rows[0];
+      await q(
+        `update core.missions set kind = 'delivery', status = 'arrived', arrived_at = accepted_at + interval '1 minute' where id = $1`,
+        [mission],
+      );
+      await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+      await q("update core.parcels set status = 'in_transit' where order_id = $1", [order]);
+      const parcel = (await q("select id from core.parcels where order_id = $1", [order])).rows[0]
+        .id as string;
+      await q(
+        `insert into core.delivery_codes (parcel_id, code_hash, expires_at) values ($1, $2, now() + interval '7 days')`,
+        [parcel, new Keys(SECRET).mac("delivery-code", `${parcel}:4821`)],
+      );
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcel}/proofs`,
+        body: {
+          event_id: randomUUID(),
+          occurred_at: new Date(clock.now).toISOString(),
+          client_sent_at: new Date(clock.now).toISOString(),
+          proof: { kind: "code", code: "4821", checked_offline: false, offline_failed_attempts: 0 },
+        },
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q(
+                `select p.status, c.failed_attempts, (select count(*) from core.proofs x where x.parcel_id = p.id) as proofs
+                   from core.parcels p join core.delivery_codes c on c.parcel_id = p.id where p.id = $1`,
+                [parcel],
+              )
+            ).rows,
+          ),
+      };
+    },
+  },
 
   // ---- the public contact form (EX01): a visitor, and everyone signed in, send it ----
   getCaptchaChallenge: {

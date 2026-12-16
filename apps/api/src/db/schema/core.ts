@@ -388,7 +388,14 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
   >;
 }
 export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
-export const deliveryCodeColumns = withoutHashes(getTableColumns(deliveryCodes), "codeHash");
+// 0043: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
+export const deliveryCodeColumns = withoutHashes(
+  getTableColumns(deliveryCodes),
+  "codeHash",
+  "offlineSalt",
+  "offlineIterations",
+  "offlineFingerprint",
+);
 export const recipientLinkColumns = withoutHashes(getTableColumns(recipientLinks), "tokenHash");
 
 export const outbox = core.table("outbox", {

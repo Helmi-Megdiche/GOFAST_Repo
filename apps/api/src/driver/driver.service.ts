@@ -680,6 +680,69 @@ export class DriverService {
     return true;
   }
 
+  /**
+   * `POST /v1/parcels/{id}/proofs` (LIV-06, R401, R402, T15, T16). THE ORDER OF THE ANSWERS is the contract's, steps 1 to 7: the body here
+   * (the shape was checked by the contract's schema; `occurred_at` ahead of the skew, an unreadable time or position), then the definer
+   * `core.parcel_proof`, under the locks: 404, the time before the acceptance (400), the replay, `eventReused`, the state, the gate, the compare.
+   * The 422s are RETURNED by the definer (a raise would roll back the count of wrong codes) and thrown here, after the commit.
+   * The code goes to the database only as its HMAC, and is never logged.
+   */
+  async createParcelProof(
+    actor: Actor,
+    parcelId: string,
+    body: Schemas["ParcelProofRequest"],
+  ): Promise<Schemas["ProofResult"]> {
+    const received = this.now();
+    const bad = (name: string, reason: string): never => {
+      throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
+    };
+    if (body.proof?.kind !== "code" || !/^[0-9]{4}$/.test(String(body.proof.code)))
+      bad("proof.code", "invalid");
+    if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
+      bad("occurred_at", "invalid");
+    if (Date.parse(body.occurred_at) > received.getTime() + MISSION_EVENT_MAX_SKEW_MS)
+      bad("occurred_at", "inTheFuture");
+    if (!isStorableTimestamp(body.client_sent_at) || Number.isNaN(Date.parse(body.client_sent_at)))
+      bad("client_sent_at", "invalid");
+    const pos = positionOf(body.position, bad);
+    // The instants go to the database in UTC: it refuses an offset past 15:59 that the contract's date-time allows (a 500 otherwise).
+    const occurredAt = new Date(Date.parse(body.occurred_at)).toISOString();
+    const sentAt = new Date(Date.parse(body.client_sent_at)).toISOString();
+    const hash = this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${body.proof.code}`);
+    let r: {
+      outcome: "verified" | "rejected" | "codeInvalid" | "agentRequired" | "gate";
+      reason: Schemas["ProofRejectReason"] | null;
+      attempts_left: number | null;
+      mission_status: Schemas["MissionStatus"];
+    };
+    try {
+      r = await this.d.db.withActor(actor, async (tx) => {
+        const res = await tx.execute(
+          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${received.toISOString()}::timestamptz) as r`,
+        );
+        return (res.rows[0] as { r: typeof r }).r;
+      });
+    } catch (error) {
+      return this.missionError(error);
+    }
+    if (r.outcome === "codeInvalid")
+      throw new ApiError("RULE_REFUSED", [
+        {
+          name: "proof.code",
+          reason: "codeInvalid",
+          details: { attempts_left: Number(r.attempts_left) },
+        },
+      ]);
+    if (r.outcome === "agentRequired" || r.outcome === "gate")
+      throw new ApiError("RULE_REFUSED", [{ name: "proof.code", reason: "agentRequired" }]);
+    return {
+      parcel_id: parcelId,
+      proof_status: r.outcome,
+      reason: r.outcome === "verified" ? null : r.reason,
+      mission_status: r.mission_status,
+    };
+  }
+
   /** `POST /v1/missions/{id}/refuse`: the reason is checked here first (400), then the definer decides. */
   async refuseMission(
     actor: Actor,

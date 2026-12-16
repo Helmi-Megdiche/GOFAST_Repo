@@ -135,6 +135,17 @@ export class DriverController {
     return this.drivers.createMissionEvent(req.actor as Signed, id, body);
   }
 
+  @Post("parcels/:id/proofs")
+  @HttpCode(200)
+  @Operation("createParcelProof")
+  createParcelProof(
+    @Param("id") id: string,
+    @Body() body: Schemas["ParcelProofRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["ProofResult"]> {
+    return this.drivers.createParcelProof(req.actor as Signed, id, body);
+  }
+
   @Get("devices")
   @HttpCode(200)
   @Operation("listDevices")

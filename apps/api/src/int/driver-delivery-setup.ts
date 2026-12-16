@@ -220,10 +220,10 @@ export async function startDelivery() {
     const m = await delivery(d.id, { n });
     const accepted = await accept(d, m.mission);
     if (accepted.statusCode !== 200) throw new Error(`accept: ${accepted.statusCode}`);
-    await q(
-      `update core.missions set status = 'arrived', arrived_at = date_trunc('milliseconds', now() - interval '30 minutes') where id = $1`,
-      [m.mission],
-    );
+    // The driver arrives 30 minutes after the acceptance (the clock moves), by the real route: `occurred_at` is not before the acceptance.
+    clock.now += 30 * 60_000;
+    const arrived = await event(d, m.mission, { type: "arrived" });
+    if (arrived.statusCode !== 200) throw new Error(`arrived: ${arrived.statusCode}`);
     return m;
   }
 
