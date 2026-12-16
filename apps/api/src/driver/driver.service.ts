@@ -758,10 +758,11 @@ export class DriverService {
     const bad = (name: string, reason: string): never => {
       throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
     };
-    if (
-      body.proof?.kind !== "code" ||
-      !new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(body.proof.code))
-    )
+    // Photo and signature kinds come in the next PR (LIV-07): until then any other kind is refused like a bad code.
+    if (body.proof?.kind !== "code")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "proof.code", reason: "invalid" }]);
+    const proof = body.proof;
+    if (!new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(proof.code)))
       bad("proof.code", "invalid");
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       bad("occurred_at", "invalid");
@@ -773,7 +774,7 @@ export class DriverService {
     // The instants go to the database in UTC: it refuses an offset past 15:59 that the contract's date-time allows (a 500 otherwise).
     const occurredAt = new Date(Date.parse(body.occurred_at)).toISOString();
     const sentAt = new Date(Date.parse(body.client_sent_at)).toISOString();
-    const hash = this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${body.proof.code}`);
+    const hash = this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${proof.code}`);
     let r: {
       outcome: "verified" | "rejected" | "codeInvalid" | "agentRequired" | "gate";
       reason: Schemas["ProofRejectReason"] | null;
@@ -783,7 +784,7 @@ export class DriverService {
     try {
       r = await this.d.db.withActor(actor, async (tx) => {
         const res = await tx.execute(
-          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
         );
         return (res.rows[0] as { r: typeof r }).r;
       });
