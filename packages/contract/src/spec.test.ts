@@ -2550,6 +2550,7 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
     expect(schemas.MissionCashRequest?.additionalProperties).toBe(false);
     expect(schemas.MissionCashRequest?.required).toEqual(["collected_millimes"]);
     expect(JSON.stringify(props("MissionCashRequest").collected_millimes)).toContain('"null"');
+    expect(props("MissionCashRequest").collected_millimes).toMatchObject({ minimum: 1 });
     expect(schemas.MissionCashReason?.enum).toEqual(["paidLess", "paidMore", "noChange", "other"]);
     expect(
       Object.keys(props("MissionCashRequest")).filter((k) => k.startsWith("expected")),
