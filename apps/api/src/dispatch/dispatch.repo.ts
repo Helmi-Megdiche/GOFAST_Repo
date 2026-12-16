@@ -31,7 +31,8 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   const e = error as {
     code?: string;
     constraint?: string;
-    cause?: { code?: string; constraint?: string };
+    hint?: string;
+    cause?: { code?: string; constraint?: string; hint?: string };
   };
   const code = e.cause?.code ?? e.code;
   const constraint = e.cause?.constraint ?? e.constraint;
@@ -43,6 +44,10 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   // B1: the unique index is the net under the check made under lock_order; a race answers 409, never a 500 (RV-22).
   if (code === "23505" && constraint === "missions_one_active_pickup")
     return new ApiError("STATE_CONFLICT", [{ name: "order", reason: "alreadyAssigned" }]);
+  // GH-290: assign_mission checks the rules of the driver again under the lock (DR302: R302, DR304: R304); the first reason is the hint.
+  const hint = e.cause?.hint ?? e.hint;
+  if ((code === "DR302" || code === "DR304") && typeof hint === "string")
+    return new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: hint }]);
   return definerErrorOf(error);
 };
 
@@ -68,6 +73,7 @@ const lockedOf = (j: Json): LockedParcel => ({
 const lockedAssignOf = (j: Json): LockedAssign => ({
   orderStatus: j.status as OrderStatus,
   driverEligible: j.driver_eligible === true,
+  driverReasons: (j.driver_reasons as string[] | undefined) ?? [],
   activeMission: j.active_mission ? (j.active_mission as LockedAssign["activeMission"]) : null,
 });
 const lockedMissionOf = (j: Json): LockedMission => {
@@ -174,21 +180,28 @@ export class DispatchRepo implements DispatchPort {
     now: () => Date,
   ): Promise<AssignmentOut> {
     return this.definer(actor, async (tx) => {
+      // One reading of the clock for the presence window, the dates of the papers and the event time (R406).
+      const at = now().toISOString();
       const decision = decide(
         lockedAssignOf(
-          await first(tx, sql`select core.lock_assign(${orderId}::uuid, ${driverId}::uuid) as r`),
+          await first(
+            tx,
+            sql`select core.lock_assign(${orderId}::uuid, ${driverId}::uuid, ${at}::timestamptz) as r`,
+          ),
         ),
       );
       const done = await first(
         tx,
-        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${now().toISOString()}::timestamptz) as r`,
+        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz) as r`,
       );
       return {
         mission_id: done.mission_id as string,
         order_id: done.order_id as string,
         driver_id: done.driver_id as string,
         kind: "pickup",
-        status: "proposed",
+        status: done.status as AssignmentOut["status"],
+        via: done.via as "app" | "phone",
+        expires_at: null,
       };
     });
   }

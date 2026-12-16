@@ -14,6 +14,7 @@ import { multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
+import { readyDriver } from "./driver-ready.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import type { FileStore } from "../files/file-store.ts";
 import { driverOptions } from "../driver/wiring.ts";
@@ -135,7 +136,7 @@ let ipSeq = 0;
 const freshIp = () =>
   `10.${Math.floor(++ipSeq / 60000)}.${Math.floor(ipSeq / 250) % 250}.${ipSeq % 250}`;
 const call = (
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   opts: { body?: unknown; cookie?: string; key?: string; headers?: Record<string, string> } = {},
 ): Promise<Res> =>
@@ -377,7 +378,10 @@ const roadState = async (order: string) =>
 /** A confirmed order waiting for a driver. */
 async function confirmedOrder(): Promise<string> {
   const { order } = await onTheRoad();
-  await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+  await q(
+    "update core.orders set status = 'confirmed', departure_zone_id = (select id from core.zones where active order by name limit 1) where id = $1",
+    [order],
+  );
   await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
   return order;
 }
@@ -499,7 +503,7 @@ async function seedShared() {
 // ---- how each mapped operation is called ---------------------------------------------------------------------------------------------
 
 type Prepared = {
-  method: "GET" | "POST" | "PUT" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   body?: unknown;
   headers?: Record<string, string>;
@@ -589,6 +593,31 @@ const DEFS: Record<string, Def> = {
   getQuote: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/quotes/${shared.quote.id}` }),
+  },
+  // GH-290 DR19: the zones, the vehicle and the papers of a driver (Dir and Ops read, Log and Adm read and write).
+  getDriverProfile: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/profile` }),
+  },
+  updateDriverProfile: {
+    success: 200,
+    prepare: async () => {
+      const driver = actors.driver!.id;
+      await readyDriver(q, driver, { vehicle: null });
+      return {
+        method: "PATCH",
+        url: `/v1/drivers/${driver}/profile`,
+        body: { vehicle_kind: "moto" },
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select vehicle_kind from core.driver_profiles where driver_id = $1", [
+                driver,
+              ])
+            ).rows,
+          ),
+      };
+    },
   },
   listDevices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/devices" }) },
   deleteDevice: {
@@ -749,6 +778,7 @@ const DEFS: Record<string, Def> = {
     success: 201,
     prepare: async () => {
       const order = await confirmedOrder();
+      await readyDriver(q, actors.driver!.id); // GH-290 R302: zones, papers and presence of the driver
       return {
         method: "POST",
         url: "/v1/dispatch/assignments",
@@ -762,6 +792,7 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => {
       const order = await confirmedOrder();
+      await readyDriver(q, actors.driver!.id);
       const assigned = await call("POST", "/v1/dispatch/assignments", {
         body: { order_id: order, driver_id: actors.driver!.id },
         cookie: actors.operations!.cookie,

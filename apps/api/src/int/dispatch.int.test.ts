@@ -14,6 +14,7 @@ import { dispatchOptions } from "../dispatch/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { readyDriver } from "./driver-ready.ts";
 import { seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-26 (26a): the staff routes of dispatch and incidents over HTTP, against a real database and Redis. The definers and the constraints are
@@ -705,7 +706,11 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
   let driver: { id: string; cookie: string };
   async function confirmed(): Promise<string> {
     const { order } = await onTheRoad();
-    await q("update core.orders set status = 'confirmed' where id = $1", [order]);
+    // GH-290 R302: the pickup délégation is part of the order
+    await q(
+      "update core.orders set status = 'confirmed', departure_zone_id = (select id from core.zones where active order by name limit 1) where id = $1",
+      [order],
+    );
     await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
     return order;
   }
@@ -736,6 +741,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
   }
   beforeAll(async () => {
     driver = await person("driver");
+    await readyDriver(q, driver.id); // GH-290 R302: zones, papers and presence
   });
 
   it("DR08: Log, Ops and Adm get 201 with a `proposed` mission; Agt, SC, Dir, Cpt, Cai, the driver and a customer get 403; no cookie 401; nothing written for the refused", async () => {
@@ -752,6 +758,8 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
         driver_id: driver.id,
         kind: "pickup",
         status: "proposed",
+        via: "app",
+        expires_at: null,
       });
     }
     const order = await confirmed();
@@ -1275,5 +1283,376 @@ describe("GH-26 round 1 (reviewer S2): every staff reason has the same cap, 1 to
     expect(
       (await declare(ops.cookie, parcels[0]!, { ...FROM, reason: "x".repeat(500) })).statusCode,
     ).toBe(201);
+  });
+});
+
+// ---- GH-290 (T14, BO-06, BO-07, R301, R302, R304): the driver is checked, a phone assignment is accepted at once ----------------------------
+
+const sendJson = (method: "GET" | "PATCH", url: string, cookie?: string, body?: unknown) =>
+  app.inject({
+    method,
+    url,
+    remoteAddress: "10.26.0.2",
+    payload: body as object | undefined,
+    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN } : {},
+  }) as unknown as Promise<Res>;
+
+describe("T14 GH-290 R301 R302 R304 BO-07: assign with the rules of the driver (HTTP)", () => {
+  const key = () => ({ "idempotency-key": randomUUID() });
+  const assign = (cookie: string, body: unknown, k: Record<string, string> = key()) =>
+    post("/v1/dispatch/assignments", body, cookie, k);
+  const DAY = 86_400_000;
+  const dateOf = (offsetDays: number) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(
+      new Date(Date.now() + offsetDays * DAY),
+    );
+  let ops: { id: string; cookie: string };
+
+  async function confirmed(extra = ""): Promise<string> {
+    const { order } = await onTheRoad();
+    await q(
+      `update core.orders set status = 'confirmed', departure_zone_id = (select id from core.zones where active order by name limit 1) ${extra} where id = $1`,
+      [order],
+    );
+    await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+    return order;
+  }
+  async function driverWith(o: Parameters<typeof readyDriver>[2] = {}) {
+    const d = await person("driver");
+    await readyDriver(q, d.id, o);
+    return d;
+  }
+  const written = async (order: string) =>
+    one(
+      `select (select count(*) from core.missions where order_id = $1)::int as missions,
+              (select count(*) from core.status_events where order_id = $1)::int as events,
+              (select status from core.orders where id = $1) as status`,
+      [order],
+    );
+  /** The refusal: 422 RULE_REFUSED on driver_id with this reason, in the contract's shape, and nothing written. */
+  async function refused(body: Record<string, unknown>, order: string, reason: string) {
+    const res = await assign(ops.cookie, { order_id: order, ...body });
+    expect([reason, res.statusCode, res.json().error.code, res.json().error.fields]).toEqual([
+      reason,
+      422,
+      "RULE_REFUSED",
+      [{ name: "driver_id", reason }],
+    ]);
+    expect(matchesContract("/v1/dispatch/assignments", "post", 422, res.json())).toBe(true);
+    expect(await written(order)).toEqual({ missions: 0, events: 0, status: "confirmed" });
+  }
+  beforeAll(async () => {
+    ops = await person("operations");
+  });
+
+  it("T14 R301: an order that is not confirmed (received, assigned, in transit) is 409 notAssignable, nothing written", async () => {
+    const driver = await driverWith();
+    for (const status of ["received", "assigned", "in_transit"]) {
+      const order = await confirmed();
+      await q("update core.orders set status = $2 where id = $1", [order, status]);
+      const res = await assign(ops.cookie, { order_id: order, driver_id: driver.id });
+      expect([status, res.statusCode, res.json().error.fields]).toEqual([
+        status,
+        409,
+        [{ name: "order", reason: "notAssignable" }],
+      ]);
+      expect((await written(order)).missions).toBe(0);
+    }
+  });
+
+  it("T14 R302: insurance expired (the day before today in Africa/Tunis, or missing) is 422 insuranceExpired; today is still valid", async () => {
+    const order = await confirmed();
+    for (const insuranceUntil of [dateOf(-1), "2020-01-01", null]) {
+      const d = await driverWith({ insuranceUntil });
+      await refused({ driver_id: d.id }, order, "insuranceExpired");
+    }
+    const today = await driverWith({ insuranceUntil: dateOf(0), inspectionUntil: dateOf(0) });
+    expect((await assign(ops.cookie, { order_id: order, driver_id: today.id })).statusCode).toBe(
+      201,
+    );
+  });
+
+  it("T14 R302: inspection expired or missing is 422 inspectionExpired", async () => {
+    const order = await confirmed();
+    for (const inspectionUntil of [dateOf(-1), null]) {
+      const d = await driverWith({ inspectionUntil });
+      await refused({ driver_id: d.id }, order, "inspectionExpired");
+    }
+  });
+
+  it("T14 R302: a zone the driver does not cover (none, or another délégation) is 422 zoneNotCovered", async () => {
+    const order = await confirmed();
+    const zone = (
+      await one(
+        "select coalesce(o.departure_zone_id, a.zone_id) as z from core.orders o left join core.addresses a on a.id = o.pickup_address_id where o.id = $1",
+        [order],
+      )
+    ).z as string;
+    const other = (await one("select id from core.zones where active and id <> $1 limit 1", [zone]))
+      .id as string;
+    await refused({ driver_id: (await driverWith({ zones: [] })).id }, order, "zoneNotCovered");
+    await refused(
+      { driver_id: (await driverWith({ zones: [other] })).id },
+      order,
+      "zoneNotCovered",
+    );
+    const covered = await driverWith({ zones: [zone] });
+    expect((await assign(ops.cookie, { order_id: order, driver_id: covered.id })).statusCode).toBe(
+      201,
+    );
+  });
+
+  it("T14 R302 G-40: a driver off duty is 422 offDuty (first); on duty with no request within 300 s (stale or never) is 422 notAvailable, never on duty alone", async () => {
+    const order = await confirmed();
+    await refused({ driver_id: (await driverWith({ onDuty: false })).id }, order, "offDuty");
+    const old = new Date(Date.now() - 10 * 60_000);
+    await refused({ driver_id: (await driverWith({ seen: old })).id }, order, "notAvailable");
+    await refused({ driver_id: (await driverWith({ seen: null })).id }, order, "notAvailable");
+    const fresh = await driverWith({ seen: new Date(Date.now() - 60_000) });
+    expect((await assign(ops.cookie, { order_id: order, driver_id: fresh.id })).statusCode).toBe(
+      201,
+    );
+  });
+
+  it("T14 R302: with several reasons the first of the contract's order is the one answered (offDuty before zone and papers)", async () => {
+    const order = await confirmed();
+    const d = await driverWith({ onDuty: false, zones: [], insuranceUntil: null });
+    await refused({ driver_id: d.id }, order, "offDuty");
+    const e = await driverWith({ zones: [], insuranceUntil: null, inspectionUntil: null });
+    await refused({ driver_id: e.id }, order, "zoneNotCovered");
+  });
+
+  it("T14 R304: a cashPickup order that takes the driver over the ceiling is 422 cashCeiling, and nothing is written (no mission, no event, the order stays confirmed)", async () => {
+    const order = await confirmed(", total_millimes = 99999999");
+    const d = await driverWith();
+    await refused({ driver_id: d.id }, order, "cashCeiling");
+    await refused({ driver_id: d.id, via: "phone" }, order, "cashCeiling");
+    // the pickup leg collects only a cashPickup order: the same amount paid at the delivery is not this route's concern
+    const other = await confirmed(", payment_mode = 'cashDelivery', total_millimes = 99999999");
+    expect((await assign(ops.cookie, { order_id: other, driver_id: d.id })).statusCode).toBe(201);
+  });
+
+  it("T14 R304: a driver late with his cash handover is 422 cashNotRemitted, and nothing is written", async () => {
+    const d = await driverWith();
+    const old = await confirmed();
+    const mission = (
+      await one(
+        `insert into core.missions (order_id, driver_id, kind, status, end_reason, offered_at, accepted_at, finished_at)
+         values ($1, $2, 'pickup', 'finished', 'driverRemoved', '2020-01-01', '2020-01-01', '2020-01-02') returning id`,
+        [old, d.id],
+      )
+    ).id as string;
+    const session = (
+      await one(
+        `insert into gestion.cash_sessions (driver_id, status, opened_at) values ($1, 'open', '2020-01-02') returning id`,
+        [d.id],
+      )
+    ).id as string;
+    await q(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes, collected_millimes, collected_at)
+       values ($1, $2, $3, $4, 'b2b', 'freight', 5000, 5000, '2020-01-02')`,
+      [session, d.id, mission, old],
+    );
+    const order = await confirmed();
+    await refused({ driver_id: d.id }, order, "cashNotRemitted");
+  });
+
+  it("T14 BO-07: `via: phone` creates the mission accepted (accepted_at set, expires_at null) and moves the order to assigned; the events carry the staff actor, via and the reason", async () => {
+    const order = await confirmed();
+    const driver = await driverWith();
+    const res = await assign(ops.cookie, {
+      order_id: order,
+      driver_id: driver.id,
+      via: "phone",
+      reason: "appelé à 9 h, accepte",
+    });
+    expect([res.statusCode, res.json()]).toEqual([
+      201,
+      {
+        mission_id: expect.any(String),
+        order_id: order,
+        driver_id: driver.id,
+        kind: "pickup",
+        status: "accepted",
+        via: "phone",
+        expires_at: null,
+      },
+    ]);
+    expect(matchesContract("/v1/dispatch/assignments", "post", 201, res.json())).toBe(true);
+    expect(
+      await one(
+        "select status, accepted_at is not null as has_at from core.missions where id = $1",
+        [res.json().mission_id],
+      ),
+    ).toEqual({ status: "accepted", has_at: true });
+    expect((await written(order)).status).toBe("assigned");
+    expect(
+      (
+        await q(
+          `select subject_type, from_status, to_status, actor_id, via, reason_note from core.status_events where order_id = $1 order by seq`,
+          [order],
+        )
+      ).rows,
+    ).toEqual([
+      {
+        subject_type: "mission",
+        from_status: null,
+        to_status: "accepted",
+        actor_id: ops.id,
+        via: "phone",
+        reason_note: "appelé à 9 h, accepte",
+      },
+      {
+        subject_type: "order",
+        from_status: "confirmed",
+        to_status: "assigned",
+        actor_id: ops.id,
+        via: "phone",
+        reason_note: "appelé à 9 h, accepte",
+      },
+    ]);
+    // the phone route is refused for the same driver rules
+    const stale = await driverWith({ insuranceUntil: null });
+    await refused({ driver_id: stale.id, via: "phone" }, await confirmed(), "insuranceExpired");
+  });
+
+  it("T14 BO-07: without `via` the mission is proposed (via app), the order stays confirmed, one event", async () => {
+    const order = await confirmed();
+    const driver = await driverWith();
+    const res = await assign(ops.cookie, {
+      order_id: order,
+      driver_id: driver.id,
+      reason: "le plus proche",
+    });
+    expect([res.statusCode, res.json().status, res.json().via, res.json().expires_at]).toEqual([
+      201,
+      "proposed",
+      "app",
+      null,
+    ]);
+    expect(await written(order)).toEqual({ missions: 1, events: 1, status: "confirmed" });
+    expect(
+      await one("select via, reason_note from core.status_events where order_id = $1", [order]),
+    ).toEqual({ via: "app", reason_note: "le plus proche" });
+  });
+
+  it("T14 R202: the same key and body answers the same 201 again (a phone assignment too), with one mission and two events", async () => {
+    const order = await confirmed();
+    const driver = await driverWith();
+    const k = key();
+    const body = { order_id: order, driver_id: driver.id, via: "phone" };
+    const first = await assign(ops.cookie, body, k);
+    const again = await assign(ops.cookie, body, k);
+    expect([first.statusCode, again.statusCode, again.json()]).toEqual([201, 201, first.json()]);
+    expect(await written(order)).toEqual({ missions: 1, events: 2, status: "assigned" });
+  });
+});
+
+describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
+  const profile = (id: string) => `/v1/drivers/${id}/profile`;
+  let driver: { id: string; cookie: string };
+  beforeAll(async () => {
+    driver = await person("driver");
+  });
+
+  it("T14 DR19: GET answers empty zones and null fields for a driver never set up; an unknown id or an account that is no driver is 404", async () => {
+    const log = await person("logistics");
+    const res = await sendJson("GET", profile(driver.id), log.cookie);
+    expect([res.statusCode, res.json()]).toEqual([
+      200,
+      {
+        driver_id: driver.id,
+        zones: [],
+        vehicle_kind: null,
+        insurance_until: null,
+        inspection_until: null,
+      },
+    ]);
+    expect(matchesContract("/v1/drivers/{id}/profile", "get", 200, res.json())).toBe(true);
+    expect((await sendJson("GET", profile(randomUUID()), log.cookie)).statusCode).toBe(404);
+    expect(
+      (await sendJson("GET", profile((await person("agent")).id), log.cookie)).statusCode,
+    ).toBe(404);
+  });
+
+  it("T14 DR19: PATCH sets the vehicle and the dates, `zones` replaces the list, the same values again answer 200 with the same body; Dir and Ops read, only Log and Adm write", async () => {
+    const zones = (
+      await q("select id from core.zones where active order by name limit 3")
+    ).rows.map((r) => r.id as string);
+    const log = await person("logistics");
+    const body = {
+      zones: [zones[0], zones[1]],
+      vehicle_kind: "utilitaire_leger",
+      insurance_until: "2027-03-01",
+      inspection_until: "2027-04-02",
+    };
+    const first = await sendJson("PATCH", profile(driver.id), log.cookie, body);
+    expect([first.statusCode, first.json()]).toEqual([
+      200,
+      { driver_id: driver.id, ...body, zones: expect.arrayContaining(body.zones as string[]) },
+    ]);
+    expect(first.json().zones).toHaveLength(2);
+    expect(matchesContract("/v1/drivers/{id}/profile", "patch", 200, first.json())).toBe(true);
+    const again = await sendJson("PATCH", profile(driver.id), log.cookie, body);
+    expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
+    const replaced = await sendJson("PATCH", profile(driver.id), (await person("admin")).cookie, {
+      zones: [zones[2]],
+    });
+    expect([replaced.statusCode, replaced.json().zones, replaced.json().vehicle_kind]).toEqual([
+      200,
+      [zones[2]],
+      "utilitaire_leger",
+    ]);
+    const cleared = await sendJson("PATCH", profile(driver.id), log.cookie, {
+      vehicle_kind: null,
+      insurance_until: null,
+    });
+    expect([cleared.json().vehicle_kind, cleared.json().insurance_until]).toEqual([null, null]);
+    for (const role of ["management", "operations"]) {
+      const who = await person(role);
+      expect([role, (await sendJson("GET", profile(driver.id), who.cookie)).statusCode]).toEqual([
+        role,
+        200,
+      ]);
+      expect([
+        role,
+        (await sendJson("PATCH", profile(driver.id), who.cookie, { vehicle_kind: "moto" }))
+          .statusCode,
+      ]).toEqual([role, 403]);
+    }
+    for (const role of ["agent", "customer_service", "accountant", "cashier", "driver"])
+      expect([
+        role,
+        (await sendJson("GET", profile(driver.id), (await person(role)).cookie)).statusCode,
+      ]).toEqual([role, 403]);
+  });
+
+  it("T14 DR19: an unknown or inactive zone is 400 VALIDATION_FAILED on `zones` and changes nothing; an unknown driver is 404; an empty body or a bad vehicle is 400", async () => {
+    const log = await person("logistics");
+    const zone = (await one("select id from core.zones where active limit 1")).id as string;
+    await sendJson("PATCH", profile(driver.id), log.cookie, { zones: [zone] });
+    const inactive = (
+      await one(
+        "insert into core.zones (name, name_ar, name_en, active) values ('Zone fermée GH-290', 'منطقة مغلقة', 'Closed zone GH-290', false) returning id",
+      )
+    ).id as string;
+    for (const zones of [[randomUUID()], [zone, inactive]]) {
+      const res = await sendJson("PATCH", profile(driver.id), log.cookie, { zones });
+      expect([res.statusCode, res.json().error.code, res.json().error.fields[0].name]).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        "zones",
+      ]);
+    }
+    expect((await sendJson("GET", profile(driver.id), log.cookie)).json().zones).toEqual([zone]);
+    expect(
+      (await sendJson("PATCH", profile(randomUUID()), log.cookie, { vehicle_kind: "moto" }))
+        .statusCode,
+    ).toBe(404);
+    for (const bad of [{}, { vehicle_kind: "camion" }, { insurance_until: "demain" }])
+      expect([
+        JSON.stringify(bad),
+        (await sendJson("PATCH", profile(driver.id), log.cookie, bad)).statusCode,
+      ]).toEqual([JSON.stringify(bad), 400]);
   });
 });

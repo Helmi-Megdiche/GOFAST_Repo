@@ -309,6 +309,8 @@ describe("definer functions", () => {
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
+      "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
+      "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
       "driver_create_account",
       "driver_device_active",
       "driver_device_hint",
@@ -495,6 +497,8 @@ describe("definer functions", () => {
         "assign_mission",
         "dashboard", // GH-26 (0038)
         "declare_loss",
+        "driver_account_exists",
+        "driver_block_reasons",
         "lock_assign",
         "lock_loss",
         "lock_mission",
@@ -521,6 +525,7 @@ describe("definer functions", () => {
           "sms_tracking_payload",
           "assert_order_actor",
           "loss_json", // GH-26: internal, called by the other definers only
+          "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),
