@@ -13,15 +13,15 @@ post:
     `codeOrSignatureAndPhoto`. At `codeOrAgentPhoneWithSignatureAndPhoto` (cash on delivery) a proof without the code needs an agent
     on the phone, which is not in this version (follow-up): a photo or signatureAndPhoto there answers 422 RULE_REFUSED
     `proofKindNotAllowed` on the field `proof.kind` (step 4b), and so does a kind the level does not take. A gated parcel (step 6) is the
-    exception: it answers 422 `agentRequired` for every kind. The images are photos of `POST /v1/missions/{id}/photos` of the
+    exception: it answers 422 `agentRequired` for every kind the level allows (a kind the level does not allow answers `proofKindNotAllowed` first, step 4b). The images are photos of `POST /v1/missions/{id}/photos` of the
     parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`,
     `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the
     offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401
-    gate applies to every kind (a gated parcel answers 422 `agentRequired` for a photo too). The 400s for the photos (`proof.photo_id`
+    gate applies to every kind the level allows (a gated parcel answers 422 `agentRequired` for a photo too). A photo proof on a mission that never arrived answers 409 `illegalMove`. The 400s for the photos (`proof.photo_id`
     or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice
     in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: step 4a below. A photo is marked used when a proof row is stored
     (`verified` or `rejected`), not on a 400 or a 422. A photo proof carries no `checked_offline`: it always follows the offline time and
-    state rules (steps 5 and 6), its window is the acceptance plus the offline validity setting, and the R401 count is not touched.
+    state rules (steps 5 and 6), it has no upper time cap from the offline validity setting (provisional, team choice): `occurred_at` is not before the acceptance or the arrival, not after the reception plus the skew, and never before the driver's previous event, and `client_sent_at` is within the skew (`clockUntrusted`); a late queued proof is still caught by `missionEnded` or `stateChanged`. The R401 count is not touched.
 
     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew
     setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his
