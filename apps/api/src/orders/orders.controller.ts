@@ -39,7 +39,18 @@ type ListParams = {
   tracking?: string;
   cursor?: string;
   limit?: number | string;
+  // BO-03 (GH-221): the staff filters, as the query string gives them (the guard has checked them against the contract).
+  q?: string;
+  service?: string | string[];
+  zone?: string;
+  driver_id?: string;
+  unassigned?: string;
+  late?: string;
 };
+
+/** The guard validated `true` or `false`; the handler gets the string. */
+const flag = (v: string | undefined): boolean | undefined =>
+  v === undefined ? undefined : v === "true";
 
 /** The orders of GH-22 (PR 4b-2a). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
@@ -104,6 +115,12 @@ export class OrdersController {
       tracking: query.tracking,
       cursor: query.cursor,
       limit,
+      q: query.q,
+      service: query.service === undefined ? undefined : [query.service].flat(),
+      zone: query.zone,
+      driver_id: query.driver_id,
+      unassigned: flag(query.unassigned),
+      late: flag(query.late),
     });
   }
 

@@ -30,6 +30,23 @@ class StubController {
     if (slow) await new Promise((r) => setTimeout(r, 50));
     return { n, quote_id: body.quote_id };
   }
+  @Get("customers")
+  @HttpCode(200)
+  @Operation("findCustomer")
+  customer() {
+    return {
+      id: "11111111-1111-4111-8111-111111111111",
+      kind: "customer",
+      name: "Test",
+      phone_verified: true,
+    };
+  }
+  @Get("orders")
+  @HttpCode(200)
+  @Operation("listOrders")
+  list() {
+    return { items: [], next_cursor: null };
+  }
   @Patch("me")
   @Operation("updateMe")
   updateMe() {
@@ -275,5 +292,83 @@ describe("idempotency (R202)", () => {
     } finally {
       slow = false;
     }
+  });
+});
+
+describe("BO-03 BO-04 DR04 DR12 GH-221: the guard in front of findCustomer and the staff filters of listOrders", () => {
+  const PHONE = "/v1/customers?phone=%2B21620000001";
+
+  it.each(["agent", "operations", "admin"])(
+    "DR04 DR12: %s may look a customer up by phone",
+    async (role) => {
+      const r = await send("GET", PHONE, { headers: as(role, null) });
+      expect(r.statusCode).toBe(200);
+      expect(matchesContract("/v1/customers", "get", 200, r.json())).toBe(true);
+    },
+  );
+
+  it.each([
+    "individual",
+    "merchant",
+    "driver",
+    "logistics",
+    "customer_service",
+    "accountant",
+    "management",
+    "cashier",
+  ])("DR04: %s gets 403 ACCESS_DENIED on findCustomer, before the phone is read", async (role) => {
+    const r = await send("GET", "/v1/customers", { headers: as(role, null) });
+    expect([r.statusCode, r.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
+  });
+
+  it("findCustomer needs a session", async () => {
+    expect((await send("GET", PHONE)).statusCode).toBe(401);
+  });
+
+  it.each([
+    "",
+    "?phone=",
+    "?phone=20123456",
+    "?phone=%2B21620123",
+    "?phone=%2B33612345678",
+    "?phone=%2B216201234567",
+  ])(
+    "findCustomer with %j as the query is 400 VALIDATION_FAILED on `phone` (no other search, no list)",
+    async (query) => {
+      const r = await send("GET", `/v1/customers${query}`, { headers: as("agent", null) });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().error.fields.map((f: { name: string }) => f.name)).toContain("phone");
+    },
+  );
+
+  it.each([
+    "q=abc",
+    "service=express&service=standard",
+    "zone=11111111-1111-4111-8111-111111111111",
+    "driver_id=11111111-1111-4111-8111-111111111111",
+    "unassigned=true",
+    "unassigned=false",
+    "late=true",
+  ])(
+    "%s: well-formed staff filters pass the guard for every list role (a customer is refused by the service, not here)",
+    async (query) => {
+      for (const role of ["individual", "agent", "logistics", "customer_service"]) {
+        const r = await send("GET", `/v1/orders?${query}`, { headers: as(role, null) });
+        expect([role, r.statusCode]).toEqual([role, 200]);
+      }
+    },
+  );
+
+  it.each([
+    "q=",
+    `q=${"x".repeat(101)}`,
+    "service=air",
+    "zone=nope",
+    "driver_id=1",
+    "unassigned=maybe",
+    "late=1x",
+  ])("BO-03: %s is 400 VALIDATION_FAILED from the contract", async (query) => {
+    const r = await send("GET", `/v1/orders?${query}`, { headers: as("agent", null) });
+    expect([r.statusCode, r.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
   });
 });
