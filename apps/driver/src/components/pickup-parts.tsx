@@ -40,6 +40,9 @@ const EXPLAINED = [
   "reasonNoteRequired",
   "photoUsed",
   "invalidRequest",
+  "unknownParcel",
+  "parcelState",
+  "offline",
 ] as const;
 type Explained = (typeof EXPLAINED)[number];
 const isExplained = (reason: MissionRefusal): reason is Explained =>

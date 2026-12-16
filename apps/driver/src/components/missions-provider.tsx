@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useDeliveryMemory, type DeliveryMemory } from "@/components/delivery-memory";
 import { useSession } from "@/components/require-session";
 import { createServerClock } from "@/lib/server-clock";
 import { DutyRefused, dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
@@ -32,6 +33,8 @@ type MissionsState = {
   serverNowMs(): number;
   /** Keeps the server time of an answer (`serverNow`) for `serverNowMs`. */
   noteServerTime(serverNowIso: string): void;
+  /** LIV-06, R402: the settled parcels and the proofs waiting for the final check (memory only, gone at sign-out). */
+  delivery: DeliveryMemory;
 };
 
 const MissionsContext = createContext<MissionsState | null>(null);
@@ -139,6 +142,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [driverId, refresh],
   );
 
+  const delivery = useDeliveryMemory({ noteServerTime, refresh });
+
   const value = useMemo(
     () => ({
       duty,
@@ -151,6 +156,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       refresh,
       serverNowMs,
       noteServerTime,
+      delivery,
     }),
     [
       duty,
@@ -163,6 +169,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       refresh,
       serverNowMs,
       noteServerTime,
+      delivery,
     ],
   );
   return <MissionsContext value={value}>{children}</MissionsContext>;

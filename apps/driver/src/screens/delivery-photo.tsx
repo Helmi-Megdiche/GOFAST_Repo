@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
+import { Alert, Button, Icon } from "@fastgo/ui";
+import { DeliveryGate } from "@/components/delivery-gate";
+import { useMissions } from "@/components/missions-provider";
+import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
+import { SignaturePad } from "@/components/signature-pad";
+import {
+  missionPort,
+  type Mission,
+  type MissionRefusal,
+  type PhotoResult,
+  type ProofInput,
+  type ProofPosition,
+} from "@/lib/data";
+import { proofKinds } from "@/lib/delivery-proof";
+import { preparePhoto } from "@/lib/photo";
+import { currentPosition } from "@/lib/position";
+
+type Problem =
+  | { kind: "refusal"; reason: MissionRefusal }
+  | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" | "needsNetwork" }
+  | { kind: "sig" | "photoMissing" }
+  | null;
+type Pending = {
+  eventId: string;
+  occurredAt: string;
+  proof: ProofInput;
+  position?: ProofPosition;
+};
+
+/**
+ * AL11 (LIV-06, LIV-07, T16): the recipient has no code. Signature and photo (levels `codeOrPhotoWithPosition` and
+ * `codeOrSignatureAndPhoto`), or a photo with the position when the level allows it and the phone gives one. At the cash-on-delivery
+ * level there is no such path: an agent validates by phone (no number, no call button: the contract gives none).
+ */
+function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
+  const t = useTranslations("driverApp.deliveryProof");
+  const tc = useTranslations("driverApp.code");
+  const tp = useTranslations("driverApp.pickup");
+  const locale = useLocale();
+  const navigate = useNavigate();
+  const { noteServerTime, refresh, delivery } = useMissions();
+  const kinds = proofKinds(mission.proofLevel);
+  const allowed = kinds.length > 1;
+  const canPhotoOnly = kinds.includes("photo");
+  const [position, setPosition] = useState<ProofPosition | null | "waiting">(
+    canPhotoOnly ? "waiting" : null,
+  );
+  const [signed, setSigned] = useState(false);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const keys = useRef({ photo: "", signature: "" });
+  const ids = useRef<{ photo: string | null; signature: string | null }>({
+    photo: null,
+    signature: null,
+  });
+  const pending = useRef<Pending | null>(null);
+  const problemRef = useRef<HTMLDivElement>(null);
+  const detail = `/${locale}/missions/${mission.id}`;
+  // Photo only when the level allows it and the phone gave a position; otherwise the signature comes with the photo.
+  const photoOnly = canPhotoOnly && position !== "waiting" && position !== null;
+
+  useEffect(() => {
+    if (!canPhotoOnly) return;
+    let alive = true;
+    void currentPosition(8000).then((p) => {
+      if (alive) setPosition(p);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [canPhotoOnly]);
+
+  useEffect(() => {
+    if (photo === null) return;
+    const url = URL.createObjectURL(photo);
+    queueMicrotask(() => setPreview(url));
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  useEffect(() => {
+    if (problem !== null) problemRef.current?.focus();
+  }, [problem]);
+
+  async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file === undefined) return;
+    const ready = await preparePhoto(file);
+    if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
+    keys.current.photo = crypto.randomUUID();
+    ids.current.photo = null;
+    setProblem(null);
+    setPhoto(ready);
+  }
+
+  const exportSignature = () =>
+    new Promise<Blob | null>((resolve) => {
+      if (canvas.current === null) return resolve(null);
+      canvas.current.toBlob(resolve, "image/png");
+    });
+
+  function photoProblem(result: Extract<PhotoResult, { ok: false }>): Problem {
+    switch (result.reason) {
+      case "invalidPhoto":
+        return { kind: "photo", key: "photoInvalid" };
+      case "photoRefused":
+        return { kind: "photo", key: "photoRefused" };
+      case "missionEnded":
+        return { kind: "photo", key: "photoMissionEnded" };
+      case "unavailable":
+        // Photos need the network (offline photos are LIV-10).
+        return { kind: "photo", key: "needsNetwork" };
+      default:
+        return { kind: "refusal", reason: result.reason };
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (pending.current !== null) return void send(pending.current);
+    if (!photoOnly && !signed) return setProblem({ kind: "sig" });
+    if (photo === null) return setProblem({ kind: "photoMissing" });
+    setBusy(true);
+    setProblem(null);
+    try {
+      if (ids.current.photo === null) {
+        const up = await missionPort().uploadPhoto(mission.id, photo, keys.current.photo);
+        if (!up.ok) {
+          setProblem(photoProblem(up));
+          setBusy(false);
+          return;
+        }
+        ids.current.photo = up.photoId;
+      }
+      let proof: ProofInput;
+      if (photoOnly) proof = { kind: "photo", photoId: ids.current.photo };
+      else {
+        if (ids.current.signature === null) {
+          const blob = await exportSignature();
+          if (blob === null) {
+            setProblem({ kind: "sig" });
+            setBusy(false);
+            return;
+          }
+          keys.current.signature ||= crypto.randomUUID();
+          const up = await missionPort().uploadPhoto(mission.id, blob, keys.current.signature);
+          if (!up.ok) {
+            setProblem(photoProblem(up));
+            setBusy(false);
+            return;
+          }
+          ids.current.signature = up.photoId;
+        }
+        proof = {
+          kind: "signatureAndPhoto",
+          signaturePhotoId: ids.current.signature,
+          photoId: ids.current.photo,
+        };
+      }
+      pending.current = {
+        eventId: crypto.randomUUID(),
+        occurredAt: new Date().toISOString(),
+        proof,
+        ...(photoOnly && typeof position === "object" && position !== null ? { position } : {}),
+      };
+    } catch {
+      setProblem({ kind: "refusal", reason: "unavailable" });
+      setBusy(false);
+      return;
+    }
+    await send(pending.current);
+  }
+
+  async function send(event: Pending) {
+    setLocked(true);
+    setBusy(true);
+    setProblem(null);
+    try {
+      const out = await missionPort().submitProof(mission.id, parcelId, {
+        eventId: event.eventId,
+        occurredAt: event.occurredAt,
+        clientSentAt: new Date().toISOString(),
+        proof: event.proof,
+        ...(event.position === undefined ? {} : { position: event.position }),
+      });
+      noteServerTime(out.serverNow);
+      if (out.ok && out.status === "verified") {
+        delivery.settle(parcelId, "handedOver");
+        if (out.missionStatus === "finished") {
+          delivery.finish(mission.id, { trackingCode: mission.trackingCode, at: event.occurredAt });
+          void navigate(`${detail}/termine`, { replace: true });
+        } else void navigate(detail, { replace: true });
+        void refresh();
+        return;
+      }
+      if (out.ok) {
+        pending.current = null;
+        setLocked(false);
+        return setProblem({ kind: "refusal", reason: "illegalMove" });
+      }
+      if (out.reason !== "unavailable" && out.reason !== "offline") {
+        pending.current = null;
+        setLocked(false);
+      }
+      if (out.reason === "photoUsed") {
+        ids.current = { photo: null, signature: null };
+        keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
+      }
+      const reason: MissionRefusal =
+        out.reason === "codeInvalid" || out.reason === "agentRequired"
+          ? "invalidRequest"
+          : out.reason === "positionRequired" || out.reason === "proofKindNotAllowed"
+            ? "invalidRequest"
+            : out.reason;
+      setProblem({ kind: "refusal", reason });
+    } catch {
+      setProblem({ kind: "refusal", reason: "unavailable" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!allowed)
+    return (
+      <div className="flex flex-col gap-5 px-4 py-4">
+        <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
+        <StepHeading>{t("noCode")}</StepHeading>
+        <Alert tone="info" className="text-start">
+          {tc("agentOnly")}
+        </Alert>
+      </div>
+    );
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className="flex flex-col gap-5 px-4 py-4"
+    >
+      <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
+      <StepHeading>{photoOnly ? t("titlePhoto") : t("title")}</StepHeading>
+
+      {canPhotoOnly ? (
+        <p role="status" className="text-sm text-muted">
+          {position === "waiting"
+            ? t("positionWaiting")
+            : position === null
+              ? t("positionNone")
+              : t("positionOk")}
+        </p>
+      ) : null}
+
+      {photoOnly ? null : (
+        <section aria-labelledby="sig-title" className="flex flex-col gap-2">
+          <h2 id="sig-title" className="font-semibold">
+            {t("sigTitle")}
+          </h2>
+          <SignaturePad
+            canvasRef={canvas}
+            signed={signed}
+            onSignedChange={setSigned}
+            disabled={locked || busy}
+          />
+        </section>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <h2 className="font-semibold">{t("photoTitle")}</h2>
+        <input
+          id="delivery-photo"
+          type="file"
+          accept="image/jpeg,image/png"
+          capture="environment"
+          disabled={locked || busy}
+          aria-required
+          onChange={(event) => void choosePhoto(event)}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor="delivery-photo"
+          className="inline-flex h-[54px] cursor-pointer items-center justify-center gap-2 rounded-lg border-[1.5px] border-ink bg-surface px-4 font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-orange-dark"
+        >
+          <Icon name="scan" />
+          {photo === null ? t("photo") : t("photoChange")}
+        </label>
+        {preview === null || photo === null ? null : (
+          <img
+            src={preview}
+            alt={t("photoPreview")}
+            className="max-h-60 w-full rounded-lg object-contain"
+          />
+        )}
+      </div>
+
+      {locked ? (
+        <Alert tone="warning" className="text-start">
+          {tp("pendingLocked")}
+        </Alert>
+      ) : null}
+
+      {problem === null ? null : (
+        <div ref={problemRef} tabIndex={-1} className="outline-none">
+          {problem.kind === "refusal" ? (
+            <RefusalAlert reason={problem.reason} />
+          ) : (
+            <Alert tone="error" className="text-start">
+              {problem.kind === "photo"
+                ? t(problem.key)
+                : problem.kind === "sig"
+                  ? t("sigMissing")
+                  : t("photoMissing")}
+            </Alert>
+          )}
+        </div>
+      )}
+
+      <Button type="submit" size="lg" fullWidth disabled={busy || position === "waiting"}>
+        {busy ? t("sending") : locked ? tp("retry") : t("send")}
+      </Button>
+    </form>
+  );
+}
+
+/** `missions/:id/remise/:parcelId/photo`. */
+export function DeliveryPhotoScreen() {
+  return (
+    <DeliveryGate withParcel>
+      {(mission, parcelId) => <PhotoStep mission={mission} parcelId={parcelId} />}
+    </DeliveryGate>
+  );
+}

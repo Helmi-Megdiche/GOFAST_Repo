@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Button, Icon, Ltr } from "@fastgo/ui";
 import { Money } from "@/components/format";
@@ -14,7 +14,7 @@ import {
   useRouteMission,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
-import { NotYetScreen } from "@/screens/not-yet";
+import { DeliveryDetail } from "@/screens/delivery-detail";
 
 type Pending = { eventId: string; occurredAt: string };
 
@@ -131,24 +131,17 @@ function PickupDetail({ mission }: { mission: Mission }) {
   );
 }
 
-/** The tab bar is hidden on `missions/:id`, so the not-yet screen of a delivery mission needs its own way back. */
-function DeliveryNotYet() {
-  const t = useTranslations("driverApp.pickup");
-  const base = useBase();
-  return (
-    <div className="flex flex-col px-4 py-4">
-      <BackLink to={base}>{t("back")}</BackLink>
-      <NotYetScreen />
-    </div>
-  );
-}
-
-/** `missions/:id`: AL06 for a pickup mission; a delivery mission shows the "not available yet" screen until D3. */
+/** `missions/:id`: AL06 for a pickup mission; a delivery mission is AL09 (`delivery-detail.tsx`). */
 export function MissionDetailScreen() {
-  const { mission } = useRouteMission();
+  const { id, mission } = useRouteMission();
+  const { delivery } = useMissions();
+  const locale = useLocale();
+  // The final check of the last parcel came back and the list no longer holds the mission: AL13, not "this mission no longer exists".
+  if (mission === null && delivery.finished(id) !== null)
+    return <Navigate to={`/${locale}/missions/${id}/termine`} replace />;
   return (
     <MissionGate mission={mission}>
-      {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <DeliveryNotYet />)}
+      {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <DeliveryDetail mission={m} />)}
     </MissionGate>
   );
 }

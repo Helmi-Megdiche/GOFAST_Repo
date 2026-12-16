@@ -186,7 +186,7 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("alert")).toHaveText(t.pickupFail.photoInvalid);
     });
 
-    test("LIV-05 Collecte impossible and the scan need the mission arrived; a delivery mission shows the not-yet screen", async ({
+    test("LIV-05 Collecte impossible and the scan need the mission arrived; a delivery mission is AL09 with its own way back", async ({
       page,
     }) => {
       await open(page, locale, pickup("accepted"));
@@ -196,7 +196,7 @@ for (const locale of LOCALES) {
       await page.goto(`/${locale.code}/missions/p1/collecte-impossible`);
       await here(page);
       await page.goto(`/${locale.code}/missions/mis-2`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.notYet.title);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.delivery.title);
       const back = page.getByRole("link", { name: t.pickup.back });
       await expect(back).toBeVisible();
       await back.click();
