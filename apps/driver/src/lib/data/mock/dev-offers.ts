@@ -44,7 +44,13 @@ export function createDevOfferTool(
         pickup: OFFER_STOPS.pickup,
         delivery: OFFER_STOPS.delivery,
         parcels: { count: 1, size: "small", weightGrams: 2000 },
-        items: [{ parcelId: `par-${crypto.randomUUID()}`, barcode: `${trackingCode}-1` }],
+        items: [
+          {
+            parcelId: `par-${crypto.randomUUID()}`,
+            barcode: `${trackingCode}-1`,
+            offlineCheck: null,
+          },
+        ],
         cashMillimes: 48_500,
         proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
         offeredAt: new Date(at).toISOString(),

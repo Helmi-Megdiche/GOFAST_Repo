@@ -38,6 +38,23 @@ const AMEL = stop("Amel B.", "Rue Ibn Khaldoun", "Bab Bhar", 36.8065, 10.1815, {
 const KARIM = stop("Karim S.", "Lac 1", "Les Berges du Lac", 36.832, 10.24);
 const DEPOT_FAKE = stop("Dépôt fictif", "Rue du Test", "Tunis Ville", 36.8, 10.17);
 
+/**
+ * LIV-06, R402: the parcels of the delivery fixtures have UUIDs (the offline fingerprint needs one). The recipient codes are fake and live
+ * here only: a mission row never holds a code, and the screens never see one. `fingerprint` is the first byte of PBKDF2 over the fake
+ * code, `DELIVERY_SALT` and the parcel id at `DELIVERY_ITERATIONS` (a unit test recomputes it). Low iterations, for speed.
+ */
+export const DELIVERY_PARCEL_A = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
+export const DELIVERY_PARCEL_B = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a02";
+export const DELIVERY_PARCEL_COD = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a03";
+/** Bytes 00 01 02 ... 0f, base64url without padding (the contract's example). */
+export const DELIVERY_SALT = "AAECAwQFBgcICQoLDA0ODw";
+export const DELIVERY_ITERATIONS = 1000;
+export const DELIVERY_SECRETS: Readonly<Record<string, { code: string; fingerprint: string }>> = {
+  [DELIVERY_PARCEL_A]: { code: "4821", fingerprint: "d8" },
+  [DELIVERY_PARCEL_B]: { code: "7306", fingerprint: "77" },
+  [DELIVERY_PARCEL_COD]: { code: "1593", fingerprint: "13" },
+};
+
 export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
   {
     id: "mis-1",
@@ -49,7 +66,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
     pickup: YASMINE,
     delivery: AMEL,
     parcels: { count: 1, size: "small", weightGrams: 2000 },
-    items: [{ parcelId: "par-1", barcode: "FG-7K4M-2QXP-1" }],
+    items: [{ parcelId: "par-1", barcode: "FG-7K4M-2QXP-1", offlineCheck: null }],
     cashMillimes: 48_500,
     proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
     offeredAt: "2026-12-09T08:00:00.000Z",
@@ -66,8 +83,8 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
     delivery: AMEL,
     parcels: { count: 2, size: "medium", weightGrams: 4500 },
     items: [
-      { parcelId: "par-2a", barcode: "FG-3H9D-8WLN-1" },
-      { parcelId: "par-2b", barcode: "FG-3H9D-8WLN-2" },
+      { parcelId: DELIVERY_PARCEL_A, barcode: "FG-3H9D-8WLN-1", offlineCheck: null },
+      { parcelId: DELIVERY_PARCEL_B, barcode: "FG-3H9D-8WLN-2", offlineCheck: null },
     ],
     cashMillimes: null,
     proofLevel: "codeOrPhotoWithPosition",
@@ -84,7 +101,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
     pickup: KARIM,
     delivery: YASMINE,
     parcels: { count: 1, size: "document", weightGrams: 300 },
-    items: [{ parcelId: "par-3", barcode: "FG-5R2T-6BVC-1" }],
+    items: [{ parcelId: "par-3", barcode: "FG-5R2T-6BVC-1", offlineCheck: null }],
     cashMillimes: null,
     proofLevel: "codeOrSignatureAndPhoto",
     offeredAt: "2026-12-09T08:20:00.000Z",
@@ -101,13 +118,34 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
     pickup: DEPOT_FAKE,
     delivery: AMEL,
     parcels: { count: 1, size: "small", weightGrams: 1000 },
-    items: [{ parcelId: "par-amine", barcode: "FG-9Z1X-4MKP-1" }],
+    items: [{ parcelId: "par-amine", barcode: "FG-9Z1X-4MKP-1", offlineCheck: null }],
     cashMillimes: null,
     proofLevel: "codeOrPhotoWithPosition",
     offeredAt: "2026-12-09T08:30:00.000Z",
     expiresAt: "2026-12-09T08:32:00.000Z",
   },
 ];
+
+/**
+ * A second delivery, at the cash-on-delivery level (the agent path of LIV-06: no photo kind). Not seeded: the list of Sami stays the three
+ * missions of the AL04 mockup. A test or the e2e stores it with the missions table.
+ */
+export const FIXTURE_DELIVERY_COD: FixtureMission = {
+  id: "mis-cod",
+  driverId: SAMI_ID,
+  kind: "delivery",
+  status: "accepted",
+  trackingCode: "FG-2B6F-9CTR",
+  offer: "express",
+  pickup: KARIM,
+  delivery: AMEL,
+  parcels: { count: 1, size: "small", weightGrams: 1500 },
+  items: [{ parcelId: DELIVERY_PARCEL_COD, barcode: "FG-2B6F-9CTR-1", offlineCheck: null }],
+  cashMillimes: 48_500,
+  proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
+  offeredAt: "2026-12-09T08:40:00.000Z",
+  expiresAt: "2026-12-09T08:42:00.000Z",
+};
 
 /** Stops used by the dev button "send a new offer". Coordinates are fake. */
 export const OFFER_STOPS = { pickup: YASMINE, delivery: AMEL } as const;

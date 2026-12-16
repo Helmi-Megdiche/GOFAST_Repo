@@ -41,8 +41,8 @@ const B = "FG-TEST-0001-2";
 const mission = {
   id: "m1",
   items: [
-    { parcelId: "pa", barcode: A },
-    { parcelId: "pb", barcode: B },
+    { parcelId: "pa", barcode: A, offlineCheck: null },
+    { parcelId: "pb", barcode: B, offlineCheck: null },
   ],
 } as never;
 let root: Root;

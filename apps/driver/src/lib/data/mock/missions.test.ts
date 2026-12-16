@@ -1,17 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  offlineFingerprint,
   MISSION_ACCEPT_DELAY_S,
   MISSION_NEXT,
   REFUSAL_REASON_MAX_LENGTH,
   type MissionStatus,
 } from "@fastgo/domain";
 import { AMINE, SAMI } from "../fixtures/drivers";
-import { FIXTURE_MISSIONS, type FixtureMission } from "../fixtures/missions";
+import {
+  DELIVERY_ITERATIONS,
+  DELIVERY_PARCEL_A,
+  DELIVERY_PARCEL_B,
+  DELIVERY_SALT,
+  DELIVERY_SECRETS,
+  FIXTURE_DELIVERY_COD,
+  FIXTURE_MISSIONS,
+  type FixtureMission,
+} from "../fixtures/missions";
+import { base64urlToBytes, proofKinds } from "../../delivery-proof";
+import type { FailedParcel, ProofInput, ProofRequest } from "../ports";
 import { createMockAuthPort, enrollDevice } from "./auth";
 import { createDevOfferTool } from "./dev-offers";
 import { createMockDutyPort } from "./duty";
-import { createMockMissionPort } from "./missions";
-import { MISSIONS_KEY } from "./tables";
+import { R401_MAX_WRONG_CODES, createMockMissionPort } from "./missions";
+import { MISSIONS_KEY, OFFLINE_KEY } from "./tables";
 
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
@@ -499,8 +511,8 @@ describe("mission port: arrived event (LIV-06)", () => {
 
 describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
   const items = [
-    { parcelId: "p1", barcode: "FG-TEST-0001-1" },
-    { parcelId: "p2", barcode: "FG-TEST-0001-2" },
+    { parcelId: "p1", barcode: "FG-TEST-0001-1", offlineCheck: null },
+    { parcelId: "p2", barcode: "FG-TEST-0001-2", offlineCheck: null },
   ];
   const ev = { eventId: "e1", occurredAt: new Date(T0).toISOString() };
   const photo = (type = "image/jpeg", size = 10) => new Blob([new Uint8Array(size)], { type });
@@ -722,5 +734,347 @@ describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
     const list = (await port.list(SAMI.id)).missions;
     expect(list.find((m) => m.id === "m1")?.items).toEqual([]);
     expect(list.find((m) => m.id === "m2")?.items).toEqual(items);
+  });
+});
+
+describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401, R402, T15, T16, T18)", () => {
+  const A = DELIVERY_PARCEL_A;
+  const B = DELIVERY_PARCEL_B;
+  const items = [
+    { parcelId: A, barcode: "FG-TEST-0002-1", offlineCheck: null },
+    { parcelId: B, barcode: "FG-TEST-0002-2", offlineCheck: null },
+  ];
+  const at = new Date(T0 - 1000).toISOString();
+  let n = 0;
+  const req = (proof: ProofInput, extra: Partial<ProofRequest> = {}): ProofRequest => ({
+    eventId: `ev-${++n}`,
+    occurredAt: at,
+    clientSentAt: new Date(T0).toISOString(),
+    proof,
+    ...extra,
+  });
+  const code = (c: string, offline = false, failed = 0): ProofInput => ({
+    kind: "code",
+    code: c,
+    checkedOffline: offline,
+    offlineFailedAttempts: failed,
+  });
+  const POS = { lat: 36.8, lng: 10.18, accuracyM: 10 };
+  const arrived = (extra: Partial<FixtureMission> = {}) =>
+    putMissions({ id: "d1", kind: "delivery", status: "arrived", items, ...extra });
+  const photo = async (key = `k${++n}`) => {
+    const up = await port.uploadPhoto(
+      "d1",
+      new Blob([new Uint8Array(5)], { type: "image/jpeg" }),
+      key,
+    );
+    return up.ok ? up.photoId : "";
+  };
+  const parcelsOf = (id: string) =>
+    (rowOf(id)?.deliveryParcels ?? {}) as Record<
+      string,
+      { status: string; wrong: number; gated: boolean }
+    >;
+
+  it("R402 the fixture fingerprints are the PBKDF2 ones and the delivery missions expose the offline check only while accepted or arrived", async () => {
+    for (const [parcelId, secret] of Object.entries(DELIVERY_SECRETS))
+      expect(
+        await offlineFingerprint(
+          secret.code,
+          base64urlToBytes(DELIVERY_SALT)!,
+          parcelId,
+          DELIVERY_ITERATIONS,
+        ),
+      ).toBe(secret.fingerprint);
+    putMissions({ id: "d1", kind: "delivery", status: "accepted", items });
+    const read = await port.list(SAMI.id);
+    expect(read.missions[0]!.items[0]!.offlineCheck).toMatchObject({
+      alg: "pbkdf2-sha256-t8",
+      iterations: DELIVERY_ITERATIONS,
+      fingerprint: "d8",
+      maxAttempts: R401_MAX_WRONG_CODES,
+    });
+    putMissions({ id: "d1", kind: "pickup", status: "accepted", items });
+    expect((await port.list(SAMI.id)).missions[0]!.items[0]!.offlineCheck).toBeNull();
+    // the stored table never holds the check
+    expect(stored()).not.toContain("pbkdf2");
+  });
+
+  it("T15 R401 a right code hands the parcel over and the mission finishes when every parcel is settled", async () => {
+    arrived();
+    const first = await port.submitProof("d1", A, req(code("4821")));
+    expect(first).toMatchObject({
+      ok: true,
+      status: "verified",
+      reason: null,
+      missionStatus: "arrived",
+    });
+    expect(parcelsOf("d1")[A]!.status).toBe("handed_over");
+    const second = await port.submitProof("d1", B, req(code("7306")));
+    expect(second).toMatchObject({ ok: true, status: "verified", missionStatus: "finished" });
+    expect(statusOf("d1")).toBe("finished");
+  });
+
+  it("T15 R401 a wrong code online is codeInvalid with the attempts left, then agentRequired at the limit (provisional 5)", async () => {
+    arrived();
+    for (let i = 1; i < R401_MAX_WRONG_CODES; i++)
+      expect(await port.submitProof("d1", A, req(code("0000")))).toMatchObject({
+        ok: false,
+        reason: "codeInvalid",
+        attemptsLeft: R401_MAX_WRONG_CODES - i,
+      });
+    expect(await port.submitProof("d1", A, req(code("0000")))).toMatchObject({
+      ok: false,
+      reason: "agentRequired",
+    });
+    // gated: even the right code answers agentRequired, nothing is handed over
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "agentRequired",
+    });
+    expect(parcelsOf("d1")[A]!.status).toBe("in_transit");
+    // the other parcel is not affected
+    expect(await port.submitProof("d1", B, req(code("7306")))).toMatchObject({ ok: true });
+  });
+
+  it("T16 R401 R402 an offline proof the server refuses is 200 rejected codeInvalid and closes the gate", async () => {
+    arrived();
+    expect(await port.submitProof("d1", A, req(code("0000", true, 1)))).toMatchObject({
+      ok: true,
+      status: "rejected",
+      reason: "codeInvalid",
+      missionStatus: "arrived",
+    });
+    expect(parcelsOf("d1")[A]).toMatchObject({ status: "in_transit", gated: true, wrong: 2 });
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "agentRequired",
+    });
+    // the offline check is gone on the next read
+    expect((await port.list(SAMI.id)).missions[0]!.items[0]!.offlineCheck).toBeNull();
+  });
+
+  it("T16 an offline right code is verified, and the phone's reported wrongs are added to the count", async () => {
+    arrived();
+    expect(await port.submitProof("d1", A, req(code("4821", true, 2)))).toMatchObject({
+      ok: true,
+      status: "verified",
+    });
+    expect(parcelsOf("d1")[A]).toMatchObject({ status: "handed_over", wrong: 2 });
+    // reported wrongs at the limit are a tampered app: rejected, gate closed, even with the right code
+    expect(
+      await port.submitProof("d1", B, req(code("7306", true, R401_MAX_WRONG_CODES))),
+    ).toMatchObject({ ok: true, status: "rejected", reason: "codeInvalid" });
+  });
+
+  it("T16 a replay by event id answers the first verdict and writes nothing; another use of the id is eventReused", async () => {
+    arrived();
+    const r = req(code("0000"));
+    const first = await port.submitProof("d1", A, r);
+    const before = stored();
+    expect(await port.submitProof("d1", A, r)).toEqual(first);
+    expect(stored()).toBe(before);
+    expect(
+      await port.submitProof("d1", A, { ...r, occurredAt: new Date(T0 - 5).toISOString() }),
+    ).toMatchObject({
+      reason: "eventReused",
+    });
+    expect(await port.submitProof("d1", B, r)).toMatchObject({ reason: "eventReused" });
+  });
+
+  it("LIV-07 a kind the level does not take is proofKindNotAllowed; a photo needs the position", async () => {
+    arrived({ proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto" });
+    const id = await photo();
+    expect(
+      await port.submitProof("d1", A, req({ kind: "photo", photoId: id }, { position: POS })),
+    ).toMatchObject({
+      reason: "proofKindNotAllowed",
+    });
+    arrived({ proofLevel: "codeOrSignatureAndPhoto" });
+    expect(
+      await port.submitProof("d1", A, req({ kind: "photo", photoId: id }, { position: POS })),
+    ).toMatchObject({
+      reason: "proofKindNotAllowed",
+    });
+    arrived({ proofLevel: "codeOrPhotoWithPosition" });
+    const p = await photo();
+    expect(await port.submitProof("d1", A, req({ kind: "photo", photoId: p }))).toMatchObject({
+      reason: "positionRequired",
+    });
+  });
+
+  it("LIV-07 a photo proof with a position hands the parcel over, uses the photo once, and the same photo twice is photoUsed", async () => {
+    arrived({ proofLevel: "codeOrPhotoWithPosition" });
+    const p1 = await photo();
+    expect(
+      await port.submitProof("d1", A, req({ kind: "photo", photoId: p1 }, { position: POS })),
+    ).toMatchObject({
+      ok: true,
+      status: "verified",
+    });
+    expect(
+      await port.submitProof("d1", B, req({ kind: "photo", photoId: p1 }, { position: POS })),
+    ).toMatchObject({
+      reason: "photoUsed",
+    });
+    const s = await photo();
+    const p2 = await photo();
+    expect(
+      await port.submitProof(
+        "d1",
+        B,
+        req({ kind: "signatureAndPhoto", signaturePhotoId: s, photoId: s }),
+      ),
+    ).toMatchObject({ reason: "photoUsed" });
+    expect(
+      await port.submitProof(
+        "d1",
+        B,
+        req({ kind: "signatureAndPhoto", signaturePhotoId: s, photoId: p2 }),
+      ),
+    ).toMatchObject({ ok: true, status: "verified", missionStatus: "finished" });
+    expect(
+      await port.submitProof("d1", A, req({ kind: "photo", photoId: "nope" }, { position: POS })),
+    ).toMatchObject({
+      reason: "photoUsed",
+    });
+  });
+
+  it("LIV-06 refusals: not the driver's, unknown parcel, mission not arrived, parcel already settled, future time, bad code shape", async () => {
+    arrived();
+    expect(await port.submitProof("d1", "unknown", req(code("4821")))).toMatchObject({
+      reason: "notFound",
+    });
+    expect(await port.submitProof("nope", A, req(code("4821")))).toMatchObject({
+      reason: "notFound",
+    });
+    expect(
+      await port.submitProof(
+        "d1",
+        A,
+        req(code("4821"), { occurredAt: new Date(T0 + 60_000).toISOString() }),
+      ),
+    ).toMatchObject({ reason: "invalidTime" });
+    expect(await port.submitProof("d1", A, req(code("48")))).toMatchObject({
+      reason: "invalidRequest",
+    });
+    putMissions({ id: "d1", kind: "delivery", status: "accepted", items });
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "illegalMove",
+    });
+    arrived();
+    await port.submitProof("d1", A, req(code("4821")));
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "illegalMove",
+    });
+    // another driver's delivery
+    putMissions({ id: "d1", kind: "delivery", status: "arrived", items, driverId: AMINE.id });
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "notFound",
+    });
+  });
+
+  it("T16 the offline switch makes proofs, failed deliveries and uploads unavailable and writes nothing", async () => {
+    arrived();
+    const before = stored();
+    localStorage.setItem(OFFLINE_KEY, "1");
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
+      reason: "unavailable",
+    });
+    expect(
+      await port.uploadPhoto("d1", new Blob([new Uint8Array(5)], { type: "image/jpeg" }), "kk"),
+    ).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect(
+      await port.deliveryFailed("d1", { eventId: "x", occurredAt: at, parcels: [] }),
+    ).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(stored()).toBe(before);
+    localStorage.removeItem(OFFLINE_KEY);
+    expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({ ok: true });
+  });
+
+  const fail = (id: string, over: Partial<FailedParcel> = {}): FailedParcel => ({
+    parcelId: id,
+    reasonCode: "recipientAbsent",
+    photoId: "",
+    offlineFailedAttempts: 0,
+    ...over,
+  });
+
+  it("T18 R502 deliveryFailed needs a reason, one photo per parcel; settled parcels finish the mission", async () => {
+    arrived();
+    const ev = { eventId: "f1", occurredAt: at };
+    const p1 = await photo();
+    const p2 = await photo();
+    expect(
+      await port.deliveryFailed("d1", {
+        ...ev,
+        parcels: [fail(A, { photoId: p1, reasonCode: "other" })],
+      }),
+    ).toMatchObject({ ok: false, reason: "reasonNoteRequired" });
+    expect(
+      await port.deliveryFailed("d1", {
+        ...ev,
+        parcels: [fail(A, { photoId: p1 }), fail(B, { photoId: p1 })],
+      }),
+    ).toMatchObject({ ok: false, reason: "photoUsed" });
+    expect(
+      await port.deliveryFailed("d1", { ...ev, parcels: [fail("zzz", { photoId: p1 })] }),
+    ).toMatchObject({
+      reason: "unknownParcel",
+    });
+    expect(await port.deliveryFailed("d1", { ...ev, parcels: [] })).toMatchObject({
+      reason: "invalidRequest",
+    });
+    const one = await port.deliveryFailed("d1", {
+      ...ev,
+      parcels: [fail(A, { photoId: p1, offlineFailedAttempts: 1 })],
+    });
+    expect(one).toMatchObject({ ok: true, mission: { status: "arrived" } });
+    expect(parcelsOf("d1")[A]).toMatchObject({ status: "delivery_failed", wrong: 1 });
+    // replay by event; same id for another thing is eventReused
+    const before = stored();
+    expect(
+      await port.deliveryFailed("d1", { ...ev, parcels: [fail(A, { photoId: p1 })] }),
+    ).toMatchObject({ ok: true });
+    expect(stored()).toBe(before);
+    expect(
+      await port.deliveryFailed("d1", {
+        eventId: "f1",
+        occurredAt: new Date(T0 - 7).toISOString(),
+        parcels: [fail(B, { photoId: p2 })],
+      }),
+    ).toMatchObject({ reason: "eventReused" });
+    // a parcel already failed: parcelState
+    expect(
+      await port.deliveryFailed("d1", {
+        eventId: "f2",
+        occurredAt: at,
+        parcels: [fail(A, { photoId: p2 })],
+      }),
+    ).toMatchObject({ reason: "parcelState" });
+    const done = await port.deliveryFailed("d1", {
+      eventId: "f3",
+      occurredAt: at,
+      parcels: [fail(B, { photoId: p2 })],
+    });
+    expect(done).toMatchObject({ ok: true, mission: { status: "finished" } });
+  });
+
+  it("T18 deliveryFailed refuses a mission that is not an arrived delivery", async () => {
+    putMissions({ id: "d1", kind: "delivery", status: "accepted", items });
+    const p = { eventId: "f1", occurredAt: at, parcels: [fail(A, { photoId: "x" })] };
+    expect(await port.deliveryFailed("d1", p)).toMatchObject({ reason: "illegalMove" });
+    putMissions({ id: "d1", kind: "pickup", status: "arrived", items });
+    expect(await port.deliveryFailed("d1", p)).toMatchObject({ reason: "illegalMove" });
+    expect(await port.deliveryFailed("nope", p)).toMatchObject({ reason: "notFound" });
+  });
+
+  it("LIV-06 the cash-on-delivery fixture takes the code only, and the seeded mis-2 is a photo-level delivery with 2 parcels", async () => {
+    expect(FIXTURE_DELIVERY_COD.cashMillimes).toBe(48_500);
+    expect(proofKinds(FIXTURE_DELIVERY_COD.proofLevel)).toEqual(["code"]);
+    const mis2 = FIXTURE_MISSIONS.find((m) => m.id === "mis-2")!;
+    expect(mis2.items.map((i) => i.parcelId)).toEqual([A, B]);
+    expect(proofKinds(mis2.proofLevel)).toContain("photo");
   });
 });

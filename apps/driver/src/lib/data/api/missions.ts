@@ -11,6 +11,8 @@ import type {
   MissionResult,
   MissionStop,
   PhotoResult,
+  ProofOutcome,
+  ProofRefusal,
   RefuseResult,
 } from "../ports";
 import { createApiClient, type ApiClientOptions } from "./client";
@@ -50,13 +52,46 @@ export function toMission(m: ContractMission): Mission {
     pickup: toStop(m.pickup),
     delivery: toStop(m.delivery),
     parcels: { count: m.parcels.count, size: m.parcels.size, weightGrams: m.parcels.weight_grams },
-    items: (m.parcels.items ?? []).map((i) => ({ parcelId: i.parcel_id, barcode: i.barcode })),
+    items: (m.parcels.items ?? []).map((i) => ({
+      parcelId: i.parcel_id,
+      barcode: i.barcode,
+      // R402: kept in memory by the screens, never stored or logged. Null for a pickup, an offer, or when no attempt is left (R401).
+      offlineCheck:
+        i.offline_check === null || i.offline_check === undefined
+          ? null
+          : {
+              alg: i.offline_check.alg,
+              salt: i.offline_check.salt,
+              iterations: i.offline_check.iterations,
+              fingerprint: i.offline_check.fingerprint,
+              maxAttempts: i.offline_check.max_attempts,
+              validUntil: i.offline_check.valid_until,
+            },
+    })),
     cashMillimes: m.cash_to_collect_millimes,
     proofLevel: m.proof_level,
     offeredAt: m.offered_at,
     expiresAt: m.expires_at,
   };
 }
+
+type ProofBody =
+  paths["/v1/parcels/{id}/proofs"]["post"]["requestBody"]["content"]["application/json"];
+const toPosition = (p: { lat: number; lng: number; accuracyM: number }) => ({
+  lat: p.lat,
+  lng: p.lng,
+  accuracy_m: p.accuracyM,
+});
+const isProofResult = (
+  value: unknown,
+  parcelId: string,
+): value is components["schemas"]["ProofResult"] =>
+  typeof value === "object" &&
+  value !== null &&
+  (value as { parcel_id?: unknown }).parcel_id === parcelId &&
+  ((value as { proof_status?: unknown }).proof_status === "verified" ||
+    (value as { proof_status?: unknown }).proof_status === "rejected") &&
+  typeof (value as { mission_status?: unknown }).mission_status === "string";
 
 const isMission = (value: unknown): value is ContractMission =>
   typeof value === "object" &&
@@ -67,7 +102,7 @@ const isMission = (value: unknown): value is ContractMission =>
   typeof (value as ContractMission).delivery === "object" &&
   typeof (value as ContractMission).parcels === "object";
 
-type Field = { name: string; reason: string } | undefined;
+type Field = { name: string; reason: string; details?: Record<string, number> } | undefined;
 const fieldOf = (error: unknown): Field => asErrorBody(error)?.error.fields[0];
 
 /**
@@ -158,19 +193,28 @@ export function createApiMissions(
           if (field?.name === "occurred_at") return refusedAnswer("invalidTime");
           if (field?.name === "parcels" && field.reason === "unknownBarcode")
             return refusedAnswer("unknownBarcode");
-          if (field?.name === "reason_note" && field.reason === "required")
+          if (
+            /^(parcels\[\d+\]\.)?reason_note$/.test(field?.name ?? "") &&
+            field?.reason === "required"
+          )
             return refusedAnswer("reasonNoteRequired");
-          if (field?.name === "photo_id") return refusedAnswer("photoUsed");
+          if (/^(parcels\[\d+\]\.)?photo_id$/.test(field?.name ?? ""))
+            return refusedAnswer("photoUsed");
+          if (
+            /^parcels\[\d+\]\.parcel_id$/.test(field?.name ?? "") &&
+            field?.reason === "unknownParcel"
+          )
+            return refusedAnswer("unknownParcel");
           // Any other 400 writes nothing and a retry gets the same answer: final, not `unavailable`.
           return refusedAnswer(otherBadRequest);
         case 409:
           if (field?.name === "event_id" && field.reason === "eventReused")
             return refusedAnswer("eventReused");
-          if (
-            field?.reason === "illegalMove" &&
-            /^(status|parcels\[\d+\]\.status)$/.test(field.name)
-          )
+          if (field?.reason === "illegalMove" && field.name === "status")
             return refusedAnswer("illegalMove");
+          if (field?.reason === "illegalMove" && /^parcels\[\d+\]\.status$/.test(field.name))
+            // A parcel not in the state the event needs: for `deliveryFailed` it is its own refusal, the others keep `illegalMove`.
+            return refusedAnswer(body.type === "deliveryFailed" ? "parcelState" : "illegalMove");
           return refusedAnswer("unavailable");
         default:
           return refusedAnswer("unavailable");
@@ -281,6 +325,107 @@ export function createApiMissions(
         },
         "invalidRequest",
       ),
+
+    deliveryFailed: (missionId, failure) =>
+      postEvent(
+        missionId,
+        {
+          event_id: failure.eventId,
+          occurred_at: failure.occurredAt,
+          client_sent_at: new Date(now()).toISOString(),
+          type: "deliveryFailed",
+          ...(failure.position === undefined ? {} : { position: toPosition(failure.position) }),
+          parcels: failure.parcels.map((p) => ({
+            parcel_id: p.parcelId,
+            reason_code: p.reasonCode,
+            ...(p.reasonNote === undefined ? {} : { reason_note: p.reasonNote }),
+            photo_id: p.photoId,
+            offline_failed_attempts: p.offlineFailedAttempts,
+          })),
+        },
+        "invalidRequest",
+      ),
+
+    async submitProof(missionId, parcelId, request): Promise<ProofOutcome> {
+      const lost = (reason: ProofRefusal): ProofOutcome =>
+        reason === "codeInvalid"
+          ? { ok: false, reason, attemptsLeft: null, serverNow: serverNow() }
+          : { ok: false, reason, serverNow: serverNow() };
+      const { proof } = request;
+      const wireProof: ProofBody["proof"] =
+        proof.kind === "code"
+          ? {
+              kind: "code",
+              code: proof.code,
+              checked_offline: proof.checkedOffline,
+              offline_failed_attempts: proof.offlineFailedAttempts,
+            }
+          : proof.kind === "photo"
+            ? { kind: "photo", photo_id: proof.photoId }
+            : {
+                kind: "signatureAndPhoto",
+                signature_photo_id: proof.signaturePhotoId,
+                photo_id: proof.photoId,
+              };
+      try {
+        const { data, response, error } = await client.POST("/v1/parcels/{id}/proofs", {
+          params: { path: { id: parcelId } },
+          body: {
+            event_id: request.eventId,
+            occurred_at: request.occurredAt,
+            client_sent_at: request.clientSentAt,
+            ...(request.position === undefined ? {} : { position: toPosition(request.position) }),
+            proof: wireProof,
+          },
+        });
+        if (response.status === 200 && isProofResult(data, parcelId))
+          return {
+            ok: true,
+            status: data.proof_status,
+            reason: data.reason,
+            missionStatus: data.mission_status,
+            serverNow: serverNow(),
+          };
+        const field = fieldOf(error);
+        switch (response.status) {
+          case 400:
+            if (field?.name === "position" && field.reason === "required")
+              return lost("positionRequired");
+            if (field?.name === "proof.photo_id" || field?.name === "proof.signature_photo_id")
+              return lost("photoUsed");
+            if (field?.name === "occurred_at" || field?.name === "client_sent_at")
+              return lost("invalidTime");
+            // Any other 400 writes nothing and a retry gets the same answer: final.
+            return lost("invalidRequest");
+          // 401 is a lost session (AUTH_REQUIRED), not a gone parcel: `unavailable` keeps the screen as it is.
+          case 404:
+            return lost("notFound");
+          case 409:
+            if (field?.name === "event_id" && field.reason === "eventReused")
+              return lost("eventReused");
+            return lost(field?.reason === "illegalMove" ? "illegalMove" : "unavailable");
+          case 422:
+            if (field?.reason === "codeInvalid") {
+              const left = field.details?.attempts_left;
+              return {
+                ok: false,
+                reason: "codeInvalid",
+                attemptsLeft: typeof left === "number" ? left : null,
+                serverNow: serverNow(),
+              };
+            }
+            if (field?.reason === "agentRequired") return lost("agentRequired");
+            if (field?.name === "proof.kind" && field.reason === "proofKindNotAllowed")
+              return lost("proofKindNotAllowed");
+            return lost("unavailable");
+          default:
+            return lost("unavailable");
+        }
+      } catch (caught) {
+        if (caught instanceof NetworkError) return lost("unavailable");
+        throw caught;
+      }
+    },
 
     async uploadPhoto(missionId, file, idempotencyKey): Promise<PhotoResult> {
       try {

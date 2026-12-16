@@ -100,6 +100,24 @@ export type MissionStop = {
   window: string | null;
 };
 
+/**
+ * R402, contract `OfflineCheck`: what the phone gets to check the recipient's code without a network. Only on the parcels of an
+ * `accepted` or `arrived` delivery mission of this driver, null when no attempt is left (R401). Kept in memory only: never stored,
+ * never logged, wiped at a verified proof, `deliveryFailed`, the end of the mission, sign-out and `validUntil`.
+ */
+export type OfflineCheck = {
+  alg: "pbkdf2-sha256-t8";
+  /** 16 random bytes, base64url without padding (decoded by `lib/delivery-proof.ts`). */
+  salt: string;
+  iterations: number;
+  /** Two lowercase hex characters: the first byte of the derived key. */
+  fingerprint: string;
+  /** The wrong codes the phone may still refuse offline (R401 limit minus the server's count). */
+  maxAttempts: number;
+  /** ISO UTC, read against the server clock. */
+  validUntil: string;
+};
+
 /** A mission for the screens: codes, ids, numbers and ISO dates. `kind` says which stop is the mission's step. */
 export type Mission = {
   id: string;
@@ -111,7 +129,7 @@ export type Mission = {
   delivery: MissionStop;
   parcels: { count: number; size: ParcelTypeCode; weightGrams: number };
   /** The parcels one by one, for the scan (LIV-05). Empty while the contract omits them (a `proposed` offer). */
-  items: { parcelId: string; barcode: string }[];
+  items: { parcelId: string; barcode: string; offlineCheck: OfflineCheck | null }[];
   /** Cash to collect in millimes, or null. */
   cashMillimes: number | null;
   proofLevel: ProofLevel;
@@ -143,8 +161,12 @@ export type MissionRefusal =
   | "reasonNoteRequired"
   /** `pickupFailed` only: the photo is unknown, of another mission or already used (400 on `photo_id`). Upload it again. */
   | "photoUsed"
-  /** `pickedUp`, `pickupFailed`: another 400 the app does not map (for example a note over the server's maximum). Final: a retry gets the same answer. */
+  /** `pickedUp`, `pickupFailed`, `deliveryFailed`: another 400 the app does not map (for example a note over the server's maximum). Final: a retry gets the same answer. */
   | "invalidRequest"
+  /** `deliveryFailed` only: a parcel is not one of this mission (400 on `parcels[i].parcel_id`, `unknownParcel`). Nothing was written. */
+  | "unknownParcel"
+  /** `deliveryFailed` only: a parcel is not `in_transit`, for example already handed over (409 on `parcels[i].status`, `illegalMove`). */
+  | "parcelState"
   /** Storage refused the write, or the answer was lost or unexpected: nothing is known to have changed, send it again. */
   | "unavailable";
 
@@ -186,6 +208,81 @@ export type PickupFailure = {
   photoId: string;
 };
 
+/** The proof of one parcel (contract `DeliveryProof`). The code is typed by the driver: memory only, never stored or logged. */
+export type ProofInput =
+  | { kind: "code"; code: string; checkedOffline: boolean; offlineFailedAttempts: number }
+  | { kind: "photo"; photoId: string }
+  | { kind: "signatureAndPhoto"; signaturePhotoId: string; photoId: string };
+
+/** The driver's position at the action (contract `MissionPosition`). */
+export type ProofPosition = { lat: number; lng: number; accuracyM: number };
+
+/** Contract `ParcelProofRequest`. The phone makes `eventId`, `occurredAt` (the capture) and reuses them on a retry; `clientSentAt` is the time of the send. */
+export type ProofRequest = {
+  eventId: string;
+  occurredAt: string;
+  clientSentAt: string;
+  position?: ProofPosition;
+  proof: ProofInput;
+};
+
+/** Contract `ProofRejectReason`. */
+export type ProofRejectReason =
+  "codeInvalid" | "timeOutOfWindow" | "clockUntrusted" | "missionEnded" | "stateChanged";
+
+export type ProofRefusal =
+  /** 422 `codeInvalid` on `proof.code` (online): `attemptsLeft` from `details.attempts_left`, null when the server gives none. */
+  | "codeInvalid"
+  /** 422 `agentRequired` (R401 gate): the parcel goes to an agent; no more entry. The phone drops a queued item on this answer. */
+  | "agentRequired"
+  /** 422 `proofKindNotAllowed` on `proof.kind`: the level does not take this kind. */
+  | "proofKindNotAllowed"
+  /** 400 `required` on `position`: a `photo` proof needs the position. */
+  | "positionRequired"
+  /** 400 on `proof.photo_id` or `proof.signature_photo_id`: unknown, of another mission, already used or sent twice. Upload again. */
+  | "photoUsed"
+  | "illegalMove"
+  | "eventReused"
+  | "invalidTime"
+  /** Another 400 the app does not map. Final. */
+  | "invalidRequest"
+  | "notFound"
+  /** A lost answer, 401, 5xx or any other answer: nothing is known to have changed; send again with the same `eventId`. */
+  | "unavailable";
+
+/**
+ * `ok`: 200 `ProofResult`. `status: "rejected"` is an offline proof the server refused (the parcel stays `in_transit`, an agent alert goes out,
+ * the phone does not resend it): `reason` says why. `missionStatus` is `finished` once every parcel is settled.
+ */
+export type ProofOutcome =
+  | {
+      ok: true;
+      status: "verified" | "rejected";
+      reason: ProofRejectReason | null;
+      missionStatus: MissionStatus;
+      serverNow: string;
+    }
+  | { ok: false; reason: "codeInvalid"; attemptsLeft: number | null; serverNow: string }
+  | { ok: false; reason: Exclude<ProofRefusal, "codeInvalid">; serverNow: string };
+
+/** Contract `FailedParcel`: each parcel has its own photo (a photo is usable once). */
+export type FailedParcel = {
+  parcelId: string;
+  reasonCode: FailureReason;
+  reasonNote?: string;
+  photoId: string;
+  /** The wrong codes the phone refused offline for this parcel (R401). */
+  offlineFailedAttempts: number;
+};
+
+/** Contract `MissionEventDeliveryFailed` (R501, R502). */
+export type DeliveryFailure = {
+  eventId: string;
+  occurredAt: string;
+  position?: ProofPosition;
+  parcels: FailedParcel[];
+};
+
 export type MissionRead = { missions: Mission[]; serverNow: string };
 
 /**
@@ -219,6 +316,13 @@ export interface MissionPort {
   uploadPhoto(missionId: string, file: Blob, idempotencyKey: string): Promise<PhotoResult>;
   /** R502: the pickup failed (`pickupFailed` event, the mission must be `arrived`). `photoId` comes from `uploadPhoto` and is usable once. */
   pickupFailed(missionId: string, failure: PickupFailure): Promise<MissionResult>;
+  /**
+   * LIV-06, LIV-07, R401, R402: the delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`; the mission must be `arrived`). The phone makes
+   * `eventId` and `occurredAt` once and reuses them on a retry: the server replays by event. `unavailable` means send the same request again.
+   */
+  submitProof(missionId: string, parcelId: string, request: ProofRequest): Promise<ProofOutcome>;
+  /** R501, R502: the delivery failed for these parcels (`deliveryFailed` event, delivery mission `arrived`). Photos come from `uploadPhoto`, one per parcel. */
+  deliveryFailed(missionId: string, failure: DeliveryFailure): Promise<MissionResult>;
   refuse(missionId: string, reason: string): Promise<RefuseResult>;
   /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is set and at or before `now` (server time) to `expired`. Returns their ids. */
   expireDue(now: number): Promise<string[]>;
