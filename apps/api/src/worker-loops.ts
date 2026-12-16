@@ -89,7 +89,12 @@ export function startWorkerLoops(
   // D9 (GH-293): a position older than 90 days is deleted (personal data).
   loop("positions", every.positionsMs, () => purgeOldPositions(db));
   // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
-  loop("offers", every.offersMs, () => runOfferTimeouts(db));
+  // #298: the orders skipped by their savepoint are counted in one line (the job and the count, no personal data).
+  loop("offers", every.offersMs, async () => {
+    const { skipped } = await runOfferTimeouts(db);
+    if (skipped)
+      logger.warn(JSON.stringify({ event: "worker_rows_skipped", job: "offers", count: skipped }));
+  });
 
   return {
     async stop() {

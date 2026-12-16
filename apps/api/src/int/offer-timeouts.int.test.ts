@@ -662,8 +662,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
     const good = await order();
     expect((await assign(logistics.cookie, bad, a)).statusCode).toBe(201);
     expect((await assign(logistics.cookie, good, b)).statusCode).toBe(201);
-    await poison("update", bad);
     try {
+      await poison("update", bad);
       const r = await pass(121);
       expect(r).toMatchObject({ expired: 1, skipped: 1 });
       expect((await missions(bad)).map((m) => m.status)).toEqual(["proposed"]);
@@ -675,9 +675,9 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
       await unpoison();
     }
     expect((await missions(good))[1]!.driver_id).toBeTruthy();
-    // the poison gone, the next pass takes the bad order
+    // the poison gone, the next pass takes the bad order: it expires and is offered again (step b of the same pass)
     expect(await pass(122)).toMatchObject({ expired: 1 });
-    expect((await missions(bad))[0]!.status).toBe("expired");
+    expect((await missions(bad)).map((m) => m.status)).toEqual(["expired", "proposed"]);
     expect(c.id).toBeTruthy();
   });
 
@@ -688,8 +688,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
     const good = await order();
     await missionOf(bad, x.id, "refused");
     await missionOf(good, x.id, "refused");
-    await poison("insert", bad);
     try {
+      await poison("insert", bad);
       const r = (await pass(1)) as Record<string, number>;
       expect(r).toMatchObject({ reoffered: 1, skipped: 1 });
       expect((await missions(bad)).map((m) => m.status)).toEqual(["refused"]);
@@ -700,6 +700,36 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
     } finally {
       await unpoison();
     }
+    // the poison gone, the next pass offers the bad order again (to a driver who never had it)
+    expect(await pass(2)).toMatchObject({ reoffered: 1 });
+    expect((await missions(bad)).map((m) => m.status)).toEqual(["refused", "proposed"]);
+  });
+
+  it("T42 R303 GH-298: an alert that fails for one order is skipped (counted in skipped); the pass completes, the other order is alerted, the bad one at the next pass", async () => {
+    const x = await ready({ name: "A11" });
+    const bad = await order();
+    const good = await order();
+    for (const o of [bad, good])
+      for (const status of ["refused", "refused", "expired"]) await missionOf(o, x.id, status);
+    await q(
+      `create or replace function public.t42_poison_alert() returns trigger language plpgsql as $$ begin
+         if new.entity_id = '${bad}'::uuid then raise exception 't42 poisoned alert'; end if; return new; end $$`,
+    );
+    try {
+      await q(
+        `create trigger t42_poison_alert before insert on gestion.staff_alerts for each row execute function public.t42_poison_alert()`,
+      );
+      expect(await pass(1)).toMatchObject({ alerts: 1, skipped: 1 });
+      expect(await alertsOf(bad)).toEqual([]);
+      expect(await alertsOf(good)).toHaveLength(1);
+    } finally {
+      await q(`drop trigger if exists t42_poison_alert on gestion.staff_alerts`);
+      await q(`drop function if exists public.t42_poison_alert()`);
+    }
+    // the alert works again: the next pass raises it, once
+    expect(await pass(2)).toMatchObject({ alerts: 1 });
+    expect(await alertsOf(bad)).toHaveLength(1);
+    expect(await alertsOf(good)).toHaveLength(1);
   });
 
   it("T42 R303: a pass while another connection holds the order row leaves it alone; the driver's accept then keeps the mission", async () => {
