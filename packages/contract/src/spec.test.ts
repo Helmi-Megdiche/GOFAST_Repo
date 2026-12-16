@@ -2546,6 +2546,36 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
       expect([...(opOf(id)["x-roles"] as string[])].sort(), id).toEqual([...roles].sort());
   });
 
+  it("LIV-08 R703 R705: MissionCashRequest is closed, takes a nullable amount, the four reasons and a note", () => {
+    expect(schemas.MissionCashRequest?.additionalProperties).toBe(false);
+    expect(schemas.MissionCashRequest?.required).toEqual(["collected_millimes"]);
+    expect(JSON.stringify(props("MissionCashRequest").collected_millimes)).toContain('"null"');
+    expect(schemas.MissionCashReason?.enum).toEqual(["paidLess", "paidMore", "noChange", "other"]);
+    expect(
+      Object.keys(props("MissionCashRequest")).filter((k) => k.startsWith("expected")),
+    ).toEqual([]);
+  });
+
+  it("LIV-08: enterMissionCash gives its answer order, the 400 on reason_note and keeps expected amounts (R705)", () => {
+    const d = text("enterMissionCash");
+    expect(d).toMatch(/400 VALIDATION_FAILED `required` on `reason_note`/);
+    const order = [
+      "KEY_REUSED",
+      "404",
+      "`notFinished`",
+      "`noCash`",
+      "`alreadyEntered`",
+      "`notOpen`",
+      "`reasonRequired`",
+      "`reason_note`",
+    ];
+    const tail = d.slice(d.indexOf("The order of the answers"));
+    const at = order.map((w) => tail.indexOf(w));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(d).toMatch(/expected\s+amounts never change \(R705\)/);
+  });
+
   it("R705: CashCountRequest has no expected* property and is closed", () => {
     const keys = Object.keys(props("CashCountRequest"));
     expect(keys.filter((k) => k.startsWith("expected"))).toEqual([]);
