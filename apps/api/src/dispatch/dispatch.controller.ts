@@ -14,6 +14,8 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { DispatchReads } from "./dispatch-reads.ts";
 import {
   DriverProfileService,
   type DriverProfileChangeIn,
@@ -41,7 +43,32 @@ export class DispatchController {
   constructor(
     @Inject(DispatchService) private readonly dispatch: DispatchService,
     @Inject(DriverProfileService) private readonly profiles: DriverProfileService,
+    @Inject(DispatchReads) private readonly reads: DispatchReads,
   ) {}
+
+  @Get("dispatch/queue")
+  @Operation("listDispatchQueue")
+  listDispatchQueue(
+    @Req() req: FastifyRequest,
+    @Query() query: { zone?: string; service?: string; cursor?: string; limit?: number | string },
+  ) {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.reads.queue(req.actor!, {
+      zone: query.zone,
+      service: query.service,
+      cursor: query.cursor,
+      limit,
+    });
+  }
+
+  @Get("dispatch/drivers")
+  @Operation("listDispatchDrivers")
+  listDispatchDrivers(@Query("order_id") orderId: string, @Req() req: FastifyRequest) {
+    return this.reads.drivers(req.actor!, orderId);
+  }
 
   @Post("parcels/:id/loss-declarations")
   @Operation("declareLoss")

@@ -667,7 +667,7 @@ describe("GH-205 DA3 LIV-03: accept", () => {
     }
   });
 
-  it("a DELIVERY mission: accepted; only a `picked_up` order moves (to in_transit, with its event), `in_transit` and `assigned` stay (GH-230 0045, was supervisor change 3)", async () => {
+  it("a DELIVERY mission: accepted; only a `picked_up` order moves (to in_transit, with its event), `in_transit` and `assigned` stay (GH-230 0047, was supervisor change 3)", async () => {
     const d = await driver();
     for (const [orderState, after] of [
       ["picked_up", "in_transit"],

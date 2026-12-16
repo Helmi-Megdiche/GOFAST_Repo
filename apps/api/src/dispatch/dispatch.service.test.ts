@@ -497,6 +497,32 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
     ]);
   });
 
+  it("R305 BO-07: positionLost and callOnly refuse the app only; a phone assignment goes past them but not past the other reasons", async () => {
+    const run = (a: LockedAssign, via?: "app" | "phone") => {
+      const t = adPort(a, lockedMission("proposed", "confirmed"));
+      return reasonOf(
+        t.service.assign(ops("u1"), { order_id: "o1", driver_id: "d1", ...(via ? { via } : {}) }),
+      ).then((r) => [r, t.writes.length]);
+    };
+    for (const reason of ["positionLost", "callOnly"])
+      expect(await run(lockedAssign({ driverReasons: [reason] }), "app")).toEqual([
+        ["RULE_REFUSED", "driver_id", reason],
+        0,
+      ]);
+    expect(
+      await run(
+        lockedAssign({ driverReasons: ["notAvailable", "positionLost", "callOnly"] }),
+        "phone",
+      ),
+    ).toEqual([["RULE_REFUSED", "driver_id", "notAvailable"], 0]);
+    const t = adPort(
+      lockedAssign({ driverReasons: ["positionLost", "callOnly"] }),
+      lockedMission("proposed", "confirmed"),
+    );
+    await t.service.assign(ops("u1"), { order_id: "o1", driver_id: "d1", via: "phone" });
+    expect(t.writes.length).toBe(1);
+  });
+
   it("T14 BO-07: `via` defaults to app; `phone` and the reason go to the write; a NUL in the reason is 400 before the lock", async () => {
     const t = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
     const r = await t.service.assign(ops("u1"), {

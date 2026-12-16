@@ -1,5 +1,5 @@
 -- GH-230 LIV-05 LIV-06 LIV-07 R401 R402: the delivery leg, the delivery codes and the proof by code (P1c slice 3).
--- Numbered 0045: main has 0041_phone_order.sql, and #256 may take 0042, so this one stays above both.
+-- Numbered 0047: main has 0046_driver_positions.sql (#293), so this one stays above it.
 --
 -- * `accept_mission` (0033) is replaced: accepting a DELIVERY mission is the departure (PROVISIONAL team choice, see `Mission` in the
 --   contract). In the same transaction the parcels of the order `taken` or `at_depot` go `in_transit`, and the order goes `picked_up` ->

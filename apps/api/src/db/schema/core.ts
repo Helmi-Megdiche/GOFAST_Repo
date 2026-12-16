@@ -93,6 +93,8 @@ export const pricingSettings = core.table("pricing_settings", {
   cashHandoverCutoffHour: integer("cash_handover_cutoff_hour").notNull().default(18),
   /** GH-290 (0044, G-40, PROVISIONAL): a driver is present when a request of his phone is more recent than this. */
   driverPresenceSeconds: integer("driver_presence_seconds").notNull().default(300),
+  /** GH-293 (0046, R303, G-39, PROVISIONAL): the logistics manager is alerted after this many refusals of one order. NULL: no alert. */
+  missionRefusalsAlert: integer("mission_refusals_alert").default(3),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
@@ -361,11 +363,11 @@ export const deliveryCodes = core.table("delivery_codes", {
   codeHash: text("code_hash").notNull(),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   expiresAt: tstz("expires_at").notNull(),
-  // 0045 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
+  // 0047 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
   offlineSalt: customType<{ data: Buffer }>({ dataType: () => "bytea" })("offline_salt"),
   offlineIterations: integer("offline_iterations"),
   offlineFingerprint: text("offline_fingerprint"),
-  // 0045 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
+  // 0047 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
   codeSealed: text("code_sealed"),
   createdAt: createdAt(),
 });
@@ -397,7 +399,7 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
   >;
 }
 export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
-// 0045: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
+// 0047: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
 export const deliveryCodeColumns = withoutHashes(
   getTableColumns(deliveryCodes),
   "codeHash",
@@ -498,6 +500,8 @@ export const driverDevices = core.table("driver_devices", {
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   removedAt: timestamp("removed_at", { withTimezone: true }),
+  /** GH-293 (0046, R305): `android` or `ios`; NULL when not known. */
+  platform: text("platform"),
 });
 
 // 0022 (GH-205): the driver's availability (LIV-02), written by DA2.
@@ -507,6 +511,33 @@ export const driverDuty = core.table("driver_duty", {
     .references(() => accounts.id),
   onDuty: boolean("on_duty").notNull().default(false),
   since: timestamp("since", { withTimezone: true }),
+  /** GH-293 (0046): the latest recorded position time, each capped at its reception; never backwards. */
+  positionAt: timestamp("position_at", { withTimezone: true }),
+});
+
+// 0046 (GH-293): the periods a driver was on duty, kept by a trigger on `driver_duty`. NULL `ends_at`: open.
+export const driverDutyPeriods = core.table("driver_duty_periods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  driverId: uuid("driver_id")
+    .notNull()
+    .references(() => accounts.id),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+});
+
+// 0046 (GH-293, LIV-02, R305): the positions of a driver on duty. Personal data (D9: 90 days): no login of the app reads them.
+export const driverPositions = core.table("driver_positions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  driverId: uuid("driver_id")
+    .notNull()
+    .references(() => accounts.id),
+  eventId: uuid("event_id").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+  location: customType<{ data: string }>({ dataType: () => "geometry(Point, 4326)" })(
+    "location",
+  ).notNull(),
+  accuracyM: doublePrecision("accuracy_m").notNull(),
 });
 
 // 0044 (GH-290, R302): the zones, the vehicle and the papers of a driver. Staff write them (Logistique, Admin), nobody else.

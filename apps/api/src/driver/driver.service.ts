@@ -450,6 +450,46 @@ export class DriverService {
     }
   }
 
+  /**
+   * `POST /v1/positions` (LIV-02, LIV-10, R305). The body's shape and its 100 cap are the contract guard's. Here, before anything is written
+   * (the whole batch is refused): an `occurred_at` that cannot be stored or is later than the reception plus the skew is 400 on
+   * `items[n].occurred_at` (the skew is the one of the mission events). Then the definer judges each point by the duty periods and by replay:
+   * the same `event_id` with other content is 409 `eventReused` and nothing is written. Positions are personal data: never logged.
+   */
+  async recordPositions(
+    actor: Actor,
+    body: Schemas["PositionBatch"],
+  ): Promise<Schemas["PositionBatchResult"]> {
+    const received = this.now();
+    const limit = received.getTime() + MISSION_EVENT_MAX_SKEW_MS;
+    body.items.forEach((item, n) => {
+      if (!isStorableTimestamp(item.occurred_at) || Number.isNaN(Date.parse(item.occurred_at)))
+        throw new ApiError("VALIDATION_FAILED", [
+          { name: `items[${n}].occurred_at`, reason: "invalid" },
+        ]);
+      if (Date.parse(item.occurred_at) > limit)
+        throw new ApiError("VALIDATION_FAILED", [
+          { name: `items[${n}].occurred_at`, reason: "inTheFuture" },
+        ]);
+    });
+    try {
+      const row = (
+        await this.d.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select core.record_positions(${JSON.stringify(body.items)}::jsonb, ${received.toISOString()}::timestamptz) as r`,
+          ),
+        )
+      ).rows[0] as { r: { recorded: number; ignored: number } };
+      return { recorded: Number(row.r.recorded), ignored: Number(row.r.ignored) };
+    } catch (error) {
+      const code = pgCode(error);
+      if (code === "55000" && pgHint(error) === "eventReused")
+        throw new ApiError("STATE_CONFLICT", [{ name: "event_id", reason: "eventReused" }]);
+      if (code === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
   // ---- missions (GH-205 DA3, LIV-03, LIV-04) ---------------------------------------------------------------------------------------
 
   /**

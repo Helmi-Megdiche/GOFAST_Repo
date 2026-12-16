@@ -68,6 +68,9 @@ const DISPATCH = new Set([
   "rescheduleOrder",
   "getDriverProfile",
   "updateDriverProfile",
+  // GH-293: the queue and the drivers list; the definers read the stored role (DR07, DR08) and answer 403 or 404 themselves.
+  "listDispatchQueue",
+  "listDispatchDrivers",
 ]);
 
 /**
@@ -122,6 +125,12 @@ const MISSIONS = new Set([
 ]);
 
 /**
+ * GH-293 (LIV-02, LIV-10, R305): the driver's positions. The check is the database: `record_positions` takes the driver from the request's
+ * actor, reads the stored account, and writes only that driver's own points (nobody reads one back).
+ */
+const POSITIONS = new Set(["createPositions"]);
+
+/**
  * GH-230 (LIV-10, R502): the failure photo. The check is the database, as for the missions: `create_mission_photo` reads the driver from
  * the request's actor and answers "not found" for another driver's mission; `photo_file` checks the staff role itself and answers "not found"
  * for an unknown photo. The roles are the contract's (the guard).
@@ -148,6 +157,7 @@ export class AuthOwners extends OwnerCheck {
       DISPATCH.has(id) ||
       DASHBOARD.has(id) ||
       DRIVER.has(id) ||
+      POSITIONS.has(id) ||
       DUTY.has(id) ||
       CASH.has(id) ||
       MISSIONS.has(id) ||

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, startDelivery } from "./driver-delivery-setup.ts";
 
-// GH-230 slice 3 (LIV-06, R401, R402, T15, T16, T53, 0045): POST /v1/parcels/{id}/proofs, by code. The recette ids are in the titles: T15
+// GH-230 slice 3 (LIV-06, R401, R402, T15, T16, T53, 0047): POST /v1/parcels/{id}/proofs, by code. The recette ids are in the titles: T15
 // (a parcel is handed over only with its proof, R401), T16 (the code offline, then the server checks it again, R402), T53 (parallel wrong codes
 // are counted under a lock; the recette row is the R102 phone version, the same shape for the delivery code).
 
