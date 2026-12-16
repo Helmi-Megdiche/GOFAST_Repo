@@ -2871,7 +2871,7 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight when `freight_payer` is `recipient` (the value that means the recipient pays the freight). 0 when nothing is due. */
+            /** @description What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight when `freight_payer` is `recipient`. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
@@ -2880,9 +2880,12 @@ export interface components {
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+            /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
+            instructions: string;
             landmark: string | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
+            /** @description The parcels of the order in position order; canceled parcels are left out. */
             parcels: {
                 /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state. */
                 delivery_code: string | null;
@@ -5247,6 +5250,8 @@ export interface operations {
             /** @description The recipient's view of the delivery. */
             200: {
                 headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {

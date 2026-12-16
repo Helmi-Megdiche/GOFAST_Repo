@@ -447,7 +447,7 @@ RecipientLink:
   description: >-
     SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only.
     No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here.
-  required: [tracking_number, status, eta_at, history, locale, sender_name, amount_due_millimes, address, landmark, parcels]
+  required: [tracking_number, status, eta_at, history, locale, sender_name, amount_due_millimes, address, landmark, instructions, parcels]
   additionalProperties: false
   properties:
     tracking_number: { $ref: "common.yaml#/TrackingNumber" }
@@ -474,14 +474,18 @@ RecipientLink:
     amount_due_millimes:
       description: >-
         What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight
-        when `freight_payer` is `recipient` (the value that means the recipient pays the freight). 0 when nothing is due.
+        when `freight_payer` is `recipient`. 0 when nothing is due.
       $ref: "common.yaml#/Money"
     address:
       type: string
       description: The delivery address line.
     landmark: { type: [string, "null"] }
+    instructions:
+      type: string
+      description: The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none.
     parcels:
       type: array
+      description: The parcels of the order in position order; canceled parcels are left out.
       items:
         type: object
         required: [position, status, delivery_code]
