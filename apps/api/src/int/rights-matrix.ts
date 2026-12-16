@@ -153,8 +153,8 @@ export const ROWS: Row[] = [
   {
     id: "DR09",
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `parcels, returns, incidents: ${DISPATCH}`,
+    // GH-230 slice 4 (BO-09): the queue of the undelivered parcels.
+    operations: [read("listParcels")],
   },
   {
     id: "DR10",

@@ -64,6 +64,23 @@ export class DispatchController {
     });
   }
 
+  @Get("parcels")
+  @Operation("listParcels")
+  listParcels(
+    @Req() req: FastifyRequest,
+    @Query() query: { status?: string | string[]; cursor?: string; limit?: number | string },
+  ) {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.reads.parcels(req.actor!, {
+      status: [query.status ?? []].flat(),
+      cursor: query.cursor,
+      limit,
+    });
+  }
+
   @Get("dispatch/drivers")
   @Operation("listDispatchDrivers")
   listDispatchDrivers(@Query("order_id") orderId: string, @Req() req: FastifyRequest) {

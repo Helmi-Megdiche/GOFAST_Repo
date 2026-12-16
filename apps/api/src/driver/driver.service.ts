@@ -77,6 +77,17 @@ type EventExtra =
       note: string | null;
       photoId: string;
       untrusted: boolean;
+    } & Position)
+  | ({
+      type: "deliveryFailed";
+      parcels: {
+        parcel_id: string;
+        reason_code: string;
+        reason_note: string | null;
+        photo_id: string;
+        offline_failed_attempts: number;
+      }[];
+      untrusted: boolean;
     } & Position);
 /** The `position` of a body, checked (400 on the field that is wrong), as three nullable numbers. */
 function positionOf(p: unknown, bad: (name: string, reason: string) => never): Position {
@@ -623,8 +634,26 @@ export class DriverService {
       throw new ApiError("VALIDATION_FAILED", [
         { name: "parcels", reason: hint === "parcels" ? "invalid" : hint },
       ]);
+    const unknownParcel = hint === undefined ? null : /^unknownParcel:(\d+)$/.exec(hint);
+    if (code === "22023" && unknownParcel)
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: `parcels[${unknownParcel[1]}].parcel_id`, reason: "unknownParcel" },
+      ]);
+    const photo = hint === undefined ? null : /^(unknownPhoto|photoUsed):(\d+)$/.exec(hint);
+    if (code === "22023" && photo)
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: `parcels[${photo[2]}].photo_id`, reason: photo[1]! },
+      ]);
     if (code === "22023" && (hint === "unknownPhoto" || hint === "photoUsed"))
       throw new ApiError("VALIDATION_FAILED", [{ name: "photo_id", reason: hint }]);
+    const indexed =
+      hint === undefined ? null : /^(required|offline_failed_attempts):(\d+)$/.exec(hint);
+    if (code === "22023" && indexed)
+      throw new ApiError("VALIDATION_FAILED", [
+        indexed[1] === "required"
+          ? { name: `parcels[${indexed[2]}].reason_note`, reason: "required" }
+          : { name: `parcels[${indexed[2]}].offline_failed_attempts`, reason: "invalid" },
+      ]);
     if (code === "22023" && hint === "required")
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "required" }]);
     if (
@@ -680,7 +709,10 @@ export class DriverService {
     const sealKey = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
     const made = await Promise.all(
       targets.map(async (parcelId) => {
-        const code = String(randomInt(0, 10 ** DELIVERY_CODE_DIGITS)).padStart(DELIVERY_CODE_DIGITS, "0");
+        const code = String(randomInt(0, 10 ** DELIVERY_CODE_DIGITS)).padStart(
+          DELIVERY_CODE_DIGITS,
+          "0",
+        );
         const salt = randomBytes(16);
         return {
           parcelId,
@@ -726,7 +758,10 @@ export class DriverService {
     const bad = (name: string, reason: string): never => {
       throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
     };
-    if (body.proof?.kind !== "code" || !new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(body.proof.code)))
+    if (
+      body.proof?.kind !== "code" ||
+      !new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(body.proof.code))
+    )
       bad("proof.code", "invalid");
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       bad("occurred_at", "invalid");
@@ -801,8 +836,9 @@ export class DriverService {
   }
 
   /**
-   * `POST /v1/missions/{id}/events`, types `arrived`, `pickedUp` and `pickupFailed` (`deliveryFailed` is refused until its own slice).
-   * THE ORDER OF THE ANSWERS (the same as in the definers `core.mission_arrived`, `mission_picked_up`, `mission_pickup_failed`): 400 on
+   * `POST /v1/missions/{id}/events`, types `arrived`, `pickedUp`, `pickupFailed` and `deliveryFailed`.
+   * THE ORDER OF THE ANSWERS (the same as in the definers `core.mission_arrived`, `mission_picked_up`, `mission_pickup_failed`,
+   * `mission_delivery_failed`): 400 on
    * the body (`occurred_at` unreadable, ahead of the skew, or before the acceptance; the reason, the note, the barcodes, the position,
    * `client_sent_at`), then 404 (not his mission), then for a mission that can never take an event (proposed, refused, expired) 409
    * illegalMove, then the database: the replay of the same event (200, even when the mission has moved on, e.g. finished by a cancel, or
@@ -814,9 +850,14 @@ export class DriverService {
     id: string,
     body: Schemas["MissionEventRequest"],
   ): Promise<Schemas["Mission"]> {
-    // RV-22: `deliveryFailed` and any unknown type are refused before any read or write, until their own feature lands.
+    // RV-22: an unknown type is refused before any read or write.
     const type = body.type as string;
-    if (type !== "arrived" && type !== "pickedUp" && type !== "pickupFailed")
+    if (
+      type !== "arrived" &&
+      type !== "pickedUp" &&
+      type !== "pickupFailed" &&
+      type !== "deliveryFailed"
+    )
       throw new ApiError("STATE_CONFLICT", [{ name: "type", reason: "illegalMove" }]);
     const received = this.now();
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
@@ -858,6 +899,10 @@ export class DriverService {
           await tx.execute(
             sql`select core.mission_picked_up(${id}::uuid, ${event}, ${when}, ${barcodes(extra.barcodes)}, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at})`,
           );
+        } else if (extra.type === "deliveryFailed") {
+          await tx.execute(
+            sql`select core.mission_delivery_failed(${id}::uuid, ${event}, ${when}, ${JSON.stringify(extra.parcels)}::jsonb, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${PROVISIONAL.proofCodeLimit}::integer, ${at})`,
+          );
         } else {
           await tx.execute(
             sql`select core.mission_pickup_failed(${id}::uuid, ${event}, ${when}, ${extra.reasonCode}, ${extra.note}, ${extra.photoId}::uuid, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at})`,
@@ -898,6 +943,45 @@ export class DriverService {
         return bad("parcels", "invalid");
       if (new Set(parcels).size !== parcels.length) return bad("parcels", "duplicate");
       return { type: "pickedUp", barcodes: parcels as string[], untrusted, ...pos };
+    }
+    if (b.type === "deliveryFailed") {
+      const parcels = b.parcels;
+      if (!Array.isArray(parcels) || parcels.length < 1) return bad("parcels", "required");
+      const seen = new Set<string>();
+      const clean = parcels.map((raw, i) => {
+        const field = `parcels[${i}]`;
+        if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+          return bad(field, "invalid");
+        const e = raw as Record<string, unknown>;
+        if (typeof e.parcel_id !== "string" || !UUID.test(e.parcel_id))
+          return bad(`${field}.parcel_id`, "invalid");
+        if (seen.has(e.parcel_id.toLowerCase())) return bad("parcels", "duplicate");
+        seen.add(e.parcel_id.toLowerCase());
+        const verdict = cleanFailureReason(
+          typeof e.reason_code === "string" ? e.reason_code : "",
+          typeof e.reason_note === "string" ? e.reason_note : null,
+        );
+        if ("refused" in verdict) {
+          return verdict.refused === "reasonCode"
+            ? bad(`${field}.reason_code`, "invalid")
+            : bad(`${field}.reason_note`, verdict.refused);
+        }
+        if (typeof e.photo_id !== "string" || !UUID.test(e.photo_id))
+          return bad(`${field}.photo_id`, "invalid");
+        if (
+          !Number.isSafeInteger(e.offline_failed_attempts) ||
+          (e.offline_failed_attempts as number) < 0
+        )
+          return bad(`${field}.offline_failed_attempts`, "invalid");
+        return {
+          parcel_id: e.parcel_id,
+          reason_code: verdict.reasonCode,
+          reason_note: verdict.note,
+          photo_id: e.photo_id,
+          offline_failed_attempts: e.offline_failed_attempts as number,
+        };
+      });
+      return { type: "deliveryFailed", parcels: clean, untrusted, ...pos };
     }
     const verdict = cleanFailureReason(
       typeof b.reason_code === "string" ? b.reason_code : "",

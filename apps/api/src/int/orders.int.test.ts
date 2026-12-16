@@ -346,12 +346,14 @@ describe("definer functions", () => {
       "make_delivery_codes",
       "mark_phone_verified",
       "mission_arrived",
+      "mission_delivery_failed", // GH-230 (0049)
       "mission_picked_up",
       "mission_pickup_failed",
       "move_parcel",
       "order_event_actors",
       "order_phone_account",
       "parcel_proof",
+      "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -473,6 +475,7 @@ describe("definer functions", () => {
         "mission_arrived",
         "mission_picked_up",
         "mission_pickup_failed",
+        "mission_delivery_failed", // GH-230 (0049)
         "create_mission_photo",
         "photo_file",
         // GH-230 (0047): the delivery leg and the proof by code
@@ -496,6 +499,7 @@ describe("definer functions", () => {
             "mission_arrived",
             "mission_picked_up",
             "mission_pickup_failed",
+            "mission_delivery_failed",
             "create_mission_photo",
             "photo_file",
             "delivery_code_targets",
@@ -530,6 +534,7 @@ describe("definer functions", () => {
         "dispatch_drivers",
         "dispatch_queue",
         "dispatch_ranked",
+        "parcel_queue", // GH-230 (0049)
         "dispatch_waiting",
         "lock_assign",
         "lock_loss",

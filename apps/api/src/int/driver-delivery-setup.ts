@@ -10,6 +10,7 @@ import { createApp } from "../app.ts";
 import { Db } from "../db/index.ts";
 import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import { enrol } from "../driver/enrol-cli.ts";
+import { dispatchOptions } from "../dispatch/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -43,7 +44,11 @@ export async function startDelivery() {
     passwords,
   };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, driverOptions(deps));
+  const merged = mergeOptions(
+    auth,
+    driverOptions(deps),
+    dispatchOptions({ db, now: () => new Date(clock.now) }),
+  );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },
     { ...auth, controllers: merged.controllers, providers: merged.providers },
@@ -164,6 +169,56 @@ export async function startDelivery() {
     return { order, mission, parcels, phone };
   }
 
+  /** A signed-in staff account of a role (a cookie session), for the routes of dispatch and incidents (GH-26). */
+  async function staff(role: string) {
+    seq += 1;
+    const id = (
+      await q(
+        `insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Test') returning id`,
+        [role],
+      )
+    ).rows[0].id as string;
+    const from = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string;
+    return { id, cookie: await new SessionStore(redis).create(id, true, from) };
+  }
+  const staffPost = (s: { cookie: string }, url: string, payload: unknown): Promise<Res> =>
+    app.inject({
+      method: "POST",
+      url,
+      remoteAddress: "10.26.0.1",
+      payload: payload as object,
+      headers: { cookie: `session=${s.cookie}`, origin: ORIGIN },
+    }) as unknown as Promise<Res>;
+  const staffGet = (s: { cookie: string }, url: string): Promise<Res> =>
+    app.inject({
+      method: "GET",
+      url,
+      remoteAddress: "10.26.0.1",
+      headers: { cookie: `session=${s.cookie}`, origin: ORIGIN },
+    }) as unknown as Promise<Res>;
+
+  /** A scanned, stored photo of the mission (what the photo route writes), unused. */
+  async function photo(driverId: string, missionId: string) {
+    const file = (
+      await q(
+        `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+         values ($1, 'image/jpeg', 2000, $2, now()) returning id`,
+        [`photo/${randomUUID()}`, "a".repeat(64)],
+      )
+    ).rows[0].id as string;
+    return (
+      await q(
+        `insert into core.mission_photos (mission_id, file_id, driver_id) values ($1, $2, $3) returning id`,
+        [missionId, file, driverId],
+      )
+    ).rows[0].id as string;
+  }
+
   const iso = (offsetMs = 0) => new Date(clock.now + offsetMs).toISOString();
   const auth_ = (d: { bearer: string }) => ({ authorization: `Bearer ${d.bearer}` });
   const accept = (d: { bearer: string }, id: string): Promise<Res> =>
@@ -275,6 +330,10 @@ export async function startDelivery() {
     setCode,
     codesOf,
     iso,
+    staff,
+    staffPost,
+    staffGet,
+    photo,
     stop,
   };
 }

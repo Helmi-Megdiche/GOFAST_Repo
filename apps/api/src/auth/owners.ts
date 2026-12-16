@@ -71,6 +71,8 @@ const DISPATCH = new Set([
   // GH-293: the queue and the drivers list; the definers read the stored role (DR07, DR08) and answer 403 or 404 themselves.
   "listDispatchQueue",
   "listDispatchDrivers",
+  // GH-230 slice 4 (BO-09, DR09): the parcel queue; the definer reads the stored role.
+  "listParcels",
 ]);
 
 /**

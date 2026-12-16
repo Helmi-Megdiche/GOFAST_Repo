@@ -812,6 +812,11 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/dispatch/queue" }),
   },
+  // GH-230 slice 4 (DR09, BO-09): the queue of the undelivered parcels.
+  listParcels: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/parcels?status=delivery_failed" }),
+  },
   listDispatchDrivers: {
     success: 200,
     prepare: async () => {
