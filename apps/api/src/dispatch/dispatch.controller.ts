@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
+  Patch,
   Inject,
   Param,
   Post,
@@ -12,6 +14,11 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import {
+  DriverProfileService,
+  type DriverProfileChangeIn,
+  type DriverProfileOut,
+} from "./driver-profile.ts";
 import {
   DispatchService,
   type AssignmentEndOut,
@@ -31,7 +38,10 @@ import {
 /** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
 export class DispatchController {
-  constructor(@Inject(DispatchService) private readonly dispatch: DispatchService) {}
+  constructor(
+    @Inject(DispatchService) private readonly dispatch: DispatchService,
+    @Inject(DriverProfileService) private readonly profiles: DriverProfileService,
+  ) {}
 
   @Post("parcels/:id/loss-declarations")
   @Operation("declareLoss")
@@ -115,5 +125,22 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<RescheduleOut> {
     return this.dispatch.reschedule(req.actor!, id, body);
+  }
+
+  @Get("drivers/:id/profile")
+  @Operation("getDriverProfile")
+  getDriverProfile(@Param("id") id: string, @Req() req: FastifyRequest): Promise<DriverProfileOut> {
+    return this.profiles.get(req.actor!, id);
+  }
+
+  @Patch("drivers/:id/profile")
+  @HttpCode(200)
+  @Operation("updateDriverProfile")
+  updateDriverProfile(
+    @Param("id") id: string,
+    @Body() body: DriverProfileChangeIn,
+    @Req() req: FastifyRequest,
+  ): Promise<DriverProfileOut> {
+    return this.profiles.update(req.actor!, id, body);
   }
 }

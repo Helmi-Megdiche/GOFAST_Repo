@@ -54,6 +54,8 @@ export type UnassignQuery = {
 export type LockedAssign = {
   orderStatus: OrderStatus;
   driverEligible: boolean;
+  /** R302: why this driver cannot take this order now (contract `DispatchDriverReason` codes, in the contract's order); empty when none. */
+  driverReasons: string[];
   /** The active pickup mission of the order (proposed, accepted or arrived, not ended), if any. */
   activeMission: { id: string; status: MissionStatus } | null;
 };
@@ -69,7 +71,14 @@ export type LockedMission = {
     driverId: string | null;
   };
 };
-export type AssignDecision = { kind: "assign"; orderStatus: OrderStatus };
+export type AssignDecision = {
+  kind: "assign";
+  orderStatus: OrderStatus;
+  /** BO-07: `app` offers the mission, `phone` creates it accepted and moves the order to `assigned`. */
+  via: "app" | "phone";
+  /** The staff member's optional reason, the note of the events; null when none. */
+  reasonNote: string | null;
+};
 export type UnassignMissionDecision =
   | { kind: "replay"; result: AssignmentEndOut }
   | {
@@ -301,8 +310,14 @@ export class DispatchService {
     );
   }
 
-  /** DR08, R4, B1. The checks in this order: an active mission, the state of the order, the driver. The second assign never reaches a write. */
-  assign(actor: Actor, body: AssignmentIn): Promise<AssignmentOut> {
+  /**
+   * DR08, R4, B1, R301, R302. The checks in this order: an active mission, the state of the order, the person is a driver, then the rules of
+   * the driver (the first blocking reason of the contract's order). The cash rules (R304) are checked by the database under the same lock.
+   * Nothing is written for a refusal.
+   */
+  async assign(actor: Actor, body: AssignmentIn): Promise<AssignmentOut> {
+    const reasonNote = noteOf("reason", body.reason);
+    const via = body.via ?? "app";
     return this.d.port.assignMission(
       actor,
       body.order_id,
@@ -314,7 +329,9 @@ export class DispatchService {
           throw conflict("order", "notAssignable");
         if (!f.driverEligible)
           throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
-        return { kind: "assign", orderStatus: f.orderStatus };
+        const blocked = f.driverReasons[0];
+        if (blocked) throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: blocked }]);
+        return { kind: "assign", orderStatus: f.orderStatus, via, reasonNote };
       },
       this.now,
     );

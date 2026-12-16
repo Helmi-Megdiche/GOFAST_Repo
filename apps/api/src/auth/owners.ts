@@ -66,6 +66,8 @@ const DISPATCH = new Set([
   "assignMission",
   "unassignMission",
   "rescheduleOrder",
+  "getDriverProfile",
+  "updateDriverProfile",
 ]);
 
 /**

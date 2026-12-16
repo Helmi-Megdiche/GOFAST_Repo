@@ -239,6 +239,9 @@ const EXPECTED: Record<string, Expect> = {
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
   "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
+  // GH-290 (0044, R302): the zones, the vehicle and the papers of a driver. Staff write them under the RLS policies (Log and Adm), Dir and Ops read.
+  "core.driver_profiles": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
+  "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
   // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
@@ -597,10 +600,12 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_by",
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
+        "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
         "id",
         "lines",
         "owner_account_id",
         "owner_company_id",
+        "pickup_address_id", // GH-290 (0044): the zone of the pickup address when the order has none of its own
         "pickup_slot_end",
         "pickup_slot_start",
         "recipient_id",
@@ -635,6 +640,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.missions": {
     c: {
       SELECT: [
+        "accepted_at", // GH-290 (0044): a phone assignment creates the mission accepted
         "arrived_at",
         "created_at",
         "driver_id",
@@ -645,7 +651,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      INSERT: ["driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission
+      INSERT: ["accepted_at", "driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission; GH-290: accepted_at (phone)
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -676,9 +682,17 @@ const ORDER_WRITER: Record<string, Rights> = {
         "subject_id",
         "subject_type",
         "to_status",
+        "via", // GH-290 (0044): how a mission was given, app or phone
       ],
     },
   },
+  // GH-290 (0044, R302): what driver_block_reasons reads, and the zone of the pickup address. Never a phone, a hash or a position.
+  "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
+  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
+  "core.driver_devices": { c: { SELECT: ["driver_id", "last_seen_at", "removed_at"] } },
+  "core.driver_profiles": { t: ["SELECT"] },
+  "core.driver_zones": { t: ["SELECT"] },
+  "core.pricing_settings": { c: { SELECT: ["driver_presence_seconds"] } },
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

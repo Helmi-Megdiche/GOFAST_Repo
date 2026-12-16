@@ -202,8 +202,9 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `drivers and vehicles: ${BO}`,
+    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs. The list of drivers is BO-11 (#62).
+    operations: [read("getDriverProfile"), write("updateDriverProfile")],
+    missing: { what: "the list of drivers and their documents (BO-11)", blockedBy: BO },
   },
   {
     id: "DR20",
@@ -449,7 +450,7 @@ export const NO_ROW: Record<string, string> = {
   getCashSession:
     'DR27 and EX17: called as every role in `cash.int.test.ts` "DR27 ..." and "EX17 driver A on B\'s session ..."; not in the matrix run yet (GH-234)',
   declareCashHandover:
-    'the driver\'s own handover (EX17); `cash.int.test.ts` "EX17 driver A on B\'s session: get, handover and confirm are 404"; not in the matrix run yet (GH-234)',
+    "the driver's own handover (EX17); `cash.int.test.ts` \"EX17 driver A on B's session: get, handover and confirm are 404\"; not in the matrix run yet (GH-234)",
   countCashSession:
     'DR28: called as every role in `cash.int.test.ts` "DR28 the nine other roles get 403 ..."; not in the matrix run yet (GH-234)',
   confirmCashCount:
