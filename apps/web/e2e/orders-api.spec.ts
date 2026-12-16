@@ -618,3 +618,43 @@ test("CMD-08 (S3): a server error on cancel keeps the alert and reads the order 
   await expect.poll(reads).toBeGreaterThan(before);
   await expect(page.getByText("Commande annulée").first()).toBeVisible();
 });
+
+test("SUI-01 GH-272: the ETA of a promise on another day shows the day too (Standard: midnight), not a bare 00 h 00", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    // 23:00 UTC in winter = 00:00 on 6 March 2030 in Tunis
+    [`GET /v1/tracking/${CODE}`]: () => ({
+      status: 200,
+      body: tracking({ status: "picked_up", eta_at: "2030-03-05T23:00:00.000Z" }),
+    }),
+  });
+  await page.goto(`/fr/suivi?n=${CODE}`);
+  await expect(page.locator("main p.font-display")).toContainText("6 mars 2030");
+  await expect(page.getByText(/00\s*h\s*00/)).toBeVisible();
+});
+
+test("SUI-01 GH-272: the ETA of a promise today shows the time only", async ({
+  page,
+}) => {
+  const eta = new Date().toISOString();
+  await fakeApi(page, {
+    [`GET /v1/tracking/${CODE}`]: () => ({
+      status: 200,
+      body: tracking({ status: "picked_up", eta_at: eta }),
+    }),
+  });
+  await page.goto(`/fr/suivi?n=${CODE}`);
+  await expect(page.locator("main p.font-display")).toContainText(/\d{2}\s*h\s*\d{2}/);
+  await expect(page.locator("main p.font-display")).not.toContainText(/20\d\d/);
+});
+
+test("SUI-01 GH-272: a null ETA (not picked up yet) shows the placeholder, not a time", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    [`GET /v1/tracking/${CODE}`]: () => ({ status: 200, body: tracking({ eta_at: null }) }),
+  });
+  await page.goto(`/fr/suivi?n=${CODE}`);
+  await expect(page.locator("main p.font-display")).toHaveText("[HEURE]");
+});
