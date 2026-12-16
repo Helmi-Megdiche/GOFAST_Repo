@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T05:51:14Z",
+    "readAt":  "2026-12-16T06:51:13Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,16 +252,6 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  305,
-                    "title":  "SUI-01 GH-272: contract text for eta_at and the late filter (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "3 passed, 3 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
                     "n":  301,
                     "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique (draft)",
                     "author":  "Helmi-Megdiche",
@@ -274,9 +264,19 @@
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "4 passed, 9 running on 4c6d486 (Merge pull request #304 from Helmi-Megdiche/claude/project-t)"
+                       "detail":  "3 passed, 4 running on d27d196 (Merge pull request #306 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  306,
+                       "title":  "SUI-01 GH-272: ETA on tracking, orders and the back-office late filter",
+                       "at":  "2026-12-16T06:49:38Z"
+                   },
+                   {
+                       "n":  305,
+                       "title":  "SUI-01 GH-272: contract text for eta_at and the late filter",
+                       "at":  "2026-12-16T06:15:01Z"
+                   },
                    {
                        "n":  304,
                        "title":  "api LIV-07 R403 R404: photo and signature proofs, distance alert, escalation",
@@ -306,16 +306,6 @@
                        "n":  297,
                        "title":  "LIV-03 BO-06 R303 GH-296: offer timeout, next driver, alert after 3 refusals",
                        "at":  "2026-12-16T03:21:22Z"
-                   },
-                   {
-                       "n":  292,
-                       "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code",
-                       "at":  "2026-12-16T03:04:38Z"
-                   },
-                   {
-                       "n":  294,
-                       "title":  "LIV-02 R305 BO-06 GH-293: driver positions, dispatch queue and drivers list",
-                       "at":  "2026-12-16T02:44:49Z"
                    }
                ]
 }
