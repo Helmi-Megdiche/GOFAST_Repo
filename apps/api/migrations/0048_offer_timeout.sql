@@ -1,6 +1,6 @@
 -- GH-296 (LIV-03, BO-06, R303, T42): the offer timeout. An offer that nobody answers expires, the order is offered to the next driver, and
--- the logistics manager is alerted after a number of refusals of one order. Plan: .superpowers/sdd/r303.md (slice 5). Numbered 0047: main's
--- highest is 0046.
+-- the logistics manager is alerted after a number of refusals of one order (slice 5). Numbered 0048: main's highest is 0047
+-- (GH-230, delivery proofs), whose alert kinds are kept in (2).
 --
 -- Parts: (1) the settings, (2) the alert kind, (3) what the definers read and write, (4) the internal functions (the ranking of the drivers
 -- and the cash check without a signed-in person, the alert of an order), (5) `assign_mission` with the end of the offer, (6) the worker job,
@@ -28,7 +28,8 @@ alter table core.pricing_settings
 -- 0035 said the migrations that write the alerts of R303 extend the list.
 alter table gestion.staff_alerts drop constraint staff_alerts_kind;
 alter table gestion.staff_alerts add constraint staff_alerts_kind
-  check (kind in ('ceilingWarn', 'cashCeiling', 'cashNotRemitted', 'cashGap', 'cashCollectionGap', 'cashEscalated', 'missionRefusals'));
+  check (kind in ('ceilingWarn', 'cashCeiling', 'cashNotRemitted', 'cashGap', 'cashCollectionGap', 'cashEscalated',
+         'proofCodeRepeated', 'proofRejected', 'proofTampered', 'proofStateChanged', 'missionRefusals'));
 
 -- ---- (3) what the definers (fastgo_order_writer) read and write -----------------------------------------------------------------------
 grant select (mission_offer_seconds) on core.pricing_settings to fastgo_order_writer;

@@ -116,7 +116,13 @@ const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
  * GH-205 DA3: the driver's missions (LIV-03, LIV-04). The check is the database: every definer reads the driver from the request's actor
  * and the stored account, and another driver's mission is "not found" (EX14).
  */
-const MISSIONS = new Set(["listMissions", "acceptMission", "refuseMission", "createMissionEvent"]);
+const MISSIONS = new Set([
+  "listMissions",
+  "acceptMission",
+  "refuseMission",
+  "createMissionEvent",
+  "createParcelProof", // GH-230 (LIV-06): the definer finds the parcel only through the caller's own delivery mission, else 404
+]);
 
 /**
  * GH-293 (LIV-02, LIV-10, R305): the driver's positions. The check is the database: `record_positions` takes the driver from the request's

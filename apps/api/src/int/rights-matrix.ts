@@ -368,9 +368,9 @@ export const ROWS: Row[] = [
   {
     id: "EX15",
     letters: { Livreur: "M" },
-    operations: [write("createMissionEvent")],
+    operations: [write("createMissionEvent"), write("createParcelProof")],
     missing: {
-      what: "proofs and the other state changes (no route)",
+      what: "the photo proofs and the other state changes (no route)",
       blockedBy: "proof routes (#50)",
     },
   },

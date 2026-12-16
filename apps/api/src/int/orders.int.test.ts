@@ -309,11 +309,12 @@ describe("definer functions", () => {
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
+      "delivery_code_targets",
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
       "dispatch_counts",
       "dispatch_drivers",
       "dispatch_queue",
-      "dispatch_ranked", // GH-296 (0047): internal, the ranking of the drivers, owned by fastgo_order_writer
+      "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
@@ -325,6 +326,7 @@ describe("definer functions", () => {
       "driver_enrol",
       "driver_enrol", // the form with a platform
       "driver_me",
+      "driver_mission_items",
       "driver_missions",
       "driver_sign_in_row",
       "find_customer",
@@ -341,6 +343,7 @@ describe("definer functions", () => {
       "lock_reschedule",
       "login_account",
       "loss_json",
+      "make_delivery_codes",
       "mark_phone_verified",
       "mission_arrived",
       "mission_picked_up",
@@ -348,6 +351,7 @@ describe("definer functions", () => {
       "move_parcel",
       "order_event_actors",
       "order_phone_account",
+      "parcel_proof",
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -360,7 +364,7 @@ describe("definer functions", () => {
       "reopen_claim",
       "reply_claim",
       "reschedule_order",
-      "run_offer_timeouts", // GH-296 (0047): the worker's offer timeouts
+      "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
       "set_driver_duty",
       "set_password",
@@ -471,6 +475,11 @@ describe("definer functions", () => {
         "mission_pickup_failed",
         "create_mission_photo",
         "photo_file",
+        // GH-230 (0047): the delivery leg and the proof by code
+        "delivery_code_targets",
+        "make_delivery_codes",
+        "driver_mission_items",
+        "parcel_proof",
         "driver_duty_track",
         "record_positions",
       ];
@@ -489,6 +498,10 @@ describe("definer functions", () => {
             "mission_pickup_failed",
             "create_mission_photo",
             "photo_file",
+            "delivery_code_targets",
+            "make_delivery_codes",
+            "driver_mission_items",
+            "parcel_proof",
             "record_positions",
           ].includes(f.proname),
           ro: false,
@@ -530,7 +543,7 @@ describe("definer functions", () => {
         "phone_order_customer",
         "journal_phone_order",
         "reschedule_order",
-        "run_offer_timeouts", // GH-296 (0047): the worker's job, owned by fastgo_order_writer
+        "run_offer_timeouts", // GH-296 (0048): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
         "validate_loss",
       ].includes(f.proname);
@@ -1195,32 +1208,27 @@ describe("RV-21: protected columns", () => {
   });
 
   describe("delivery codes", () => {
-    it("the owner creates the code while the order is received, not after; the hash is never readable", async () => {
+    it("the app has no INSERT on delivery_codes, whoever it acts for (0047, RV-21: the API makes the codes through make_delivery_codes); the hash is never readable", async () => {
       const open1 = await fresh("received");
-      const done = await fresh("delivered");
-      const insert = (parcel: string) =>
-        app().withActor(A(), (tx) =>
+      const insert = (parcel: string, actor: Actor) =>
+        app().withActor(actor, (tx) =>
           tx.execute(sql`insert into core.delivery_codes (parcel_id, code_hash, expires_at)
                          values (${parcel}, 'hmac-owner', now() + interval '1 day')`),
         );
-      expect(rowCount(await insert(open1.parcel))).toBe(1);
-      await expectDbError(insert(done.parcel), /row-level security/);
-      // Customer service reads and helps, but does not mint the owner's delivery code.
-      const cs = await fresh("received");
-      await expectDbError(
-        app().withActor(staff("customer_service"), (tx) =>
-          tx.execute(sql`insert into core.delivery_codes (parcel_id, code_hash, expires_at)
-                         values (${cs.parcel}, 'hmac-cs', now() + interval '1 day')`),
-        ),
-        /row-level security/,
-      );
+      await expectDbError(insert(open1.parcel, A()), /permission denied/);
+      await expectDbError(insert(open1.parcel, staff("customer_service")), /permission denied/);
+      await expectDbError(insert(open1.parcel, staff("admin")), /permission denied/);
       expect(
         (
           await q("select count(*)::int as n from core.delivery_codes where parcel_id = $1", [
-            cs.parcel,
+            open1.parcel,
           ])
         ).rows[0].n,
       ).toBe(0);
+      await q(
+        `insert into core.delivery_codes (parcel_id, code_hash, expires_at) values ($1, 'hmac-owner', now() + interval '1 day')`,
+        [open1.parcel],
+      );
       // The Drizzle column set leaves the hash out; a plain select of the table does not work as the app.
       const ok = await app().withActor(staff("agent"), (tx) =>
         tx

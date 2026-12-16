@@ -41,10 +41,8 @@ afterAll(async () => {
 describe("GH-293 0046: drivers on duty before the duty periods", () => {
   it("BEFORE 0046 the periods table does not exist; applying 0046 gives the driver on duty an open period from `since`, and the other none", async () => {
     expect((await q(`select to_regclass('core.driver_duty_periods') as t`)).rows[0].t).toBeNull();
-    expect(await migrate(db.url("fastgo_migrator"))).toEqual([
-      "0046_driver_positions.sql",
-      "0047_offer_timeout.sql", // GH-296: applies on top, with drivers on duty and missions already there
-    ]);
+    // 0046 first; later migrations (0047 on, GH-230) run after it and do not touch the duty periods.
+    expect((await migrate(db.url("fastgo_migrator")))[0]).toBe("0046_driver_positions.sql");
     const rows = (
       await q(
         `select a.full_name, p.starts_at, p.ends_at from core.driver_duty_periods p join core.accounts a on a.id = p.driver_id`,

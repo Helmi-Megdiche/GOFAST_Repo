@@ -95,7 +95,7 @@ export const pricingSettings = core.table("pricing_settings", {
   driverPresenceSeconds: integer("driver_presence_seconds").notNull().default(300),
   /** GH-293 (0046, R303, G-39, PROVISIONAL): the logistics manager is alerted after this many refusals of one order. NULL: no alert. */
   missionRefusalsAlert: integer("mission_refusals_alert").default(3),
-  /** GH-296 (0047, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
+  /** GH-296 (0048, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
   missionOfferSeconds: integer("mission_offer_seconds").default(120),
 });
 
@@ -365,6 +365,12 @@ export const deliveryCodes = core.table("delivery_codes", {
   codeHash: text("code_hash").notNull(),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   expiresAt: tstz("expires_at").notNull(),
+  // 0047 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
+  offlineSalt: customType<{ data: Buffer }>({ dataType: () => "bytea" })("offline_salt"),
+  offlineIterations: integer("offline_iterations"),
+  offlineFingerprint: text("offline_fingerprint"),
+  // 0047 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
+  codeSealed: text("code_sealed"),
   createdAt: createdAt(),
 });
 
@@ -395,7 +401,15 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
   >;
 }
 export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
-export const deliveryCodeColumns = withoutHashes(getTableColumns(deliveryCodes), "codeHash");
+// 0047: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
+export const deliveryCodeColumns = withoutHashes(
+  getTableColumns(deliveryCodes),
+  "codeHash",
+  "offlineSalt",
+  "offlineIterations",
+  "offlineFingerprint",
+  "codeSealed",
+);
 export const recipientLinkColumns = withoutHashes(getTableColumns(recipientLinks), "tokenHash");
 
 export const outbox = core.table("outbox", {

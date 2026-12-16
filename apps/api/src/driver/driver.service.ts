@@ -3,16 +3,19 @@ import {
   afterPinAttempt,
   checkMissionMove,
   cleanFailureReason,
+  DELIVERY_CODE_DIGITS,
   MISSION_EVENT_MAX_SKEW_MS,
   MISSION_REFUSAL_REASON_MAX_CODE_POINTS,
   MISSION_REFUSAL_REASON_MIN_CODE_POINTS,
   type MissionStatus,
+  offlineFingerprint,
   INITIAL_PIN_STATE,
   isPinFormat,
   isStorableTimestamp,
   type PinState,
   pinLock,
 } from "@fastgo/domain";
+import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
@@ -24,6 +27,8 @@ import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "./delivery-code-seal.ts";
+import { PROVISIONAL } from "../provisional.ts";
 
 type Schemas = components["schemas"];
 const MIN = 60_000;
@@ -73,6 +78,17 @@ type EventExtra =
       photoId: string;
       untrusted: boolean;
     } & Position);
+/** The `position` of a body, checked (400 on the field that is wrong), as three nullable numbers. */
+function positionOf(p: unknown, bad: (name: string, reason: string) => never): Position {
+  if (p === undefined || p === null) return { lat: null, lng: null, accuracy: null };
+  const q = p as Record<string, unknown>;
+  const ok = (v: unknown, lo: number, hi: number) =>
+    typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+  if (!ok(q.lat, -90, 90)) bad("position.lat", "invalid");
+  if (!ok(q.lng, -180, 180)) bad("position.lng", "invalid");
+  if (!ok(q.accuracy_m, 0, Number.MAX_VALUE)) bad("position.accuracy_m", "invalid");
+  return { lat: q.lat as number, lng: q.lng as number, accuracy: q.accuracy_m as number };
+}
 const stamp = (v: unknown) => (v === null || v === undefined ? null : iso(v));
 const win = (a: unknown, b: unknown) =>
   a === null || a === undefined || b === null || b === undefined
@@ -80,8 +96,21 @@ const win = (a: unknown, b: unknown) =>
     : { start_at: iso(a), end_at: iso(b) };
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/** The HMAC purpose of a delivery code: the key is the API's (AUTH_SECRET), the parcel is part of what is signed. */
+const codePurpose = "delivery-code";
+type ItemRow = {
+  mission_id: string;
+  parcel_id: string;
+  barcode: string;
+  offline_salt: Buffer | null;
+  offline_iterations: number | null;
+  offline_fingerprint: string | null;
+  max_attempts: number | null;
+  valid_until: string | Date | null;
+};
+
 /** The contract's Mission, from a row of `core.driver_missions` (it carries exactly these fields: no phone, no earnings). */
-function toMission(r: MissionRow): Schemas["Mission"] {
+function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["Mission"] {
   const stop = (p: "pickup" | "delivery") => ({
     name: (r[`${p}_name`] as string | null) ?? null,
     street: r[`${p}_street`] as string,
@@ -109,6 +138,7 @@ function toMission(r: MissionRow): Schemas["Mission"] {
       count: Number(r.parcel_count),
       size: r.parcel_size as Schemas["Mission"]["parcels"]["size"],
       weight_grams: Number(r.weight_grams),
+      ...(items === undefined ? {} : { items }),
     },
     cash_to_collect_millimes: num(r.cash_to_collect_millimes),
     proof_level: r.proof_level as Schemas["Mission"]["proof_level"],
@@ -476,12 +506,53 @@ export class DriverService {
         sql`select * from core.driver_missions(null::text[], null::timestamptz, null::uuid, 1, ${at.toISOString()}::timestamptz, ${id}::uuid)`,
       )
     ).rows[0] as MissionRow | undefined;
-    return row
-      ? {
-          mission: toMission(row),
-          acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
-        }
-      : undefined;
+    if (!row) return undefined;
+    const items = await this.itemsOf(tx, [row], at);
+    return {
+      mission: toMission(row, items.get(row.id as string)),
+      acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
+    };
+  }
+
+  /**
+   * `MissionParcels.items` (LIV-05, R402): the parcels one by one, with the `offline_check` where the database allows it (the caller's
+   * delivery mission, `accepted` or `arrived`, a parcel `in_transit` with an attempt left, a code not expired, no proof rejected with
+   * `codeInvalid`). An offer (`proposed`) has none: the totals only. The salt and the fingerprint are never logged.
+   */
+  private async itemsOf(
+    tx: Tx,
+    rows: MissionRow[],
+    at: Date,
+  ): Promise<Map<string, Schemas["MissionParcel"][]>> {
+    const out = new Map<string, Schemas["MissionParcel"][]>();
+    const ids = rows
+      .filter((r) => ["accepted", "arrived", "finished"].includes(r.status as string))
+      .map((r) => r.id as string);
+    if (ids.length === 0) return out;
+    for (const id of ids) out.set(id, []);
+    const found = (
+      await tx.execute(
+        sql`select * from core.driver_mission_items(${`{${ids.join(",")}}`}::uuid[], ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${at.toISOString()}::timestamptz)`,
+      )
+    ).rows as ItemRow[];
+    for (const r of found) {
+      out.get(r.mission_id)?.push({
+        parcel_id: r.parcel_id,
+        barcode: r.barcode,
+        offline_check:
+          r.offline_salt === null || r.offline_fingerprint === null
+            ? null
+            : {
+                alg: "pbkdf2-sha256-t8",
+                salt: Buffer.from(r.offline_salt).toString("base64url"),
+                iterations: Number(r.offline_iterations),
+                fingerprint: r.offline_fingerprint,
+                max_attempts: Number(r.max_attempts),
+                valid_until: iso(r.valid_until),
+              },
+      });
+    }
+    return out;
   }
 
   /** `GET /v1/missions` (LIV-04): live missions, oldest offer first, keyset cursor on (offered_at, id). */
@@ -515,8 +586,9 @@ export class DriverService {
     ).rows as MissionRow[];
     const page = rows.slice(0, q.limit);
     const last = page[page.length - 1];
+    const items = await this.d.db.withActor(actor, (tx) => this.itemsOf(tx, page, at));
     return {
-      items: page.map(toMission),
+      items: page.map((r) => toMission(r, items.get(r.id as string))),
       next_cursor:
         rows.length > q.limit && last
           ? Buffer.from(`${last.cursor_at as string}|${last.id as string}`, "utf8").toString(
@@ -560,6 +632,10 @@ export class DriverService {
       (hint === "reason_code" || hint === "reason_note" || hint === "position")
     )
       throw new ApiError("VALIDATION_FAILED", [{ name: hint, reason: "invalid" }]);
+    if (code === "22023" && hint === "offline_failed_attempts")
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "proof.offline_failed_attempts", reason: "invalid" },
+      ]);
     if (code === "22023" && (hint === "reason" || hint === "occurred_at"))
       throw new ApiError("VALIDATION_FAILED", [{ name: hint, reason: "invalid" }]);
     throw error;
@@ -575,12 +651,126 @@ export class DriverService {
         );
         const m = await this.oneMission(tx, id, at);
         if (!m) throw new ApiError("NOT_FOUND");
+        // LIV-05, LIV-07: the departure made the parcels `in_transit`; the delivery codes are made now, once (a replay finds none to make).
+        if (m.mission.kind === "delivery") {
+          if (await this.makeDeliveryCodes(tx, m.mission, at)) {
+            const again = await this.oneMission(tx, id, at);
+            if (!again) throw new ApiError("NOT_FOUND");
+            return again.mission;
+          }
+        }
         return m.mission;
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;
       return this.missionError(error);
     }
+  }
+
+  /**
+   * LIV-07, R401, R402: a code for each parcel of the accepted delivery leg that has none. Every parcel has its own random 4-digit code and its
+   * own 16-byte salt (never shared). Only an HMAC of the code and its offline fingerprint are stored; the code itself is kept
+   * only sealed (AES-256-GCM, `code_sealed`) for the recipient link (SUI-02, not built): no SMS. Nothing is logged. True when codes were made.
+   */
+  private async makeDeliveryCodes(tx: Tx, mission: Schemas["Mission"], at: Date): Promise<boolean> {
+    const targets = (
+      await tx.execute(sql`select core.delivery_code_targets(${mission.id}::uuid) as id`)
+    ).rows.map((r) => (r as { id: string }).id);
+    if (targets.length === 0) return false;
+    const sealKey = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
+    const made = await Promise.all(
+      targets.map(async (parcelId) => {
+        const code = String(randomInt(0, 10 ** DELIVERY_CODE_DIGITS)).padStart(DELIVERY_CODE_DIGITS, "0");
+        const salt = randomBytes(16);
+        return {
+          parcelId,
+          code,
+          entry: {
+            parcel_id: parcelId,
+            code_hash: this.d.keys.mac(codePurpose, `${parcelId}:${code}`),
+            code_sealed: sealDeliveryCode(sealKey, code),
+            salt_hex: salt.toString("hex"),
+            iterations: PROVISIONAL.offlineIterations,
+            fingerprint: await offlineFingerprint(
+              code,
+              salt,
+              parcelId,
+              PROVISIONAL.offlineIterations,
+            ),
+          },
+        };
+      }),
+    );
+    const expires = new Date(at.getTime() + PROVISIONAL.deliveryCodeDays * 24 * 3_600_000);
+    const stored = (
+      await tx.execute(
+        sql`select core.make_delivery_codes(${mission.id}::uuid, ${JSON.stringify(made.map((m) => m.entry))}::jsonb, ${expires.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz) as id`,
+      )
+    ).rows.map((r) => (r as { id: string }).id);
+    return stored.length > 0;
+  }
+
+  /**
+   * `POST /v1/parcels/{id}/proofs` (LIV-06, R401, R402, T15, T16). THE ORDER OF THE ANSWERS is the contract's, steps 1 to 7: the body here
+   * (the shape was checked by the contract's schema; `occurred_at` ahead of the skew, an unreadable time or position), then the definer
+   * `core.parcel_proof`, under the locks: 404, the time before the acceptance (400), the replay, `eventReused`, the state, the gate, the compare.
+   * The 422s are RETURNED by the definer (a raise would roll back the count of wrong codes) and thrown here, after the commit.
+   * The code goes to the database only as its HMAC, and is never logged.
+   */
+  async createParcelProof(
+    actor: Actor,
+    parcelId: string,
+    body: Schemas["ParcelProofRequest"],
+  ): Promise<Schemas["ProofResult"]> {
+    const received = this.now();
+    const bad = (name: string, reason: string): never => {
+      throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
+    };
+    if (body.proof?.kind !== "code" || !new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(body.proof.code)))
+      bad("proof.code", "invalid");
+    if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
+      bad("occurred_at", "invalid");
+    if (Date.parse(body.occurred_at) > received.getTime() + MISSION_EVENT_MAX_SKEW_MS)
+      bad("occurred_at", "inTheFuture");
+    if (!isStorableTimestamp(body.client_sent_at) || Number.isNaN(Date.parse(body.client_sent_at)))
+      bad("client_sent_at", "invalid");
+    const pos = positionOf(body.position, bad);
+    // The instants go to the database in UTC: it refuses an offset past 15:59 that the contract's date-time allows (a 500 otherwise).
+    const occurredAt = new Date(Date.parse(body.occurred_at)).toISOString();
+    const sentAt = new Date(Date.parse(body.client_sent_at)).toISOString();
+    const hash = this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${body.proof.code}`);
+    let r: {
+      outcome: "verified" | "rejected" | "codeInvalid" | "agentRequired" | "gate";
+      reason: Schemas["ProofRejectReason"] | null;
+      attempts_left: number | null;
+      mission_status: Schemas["MissionStatus"];
+    };
+    try {
+      r = await this.d.db.withActor(actor, async (tx) => {
+        const res = await tx.execute(
+          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+        );
+        return (res.rows[0] as { r: typeof r }).r;
+      });
+    } catch (error) {
+      return this.missionError(error);
+    }
+    if (r.outcome === "codeInvalid")
+      throw new ApiError("RULE_REFUSED", [
+        {
+          name: "proof.code",
+          reason: "codeInvalid",
+          details: { attempts_left: Number(r.attempts_left) },
+        },
+      ]);
+    if (r.outcome === "agentRequired" || r.outcome === "gate")
+      throw new ApiError("RULE_REFUSED", [{ name: "proof.code", reason: "agentRequired" }]);
+    return {
+      parcel_id: parcelId,
+      proof_status: r.outcome,
+      reason: r.outcome === "verified" ? null : r.reason,
+      mission_status: r.mission_status,
+    };
   }
 
   /** `POST /v1/missions/{id}/refuse`: the reason is checked here first (400), then the definer decides. */
@@ -659,7 +849,8 @@ export class DriverService {
         )
           throw new ApiError("VALIDATION_FAILED", [{ name: "occurred_at", reason: "invalid" }]);
         const at = sql`${received.toISOString()}::timestamptz`;
-        const when = sql`${body.occurred_at}::timestamptz`;
+        // UTC to PostgreSQL: an offset past 15:59 is a valid date-time that it refuses (a 500)
+        const when = sql`${new Date(Date.parse(body.occurred_at)).toISOString()}::timestamptz`;
         const event = sql`${body.event_id}::uuid`;
         if (extra === null) {
           await tx.execute(sql`select core.mission_arrived(${id}::uuid, ${event}, ${when}, ${at})`);
@@ -699,21 +890,7 @@ export class DriverService {
       untrusted =
         Math.abs(Date.parse(sent as string) - received.getTime()) > MISSION_EVENT_MAX_SKEW_MS;
     }
-    let pos: { lat: number | null; lng: number | null; accuracy: number | null } = {
-      lat: null,
-      lng: null,
-      accuracy: null,
-    };
-    const p = b.position;
-    if (p !== undefined && p !== null) {
-      const q = p as Record<string, unknown>;
-      const ok = (v: unknown, lo: number, hi: number) =>
-        typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
-      if (!ok(q.lat, -90, 90)) bad("position.lat", "invalid");
-      if (!ok(q.lng, -180, 180)) bad("position.lng", "invalid");
-      if (!ok(q.accuracy_m, 0, Number.MAX_VALUE)) bad("position.accuracy_m", "invalid");
-      pos = { lat: q.lat as number, lng: q.lng as number, accuracy: q.accuracy_m as number };
-    }
+    const pos = positionOf(b.position, bad);
     if (b.type === "pickedUp") {
       const parcels = b.parcels;
       if (!Array.isArray(parcels) || parcels.length < 1) return bad("parcels", "required");
