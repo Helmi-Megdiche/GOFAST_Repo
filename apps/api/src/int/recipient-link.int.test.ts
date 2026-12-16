@@ -293,6 +293,35 @@ describe("SUI-02: what the page shows", () => {
     });
   });
 
+  it("SUI-02 a delivered order's link shows nothing left to pay", async () => {
+    ip = "10.30.3.6";
+    const s = await seed({
+      status: "delivered",
+      freightPayer: "recipient",
+      total: 8000,
+      parcels: [{ status: "handed_over", cod: 5000 }],
+    });
+    const body = (await open(s.tok)).json();
+    expect(body.amount_due_millimes).toBe(0);
+  });
+
+  it("SUI-02 a partly handed-over order only asks for what is still to pay", async () => {
+    ip = "10.30.3.7";
+    const s = await seed({
+      status: "in_transit",
+      freightPayer: "recipient",
+      total: 8000,
+      parcels: [
+        { status: "handed_over", cod: 3000 },
+        { status: "returning", cod: 2000 },
+        { status: "in_transit", cod: 5000 },
+      ],
+    });
+    const body = (await open(s.tok)).json();
+    // only the parcel still on its way (5000) plus the freight, the order not being over
+    expect(body.amount_due_millimes).toBe(13_000);
+  });
+
   it("SUI-02 a code past its expiry is null", async () => {
     ip = "10.30.3.3";
     const s = await seed({

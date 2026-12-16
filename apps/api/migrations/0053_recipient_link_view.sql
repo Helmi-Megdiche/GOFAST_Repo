@@ -32,10 +32,12 @@ create function core.recipient_link_view(p_token_hash text, p_at timestamptz) re
                                  where e.order_id = o.id and e.subject_type = 'order'), '[]'::jsonb),
            'locale', rl.locale,
            'sender_name', c.legal_name,
-           -- what the recipient pays at the door: the COD of the parcels that are not canceled, plus the freight when the recipient pays it
+           -- what is STILL to pay at the door: the COD of the parcels not over (not handed over, returning, returned, lost or canceled),
+           -- plus the freight when the recipient pays it and the order has not ended (ended_at, set by core.orders_touch)
            'amount_due_millimes',
-             coalesce((select sum(p.cod_millimes) from core.parcels p where p.order_id = o.id and p.status <> 'canceled'), 0)
-             + case when o.freight_payer = 'recipient' then o.total_millimes else 0 end,
+             coalesce((select sum(p.cod_millimes) from core.parcels p
+                        where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')), 0)
+             + case when o.freight_payer = 'recipient' and o.ended_at is null then o.total_millimes else 0 end,
            'address', coalesce(da.line, ''),
            'landmark', nullif(da.landmark, ''),
            -- the order's delivery instructions, "" when none (the recipient's own text, shown to them)

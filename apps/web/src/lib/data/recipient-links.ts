@@ -1,5 +1,9 @@
 import type { Locale } from "@fastgo/i18n";
-import { FINAL_PARCEL_STATES, RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
+import {
+  FINAL_ORDER_STATES,
+  FINAL_PARCEL_STATES,
+  RECIPIENT_LINK_AFTER_DELIVERY_MS,
+} from "@fastgo/domain";
 import { mockDelay } from "./delay";
 import { readTable, writeRow } from "./mock-db";
 import {
@@ -107,7 +111,14 @@ export async function lookupRecipientLink(
   if (!order) return { status: "not-found" };
   const parcels = parcelsOf(order.code).filter((p) => p.status !== "canceled");
   const codes = readTable<DeliveryCode>(DELIVERY_CODES);
-  const cod = parcels.reduce((sum, p) => sum + (p.codMillimes ?? 0), 0);
+  // What is still to pay at the door (as the API view): the COD of the parcels not over, the freight while the order is not over.
+  const over = (status: string) =>
+    FINAL_PARCEL_STATES.some((s) => s === status) || status === "returning";
+  const cod = parcels.reduce((sum, p) => sum + (over(p.status) ? 0 : (p.codMillimes ?? 0)), 0);
+  const freight =
+    order.freightPayer === "recipient" && !FINAL_ORDER_STATES.includes(order.status)
+      ? order.totalMillimes
+      : 0;
   return {
     status: "found",
     link: {
@@ -117,16 +128,14 @@ export async function lookupRecipientLink(
       history: orderHistory(order.code),
       locale: row.locale,
       senderName: null,
-      amountDueMillimes: cod + (order.freightPayer === "recipient" ? order.totalMillimes : 0),
+      amountDueMillimes: cod + freight,
       address: order.recipient.address,
       landmark: null,
       instructions: "",
       parcels: parcels.map((p) => {
         const code = codes[p.id];
         const live =
-          code &&
-          !FINAL_PARCEL_STATES.includes(p.status) &&
-          (code.expiresAt === null || Date.parse(code.expiresAt) > now);
+          code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
         return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
       }),
     },
