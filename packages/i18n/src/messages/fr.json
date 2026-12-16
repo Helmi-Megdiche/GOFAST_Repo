@@ -2782,5 +2782,20 @@
     },
     "smsNote": "Sans notifications, vous recevez quand même les messages importants par SMS.",
     "continue": "Continuer sans installer"
+  },
+  "recipientLink": {
+    "metaTitle": "Votre livraison | GOFAST",
+    "arrival": "Votre colis arrive vers",
+    "sender": "Envoi de {name}.",
+    "toPay": "À payer en espèces",
+    "nothingToPay": "Rien à payer",
+    "code": "Code à donner",
+    "codeParcel": "Code du colis <n></n>",
+    "codeNote": "Ne donnez ce code qu'à la remise du colis.",
+    "address": "Adresse de livraison",
+    "dead": {
+      "title": "Lien introuvable",
+      "text": "Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis."
+    }
   }
 }

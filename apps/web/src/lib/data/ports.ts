@@ -7,6 +7,7 @@ import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-optio
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
 import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
+import type { RecipientLinkResult } from "./recipient-links";
 import type { TrackingResult } from "./tracking";
 import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
@@ -92,6 +93,8 @@ export interface OrdersPort {
   cancelOrder(session: Session, code: string, input: CancelAcceptance): Promise<CancelResult>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
+  /** SUI-02, public, the token is the proof. Never throws: a failure is `unavailable`. */
+  lookupRecipientLink(token: string): Promise<RecipientLinkResult>;
 }
 
 /** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */

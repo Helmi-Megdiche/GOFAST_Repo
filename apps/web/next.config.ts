@@ -51,6 +51,15 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // SUI-02: the recipient's link holds a bearer token and the delivery codes: never cached, never sent on as a referrer.
+      {
+        source: "/:locale(fr|ar|en)/d/:token",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },

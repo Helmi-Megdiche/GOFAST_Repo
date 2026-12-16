@@ -1,7 +1,38 @@
 import type { Locale } from "@fastgo/i18n";
-import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
+import { FINAL_PARCEL_STATES, RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
+import { mockDelay } from "./delay";
 import { readTable, writeRow } from "./mock-db";
-import { RECIPIENT_LINKS } from "./order-model";
+import {
+  ACCOUNT_ORDERS,
+  DELIVERY_CODES,
+  RECIPIENT_LINKS,
+  type AccountOrder,
+  type DeliveryCode,
+} from "./order-model";
+import type { OrderStatus, ParcelStatus } from "./states";
+
+/** The recipient's view of the delivery (SUI-02, R406): their own data only. Codes, millimes and ISO dates; the page owns every word. */
+export type RecipientLinkView = {
+  trackingNumber: string;
+  status: OrderStatus;
+  etaUtc: string | null;
+  history: { status: OrderStatus; atUtc: string }[];
+  locale: Locale;
+  /** The company name of a merchant sender, null otherwise. */
+  senderName: string | null;
+  /** What the recipient pays in cash at the door; 0 when nothing is due. */
+  amountDueMillimes: number;
+  address: string;
+  landmark: string | null;
+  parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
+};
+
+export type RecipientLinkResult =
+  | { status: "found"; link: RecipientLinkView }
+  /** Unknown, expired and closed links are one answer: the page never says why. */
+  | { status: "not-found" }
+  /** Api only: 429, 5xx or a cut. */
+  | { status: "unavailable" };
 
 /** Row of fg.mock.recipientLinks, keyed by the token (ADR-3). */
 type RecipientLinkRow = { orderCode: string; locale: Locale; expiresAt: string | null };
@@ -34,9 +65,9 @@ export function mintRecipientToken(
 }
 
 /** Creates the recipient link of an order (no expiry until the order is final) and returns its token. */
-export function mintRecipientLink(orderCode: string, locale: Locale): string {
+export function mintRecipientLink(orderCode: string, locale: Locale, fixedToken?: string): string {
   const links = readTable<RecipientLinkRow>(RECIPIENT_LINKS);
-  let token = mintRecipientToken();
+  let token = fixedToken ?? mintRecipientToken();
   while (links[token]) token = mintRecipientToken();
   writeRow<RecipientLinkRow>(RECIPIENT_LINKS, token, { orderCode, locale, expiresAt: null });
   return token;
@@ -55,4 +86,46 @@ export function expireRecipientLink(orderCode: string, at: number): void {
       expiresAt: new Date(at + RECIPIENT_LINK_AFTER_DELIVERY_MS).toISOString(),
     });
   }
+}
+
+/** Mock of GET /v1/recipient-links/:token. The same rules as the API: a link past its expiry is a not-found, a final or expired code is null. */
+export async function lookupRecipientLink(
+  token: string,
+  now: number = Date.now(),
+): Promise<RecipientLinkResult> {
+  await mockDelay();
+  // loaded here: the fixtures import this file to mint their links, a static import would be a cycle
+  const { seedOrderFixtures } = await import("./fixtures/orders");
+  const { orderHistory, parcelsOf } = await import("./account-orders");
+  seedOrderFixtures();
+  const row = readTable<RecipientLinkRow>(RECIPIENT_LINKS)[token];
+  if (!row || (row.expiresAt !== null && Date.parse(row.expiresAt) <= now))
+    return { status: "not-found" };
+  const order = readTable<AccountOrder>(ACCOUNT_ORDERS)[row.orderCode];
+  if (!order) return { status: "not-found" };
+  const parcels = parcelsOf(order.code).filter((p) => p.status !== "canceled");
+  const codes = readTable<DeliveryCode>(DELIVERY_CODES);
+  const cod = parcels.reduce((sum, p) => sum + (p.codMillimes ?? 0), 0);
+  return {
+    status: "found",
+    link: {
+      trackingNumber: order.code,
+      status: order.status,
+      etaUtc: order.etaUtc,
+      history: orderHistory(order.code),
+      locale: row.locale,
+      senderName: null,
+      amountDueMillimes: cod + (order.freightPayer === "recipient" ? order.totalMillimes : 0),
+      address: order.recipient.address,
+      landmark: null,
+      parcels: parcels.map((p) => {
+        const code = codes[p.id];
+        const live =
+          code &&
+          !FINAL_PARCEL_STATES.includes(p.status) &&
+          (code.expiresAt === null || Date.parse(code.expiresAt) > now);
+        return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
+      }),
+    },
+  };
 }

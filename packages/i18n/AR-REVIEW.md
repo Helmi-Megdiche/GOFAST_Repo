@@ -2009,6 +2009,17 @@ native-speaker review before release (CLAUDE.md).
 | `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
+| `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |
+| `recipientLink.arrival` | يصل طردك حوالي | Votre colis arrive vers | [ ] |
+| `recipientLink.code` | الرمز المطلوب تسليمه | Code à donner | [ ] |
+| `recipientLink.codeNote` | لا تسلّم هذا الرمز إلا عند استلام الطرد. | Ne donnez ce code qu'à la remise du colis. | [ ] |
+| `recipientLink.codeParcel` | رمز الطرد <n></n> | Code du colis <n></n> | [ ] |
+| `recipientLink.dead.text` | هذا الرابط لم يعد صالحًا. تواصل مع GOFAST إن كنت تنتظر طردًا. | Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis. | [ ] |
+| `recipientLink.dead.title` | الرابط غير موجود | Lien introuvable | [ ] |
+| `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
+| `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
+| `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
+| `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
 | `services.extras.retry` | محاولة جديدة | Nouvelle tentative | [ ] |
