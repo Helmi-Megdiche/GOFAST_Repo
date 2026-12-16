@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T00:51:12Z",
+    "readAt":  "2026-12-16T01:51:16Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -251,13 +251,37 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-
+                {
+                    "n":  292,
+                    "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "green",
+                    "detail":  "14 of 14 passed",
+                    "group":  "approval",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  291,
+                    "title":  "BO-06 BO-07 R302 R304: dispatch assignments with driver checks and phone assign",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "green",
+                    "detail":  "14 of 14 passed",
+                    "group":  "approval",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                }
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "3 passed, 4 running on 5e4143b (Merge pull request #256 from Helmi-Megdiche/claude/project-t)"
+                       "detail":  "0 passed, 5 running on fa517c2 (Merge pull request #291 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  291,
+                       "title":  "BO-06 BO-07 R302 R304: dispatch assignments with driver checks and phone assign",
+                       "at":  "2026-12-16T01:51:06Z"
+                   },
                    {
                        "n":  256,
                        "title":  "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
@@ -292,11 +316,6 @@
                        "n":  260,
                        "title":  "BO-11 DR19 DR20 R302: drivers list and profile (26c-6)",
                        "at":  "2026-12-15T23:06:00Z"
-                   },
-                   {
-                       "n":  252,
-                       "title":  "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4)",
-                       "at":  "2026-12-15T23:05:08Z"
                    }
                ]
 }
