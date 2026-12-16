@@ -153,17 +153,34 @@ for (const locale of LOCALES) {
       await typeCode(page, codeOf(DELIVERY_PARCEL_A));
       await page.getByRole("button", { name: t.code.submit }).click();
       await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
-      const secrets = [codeOf(DELIVERY_PARCEL_A), DELIVERY_SECRETS[DELIVERY_PARCEL_A]!.fingerprint];
+      // Needles that cannot match by chance (uuids, ids and timestamps are in storage): the salt of the fixture, the key names of the
+      // offline check (as a key, or as `"name":` inside a JSON value; `offlineCheck` only as a key or an object), and the code only as a quoted JSON value or a whole stored value.
+      const code = codeOf(DELIVERY_PARCEL_A);
+      const needles = {
+        salt: DELIVERY_SALT,
+        names: ["fingerprint", "offline_check", "salt"],
+        code,
+      };
+      expect(code).toMatch(/^\d{4}$/);
       const leaks = () =>
-        page.evaluate((needles) => {
-          const values: string[] = [];
+        page.evaluate((n) => {
+          const found: string[] = [];
           for (const store of [localStorage, sessionStorage])
             for (let i = 0; i < store.length; i += 1) {
               const key = store.key(i) ?? "";
-              values.push(key, store.getItem(key) ?? "");
+              const value = store.getItem(key) ?? "";
+              for (const part of [key, value]) {
+                if (part.includes(n.salt)) found.push(`salt in ${key}`);
+                for (const name of n.names)
+                  if (part === name || part.includes(`"${name}"`)) found.push(`${name} in ${key}`);
+                // The mock server's own rows hold `"offlineCheck":null`: only a filled object is a leak.
+                if (part === "offlineCheck" || /"offlineCheck"\s*:\s*\{/.test(part))
+                  found.push(`offlineCheck in ${key}`);
+                if (part === n.code || part.includes(`"${n.code}"`)) found.push(`code in ${key}`);
+              }
             }
-          return needles.filter((n) => values.some((v) => v.includes(n)));
-        }, secrets);
+          return found;
+        }, needles);
       expect(await leaks()).toEqual([]);
       await setOffline(page, false);
       await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
