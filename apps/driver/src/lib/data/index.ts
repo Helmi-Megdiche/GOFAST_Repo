@@ -1,11 +1,13 @@
-import type { DriverAuthPort, DutyPort, MissionPort } from "./ports";
+import type { DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
+import { createApiPositions } from "./api/positions";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
+import { createMockPositionPort } from "./mock/positions";
 
 /**
  * The adapters, and the only place that picks one. `VITE_FG_API_DOMAINS` (see `api-domains.ts`) puts a domain on the API; empty means
@@ -31,6 +33,10 @@ const missions: MissionPort = usesApi("missions")
   ? createApiMissions(auth, duty, { onUnauthorized })
   : createMockMissionPort(auth, duty);
 
+const positions: PositionPort = usesApi("missions")
+  ? createApiPositions(auth, { onUnauthorized })
+  : createMockPositionPort(auth);
+
 export function driverAuthPort(): DriverAuthPort {
   return auth;
 }
@@ -41,6 +47,10 @@ export function dutyPort(): DutyPort {
 
 export function missionPort(): MissionPort {
   return missions;
+}
+
+export function positionPort(): PositionPort {
+  return positions;
 }
 
 export { DutyRefused } from "./ports";
@@ -63,6 +73,9 @@ export type {
   PhotoRefusal,
   PhotoResult,
   PickupFailure,
+  PositionItem,
+  PositionPort,
+  PositionSendResult,
   ProofInput,
   ProofOutcome,
   ProofPosition,

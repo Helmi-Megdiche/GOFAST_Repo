@@ -13,7 +13,7 @@ test.describe("LIV-02 duty switch", () => {
 
     await page.getByRole("button", { name: t.home.goOn }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
-    // D0 shares no position, so on duty no line says it is shared (GH-49 S4)
+    // on duty the off-duty line about sharing the position is gone
     await expect(page.getByText(t.home.offBody)).toHaveCount(0);
 
     await page.reload();
@@ -39,7 +39,7 @@ test.describe("LIV-02 duty switch", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
   });
 
-  test("no location and no permission prompt in D0: the app never asks the browser for the position", async ({
+  test("LIV-02 T13 the app reads the position only on duty: never off duty, once on duty", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -52,12 +52,17 @@ test.describe("LIV-02 duty switch", () => {
         };
       }
     });
+    const calls = () =>
+      page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls);
     await signIn(page, "fr");
+    await putMissions(page, {});
+    await expect(page.getByRole("button", { name: t.home.goOn })).toBeVisible();
+    expect(await calls()).toBe(0);
     await page.getByRole("button", { name: t.home.goOn }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
-    expect(
-      await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls),
-    ).toBe(0);
+    await expect.poll(calls).toBe(1);
+    await page.getByRole("button", { name: t.home.goOff }).click();
+    await expect(page.getByRole("button", { name: t.home.goOn })).toBeVisible();
   });
 
   test("a failed write shows an error and the screen stays off duty", async ({ page }) => {

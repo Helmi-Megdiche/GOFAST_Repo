@@ -23,7 +23,14 @@ export default defineConfig({
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : [["list"]],
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    trace: "retain-on-failure",
+    // A driver phone that already allowed the location (LIV-02): without it every on-duty screen would show the refused-permission alert.
+    // The positions spec clears this to test a refusal.
+    permissions: ["geolocation"],
+    geolocation: { latitude: 36.8065, longitude: 10.1815, accuracy: 15 },
+  },
   projects: [
     { name: "phone-360", use: { browserName: "chromium", ...phone(360) } },
     { name: "phone-412", use: { browserName: "chromium", ...phone(412) } },

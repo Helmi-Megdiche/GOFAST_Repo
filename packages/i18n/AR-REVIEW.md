@@ -1378,6 +1378,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickupFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.pickupFail.title` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickupFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.position.denied` | اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
+| `driverApp.position.iphoneKeep` | أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
+| `driverApp.position.iphoneSharing` | تتم مشاركة الموقع والتطبيق مفتوح | Position partagée, application ouverte | [ ] |
+| `driverApp.position.lostBody` | لم يكن GOFAST على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك. | GOFAST n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler. | [ ] |
+| `driverApp.position.lostTitle` | توقّف موقعك | Votre position s'est arrêtée | [ ] |
+| `driverApp.position.resume` | استئناف الخدمة | Reprendre le service | [ ] |
+| `driverApp.position.unavailable` | تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك. | Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone. | [ ] |
 | `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
