@@ -142,7 +142,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [driverId, refresh],
   );
 
-  const delivery = useDeliveryMemory({ noteServerTime, refresh });
+  const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
 
   const value = useMemo(
     () => ({

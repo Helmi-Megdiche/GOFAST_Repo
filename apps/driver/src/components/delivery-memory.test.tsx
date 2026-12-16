@@ -8,7 +8,8 @@ import { proofProcessed, useDeliveryMemory, type DeliveryMemory } from "./delive
 const NOW = "2026-12-09T10:00:00.000Z";
 const A = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const port = { submitProof: vi.fn() };
-vi.mock("@/lib/data", () => ({ missionPort: () => port }));
+const cash = { enterMissionCash: vi.fn() };
+vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => cash }));
 
 const refresh = vi.fn(() => Promise.resolve());
 const seen: { memory: DeliveryMemory | null } = { memory: null };
@@ -16,8 +17,8 @@ const mem = (): DeliveryMemory => seen.memory as DeliveryMemory;
 let root: Root;
 let host: HTMLElement;
 
-function Probe() {
-  const memory = useDeliveryMemory({ noteServerTime: () => {}, refresh });
+function Probe({ driverId = "d1" }: { driverId?: string }) {
+  const memory = useDeliveryMemory({ driverId, noteServerTime: () => {}, refresh });
   useEffect(() => {
     seen.memory = memory;
   });
@@ -44,8 +45,15 @@ async function retry() {
   });
 }
 
+/** The phone says it is offline, so the start of the provider sends nothing by itself. */
+const onLine = (value: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(value);
+
 beforeEach(async () => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  onLine(false);
+  port.submitProof.mockResolvedValue({ serverNow: NOW, ok: false, reason: "offline" });
   host = document.createElement("div");
   root = createRoot(host);
   await act(async () => root.render(<Probe />));
@@ -131,5 +139,129 @@ describe("pending proofs (T16, R402)", () => {
     expect(proofProcessed(answer({ ok: false, reason: "codeInvalid" }) as never)).toBe(true);
     for (const reason of ["offline", "unavailable", "invalidRequest", "illegalMove"])
       expect(proofProcessed(answer({ ok: false, reason }) as never)).toBe(false);
+  });
+});
+
+const offline = answer({ ok: false, reason: "offline" });
+const cashItem = (missionId = "m1") => ({
+  missionId,
+  trackingCode: "FG-X",
+  collectedMillimes: 40_000,
+  reason: "paidLess" as const,
+});
+const stored = () => JSON.parse(localStorage.getItem("fg.driver.queue.d1") ?? "{}");
+
+describe("the persisted queue (T16, LIV-10)", () => {
+  async function reopen(driverId = "d1") {
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<Probe driverId={driverId} />));
+  }
+
+  it("T16 a queued proof, the offline wrongs and the cash entry survive a reload, in order", async () => {
+    act(() => mem().queueCash(cashItem()));
+    await reopen();
+    expect(mem().items.map((i) => i.kind)).toEqual(["proof", "cash"]);
+    expect(mem().parcelState(A)).toBe("pendingCheck");
+    expect(mem().wrongCount(A)).toBe(2);
+    expect(mem().cashPending("m1")).toBe(true);
+  });
+
+  it("T16 the parcel locks and the finished deliveries survive a reload", async () => {
+    act(() => {
+      mem().lock(A);
+      mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    });
+    await reopen();
+    expect(mem().isLocked(A)).toBe(true);
+    expect(mem().finished("m1")).toEqual({
+      trackingCode: "FG-X",
+      at: NOW,
+      cashMillimes: 48_500,
+      cashEntered: false,
+    });
+  });
+
+  it("T16 the queue of another driver is not read, and is left alone", async () => {
+    await reopen("d2");
+    expect(mem().items).toEqual([]);
+    expect(stored().items).toHaveLength(1);
+    await reopen("d1");
+    expect(mem().items).toHaveLength(1);
+  });
+
+  it("T16 a damaged row reads as an empty queue and never throws", async () => {
+    localStorage.setItem("fg.driver.queue.d1", "{not json");
+    await reopen();
+    expect(mem().items).toEqual([]);
+    localStorage.setItem("fg.driver.queue.d1", JSON.stringify({ items: [{ kind: "cash" }, 3] }));
+    await reopen();
+    expect(mem().items).toEqual([]);
+  });
+
+  it("T16 the queue is sent at start when the phone is online, and the code leaves the storage with the item", async () => {
+    port.submitProof.mockResolvedValue(verified);
+    expect(JSON.stringify(stored())).toContain("4821");
+    onLine(true);
+    await reopen();
+    await act(async () => {});
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
+    expect(mem().items).toEqual([]);
+    expect(localStorage.getItem("fg.driver.queue.d1")).not.toContain("4821");
+  });
+
+  it("T16 FIFO: a proof that cannot be sent holds back the cash entry behind it", async () => {
+    act(() => mem().queueCash(cashItem()));
+    port.submitProof.mockResolvedValue(offline);
+    await retry();
+    expect(cash.enterMissionCash).not.toHaveBeenCalled();
+    expect(mem().items).toHaveLength(2);
+  });
+
+  it("T27 a cash entry is sent with the key it was queued with, and dropped on an answer", async () => {
+    port.submitProof.mockResolvedValue(verified);
+    cash.enterMissionCash.mockResolvedValue({ ok: true, value: {} });
+    act(() => mem().queueCash(cashItem()));
+    const key = stored().items[1].idempotencyKey as string;
+    await retry();
+    expect(cash.enterMissionCash).toHaveBeenCalledWith(
+      "m1",
+      { collectedMillimes: 40_000, reason: "paidLess" },
+      key,
+    );
+    expect(mem().items).toEqual([]);
+  });
+
+  it.each(["offline", "unavailable"])(
+    "T27 a cash entry stays on %s, with the same key",
+    async (reason) => {
+      port.submitProof.mockResolvedValue(verified);
+      cash.enterMissionCash.mockResolvedValue({ ok: false, reason });
+      act(() => mem().queueCash(cashItem()));
+      const key = stored().items[1].idempotencyKey as string;
+      await retry();
+      await retry();
+      expect(cash.enterMissionCash.mock.calls.map((c) => c[2])).toEqual([key, key]);
+      expect(mem().cashPending("m1")).toBe(true);
+    },
+  );
+
+  it.each(["alreadyEntered", "notFinished", "notOpen", "noCash", "reasonRequired"])(
+    "T27 a cash entry is dropped on the final answer %s",
+    async (reason) => {
+      port.submitProof.mockResolvedValue(verified);
+      cash.enterMissionCash.mockResolvedValue({ ok: false, reason });
+      act(() => mem().queueCash(cashItem()));
+      await retry();
+      expect(mem().cashPending("m1")).toBe(false);
+    },
+  );
+
+  it("T27 one cash entry per mission", () => {
+    act(() => {
+      mem().queueCash(cashItem());
+      mem().queueCash({ ...cashItem(), collectedMillimes: 1 });
+    });
+    expect(mem().items.filter((i) => i.kind === "cash")).toHaveLength(1);
   });
 });

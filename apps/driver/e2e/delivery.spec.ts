@@ -162,30 +162,79 @@ for (const locale of LOCALES) {
         code,
       };
       expect(code).toMatch(/^\d{4}$/);
-      const leaks = () =>
-        page.evaluate((n) => {
-          const found: string[] = [];
-          for (const store of [localStorage, sessionStorage])
-            for (let i = 0; i < store.length; i += 1) {
-              const key = store.key(i) ?? "";
-              const value = store.getItem(key) ?? "";
-              for (const part of [key, value]) {
-                if (part.includes(n.salt)) found.push(`salt in ${key}`);
-                for (const name of n.names)
-                  if (part === name || part.includes(`"${name}"`)) found.push(`${name} in ${key}`);
-                // The mock server's own rows hold `"offlineCheck":null`: only a filled object is a leak.
-                if (part === "offlineCheck" || /"offlineCheck"\s*:\s*\{/.test(part))
-                  found.push(`offlineCheck in ${key}`);
-                if (part === n.code || part.includes(`"${n.code}"`)) found.push(`code in ${key}`);
+      // LIV-10 ruling: a queued proof keeps the code in its queue row until it is sent. That row is the only place; it never holds the salt or
+      // the offline check, and once the proof is sent the code is nowhere.
+      const leaks = (queueMayHoldCode = false) =>
+        page.evaluate(
+          ([n, queueOk]) => {
+            const found: string[] = [];
+            for (const store of [localStorage, sessionStorage])
+              for (let i = 0; i < store.length; i += 1) {
+                const key = store.key(i) ?? "";
+                const value = store.getItem(key) ?? "";
+                for (const part of [key, value]) {
+                  if (part.includes(n.salt)) found.push(`salt in ${key}`);
+                  for (const name of n.names)
+                    if (part === name || part.includes(`"${name}"`))
+                      found.push(`${name} in ${key}`);
+                  // The mock server's own rows hold `"offlineCheck":null`: only a filled object is a leak.
+                  if (part === "offlineCheck" || /"offlineCheck"\s*:\s*\{/.test(part))
+                    found.push(`offlineCheck in ${key}`);
+                  if (
+                    (part === n.code || part.includes(`"${n.code}"`)) &&
+                    !(queueOk && key.startsWith("fg.driver.queue.") && part === value)
+                  )
+                    found.push(`code in ${key}`);
+                }
               }
-            }
-          return found;
-        }, needles);
-      expect(await leaks()).toEqual([]);
+            return found;
+          },
+          [needles, queueMayHoldCode] as const,
+        );
+      expect(await leaks(true)).toEqual([]);
+      // The row of the queue holds the code and nothing else the check needs.
+      expect(
+        await page.evaluate(() =>
+          Object.entries(localStorage)
+            .filter(([k]) => k.startsWith("fg.driver.queue."))
+            .map(([, v]) => v)
+            .join(""),
+        ),
+      ).toContain(code);
       await setOffline(page, false);
       await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
       await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
       expect(await leaks()).toEqual([]);
+    });
+
+    test("T16 LIV-10 an offline proof survives an app reload and is sent when the network is back", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      await page.reload();
+      // Still waiting after the reload (the start-up send got no network), and the next parcel can still be handed over.
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      await expect(
+        page.getByRole("listitem").getByText(t.delivery.pendingCheck, { exact: true }),
+      ).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("arrived");
+      // The network is back: the 'online' event sends the stored proof, the same one (the server replays by its event id).
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+      // The queue is empty and the code is gone from the storage.
+      expect(
+        await page.evaluate(() =>
+          Object.entries(localStorage)
+            .filter(([k]) => k.startsWith("fg.driver.queue."))
+            .map(([, v]) => JSON.parse(v).items.length),
+        ),
+      ).toEqual([0]);
     });
 
     test("T16 offline: the last parcel pending, then the network is back ('online' event): sent by itself, mission ends", async ({
