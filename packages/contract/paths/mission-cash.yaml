@@ -7,7 +7,7 @@ post:
     failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open`
     session as collected as expected (0052); this entry confirms them or corrects them, so it may arrive later from the phone's offline
     queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says
-    what was recorded; it is still the one entry of the mission. A number is the whole amount received for the mission: the server spreads
+    what was recorded; it is still the one entry of the mission. A number (1 millime or more, 0 answers 400) is the whole amount received for the mission: the server spreads
     it over the mission's lines in this order, the freight first, then the COD of each parcel by parcel id, each line up to its expected
     amount, and adds what is left to the last line. The correction changes the collected amount and the reason of those lines only, while
     the session is `open` (the cash lines are otherwise append-only; only the cash definer may make this one change, 0054); the expected

@@ -306,6 +306,11 @@ MissionCashRequest:
   additionalProperties: false
   properties:
     collected_millimes:
+      description: >-
+        Null, or at least 1 millime: 0 answers 400 VALIDATION_FAILED. A cash mission that collected nothing was not handed over
+        against its cash (the parcel stays with the driver, failure flow); and a session whose lines all fell to 0 could never be
+        declared (`noCash`) and would block the driver (R304).
+      minimum: 1
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     reason: { $ref: "#/MissionCashReason" }
     reason_note:
