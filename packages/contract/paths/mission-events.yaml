@@ -16,21 +16,24 @@ post:
     long before the reception is valid (an event kept offline, LIV-10). The server records its own reception time besides. `client_sent_at` is optional here; when it is sent and differs from the reception time by more than the skew, the phone's clock is untrusted: the event is kept with that mark (`clockUntrusted`, as on proofs) and is not refused. The
     driver's `position` on each change (regles.md line 55) is optional and kept with the change. Another
     driver's mission answers 404. The mission is found in any state, so the replay of an event still answers 200 after the mission
-    moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (`occurred_at` not a
+    moved on (for example `finished` by the customer's cancel). The order of the answers: 400 on the body (the shape: `occurred_at` not a
     time, ahead of the skew, or before the acceptance); 404; 409 `illegalMove` for a mission that can never arrive (`proposed`,
     `refused`, `expired`); the replay of the same event (200); 409 `eventReused` (the event id was used for another mission, `type`
     or `occurred_at`), before the state of the mission is looked at; 409 `illegalMove` for any other state than the one the type needs
-    (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`); then, for the three new types, the 400s that
-    need the database: a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), a `photo_id` unknown, of another
-    mission or already used (`unknownPhoto`, `photoUsed`); then the 409 STATE_CONFLICT with the field `parcels[i].status` and the
+    (`accepted` for `arrived`, `arrived` for the three others, or the wrong `kind`); then the time check of `occurred_at`; then, for the three new types, the 400s that
+    need the database: a barcode that is not a parcel of the order (`parcels`, `unknownBarcode`), for `deliveryFailed` a parcel that is not
+    of this mission (`parcels[i].parcel_id`, `unknownParcel`), a `photo_id` unknown, of another
+    mission or already used, also earlier in the same body (`unknownPhoto`, `photoUsed`); then the 409 STATE_CONFLICT with the field `parcels[i].status` and the
     reason `illegalMove` for a parcel not in the state the type needs (a parcel already `handed_over`, say). These come after the
     replay and after the mission's own `illegalMove` for two reasons: a replay must answer 200 even when its photo is already used
     (the photo of a `pickupFailed` is always used by then), and a database answer before the 404 would leak another driver's order.
-    The 400 on the body, first, is the shape only: for the three new types, also `reason_note` missing for `other` (`required`), a
-    `parcel_id` that is not a parcel of this mission (`parcels[i].parcel_id`, `unknownParcel`) and a parcel named twice.
+    The 400 on the body, first, is the shape only: for the three new types, also `reason_note` missing for `other` (`required`) and a parcel
+    named twice. `unknownParcel` is not a shape 400: the database answers it, after the time check (the order of `deliveryFailed` in the
+    database: `illegalMove`, replay, state, time, then `unknownParcel`, `unknownPhoto`, `photoUsed`, then the parcel state).
 
     A position far from the address does not refuse the event: it raises an alert (R403), and the answer does not say so; the distance
-    is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value here).
+    is a parameter of the cahier, "Distance d'alerte à la remise", still "À fixer après le pilote" ([À FIXER], no value in the contract; the
+    delivery proofs of `POST /v1/parcels/{id}/proofs` use the server setting `proof_distance_alert_m`).
     Repeated alerts for one driver go up to the operations manager (R404). On `deliveryFailed` the mission is `finished` once every
     parcel of the mission is settled (a verified proof, a `deliveryFailed` or an agent's decision); the phone wipes the `offline_check` of the answered parcels.
   tags: [missions]

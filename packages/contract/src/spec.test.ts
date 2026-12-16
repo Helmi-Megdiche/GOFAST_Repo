@@ -2186,13 +2186,28 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     ]);
     expect(props("ParcelProofRequest").position).toMatchObject({ $ref: ref("MissionPosition") });
     expect(props("ParcelProofRequest").proof).toMatchObject({ $ref: ref("DeliveryProof") });
-    expect(required("DeliveryProof")).toEqual([
+    expect(required("DeliveryProofCode")).toEqual([
       "kind",
       "code",
       "checked_offline",
       "offline_failed_attempts",
     ]);
-    expect(props("DeliveryProof").kind).toMatchObject({ const: "code" });
+    expect(props("DeliveryProofCode").kind).toMatchObject({ const: "code" });
+    expect(required("DeliveryProofPhoto")).toEqual(["kind", "photo_id"]);
+    expect(props("DeliveryProofPhoto").kind).toMatchObject({ const: "photo" });
+    expect(required("DeliveryProofSignatureAndPhoto")).toEqual([
+      "kind",
+      "signature_photo_id",
+      "photo_id",
+    ]);
+    expect(props("DeliveryProofSignatureAndPhoto").kind).toMatchObject({
+      const: "signatureAndPhoto",
+    });
+    expect(schemas.DeliveryProof?.discriminator).toMatchObject({ propertyName: "kind" });
+    expect(description("createParcelProof")).toMatch(/proofKindNotAllowed/);
+    expect(description("createParcelProof")).toMatch(/proof_distance_alert_m/);
+    expect(description("createParcelProof")).toMatch(/driver_alerts_escalate_count/);
+    expect(description("createParcelProof")).toMatch(/driver_alerts_window_hours/);
     expect(description("createMissionEvent")).toMatch(
       /every parcel has a verified proof or a `deliveryFailed`/,
     );
@@ -2241,7 +2256,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(check).toContain("PROVISIONAL");
     expect(check).toMatch(/\[À FIXER\]/);
     expect(schemas.OfflineCheck?.properties).not.toHaveProperty("max_attempts.default");
-    expect(text(props("DeliveryProof").code)).toMatch(/4 digits|four digits/);
+    expect(text(props("DeliveryProofCode").code)).toMatch(/4 digits|four digits/);
   });
 
   it("MissionParcels may list the parcels with a nullable offline_check, on a delivery mission the driver accepted only", () => {
@@ -2405,7 +2420,8 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
   });
 
   it("GH-230 review: gaps are stated, not hidden (S3)", () => {
-    expect(String(schemas.ParcelProofRequest?.description)).toMatch(/plan of #230[^]*gap/);
+    expect(String(schemas.ParcelProofRequest?.description)).toMatch(/LIV-07/);
+    expect(description("createParcelProof")).toMatch(/not in this version \(follow-up\)/);
   });
 
   it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {

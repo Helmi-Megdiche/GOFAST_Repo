@@ -182,7 +182,7 @@ Mission:
         it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer
         does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists.
         R303: at `expires_at` with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible
-        driver (the worker is not in this version). After 3 refusals the logistics manager is alerted: G-39, a team decision,
+        driver (the worker ends the offer after `mission_offer_seconds` and re-offers the pickup). After 3 refusals the logistics manager is alerted (one `missionRefusals` alert): G-39, a team decision,
         PROVISIONAL, admin setting `mission_refusals_alert`. There is no second delay setting.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     arrived_at:
@@ -353,16 +353,15 @@ FailureReasonCode:
   enum: [recipientAbsent, phoneUnreachable, recipientRefused, addressIncorrect, other]
 PhotoId:
   description: >-
-    The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once: an unknown one, one of another mission or one
-    already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`.
+    The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once, in a `pickupFailed` or `deliveryFailed` event or as an image of a delivery proof
+    (`DeliveryProof`): an unknown one, one of another mission or driver, or one already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`.
   $ref: "common.yaml#/ResourceId"
 ParcelProofRequest:
   type: object
   description: >-
-    LIV-06, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code, checked online or
-    offline. The parcel is the path's. The only proof kind is the code, and every parcel gets one (plan of #230, source of the choice). This is
-    narrower than the cahier's table of proofs (GOFAST answers D8: the code only with COD, a photo with position otherwise; LIV-07 is
-    L1): a gap, noted in the PR, for Helmi and GOFAST to settle. Fields follow the
+    LIV-06, LIV-07, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code (checked online or
+    offline), one photo with a position, or a signature image with a photo (`DeliveryProof`). The parcel is the path's. Which kind a
+    parcel takes depends on its `proof_level` (see the route); the code is accepted at every level. Fields follow the
     `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location`
     (here `position`).
   required: [event_id, occurred_at, client_sent_at, proof]
@@ -376,7 +375,26 @@ ParcelProofRequest:
     position: { $ref: "#/MissionPosition" }
     proof: { $ref: "#/DeliveryProof" }
 DeliveryProof:
+  description: >-
+    One delivery proof, by `kind` (LIV-06, LIV-07, R401). `code`: the recipient's code. `photo`: one photo of the delivery, with the
+    `position` of the request required (400 `required` on `position` when it is missing). `signatureAndPhoto`: the recipient's
+    signature as an image and one photo, the `position` optional. Both images come from `POST /v1/missions/{id}/photos` of the delivery
+    mission (jpeg or png, scanned), each usable once. The strongest proof wins (regles.md section 4): the kinds accepted by the parcel's
+    `proof_level` are listed on `POST /v1/parcels/{id}/proofs`; a kind that the level does not take answers 422 `proofKindNotAllowed`.
+  oneOf:
+    - $ref: "#/DeliveryProofCode"
+    - $ref: "#/DeliveryProofPhoto"
+    - $ref: "#/DeliveryProofSignatureAndPhoto"
+  discriminator:
+    propertyName: kind
+    mapping:
+      code: "#/DeliveryProofCode"
+      photo: "#/DeliveryProofPhoto"
+      signatureAndPhoto: "#/DeliveryProofSignatureAndPhoto"
+DeliveryProofCode:
   type: object
+  description: >-
+    The recipient's code (LIV-06, R401, R402), checked online or offline. Accepted at every `proof_level`.
   required: [kind, code, checked_offline, offline_failed_attempts]
   additionalProperties: false
   properties:
@@ -395,6 +413,29 @@ DeliveryProof:
         The wrong codes the phone refused offline for this parcel. The server adds them to the parcel's count. A number at or over
         the attempts the server has left for the parcel (not the `max_attempts` the phone was given), together with the proof, is treated
         as a tampered app (R404): same rejected path.
+DeliveryProofPhoto:
+  type: object
+  description: >-
+    LIV-07, R401, R403. One photo of the delivery. The `position` of `ParcelProofRequest` is required for this kind (400 `required`
+    on `position`). Accepted only at the level `codeOrPhotoWithPosition`. No code is compared and nothing counts for R401.
+  required: [kind, photo_id]
+  additionalProperties: false
+  properties:
+    kind: { type: string, const: photo }
+    photo_id: { $ref: "#/PhotoId" }
+DeliveryProofSignatureAndPhoto:
+  type: object
+  description: >-
+    LIV-07, R401, R403. The recipient's signature as an image and one photo. The `position` of `ParcelProofRequest` is optional. Accepted
+    at the levels `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto` (the stronger kind is taken for a lower level). The two ids
+    must differ (400 on `proof.photo_id` with the reason `photoUsed` when the same id is sent twice). No code is compared and nothing
+    counts for R401.
+  required: [kind, signature_photo_id, photo_id]
+  additionalProperties: false
+  properties:
+    kind: { type: string, const: signatureAndPhoto }
+    signature_photo_id: { $ref: "#/PhotoId" }
+    photo_id: { $ref: "#/PhotoId" }
 ProofStatus:
   type: string
   enum: [verified, rejected]

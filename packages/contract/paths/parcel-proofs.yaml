@@ -2,10 +2,24 @@ post:
   operationId: createParcelProof
   summary: Send the delivery proof of a parcel
   description: >-
-    Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, R401, R402. The driver of the delivery mission that holds
-    the parcel, the mission `arrived`, sends the recipient's code, checked online or offline. The parcel is `in_transit`: it went
-    there when the driver accepted the delivery mission (see `Mission`, "The delivery leg"). Every parcel has a code, so the proof
-    kind is the code (plan of #230); photo proofs are a gap, noted in the PR.
+    Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, LIV-07, R401, R402, R403, R404. The driver of the delivery mission that holds
+    the parcel, the mission `arrived`, sends the recipient's code, checked online or offline, or a photo proof (below). The parcel is `in_transit`: it went
+    there when the driver accepted the delivery mission (see `Mission`, "The delivery leg"). Every parcel has a code, but the code reaches the
+    recipient only through the recipient link (SUI-02, not built yet), so the photo kinds are how a delivery can end meanwhile.
+
+    The proof kinds, by the parcel's `proof_level` (regles.md section 4, the strongest proof wins; a stronger kind is accepted for a lower level).
+    `code`: every level. `photo` (one photo, the `position` required: 400 `required` on `position` without it): `codeOrPhotoWithPosition`
+    only. `signatureAndPhoto` (a signature image and a photo, the `position` optional): `codeOrPhotoWithPosition` and
+    `codeOrSignatureAndPhoto`. At `codeOrAgentPhoneWithSignatureAndPhoto` (cash on delivery) a proof without the code needs an agent
+    on the phone, which is not in this version (follow-up): a photo or signatureAndPhoto there answers 422 RULE_REFUSED
+    `proofKindNotAllowed`, and so does a kind the level does not take. The images are photos of `POST /v1/missions/{id}/photos` of the
+    parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`,
+    `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the
+    offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401
+    gate applies to every kind (a gated parcel answers 422 `agentRequired` for a photo too). The 400s for the photos (`proof.photo_id`
+    or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice
+    in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: after the 404 and the replay, after the time checks of
+    step 5, and before the parcel state check.
 
     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew
     setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his
@@ -58,8 +72,12 @@ post:
     `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`,
     `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is
     settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office
-    alerts if a proof is missing after the end of the mission. A `position` far from the address does not refuse the proof: it raises
-    an alert (R403) and the answer does not say so ([À FIXER], no value). The phone wipes the `offline_check` of the answered parcel.
+    alerts if a proof is missing after the end of the mission. R403, for every proof kind that has a `position`, the code included: when the distance from the delivery address to the `position` is over the
+    server setting `proof_distance_alert_m` (PROVISIONAL, default 500 m, [À FIXER] with GOFAST; empty = no alert), the proof still passes and a staff
+    alert goes out (rule R403, the agent); the answer does not say so. No alert without an address position or a `position`.
+    R404: when the delivery-proof alerts of one driver (R401, R402, R403, a tampered app, R407) reach the server setting
+    `driver_alerts_escalate_count` (PROVISIONAL, default 3) within `driver_alerts_window_hours` (PROVISIONAL, default 168), one alert goes up to the
+    operations manager, once per driver and day. The phone wipes the `offline_check` of the answered parcel.
     Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
   tags: [missions]
   x-roles: [driver]
@@ -81,6 +99,14 @@ post:
               occurred_at: "2026-12-15T11:02:00Z"
               client_sent_at: "2026-12-15T11:40:00Z"
               proof: { kind: code, code: "4821", checked_offline: true, offline_failed_attempts: 1 }
+          photo:
+            summary: One photo with the position (level codeOrPhotoWithPosition)
+            value:
+              event_id: 7a1d9c64-5e3b-4c0f-9a52-6b8e2f4d1c10
+              occurred_at: "2026-12-15T11:05:00Z"
+              client_sent_at: "2026-12-15T11:05:02Z"
+              position: { lat: 36.8065, lng: 10.1815, accuracy_m: 12 }
+              proof: { kind: photo, photo_id: 0d2b7f3e-8c41-4a96-b3d5-1e6f9a2c4b70 }
   responses:
     "200":
       description: >-
