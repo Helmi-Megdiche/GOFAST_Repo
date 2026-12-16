@@ -170,7 +170,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
     const loops = startWorkerLoops(
       workerDb,
       { sender: new FakeSmsSender() },
-      { smsMs: 600_000, quotesMs: 600_000, idempotencyMs: 40, cashMs: 600_000 },
+      { smsMs: 600_000, quotesMs: 600_000, idempotencyMs: 40, cashMs: 600_000, positionsMs: 600_000 },
     );
     await q("begin");
     await q("select 1 from core.idempotency_keys where scope = 'stop-A' for update");
@@ -214,7 +214,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
     const loops = startWorkerLoops(
       workerDb,
       { sender: new FakeSmsSender() },
-      { smsMs: 600_000, quotesMs: 600_000, idempotencyMs: 40, cashMs: 600_000 },
+      { smsMs: 600_000, quotesMs: 600_000, idempotencyMs: 40, cashMs: 600_000, positionsMs: 600_000 },
     );
     const proc = fakeProcess();
     onShutdown("worker", workerShutdownSteps({ loops, db: workerDb }), proc.options);

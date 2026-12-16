@@ -24,6 +24,7 @@ describe("#139: worker passes and the database limits", () => {
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
         cashMs: job === "cash" ? 5 : 1_000_000,
+        positionsMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));

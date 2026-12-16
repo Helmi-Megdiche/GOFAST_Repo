@@ -15,12 +15,15 @@ import { deviceHashOf, pinSecretOf } from "./driver.service.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE = `usage (staging only, DRIVER_PIN in the environment):
-  driver:enrol --driver <account-id> [--label <text>]
-  driver:enrol --name "<full name>" --phone +216XXXXXXXX [--label <text>]`;
+  driver:enrol --driver <account-id> [--label <text>] [--platform android|ios]
+  driver:enrol --name "<full name>" --phone +216XXXXXXXX [--label <text>] [--platform android|ios]`;
+const PLATFORMS = ["android", "ios"] as const;
+export type Platform = (typeof PLATFORMS)[number];
 
+/** `platform` (R305): an iPhone needs the app open to send positions, an Android phone sends them in the background. Absent: not judged. */
 export type Command =
-  | { driver: string; label: string | undefined }
-  | { name: string; phone: string; label: string | undefined };
+  | { driver: string; label: string | undefined; platform?: Platform }
+  | { name: string; phone: string; label: string | undefined; platform?: Platform };
 
 export function parseArgs(argv: string[]): Command {
   const flags = new Map<string, string>();
@@ -29,22 +32,26 @@ export function parseArgs(argv: string[]): Command {
     const value = argv[i + 1];
     if (!name?.startsWith("--") || value === undefined)
       throw new Error(`${USAGE}\n(${name ?? "a flag"} needs a value)`);
-    if (!["--driver", "--name", "--phone", "--label"].includes(name))
+    if (!["--driver", "--name", "--phone", "--label", "--platform"].includes(name))
       throw new Error(`${USAGE}\n(${name} is not an option)`);
     flags.set(name, value);
   }
   const label = flags.get("--label")?.trim() || undefined;
+  const platformFlag = flags.get("--platform");
+  if (platformFlag !== undefined && !(PLATFORMS as readonly string[]).includes(platformFlag))
+    throw new Error(`${USAGE}\n(--platform is android or ios)`);
+  const platform = platformFlag as Platform | undefined;
   const driver = flags.get("--driver");
   if (driver !== undefined) {
     if (flags.has("--name") || flags.has("--phone"))
       throw new Error(`${USAGE}\n(--driver or --name/--phone, not both)`);
     if (!UUID.test(driver)) throw new Error(`${USAGE}\n(--driver is the uuid of a driver account)`);
-    return { driver, label };
+    return { driver, label, ...(platform ? { platform } : {}) };
   }
   const name = flags.get("--name")?.trim();
   const phone = flags.get("--phone");
   if (!name || !phone) throw new Error(`${USAGE}\n(--name and --phone go together)`);
-  return { name, phone, label };
+  return { name, phone, label, ...(platform ? { platform } : {}) };
 }
 
 type Queryable = { query(text: string, values?: unknown[]): Promise<unknown> };
@@ -73,12 +80,13 @@ export async function enrol(
               command.phone,
             ]),
           );
-    await client.query("select core.driver_enrol($1::uuid, $2, $3, $4)", [
-      driverId,
-      deviceHashOf(keys, deviceId),
-      pinHash,
-      command.label ?? null,
-    ]);
+    const phone = [driverId, deviceHashOf(keys, deviceId), pinHash, command.label ?? null];
+    if (command.platform)
+      await client.query("select core.driver_enrol($1::uuid, $2, $3, $4, $5)", [
+        ...phone,
+        command.platform,
+      ]);
+    else await client.query("select core.driver_enrol($1::uuid, $2, $3, $4)", phone);
     await client.query("commit");
     return { driverId, deviceId };
   } catch (error) {
