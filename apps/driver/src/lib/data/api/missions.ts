@@ -138,11 +138,14 @@ export function createApiMissions(
     ({ ok: false, reason, serverNow: serverNow() }) as const;
 
   /** Lost answers are `unavailable`; every other thrown error is a bug and goes up. */
-  async function guarded<T extends MissionResult | RefuseResult>(run: () => Promise<T>) {
+  async function guarded<T extends MissionResult | RefuseResult>(
+    run: () => Promise<T>,
+    lost: MissionRefusal = "unavailable",
+  ) {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof NetworkError) return refusedAnswer("unavailable");
+      if (error instanceof NetworkError) return refusedAnswer(lost);
       throw error;
     }
   }
@@ -174,6 +177,7 @@ export function createApiMissions(
     missionId: string,
     body: EventBody,
     otherBadRequest: MissionRefusal = "unavailable",
+    lost: MissionRefusal = "unavailable",
   ) =>
     guarded(async () => {
       const { data, response, error } = await client.POST("/v1/missions/{id}/events", {
@@ -219,7 +223,7 @@ export function createApiMissions(
         default:
           return refusedAnswer("unavailable");
       }
-    });
+    }, lost);
 
   return {
     async list(driverId) {
@@ -344,6 +348,7 @@ export function createApiMissions(
           })),
         },
         "invalidRequest",
+        "offline",
       ),
 
     async submitProof(missionId, parcelId, request): Promise<ProofOutcome> {
@@ -422,7 +427,8 @@ export function createApiMissions(
             return lost("unavailable");
         }
       } catch (caught) {
-        if (caught instanceof NetworkError) return lost("unavailable");
+        // Only a request that got no answer is "no network" (R402): a 401 or a 5xx above stays `unavailable`.
+        if (caught instanceof NetworkError) return lost("offline");
         throw caught;
       }
     },

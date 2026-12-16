@@ -48,6 +48,7 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
     case "invalidRequest":
     case "unknownParcel":
     case "parcelState":
+    case "offline":
       return null;
   }
 }

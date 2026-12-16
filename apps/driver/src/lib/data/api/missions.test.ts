@@ -797,10 +797,10 @@ describe("LIV-06 LIV-07 R401 T15 T16 POST /v1/parcels/{id}/proofs", () => {
     });
   });
 
-  it("T16 a lost answer and a 200 with an unreadable body are unavailable (the same event id is sent again)", async () => {
+  it("T16 a lost answer is offline (the phone may run the R402 check); a 200 with an unreadable body is unavailable (the same event id is sent again)", async () => {
     expect(await send(setup(async () => Promise.reject(new TypeError("cut"))).port)).toMatchObject({
       ok: false,
-      reason: "unavailable",
+      reason: "offline",
     });
     expect(await send(setup(async () => json(200, { parcel_id: "other" })).port)).toMatchObject({
       reason: "unavailable",
@@ -903,13 +903,13 @@ describe("T18 R501 R502 POST /v1/missions/{id}/events (deliveryFailed)", () => {
     });
   });
 
-  it("T18 a lost answer is unavailable, and pickedUp keeps illegalMove on parcels[i].status", async () => {
+  it("T18 a lost answer is offline, and pickedUp keeps illegalMove on parcels[i].status", async () => {
     expect(
       await setup(async () => Promise.reject(new TypeError("cut"))).port.deliveryFailed(
         MISSION,
         failure,
       ),
-    ).toMatchObject({ reason: "unavailable" });
+    ).toMatchObject({ reason: "offline" });
     const { port } = setup(async () => json(409, conflict("parcels[0].status", "illegalMove")));
     expect(
       await port.pickedUp(MISSION, {

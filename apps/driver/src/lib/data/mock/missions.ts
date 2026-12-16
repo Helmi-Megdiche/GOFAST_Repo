@@ -426,7 +426,7 @@ export function createMockMissionPort(
       if (Number.isNaN(capturedAt) || capturedAt > now()) return out("invalidTime");
       if (request.proof.kind === "code" && !/^[0-9]{4}$/.test(request.proof.code))
         return out("invalidRequest");
-      if (mockOffline()) return out("unavailable");
+      if (mockOffline()) return out("offline");
       const own = ownRow(missionId);
       // 2. 404: the parcel is one of this driver's delivery missions.
       if (own === null || !own.row.items.some((i) => i.parcelId === parcelId))
@@ -604,7 +604,7 @@ export function createMockMissionPort(
     },
 
     async deliveryFailed(missionId, failure) {
-      if (mockOffline()) return refused("unavailable");
+      if (mockOffline()) return refused("offline");
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { driverId, missions, row } = own;

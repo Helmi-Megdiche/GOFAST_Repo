@@ -167,6 +167,8 @@ export type MissionRefusal =
   | "unknownParcel"
   /** `deliveryFailed` only: a parcel is not `in_transit`, for example already handed over (409 on `parcels[i].status`, `illegalMove`). */
   | "parcelState"
+  /** `deliveryFailed` only: no network (the request did not get an answer: cut, timeout). Same event id on the retry. A 401 or a 5xx is `unavailable`, never this. */
+  | "offline"
   /** Storage refused the write, or the answer was lost or unexpected: nothing is known to have changed, send it again. */
   | "unavailable";
 
@@ -247,7 +249,9 @@ export type ProofRefusal =
   /** Another 400 the app does not map. Final. */
   | "invalidRequest"
   | "notFound"
-  /** A lost answer, 401, 5xx or any other answer: nothing is known to have changed; send again with the same `eventId`. */
+  /** No network: the request got no answer (fetch threw, cut, timeout). Only this runs the R402 offline check; send again with the same `eventId`. */
+  | "offline"
+  /** 401, 5xx or any other answer: the server did answer (or is unreachable for another reason than the phone's network); nothing is known to have changed; send again with the same `eventId`. Not an offline check. */
   | "unavailable";
 
 /**

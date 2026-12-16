@@ -972,12 +972,12 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
     });
   });
 
-  it("T16 the offline switch makes proofs, failed deliveries and uploads unavailable and writes nothing", async () => {
+  it("T16 the offline switch makes proofs and failed deliveries offline and uploads unavailable and writes nothing", async () => {
     arrived();
     const before = stored();
     localStorage.setItem(OFFLINE_KEY, "1");
     expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({
-      reason: "unavailable",
+      reason: "offline",
     });
     expect(
       await port.uploadPhoto("d1", new Blob([new Uint8Array(5)], { type: "image/jpeg" }), "kk"),
@@ -987,7 +987,7 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
     });
     expect(
       await port.deliveryFailed("d1", { eventId: "x", occurredAt: at, parcels: [] }),
-    ).toMatchObject({ ok: false, reason: "unavailable" });
+    ).toMatchObject({ ok: false, reason: "offline" });
     expect(stored()).toBe(before);
     localStorage.removeItem(OFFLINE_KEY);
     expect(await port.submitProof("d1", A, req(code("4821")))).toMatchObject({ ok: true });
