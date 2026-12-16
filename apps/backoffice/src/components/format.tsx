@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import { useLocale } from "next-intl";
 import {
   formatDate,
@@ -13,6 +14,28 @@ import { dateOnlyToInstant } from "@/lib/dates";
 export function Money({ millimes }: { millimes: number }) {
   const locale = useLocale() as Locale;
   return <Ltr>{formatMillimes(millimes, locale)}</Ltr>;
+}
+
+/** Rich-text tag `<n>…</n>` of the catalogs: a number kept left-to-right inside a sentence that follows the page direction. */
+export const ltrNumber = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
+
+/** A person's name, isolated so a Latin name keeps its own punctuation inside Arabic text. */
+export function Name({ children }: { children: ReactNode }) {
+  return <bdi>{children}</bdi>;
+}
+
+/** Several names, each one isolated, between the language's separator (the catalog's, e.g. the Arabic comma). */
+export function Names({ names, separator }: { names: string[]; separator: string }) {
+  return (
+    <>
+      {names.map((name, index) => (
+        <Fragment key={index}>
+          {index > 0 ? separator : null}
+          <Name>{name}</Name>
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 /** A UTC instant shown in Africa/Tunis; the time stays left-to-right inside Arabic text. */

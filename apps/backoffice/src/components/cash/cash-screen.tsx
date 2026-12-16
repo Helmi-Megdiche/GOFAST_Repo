@@ -1,0 +1,311 @@
+"use client";
+
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { isBackofficeRole } from "@fastgo/domain";
+import {
+  Alert,
+  Button,
+  Card,
+  Chip,
+  KpiTile,
+  PageHeader,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from "@fastgo/ui";
+import { ltrNumber, Name, Names } from "@/components/format";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import {
+  CASH_STATUSES,
+  clearFilters,
+  filtersToApiQuery,
+  filtersToSearch,
+  goNext,
+  goPrevious,
+  parseCashFilters,
+  select,
+  toggleLate,
+  toggleStatus,
+  type CashFilters,
+} from "@/lib/cash-filters";
+import {
+  fetchCashSessions,
+  hasGapToHandle,
+  summarize,
+  type CashListAnswer,
+  type CashSession,
+} from "@/lib/cash";
+import { Money } from "../format";
+import { useSession } from "../session";
+import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
+import { useRead } from "../orders/use-read";
+import { CashPanel } from "./cash-panel";
+import { CashStatusBadge } from "./cash-status";
+
+/**
+ * A22 (FIN-06, DR27): the cash sessions, newest first. The address is the source of truth: status chips, late, the session open in the
+ * side panel and the cursors of the pages already seen. The four tiles add up the sessions of the page shown (the API has no totals).
+ * What the API does not return is not drawn, and there is no export (FIN-09).
+ */
+export function CashScreen() {
+  const t = useTranslations("backoffice.cash");
+  const params = useSearchParams();
+  const search = params.toString();
+  const filters = parseCashFilters(new URLSearchParams(search));
+  const router = useRouter();
+  const pathname = usePathname();
+  const { state } = useSession();
+  const me = state.phase === "ready" ? state.me : null;
+  const role = me && isBackofficeRole(me.role) ? me.role : null;
+  const [notice, setNotice] = useState<"resolve" | "count" | null>(null);
+  const go = (next: CashFilters) => {
+    setNotice(null);
+    const q = filtersToSearch(next);
+    router.push(q ? `${pathname}?${q}` : pathname);
+  };
+
+  // The panel is not part of the read: opening a session does not ask the API again.
+  const listKey = filtersToSearch({ ...filters, selected: null });
+  const query = filtersToApiQuery(filters);
+  const { answer, reload } = useRead((client) => fetchCashSessions(client, query), listKey);
+  const retry = () =>
+    answer?.status === "rejected" && filters.cursors.length > 0
+      ? go({ ...filters, cursors: [] })
+      : reload();
+
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  const chosen =
+    answer?.status === "ok" ? (answer.items.find((s) => s.id === filters.selected) ?? null) : null;
+  return (
+    <>
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <FilterBar filters={filters} onChange={go} />
+      {notice ? <Alert tone="success">{t(`${notice}.done`)}</Alert> : null}
+      {answer === null ? (
+        <Loading>{t("loading")}</Loading>
+      ) : answer.status !== "ok" ? (
+        <ReadError message={t("error")} retry={t("retry")} onRetry={retry} />
+      ) : (
+        <>
+          <Tiles items={answer.items} />
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <List answer={answer} filters={filters} onChange={go} />
+            {chosen && role && me ? (
+              <CashPanel
+                key={chosen.id}
+                session={chosen}
+                role={role}
+                personId={me.user_id}
+                onClose={() => go(select(filters, null))}
+                onDone={(kind) => {
+                  setNotice(kind);
+                  reload();
+                }}
+              />
+            ) : null}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Tiles({ items }: { items: CashSession[] }) {
+  const t = useTranslations("backoffice.cash.tiles");
+  const sum = summarize(items);
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <KpiTile
+        label={t("expected")}
+        value={<Money millimes={sum.expected} />}
+        detail={t.rich("desksOnPage", { count: sum.count, n: ltrNumber })}
+      />
+      <KpiTile
+        label={t("counted")}
+        value={<Money millimes={sum.counted} />}
+        detail={t.rich("desksOnPage", { count: sum.countedCount, n: ltrNumber })}
+      />
+      <KpiTile
+        label={t("gap")}
+        value={<Money millimes={sum.gap} />}
+        detail={
+          sum.gapCount > 0
+            ? t.rich("gapOnPage", {
+                count: sum.gapCount,
+                names: sum.gapDrivers.join(", "), // replaced by <list> below
+                list: () => <Names names={sum.gapDrivers} separator={t("nameSeparator")} />,
+                n: ltrNumber,
+              })
+            : t("noGap")
+        }
+        tone={sum.gapCount > 0 ? "alert" : "default"}
+      />
+      <KpiTile
+        label={t("closed")}
+        value={t.rich("closedValue", { closed: sum.closed, total: sum.count, n: ltrNumber })}
+        detail={t("onPage")}
+      />
+    </div>
+  );
+}
+
+function List({
+  answer,
+  filters,
+  onChange,
+}: {
+  answer: Extract<CashListAnswer, { status: "ok" }>;
+  filters: CashFilters;
+  onChange: (next: CashFilters) => void;
+}) {
+  const t = useTranslations("backoffice.cash");
+  return (
+    <Card flush className="flex min-w-0 flex-col">
+      {answer.items.length === 0 ? (
+        <p className="p-5 text-muted">{t("empty")}</p>
+      ) : (
+        <Table label={t("caption")} caption={t("caption")} stacked>
+          <THead>
+            <Tr>
+              <Th>{t("columns.driver")}</Th>
+              <Th alignEnd>{t("columns.expected")}</Th>
+              <Th alignEnd>{t("columns.counted")}</Th>
+              <Th alignEnd>{t("columns.gap")}</Th>
+              <Th>{t("columns.status")}</Th>
+            </Tr>
+          </THead>
+          <TBody>
+            {answer.items.map((session) => (
+              <Row
+                key={session.id}
+                session={session}
+                selected={session.id === filters.selected}
+                onOpen={() =>
+                  onChange(select(filters, session.id === filters.selected ? null : session.id))
+                }
+              />
+            ))}
+          </TBody>
+        </Table>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+        <p className="text-sm text-muted">
+          {t.rich("summary", {
+            count: answer.items.length,
+            page: filters.cursors.length + 1,
+            n: ltrNumber,
+          })}
+        </p>
+        <nav aria-label={t("pagination")} className="flex gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={filters.cursors.length === 0}
+            onClick={() => onChange(goPrevious(filters))}
+          >
+            {t("previous")}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={answer.nextCursor === null}
+            onClick={() => answer.nextCursor && onChange(goNext(filters, answer.nextCursor))}
+          >
+            {t("next")}
+          </Button>
+        </nav>
+      </div>
+    </Card>
+  );
+}
+
+function Row({
+  session,
+  selected,
+  onOpen,
+}: {
+  session: CashSession;
+  selected: boolean;
+  onOpen: () => void;
+}) {
+  const t = useTranslations("backoffice.cash");
+  const gap = session.gap_millimes;
+  return (
+    <Tr
+      tone={hasGapToHandle(session) || session.late ? "error" : selected ? "highlight" : "default"}
+    >
+      <Td label={t("columns.driver")}>
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={t("open", { name: session.driver.name })}
+          onClick={onOpen}
+          className="cursor-pointer font-semibold text-orange-dark underline"
+        >
+          <Name>{session.driver.name}</Name>
+        </button>
+      </Td>
+      <Td alignEnd label={t("columns.expected")}>
+        <Money millimes={session.expected.total_millimes} />
+      </Td>
+      <Td alignEnd label={t("columns.counted")}>
+        {session.counted_millimes === null ? "–" : <Money millimes={session.counted_millimes} />}
+      </Td>
+      <Td alignEnd label={t("columns.gap")}>
+        {gap === null ? (
+          "–"
+        ) : (
+          <span className={gap === 0 ? undefined : "font-semibold text-danger"}>
+            <Money millimes={gap} />
+          </span>
+        )}
+      </Td>
+      <Td label={t("columns.status")}>
+        <CashStatusBadge session={session} />
+      </Td>
+    </Tr>
+  );
+}
+
+/** The status chips and the late chip. */
+function FilterBar({
+  filters,
+  onChange,
+}: {
+  filters: CashFilters;
+  onChange: (next: CashFilters) => void;
+}) {
+  const t = useTranslations("backoffice.cash");
+  const status = useTranslations("backoffice.cash.status");
+  return (
+    <Card as="section" aria-label={t("filtersLabel")} className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">
+        {CASH_STATUSES.map((s) => (
+          <Chip
+            key={s}
+            aria-pressed={filters.status.includes(s)}
+            onClick={() => onChange(toggleStatus(filters, s))}
+          >
+            {status(s)}
+          </Chip>
+        ))}
+        <Chip aria-pressed={filters.late} onClick={() => onChange(toggleLate(filters))}>
+          {t("late")}
+        </Chip>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => onChange(clearFilters(filters))}
+      >
+        {t("reset")}
+      </Button>
+    </Card>
+  );
+}

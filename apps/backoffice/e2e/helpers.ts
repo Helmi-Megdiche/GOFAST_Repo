@@ -85,6 +85,10 @@ export async function fakeApi(
     actionDelayMs?: number;
     /** Any other route (drivers, zones, devices): the first handler that answers wins. Gets the call, body included. */
     handlers?: ((call: Call) => Reply | undefined)[];
+    /** GET /v1/cash-sessions: a reply, or a function of the query. */
+    cash?: Reply | ((query: URLSearchParams) => Reply);
+    /** POST /v1/cash-sessions/{id}/count and /resolve: a reply, or a function of the step and the call. */
+    cashStep?: Reply | ((step: "count" | "resolve", call: Call) => Reply);
   } = {},
 ) {
   const state = {
@@ -111,6 +115,11 @@ export async function fakeApi(
     cancel: initial.cancel,
     reschedule: initial.reschedule,
     handlers: initial.handlers ?? [],
+    cash:
+      initial.cash ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    cashStep: initial.cashStep ?? ({ status: 404 } as Reply | ((s: never, c: Call) => Reply)),
     calls: [] as Call[],
     unexpected: [] as string[],
   };
@@ -203,6 +212,19 @@ export async function fakeApi(
       const reply = handler(call);
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/cash-sessions") {
+      const reply = typeof state.cash === "function" ? state.cash(url.searchParams) : state.cash;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    const step = /^\/v1\/cash-sessions\/[^/]+\/(count|resolve)$/.exec(path);
+    if (request.method() === "POST" && step) {
+      const pick = state.cashStep;
+      const reply =
+        typeof pick === "function" ? (pick as (s: string, c: Call) => Reply)(step[1]!, call) : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
     }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });

@@ -1,0 +1,501 @@
+import { expect, test, type Page } from "@playwright/test";
+import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
+import {
+  CASH_CLOSED,
+  CASH_DECLARED,
+  CASH_ESCALATED,
+  CASH_GAP,
+  CASH_OPEN,
+  COUNTER,
+  ITEMS,
+  cashSession,
+} from "./cash-fixtures";
+
+// GH-234 C4 FIN-06, T27, DR27 DR28 DR29, CC2 (A22 Caisses du jour), against a faked /v1. The answers are typed on the contract (cash-fixtures.ts).
+
+const DR27_ROLES = ["management", "operations", "logistics", "accountant", "cashier"] as const;
+const NO_ACCESS_ROLES = ["agent", "customer_service", "admin"] as const;
+
+const list = { status: 200, body: { items: ITEMS, next_cursor: "cur-1" } };
+const pages = (query: URLSearchParams) =>
+  query.get("cursor") === "cur-1"
+    ? {
+        status: 200,
+        body: {
+          items: [
+            cashSession({
+              id: "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d09",
+              driver: { id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e09", name: "Maya Z." },
+            }),
+          ],
+          next_cursor: null,
+        },
+      }
+    : list;
+
+const open = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Ouvrir la caisse de ${name}` }).click();
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T27 DR27 A22 in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe, with the panel open`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { me: me("accountant"), cash: pages });
+      await page.goto(`/${locale.code}/caisses?caisse=${CASH_GAP}`);
+      await expect(page.locator("main h1")).toBeVisible();
+      await expect(page.getByText("Walid M.").first()).toBeVisible();
+      await expect(page.locator("main aside h2")).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("T27 A22 in ar: tile numbers are separate LTR islands, driver names are isolated", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto(`/ar/caisses?caisse=${CASH_GAP}`);
+  const closed = page.locator("main").getByText("الصناديق المغلقة").locator("xpath=..");
+  await expect(closed).toContainText("من");
+  // Each number is its own dir="ltr" element; the sentence itself is not forced LTR.
+  await expect(closed.locator('bdi[dir="ltr"]').filter({ hasText: /^\d+$/ })).toHaveCount(2);
+  expect(await closed.locator('bdi[dir="ltr"]').allTextContents()).toEqual(
+    expect.arrayContaining(["1", "5"]),
+  );
+  await expect(closed.locator('[dir="ltr"]').filter({ hasText: "من" })).toHaveCount(0);
+  // The pager line: the count and the page number are islands too.
+  await expect(
+    page.locator("main p").filter({ hasText: "الصفحة" }).last().locator('bdi[dir="ltr"]'),
+  ).toHaveText(["5", "1"]);
+  // The driver name in the panel heading is isolated.
+  await expect(page.locator("main aside h2 bdi")).toHaveText("Walid M.");
+});
+
+test("DR27 A22 screenshots at 1440 px in fr and ar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeApi(page, { me: me("accountant"), cash: pages });
+  for (const code of ["fr", "ar"]) {
+    await page.goto(`/${code}/caisses?caisse=${CASH_GAP}`);
+    await expect(page.locator("main aside h2")).toBeVisible();
+    await page.screenshot({
+      path: `${process.env.SHOTS_DIR ?? "test-results/shots"}/a22-${code}.png`,
+      fullPage: true,
+    });
+  }
+});
+
+for (const role of DR27_ROLES) {
+  test(`DR27 the ${role} opens A22 and the sidebar offers Caisses`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), cash: pages });
+    await page.goto("/fr/caisses");
+    await expect(page.locator("main h1")).toHaveText("Caisses du jour");
+    await expect(
+      page.getByRole("navigation", { name: "Back-office" }).getByRole("link", { name: "Caisses" }),
+    ).toBeVisible();
+  });
+}
+
+for (const role of NO_ACCESS_ROLES) {
+  test(`DR27 the ${role} gets no access, and no cash session is requested`, async ({ page }) => {
+    const api = await fakeApi(page, { me: me(role), cash: pages });
+    await page.goto("/fr/caisses");
+    await expect(page.locator("main h1")).toHaveText("Accès refusé");
+    expect(api.calls.filter((c) => c.path.startsWith("/v1/cash-sessions"))).toEqual([]);
+  });
+}
+
+test("DR27 a 403 of the API on the list is the no-access page", async ({ page }) => {
+  await fakeApi(page, { me: me("cashier"), cash: apiError(403, "ACCESS_DENIED") });
+  await page.goto("/fr/caisses");
+  await expect(page.locator("main h1")).toHaveText("Accès refusé");
+});
+
+test("T27 the four tiles and the table: expected, counted, gap to handle, closed x of n, late flag from the API", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto("/fr/caisses");
+  const tiles = page.locator("main").getByText("Écart à traiter").locator("..");
+  await expect(page.getByText("Attendu").first()).toBeVisible();
+  await expect(page.getByText("325,000 TND").first()).toBeVisible(); // 5 x 65,000
+  await expect(page.getByText("195,000 TND").first()).toBeVisible(); // 60 + 70 + 65
+  await expect(tiles).toContainText("10,000 TND"); // |-5| + |+5|
+  await expect(tiles).toContainText("2 caisses sur cette page");
+  await expect(tiles).toContainText("Walid M., Hela K.");
+  await expect(page.getByText("sur cette page").first()).toBeVisible();
+  await expect(page.getByText("1 sur 5")).toBeVisible();
+  const late = page.getByRole("row", { name: /Karim T\./ });
+  await expect(late).toContainText("Remise en retard, COD bloqué");
+  const declared = page.getByRole("row", { name: /Sami R\./ });
+  await expect(declared).toContainText("Remise déclarée, à compter");
+  await expect(declared).not.toContainText("COD bloqué");
+  await expect(page.getByRole("row", { name: /Walid M\./ })).toContainText("-5,000 TND");
+  await expect(page.getByRole("row", { name: /Yosr L\./ })).toContainText("Clôturée");
+  await expect(page.getByRole("button", { name: /export/i })).toHaveCount(0);
+});
+
+test("T27 filters: status and late go to the address and to the API; a new filter closes the panel and goes back to page 1", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto(`/fr/caisses?cursor=cur-1&caisse=${CASH_GAP}`);
+  await expect(page.getByRole("button", { name: "Ouvrir la caisse de Maya Z." })).toBeVisible();
+  await page.getByRole("button", { name: "Clôturée", exact: true }).click();
+  await expect(page).toHaveURL(/\/fr\/caisses\?status=closed$/);
+  await page.getByRole("button", { name: "En retard", exact: true }).click();
+  await expect(page).toHaveURL(/\/fr\/caisses\?status=closed&late=true$/);
+  await expect
+    .poll(() => api.calls.filter((c) => c.path === "/v1/cash-sessions").at(-1)?.search)
+    .toBe("?status=closed&late=true");
+  await expect(page.getByRole("button", { name: "En retard", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page).toHaveURL(/\/fr\/caisses$/);
+});
+
+test("T27 next and previous walk the cursors kept in the address", async ({ page }) => {
+  await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto("/fr/caisses");
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page).toHaveURL(/\/fr\/caisses\?cursor=cur-1$/);
+  await expect(page.getByRole("button", { name: "Ouvrir la caisse de Maya Z." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suivant" })).toBeDisabled();
+  await page.getByRole("button", { name: "Précédent" }).click();
+  await expect(page).toHaveURL(/\/fr\/caisses$/);
+});
+
+test("T27 an unreachable API shows the error and Réessayer reads again", async ({ page }) => {
+  let n = 0;
+  await fakeApi(page, { me: me("accountant"), cash: () => (n++ === 0 ? "abort" : list) });
+  await page.goto("/fr/caisses");
+  await expect(alertOf(page)).toContainText("Impossible de charger les caisses.");
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("button", { name: "Ouvrir la caisse de Walid M." })).toBeVisible();
+});
+
+test("T27 the panel shows freight, COD, expected, who counted and the gap; opening it asks the API for nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto("/fr/caisses");
+  await expect(page.getByRole("button", { name: "Ouvrir la caisse de Walid M." })).toBeVisible();
+  const before = api.calls.length;
+  await open(page, "Walid M.");
+  const panel = page.locator("main aside");
+  await expect(panel.getByRole("heading", { name: "Caisse de Walid M." })).toBeFocused();
+  await expect(panel).toContainText("Frais de port");
+  await expect(panel).toContainText("16,500 TND");
+  await expect(panel).toContainText("COD");
+  await expect(panel).toContainText("48,500 TND");
+  await expect(
+    panel.locator("dt", { hasText: /^Attendu$/ }).locator("xpath=following-sibling::dd[1]"),
+  ).toContainText("65,000 TND");
+  await expect(panel).toContainText("Compté par Nadia B.");
+  await expect(panel).toContainText("-5,000 TND");
+  await expect(panel).toContainText("Billet manquant");
+  await expect(page).toHaveURL(new RegExp(`caisse=${CASH_GAP}$`));
+  expect(api.calls.length).toBe(before);
+});
+
+const receipts = [
+  { number: "RC-2026-0001", party: "driver" as const, issued_at: "2026-12-10T16:30:00Z" },
+  { number: "RC-2026-0002", party: "cashier" as const, issued_at: "2026-12-10T16:30:00Z" },
+];
+const ceilingState = (held: number, state: "ok" | "warn" | "reached") => ({
+  held_millimes: held,
+  ceiling_millimes: 500000,
+  state,
+});
+
+test("T27 R702 the panel shows both receipts after the driver confirms (number, whose, time in Tunis)", async ({
+  page,
+}) => {
+  const session = cashSession({
+    id: "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d20",
+    driver: { id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e20", name: "Rim S." },
+    status: "gapPending",
+    declared_millimes: 65000,
+    counted_millimes: 60000,
+    counted_at: "2026-12-10T16:00:00Z",
+    counted_by: COUNTER,
+    gap_millimes: -5000,
+    driver_confirmed_at: "2026-12-10T16:30:00Z",
+    driver_agreed: true,
+    receipts,
+  });
+  await fakeApi(page, {
+    me: me("accountant"),
+    cash: { status: 200, body: { items: [session, ...ITEMS], next_cursor: null } },
+  });
+  await page.goto("/fr/caisses");
+  await open(page, "Rim S.");
+  const box = page.locator("main aside").getByRole("region", { name: "Reçus" });
+  await expect(box.getByRole("listitem")).toHaveCount(2);
+  await expect(box).toContainText("Reçu du livreur");
+  await expect(box).toContainText("RC-2026-0001");
+  await expect(box).toContainText("Reçu du caissier");
+  await expect(box).toContainText("RC-2026-0002");
+  // 16:30 UTC is 17 h 30 in Africa/Tunis (UTC+1).
+  await expect(box).toContainText("17 h 30");
+  // A session without receipts shows no such section.
+  await open(page, "Walid M.");
+  await expect(page.locator("main aside").getByRole("region", { name: "Reçus" })).toHaveCount(0);
+});
+
+test("T27 R304 an open session at its ceiling shows the blocked state, one below shows ok", async ({
+  page,
+}) => {
+  const open1 = (id: string, name: string, b2b: ReturnType<typeof ceilingState>) =>
+    cashSession({
+      id,
+      driver: { id: `7c1d7c1e-0a52-4c0e-9b6a-${id.slice(-12)}`, name },
+      ceilings: { b2b, b2c: ceilingState(10000, "ok") },
+    });
+  await fakeApi(page, {
+    me: me("operations"),
+    cash: {
+      status: 200,
+      body: {
+        items: [
+          open1("9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d30", "Anis F.", ceilingState(500000, "reached")),
+          open1("9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d31", "Lina D.", ceilingState(100000, "ok")),
+          ...ITEMS.filter((item) => item.status !== "open"),
+        ],
+        next_cursor: null,
+      },
+    },
+  });
+  await page.goto("/fr/caisses");
+  await open(page, "Anis F.");
+  let box = page.locator("main aside").getByRole("region", { name: /plafond/i });
+  await expect(box.locator('li[data-state="reached"]')).toContainText("Plafond atteint");
+  await expect(box.locator('li[data-state="reached"]')).toContainText("500,000 TND / 500,000 TND");
+  await expect(box).toContainText("ne reçoit plus de mission avec espèces");
+  await open(page, "Lina D.");
+  box = page.locator("main aside").getByRole("region", { name: /plafond/i });
+  await expect(box.locator('li[data-state="ok"]')).toHaveCount(2);
+  await expect(box.locator('li[data-state="reached"]')).toHaveCount(0);
+  await expect(box).not.toContainText("ne reçoit plus");
+  // A session that is not open carries no ceilings.
+  await open(page, "Walid M.");
+  await expect(page.locator("main aside").getByRole("region", { name: /plafond/i })).toHaveCount(0);
+});
+
+test("DR29 the accountant resolves a gap: the reason is mandatory, then the decision is sent and the list read again", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("accountant", { user_id: "acc-other-accountant" }),
+    cash: pages,
+    cashStep: { status: 200, body: { ...ITEMS[2], status: "closed" } },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+  const panel = page.locator("main aside");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel).toContainText("Indiquez le motif de votre décision.");
+  expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
+  await panel
+    .getByRole("textbox", { name: "Motif (obligatoire)", exact: true })
+    .fill("Erreur de caisse");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(
+    page.locator("main").getByRole("status").filter({ hasText: "La décision est enregistrée." }),
+  ).toBeVisible();
+  const post = api.calls.filter((c) => c.method === "POST");
+  expect(post).toHaveLength(1);
+  expect(post[0]!.path).toBe(`/v1/cash-sessions/${CASH_GAP}/resolve`);
+  expect(post[0]!.body).toEqual({ decision: "justified", reason: "Erreur de caisse" });
+  expect(api.calls.filter((c) => c.path === "/v1/cash-sessions")).toHaveLength(2);
+});
+
+test("DR29 the accountant who declares the gap unjustified sends it to management", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("accountant", { user_id: "acc-other-accountant" }),
+    cash: pages,
+    cashStep: { status: 200, body: { ...ITEMS[2], status: "escalated" } },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+  const panel = page.locator("main aside");
+  await panel.getByText("Écart non justifié", { exact: true }).click();
+  await panel
+    .getByRole("textbox", { name: "Motif (obligatoire)", exact: true })
+    .fill("Pas de preuve");
+  await panel.getByRole("button", { name: "Transmettre à la direction" }).click();
+  await expect.poll(() => api.calls.filter((c) => c.method === "POST").length).toBe(1);
+  expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({
+    decision: "unjustified",
+    reason: "Pas de preuve",
+  });
+});
+
+test("DR29 management sees the escalation and the form to decide an escalated session", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), cash: pages });
+  await page.goto(`/fr/caisses?caisse=${CASH_ESCALATED}`);
+  const panel = page.locator("main aside");
+  await expect(panel).toContainText("Transmis par Nadia B.");
+  await expect(panel).toContainText("Aucun justificatif");
+  await expect(panel.getByRole("button", { name: "Valider et clôturer" })).toBeVisible();
+});
+
+test("DR29 the accountant has no form on an escalated session", async ({ page }) => {
+  await fakeApi(page, { me: me("accountant", { user_id: "acc-other" }), cash: pages });
+  await page.goto(`/fr/caisses?caisse=${CASH_ESCALATED}`);
+  await expect(page.locator("main aside h2")).toBeVisible();
+  await expect(page.locator("main aside form")).toHaveCount(0);
+});
+
+for (const role of ["operations", "logistics", "cashier"] as const) {
+  test(`DR29 the ${role} sees the gap but cannot resolve it`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), cash: pages });
+    await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+    await expect(page.locator("main aside h2")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Valider et clôturer/ })).toHaveCount(0);
+    await expect(page.locator("main aside form")).toHaveCount(0);
+  });
+}
+
+test("CC2 R705 the person who counted is not offered to resolve their own count", async ({
+  page,
+}) => {
+  // The accountant "acc-accountant" counted CASH_GAP (fixture): no form.
+  await fakeApi(page, { me: me("accountant"), cash: pages });
+  await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+  await expect(page.locator("main aside h2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Valider et clôturer" })).toHaveCount(0);
+});
+
+test("CC2 R705 a 403 SAME_ACTOR (countedBySelf) shows its message and changes nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("management"),
+    cash: pages,
+    cashStep: {
+      status: 403,
+      body: {
+        error: {
+          code: "SAME_ACTOR",
+          message: "SERVER TEXT, never shown",
+          fields: [{ name: "id", reason: "countedBySelf" }],
+          trace_id: "tr-e2e",
+        },
+      },
+    },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_ESCALATED}`);
+  const panel = page.locator("main aside");
+  await panel.getByRole("textbox", { name: "Motif (obligatoire)", exact: true }).fill("Décision");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel.getByRole("alert")).toHaveText(
+    "Vous ne pouvez pas valider l'écart d'une caisse que vous avez comptée.",
+  );
+  await expect(panel).not.toContainText("SERVER TEXT");
+  expect(api.calls.filter((c) => c.path === "/v1/cash-sessions")).toHaveLength(1);
+});
+
+test("DR28 the cashier counts a declared session: the gap needs a reason, the expected amount is never sent", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("cashier"),
+    cash: pages,
+    cashStep: { status: 200, body: { ...ITEMS[1], status: "counted", counted_millimes: 60000 } },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_DECLARED}`);
+  const panel = page.locator("main aside");
+  await expect(panel.getByRole("button", { name: /Valider et clôturer/ })).toHaveCount(0);
+  const amount = panel.getByRole("textbox", { name: "Montant compté (TND)", exact: true });
+  await amount.fill("60,000");
+  await expect(panel).toContainText("Écart : -5,000 TND");
+  await panel.getByRole("button", { name: "Enregistrer le comptage" }).click();
+  await expect(panel).toContainText("Indiquez le motif de l'écart.");
+  expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
+  await panel.getByRole("textbox", { name: /Motif de l'écart/ }).fill("Billet manquant");
+  await panel.getByRole("button", { name: "Enregistrer le comptage" }).click();
+  await expect(
+    page.locator("main").getByRole("status").filter({ hasText: "Le comptage est enregistré." }),
+  ).toBeVisible();
+  const post = api.calls.find((c) => c.method === "POST")!;
+  expect(post.path).toBe(`/v1/cash-sessions/${CASH_DECLARED}/count`);
+  expect(post.body).toEqual({ counted_millimes: 60000, reason: "Billet manquant" });
+});
+
+test("DR28 an exact count needs no reason; a session not declared has no count form; a refusal says why", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("cashier"),
+    cash: pages,
+    cashStep: apiError(409, "STATE_CONFLICT"),
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_OPEN}`);
+  await expect(page.locator("main aside h2")).toBeVisible();
+  await expect(page.locator("main aside form")).toHaveCount(0);
+  await page.goto(`/fr/caisses?caisse=${CASH_DECLARED}`);
+  const panel = page.locator("main aside");
+  await panel.getByRole("textbox", { name: "Montant compté (TND)", exact: true }).fill("65,000");
+  await panel.getByRole("button", { name: "Enregistrer le comptage" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Actualisez la liste");
+  expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ counted_millimes: 65000 });
+});
+
+test("DR28 management and the accountant have no count form", async ({ page }) => {
+  for (const role of ["management", "accountant"] as const) {
+    await fakeApi(page, { me: me(role), cash: pages });
+    await page.goto(`/fr/caisses?caisse=${CASH_DECLARED}`);
+    await expect(page.locator("main aside h2")).toBeVisible();
+    await expect(page.locator("main aside form")).toHaveCount(0);
+    await page.unroute("**/v1/**");
+  }
+});
+
+test("T27 a closed session is read only for everyone", async ({ page }) => {
+  await fakeApi(page, { me: me("management"), cash: pages });
+  await page.goto(`/fr/caisses?caisse=${CASH_CLOSED}`);
+  await expect(page.locator("main aside h2")).toBeVisible();
+  await expect(page.locator("main aside form")).toHaveCount(0);
+});
+
+test("T27 R702 a busy refusal (409) shows the busy message and the retry sends the same Idempotency-Key", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("accountant", { user_id: "acc-other-accountant" }),
+    cash: pages,
+    cashStep: (_step, _call) =>
+      api.calls.filter((c) => c.method === "POST").length <= 1
+        ? {
+            status: 409,
+            body: {
+              error: {
+                code: "STATE_CONFLICT",
+                message: "x",
+                fields: [{ name: "request", reason: "busy" }],
+              },
+            },
+          }
+        : { status: 200, body: { ...ITEMS[2], status: "closed" } },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+  const panel = page.locator("main aside");
+  await panel
+    .getByRole("textbox", { name: "Motif (obligatoire)", exact: true })
+    .fill("Erreur de caisse");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Le service est occupé");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect.poll(() => api.calls.filter((c) => c.method === "POST").length).toBe(2);
+  const sent = api.calls.filter((c) => c.method === "POST");
+  expect(sent[0]!.headers["idempotency-key"]).toBeDefined();
+  expect(sent[1]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
+});
