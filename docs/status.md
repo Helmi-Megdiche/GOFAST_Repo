@@ -1,13 +1,13 @@
 # GOFAST launch status
 
-Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up to #174, and on 10 Dec 2026 for the loss of contact with GOFAST. Source: GitHub (merged PRs, open issues and PRs). Update this file when a PR merges or a blocker clears.
+Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #309, open issues and PRs. Earlier snapshots: 20 Nov, 9 Dec (PRs up to #174), 10 Dec (loss of contact with GOFAST). Update this file when a PR merges or a blocker clears.
 
 ## Team
 
 | Who | Owns |
 |---|---|
 | Helmi (@Helmi-Megdiche) | Web, driver app, e2e and tests, infrastructure. Decides and merges |
-| Ala (@AlaaSalem12) | API (from 16 Nov, handover in #94), back-office, finance, API tests (rights matrix, load, TTN outage) |
+| Ala (@AlaaSalem12) | API (from 16 Nov, handover in #94), back-office, finance, API tests (rights matrix, load, TTN outage). Away from 15 Dec to about 22 Dec: Helmi's OK stands in for Ala's approval until then |
 | Moataz | Has left the project (#72). CODEOWNERS now lists two people |
 
 ## Done since 8 Nov
@@ -24,27 +24,41 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | Infra | #68 server base setup and database setup script. #105 laptop compose stack. #108 Docker images and hardened containers. #111 Caddy, staging override, offboard.sh. #113 deploy job (GHCR, by digest, rollback). #135 sshd test mirror and retries. #168 (#157) README: run the web against the real API on a laptop. #170 (#162) `PUBLIC_WEB_URL`, report-only CSP and security headers |
 | Docs and repo | #70 status snapshot of 8 Nov. #71 CI rule, test matrix, status and servers in CLAUDE.md. #72 owners are two people. #59 CODEOWNERS. #60 GOFAST answers of 6 Nov. #99 and #102 status snapshots. #107 and #109 REVIEW.md rules. #69 recette matrix (`docs/spec/recette.md`). #146 (#145) prettier drift, RV-34/RV-35 renumbered |
 
+## Done from 14 to 16 Dec
+
+| Area | Merged PRs |
+|---|---|
+| Client space and public site | #247 claims on the API. #248 contact form on `POST /v1/contact-requests`. #256 Google sign-in, API and web, with light-account takeover (ESP-09, T07, migration 0042; replaces #238). #261 light account (CMD-03). #262 Origin and JSON checks on every route that opens a session. #263 busy 409. #305, #306 `eta_at` on tracking and the late filter (SUI-01, migration 0051) |
+| Back-office | #232 orders list and detail. #251 confirm and cancel. #252 dispatch screen. #253 incidents, failed pickups. #260 drivers list and profile. #288 dashboard A01 (API #277). #299 cash handover screen A22. #302 incidents, failed deliveries tab (T18) |
+| API: orders and dispatch | #226 dispatch and incidents (26a). #228, #267, #268, #274 contract slices. #271 staff order reads and customer lookup. #280 phone order by staff (BO-04). #291 assignments with R301, R302, R304 and phone assign (T14, migration 0044). #294 positions, dispatch queue and dispatch drivers (R305, migration 0046). #297 offer timeout, next driver and alert after 3 refusals (R303, migration 0048) |
+| API: driver and missions | #219 driver sign-in. #254 duty (DA2). #255 missions (DA3). #266 test driver script `driver:sim` (staging only). #269, #286 mission events contract; #270 the events route refuses a type until it is built. #216 ClamAV in the compose stack, #282 mission photos scanned with it. #285 `pickedUp` and `pickupFailed`. #292 delivery leg, delivery codes, offline check (T15, T16 server side, migration 0047). #300 `deliveryFailed` and `GET /v1/parcels?status=` (migration 0049). #303, #304 photo and signature proofs, R403 and R404 alerts (T17, migration 0050). #309 recipient link in the contract (SUI-02) |
+| API: cash | #220 COD. #257 cash contract and domain. #281 cash sessions (FIN-06, R304, R701 to R705, migration 0035). #301 ceiling warning (R701, T45 partial). #308 cash recorded when a mission finishes (migration 0052) |
+| Driver app | #249 sign-in on the API (A1). #276 duty and missions (A2). #307 pickup, scan and pickup failed (D2, T21 on the mock and recorded API answers) |
+| Domain | #287 R402 offline code fingerprint |
+| Infra and proofs | #236 staging guard and backups with a restore test (T57 script). #246 WAF, Caddy with Coraza and OWASP CRS (T58 script). #250 deploy ships the Caddy image. #264 T59 script. All wait for the staging server |
+| Tests and CI | #217 api-mode fakes checked against the contract. #273 rights matrix DR/EX as data (#54, T29). #278, #279 flaky tests. #284 main fixed after #261 and #262 |
+| Docs and repo | #233 the rules missing from the extract added to `docs/spec/regles.md`. #243 CODEOWNERS. #244 review flow (draft PR at first push, Verdict line, fresh reviewers, migration-number test, `waiting-list.sh`). A checks-only ruleset protects `main` since 16 Dec (six required checks, no approval rule until Ala is back) |
+
 ## In progress
 
 | Issue | What | Who | Left to do |
 |---|---|---|---|
-| #20 | Web on the real API | Helmi | Issue open. 20-d (#126), 20-e (#133), the order flow (#138, #165) and close account (#172) are merged |
-| #33 | Client space and public pages on the real API | Helmi | The rest waits on Ala's routes |
+| SUI-02 | Recipient link with the delivery code (R406, T11) | Claude session (Helmi reviews) | Contract merged (#309). API, SMS link and page in draft PR #310. The delivery code reaches the recipient only through this link (Helmi, 16 Dec): until it merges nobody receives the code |
+| #49, #50 | Driver app: delivery with proof (D3: code, photo, failure with photo) | Claude session (Helmi reviews) | Draft PR #311. Then positions from the app (A3) and the checks on real phones: label scan, camera and photo permissions, photo capture |
+| #51 | Driver app: cash entry, receipt, offline queue (LIV-08 to LIV-10) | Helmi | Not started. T27 and T45 stay partial until it lands. It must pass the driver-entered amount inside the mission finish (#308) |
+| #230 | Mission events and proofs (P1c) | Helmi | API slices 1 to 5 merged (#282, #285, #292, #300, #303, #304). Left: a COD parcel without a code needs the agent-by-phone validation (back-office, not built); the staff alerts (`missionRefusals`, `proofFar`, `driverAlertsRepeated`, `ceilingWarn`) have no back-office reader yet. Provisional: R401 limit 5, acceptance = departure, `proof_distance_alert_m` 500, `driver_alerts_escalate_count` 3, `driver_alerts_window_hours` 168 |
+| #205 | Driver API: sign-in, duty, missions | Helmi | DA1 to DA3 merged (#219, #254, #255). R304 is checked when dispatch assigns or re-offers a cash pickup (#291, #297), with real session data since #308; the driver's accept route does not check it again |
+| #293, #296 | Follow-ups of positions and of the offer worker | Helmi | Issues #295 and #298 (review should-fix items). `GET /v1/drivers` and `GET /v1/zones` are in the contract and not built. Offer countdown in the driver app not built |
+| #234 | Cash sessions (FIN-06, R304, R701 to R705) | Helmi | C1 to C4 merged (#257, #281, #299), warning #301, cash at finish #308. Left: the driver screens (#51), the ceiling override route. Provisional: warning at 80 %, late handover cut-off 18:00 the next day |
+| #26 | Back-office: dashboard, orders, dispatch, incidents | Helmi | Screens merged (see above). Left: full BO-08 and BO-09 (T43), BO-02 map, BO-10, BO-12 (#275), the view of the staff alerts |
+| #235 | H1 hardening proofs on staging (T57 to T61) | Helmi | Scripts for T57, T58 and T59 merged and never run on a real server. Left: VPN with a logged SSH path (T60), ZAP per role, k6. All wait for the staging server; make the `gofast-caddy` package private on GHCR after its first push |
+| #183 | Full-stack smoke job (CI `e2e-smoke`) | Helmi | Smoke job on `main` since 12 Dec (#209); api-mode fakes checked against the contract (#217). Not a required check yet (Helmi decides after about a week green). Rows: T01, T06, T10, T37 |
+| #20, #125 | Web on the real API | Helmi | Issue open. Left: the return balance read in the order flow, which waits for an API route (#125) |
 | #22, #120 | Orders, states, public tracking, cancel; read gaps | Ala | 120a merged (#147). 120b open |
-| #26 | Dispatch and incidents (26a: declare, validate, retry, return, assign, unassign, reschedule; 0028) | Ala | 26a PR open (supervisor final 14 Dec). Picked up, delivered and failed are driver moves: #49/#50. 26b and 26c (back-office screens) next |
-| #140 | API and contract return the pickup window | Ala | Open |
-| #152, #161 | Cancel amount check; findings from the local API run (#157) | Ala | Open |
-| #125 | Order flow reads | Ala | Phone check moved (#138). Balance and e-mail routes wait for the API |
+| #214 | `terms_accepted_at` for the phone sign-up | Ala | New branch needed, migration number above the highest on main |
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
-| #230 | Driver events: mission photos (slice 1), `pickedUp` and `pickupFailed` (slice 2, migration 0037, LIV-04, R502) | Ala | Slice 2 in review (PR #285, round 1 fixes: parcels updated before the mission closes, delivery-once and reassign tests, answer order moved to the contract). Rows T18, T20. Slice 3 built on `claude/project-thread-397ekd` (migration 0047, PR #292): delivery leg acceptance (departure), delivery codes (no SMS, Helmi 16 Dec: kept sealed for the recipient link), `offline_check`, `POST /v1/parcels/{id}/proofs` by code (rows T15, T16, server side). Slice 4 (migration 0048): `deliveryFailed` on the events route (LIV-06, R501, R502, T18) and `GET /v1/parcels?status=` (DR09, BO-09), API only; no new alert for the last try (R501 return proposed = `retryParcel` 422 `attemptsExhausted` and `attempts` in the queue). Left: photo proofs (D8 gap), the cash record at the mission finish, R403 distance (no value), R304 and the depot route (no data yet), provisional: R401 limit 5 (Helmi), acceptance = departure |
-| #230 | P1c slice 5 (LIV-07, R401, R403, R404, migration 0050): photo and signature proofs on `POST /v1/parcels/{id}/proofs`, R403 distance alert (proof far from the address passes and raises one alert), R404 escalation (third alert for a driver raises one alert to operations) | Ala | API only, branch `api/s5-proofs`. Row T17 (T15 updated). Settings `proof_distance_alert_m` 500, `driver_alerts_escalate_count` 3, `driver_alerts_window_hours` 168: all PROVISIONAL, GOFAST to confirm. Left: the COD level without a code (agent-by-phone validation), the driver app, the back-office view of the alerts |
-| #205 | Driver API: DA2 duty (0027), DA3 missions (0033, LIV-03, LIV-04) | Ala | Under review. **Known gap (N7):** the cash ceiling R304 is NOT checked when a driver accepts a mission: there is no cash module yet. Do not mark LIV-03 done against R304 until it exists |
-| #183 | Full-stack smoke job (CI `e2e-smoke`): the website against the real API through Caddy, 8 tests, seeded fake account | Helmi | Change 1 merged 12 Dec (#209): CI smoke job green on `main` ([run](https://github.com/Helmi-Megdiche/GOFAST_Repo/actions/runs/48900065115)). Not a required check yet (Helmi decides after about a week green). Change 2 (api-mode fakes checked against the contract, `@fastgo/contract/check`): in review. Rows: T01, T06, T10, T37 in `docs/spec/recette.md` |
-| #290 | Dispatch with the rules of the driver (BO-06, BO-07, R301, R302, R304): migration 0044, driver profile routes, phone assignment | Claude session (Helmi reviews) | PR #291, in review: rows T14 and DR19. Left: `positionLost` and `callOnly` (slice 6), R303 (slice 5), vehicle-to-parcel check (G-41), the back-office screens |
-| #234 | Cash sessions (FIN-06, R304, R701-R705): migration 0035, the six routes, the worker pass for late handovers | Helmi | C1-C2 contract and domain merged (PR 257). C3 built on `wip/c3`, not pushed: the module `apps/api/src/cash`, 23 HTTP int tests (T27, T45, DR27-DR29, EX17, CC2), Schemathesis runs, worker loop `cash`. Left: the branch review (REVIEW.md, high risk), the mission finish that records the cash (P1c, #230) and the call of `cash_blocked` by dispatch (P2), the driver screens; C4 (A22 Caisses du jour) in PR #299 |
-| #235 | H1 hardening proofs on staging (T57 to T61) | Helmi | Staging guard and backups with a restore test merged (#236, T57 script ready, waits for staging). WAF PR in progress: Caddy with Coraza and OWASP CRS, `WAF_ENGINE`, smoke job in blocking mode, `infra/proof/waf/t58.sh` (T58 ready, waits for staging). PR 2b (GH-235) ships the Caddy image to staging through the deploy (`gofast-caddy` by digest, four-word forced command). Once it merges, staging may be bootstrapped; make the `gofast-caddy` package private on GHCR after its first push. PR 3: `infra/proof/t59/t59.sh` (T59 ready, waits for staging; the live-screens row is a SKIP until phase 2d) |
 
 ## Waiting for a decision
 
@@ -54,7 +68,9 @@ Snapshot of 20 Nov 2026 (week S2), updated on 9 Dec 2026 with the PRs merged up 
 | #166 home hero | Design choice | Helmi |
 | #14, #15 staging and deploy to staging | Host order, then `infra/servers/setup.sh`. Temporary host abroad, fake data only | Helmi |
 | Real phone tests (G2) | 3 Android phones and an iPhone (GOFAST cannot lend them now: the team finds them) | Helmi |
-| Required checks before merge | Turn them on in the repo settings | Helmi |
+| Approval rule on `main` | The ruleset requires the six checks since 16 Dec. Add the approval rule when Ala is back | Helmi |
+| SMS provider for staging | The recipient link and the tracking link travel by SMS; the sender is a fake until a provider is chosen | Helmi |
+| #245 risk tiers, approval slots, leave cover | Ala's answer | Ala |
 | Arabic review | Native review of the new keys in `packages/i18n/AR-REVIEW.md` | Helmi |
 
 ## No contact with GOFAST (10 Dec 2026)
@@ -85,13 +101,16 @@ The platform is built and tested on fake data. It does not go to production whil
 
 | # | Who | Action |
 |---|---|---|
-| 1 | Ala | #120b, #140, #152, #161; balance and e-mail routes (#125) |
-| 2 | Helmi | Decide #163 and #166 |
-| 3 | Helmi | Order the staging host, then run `infra/servers/setup.sh` |
-| 4 | Helmi | Driver app (`apps/driver`, #49 to #52). A1 (sign-in on the API, cookie transport) in review. **Driver app, known gap:** the fixture drivers and their PINs are still in the production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); gate the mock imports in A2, before any real build |
-| 5 | Helmi, Ala | Build on the team decisions below; nothing waits on GOFAST (#189) |
-| 6 | Helmi, Ala | Back-review before Fri 8 Jan 2027: up to 12 merged PRs on high-risk paths (money, rights, sign-in, personal data, states, contract, grants, migrations) with no fresh verdict, found with `bash .github/scripts/waiting-list.sh --audit <days>`. Money and rights first, one fresh review each. Only a Blocking finding reaches a human, and it blocks go-live |
-| 7 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
+| 1 | Helmi | Order the staging host, then run `infra/servers/setup.sh`. It blocks every hardening proof (#235) |
+| 2 | Helmi | Merge #310 (recipient link) and #311 (driver app delivery proof) when green with a final, then one session on real phones for the driver app |
+| 3 | Helmi | Driver app: positions (A3), then cash, receipt and offline queue (#51). **Driver app, known gap:** the fixture drivers and their PINs must not ship in a production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); check it before any real build (`apps/driver/CLAUDE.md`) |
+| 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
+| 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
+| 6 | Helmi | Decide #163 and #166 |
+| 7 | Ala | On return: #120b, #214, #245; balance and e-mail routes (#125) |
+| 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
+| 9 | Helmi, Ala | Back-review before Fri 8 Jan 2027: up to 12 merged PRs on high-risk paths (money, rights, sign-in, personal data, states, contract, grants, migrations) with no fresh verdict, found with `bash .github/scripts/waiting-list.sh --audit <days>`. Money and rights first, one fresh review each. Only a Blocking finding reaches a human, and it blocks go-live |
+| 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
