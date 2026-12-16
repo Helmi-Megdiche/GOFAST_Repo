@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T08:51:15Z",
+    "readAt":  "2026-12-16T09:51:13Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -251,71 +251,52 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-                {
-                    "n":  312,
-                    "title":  "BO-06 R303 docs: status snapshot of 16 Dec, real README, stale contract sentence (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "12 passed, 3 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  311,
-                    "title":  "LIV-06 LIV-07 GH-49: driver app delivery with proof (D3) (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "red",
-                    "detail":  "1 failed, 10 passed",
-                    "group":  "red",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                }
+
             ],
     "mainChecks":  {
-                       "state":  "running",
-                       "detail":  "11 passed, 3 running on 71f77ce (Merge pull request #310 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "green",
+                       "detail":  "19 passed, 0 running on 8386834 (Merge pull request #311: LIV-06 LIV-07 GH-49 driver app deli)"
                    },
     "merged":  [
                    {
-                       "n":  310,
-                       "title":  "SUI-02 R406 T11: recipient link API, SMS link and page",
-                       "at":  "2026-12-16T08:47:09Z"
+                       "n":  217,
+                       "title":  "GH-183: api-mode fakes checked against the contract (A1 change 2)",
+                       "at":  "2026-12-15T23:04:45Z"
                    },
                    {
-                       "n":  309,
-                       "title":  "SUI-02 R406: recipient link GET in the contract",
-                       "at":  "2026-12-16T08:11:04Z"
+                       "n":  204,
+                       "title":  "CMD-08 RV-05 GH-152: the cancel sends the amount the client saw (merge after #195)",
+                       "at":  "2026-12-11T17:46:03Z"
                    },
                    {
-                       "n":  307,
-                       "title":  "LIV-05 GH-49: driver app pickup scan and pickup failed (D2)",
-                       "at":  "2026-12-16T07:56:39Z"
+                       "n":  178,
+                       "title":  "FE-13 GH-37: installable web app (manifest per language, install page, C01 banner)",
+                       "at":  "2026-12-10T01:15:12Z"
                    },
                    {
-                       "n":  308,
-                       "title":  "FIN-06 R304 R701: record the collected cash when a mission finishes (0052)",
-                       "at":  "2026-12-16T07:36:11Z"
+                       "n":  174,
+                       "title":  "GH-171 follow-up: e2e opens sign-in with openForm before clicking",
+                       "at":  "2026-12-09T11:43:30Z"
                    },
                    {
-                       "n":  301,
-                       "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique",
-                       "at":  "2026-12-16T07:06:52Z"
+                       "n":  172,
+                       "title":  "GH-160 ESP-02 R105: C09 closes the account through DELETE /v1/me",
+                       "at":  "2026-12-09T08:54:36Z"
                    },
                    {
-                       "n":  306,
-                       "title":  "SUI-01 GH-272: ETA on tracking, orders and the back-office late filter",
-                       "at":  "2026-12-16T06:49:38Z"
+                       "n":  169,
+                       "title":  "GH-159 S2 S3 N8: web fixes from the local API run (sign-in loop, Arabic dates, header)",
+                       "at":  "2026-12-09T08:54:31Z"
                    },
                    {
-                       "n":  305,
-                       "title":  "SUI-01 GH-272: contract text for eta_at and the late filter",
-                       "at":  "2026-12-16T06:15:01Z"
+                       "n":  167,
+                       "title":  "GH-164 FE-01 FE-02 FE-04 R201: public pages read the API catalog and zone answer",
+                       "at":  "2026-12-09T08:54:27Z"
                    },
                    {
-                       "n":  304,
-                       "title":  "api LIV-07 R403 R404: photo and signature proofs, distance alert, escalation",
-                       "at":  "2026-12-16T05:47:21Z"
+                       "n":  165,
+                       "title":  "GH-158 R201 R202 R204 R205: order funnel on the API (services, zone check, quote, order)",
+                       "at":  "2026-12-08T22:51:42Z"
                    }
                ]
 }
