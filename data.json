@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-15T23:51:18Z",
+    "readAt":  "2026-12-16T00:51:12Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -100,10 +100,6 @@
                      }
                  ],
     "waitsOnAla":  [
-                       {
-                           "what":  "Fix conflicts in #238 Google sign-in",
-                           "link":  "https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/238"
-                       },
                        {
                            "what":  "Open the DA2 and DA3 PRs, and the driver:offer plan",
                            "link":  "https://github.com/Helmi-Megdiche/GOFAST_Repo/issues/205"
@@ -255,72 +251,38 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-                {
-                    "n":  288,
-                    "title":  "BO-01 DR01 DR02: dashboard screen",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  280,
-                    "title":  "BO-04 DR04 R102 GH-221: phone order by staff (P2c) (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "13 passed, 2 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  274,
-                    "title":  "BO-04 DR04 R102 GH-221: phone order fields on createOrder (P2b, merge with P2c) (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "0 passed, 1 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  271,
-                    "title":  "BO-03 BO-04 DR04 DR12 GH-221: staff order reads and customer lookup (P2a) (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "14 of 14 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  256,
-                    "title":  "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  238,
-                    "title":  "GH-212 R103 T07: Google sign-in on the API (ships 15 Jan; web screens in #222)",
-                    "author":  "Ala",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
-                    "gate":  "Ala fixes conflicts, then merge",
-                    "login":  "AlaaSalem12"
-                }
+
             ],
     "mainChecks":  {
-                       "state":  "red",
-                       "detail":  "19 passed, 0 running on 9e449f7 (Merge pull request #277 from Helmi-Megdiche/api/GH-26-dashbo)"
+                       "state":  "running",
+                       "detail":  "3 passed, 4 running on 5e4143b (Merge pull request #256 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  256,
+                       "title":  "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
+                       "at":  "2026-12-16T00:49:29Z"
+                   },
+                   {
+                       "n":  274,
+                       "title":  "BO-04 DR04 R102 GH-221: phone order fields on createOrder (P2b, merge with P2c)",
+                       "at":  "2026-12-16T00:34:12Z"
+                   },
+                   {
+                       "n":  280,
+                       "title":  "BO-04 DR04 R102 GH-221: phone order by staff (P2c)",
+                       "at":  "2026-12-16T00:34:10Z"
+                   },
+                   {
+                       "n":  271,
+                       "title":  "BO-03 BO-04 DR04 DR12 GH-221: staff order reads and customer lookup (P2a)",
+                       "at":  "2026-12-16T00:01:00Z"
+                   },
+                   {
+                       "n":  288,
+                       "title":  "BO-01 DR01 DR02: dashboard screen",
+                       "at":  "2026-12-15T23:52:04Z"
+                   },
                    {
                        "n":  277,
                        "title":  "BO-01 DR01 DR02: dashboard API (GET /v1/dashboard)",
@@ -335,31 +297,6 @@
                        "n":  252,
                        "title":  "BO-06 BO-07 DR07 DR08: dispatch screen (26c-4)",
                        "at":  "2026-12-15T23:05:08Z"
-                   },
-                   {
-                       "n":  217,
-                       "title":  "GH-183: api-mode fakes checked against the contract (A1 change 2)",
-                       "at":  "2026-12-15T23:04:45Z"
-                   },
-                   {
-                       "n":  285,
-                       "title":  "LIV-04 R502 GH-230: pickedUp and pickupFailed events (P1c slice 2)",
-                       "at":  "2026-12-15T22:28:48Z"
-                   },
-                   {
-                       "n":  282,
-                       "title":  "LIV-10 R502 GH-230: mission photos API with ClamAV scan (P1c slice 1)",
-                       "at":  "2026-12-15T21:59:49Z"
-                   },
-                   {
-                       "n":  289,
-                       "title":  "GH-161 S7: request-log test no longer fails on a random 216 (main red)",
-                       "at":  "2026-12-15T21:44:35Z"
-                   },
-                   {
-                       "n":  281,
-                       "title":  "FIN-06 R304 R701-R705 GH-234: cash sessions API, migration 0034 and reconciliation worker (C3)",
-                       "at":  "2026-12-15T21:29:43Z"
                    }
                ]
 }
