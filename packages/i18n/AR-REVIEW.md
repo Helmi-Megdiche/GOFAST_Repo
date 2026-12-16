@@ -2016,6 +2016,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.codeParcel` | رمز الطرد <n></n> | Code du colis <n></n> | [ ] |
 | `recipientLink.dead.text` | هذا الرابط لم يعد صالحًا. تواصل مع GOFAST إن كنت تنتظر طردًا. | Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis. | [ ] |
 | `recipientLink.dead.title` | الرابط غير موجود | Lien introuvable | [ ] |
+| `recipientLink.instructions` | تعليمات التسليم | Consignes de livraison | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |

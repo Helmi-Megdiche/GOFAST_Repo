@@ -24,6 +24,8 @@ export type RecipientLinkView = {
   amountDueMillimes: number;
   address: string;
   landmark: string | null;
+  /** The order's delivery instructions, "" when none. */
+  instructions: string;
   parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
 };
 
@@ -118,6 +120,7 @@ export async function lookupRecipientLink(
       amountDueMillimes: cod + (order.freightPayer === "recipient" ? order.totalMillimes : 0),
       address: order.recipient.address,
       landmark: null,
+      instructions: "",
       parcels: parcels.map((p) => {
         const code = codes[p.id];
         const live =

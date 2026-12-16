@@ -7,7 +7,7 @@
 -- Owners as in 0005 and 0011: the reader is fastgo_public_reader, the writer fastgo_order_writer (it reads the order's locale for sms_tracking_payload).
 
 -- What the reader may read for the page, column by column. No sender phone, driver, position or internal note.
-grant select (owner_company_id, freight_payer, total_millimes) on core.orders to fastgo_public_reader;
+grant select (owner_company_id, freight_payer, total_millimes, delivery_instructions) on core.orders to fastgo_public_reader;
 grant select (line, landmark) on core.addresses to fastgo_public_reader;
 grant select (cod_millimes) on core.parcels to fastgo_public_reader;
 grant select (id, legal_name) on core.companies to fastgo_public_reader;
@@ -38,6 +38,8 @@ create function core.recipient_link_view(p_token_hash text, p_at timestamptz) re
              + case when o.freight_payer = 'recipient' then o.total_millimes else 0 end,
            'address', coalesce(da.line, ''),
            'landmark', nullif(da.landmark, ''),
+           -- the order's delivery instructions, "" when none (the recipient's own text, shown to them)
+           'instructions', coalesce(o.delivery_instructions, ''),
            'parcels', coalesce((select jsonb_agg(jsonb_build_object(
                                   'position', p.position,
                                   'status', p.status,

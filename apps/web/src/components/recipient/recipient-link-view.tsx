@@ -137,6 +137,15 @@ export function RecipientLinkView({ token }: { token: string }) {
           </p>
         </Card>
 
+        {link.instructions ? (
+          <Card className="flex flex-col gap-1">
+            <h2 className="text-sm text-muted">{t("instructions")}</h2>
+            <p className="whitespace-pre-line break-words" data-testid="delivery-instructions">
+              {link.instructions}
+            </p>
+          </Card>
+        ) : null}
+
         <Card>
           <Timeline aria-label={tr("historyLabel")}>
             {[...link.history].reverse().map((entry, index) => (

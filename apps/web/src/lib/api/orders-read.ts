@@ -316,6 +316,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
             amountDueMillimes: data.amount_due_millimes,
             address: data.address,
             landmark: data.landmark,
+            instructions: data.instructions,
             parcels: data.parcels.map((p) => ({
               position: p.position,
               status: p.status,

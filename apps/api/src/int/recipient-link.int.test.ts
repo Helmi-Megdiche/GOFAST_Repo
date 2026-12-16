@@ -79,6 +79,7 @@ async function seed(
     linkExpiresInH?: number;
     locale?: "fr" | "ar" | "en";
     tracking?: string;
+    instructions?: string;
   } = {},
 ) {
   seq += 1;
@@ -129,6 +130,11 @@ async function seed(
       recipient,
     ],
   );
+  if (opts.instructions !== undefined)
+    await q(`update core.orders set delivery_instructions = $2 where id = $1`, [
+      order,
+      opts.instructions,
+    ]);
   const codes: Record<number, string> = {};
   let pos = 0;
   for (const p of opts.parcels ?? [{ status: "in_transit", code: "4821" }]) {
@@ -223,6 +229,7 @@ describe("SUI-02: what the page shows", () => {
     ip = "10.30.3.1";
     const s = await seed({
       status: "in_transit",
+      instructions: "Sonner deux fois, 3e étage",
       freightPayer: "recipient",
       total: 8000,
       parcels: [
@@ -246,6 +253,7 @@ describe("SUI-02: what the page shows", () => {
       amount_due_millimes: 13_000,
       address: "34 Avenue Test",
       landmark: "Près de la mosquée test",
+      instructions: "Sonner deux fois, 3e étage",
       parcels: [
         { position: 1, status: "in_transit", delivery_code: "4821" },
         { position: 2, status: "handed_over", delivery_code: null },
@@ -280,6 +288,7 @@ describe("SUI-02: what the page shows", () => {
       sender_name: null,
       amount_due_millimes: 0,
       landmark: null,
+      instructions: "",
       parcels: [{ position: 1, status: "in_transit", delivery_code: null }],
     });
   });

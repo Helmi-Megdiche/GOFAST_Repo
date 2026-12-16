@@ -610,6 +610,7 @@ describe("SUI-02 R406 T11: the recipient link", () => {
     amount_due_millimes: 0,
     address: "Rue Test",
     landmark: null,
+    instructions: "",
     parcels: [{ position: 1, status: "in_transit", sealed }],
   });
 

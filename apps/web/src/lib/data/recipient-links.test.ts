@@ -67,6 +67,7 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
         "amountDueMillimes",
         "etaUtc",
         "history",
+        "instructions",
         "landmark",
         "locale",
         "parcels",
