@@ -10,6 +10,7 @@ import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
+import { customersOptions } from "./customers/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
@@ -49,6 +50,8 @@ await files
   );
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 const dispatch = dispatchOptions({ db });
+// GH-221 (P2a): the customer lookup of the phone order.
+const customers = customersOptions({ db, redis, authSecret });
 const dashboard = dashboardOptions({ db });
 // GH-234 (C3): the cash sessions (FIN-06).
 const cash = cashOptions({ db });
@@ -70,6 +73,7 @@ const merged = mergeOptions(
   cash,
   drivers,
   contact,
+  customers,
   dashboard,
 );
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.

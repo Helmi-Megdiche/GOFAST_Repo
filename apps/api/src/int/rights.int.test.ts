@@ -638,14 +638,18 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
-  // GH-26 (0038): `full_name` is the driver's name in the dashboard's orders at risk.
+  // GH-221 (0039): find_customer reads the lookup columns (never the hashes, the e-mail or the Google id). GH-26 (0038_dashboard): `full_name` is the driver's name in the dashboard's orders at risk.
   "core.accounts": {
-    c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] },
+    c: {
+      SELECT: ["full_name", "id", "kind", "phone_e164", "phone_verified_at", "role", "status"],
+      UPDATE: ["updated_at"],
+    },
   },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
   "core.status_events": {
     c: {
-      SELECT: ["id", "occurred_at", "order_id", "subject_type", "to_status"], // GH-26 (0038): to_status for the dashboard; // occurred_at: core.history_time (the time of a change is never before the last event)
+      // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0039, who made each event); to_status: GH-26 (0038_dashboard) for the dashboard
+      SELECT: ["actor_id", "id", "occurred_at", "order_id", "seq", "subject_type", "to_status"],
       INSERT: [
         "actor_id",
         "from_status",
