@@ -605,6 +605,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.photo` | الصورة | Photo | [ ] |
 | `backoffice.incidents.deliveries.photoAlt` | صورة التسليم الفاشل للطرد {code} | Photo de la remise ratée du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.photoClose` | إغلاق | Fermer | [ ] |
+| `backoffice.incidents.deliveries.photoError` | تعذّر تحميل الصورة. | La photo ne peut pas être chargée. | [ ] |
 | `backoffice.incidents.deliveries.photoLabel` | عرض صورة الطرد {code} | Voir la photo du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.photoTitle` | صورة التسليم الفاشل للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
 | `backoffice.incidents.deliveries.proposed` | الإعادة مقترحة: بلغت المحاولة الأخيرة | Retour proposé : dernier essai atteint | [ ] |

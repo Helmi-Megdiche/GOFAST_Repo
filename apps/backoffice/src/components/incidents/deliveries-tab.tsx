@@ -205,6 +205,7 @@ function ReturnDialog({ parcel, onClose, onDone }: DialogProps) {
 function PhotoDialog({ parcel, onClose }: { parcel: FailedParcel; onClose: () => void }) {
   const t = useTranslations("backoffice.incidents.deliveries");
   const id = parcel.last_failure?.photo_id;
+  const [failed, setFailed] = useState(false);
   return (
     <Dialog
       open
@@ -217,12 +218,19 @@ function PhotoDialog({ parcel, onClose }: { parcel: FailedParcel; onClose: () =>
       }
     >
       {/* Same origin: the session cookie goes with the request. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/v1/photos/${id}`}
-        alt={t("photoAlt", { code: parcel.barcode })}
-        className="max-h-[60vh] w-full rounded-lg object-contain"
-      />
+      {failed ? (
+        <p role="alert" className="text-danger">
+          {t("photoError")}
+        </p>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/v1/photos/${id}`}
+          alt={t("photoAlt", { code: parcel.barcode })}
+          onError={() => setFailed(true)}
+          className="max-h-[60vh] w-full rounded-lg object-contain"
+        />
+      )}
     </Dialog>
   );
 }

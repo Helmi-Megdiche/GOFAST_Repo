@@ -2169,7 +2169,8 @@
           "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
           "notFound": "Ce colis n'existe plus.",
           "rejected": "La demande a été refusée par le serveur. Rechargez la page."
-        }
+        },
+        "photoError": "La photo ne peut pas être chargée."
       }
     },
     "dispatch": {
