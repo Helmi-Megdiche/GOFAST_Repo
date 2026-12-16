@@ -1179,32 +1179,27 @@ describe("RV-21: protected columns", () => {
   });
 
   describe("delivery codes", () => {
-    it("the owner creates the code while the order is received, not after; the hash is never readable", async () => {
+    it("the app has no INSERT on delivery_codes, whoever it acts for (0043, RV-21: the API makes the codes through make_delivery_codes); the hash is never readable", async () => {
       const open1 = await fresh("received");
-      const done = await fresh("delivered");
-      const insert = (parcel: string) =>
-        app().withActor(A(), (tx) =>
+      const insert = (parcel: string, actor: Actor) =>
+        app().withActor(actor, (tx) =>
           tx.execute(sql`insert into core.delivery_codes (parcel_id, code_hash, expires_at)
                          values (${parcel}, 'hmac-owner', now() + interval '1 day')`),
         );
-      expect(rowCount(await insert(open1.parcel))).toBe(1);
-      await expectDbError(insert(done.parcel), /row-level security/);
-      // Customer service reads and helps, but does not mint the owner's delivery code.
-      const cs = await fresh("received");
-      await expectDbError(
-        app().withActor(staff("customer_service"), (tx) =>
-          tx.execute(sql`insert into core.delivery_codes (parcel_id, code_hash, expires_at)
-                         values (${cs.parcel}, 'hmac-cs', now() + interval '1 day')`),
-        ),
-        /row-level security/,
-      );
+      await expectDbError(insert(open1.parcel, A()), /permission denied/);
+      await expectDbError(insert(open1.parcel, staff("customer_service")), /permission denied/);
+      await expectDbError(insert(open1.parcel, staff("admin")), /permission denied/);
       expect(
         (
           await q("select count(*)::int as n from core.delivery_codes where parcel_id = $1", [
-            cs.parcel,
+            open1.parcel,
           ])
         ).rows[0].n,
       ).toBe(0);
+      await q(
+        `insert into core.delivery_codes (parcel_id, code_hash, expires_at) values ($1, 'hmac-owner', now() + interval '1 day')`,
+        [open1.parcel],
+      );
       // The Drizzle column set leaves the hash out; a plain select of the table does not work as the app.
       const ok = await app().withActor(staff("agent"), (tx) =>
         tx

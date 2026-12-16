@@ -308,7 +308,7 @@ describe("R402 offline_check on GET /v1/missions", () => {
     expect(got.parcels.items[0].offline_check).toBeNull();
   });
 
-  it("never in a log or in the answer to the accept of another driver: the accept answer of the owner has it, the list has it, nobody else", async () => {
+  it("offline_check is in the accept answer of the owner, and another driver gets a 404 for the same mission", async () => {
     const d = await env.driver();
     const m = await env.delivery(d.id, { n: 1 });
     const res = await env.accept(d, m.mission);

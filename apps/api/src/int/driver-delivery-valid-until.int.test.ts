@@ -35,6 +35,15 @@ describe("R402 valid_until is fixed: accepted_at + the offline validity, cut at 
     expect(later).toBe(expected);
   });
 
+  it("R402 M3 offline_check is null once valid_until has passed", async () => {
+    const d = await env.driver();
+    const m = await env.delivery(d.id, { n: 1 });
+    expect((await env.accept(d, m.mission)).statusCode).toBe(200);
+    expect((await mission(d, m.mission)).parcels.items[0].offline_check).not.toBeNull();
+    env.clock.now += (PROVISIONAL.offlineCheckHours + 1) * HOUR;
+    expect((await mission(d, m.mission)).parcels.items[0].offline_check).toBeNull();
+  });
+
   it("an offline proof captured after valid_until is timeOutOfWindow (no compare), one captured before it is verified", async () => {
     const d = await env.driver();
     const m = await env.arrivedWithCodes(d, 2);

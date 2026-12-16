@@ -286,6 +286,7 @@ create function core.driver_mission_items(p_ids uuid[], p_limit integer, p_valid
     cross join lateral (
       select (m.kind = 'delivery' and m.status in ('accepted', 'arrived') and p.status = 'in_transit'
               and c.offline_salt is not null and c.failed_attempts < p_limit and c.expires_at > p_at
+              and m.accepted_at + make_interval(secs => p_validity_s) > p_at
               and not exists (select 1 from core.proof_attempts a where a.parcel_id = p.id and a.verdict = 'rejected' and a.reason = 'codeInvalid')) as ok) k
    where m.id = any (p_ids) and m.driver_id = core.app_user_id() and m.status in ('accepted', 'arrived', 'finished')
      and exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.role = 'driver' and a.status = 'active')
@@ -302,7 +303,7 @@ $$;
 create function core.parcel_proof(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
                                   p_lat double precision, p_lng double precision, p_accuracy double precision,
                                   p_code_hash text, p_offline boolean, p_offline_failed integer, p_limit integer, p_validity_s integer,
-                                  p_at timestamptz)
+                                  p_skew_s integer, p_at timestamptz)
   returns jsonb
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -337,7 +338,7 @@ declare
   v_final integer;
 begin
   if p_parcel is null or p_event is null or p_occurred_at is null or p_client_sent_at is null or p_code_hash is null or p_offline is null
-     or p_offline_failed is null or p_limit is null or p_at is null then
+     or p_offline_failed is null or p_limit is null or p_validity_s is null or p_skew_s is null or p_at is null then
     raise exception 'every argument but the position is required' using errcode = 'null_value_not_allowed';
   end if;
   if p_offline_failed < 0 or p_limit < 1 then raise exception 'p_offline_failed >= 0 and p_limit >= 1' using errcode = '22023', hint = 'offline_failed_attempts'; end if;
@@ -365,7 +366,7 @@ begin
 
   -- The time, the last line of the 400 (the API refused these first). A mission that was never accepted has no proof to take.
   if v_accepted is null then raise exception 'the mission was never accepted' using errcode = '55000', hint = 'illegalMove'; end if;
-  if p_occurred_at < v_accepted or p_occurred_at > p_at + interval '5 minutes' then
+  if p_occurred_at < v_accepted or p_occurred_at > p_at + make_interval(secs => p_skew_s) then
     raise exception 'occurred_at is before the acceptance or too far ahead' using errcode = '22023', hint = 'occurred_at';
   end if;
 
@@ -380,10 +381,15 @@ begin
     raise exception 'the event id was used for another proof' using errcode = '55000', hint = 'eventReused';
   end if;
 
-  v_untrusted := abs(extract(epoch from (p_client_sent_at - p_at))) > 300;
+  v_untrusted := abs(extract(epoch from (p_client_sent_at - p_at))) > p_skew_s;
   v_time := least(p_occurred_at, p_at);
   -- The history reads in order: a queued proof never writes before the last event of the order.
   v_event_time := greatest(v_time, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order), v_time));
+  -- The floor of an offline proof: the driver's latest event of ALL his orders (the contract: "never before the driver's previous event"): his
+  -- proof attempts on any parcel and his history rows (arrivals, pickups, failures, proofs), never before this arrival or this acceptance.
+  v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
+                     coalesce((select max(a.occurred_at) from core.proof_attempts a where a.driver_id = v_actor), v_accepted),
+                     coalesce((select max(e.occurred_at) from core.status_events e where e.actor_id = v_actor), v_accepted));
   v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
   perform set_config('app.at', p_at::text, true);
 
@@ -406,13 +412,11 @@ begin
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'missionEnded', v_proof);
       insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
         values ('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'missionEnded'),
-                'proof:' || v_attempt::text || ':rejected', p_at) on conflict do nothing;
+                'proof:' || p_parcel::text || ':rejected:missionEnded', p_at) on conflict do nothing;
       return jsonb_build_object('outcome', 'rejected', 'reason', 'missionEnded', 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
     -- captured before the end, received after: the time checks, then the code; stored with the result; no state change, no count, no gate.
     v_reason := null;
-    v_prev := greatest(coalesce(v_arrived, v_accepted), coalesce((select max(a.occurred_at) from core.proof_attempts a
-                        join core.parcels q on q.id = a.parcel_id where a.driver_id = v_actor and q.order_id = v_order), v_accepted));
     v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
     if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted'; end if;
@@ -425,7 +429,7 @@ begin
     insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
       values (case when v_reason = 'stateChanged' then 'proofStateChanged' else 'proofRejected' end,
               case when v_reason = 'stateChanged' then 'R407' else 'R402' end, 'agent', v_actor, 'parcel', p_parcel::text,
-              jsonb_build_object('reason', v_reason), 'proof:' || v_attempt::text || ':rejected', p_at) on conflict do nothing;
+              jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at) on conflict do nothing;
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
@@ -436,6 +440,12 @@ begin
   --    too; offline, the expiry is a time check of step 7 (`timeOutOfWindow` when captured after it).
   if exists (select 1 from core.proof_attempts a where a.parcel_id = p_parcel and a.verdict = 'rejected' and a.reason = 'codeInvalid')
      or v_dc.failed_attempts >= p_limit or (not p_offline and p_at > v_dc.expires_at) then
+    if not p_offline and p_at > v_dc.expires_at and v_dc.failed_attempts < p_limit then
+      -- the code is dead: an agent hears of the parcel (R401), once
+      insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
+        values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'codeExpired'),
+                'proof:' || p_parcel::text || ':agent', p_at) on conflict do nothing;
+    end if;
     return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
 
@@ -445,9 +455,7 @@ begin
 
   if p_offline then
     -- The time checks come first and make no compare (the reason would be an oracle): not before the arrival or the acceptance, not before the
-    -- driver's previous proof on this order, not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
-    v_prev := greatest(coalesce(v_arrived, v_accepted), coalesce((select max(a.occurred_at) from core.proof_attempts a
-                        join core.parcels q on q.id = a.parcel_id where a.driver_id = v_actor and q.order_id = v_order), v_accepted));
+    -- driver's previous event (any order), not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
     v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
     if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted';
@@ -461,7 +469,7 @@ begin
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', v_reason, v_proof);
       insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
         values ('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', v_reason),
-                'proof:' || v_attempt::text || ':rejected', p_at) on conflict do nothing;
+                'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at) on conflict do nothing;
       return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
   end if;
@@ -477,9 +485,9 @@ begin
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
       insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
         values ('proofTampered', 'R404', 'operations', v_actor, 'parcel', p_parcel::text, jsonb_build_object('offline_failed_attempts', p_offline_failed),
-                'proof:' || v_attempt::text || ':tampered', p_at) on conflict do nothing;
+                'proof:' || p_parcel::text || ':tampered', p_at) on conflict do nothing;
       insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
-        values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || v_attempt::text || ':agent', p_at)
+        values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at)
         on conflict do nothing;
       return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
@@ -487,7 +495,7 @@ begin
                                      offline_failed_attempts, clock_untrusted, verdict, attempts_left)
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, false, p_offline_failed, v_untrusted, 'agentRequired', 0);
     insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
-      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || v_attempt::text || ':agent', p_at)
+      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at)
       on conflict do nothing;
     return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
@@ -534,7 +542,7 @@ begin
                                      offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
     insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
-      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || v_attempt::text || ':agent', p_at)
+      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at)
       on conflict do nothing;
     return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
@@ -544,7 +552,7 @@ begin
             case when v_count >= p_limit then 'agentRequired' else 'codeInvalid' end, greatest(p_limit - v_count, 0));
   if v_count >= p_limit then
     insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
-      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || v_attempt::text || ':agent', p_at)
+      values ('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at)
       on conflict do nothing;
     return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
@@ -555,11 +563,13 @@ revoke execute on function core.delivery_code_targets(uuid) from public;
 revoke execute on function core.make_delivery_codes(uuid, jsonb, timestamptz, timestamptz) from public;
 revoke execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) from public;
 revoke execute on function core.parcel_proof(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                             text, boolean, integer, integer, integer, timestamptz) from public;
+                                             text, boolean, integer, integer, integer, integer, timestamptz) from public;
 grant execute on function core.delivery_code_targets(uuid) to fastgo_app;
 grant execute on function core.make_delivery_codes(uuid, jsonb, timestamptz, timestamptz) to fastgo_app;
 grant execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) to fastgo_app;
 grant execute on function core.parcel_proof(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                            text, boolean, integer, integer, integer, timestamptz) to fastgo_app;
+                                            text, boolean, integer, integer, integer, integer, timestamptz) to fastgo_app;
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_driver_writer;
+-- RV-21: no route inserts a delivery code as the app (the API makes them through `make_delivery_codes`): the right of 0004 goes.
+revoke insert on core.delivery_codes from fastgo_app;

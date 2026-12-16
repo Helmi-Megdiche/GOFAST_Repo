@@ -3,6 +3,7 @@ import {
   afterPinAttempt,
   checkMissionMove,
   cleanFailureReason,
+  DELIVERY_CODE_DIGITS,
   MISSION_EVENT_MAX_SKEW_MS,
   MISSION_REFUSAL_REASON_MAX_CODE_POINTS,
   MISSION_REFUSAL_REASON_MIN_CODE_POINTS,
@@ -639,7 +640,7 @@ export class DriverService {
     const sealKey = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
     const made = await Promise.all(
       targets.map(async (parcelId) => {
-        const code = String(randomInt(0, 10_000)).padStart(4, "0");
+        const code = String(randomInt(0, 10 ** DELIVERY_CODE_DIGITS)).padStart(DELIVERY_CODE_DIGITS, "0");
         const salt = randomBytes(16);
         return {
           parcelId,
@@ -685,7 +686,7 @@ export class DriverService {
     const bad = (name: string, reason: string): never => {
       throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
     };
-    if (body.proof?.kind !== "code" || !/^[0-9]{4}$/.test(String(body.proof.code)))
+    if (body.proof?.kind !== "code" || !new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(body.proof.code)))
       bad("proof.code", "invalid");
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       bad("occurred_at", "invalid");
@@ -707,7 +708,7 @@ export class DriverService {
     try {
       r = await this.d.db.withActor(actor, async (tx) => {
         const res = await tx.execute(
-          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${received.toISOString()}::timestamptz) as r`,
+          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${body.proof.checked_offline}::boolean, ${body.proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
         );
         return (res.rows[0] as { r: typeof r }).r;
       });

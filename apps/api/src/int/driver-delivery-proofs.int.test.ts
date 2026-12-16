@@ -566,3 +566,82 @@ describe("T53 R401 parallel tries are counted under a row lock", () => {
     expect((await proofs(p)).filter((x) => x.code_verified).length).toBeLessThanOrEqual(1);
   });
 });
+
+describe("review round 1: the previous event, the alerts", () => {
+  it("R402 B1 an offline proof dated before the driver's proof on ANOTHER order is timeOutOfWindow (no compare, no count)", async () => {
+    const d: D = await env.driver();
+    const a = await env.arrivedWithCodes(d, 1);
+    await env.setCode(a.parcels[0]!, GOOD);
+    const tA = env.clock.now; // A is arrived at tA
+    const b = await env.arrivedWithCodes(d, 1);
+    await env.setCode(b.parcels[0]!, GOOD);
+    env.clock.now += 20 * 60_000;
+    expect(body(await env.proof(d, b.parcels[0]!, env.proofBody(GOOD))).proof_status).toBe(
+      "verified",
+    );
+    // dated 5 minutes after A's arrival: well before the proof on B
+    const late = await env.proof(
+      d,
+      a.parcels[0]!,
+      offline(GOOD, { occurred_at: new Date(tA + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, body(late).proof_status, body(late).reason]).toEqual([
+      200,
+      "rejected",
+      "timeOutOfWindow",
+    ]);
+    expect((await parcelRow(a.parcels[0]!)).status).toBe("in_transit");
+    expect(await count(a.parcels[0]!)).toBe(0);
+  });
+
+  it("R402 B1 an offline proof dated before the driver's arrival on ANOTHER order (a mission event) is timeOutOfWindow", async () => {
+    const d: D = await env.driver();
+    const a = await env.arrivedWithCodes(d, 1);
+    await env.setCode(a.parcels[0]!, GOOD);
+    const tA = env.clock.now;
+    await env.arrivedWithCodes(d, 1); // B arrived 30+ minutes later
+    const res = await env.proof(
+      d,
+      a.parcels[0]!,
+      offline(GOOD, { occurred_at: new Date(tA + 5 * 60_000).toISOString() }),
+    );
+    expect([res.statusCode, body(res).proof_status, body(res).reason]).toEqual([
+      200,
+      "rejected",
+      "timeOutOfWindow",
+    ]);
+  });
+
+  it("R401 M1 one agent alert per parcel and reason, however many offline proofs are queued after the end", async () => {
+    const { d, parcels, order } = await ready(2);
+    await env.q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);
+    await env.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at) values ($1, 'parcel', $2, 'in_transit', 'delivery_failed', $3)`,
+      [order, parcels[0], env.iso(-10 * 60_000)],
+    );
+    for (let i = 0; i < 3; i++)
+      expect(body(await env.proof(d, parcels[0]!, offline(GOOD))).reason).toBe("missionEnded");
+    expect(await alerts(parcels[0]!)).toEqual([
+      { kind: "proofRejected", rule: "R402", recipient_role: "agent" },
+    ]);
+    expect((await proofs(parcels[0]!)).length).toBe(3);
+  });
+
+  it("R401 M2 an online proof with an expired code is 422 agentRequired and raises the R401 alert for an agent", async () => {
+    const { d, parcels } = await ready(1);
+    await env.q("update core.delivery_codes set expires_at = $2 where parcel_id = $1", [
+      parcels[0],
+      env.iso(-60_000),
+    ]);
+    const online = await env.proof(d, parcels[0]!, env.proofBody(GOOD));
+    expect([online.statusCode, body(online).error.fields[0].reason]).toEqual([
+      422,
+      "agentRequired",
+    ]);
+    expect(await alerts(parcels[0]!)).toEqual([
+      { kind: "proofCodeRepeated", rule: "R401", recipient_role: "agent" },
+    ]);
+    await env.proof(d, parcels[0]!, env.proofBody(GOOD));
+    expect((await alerts(parcels[0]!)).length).toBe(1);
+  });
+});

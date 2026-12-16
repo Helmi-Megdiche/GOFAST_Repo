@@ -189,8 +189,9 @@ const EXPECTED: Record<string, Expect> = {
     rls: true,
   },
   "core.proofs": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
-  // Hash columns are hidden from the app: column grants only, so no table-level SELECT.
-  "core.delivery_codes": { app: ["INSERT"], ro: "none", rls: true },
+  // Hash columns are hidden from the app: column grants only, so no table-level SELECT. No INSERT either (0043, RV-21): the codes are made
+  // by `make_delivery_codes`, no route inserts one as the app.
+  "core.delivery_codes": { app: [], ro: "none", rls: true },
   "core.recipient_links": { app: ["INSERT"], ro: "none", rls: true },
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
   // GH-24 B1 (RV-21, 0031): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
