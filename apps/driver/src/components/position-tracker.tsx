@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,7 +14,7 @@ import { now } from "@/lib/clock";
 import { positionPort } from "@/lib/data";
 import { LOST_AFTER_MS } from "@/lib/positions/constants";
 import { isIphoneApp } from "@/lib/positions/platform";
-import { createPositionSender } from "@/lib/positions/sender";
+import { createPositionSender, type PositionSender } from "@/lib/positions/sender";
 import { createWebPositionSource, type PositionSource } from "@/lib/positions/source";
 
 export type PositionStatus = "sharing" | "denied" | "unavailable" | "off";
@@ -57,25 +58,46 @@ export function PositionTracker({
   const [lostMinutes, setLostMinutes] = useState<number | null>(null);
   const [run, setRun] = useState(0);
   const iphone = isIphoneApp();
+  const senderRef = useRef<PositionSender | null>(null);
+  const stopSourceRef = useRef<() => void>(() => {});
+  const endedRef = useRef(false);
 
+  // One sender for the whole duty period: "Reprendre le service" restarts the source only, so unsent points survive.
   useEffect(() => {
     if (!onDuty) return;
     const sender = createPositionSender({
       send: (items) => positionPort().send(driverId, items),
-      onEnded: () => stopSource(),
+      onEnded: () => {
+        // The server ended the session: nothing is sent any more, so the status must not say "sharing".
+        endedRef.current = true;
+        stopSourceRef.current();
+        stopSourceRef.current = () => {};
+        setReading("unavailable");
+      },
     });
+    endedRef.current = false;
     sender.start();
-    let stopSource = () => {};
-    stopSource = (source ?? createWebPositionSource()).start(
+    senderRef.current = sender;
+    return () => {
+      sender.stop();
+      senderRef.current = null;
+    };
+  }, [onDuty, driverId]);
+
+  useEffect(() => {
+    if (!onDuty) return;
+    const stop = (source ?? createWebPositionSource()).start(
       (sample) => {
-        sender.add(sample);
+        if (endedRef.current) return;
+        senderRef.current?.add(sample);
         setReading("sharing");
       },
       (error) => setReading(error),
     );
+    stopSourceRef.current = stop;
     return () => {
-      stopSource();
-      sender.stop();
+      stop();
+      stopSourceRef.current = () => {};
       setReading("pending");
     };
   }, [onDuty, driverId, run, source]);

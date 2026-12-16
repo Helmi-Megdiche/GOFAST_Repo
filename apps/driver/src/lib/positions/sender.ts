@@ -81,7 +81,9 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
     },
     add(sample) {
       if (timer === null) return;
-      if (lastKeptAt !== null && sample.at - lastKeptAt < KEEP_EVERY_MS) return;
+      // A sample older than the last kept one means the phone clock moved back: a new start, keep it.
+      if (lastKeptAt !== null && sample.at >= lastKeptAt && sample.at - lastKeptAt < KEEP_EVERY_MS)
+        return;
       lastKeptAt = sample.at;
       buffer.push({
         eventId: uuid(),

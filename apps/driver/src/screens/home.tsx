@@ -58,7 +58,7 @@ export function HomeScreen() {
             {lostMinutes !== null ? (
               <Alert tone="warning" className="mx-4 mt-4 text-start">
                 <p className="font-semibold">{t("position.lostTitle")}</p>
-                <p>{t("position.lostBody", { n: String(lostMinutes) })}</p>
+                <p>{t("position.lostBody", { n: lostMinutes })}</p>
                 <Button size="md" fullWidth className="mt-3" onClick={resume}>
                   {t("position.resume")}
                 </Button>
@@ -70,10 +70,10 @@ export function HomeScreen() {
               </Alert>
             ) : null}
             {status === "sharing" && iphone && lostMinutes === null ? (
-              <p className="mx-4 mt-4 text-start text-sm text-muted">
-                <span className="font-semibold text-ink">{t("position.iphoneSharing")}</span>{" "}
-                {t("position.iphoneKeep")}
-              </p>
+              <div className="mx-4 mt-4 text-start text-sm text-muted">
+                <p className="font-semibold text-ink">{t("position.iphoneSharing")}</p>
+                <p>{t("position.iphoneKeep")}</p>
+              </div>
             ) : null}
             {activeMission ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">

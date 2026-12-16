@@ -139,4 +139,14 @@ describe("T13 LIV-02 position sender", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(onEnded).not.toHaveBeenCalled();
   });
+
+  it("T13 a sample time that goes backwards (phone clock moved back) is a new start and is kept", async () => {
+    const { sender } = setup([{ kind: "unavailable" }]);
+    sender.start();
+    sender.add(sample(100));
+    sender.add(sample(10)); // clock moved back: kept
+    sender.add(sample(20)); // 10 s after the new start: dropped
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sender.size()).toBe(2);
+  });
 });

@@ -26,9 +26,31 @@ for (const locale of LOCALES) {
     }) => {
       await context.grantPermissions(["geolocation"]);
       await context.setGeolocation(TUNIS);
+      // Counts the watches opened and closed, so "stopped reading" is observed, not assumed.
+      await page.addInitScript(() => {
+        const w = window as unknown as { __watch: { open: Set<number> } };
+        w.__watch = { open: new Set() };
+        const geo = navigator.geolocation;
+        const watch = geo.watchPosition.bind(geo);
+        const clear = geo.clearWatch.bind(geo);
+        geo.watchPosition = (...args) => {
+          const id = watch(...args);
+          w.__watch.open.add(id);
+          return id;
+        };
+        geo.clearWatch = (id) => {
+          w.__watch.open.delete(id);
+          clear(id);
+        };
+      });
+      const openWatches = () =>
+        page.evaluate(
+          () => (window as unknown as { __watch: { open: Set<number> } }).__watch.open.size,
+        );
       await signIn(page, locale.code);
       await putMissions(page, {});
       await goOnDuty(page, locale.code);
+      await expect.poll(openWatches).toBe(1);
       await expect.poll(async () => (await table(page))?.recorded ?? 0).toBeGreaterThanOrEqual(1);
       expect(
         await page.evaluate(() => localStorage.getItem("fg.driver.mock.positions")),
@@ -42,6 +64,7 @@ for (const locale of LOCALES) {
       await context.setGeolocation({ ...TUNIS, latitude: 36.81 });
       await page.waitForTimeout(500);
       expect((await table(page))?.recorded ?? 0).toBe(before);
+      expect(await openWatches()).toBe(0);
     });
 
     test("T13 LIV-02 a refused permission shows the alert and sends nothing", async ({
@@ -80,7 +103,7 @@ for (const locale of LOCALES) {
       await page.clock.fastForward(6 * 60_000);
       await visibility("visible");
       await expect(page.getByText(t.position.lostTitle)).toBeVisible();
-      await expect(page.getByText(t.position.lostBody.replace("{n}", "6"))).toBeVisible();
+      await expect(page.getByText(t.position.lostTitle).locator("..")).toContainText("6");
       // The page scrolls under the sticky tab bar on a short phone: the duty button must be reachable, as a driver would scroll to it.
       await page.getByRole("button", { name: t.home.goOff }).scrollIntoViewIfNeeded();
       await checkScreen(page, locale, "positions-lost");

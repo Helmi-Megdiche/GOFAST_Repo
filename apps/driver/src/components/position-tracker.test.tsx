@@ -1,11 +1,16 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PositionSendResult } from "@/lib/data/ports";
 import type { PositionSource } from "@/lib/positions/source";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const send = vi.fn(async () => ({ kind: "ok" as const, recorded: 1, ignored: 0 }));
+const send = vi.fn(async (..._args: unknown[]): Promise<PositionSendResult> => ({
+  kind: "ok",
+  recorded: 1,
+  ignored: 0,
+}));
 let onDuty = true;
 let iphone = false;
 let nowMs = Date.UTC(2026, 11, 16, 10, 0, 0);
@@ -58,6 +63,7 @@ const visibility = (state: "hidden" | "visible") => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  send.mockImplementation(async () => ({ kind: "ok", recorded: 1, ignored: 0 }));
   onDuty = true;
   iphone = false;
   host = document.createElement("div");
@@ -65,6 +71,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
+  vi.useRealTimers();
   act(() => root.unmount());
   host.remove();
 });
@@ -126,5 +133,50 @@ describe("T13 LIV-02 position tracker", () => {
     nowMs += 400_000;
     visibility("visible");
     expect(view()).toBe("off|null");
+  });
+
+  it("T13 R305 on duty then off duty with the tree mounted: the source is stopped and nothing more is sent", async () => {
+    vi.useFakeTimers();
+    send.mockImplementation(async () => ({ kind: "unavailable" as const }));
+    await mount();
+    await act(async () => emit({ lat: 36.8, lng: 10.18, accuracyM: 9, at: nowMs }));
+    expect(send).toHaveBeenCalledTimes(1);
+    onDuty = false;
+    await mount();
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(view()).toBe("off|null");
+    await act(async () => emit({ lat: 36.9, lng: 10.2, accuracyM: 9, at: nowMs + 60_000 }));
+    await act(async () => void vi.advanceTimersByTime(180_000));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("T13 R305 the server ending the session stops the status saying sharing", async () => {
+    send.mockImplementation(async () => ({ kind: "ended" as const }));
+    await mount();
+    await act(async () => emit({ lat: 36.8, lng: 10.18, accuracyM: 9, at: nowMs }));
+    expect(view()).toBe("unavailable|null");
+    expect(stopped).toHaveBeenCalled();
+    await act(async () => emit({ lat: 36.8, lng: 10.18, accuracyM: 9, at: nowMs + 60_000 }));
+    expect(view()).toBe("unavailable|null");
+  });
+
+  it("T13 R305 resume keeps the points not sent yet and sends them with the next batch", async () => {
+    vi.useFakeTimers();
+    iphone = true;
+    send.mockImplementation(async () => ({ kind: "unavailable" as const }));
+    await mount();
+    await act(async () => emit({ lat: 36.8, lng: 10.18, accuracyM: 9, at: nowMs }));
+    const first = (send.mock.calls[0] as unknown as [{ eventId: string }[]])[0][0]?.eventId;
+    visibility("hidden");
+    nowMs += 301_000;
+    visibility("visible");
+    act(() => host.querySelector("button")?.click());
+    expect(starts).toHaveBeenCalledTimes(2);
+    await act(async () => emit({ lat: 36.8, lng: 10.18, accuracyM: 9, at: nowMs }));
+    send.mockClear();
+    await act(async () => void vi.advanceTimersByTime(60_000));
+    const batch = (send.mock.calls[0] as unknown as [{ eventId: string }[]])[0];
+    expect(batch).toHaveLength(2);
+    expect(batch[0]?.eventId).toBe(first);
   });
 });

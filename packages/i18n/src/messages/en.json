@@ -2946,7 +2946,7 @@
       "denied": "Allow location for GOFAST. Without it, dispatch cannot see you while you are on duty.",
       "unavailable": "Your position cannot be found. Check that location is turned on on your phone.",
       "lostTitle": "Your position stopped",
-      "lostBody": "GOFAST was off the screen for {n} min. Dispatch has been told and may call you.",
+      "lostBody": "GOFAST was off the screen for {n, plural, one {# minute} other {# minutes}}. Dispatch has been told and may call you.",
       "resume": "Resume duty"
     }
   },
