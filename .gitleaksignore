@@ -14,3 +14,6 @@ f3e33bcb842c2e68cb4238d79a500e54fbb894df:.github/scripts/changes.test.sh:generic
 # GH-235: waf.test.sh sends a WebSocket upgrade to a local stub; the Sec-WebSocket-Key is the RFC 6455 sample nonce and the curl -H line holds no credential. Not secrets.
 81daa2b3290fa1136ce49880390ee50238a0d07b:infra/compose/waf.test.sh:curl-auth-header:123
 81daa2b3290fa1136ce49880390ee50238a0d07b:infra/compose/waf.test.sh:generic-api-key:124
+# GH-38 SUI-02: fake recipient-link tokens of the mock fixture and its e2e (22 base64url characters, the mock layer only, never on a server). Not secrets.
+b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/src/lib/data/fixtures/tracking.ts:generic-api-key:8
+b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:generic-api-key:5
