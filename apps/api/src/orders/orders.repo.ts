@@ -76,20 +76,29 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   return undefined;
 };
 
+/**
+ * GH-272 SUI-01: the promised time of the order, from the first `picked_up` event (the lateral join `pk` of ORDER_JOINS) and the end of the
+ * delivery slot, by `core.promised_at` (0051): Express +12 h, Standard the next Tunis midnight, scheduled the slot end, null before the anchor.
+ * `late` compares it with the API clock; the aliases are those of ORDER_JOINS.
+ */
+const ETA_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
+
 const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
-  pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
+  ${ETA_AT} as eta_at, pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
 const ORDER_JOINS = sql`
   from core.orders o
   left join core.addresses pa on pa.id = o.pickup_address_id
   left join core.recipients r on r.id = o.recipient_id
   left join core.addresses ra on ra.id = r.address_id
   left join core.zones dz on dz.id = coalesce(o.departure_zone_id, pa.zone_id)
-  left join core.zones az on az.id = coalesce(o.arrival_zone_id, ra.zone_id)`;
+  left join core.zones az on az.id = coalesce(o.arrival_zone_id, ra.zone_id)
+  left join lateral (select min(e.occurred_at) as at from core.status_events e
+                      where e.order_id = o.id and e.subject_type = 'order' and e.to_status = 'picked_up') pk on true`;
 
 const inList = (values: readonly string[]): SQL =>
   sql.join(
@@ -98,12 +107,6 @@ const inList = (values: readonly string[]): SQL =>
   );
 /** `core.missions` rows that count as running (`MISSION_ACTIVE` of the domain: proposed, accepted, arrived). */
 const ACTIVE_MISSION = sql`m.status in (${inList(MISSION_ACTIVE)})`;
-
-/**
- * There is no ETA in the database yet: `eta_at` of every order is null (see `toOrder`). `late` therefore keeps nothing today, and starts
- * to work the day this one expression reads the column. A question for the contract owner, listed in the PR (GH-221).
- */
-const ETA_AT = sql`null::timestamptz`;
 
 /** BO-03 (GH-221): the staff filters of the list, as SQL. Every value is a bound parameter; the aliases are those of ORDER_JOINS. */
 function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
@@ -850,7 +853,7 @@ export function toOrder(
     total_millimes: int(r.total_millimes),
     lines: (r.lines as OrderOut["lines"] | null) ?? [],
     created_at: iso(r.created_at),
-    eta_at: null,
+    eta_at: r.eta_at == null ? null : iso(r.eta_at),
     address_unconfirmed: Boolean(r.address_unconfirmed),
     departure: zone(r.departure_zone_id, r.departure_zone_name),
     arrival: zone(r.arrival_zone_id, r.arrival_zone_name),
