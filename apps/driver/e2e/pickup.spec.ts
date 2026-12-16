@@ -106,7 +106,8 @@ for (const locale of LOCALES) {
       ).toBeVisible();
       await page.getByRole("button", { name: t.scan.confirm }).click();
       await page.getByRole("button", { name: t.scan.partialConfirm }).click();
-      // The fixture pickup has no cash: no AL12.
+      // The fixture pickup collects cash: AL12 first (LIV-08).
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
       expect(await rowStatus(page, "p1")).toMatchObject({
         status: "finished",

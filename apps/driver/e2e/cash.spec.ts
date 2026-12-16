@@ -5,7 +5,6 @@ import {
   LOCALES,
   checkScreen,
   devCash,
-  fill,
   goOnDuty,
   putMissions,
   signIn,
@@ -41,7 +40,7 @@ for (const locale of LOCALES) {
   const typed = (millimes: number) =>
     money(millimes)
       .replace(/\s?TND$/, "")
-      .replace(/ /g, "");
+      .replace(/\u00a0/g, "");
 
   test.describe(`LIV-08 LIV-09 LIV-10 cash (${locale.code})`, () => {
     test("T27 LIV-08 a different amount needs a reason and is queued offline, then sent when the network is back", async ({
