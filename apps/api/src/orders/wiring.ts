@@ -45,6 +45,8 @@ export function ordersOptions(deps: {
   // T11: the guard refuses a malformed tracking number (400) before the route; this counts it first.
   const hooks: InvalidInputHooks = {
     getTracking: (req) => service.malformedTracking({ ip: req.ip }),
+    // SUI-02: a token of the wrong shape is a miss too
+    getRecipientLink: (req) => service.malformedRecipientLink({ ip: req.ip }),
   };
   return {
     controllers: [OrdersController],

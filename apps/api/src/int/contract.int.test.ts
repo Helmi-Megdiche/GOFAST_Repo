@@ -367,6 +367,7 @@ const IMPLEMENTED = [
   "createZoneCheck",
   "getQuote",
   "getTracking",
+  "getRecipientLink",
 ];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */

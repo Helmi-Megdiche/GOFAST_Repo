@@ -16,6 +16,8 @@ import {
   randomTrackingCode,
 } from "@fastgo/domain";
 import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
+import { createHash } from "node:crypto";
+import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
@@ -37,6 +39,19 @@ export type OrderOut = components["schemas"]["Order"];
 export type OrderDetailOut = components["schemas"]["OrderDetail"];
 export type OrderListOut = components["schemas"]["OrderList"];
 export type TrackingOut = components["schemas"]["PublicTracking"];
+export type RecipientLinkOut = components["schemas"]["RecipientLink"];
+/** What `core.recipient_link_view` returns: the contract's fields, and for each parcel the sealed code (`sealed`) in place of `delivery_code`. */
+export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
+  parcels: {
+    position: number;
+    status: RecipientLinkOut["parcels"][number]["status"];
+    sealed: string | null;
+  }[];
+};
+/** SUI-02: the token of the personal link is 22 base64url characters (128 random bits); the database keeps its sha256 hex only. */
+export const RECIPIENT_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+export const recipientTokenHash = (token: string): string =>
+  createHash("sha256").update(token).digest("hex");
 export type CancelRequestIn = components["schemas"]["CancelRequest"];
 export type CancelResultOut = components["schemas"]["CancelResult"];
 
@@ -58,6 +73,15 @@ export type CancelDecision =
   | { kind: "replay"; fee: CancelFee }
   | { kind: "cancel"; expectedStatus: OrderStatus; fee: CancelFee; feeMillimes: number | null };
 type Locale = "fr" | "ar" | "en";
+
+const RECIPIENT_MISS_PREFIX = "recipient-link-miss";
+const openOrNull = (key: Buffer, sealed: string): string | null => {
+  try {
+    return openDeliveryCode(key, sealed);
+  } catch {
+    return null; // a seal that does not open (wrong key): no code is shown, and nothing is logged
+  }
+};
 
 /** PROVISIONAL (supervisor, #22): the public tracking, per IP: all calls, then the numbers that do not exist (T11). */
 export const TRACKING_LIMITS = {
@@ -209,6 +233,8 @@ export interface OrdersPort {
   list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor">;
   get(actor: Actor, id: string): Promise<OrderDetailOut | null>;
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
+  /** SUI-02: the view of a live recipient link (by the hash of its token), or null. */
+  recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null>;
   /** One transaction: lock the order (then its missions), let `decide` choose, run the compare-and-set. A refusal thrown by `decide` rolls back. */
   cancel(
     actor: Actor,
@@ -807,8 +833,51 @@ export class OrdersService {
     );
   }
 
+  // ---- GET /v1/recipient-links/{token} ----------------------------------------------------------------------
+
+  /**
+   * SUI-02, R406, T11. Public, the token is the proof. Same gate as the tracking (the 120 a minute of the IP is shared; the misses have their own
+   * key), so a token cannot be guessed. An unknown token, an expired link and an order ended more than 24 h ago are the same 404. The delivery code
+   * leaves in clear only here: the definer hands the sealed value and this opens it (a seal that does not open is a null code, never a 500).
+   * Neither the token nor a code is logged.
+   */
+  async recipientLink(token: string, ctx: { ip: string }): Promise<RecipientLinkOut> {
+    const { missKey } = await this.trackingGate(ctx.ip, RECIPIENT_MISS_PREFIX);
+    const raw = await this.d.port.recipientLink(recipientTokenHash(token), this.now());
+    if (!raw) {
+      await this.spendMiss(missKey);
+      throw new ApiError("NOT_FOUND");
+    }
+    const key = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
+    return {
+      ...raw,
+      parcels: raw.parcels.map((p) => ({
+        position: p.position,
+        status: p.status,
+        delivery_code: p.sealed ? openOrNull(key, p.sealed) : null,
+      })),
+    };
+  }
+
+  /** A token that does not have the 22-character shape is refused by the guard (400) before the route; it spends a miss like an unknown one. */
+  async malformedRecipientLink(ctx: { ip: string }): Promise<void> {
+    const { missKey } = await this.trackingGate(ctx.ip, RECIPIENT_MISS_PREFIX);
+    await this.spendMiss(missKey);
+  }
+
+  private spendMiss(missKey: string) {
+    return this.d.limiter.hit(
+      missKey,
+      TRACKING_LIMITS.misses.limit,
+      TRACKING_LIMITS.misses.windowMs,
+    );
+  }
+
   /** The two limits, in this order: the 120 a minute (counted), then the misses already made (read). */
-  private async trackingGate(ip: string): Promise<{ missKey: string }> {
+  private async trackingGate(
+    ip: string,
+    missPrefix: string = "tracking-miss",
+  ): Promise<{ missKey: string }> {
     const ipKey = this.d.keys.mac("tracking-ip", ip);
     const all = await this.d.limiter.hit(
       `rl:tracking:${ipKey}`,
@@ -816,7 +885,7 @@ export class OrdersService {
       TRACKING_LIMITS.perIp.windowMs,
     );
     if (!all.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(all.retryAfterMs));
-    const missKey = `rl:tracking-miss:${ipKey}`;
+    const missKey = `rl:${missPrefix}:${ipKey}`;
     const seen = await this.d.limiter.peek(missKey);
     if (seen.count >= TRACKING_LIMITS.misses.limit)
       throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));
