@@ -1134,6 +1134,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recipient-links/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the recipient's personal link
+         * @description Public, no account (SUI-02, R406). The token is a bearer secret: 22 base64url characters. A token of another shape answers 400; an unknown token, an expired link and an order ended more than 24 h ago all answer the same 404. Misses count like `getTracking` (T11), and every call counts in the 120 a minute of the IP. The answer carries `Cache-Control: no-store`. The token is never logged nor sent back in an error.
+         */
+        get: operations["getRecipientLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/services": {
         parameters: {
             query?: never;
@@ -2847,6 +2867,33 @@ export interface components {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
         };
+        /** @description SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only. No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here. */
+        RecipientLink: {
+            /** @description The delivery address line. */
+            address: string;
+            /** @description What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight when `freight_payer` is `recipient` (the value that means the recipient pays the freight). 0 when nothing is due. */
+            amount_due_millimes: components["schemas"]["Money"];
+            /** @description Same as `eta_at` of `PublicTracking`. */
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The order's own events, oldest first (same items as `PublicTracking`). */
+            history: {
+                at: components["schemas"]["UtcTimestamp"];
+                status: components["schemas"]["OrderStatus"];
+            }[];
+            landmark: string | null;
+            /** @description The language of the link (R901). */
+            locale: components["schemas"]["Locale"];
+            parcels: {
+                /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state. */
+                delivery_code: string | null;
+                position: number;
+                status: components["schemas"]["ParcelStatus"];
+            }[];
+            /** @description The company name for a merchant sender, null otherwise. */
+            sender_name: string | null;
+            status: components["schemas"]["OrderStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
         /** Format: uuid */
         ResourceId: string;
         /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
@@ -3248,6 +3295,8 @@ export interface components {
         ParcelId: string;
         QuoteId: string;
         RecipientId: string;
+        /** @description The bearer secret of the link (22 base64url characters, 128 random bits). Never log it. */
+        RecipientLinkTokenPath: string;
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
@@ -5180,6 +5229,33 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
             410: components["responses"]["QuoteExpired"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRecipientLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bearer secret of the link (22 base64url characters, 128 random bits). Never log it. */
+                token: components["parameters"]["RecipientLinkTokenPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipient's view of the delivery. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

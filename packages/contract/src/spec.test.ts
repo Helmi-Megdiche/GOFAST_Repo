@@ -99,6 +99,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   public: ["public"],
   driver: ["driver"],
   "driver on duty": ["driver"],
+  "recipient with the link": ["public"], // SUI-02: the token is the only credential
   "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {

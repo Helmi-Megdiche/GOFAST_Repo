@@ -8,8 +8,7 @@ info:
 
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
     space and the staff order list need, and the driver's devices, duty and missions up to the
-    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (recipient
-    links, imports, invoices, proofs, positions, cash, back-office) join with
+    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (imports, invoices, proofs, positions, cash, back-office) join with
     their lots.
 
     **Conventions.**
@@ -58,6 +57,8 @@ tags:
     description: The back-office dashboard (BO-01, 26d).
   - name: tracking
     description: Public tracking by number.
+  - name: recipient-links
+    description: The recipient's personal link, no account (SUI-02, R406).
   - name: account
     description: Profile, address book and recipients of the signed-in account.
   - name: claims
@@ -155,6 +156,8 @@ paths:
     $ref: paths/parcel-found.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
+  /v1/recipient-links/{token}:
+    $ref: paths/recipient-links.yaml
   /v1/driver/devices/{device_id}:
     $ref: paths/driver-device.yaml
   /v1/driver/sessions:

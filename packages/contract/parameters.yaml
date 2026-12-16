@@ -60,6 +60,14 @@ TrackingNumberPath:
   required: true
   schema:
     $ref: "schemas/common.yaml#/TrackingNumber"
+RecipientLinkTokenPath:
+  name: token
+  in: path
+  required: true
+  description: The bearer secret of the link (22 base64url characters, 128 random bits). Never log it.
+  schema:
+    type: string
+    pattern: '^[A-Za-z0-9_-]{22}$'
 ParcelId:
   name: id
   in: path
