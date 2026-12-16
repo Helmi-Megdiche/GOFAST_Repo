@@ -41,6 +41,7 @@ const plan = (): OrderPlan =>
     scope: null,
     at: new Date("2026-11-20T10:00:00Z"),
     actor: { accountId: "a", userId: "a", role: "individual" },
+    customer: null,
     quote: {
       id: "q",
       service: "standard",

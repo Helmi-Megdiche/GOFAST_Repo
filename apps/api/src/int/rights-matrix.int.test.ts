@@ -552,10 +552,15 @@ const DEFS: Record<string, Def> = {
     success: 201,
     prepare: async (actor) => {
       const quote = await newQuote();
+      // BO-04 (GH-221 P2c): a staff member orders for an existing customer (the individual, whose phone is verified).
+      const forCustomer = !["individual", "merchant"].includes(actor.role);
       return {
         method: "POST",
         url: "/v1/orders",
-        body: orderBody(quote, actor.phone ?? actors.individual!.phone!),
+        body: {
+          ...orderBody(quote, (forCustomer ? undefined : actor.phone) ?? actors.individual!.phone!),
+          ...(forCustomer ? { customer_id: actors.individual!.id } : {}),
+        },
         key: randomUUID(),
         snapshot: async () => String(await orderRows()),
       };

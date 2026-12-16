@@ -124,8 +124,8 @@ export const ROWS: Row[] = [
   {
     id: "DR04",
     letters: { Ops: "G", Agt: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `order by phone: ${DISPATCH}`,
+    // GH-221 P2c: staff create the order of an existing customer (`customer_id`); the other staff roles get 403.
+    operations: [write("createOrder")],
   },
   { id: "DR05", letters: { Ops: "G", Agt: "G", Adm: "G" }, operations: [write("confirmOrder")] },
   {
@@ -417,7 +417,8 @@ export const NO_ROW: Record<string, string> = {
   createPasswordReset: "password reset by the person; public by design",
   getMe: "own profile of whoever is signed in",
   updateMe: "own profile of a customer",
-  findCustomer: "BO-04 customer lookup by phone (staff read, GH-221); the roles are in the contract, the matrix row follows with the staff screens",
+  findCustomer:
+    "BO-04 customer lookup by phone (staff read, GH-221); the roles are in the contract, the matrix row follows with the staff screens",
   closeMe: "own account closing of a customer (R105)",
   listAddresses: "own address book of a customer; me-addresses.int.test.ts",
   createAddress: "own address book of a customer",
