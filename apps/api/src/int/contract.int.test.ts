@@ -620,7 +620,13 @@ describe("Schemathesis against the contract", () => {
   // checked against the schema. The full flow, the roles and the refusals are in cash.int.test.ts.
   it("finds no difference on the cash routes, signed in as the driver with the bearer", async () => {
     await schemathesis(
-      ["listCashSessions", "getCashSession", "declareCashHandover", "confirmCashCount"],
+      [
+        "listCashSessions",
+        "getCashSession",
+        "declareCashHandover",
+        "confirmCashCount",
+        "enterMissionCash",
+      ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${driverBearer}`],
     );

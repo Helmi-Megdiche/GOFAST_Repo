@@ -1265,7 +1265,12 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
     ).filter(
       (f) =>
         /cash|reconcile/.test(f.proname) &&
-        !["cash_append_only", "cash_entries_guard", "cash_receipt_number"].includes(f.proname),
+        ![
+          "cash_append_only",
+          "cash_entries_guard",
+          "cash_entries_amend",
+          "cash_receipt_number",
+        ].includes(f.proname),
     );
     const app = new Set([
       "record_cash_collection",
@@ -1276,6 +1281,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       "confirm_cash_count",
       "resolve_cash_gap",
       "read_cash_session",
+      "enter_mission_cash",
     ]);
     expect(r.map((x) => x.proname)).toEqual(
       expect.arrayContaining([...app, "reconcile_cash", "cash_session_json", "cash_lock_driver"]),

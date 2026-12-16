@@ -14,6 +14,16 @@ export type CashCountIn = components["schemas"]["CashCountRequest"];
 export type CashConfirmIn = components["schemas"]["CashConfirmRequest"];
 export type CashResolveIn = components["schemas"]["CashResolveRequest"];
 
+export type MissionCashIn = components["schemas"]["MissionCashRequest"];
+export type MissionCashOut = components["schemas"]["MissionCash"];
+
+/** What the driver's entry sends to the definer (LIV-08, AL12): amount null is "as expected"; the reason and the note are trimmed. */
+export type MissionCashEntry = {
+  collected: number | null;
+  reason: string | null;
+  note: string | null;
+};
+
 export type CashListQuery = {
   status?: CashSessionStatus[];
   driverId?: string;
@@ -50,6 +60,13 @@ export type CashWrite =
 export interface CashPort {
   list(actor: Actor, q: CashListQuery, now: () => Date): Promise<CashSessionListOut | "badCursor">;
   read(actor: Actor, id: string, now: () => Date): Promise<CashSessionDetailOut | null>;
+  /** LIV-08: `gestion.enter_mission_cash`; the definer decides (it reads the facts under its locks) and refuses with nothing written. */
+  enter(
+    actor: Actor,
+    mission: string,
+    now: () => Date,
+    entry: MissionCashEntry,
+  ): Promise<MissionCashOut>;
   move(
     actor: Actor,
     id: string,
@@ -178,6 +195,31 @@ export class CashService {
         decision: body.decision,
         reason: reason as string,
       };
+    });
+  }
+
+  /**
+   * LIV-08, R703, AL12 (T27): the driver says how much cash they received on a finished mission. The facts (finished, cash recorded, entered,
+   * session open, the expected total) are the definer's, read under its locks; this checks only what the body alone can say. An amount is a
+   * safe integer of millimes; a text is without NUL (400 before any write); the reason `other` needs a note (400 `required` on `reason_note`,
+   * only when the amount differs: a reason sent with the expected amount is ignored, which only the definer knows).
+   */
+  async enterMissionCash(
+    actor: Actor,
+    mission: string,
+    body: MissionCashIn,
+  ): Promise<MissionCashOut> {
+    const collected =
+      body.collected_millimes === null
+        ? null
+        : amountOf("collected_millimes", body.collected_millimes);
+    if (body.reason_note?.includes("\u0000"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "invalid" }]);
+    const note = body.reason_note?.trim() || null;
+    return this.d.port.enter(actor, mission, this.now, {
+      collected,
+      reason: body.reason ?? null,
+      note,
     });
   }
 }

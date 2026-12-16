@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import { cashErrorOf } from "./cash.repo.ts";
+import { cashErrorOf, missionCashErrorOf } from "./cash.repo.ts";
 import { CashService } from "./cash.service.ts";
 import type { CashPort, CashWrite, LockedCash } from "./cash.service.ts";
 
@@ -206,5 +206,87 @@ describe("FIN-06 S3 amounts", () => {
       ]);
     }
     expect(calls).toEqual([]);
+  });
+});
+
+describe("LIV-08 R703 enterMissionCash", () => {
+  const entering = () => {
+    const entries: unknown[] = [];
+    const port = {
+      async enter(_a: Actor, mission: string, _now: () => Date, entry: unknown) {
+        entries.push([mission, entry]);
+        return { mission_id: mission };
+      },
+    } as unknown as CashPort;
+    return { svc: new CashService({ port, now: () => new Date("2026-12-01T10:00:00Z") }), entries };
+  };
+  it("T27 null stays null, a reason and a trimmed note go to the definer, a blank note is null", async () => {
+    const { svc, entries } = entering();
+    const me = actor("driver");
+    await svc.enterMissionCash(me, "m1", { collected_millimes: null });
+    await svc.enterMissionCash(me, "m1", {
+      collected_millimes: 500,
+      reason: "other",
+      reason_note: "  billet déchiré ",
+    });
+    await svc.enterMissionCash(me, "m1", {
+      collected_millimes: 0,
+      reason: "paidLess",
+      reason_note: " ",
+    });
+    expect(entries).toEqual([
+      ["m1", { collected: null, reason: null, note: null }],
+      ["m1", { collected: 500, reason: "other", note: "billet déchiré" }],
+      ["m1", { collected: 0, reason: "paidLess", note: null }],
+    ]);
+  });
+  it("T27 an amount that is not a safe whole number, or a note with a NUL, is 400 before any write", async () => {
+    const { svc, entries } = entering();
+    for (const body of [
+      { collected_millimes: 2 ** 53 },
+      { collected_millimes: 1.5 },
+      { collected_millimes: -1 },
+      { collected_millimes: 10, reason: "other" as const, reason_note: "a\u0000b" },
+    ]) {
+      const e = await refused(svc.enterMissionCash(actor("driver"), "m1", body));
+      expect(e.code).toBe("VALIDATION_FAILED");
+    }
+    expect(entries).toEqual([]);
+  });
+  const pg = (code: string, hint?: string) =>
+    new Error("Failed query", { cause: Object.assign(new Error("db"), { code, hint }) });
+  it("T27 the definer's refusals are the contract's: 409 notFinished, notOpen, alreadyEntered; 422 noCash, reasonRequired; 400 required; 404", () => {
+    const of = (code: string, hint?: string) => {
+      const e = missionCashErrorOf(pg(code, hint))!;
+      return [e.code, e.fields];
+    };
+    expect(of("55000", "notFinished")).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "notFinished" }],
+    ]);
+    expect(of("40001", "notOpen")).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "notOpen" }],
+    ]);
+    expect(of("40001", "alreadyEntered")).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "mission_id", reason: "alreadyEntered" }],
+    ]);
+    expect(of("22023", "noCash")).toEqual([
+      "RULE_REFUSED",
+      [{ name: "collected_millimes", reason: "noCash" }],
+    ]);
+    expect(of("22023", "reasonRequired")).toEqual([
+      "RULE_REFUSED",
+      [{ name: "reason", reason: "reasonRequired" }],
+    ]);
+    expect(of("22023", "noteRequired")).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "reason_note", reason: "required" }],
+    ]);
+    expect(of("P0002")[0]).toBe("NOT_FOUND");
+    expect(missionCashErrorOf(pg("55000"))?.fields).toEqual([
+      { name: "status", reason: "notCancellable" },
+    ]);
   });
 });

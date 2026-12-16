@@ -90,6 +90,7 @@ const CASH = new Set([
   "listCashSessions",
   "getCashSession",
   "declareCashHandover",
+  "enterMissionCash", // LIV-08: `enter_mission_cash` reads the driver from the actor and answers 404 for another driver's mission
   "countCashSession",
   "confirmCashCount",
   "resolveCashGap",
