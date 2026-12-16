@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T03:51:14Z",
+    "readAt":  "2026-12-16T04:51:15Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,18 +252,18 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  301,
-                    "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique (draft)",
+                    "n":  303,
+                    "title":  "contract LIV-07 R403 R404: photo and signature delivery proofs (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "0 passed, 1 running",
-                    "group":  "running",
+                    "checks":  "green",
+                    "detail":  "16 of 16 passed",
+                    "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
                 {
-                    "n":  300,
-                    "title":  "LIV-06 R501 R502 GH-230: failed delivery event and parcel queue (P1c slice 4)",
+                    "n":  301,
+                    "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique (draft)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "green",
                     "detail":  "14 of 14 passed",
@@ -273,10 +273,20 @@
                 }
             ],
     "mainChecks":  {
-                       "state":  "running",
-                       "detail":  "12 passed, 2 running on 4ca3e4a (Merge pull request #299 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "green",
+                       "detail":  "17 passed, 0 running on e9acd76 (Merge pull request #302 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  302,
+                       "title":  "BO-09 R501 R502 T18: A09 failed deliveries tab",
+                       "at":  "2026-12-16T04:27:10Z"
+                   },
+                   {
+                       "n":  300,
+                       "title":  "LIV-06 R501 R502 GH-230: failed delivery event and parcel queue (P1c slice 4)",
+                       "at":  "2026-12-16T04:02:50Z"
+                   },
                    {
                        "n":  299,
                        "title":  "FIN-06 GH-234 C4: back-office cash screen A22 (Caisses du jour)",
@@ -306,16 +316,6 @@
                        "n":  256,
                        "title":  "ESP-09 GH-212 GH-222: Google sign-in, API and website (takes over #238)",
                        "at":  "2026-12-16T00:49:29Z"
-                   },
-                   {
-                       "n":  274,
-                       "title":  "BO-04 DR04 R102 GH-221: phone order fields on createOrder (P2b, merge with P2c)",
-                       "at":  "2026-12-16T00:34:12Z"
-                   },
-                   {
-                       "n":  280,
-                       "title":  "BO-04 DR04 R102 GH-221: phone order by staff (P2c)",
-                       "at":  "2026-12-16T00:34:10Z"
                    }
                ]
 }
