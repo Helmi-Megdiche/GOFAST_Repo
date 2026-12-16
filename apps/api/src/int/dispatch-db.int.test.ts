@@ -1124,6 +1124,104 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup mission (database)", ()
       ["driverRemoved", "orderCanceled", "pickupFailed", "withdrawn"].sort(),
     );
   });
+
+  // GH-290 (review round 1, S1 and B1): core.assign_mission called directly, the R302 recheck under the lock.
+  describe("GH-290 R302: assign_mission refuses a driver who is not assignable, and writes nothing", () => {
+    async function freshDriver(ready: Parameters<typeof readyDriver>[2] = {}): Promise<string> {
+      const id = randomUUID();
+      await q(
+        "insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', 'driver', 'Test driver R302')",
+        [id],
+      );
+      await readyDriver(q, id, { seen: AT, ...ready });
+      return id;
+    }
+    const nothingWritten = async (order: string) => {
+      expect(await missionsOf(order)).toEqual([]);
+      expect(await eventsOf(order, "mission")).toEqual([]);
+      expect(await eventsOf(order, "order")).toEqual([]);
+      expect((await one("select status from core.orders where id = $1", [order])).status).toBe(
+        "confirmed",
+      );
+    };
+    it("R302 S1: a driver with an expired insurance is refused with DR302 and the hint insuranceExpired", async () => {
+      const driver = await freshDriver({ insuranceUntil: "2020-01-01" });
+      const order = await confirmed();
+      let failure: { code?: string; hint?: string } | undefined;
+      try {
+        await assign(as("operations"), order, driver, "confirmed", "phone");
+      } catch (e) {
+        for (let x: unknown = e; x; x = (x as { cause?: unknown }).cause) {
+          const c = x as { code?: string; hint?: string; cause?: unknown };
+          if (c.code === "DR302") failure = c;
+        }
+      }
+      expect(failure?.code).toBe("DR302");
+      expect(failure?.hint).toBe("insuranceExpired");
+      await nothingWritten(order);
+    });
+    it("R302 S1: a driver off duty is refused with DR302 (offDuty)", async () => {
+      const driver = await freshDriver({ onDuty: false });
+      const order = await confirmed();
+      await expectDbError(
+        assign(as("operations"), order, driver, "confirmed", "app"),
+        /driver not assignable: offDuty/,
+      );
+      await nothingWritten(order);
+    });
+    it("R302 S1: via other than app or phone is refused with 22023 (invalid_parameter_value)", async () => {
+      const order = await confirmed();
+      await expectDbError(
+        assign(as("operations"), order, staffIds.driver, "confirmed", "fax"),
+        /via refused: fax/,
+      );
+      await nothingWritten(order);
+    });
+    it("R302 B1: a phone assignment waits for a driver going off duty (uncommitted) and then fails with DR302 offDuty, no mission written", async () => {
+      const driver = await freshDriver();
+      const order = await confirmed();
+      const a = open();
+      const b = open();
+      const driverActor: Actor = { userId: driver, accountId: driver, role: "driver" };
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      let started!: () => void;
+      const offStarted = new Promise<void>((r) => (started = r));
+      const off = b.withActor(driverActor, async (tx) => {
+        await tx.execute(sql`select * from core.set_driver_duty(false, ${AT}::timestamptz)`);
+        started();
+        await gate;
+      });
+      await offStarted;
+      let settled = false;
+      const assigning = a
+        .withActor(as("operations"), async (tx) => {
+          const r = await tx.execute(
+            sql`select core.assign_mission(${order}::uuid, ${driver}::uuid, 'confirmed', 'phone', null, ${AT}::timestamptz) as r`,
+          );
+          return (r.rows as { r: unknown }[])[0]!.r;
+        })
+        .then(
+          (v) => ({ ok: true as const, v }),
+          (e: unknown) => ({ ok: false as const, e }),
+        )
+        .finally(() => (settled = true));
+      await new Promise((r) => setTimeout(r, 700));
+      expect(settled).toBe(false); // A is blocked on the duty row until B commits
+      release();
+      await off;
+      const result = await assigning;
+      expect(result.ok).toBe(false);
+      const codes: string[] = [];
+      for (let x: unknown = !result.ok ? result.e : null; x; x = (x as { cause?: unknown }).cause)
+        codes.push((x as { code?: string }).code ?? "");
+      expect(codes).toContain("DR302");
+      await nothingWritten(order);
+      expect(
+        (await one("select on_duty from core.driver_duty where driver_id = $1", [driver])).on_duty,
+      ).toBe(false);
+    });
+  });
 });
 
 describe("GH-26 R5 R501: attempts count the moves to delivery_failed, nothing else", () => {

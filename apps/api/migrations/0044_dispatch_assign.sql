@@ -55,6 +55,10 @@ alter table core.status_events
 -- ---- (2) what the definers of dispatch (fastgo_order_writer) read ---------------------------------------------------------------------
 grant select (driver_id, on_duty) on core.driver_duty to fastgo_order_writer;
 create policy order_writer_select on core.driver_duty for select to fastgo_order_writer using (true);
+-- assign_mission locks the duty row FOR SHARE (as accept_mission, 0033): a lock needs UPDATE on one column, and the policy never lets a write
+-- through (WITH CHECK false), the same pair as `order_writer_lock` (0016).
+grant update (since) on core.driver_duty to fastgo_order_writer;
+create policy order_writer_lock on core.driver_duty for update to fastgo_order_writer using (true) with check (false);
 grant select (driver_id, removed_at, last_seen_at) on core.driver_devices to fastgo_order_writer;
 create policy order_writer_select on core.driver_devices for select to fastgo_order_writer using (true);
 grant select on core.driver_profiles, core.driver_zones to fastgo_order_writer;
@@ -158,6 +162,9 @@ begin
   -- The driver row is locked after the order and mission rows (lock order for the driver routes, #49/#50); lock_assign already holds it.
   perform 1 from core.accounts a where a.id = p_driver and a.status = 'active' and a.role = 'driver' for share;
   if not found then raise exception 'driver not eligible' using errcode = 'invalid_parameter_value'; end if;
+  -- Then the duty row FOR SHARE (same order as accept_mission, 0033: order, missions, account, duty): `set_driver_duty` takes it FOR UPDATE, so
+  -- a driver going off duty either committed before this read or waits for this transaction. No row: off duty, refused below.
+  perform 1 from core.driver_duty d where d.driver_id = p_driver for share;
   perform 1 from core.missions m
    where m.order_id = p_order and m.kind = 'pickup' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null;
   if found then raise exception 'state conflict: order already has an active pickup mission' using errcode = 'serialization_failure'; end if;

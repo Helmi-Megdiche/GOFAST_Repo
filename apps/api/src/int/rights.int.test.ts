@@ -688,7 +688,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // GH-290 (0044, R302): what driver_block_reasons reads, and the zone of the pickup address. Never a phone, a hash or a position.
   "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
-  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
+  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"], UPDATE: ["since"] } }, // GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
   "core.driver_devices": { c: { SELECT: ["driver_id", "last_seen_at", "removed_at"] } },
   "core.driver_profiles": { t: ["SELECT"] },
   "core.driver_zones": { t: ["SELECT"] },
