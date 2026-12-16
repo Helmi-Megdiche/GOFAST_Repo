@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T01:51:16Z",
+    "readAt":  "2026-12-16T02:51:15Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -253,17 +253,7 @@
     "prs":  [
                 {
                     "n":  292,
-                    "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "14 of 14 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  291,
-                    "title":  "BO-06 BO-07 R302 R304: dispatch assignments with driver checks and phone assign",
+                    "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code",
                     "author":  "Helmi-Megdiche",
                     "checks":  "green",
                     "detail":  "14 of 14 passed",
@@ -274,9 +264,14 @@
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "0 passed, 5 running on fa517c2 (Merge pull request #291 from Helmi-Megdiche/claude/project-t)"
+                       "detail":  "12 passed, 3 running on 174d8f9 (Merge pull request #294 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  294,
+                       "title":  "LIV-02 R305 BO-06 GH-293: driver positions, dispatch queue and drivers list",
+                       "at":  "2026-12-16T02:44:49Z"
+                   },
                    {
                        "n":  291,
                        "title":  "BO-06 BO-07 R302 R304: dispatch assignments with driver checks and phone assign",
@@ -311,11 +306,6 @@
                        "n":  277,
                        "title":  "BO-01 DR01 DR02: dashboard API (GET /v1/dashboard)",
                        "at":  "2026-12-15T23:27:25Z"
-                   },
-                   {
-                       "n":  260,
-                       "title":  "BO-11 DR19 DR20 R302: drivers list and profile (26c-6)",
-                       "at":  "2026-12-15T23:06:00Z"
                    }
                ]
 }
