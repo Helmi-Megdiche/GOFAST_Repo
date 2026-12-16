@@ -4,7 +4,13 @@ import type { Db } from "../db/index.ts";
 /** PROVISIONAL (GH-296, slice 5): the worker looks at the offers every 10 s, well below the delay of an offer (G-32, 120 s). */
 export const OFFER_TIMEOUT_EVERY_MS = 10_000;
 
-export type OfferTimeoutCounts = { expired: number; reoffered: number; alerts: number };
+export type OfferTimeoutCounts = {
+  expired: number;
+  reoffered: number;
+  alerts: number;
+  /** Orders whose work failed in this pass and was skipped (their own savepoint); present only when there were some. */
+  skipped?: number;
+};
 
 /**
  * R303: one pass of the worker (login `fastgo_worker`, which may only execute `core.run_offer_timeouts`). Every pickup offer past its end
@@ -24,6 +30,7 @@ export async function runOfferTimeouts(
       expired: Number(c.expired),
       reoffered: Number(c.reoffered),
       alerts: Number(c.alerts),
+      ...(Number(c.skipped) > 0 ? { skipped: Number(c.skipped) } : {}),
     };
   });
 }

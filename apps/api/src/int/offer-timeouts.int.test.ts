@@ -257,10 +257,11 @@ async function order(o: OrderSpec = {}): Promise<string> {
     );
   return id;
 }
-const missionOf = async (orderId: string, driverId: string, status: string) =>
+/** A pickup mission with the end of its offer (made by 0048 or later) unless `end` is false (a mission that existed before 0048: expires_at NULL). */
+const missionOf = async (orderId: string, driverId: string, status: string, end = true) =>
   q(
-    `insert into core.missions (order_id, driver_id, kind, status, offered_at, ${status === "refused" ? "refusal_reason," : ""} created_at)
-     values ($1, $2, 'pickup', $3, now(), ${status === "refused" ? "'trop loin'," : ""} now())`,
+    `insert into core.missions (order_id, driver_id, kind, status, offered_at, expires_at, ${status === "refused" ? "refusal_reason," : ""} created_at)
+     values ($1, $2, 'pickup', $3, now(), ${end ? "now() + interval '120 seconds'" : "null"}, ${status === "refused" ? "'trop loin'," : ""} now())`,
     [orderId, driverId, status],
   );
 
@@ -424,14 +425,17 @@ describe("T42 R303 G-32: the end of an offer", () => {
     const [first] = await missions(o);
     // before the end: nothing
     expect(await pass(119)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
-    expect(await pass(120)).toEqual({ expired: 1, reoffered: 1, alerts: 0 });
+    // R303: the offer is live AT expires_at (accept_mission refuses only after it): the pass at +120 s is a no-op, +121 s expires it
+    expect(await pass(120)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
+    expect((await missions(o))[0]!.status).toBe("proposed");
+    expect(await pass(121)).toEqual({ expired: 1, reoffered: 1, alerts: 0 });
     const list = await missions(o);
     expect(list.map((m) => [m.driver_id, m.status])).toEqual([
       [a.id, "expired"],
       [b.id, "proposed"],
     ]);
     expect(list[1]!.expires_at.getTime() - list[1]!.offered_at.getTime()).toBe(120 * SEC);
-    expect(list[1]!.offered_at.getTime()).toBe(clock.now + 120 * SEC);
+    expect(list[1]!.offered_at.getTime()).toBe(clock.now + 121 * SEC);
     expect(await orderStatus(o)).toBe("confirmed");
     // the history: the end of the first offer (no actor, at its expires_at), then the new offer (no actor, via app)
     const events = await eventsOf(o);
@@ -444,7 +448,7 @@ describe("T42 R303 G-32: the end of an offer", () => {
     ]);
     expect(events[1]!.occurred_at.getTime()).toBe(first!.expires_at.getTime());
     // the second driver does not answer either: the only driver left is a blocked one, never offered
-    expect(await pass(241)).toEqual({ expired: 1, reoffered: 0, alerts: 0 });
+    expect(await pass(242)).toEqual({ expired: 1, reoffered: 0, alerts: 0 });
     expect((await missions(o)).map((m) => m.driver_id)).not.toContain(blocked.id);
     expect(await orderStatus(o)).toBe("confirmed");
   });
@@ -477,12 +481,12 @@ describe("T42 R303 G-32: the end of an offer", () => {
     const d = await ready({ name: "D4" });
     const o = await order();
     const first = await assign(logistics.cookie, o, a);
-    expect(await pass(120)).toMatchObject({ expired: 1, reoffered: 1, alerts: 0 }); // a expired, b offered
+    expect(await pass(121)).toMatchObject({ expired: 1, reoffered: 1, alerts: 0 }); // a expired, b offered
     expect((await refuse(b, (await missions(o))[1]!.id)).statusCode).toBe(200);
-    expect(await pass(121)).toMatchObject({ reoffered: 1, alerts: 0 }); // c offered
+    expect(await pass(122)).toMatchObject({ reoffered: 1, alerts: 0 }); // c offered
     expect((await refuse(c, (await missions(o))[2]!.id)).statusCode).toBe(200);
     // the third end: the alert, and the order goes on to the fourth driver
-    expect(await pass(122)).toEqual({ expired: 0, reoffered: 1, alerts: 1 });
+    expect(await pass(123)).toEqual({ expired: 0, reoffered: 1, alerts: 1 });
     expect((await missions(o)).map((m) => [m.driver_id, m.status])).toEqual([
       [a.id, "expired"],
       [b.id, "refused"],
@@ -502,11 +506,11 @@ describe("T42 R303 G-32: the end of an offer", () => {
       details: { refusals: 3 },
       dedupe_key: `R303:${o}`,
     });
-    expect(await pass(123)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
+    expect(await pass(124)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
     expect(await alertsOf(o)).toHaveLength(1);
     // a fourth refusal does not raise a second one
     expect((await refuse(d, (await missions(o))[3]!.id)).statusCode).toBe(200);
-    expect((await pass(124)).alerts).toBe(0);
+    expect((await pass(125)).alerts).toBe(0);
     expect(await alertsOf(o)).toHaveLength(1);
 
     // the logistics manager reads it through the app login (RLS: the role it is addressed to), nobody else does
@@ -631,5 +635,110 @@ describe("T42 R303: the race with the driver, the queue, the staff", () => {
     // the refused try left no mission and no event of his
     expect(list.map((m) => m.driver_id)).not.toContain(late.id);
     expect((await eventsOf(o)).every((e) => list.some((m) => m.id === e.subject_id))).toBe(true);
+  });
+});
+
+describe("T42 R303: review round 1 (one bad order, the race, existing data)", () => {
+  const poison = async (when: "update" | "insert", orderId: string) => {
+    await q(
+      `create or replace function public.t42_poison() returns trigger language plpgsql as $$ begin
+         if new.order_id = '${orderId}'::uuid then raise exception 't42 poisoned order'; end if; return new; end $$`,
+    );
+    await q(`drop trigger if exists t42_poison on core.missions`);
+    await q(
+      `create trigger t42_poison before ${when} on core.missions for each row execute function public.t42_poison()`,
+    );
+  };
+  const unpoison = async () => {
+    await q(`drop trigger if exists t42_poison on core.missions`);
+    await q(`drop function if exists public.t42_poison()`);
+  };
+
+  it("T42 R303: one order that fails (step a) is skipped; a second order still expires and is re-offered, the bad one is taken once it works", async () => {
+    const a = await ready({ name: "A9" });
+    const b = await ready({ name: "B9" });
+    const c = await ready({ name: "C9" });
+    const bad = await order();
+    const good = await order();
+    expect((await assign(logistics.cookie, bad, a)).statusCode).toBe(201);
+    expect((await assign(logistics.cookie, good, b)).statusCode).toBe(201);
+    await poison("update", bad);
+    try {
+      const r = await pass(121);
+      expect(r).toMatchObject({ expired: 1, skipped: 1 });
+      expect((await missions(bad)).map((m) => m.status)).toEqual(["proposed"]);
+      expect((await missions(good)).map((m) => [m.driver_id, m.status])).toEqual([
+        [b.id, "expired"],
+        [expect.any(String), "proposed"],
+      ]);
+    } finally {
+      await unpoison();
+    }
+    expect((await missions(good))[1]!.driver_id).toBeTruthy();
+    // the poison gone, the next pass takes the bad order
+    expect(await pass(122)).toMatchObject({ expired: 1 });
+    expect((await missions(bad))[0]!.status).toBe("expired");
+    expect(c.id).toBeTruthy();
+  });
+
+  it("T42 R303: one order that fails (step b) is skipped; the other refused order is still offered again", async () => {
+    const x = await ready({ name: "A10" });
+    const y = await ready({ name: "B10" });
+    const bad = await order();
+    const good = await order();
+    await missionOf(bad, x.id, "refused");
+    await missionOf(good, x.id, "refused");
+    await poison("insert", bad);
+    try {
+      const r = (await pass(1)) as Record<string, number>;
+      expect(r).toMatchObject({ reoffered: 1, skipped: 1 });
+      expect((await missions(bad)).map((m) => m.status)).toEqual(["refused"]);
+      expect((await missions(good)).map((m) => [m.driver_id, m.status])).toEqual([
+        [x.id, "refused"],
+        [y.id, "proposed"],
+      ]);
+    } finally {
+      await unpoison();
+    }
+  });
+
+  it("T42 R303: a pass while another connection holds the order row leaves it alone; the driver's accept then keeps the mission", async () => {
+    const a = await ready({ name: "A11" });
+    await ready({ name: "B11" });
+    const o = await order();
+    const m = (await assign(logistics.cookie, o, a)).json().mission_id as string;
+    const other = new pg.Client({ connectionString: testDb.url("postgres") });
+    await other.connect();
+    try {
+      await other.query("begin");
+      await other.query("select 1 from core.orders where id = $1 for no key update", [o]);
+      // the offer is past its end for the worker, the accept is in flight (it holds the order): nothing expired, nothing offered again
+      expect(await pass(121)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
+      expect((await missions(o)).map((x) => x.status)).toEqual(["proposed"]);
+      await other.query("commit");
+    } finally {
+      await other.end();
+    }
+    // the driver's accept (API clock: still inside the offer) commits and keeps the mission
+    expect((await accept(a, m)).statusCode).toBe(200);
+    expect(await pass(500)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
+    expect((await missions(o)).map((x) => x.status)).toEqual(["accepted"]);
+    expect(await orderStatus(o)).toBe("assigned");
+  });
+
+  it("T42 R303: missions that existed before 0048 (expires_at NULL) are not re-offered and raise no alert at the first pass", async () => {
+    const x = await ready({ name: "A12" });
+    await ready({ name: "B12" });
+    const old = await order();
+    for (const status of ["refused", "refused", "expired", "refused"])
+      await missionOf(old, x.id, status, false);
+    expect(await pass(1)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
+    expect(await missions(old)).toHaveLength(4);
+    expect(await alertsOf(old)).toEqual([]);
+    // a refusal of an offer made by 0048 or later (it carries its end) is followed
+    const fresh = await order();
+    await missionOf(fresh, x.id, "refused");
+    expect(await pass(2)).toMatchObject({ reoffered: 1 });
+    expect((await missions(fresh)).map((m) => m.status)).toEqual(["refused", "proposed"]);
   });
 });

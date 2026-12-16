@@ -31,6 +31,10 @@ alter table gestion.staff_alerts add constraint staff_alerts_kind
   check (kind in ('ceilingWarn', 'cashCeiling', 'cashNotRemitted', 'cashGap', 'cashCollectionGap', 'cashEscalated',
          'proofCodeRepeated', 'proofRejected', 'proofTampered', 'proofStateChanged', 'missionRefusals'));
 
+-- Step a of the worker job reads the pickup offers that are still open and have an end: a small partial index.
+create index missions_pickup_offer_end on core.missions (expires_at)
+  where kind = 'pickup' and status = 'proposed' and end_reason is null;
+
 -- ---- (3) what the definers (fastgo_order_writer) read and write -----------------------------------------------------------------------
 grant select (mission_offer_seconds) on core.pricing_settings to fastgo_order_writer;
 grant select (expires_at) on core.missions to fastgo_order_writer;
@@ -102,6 +106,10 @@ create function gestion.order_alert(p_kind text, p_rule text, p_role text, p_ord
 declare
   v_rows integer;
 begin
+  -- the only alert of an order this slice writes: refuse any other kind (the executor is a definer with INSERT rights on the alerts)
+  if p_kind is distinct from 'missionRefusals' then
+    raise exception 'order_alert: kind refused: %', p_kind using errcode = 'invalid_parameter_value';
+  end if;
   insert into gestion.staff_alerts (kind, rule, recipient_role, entity, entity_id, details, dedupe_key, created_at)
   values (p_kind, p_rule, p_role, 'order', p_order::text, p_details, p_key, p_at)
   on conflict do nothing;
@@ -221,17 +229,23 @@ end $$;
 select set_config('role', 'none', true);
 
 -- ---- (6) the worker job (R303) -----------------------------------------------------------------------------------------------------------
--- One pass at p_at (the worker's clock, RV-08). Returns {expired, reoffered, alerts}. The alert and the re-offer are written by this one
+-- One pass at p_at (the worker's clock, RV-08). Returns {expired, reoffered, alerts, skipped}. The alert and the re-offer are written by this one
 -- function in one transaction; a row another transaction holds is skipped (the next pass, 10 s later, takes it), so an acceptance that is
 -- racing wins cleanly.
---   a. Every pickup mission `proposed` and not ended, whose `expires_at` has passed (at p_at, as accept_mission says "after it"): `expired`,
+--   a. Every pickup mission `proposed` and not ended, whose `expires_at` is strictly before p_at (accept_mission still takes the offer AT
+--      expires_at: `p_at > expires_at` is "after it"): `expired`,
 --      with its event (no actor) at the time the offer ended.
+--   Each order's work in a and b is its own savepoint: an error on one order skips that order (counted in `skipped`), never the others.
 --   b. Every order still `confirmed` with no active pickup mission whose LATEST pickup mission ended `refused` or `expired` (a mission that
 --      staff unassigned ended `finished`: it is not re-offered): offered to the first driver of the ranking who is eligible (R302, R305, the
 --      app's reasons included), who never had a pickup mission of this order, and whom the cash rule (R304) lets take it; the next one when
 --      it does not. No such driver: nothing is written, the order stays in the queue.
 --   c. Every `confirmed` order with `mission_refusals_alert` pickup missions or more ended `refused` or `expired` (G-39, NULL = never): one
 --      `missionRefusals` alert for logistics (R303), once per order.
+--   b and c only look at missions that carry an `expires_at` (made by this migration or later; every older one has NULL), so the historic
+--   refused orders of a database that existed before 0048 are neither offered again nor alerted at the first pass. When the setting
+--   `mission_offer_seconds` is NULL, new offers have no `expires_at` either: their refusals are then not re-offered and not counted
+--   (acceptable: NULL means "no automatic follow-up of offers").
 create function core.run_offer_timeouts(p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
@@ -240,10 +254,12 @@ declare
   v_expired integer := 0;
   v_reoffered integer := 0;
   v_alerts integer := 0;
+  v_skipped integer := 0;
   v_order uuid;
   v_mission uuid;
   v_end timestamptz;
   v_last text;
+  v_has_end boolean;
   v_at timestamptz;
   v_expires timestamptz;
   v_cash text;
@@ -256,12 +272,13 @@ begin
 
   -- a. the offers nobody answered. The order first, then the mission (the lock order of accept_mission and refuse_mission).
   for r in select m.id as mission_id, m.order_id from core.missions m
-            where m.kind = 'pickup' and m.status = 'proposed' and m.end_reason is null and m.expires_at is not null and m.expires_at <= p_at
+            where m.kind = 'pickup' and m.status = 'proposed' and m.end_reason is null and m.expires_at is not null and m.expires_at < p_at
             order by m.expires_at, m.id loop
+   begin
     perform 1 from core.orders o where o.id = r.order_id for no key update skip locked;
     continue when not found;
     select m.expires_at into v_end from core.missions m
-     where m.id = r.mission_id and m.status = 'proposed' and m.end_reason is null and m.expires_at <= p_at for update skip locked;
+     where m.id = r.mission_id and m.status = 'proposed' and m.end_reason is null and m.expires_at < p_at for update skip locked;
     continue when not found;
     -- the history reads in order: never before the last event of the order
     v_at := greatest(v_end, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = r.order_id), v_end));
@@ -269,6 +286,9 @@ begin
     insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
       values (r.order_id, 'mission', r.mission_id, 'proposed', 'expired', null, v_at);
     v_expired := v_expired + 1;
+   exception when others then
+    v_skipped := v_skipped + 1; -- this order only: its savepoint is rolled back, the others go on
+   end;
   end loop;
 
   -- b. the offers to make again
@@ -278,7 +298,10 @@ begin
                                where m.order_id = o.id and m.kind = 'pickup' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null)
               and (select m.status from core.missions m where m.order_id = o.id and m.kind = 'pickup'
                     order by m.offered_at desc, m.created_at desc, m.id desc limit 1) in ('refused', 'expired')
+              and (select m.expires_at is not null from core.missions m where m.order_id = o.id and m.kind = 'pickup'
+                    order by m.offered_at desc, m.created_at desc, m.id desc limit 1)
             order by o.id loop
+   begin
     v_order := r.order_id;
     perform 1 from core.orders o where o.id = v_order and o.status = 'confirmed' for no key update skip locked;
     continue when not found;
@@ -287,9 +310,10 @@ begin
     perform 1 from core.missions m
      where m.order_id = v_order and m.kind = 'pickup' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null;
     continue when found;
-    select m.status into v_last from core.missions m where m.order_id = v_order and m.kind = 'pickup'
+    select m.status, m.expires_at is not null into v_last, v_has_end from core.missions m where m.order_id = v_order and m.kind = 'pickup'
      order by m.offered_at desc, m.created_at desc, m.id desc limit 1;
     continue when v_last is distinct from 'refused' and v_last is distinct from 'expired';
+    continue when not v_has_end;
     v_at := core.history_time(v_order, p_at);
     for c in select x.driver_id from core.dispatch_ranked(v_order, v_at) with ordinality as x
               where x.eligible
@@ -319,13 +343,16 @@ begin
       v_reoffered := v_reoffered + 1;
       exit;
     end loop;
+   exception when others then
+    v_skipped := v_skipped + 1; -- this order only (the DR304 skip of a driver is handled inside, above)
+   end;
   end loop;
 
   -- c. the alert of R303
   if v_alert is not null then
     for r in select m.order_id, count(*)::integer as n
                from core.missions m join core.orders o on o.id = m.order_id
-              where m.kind = 'pickup' and m.status in ('refused', 'expired') and o.status = 'confirmed'
+              where m.kind = 'pickup' and m.status in ('refused', 'expired') and m.expires_at is not null and o.status = 'confirmed'
               group by m.order_id having count(*) >= v_alert order by m.order_id loop
       if gestion.order_alert('missionRefusals', 'R303', 'logistics', r.order_id, jsonb_build_object('refusals', r.n),
                              'R303:' || r.order_id, p_at) then
@@ -333,7 +360,7 @@ begin
       end if;
     end loop;
   end if;
-  return jsonb_build_object('expired', v_expired, 'reoffered', v_reoffered, 'alerts', v_alerts);
+  return jsonb_build_object('expired', v_expired, 'reoffered', v_reoffered, 'alerts', v_alerts, 'skipped', v_skipped);
 end $$;
 
 -- ---- (7) execute rights and ownership ------------------------------------------------------------------------------------------------
