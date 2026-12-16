@@ -1,0 +1,340 @@
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { offlineFingerprint } from "@fastgo/domain";
+import {
+  DELIVERY_ITERATIONS,
+  DELIVERY_PARCEL_A,
+  DELIVERY_PARCEL_B,
+  DELIVERY_SALT,
+  DELIVERY_SECRETS,
+  FIXTURE_DELIVERY_COD,
+  FIXTURE_MISSIONS,
+} from "../src/lib/data/fixtures/missions";
+import { base64urlToBytes } from "../src/lib/delivery-proof";
+import {
+  LOCALES,
+  checkScreen,
+  fill,
+  goOnDuty,
+  missionRows,
+  putMissions,
+  signIn,
+  text,
+  type LocaleCase,
+} from "./helpers";
+
+const PHOTO = path.join(import.meta.dirname, "fixtures", "photo.png");
+const MIS2 = FIXTURE_MISSIONS.find((m) => m.id === "mis-2");
+if (!MIS2) throw new Error("fixture missing");
+const BARCODE_A = "FG-3H9D-8WLN-1";
+const BARCODE_B = "FG-3H9D-8WLN-2";
+const codeOf = (parcelId: string) => DELIVERY_SECRETS[parcelId]?.code ?? "";
+
+/** A 4-digit code whose offline fingerprint is not the parcel's (so the phone refuses it offline). */
+async function wrongCode(parcelId: string) {
+  const salt = base64urlToBytes(DELIVERY_SALT) as Uint8Array;
+  for (let n = 1111; n < 9999; n += 1111) {
+    const code = String(n);
+    if (
+      (await offlineFingerprint(code, salt, parcelId, DELIVERY_ITERATIONS)) !==
+      DELIVERY_SECRETS[parcelId]?.fingerprint
+    )
+      return code;
+  }
+  throw new Error("no wrong code");
+}
+
+const arrivedRow = (row: object = MIS2) => ({ ...row, status: "arrived" });
+const status = async (page: Page, id: string) =>
+  (await missionRows(page)).find((m) => m.id === id)?.status;
+const setOffline = (page: Page, on: boolean) =>
+  page.evaluate((value) => {
+    if (value) localStorage.setItem("fg.driver.mock.offline", "1");
+    else localStorage.removeItem("fg.driver.mock.offline");
+  }, on);
+
+async function typeCode(page: Page, code: string) {
+  for (const digit of code) await page.getByRole("button", { name: digit, exact: true }).click();
+}
+
+async function open(page: Page, locale: LocaleCase, rows: Record<string, object>, url: string) {
+  await signIn(page, locale.code);
+  await putMissions(page, rows);
+  await goOnDuty(page, locale.code);
+  await page.goto(`/${locale.code}${url}`);
+}
+
+for (const locale of LOCALES) {
+  const t = text(locale.code);
+  const hand = (page: Page, barcode: string) =>
+    page.getByRole("link", { name: fill(t.delivery.handFor, { barcode }) });
+  const codeUrl = (parcelId: string, id = "mis-2") => `/missions/${id}/remise/${parcelId}`;
+
+  test.describe(`LIV-06 LIV-07 delivery with proof (${locale.code})`, () => {
+    test("T15 no hand-over without a proof: Continuer needs 4 digits, a wrong code shows the attempts left, the agent after the limit", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2");
+      await hand(page, BARCODE_A).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.code.title);
+      const next = page.getByRole("button", { name: t.code.submit });
+      await expect(next).toBeDisabled();
+      await typeCode(page, "482");
+      await expect(next).toBeDisabled();
+      await typeCode(page, "9");
+      await expect(next).toBeEnabled();
+      await next.click();
+      await expect(page.getByRole("alert")).toContainText("4");
+      // Nothing was handed over.
+      expect(await status(page, "mis-2")).toBe("arrived");
+      // The limit (provisional: 5): four more wrong codes, then the agent and no more entry.
+      for (let i = 0; i < 8; i += 1) {
+        if (await page.getByText(t.code.locked).isVisible()) break;
+        await typeCode(page, "9999");
+        await page.getByRole("button", { name: t.code.submit }).click();
+        await expect(page.getByRole("alert")).toBeVisible();
+      }
+      await expect(page.getByRole("alert")).toHaveText(t.code.locked);
+      await expect(page.getByLabel(t.code.inputLabel)).toBeDisabled();
+      await page.goto(`/${locale.code}/missions/mis-2`);
+      await expect(hand(page, BARCODE_A)).toBeVisible();
+    });
+
+    test("T15 the right code hands the parcel over; the last one ends the mission on AL13", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("arrived");
+      await hand(page, BARCODE_B).click();
+      await typeCode(page, codeOf(DELIVERY_PARCEL_B));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/termine$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.deliveryDone.title);
+      await expect(page.getByText("FG-3H9D-8WLN").first()).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("finished");
+      await checkScreen(page, locale, "al13");
+      await page.getByRole("link", { name: t.deliveryDone.next }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+    });
+
+    test("T16 offline: the right code passes pending, the mission is not finished until the server answers (retry button)", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      await expect(
+        page.getByRole("listitem").getByText(t.delivery.pendingCheck, { exact: true }),
+      ).toBeVisible();
+      // The driver may go on with the next parcel.
+      await expect(hand(page, BARCODE_B)).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("arrived");
+      // Still offline: the retry keeps it pending.
+      await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      await setOffline(page, false);
+      await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+    });
+
+    test("T16 the typed code and the offline check never reach localStorage or sessionStorage, pending or settled", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      // Needles that cannot match by chance (uuids, ids and timestamps are in storage): the salt of the fixture, the key names of the
+      // offline check (as a key, or as `"name":` inside a JSON value; `offlineCheck` only as a key or an object), and the code only as a quoted JSON value or a whole stored value.
+      const code = codeOf(DELIVERY_PARCEL_A);
+      const needles = {
+        salt: DELIVERY_SALT,
+        names: ["fingerprint", "offline_check", "salt"],
+        code,
+      };
+      expect(code).toMatch(/^\d{4}$/);
+      const leaks = () =>
+        page.evaluate((n) => {
+          const found: string[] = [];
+          for (const store of [localStorage, sessionStorage])
+            for (let i = 0; i < store.length; i += 1) {
+              const key = store.key(i) ?? "";
+              const value = store.getItem(key) ?? "";
+              for (const part of [key, value]) {
+                if (part.includes(n.salt)) found.push(`salt in ${key}`);
+                for (const name of n.names)
+                  if (part === name || part.includes(`"${name}"`)) found.push(`${name} in ${key}`);
+                // The mock server's own rows hold `"offlineCheck":null`: only a filled object is a leak.
+                if (part === "offlineCheck" || /"offlineCheck"\s*:\s*\{/.test(part))
+                  found.push(`offlineCheck in ${key}`);
+                if (part === n.code || part.includes(`"${n.code}"`)) found.push(`code in ${key}`);
+              }
+            }
+          return found;
+        }, needles);
+      expect(await leaks()).toEqual([]);
+      await setOffline(page, false);
+      await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
+      expect(await leaks()).toEqual([]);
+    });
+
+    test("T16 offline: the last parcel pending, then the network is back ('online' event): sent by itself, mission ends", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await setOffline(page, true);
+      await hand(page, BARCODE_B).click();
+      await typeCode(page, codeOf(DELIVERY_PARCEL_B));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("arrived");
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/termine$`));
+      expect(await status(page, "mis-2")).toBe("finished");
+    });
+
+    test("T16 offline: a wrong code is refused and counted, nothing is handed over", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      await typeCode(page, await wrongCode(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page.getByRole("alert")).toContainText("4");
+      await expect(page).toHaveURL(new RegExp(`/remise/${DELIVERY_PARCEL_A}$`));
+      expect(await status(page, "mis-2")).toBe("arrived");
+    });
+
+    test("LIV-06 'Pas de code' at the photo level: photo with the position hands the parcel over", async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation({ latitude: 36.8065, longitude: 10.1815, accuracy: 20 });
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      await expect(page.getByText(t.deliveryProof.positionOk)).toBeVisible();
+      await expect(page.getByLabel(t.deliveryProof.sigLabel)).toHaveCount(0);
+      await page.locator("#delivery-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+    });
+
+    test("LIV-06 'Pas de code' with no position: signature and photo, the signature is required", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      const pad = page.getByLabel(t.deliveryProof.sigLabel);
+      await expect(pad).toBeVisible();
+      await expect(page.getByText(t.deliveryProof.positionNone)).toBeVisible();
+      await checkScreen(page, locale, "al11");
+      await page.locator("#delivery-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page.getByRole("alert")).toHaveText(t.deliveryProof.sigMissing);
+      const box = (await pad.boundingBox())!;
+      await page.mouse.move(box.x + 20, box.y + 30);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 80, box.y + 70, { steps: 5 });
+      await page.mouse.up();
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+    });
+
+    test("LIV-06 at the cash-on-delivery level 'Pas de code' only shows the agent message: no call link, no photo path", async ({
+      page,
+    }) => {
+      const cod = FIXTURE_DELIVERY_COD.items[0]?.parcelId ?? "";
+      await open(
+        page,
+        locale,
+        { "mis-cod": arrivedRow(FIXTURE_DELIVERY_COD) },
+        `/missions/mis-cod`,
+      );
+      // AL09 shows the cash read-only, no entry field.
+      await expect(page.getByText(t.delivery.cashTitle)).toBeVisible();
+      await page.goto(`/${locale.code}${codeUrl(cod, "mis-cod")}`);
+      await page.getByRole("button", { name: t.code.noCode }).click();
+      await expect(page.getByText(t.code.agentOnly)).toBeVisible();
+      await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+      await expect(page.getByRole("link", { name: t.code.noCode })).toHaveCount(0);
+      await page.goto(`/${locale.code}${codeUrl(cod, "mis-cod")}/photo`);
+      await expect(page.getByText(t.code.agentOnly)).toBeVisible();
+      await expect(page.locator("canvas")).toHaveCount(0);
+    });
+
+    test("T18 failed delivery requires a reason, a comment for other and a photo; every parcel gets its own photo", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.deliveryFail.title);
+      await expect(page.getByRole("radio")).toHaveCount(5);
+      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(2);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page.getByRole("alert")).toHaveText(t.deliveryFail.reasonMissing);
+      await page.getByRole("radio", { name: t.deliveryFail.reason.other }).check();
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page.getByRole("alert")).toContainText(t.pickup.refusal.reasonNoteRequired);
+      await page.getByRole("textbox", { name: t.deliveryFail.note }).fill("Portail fermé");
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page.getByRole("alert")).toHaveText(t.deliveryFail.photoMissing);
+      await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.deliveryFail.doneNotice)).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("finished");
+    });
+
+    test("T18 one parcel failed, the other still to hand over: back on the mission", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
+      await page.getByRole("checkbox").nth(1).uncheck();
+      await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
+      await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.failed, { exact: true })).toBeVisible();
+      await expect(hand(page, BARCODE_B)).toBeVisible();
+      await expect(hand(page, BARCODE_A)).toHaveCount(0);
+      expect(await status(page, "mis-2")).toBe("arrived");
+    });
+
+    test("LIV-06 'Je suis arrivé' comes first on an accepted delivery", async ({ page }) => {
+      await open(page, locale, { "mis-2": MIS2 }, "/missions/mis-2");
+      await expect(page.getByRole("link", { name: t.delivery.hand })).toHaveCount(0);
+      await page.getByRole("button", { name: t.pickup.arrive }).click();
+      await expect(hand(page, BARCODE_A)).toBeVisible();
+    });
+
+    for (const [name, rows, url] of [
+      ["AL09 accepted", { "mis-2": MIS2 }, "/missions/mis-2"],
+      ["AL09 arrived", { "mis-2": arrivedRow() }, "/missions/mis-2"],
+      ["AL10", { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A)],
+      ["AL14", { "mis-2": arrivedRow() }, "/missions/mis-2/echec"],
+    ] as const) {
+      test(`${name}: axe, lang, dir, no horizontal scroll, no tab bar`, async ({ page }) => {
+        await open(page, locale, rows, url);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page.getByRole("navigation", { name: t.tabs.label })).toHaveCount(0);
+        await checkScreen(page, locale, name.split(" ")[0]?.toLowerCase() ?? "al");
+      });
+    }
+  });
+}

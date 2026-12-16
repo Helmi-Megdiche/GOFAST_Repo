@@ -1181,6 +1181,98 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
+| `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
+| `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
+| `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name}. | Demandez le code à 4 chiffres reçu par {name}. | [ ] |
+| `driverApp.code.cannotCheck` | لا يمكن التحقق من هذا الرمز دون شبكة. انتظر عودة الشبكة ثم حاول مرة أخرى. | Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez. | [ ] |
+| `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
+| `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |
+| `driverApp.code.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
+| `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: تواصل معه. | Trop de codes incorrects. Un agent doit valider ce colis : contactez-le. | [ ] |
+| `driverApp.code.noCode` | لا يوجد رمز | Pas de code | [ ] |
+| `driverApp.code.offline` | دون اتصال | Hors ligne | [ ] |
+| `driverApp.code.parcel` | الطرد: <ltr>{barcode}</ltr> | Colis : <ltr>{barcode}</ltr> | [ ] |
+| `driverApp.code.sending` | جارٍ التحقق… | Vérification… | [ ] |
+| `driverApp.code.submit` | متابعة | Continuer | [ ] |
+| `driverApp.code.title` | رمز التسليم | Code de remise | [ ] |
+| `driverApp.code.wrong` | الرمز غير صحيح. المحاولات المتبقية: <ltr>{count}</ltr>. | Code incorrect. Essais restants : <ltr>{count}</ltr>. | [ ] |
+| `driverApp.code.wrongNoCount` | الرمز غير صحيح. تحقق من الرمز وحاول مرة أخرى. | Code incorrect. Vérifiez le code et réessayez. | [ ] |
+| `driverApp.delivery.allSettled` | تمت معالجة كل الطرود. | Tous les colis sont traités. | [ ] |
+| `driverApp.delivery.cashTitle` | المبلغ المطلوب تحصيله نقداً | À encaisser en espèces | [ ] |
+| `driverApp.delivery.fail` | التسليم غير ممكن | Livraison impossible | [ ] |
+| `driverApp.delivery.failed` | لم يُسلَّم | Non remis | [ ] |
+| `driverApp.delivery.hand` | تسليم | Remettre | [ ] |
+| `driverApp.delivery.handFor` | تسليم الطرد {barcode} | Remettre le colis {barcode} | [ ] |
+| `driverApp.delivery.handedOver` | تم التسليم | Remis | [ ] |
+| `driverApp.delivery.inTransit` | للتسليم | À remettre | [ ] |
+| `driverApp.delivery.instructionLine` | تعليمات: {note} | Instruction : {note} | [ ] |
+| `driverApp.delivery.listLabel` | طرود التسليم | Colis de la livraison | [ ] |
+| `driverApp.delivery.listTitle` | الطرود المطلوب تسليمها | Colis à remettre | [ ] |
+| `driverApp.delivery.navigate` | التنقل | Naviguer | [ ] |
+| `driverApp.delivery.pendingBody` | طرود تم قبولها دون شبكة: <ltr>{count}</ltr>. سيتم التحقق منها فور عودة الشبكة. | Colis validés sans réseau : <ltr>{count}</ltr>. Ils seront vérifiés dès le retour du réseau. | [ ] |
+| `driverApp.delivery.pendingCheck` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
+| `driverApp.delivery.pendingRetry` | حاول الآن | Réessayer maintenant | [ ] |
+| `driverApp.delivery.pendingSending` | جارٍ التحقق… | Vérification en cours… | [ ] |
+| `driverApp.delivery.pendingTitle` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
+| `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
+| `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
+| `driverApp.delivery.problem.missionEnded` | انتهت المهمة: لم يعد بالإمكان تأكيد هذا الطرد. | La mission est terminée : ce colis ne peut plus être validé. | [ ] |
+| `driverApp.delivery.problem.other` | تعذر تأكيد هذا الطرد. أعد المحاولة. | Ce colis n'a pas pu être validé. Faites-le de nouveau. | [ ] |
+| `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
+| `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
+| `driverApp.delivery.problem.timeOutOfWindow` | وصل التحقق النهائي متأخرًا: لم يتم تسليم الطرد. أدخل الرمز عند توفر الشبكة. | Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.step` | الخطوة 2 من 2: التسليم | Étape 2 sur 2 : livraison | [ ] |
+| `driverApp.delivery.stop` | عنوان التسليم | Lieu de livraison | [ ] |
+| `driverApp.delivery.title` | التسليم | Livraison | [ ] |
+| `driverApp.deliveryDone.body` | <ltr>{code}</ltr>، تم التسليم في <ltr>{time}</ltr> | <ltr>{code}</ltr>, remis à <ltr>{time}</ltr> | [ ] |
+| `driverApp.deliveryDone.next` | العودة إلى المهام | Retour aux missions | [ ] |
+| `driverApp.deliveryDone.title` | اكتمل التسليم | Livraison terminée | [ ] |
+| `driverApp.deliveryFail.doneNotice` | تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول. | Livraison déclarée impossible. Le responsable est prévenu. | [ ] |
+| `driverApp.deliveryFail.note` | تعليق | Commentaire | [ ] |
+| `driverApp.deliveryFail.parcels` | الطرود المعنية | Colis concernés | [ ] |
+| `driverApp.deliveryFail.parcelsMissing` | اختر طرداً واحداً على الأقل. | Choisissez au moins un colis. | [ ] |
+| `driverApp.deliveryFail.photo` | صورة المكان (إلزامية) | Photo du lieu (obligatoire) | [ ] |
+| `driverApp.deliveryFail.photoChange` | إعادة التقاط الصورة | Reprendre la photo | [ ] |
+| `driverApp.deliveryFail.photoInvalid` | يجب أن تكون الصورة بصيغة JPEG أو PNG وبحجم 5 ميغابايت كحد أقصى. | La photo doit être un JPEG ou un PNG de 5 Mo au maximum. | [ ] |
+| `driverApp.deliveryFail.photoMissing` | أضف صورة. | Ajoutez une photo. | [ ] |
+| `driverApp.deliveryFail.photoMissionEnded` | انتهت هذه المهمة: لم يتم حفظ الصورة. | Cette mission est terminée : la photo n'a pas été enregistrée. | [ ] |
+| `driverApp.deliveryFail.photoPreview` | معاينة الصورة | Aperçu de la photo | [ ] |
+| `driverApp.deliveryFail.photoRefused` | تم رفض الصورة. التقط صورة أخرى. | La photo a été refusée. Prenez-en une autre. | [ ] |
+| `driverApp.deliveryFail.position` | يتم حفظ موقعك مع هذا التصريح إذا وفّره الهاتف. | Votre position est enregistrée avec cette déclaration, si le téléphone la donne. | [ ] |
+| `driverApp.deliveryFail.reason.addressIncorrect` | العنوان غير موجود | Adresse introuvable | [ ] |
+| `driverApp.deliveryFail.reason.other` | أخرى (التعليق إلزامي) | Autre (commentaire obligatoire) | [ ] |
+| `driverApp.deliveryFail.reason.phoneUnreachable` | الهاتف لا يرد | Téléphone injoignable | [ ] |
+| `driverApp.deliveryFail.reason.recipientAbsent` | المستلم غائب | Destinataire absent | [ ] |
+| `driverApp.deliveryFail.reason.recipientRefused` | المستلم يرفض الطرد | Le destinataire refuse le colis | [ ] |
+| `driverApp.deliveryFail.reasonMissing` | اختر سبباً. | Choisissez une raison. | [ ] |
+| `driverApp.deliveryFail.send` | التصريح والمتابعة | Déclarer et passer à la suite | [ ] |
+| `driverApp.deliveryFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.deliveryFail.title` | التسليم غير ممكن | Livraison impossible | [ ] |
+| `driverApp.deliveryFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.deliveryProof.backToCode` | العودة إلى الرمز | Retour au code | [ ] |
+| `driverApp.deliveryProof.needsNetwork` | لا يمكن إرسال الصور دون شبكة. حاول مرة أخرى عند عودتها. | Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient. | [ ] |
+| `driverApp.deliveryProof.noCode` | بدون رمز | Sans code | [ ] |
+| `driverApp.deliveryProof.photo` | التقاط صورة | Prendre une photo | [ ] |
+| `driverApp.deliveryProof.photoChange` | إعادة التقاط الصورة | Reprendre la photo | [ ] |
+| `driverApp.deliveryProof.photoInvalid` | يجب أن تكون الصورة بصيغة JPEG أو PNG وبحجم 5 ميغابايت كحد أقصى. | La photo doit être un JPEG ou un PNG de 5 Mo au maximum. | [ ] |
+| `driverApp.deliveryProof.photoMissing` | أضف صورة. | Ajoutez une photo. | [ ] |
+| `driverApp.deliveryProof.photoMissionEnded` | انتهت هذه المهمة: لم يتم حفظ الصورة. | Cette mission est terminée : la photo n'a pas été enregistrée. | [ ] |
+| `driverApp.deliveryProof.photoPreview` | معاينة الصورة | Aperçu de la photo | [ ] |
+| `driverApp.deliveryProof.photoRefused` | تم رفض الصورة. التقط صورة أخرى. | La photo a été refusée. Prenez-en une autre. | [ ] |
+| `driverApp.deliveryProof.photoTitle` | صورة التسليم | Photo de la remise | [ ] |
+| `driverApp.deliveryProof.positionNone` | تعذر تحديد الموقع: يُطلب التوقيع مع الصورة. | Position introuvable : la signature est demandée avec la photo. | [ ] |
+| `driverApp.deliveryProof.positionOk` | يتم حفظ موقعك مع الصورة. | Votre position est enregistrée avec la photo. | [ ] |
+| `driverApp.deliveryProof.positionWaiting` | جارٍ تحديد موقعك… | Recherche de la position… | [ ] |
+| `driverApp.deliveryProof.send` | تأكيد التسليم | Valider la remise | [ ] |
+| `driverApp.deliveryProof.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.deliveryProof.sigClear` | مسح التوقيع | Effacer la signature | [ ] |
+| `driverApp.deliveryProof.sigHelp` | يوقّع المستلم بإصبعه داخل الإطار. | Le destinataire signe avec le doigt dans le cadre. | [ ] |
+| `driverApp.deliveryProof.sigLabel` | منطقة توقيع المستلم | Zone de signature du destinataire | [ ] |
+| `driverApp.deliveryProof.sigMissing` | اطلب من المستلم التوقيع. | Faites signer le destinataire. | [ ] |
+| `driverApp.deliveryProof.sigTitle` | توقيع المستلم | Signature du destinataire | [ ] |
+| `driverApp.deliveryProof.title` | التوقيع والصورة | Signature et photo | [ ] |
+| `driverApp.deliveryProof.titlePhoto` | صورة التسليم | Photo de la remise | [ ] |
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
 | `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
 | `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] bidi: the Latin `driver:enrol` inside RTL parentheses can be reordered by the bidi algorithm; check on a device or wrap it in an isolate (dev screen only) |
@@ -1257,9 +1349,12 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.refusal.invalidRequest` | رفض الخادم هذه البيانات. تحقق منها ثم حاول مرة أخرى. | Le serveur a refusé ces données. Vérifiez-les, puis réessayez. | [ ] |
 | `driverApp.pickup.refusal.invalidTime` | يبدو أن وقت هذا الهاتف غير صحيح. تحقق من التاريخ والوقت ثم حاول مرة أخرى. | L'heure de ce téléphone semble incorrecte. Vérifiez la date et l'heure, puis réessayez. | [ ] |
 | `driverApp.pickup.refusal.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
+| `driverApp.pickup.refusal.offline` | لا توجد شبكة. حاول مرة أخرى عند عودتها. | Pas de réseau. Réessayez quand il revient. | [ ] |
+| `driverApp.pickup.refusal.parcelState` | لم يعد أحد الطرود مطلوباً تسليمه. ارجع إلى المهمة. | Un colis n'est plus à remettre. Revenez à la mission. | [ ] |
 | `driverApp.pickup.refusal.photoUsed` | لم تعد الصورة صالحة. التقطها من جديد. | La photo n'est plus valable. Reprenez-la. | [ ] |
 | `driverApp.pickup.refusal.reasonNoteRequired` | اكتب تعليقاً لخيار «أخرى». | Écrivez un commentaire pour « Autre ». | [ ] |
 | `driverApp.pickup.refusal.unknownBarcode` | أحد الرموز الممسوحة لا يخص هذا الطلب. | Un code scanné n'appartient pas à cette commande. | [ ] |
+| `driverApp.pickup.refusal.unknownParcel` | أحد الطرود لا يخص هذه المهمة. | Un colis n'appartient pas à cette mission. | [ ] |
 | `driverApp.pickup.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.pickup.scan` | مسح الطرود | Scanner les colis | [ ] |
 | `driverApp.pickup.step` | الخطوة 1 من 2: الاستلام | Étape 1 sur 2 : collecte | [ ] |

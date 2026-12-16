@@ -46,6 +46,9 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
     case "reasonNoteRequired":
     case "photoUsed":
     case "invalidRequest":
+    case "unknownParcel":
+    case "parcelState":
+    case "offline":
       return null;
   }
 }

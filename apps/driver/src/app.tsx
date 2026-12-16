@@ -4,6 +4,10 @@ import { LocaleLayout } from "@/components/locale-layout";
 import { RequireSession } from "@/components/require-session";
 import { Shell } from "@/components/shell";
 import { readStoredLocale } from "@/lib/locale";
+import { DeliveryCodeScreen } from "@/screens/delivery-code";
+import { DeliveryDoneScreen } from "@/screens/delivery-done";
+import { DeliveryFailedScreen } from "@/screens/delivery-failed";
+import { DeliveryPhotoScreen } from "@/screens/delivery-photo";
 import { DevScreen } from "@/screens/dev";
 import { HomeScreen } from "@/screens/home";
 import { MissionDetailScreen } from "@/screens/mission-detail";
@@ -44,6 +48,10 @@ export function App() {
               <Route path="missions/:id" element={<MissionDetailScreen />} />
               <Route path="missions/:id/scan" element={<ScanScreen />} />
               <Route path="missions/:id/collecte-impossible" element={<PickupFailedScreen />} />
+              <Route path="missions/:id/remise/:parcelId" element={<DeliveryCodeScreen />} />
+              <Route path="missions/:id/remise/:parcelId/photo" element={<DeliveryPhotoScreen />} />
+              <Route path="missions/:id/echec" element={<DeliveryFailedScreen />} />
+              <Route path="missions/:id/termine" element={<DeliveryDoneScreen />} />
               <Route path="caisse" element={<NotYetScreen />} />
               <Route path="profil" element={<ProfileScreen />} />
             </Route>

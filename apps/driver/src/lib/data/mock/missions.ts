@@ -6,7 +6,14 @@ import {
   type MissionStatus,
 } from "@fastgo/domain";
 import { now } from "../../clock";
-import { FIXTURE_MISSIONS, type FixtureMission } from "../fixtures/missions";
+import { proofKinds } from "../../delivery-proof";
+import {
+  DELIVERY_ITERATIONS,
+  DELIVERY_SALT,
+  DELIVERY_SECRETS,
+  FIXTURE_MISSIONS,
+  type FixtureMission,
+} from "../fixtures/missions";
 import type {
   DriverAuthPort,
   DutyPort,
@@ -14,16 +21,48 @@ import type {
   MissionPort,
   MissionRefusal,
   PhotoResult,
+  ProofOutcome,
+  ProofRefusal,
+  ProofRejectReason,
   RefuseResult,
 } from "../ports";
-import { MISSIONS_KEY, PHOTOS_KEY, readTable, writeTable } from "./tables";
+import { MISSIONS_KEY, OFFLINE_KEY, PHOTOS_KEY, readTable, writeTable } from "./tables";
 import { readItem } from "../../storage";
+
+/**
+ * R401: wrong codes allowed for a parcel (the phone's offline wrongs and the online ones share the count), then the parcel goes to an agent.
+ * PROVISIONAL, Helmi 15 Dec: the cahier gives no value ([À FIXER], GOFAST decides; the contract: "a server setting with no value").
+ * It lives in the mock only, never in `packages/domain`: the real limit is the server's setting.
+ */
+export const R401_MAX_WRONG_CODES = 5;
+/** The offline check of the mock is valid 12 hours (the contract's provisional value, `OfflineCheck`). */
+const OFFLINE_VALID_MS = 12 * 3_600_000;
 
 /**
  * A stored mission: the fixture shape plus the reason of a refusal and, once the pickup is over, its event (id, and the barcodes taken).
  * The row keeps what the server holds back (the delivery name, and the parcels of an offer).
  */
+type ParcelRow = {
+  status: "in_transit" | "handed_over" | "delivery_failed";
+  /** The wrong codes counted for R401 (offline reports and online tries). */
+  wrong: number;
+  /** R401 gate: the parcel answers `agentRequired` to any further proof. */
+  gated: boolean;
+};
+/** What a replayed proof answers again (the first verdict). */
+type StoredVerdict =
+  | { kind: "answer"; status: "verified" | "rejected"; reason: ProofRejectReason | null }
+  | { kind: "codeInvalid"; attemptsLeft: number }
+  | { kind: "agentRequired" };
+type DeliveryEvent =
+  | { type: "proof"; refId: string; occurredAt: string; verdict: StoredVerdict }
+  | { type: "deliveryFailed"; refId: string; occurredAt: string };
+
 export type Row = FixtureMission & {
+  /** LIV-06: the delivery parcels' state, by parcel id. A parcel with no entry is `in_transit` with no wrong code. */
+  deliveryParcels?: Record<string, ParcelRow>;
+  /** LIV-06: the delivery events this mission took (proofs and `deliveryFailed`), by event id, for the replay by event. */
+  deliveryEvents?: Record<string, DeliveryEvent>;
   refusalReason?: string;
   endEventId?: string;
   endEventType?: "pickedUp" | "pickupFailed";
@@ -70,11 +109,45 @@ export function toMission(row: Row): Mission {
   delete mission.endEventType;
   delete mission.endEventAt;
   delete mission.taken;
+  delete mission.deliveryParcels;
+  delete mission.deliveryEvents;
   // An offer shows the totals only: the contract sends `items` from `accepted` on.
   if (row.status === "proposed")
     return { ...(mission as Mission), items: [], delivery: { ...row.delivery, name: null } };
-  return mission as Mission;
+  return {
+    ...(mission as Mission),
+    items: row.items.map((i) => ({ ...i, offlineCheck: offlineCheckOf(row, i.parcelId) })),
+  };
 }
+
+/**
+ * R402: the check of a parcel of an `accepted` or `arrived` delivery, while the parcel is `in_transit` with attempts left (the contract
+ * sends none otherwise). Built from the fixture secrets at the mock server's time; a parcel with no secret has none.
+ */
+function offlineCheckOf(row: Row, parcelId: string): Mission["items"][number]["offlineCheck"] {
+  const secret = DELIVERY_SECRETS[parcelId];
+  const parcel = row.deliveryParcels?.[parcelId];
+  const left = R401_MAX_WRONG_CODES - (parcel?.wrong ?? 0);
+  if (
+    secret === undefined ||
+    row.kind !== "delivery" ||
+    (row.status !== "accepted" && row.status !== "arrived") ||
+    (parcel !== undefined && (parcel.status !== "in_transit" || parcel.gated)) ||
+    left < 1
+  )
+    return null;
+  return {
+    alg: "pbkdf2-sha256-t8",
+    salt: DELIVERY_SALT,
+    iterations: DELIVERY_ITERATIONS,
+    fingerprint: secret.fingerprint,
+    maxAttempts: left,
+    validUntil: new Date(now() + OFFLINE_VALID_MS).toISOString(),
+  };
+}
+
+/** Dev switch (e2e): the network is "down" for the writes of the delivery. */
+const mockOffline = () => readItem(OFFLINE_KEY) === "1";
 
 /** `expiresAt` null: no delay is set, the offer never expires. Set and past (or unreadable): fail closed, it can no longer be answered. */
 const isPastExpiry = (row: Row, at: number): boolean =>
@@ -151,6 +224,8 @@ export function createMockMissionPort(
     event: { eventId: string; occurredAt: string },
   ): "free" | "replay" | "reused" {
     for (const row of missions.values()) {
+      if (row.driverId === driverId && row.deliveryEvents?.[event.eventId] !== undefined)
+        return "reused";
       if (row.driverId !== driverId || row.endEventId !== event.eventId) continue;
       return row.id === missionId &&
         row.endEventType === type &&
@@ -169,6 +244,30 @@ export function createMockMissionPort(
     if (row.status === "expired" || (row.status === "proposed" && isPastExpiry(row, at)))
       return "expired";
     return row.status === "proposed" ? null : "notOffered";
+  }
+
+  /**
+   * The event id of a delivery proof or `deliveryFailed`, scoped to this driver: free, the replay (same type, id of the parcel or mission,
+   * and `occurred_at`) with its first verdict, or reused for anything else (also by a pickup event).
+   */
+  function deliveryEventUse(
+    missions: Map<string, Row>,
+    driverId: string,
+    eventId: string,
+    type: DeliveryEvent["type"],
+    refId: string,
+    occurredAt: string,
+  ): { use: "free" } | { use: "reused" } | { use: "replay"; event: DeliveryEvent } {
+    for (const row of missions.values()) {
+      if (row.driverId !== driverId) continue;
+      const event = row.deliveryEvents?.[eventId];
+      if (event !== undefined)
+        return event.type === type && event.refId === refId && event.occurredAt === occurredAt
+          ? { use: "replay", event }
+          : { use: "reused" };
+      if (row.endEventId === eventId) return { use: "reused" };
+    }
+    return { use: "free" };
   }
 
   function save(missions: Map<string, Row>, next: Row): boolean {
@@ -264,6 +363,7 @@ export function createMockMissionPort(
     },
 
     async uploadPhoto(missionId, file, key): Promise<PhotoResult> {
+      if (mockOffline()) return { ok: false, reason: "unavailable" };
       // The contract checks the file (400) before the mission (404).
       if ((file.type !== "image/jpeg" && file.type !== "image/png") || file.size > PHOTO_MAX_BYTES)
         return { ok: false, reason: "invalidPhoto" };
@@ -309,6 +409,275 @@ export function createMockMissionPort(
       };
       if (!writeTable(PHOTOS_KEY, new Map(photos).set(failure.photoId, { ...photo, used: true })))
         return refused("unavailable");
+      if (!save(missions, next)) return refused("unavailable");
+      return { ok: true, mission: toMission(next), serverNow: serverNow() };
+    },
+
+    async submitProof(missionId, parcelId, request): Promise<ProofOutcome> {
+      const out = (reason: Exclude<ProofRefusal, "codeInvalid">): ProofOutcome => ({
+        ok: false,
+        reason,
+        serverNow: serverNow(),
+      });
+      // 1. The shape (400): a `photo` proof needs the position; the time is not ahead of the server.
+      if (request.proof.kind === "photo" && request.position === undefined)
+        return out("positionRequired");
+      const capturedAt = Date.parse(request.occurredAt);
+      if (Number.isNaN(capturedAt) || capturedAt > now()) return out("invalidTime");
+      if (request.proof.kind === "code" && !/^[0-9]{4}$/.test(request.proof.code))
+        return out("invalidRequest");
+      if (mockOffline()) return out("offline");
+      const own = ownRow(missionId);
+      // 2. 404: the parcel is one of this driver's delivery missions.
+      if (own === null || !own.row.items.some((i) => i.parcelId === parcelId))
+        return out("notFound");
+      const { driverId, missions, row } = own;
+      if (row.kind !== "delivery") return out("notFound");
+      // 3. 4. Replay by event, or the id was used for something else.
+      const used = deliveryEventUse(
+        missions,
+        driverId,
+        request.eventId,
+        "proof",
+        parcelId,
+        request.occurredAt,
+      );
+      if (used.use === "reused") return out("eventReused");
+      if (used.use === "replay" && used.event.type === "proof") {
+        const v = used.event.verdict;
+        if (v.kind === "codeInvalid")
+          return {
+            ok: false,
+            reason: "codeInvalid",
+            attemptsLeft: v.attemptsLeft,
+            serverNow: serverNow(),
+          };
+        if (v.kind === "agentRequired") return out("agentRequired");
+        return {
+          ok: true,
+          status: v.status,
+          reason: v.reason,
+          missionStatus: row.status,
+          serverNow: serverNow(),
+        };
+      }
+      const proof = request.proof;
+      // 4a. The images: of this mission, unused, and not the same twice.
+      const photos = readTable(PHOTOS_KEY, isPhotoRow);
+      const photoIds =
+        proof.kind === "photo"
+          ? [proof.photoId]
+          : proof.kind === "signatureAndPhoto"
+            ? [proof.signaturePhotoId, proof.photoId]
+            : [];
+      if (
+        new Set(photoIds).size !== photoIds.length ||
+        photoIds.some((id) => {
+          const photo = photos.get(id);
+          return photo === undefined || photo.missionId !== missionId || photo.used;
+        })
+      )
+        return out("photoUsed");
+      // 4b. The kind the level does not take.
+      if (!proofKinds(row.proofLevel).includes(proof.kind)) return out("proofKindNotAllowed");
+      // 5. The state: online, the mission must be `arrived` and the parcel `in_transit`.
+      const parcels = { ...(row.deliveryParcels ?? {}) };
+      const parcel: ParcelRow = parcels[parcelId] ?? {
+        status: "in_transit",
+        wrong: 0,
+        gated: false,
+      };
+      if (row.status !== "arrived" || parcel.status !== "in_transit") return out("illegalMove");
+      const store = (
+        nextParcel: ParcelRow,
+        verdict: StoredVerdict,
+        photosUsed: boolean,
+      ): boolean => {
+        parcels[parcelId] = nextParcel;
+        const settled = row.items.every(
+          (i) => (parcels[i.parcelId]?.status ?? "in_transit") !== "in_transit",
+        );
+        const next: Row = {
+          ...row,
+          status: settled ? "finished" : row.status,
+          deliveryParcels: parcels,
+          deliveryEvents: {
+            ...row.deliveryEvents,
+            [request.eventId]: {
+              type: "proof",
+              refId: parcelId,
+              occurredAt: request.occurredAt,
+              verdict,
+            },
+          },
+        };
+        if (photosUsed) {
+          const marked = new Map(photos);
+          for (const id of photoIds) marked.set(id, { ...photos.get(id)!, used: true });
+          if (!writeTable(PHOTOS_KEY, marked)) return false;
+        }
+        return save(missions, next);
+      };
+      const answer = (
+        status: "verified" | "rejected",
+        reason: ProofRejectReason | null,
+        finished: boolean,
+      ): ProofOutcome => ({
+        ok: true,
+        status,
+        reason,
+        missionStatus: finished ? "finished" : row.status,
+        serverNow: serverNow(),
+      });
+      const finishedAfter = (self: ParcelRow["status"]) =>
+        row.items.every(
+          (i) =>
+            (i.parcelId === parcelId ? self : (parcels[i.parcelId]?.status ?? "in_transit")) !==
+            "in_transit",
+        );
+      // 6. The R401 gate: any further proof, before the compare.
+      if (parcel.gated || parcel.wrong >= R401_MAX_WRONG_CODES) return out("agentRequired");
+      if (proof.kind !== "code") {
+        // A photo kind compares no code and counts nothing for R401.
+        if (
+          !store(
+            { ...parcel, status: "handed_over" },
+            { kind: "answer", status: "verified", reason: null },
+            true,
+          )
+        )
+          return out("unavailable");
+        return answer("verified", null, finishedAfter("handed_over"));
+      }
+      // 7. The code. The phone's offline wrongs join the count, then its own guess.
+      const secret = DELIVERY_SECRETS[parcelId];
+      const right = proof.code === (secret?.code ?? "4821");
+      const reported = parcel.wrong + proof.offlineFailedAttempts;
+      if (reported >= R401_MAX_WRONG_CODES) {
+        // At or over the attempts the server has left: a tampered app (R404), same rejected path, the gate closes.
+        const verdict: StoredVerdict = proof.checkedOffline
+          ? { kind: "answer", status: "rejected", reason: "codeInvalid" }
+          : { kind: "agentRequired" };
+        if (!store({ ...parcel, wrong: reported, gated: true }, verdict, false))
+          return out("unavailable");
+        return proof.checkedOffline
+          ? answer("rejected", "codeInvalid", false)
+          : out("agentRequired");
+      }
+      if (right) {
+        if (
+          !store(
+            { status: "handed_over", wrong: reported, gated: false },
+            { kind: "answer", status: "verified", reason: null },
+            false,
+          )
+        )
+          return out("unavailable");
+        return answer("verified", null, finishedAfter("handed_over"));
+      }
+      const wrong = reported + 1;
+      if (proof.checkedOffline) {
+        // The phone passed it (a bucket of codes) but the full check fails: 200 rejected, the gate closes (R401 gate after an offline `codeInvalid`).
+        if (
+          !store(
+            { ...parcel, wrong, gated: true },
+            { kind: "answer", status: "rejected", reason: "codeInvalid" },
+            false,
+          )
+        )
+          return out("unavailable");
+        return answer("rejected", "codeInvalid", false);
+      }
+      const gated = wrong >= R401_MAX_WRONG_CODES;
+      const left = R401_MAX_WRONG_CODES - wrong;
+      if (
+        !store(
+          { ...parcel, wrong, gated },
+          gated ? { kind: "agentRequired" } : { kind: "codeInvalid", attemptsLeft: left },
+          false,
+        )
+      )
+        return out("unavailable");
+      return gated
+        ? out("agentRequired")
+        : { ok: false, reason: "codeInvalid", attemptsLeft: left, serverNow: serverNow() };
+    },
+
+    async deliveryFailed(missionId, failure) {
+      if (mockOffline()) return refused("offline");
+      const own = ownRow(missionId);
+      if (own === null) return refused("notFound");
+      const { driverId, missions, row } = own;
+      // The contract's order: the mission's own `illegalMove`, the replay, the shape, the time, the parcels, the photos, the parcel state.
+      if (NEVER_ACCEPTED.includes(row.status) || row.kind !== "delivery")
+        return refused("illegalMove");
+      const used = deliveryEventUse(
+        missions,
+        driverId,
+        failure.eventId,
+        "deliveryFailed",
+        missionId,
+        failure.occurredAt,
+      );
+      if (used.use === "reused") return refused("eventReused");
+      if (used.use === "replay")
+        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      if (row.status !== "arrived") return refused("illegalMove");
+      const ids = failure.parcels.map((p) => p.parcelId);
+      if (
+        ids.length === 0 ||
+        new Set(ids).size !== ids.length ||
+        failure.parcels.some((p) => !FAILURE_REASONS.includes(p.reasonCode))
+      )
+        return refused("invalidRequest");
+      if (
+        failure.parcels.some((p) => p.reasonCode === "other" && (p.reasonNote ?? "").trim() === "")
+      )
+        return refused("reasonNoteRequired");
+      const capturedAt = Date.parse(failure.occurredAt);
+      if (Number.isNaN(capturedAt) || capturedAt > now()) return refused("invalidTime");
+      const known = new Set(row.items.map((i) => i.parcelId));
+      if (ids.some((id) => !known.has(id))) return refused("unknownParcel");
+      const photos = readTable(PHOTOS_KEY, isPhotoRow);
+      const photoIds = failure.parcels.map((p) => p.photoId);
+      if (
+        new Set(photoIds).size !== photoIds.length ||
+        photoIds.some((id) => {
+          const photo = photos.get(id);
+          return photo === undefined || photo.missionId !== missionId || photo.used;
+        })
+      )
+        return refused("photoUsed");
+      const parcels = { ...(row.deliveryParcels ?? {}) };
+      if (ids.some((id) => (parcels[id]?.status ?? "in_transit") !== "in_transit"))
+        return refused("parcelState");
+      for (const p of failure.parcels) {
+        const before = parcels[p.parcelId] ?? { status: "in_transit", wrong: 0, gated: false };
+        parcels[p.parcelId] = {
+          ...before,
+          status: "delivery_failed",
+          wrong: before.wrong + p.offlineFailedAttempts,
+        };
+      }
+      const settled = row.items.every(
+        (i) => (parcels[i.parcelId]?.status ?? "in_transit") !== "in_transit",
+      );
+      const next: Row = {
+        ...row,
+        status: settled ? "finished" : row.status,
+        deliveryParcels: parcels,
+        deliveryEvents: {
+          ...row.deliveryEvents,
+          [failure.eventId]: {
+            type: "deliveryFailed",
+            refId: missionId,
+            occurredAt: failure.occurredAt,
+          },
+        },
+      };
+      const marked = new Map(photos);
+      for (const id of photoIds) marked.set(id, { ...photos.get(id)!, used: true });
+      if (!writeTable(PHOTOS_KEY, marked)) return refused("unavailable");
       if (!save(missions, next)) return refused("unavailable");
       return { ok: true, mission: toMission(next), serverNow: serverNow() };
     },

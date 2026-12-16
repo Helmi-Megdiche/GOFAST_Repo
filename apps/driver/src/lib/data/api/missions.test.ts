@@ -9,7 +9,10 @@ const OFFERED = "2026-12-15T09:59:00.000Z";
 
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
-const errorBody = (code: string, fields: { name: string; reason: string }[] = []) => ({
+const errorBody = (
+  code: string,
+  fields: { name: string; reason: string; details?: Record<string, number> }[] = [],
+) => ({
   error: { code, message: "x", fields, trace_id: "t1" },
 });
 const stop = (name: string | null, window: { start_at: string; end_at: string } | null = null) => ({
@@ -123,8 +126,16 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
       },
       parcels: { count: 2, size: "small", weightGrams: 2000 },
       items: [
-        { parcelId: "77777777-7777-4777-8777-777777777771", barcode: "FG-7K4M-2QXP-1" },
-        { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "FG-7K4M-2QXP-2" },
+        {
+          parcelId: "77777777-7777-4777-8777-777777777771",
+          barcode: "FG-7K4M-2QXP-1",
+          offlineCheck: null,
+        },
+        {
+          parcelId: "77777777-7777-4777-8777-777777777772",
+          barcode: "FG-7K4M-2QXP-2",
+          offlineCheck: null,
+        },
       ],
       cashMillimes: 48_500,
       proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
@@ -362,8 +373,16 @@ describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)
 
   it("LIV-05 the contract's items become the mission's parcels (empty when omitted)", () => {
     expect(toMission(wire({ status: "accepted" }) as never).items).toEqual([
-      { parcelId: "77777777-7777-4777-8777-777777777771", barcode: "FG-7K4M-2QXP-1" },
-      { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "FG-7K4M-2QXP-2" },
+      {
+        parcelId: "77777777-7777-4777-8777-777777777771",
+        barcode: "FG-7K4M-2QXP-1",
+        offlineCheck: null,
+      },
+      {
+        parcelId: "77777777-7777-4777-8777-777777777772",
+        barcode: "FG-7K4M-2QXP-2",
+        offlineCheck: null,
+      },
     ]);
     const bare = wire({ parcels: { count: 2, size: "small", weight_grams: 1 } });
     expect(toMission(bare as never).items).toEqual([]);
@@ -583,5 +602,323 @@ describe("LIV-05 R502 T21 an unmapped 400 is final (invalidRequest)", () => {
     expect(
       await call(setup(async () => json(500, errorBody("INTERNAL_ERROR"))).port),
     ).toMatchObject({ reason: "unavailable" });
+    // 401 is a lost session, not a final answer: send it again after signing in
+    expect(await call(setup(async () => json(401, errorBody("AUTH_REQUIRED"))).port)).toMatchObject(
+      { reason: "unavailable" },
+    );
+  });
+});
+
+const PARCEL = "0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f";
+const PHOTO_A = "88888888-8888-4888-8888-888888888881";
+const PHOTO_B = "88888888-8888-4888-8888-888888888882";
+const verr = (name: string, reason: string, details?: Record<string, number>) =>
+  errorBody("VALIDATION_FAILED", [{ name, reason, ...(details ? { details } : {}) }]);
+
+describe("R402 MissionParcel.offline_check to the screens", () => {
+  it("R402 maps every field of the check, snake_case to camelCase, and null stays null", () => {
+    const check = {
+      alg: "pbkdf2-sha256-t8",
+      salt: "AAECAwQFBgcICQoLDA0ODw",
+      iterations: 100_000,
+      fingerprint: "b6",
+      max_attempts: 2,
+      valid_until: "2026-12-15T21:00:00Z",
+    };
+    const m = wire({
+      kind: "delivery",
+      status: "accepted",
+      parcels: {
+        count: 2,
+        size: "small",
+        weight_grams: 1,
+        items: [
+          { parcel_id: PARCEL, barcode: "B1", offline_check: check },
+          { parcel_id: "77777777-7777-4777-8777-777777777772", barcode: "B2", offline_check: null },
+        ],
+      },
+    });
+    expect(toMission(m as never).items).toEqual([
+      {
+        parcelId: PARCEL,
+        barcode: "B1",
+        offlineCheck: {
+          alg: "pbkdf2-sha256-t8",
+          salt: "AAECAwQFBgcICQoLDA0ODw",
+          iterations: 100_000,
+          fingerprint: "b6",
+          maxAttempts: 2,
+          validUntil: "2026-12-15T21:00:00Z",
+        },
+      },
+      { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "B2", offlineCheck: null },
+    ]);
+  });
+});
+
+describe("LIV-06 LIV-07 R401 T15 T16 POST /v1/parcels/{id}/proofs", () => {
+  const request = {
+    eventId: EVENT,
+    occurredAt: "2026-12-15T09:59:30.000Z",
+    clientSentAt: "2026-12-15T10:00:00.000Z",
+  };
+  const code = {
+    kind: "code",
+    code: "4821",
+    checkedOffline: true,
+    offlineFailedAttempts: 1,
+  } as const;
+  const send = (port: ReturnType<typeof setup>["port"], over = {}) =>
+    port.submitProof(MISSION, PARCEL, { ...request, proof: code, ...over });
+  const ok = (over = {}) => ({
+    parcel_id: PARCEL,
+    proof_status: "verified",
+    reason: null,
+    mission_status: "finished",
+    ...over,
+  });
+
+  it("T16 sends the code proof in the contract's shape to the parcel's route and returns the outcome", async () => {
+    const { port, fetchImpl } = setup(async () => json(200, ok()));
+    expect(await send(port)).toEqual({
+      ok: true,
+      status: "verified",
+      reason: null,
+      missionStatus: "finished",
+      serverNow: NOW,
+    });
+    const r = fetchImpl.mock.calls[0]![0];
+    expect(r.method).toBe("POST");
+    expect(new URL(r.url).pathname).toBe(`/v1/parcels/${PARCEL}/proofs`);
+    expect(await bodyOf(r)).toEqual({
+      event_id: EVENT,
+      occurred_at: request.occurredAt,
+      client_sent_at: request.clientSentAt,
+      proof: { kind: "code", code: "4821", checked_offline: true, offline_failed_attempts: 1 },
+    });
+  });
+
+  it("LIV-07 sends photo and signatureAndPhoto proofs with the position as accuracy_m", async () => {
+    const { port, fetchImpl } = setup(async () => json(200, ok()));
+    const position = { lat: 36.8, lng: 10.18, accuracyM: 12 };
+    await send(port, { position, proof: { kind: "photo", photoId: PHOTO_A } });
+    await send(port, {
+      proof: { kind: "signatureAndPhoto", signaturePhotoId: PHOTO_A, photoId: PHOTO_B },
+    });
+    expect(await bodyOf(fetchImpl.mock.calls[0]![0])).toMatchObject({
+      position: { lat: 36.8, lng: 10.18, accuracy_m: 12 },
+      proof: { kind: "photo", photo_id: PHOTO_A },
+    });
+    const second = (await bodyOf(fetchImpl.mock.calls[1]![0])) as Record<string, unknown>;
+    expect(second.position).toBeUndefined();
+    expect(second.proof).toEqual({
+      kind: "signatureAndPhoto",
+      signature_photo_id: PHOTO_A,
+      photo_id: PHOTO_B,
+    });
+  });
+
+  it.each(["codeInvalid", "timeOutOfWindow", "clockUntrusted", "missionEnded", "stateChanged"])(
+    "T16 200 rejected %s is an outcome, not a refusal",
+    async (reason) => {
+      const { port } = setup(async () =>
+        json(200, ok({ proof_status: "rejected", reason, mission_status: "arrived" })),
+      );
+      expect(await send(port)).toMatchObject({
+        ok: true,
+        status: "rejected",
+        reason,
+        missionStatus: "arrived",
+      });
+    },
+  );
+
+  it.each([
+    ["400 position required", 400, verr("position", "required"), "positionRequired"],
+    ["400 proof.photo_id photoUsed", 400, verr("proof.photo_id", "photoUsed"), "photoUsed"],
+    ["400 proof.photo_id unknownPhoto", 400, verr("proof.photo_id", "unknownPhoto"), "photoUsed"],
+    [
+      "400 proof.signature_photo_id",
+      400,
+      verr("proof.signature_photo_id", "unknownPhoto"),
+      "photoUsed",
+    ],
+    ["400 occurred_at", 400, verr("occurred_at", "ahead"), "invalidTime"],
+    ["400 client_sent_at", 400, verr("client_sent_at", "ahead"), "invalidTime"],
+    ["400 another field", 400, verr("proof.code", "pattern"), "invalidRequest"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
+    ["404", 404, errorBody("NOT_FOUND"), "notFound"],
+    ["409 eventReused", 409, conflict("event_id", "eventReused"), "eventReused"],
+    ["409 illegalMove", 409, conflict("status", "illegalMove"), "illegalMove"],
+    ["409 busy", 409, conflict("request", "busy"), "unavailable"],
+    [
+      "422 agentRequired",
+      422,
+      errorBody("RULE_REFUSED", [{ name: "proof.code", reason: "agentRequired" }]),
+      "agentRequired",
+    ],
+    [
+      "422 proofKindNotAllowed",
+      422,
+      errorBody("RULE_REFUSED", [{ name: "proof.kind", reason: "proofKindNotAllowed" }]),
+      "proofKindNotAllowed",
+    ],
+    [
+      "422 another rule",
+      422,
+      errorBody("RULE_REFUSED", [{ name: "x", reason: "y" }]),
+      "unavailable",
+    ],
+    ["500", 500, errorBody("INTERNAL_ERROR"), "unavailable"],
+  ])("LIV-06 %s answers %s", async (_name, status, body, reason) => {
+    const { port } = setup(async () => json(status, body));
+    expect(await send(port)).toEqual({ ok: false, reason, serverNow: NOW });
+  });
+
+  it("T15 422 codeInvalid carries details.attempts_left (null when absent)", async () => {
+    const wrong = (details?: Record<string, number>) =>
+      json(422, {
+        error: {
+          code: "RULE_REFUSED",
+          message: "x",
+          fields: [{ name: "proof.code", reason: "codeInvalid", details }],
+          trace_id: "t",
+        },
+      });
+    const online = { kind: "code", code: "0000", checkedOffline: false, offlineFailedAttempts: 0 };
+    expect(
+      await send(setup(async () => wrong({ attempts_left: 3 })).port, { proof: online }),
+    ).toEqual({ ok: false, reason: "codeInvalid", attemptsLeft: 3, serverNow: NOW });
+    expect(await send(setup(async () => wrong()).port, { proof: online })).toEqual({
+      ok: false,
+      reason: "codeInvalid",
+      attemptsLeft: null,
+      serverNow: NOW,
+    });
+  });
+
+  it("T16 a lost answer is offline (the phone may run the R402 check); a 200 with an unreadable body is unavailable (the same event id is sent again)", async () => {
+    expect(await send(setup(async () => Promise.reject(new TypeError("cut"))).port)).toMatchObject({
+      ok: false,
+      reason: "offline",
+    });
+    expect(await send(setup(async () => json(200, { parcel_id: "other" })).port)).toMatchObject({
+      reason: "unavailable",
+    });
+  });
+
+  it("T16 a 401 tells onUnauthorized", async () => {
+    const { port, onUnauthorized } = setup(async () => json(401, errorBody("AUTH_REQUIRED")));
+    await send(port);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T18 R501 R502 POST /v1/missions/{id}/events (deliveryFailed)", () => {
+  const failure = {
+    eventId: EVENT,
+    occurredAt: "2026-12-15T09:59:30.000Z",
+    position: { lat: 36.8, lng: 10.18, accuracyM: 8 },
+    parcels: [
+      {
+        parcelId: PARCEL,
+        reasonCode: "other" as const,
+        reasonNote: "Portail fermé",
+        photoId: PHOTO_A,
+        offlineFailedAttempts: 2,
+      },
+      {
+        parcelId: "p2",
+        reasonCode: "recipientAbsent" as const,
+        photoId: PHOTO_B,
+        offlineFailedAttempts: 0,
+      },
+    ],
+  };
+
+  it("T18 sends the parcels one by one with their own photo, the note only when given, and returns the mission", async () => {
+    const { port, fetchImpl } = setup(async () =>
+      json(200, wire({ kind: "delivery", status: "finished" })),
+    );
+    const result = await port.deliveryFailed(MISSION, failure);
+    expect(result.ok && result.mission.status).toBe("finished");
+    expect(await bodyOf(fetchImpl.mock.calls[0]![0])).toEqual({
+      event_id: EVENT,
+      occurred_at: failure.occurredAt,
+      client_sent_at: expect.any(String),
+      type: "deliveryFailed",
+      position: { lat: 36.8, lng: 10.18, accuracy_m: 8 },
+      parcels: [
+        {
+          parcel_id: PARCEL,
+          reason_code: "other",
+          reason_note: "Portail fermé",
+          photo_id: PHOTO_A,
+          offline_failed_attempts: 2,
+        },
+        {
+          parcel_id: "p2",
+          reason_code: "recipientAbsent",
+          photo_id: PHOTO_B,
+          offline_failed_attempts: 0,
+        },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      "400 parcels[0].parcel_id unknownParcel",
+      400,
+      verr("parcels[0].parcel_id", "unknownParcel"),
+      "unknownParcel",
+    ],
+    [
+      "400 parcels[1].reason_note required",
+      400,
+      verr("parcels[1].reason_note", "required"),
+      "reasonNoteRequired",
+    ],
+    [
+      "400 parcels[0].photo_id photoUsed",
+      400,
+      verr("parcels[0].photo_id", "photoUsed"),
+      "photoUsed",
+    ],
+    ["400 photo_id unknownPhoto", 400, verr("photo_id", "unknownPhoto"), "photoUsed"],
+    ["400 occurred_at", 400, verr("occurred_at", "ahead"), "invalidTime"],
+    ["400 another field", 400, verr("parcels", "tooMany"), "invalidRequest"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
+    ["404", 404, errorBody("NOT_FOUND"), "notFound"],
+    ["409 parcels[0].status", 409, conflict("parcels[0].status", "illegalMove"), "parcelState"],
+    ["409 status", 409, conflict("status", "illegalMove"), "illegalMove"],
+    ["409 eventReused", 409, conflict("event_id", "eventReused"), "eventReused"],
+    ["500", 500, errorBody("INTERNAL_ERROR"), "unavailable"],
+  ])("T18 deliveryFailed %s answers %s", async (_name, status, body, reason) => {
+    const { port } = setup(async () => json(status, body));
+    expect(await port.deliveryFailed(MISSION, failure)).toEqual({
+      ok: false,
+      reason,
+      serverNow: NOW,
+    });
+  });
+
+  it("T18 a lost answer is offline, and pickedUp keeps illegalMove on parcels[i].status", async () => {
+    expect(
+      await setup(async () => Promise.reject(new TypeError("cut"))).port.deliveryFailed(
+        MISSION,
+        failure,
+      ),
+    ).toMatchObject({ reason: "offline" });
+    const { port } = setup(async () => json(409, conflict("parcels[0].status", "illegalMove")));
+    expect(
+      await port.pickedUp(MISSION, {
+        eventId: EVENT,
+        occurredAt: failure.occurredAt,
+        barcodes: ["B"],
+      }),
+    ).toMatchObject({
+      reason: "illegalMove",
+    });
   });
 });

@@ -14,6 +14,8 @@ export const PIN_STATE_KEY = "fg.driver.mock.pinState";
 export const DUTY_KEY = "fg.driver.mock.duty";
 export const MISSIONS_KEY = "fg.driver.mock.missions";
 export const PHOTOS_KEY = "fg.driver.mock.photos";
+/** Dev switch (e2e): "1" makes the mock "server" unreachable for proofs, failed deliveries and photo uploads (they answer `unavailable`). */
+export const OFFLINE_KEY = "fg.driver.mock.offline";
 
 export function readTable<T>(key: string, isRow: (value: unknown) => value is T): Map<string, T> {
   const rows = new Map<string, T>();

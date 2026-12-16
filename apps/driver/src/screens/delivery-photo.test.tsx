@@ -1,0 +1,188 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { IntlProvider } from "use-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages } from "@fastgo/i18n";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const t = messages.fr.driverApp;
+const NOW = "2026-12-09T10:00:00.000Z";
+const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
+const POSITION = { lat: 36.8, lng: 10.18, accuracyM: 12 };
+const port = { submitProof: vi.fn(), uploadPhoto: vi.fn() };
+const lockedIds = new Set<string>();
+const delivery = {
+  parcelState: vi.fn(() => "inTransit"),
+  wrongCount: vi.fn(() => 0),
+  reported: vi.fn(),
+  isLocked: vi.fn((id: string) => lockedIds.has(id)),
+  lock: vi.fn((id: string) => void lockedIds.add(id)),
+  settle: vi.fn(),
+  finish: vi.fn(),
+};
+const position = vi.fn();
+
+vi.mock("@/lib/data", () => ({ missionPort: () => port }));
+vi.mock("@/lib/position", () => ({ currentPosition: (ms: number) => position(ms) }));
+vi.mock("@/lib/photo", () => ({ preparePhoto: () => Promise.resolve(new Blob(["x"])) }));
+vi.mock("@/components/missions-provider", () => ({
+  useMissions: () => ({
+    refresh: () => Promise.resolve(),
+    noteServerTime: () => {},
+    serverNowMs: () => Date.parse(NOW),
+    delivery,
+  }),
+}));
+
+vi.mock("@/components/signature-pad", () => ({
+  SignaturePad: ({
+    canvasRef,
+    onSignedChange,
+  }: {
+    canvasRef: { current: unknown };
+    onSignedChange: (v: boolean) => void;
+  }) => (
+    <button
+      type="button"
+      data-sign
+      onClick={() => {
+        canvasRef.current = { toBlob: (cb: (b: Blob) => void) => cb(new Blob(["s"])) };
+        onSignedChange(true);
+      }}
+    >
+      sign
+    </button>
+  ),
+}));
+
+const { PhotoStep } = await import("./delivery-photo");
+const { CodeStep } = await import("./delivery-code");
+
+let root: Root;
+let host: HTMLElement;
+const mission = (proofLevel = "codeOrPhotoWithPosition") =>
+  ({
+    id: "m1",
+    kind: "delivery",
+    status: "arrived",
+    trackingCode: "FG-X",
+    proofLevel,
+    delivery: { name: null },
+    items: [{ parcelId: PARCEL, barcode: "FG-X-1", offlineCheck: null }],
+  }) as never;
+
+async function render(node: React.ReactNode) {
+  await act(async () => {
+    root.render(
+      <IntlProvider locale="fr" messages={messages.fr}>
+        <MemoryRouter>{node}</MemoryRouter>
+      </IntlProvider>,
+    );
+  });
+}
+
+async function takePhotoAndSend() {
+  const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  await act(async () => {
+    Object.defineProperty(file, "files", {
+      value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+      configurable: true,
+    });
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    host.querySelector("form")!.requestSubmit();
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  lockedIds.clear();
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
+  position.mockResolvedValue(POSITION);
+  port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+const refused = (reason: string) => ({ ok: false, reason, serverNow: NOW });
+
+describe("delivery photo screen (R401, R403, T15)", () => {
+  it("T15 agentRequired on a photo proof shows the agent message and blocks any further send", async () => {
+    await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    port.submitProof.mockResolvedValue(refused("agentRequired"));
+    await takePhotoAndSend();
+    expect(host.textContent).toContain(t.code.locked);
+    expect(host.textContent).not.toContain("Le serveur a refusé ces données");
+    expect(host.querySelector("form")).toBeNull();
+    expect(delivery.lock).toHaveBeenCalledWith(PARCEL);
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
+  });
+
+  it("T15 a parcel locked on the code screen shows the agent message on the photo screen and on 'Pas de code'", async () => {
+    lockedIds.add(PARCEL);
+    await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    expect(host.textContent).toContain(t.code.locked);
+    expect(host.querySelector("form")).toBeNull();
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await render(<CodeStep mission={mission()} parcelId={PARCEL} />);
+    expect(host.textContent).toContain(t.code.locked);
+    expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    expect(host.querySelector('a[href$="/photo"]')).toBeNull();
+  });
+
+  it("T15 a rejected photo proof shows its reason and uploads fresh photos on the next send", async () => {
+    await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    port.submitProof.mockResolvedValue({
+      ok: true,
+      status: "rejected",
+      reason: "clockUntrusted",
+      missionStatus: "arrived",
+      serverNow: NOW,
+    });
+    await takePhotoAndSend();
+    expect(host.textContent).toContain(t.delivery.problem.clockUntrusted);
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-2" });
+    port.submitProof.mockResolvedValue(refused("unavailable"));
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it("T15 the position is sent with a signature proof when the phone gives one, one short try (R403)", async () => {
+    await render(<PhotoStep mission={mission("codeOrSignatureAndPhoto")} parcelId={PARCEL} />);
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>("[data-sign]")!.click();
+    });
+    port.submitProof.mockResolvedValue(refused("unavailable"));
+    await takePhotoAndSend();
+    expect(position).toHaveBeenCalledTimes(1);
+    expect(position.mock.calls[0]![0]).toBeLessThanOrEqual(5000);
+    expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
+      position: POSITION,
+      proof: { kind: "signatureAndPhoto" },
+    });
+  });
+
+  it("T15 no position never blocks a signature proof", async () => {
+    position.mockResolvedValue(null);
+    await render(<PhotoStep mission={mission("codeOrSignatureAndPhoto")} parcelId={PARCEL} />);
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>("[data-sign]")!.click();
+    });
+    port.submitProof.mockResolvedValue(refused("unavailable"));
+    await takePhotoAndSend();
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
+    expect(port.submitProof.mock.calls[0]![2].position).toBeUndefined();
+  });
+});

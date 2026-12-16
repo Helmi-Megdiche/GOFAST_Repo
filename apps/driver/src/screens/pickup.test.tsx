@@ -41,8 +41,8 @@ const B = "FG-TEST-0001-2";
 const mission = {
   id: "m1",
   items: [
-    { parcelId: "pa", barcode: A },
-    { parcelId: "pb", barcode: B },
+    { parcelId: "pa", barcode: A, offlineCheck: null },
+    { parcelId: "pb", barcode: B, offlineCheck: null },
   ],
 } as never;
 let root: Root;
@@ -113,6 +113,26 @@ describe("scan screen (LIV-05)", () => {
     expect(port.pickedUp).toHaveBeenCalledTimes(2);
     const second = port.pickedUp.mock.calls[1]![1];
     expect(second).toEqual(first);
+  });
+
+  it("LIV-05 T21 a final refusal clears the pending event: scanning works again and the next send has the new list", async () => {
+    port.pickedUp
+      .mockResolvedValueOnce({ ok: false, reason: "unknownBarcode", serverNow: NOW })
+      .mockResolvedValueOnce({ ok: true, serverNow: NOW });
+    await mount(<ScanStep mission={mission} />);
+    await manual(A);
+    await click(button(t.scan.confirm));
+    await click(button(t.scan.partialConfirm));
+    expect(port.pickedUp).toHaveBeenCalledTimes(1);
+    // Not locked: no "pending" line, the manual entry is back and a new scan is taken.
+    expect(host.textContent).not.toContain(t.pickup.pendingLocked);
+    await manual(B);
+    expect(host.querySelectorAll("ul li")[1]!.textContent).toContain(t.scan.done);
+    await click(button(t.scan.confirm));
+    expect(port.pickedUp).toHaveBeenCalledTimes(2);
+    const second = port.pickedUp.mock.calls[1]![1];
+    expect(second.barcodes).toEqual([A, B]);
+    expect(second.eventId).not.toBe(port.pickedUp.mock.calls[0]![1].eventId);
   });
 
   it("LIV-05 T21 the camera repeating the same code keeps 'Colis scanné', a manual duplicate warns", async () => {

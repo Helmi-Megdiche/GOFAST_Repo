@@ -39,9 +39,13 @@ export function HomeScreen() {
           </div>
         ) : onDuty ? (
           <>
-            {notice === "pickedUp" || notice === "pickupFailed" ? (
+            {notice === "pickedUp" || notice === "pickupFailed" || notice === "deliveryFailed" ? (
               <Alert tone="success" className="mx-4 mt-4 text-start">
-                {notice === "pickedUp" ? t("pickup.doneNotice") : t("pickup.failedNotice")}
+                {notice === "pickedUp"
+                  ? t("pickup.doneNotice")
+                  : notice === "pickupFailed"
+                    ? t("pickup.failedNotice")
+                    : t("deliveryFail.doneNotice")}
               </Alert>
             ) : null}
             {failed ? (
