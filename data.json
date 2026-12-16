@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T18:51:12Z",
+    "readAt":  "2026-12-16T19:51:16Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -251,7 +251,46 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-
+                {
+                    "n":  316,
+                    "title":  "LIV-08 LIV-09 LIV-10 GH-51: driver app cash entry, caisse, handover, offline queue (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "green",
+                    "detail":  "17 of 17 passed",
+                    "group":  "approval",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  315,
+                    "title":  "LIV-08 R703 GH-51: API, driver cash entry on a finished mission (0054) (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "green",
+                    "detail":  "16 of 16 passed",
+                    "group":  "approval",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  314,
+                    "title":  "LIV-02 R305 T13: driver app sends positions while on duty (A3) (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "running",
+                    "detail":  "8 passed, 6 running",
+                    "group":  "running",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  313,
+                    "title":  "LIV-08 GH-51: contract, driver cash entry POST /v1/missions/{id}/cash (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "green",
+                    "detail":  "16 of 16 passed",
+                    "group":  "approval",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                }
             ],
     "mainChecks":  {
                        "state":  "green",
