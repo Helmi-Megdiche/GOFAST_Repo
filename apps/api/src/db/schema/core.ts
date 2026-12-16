@@ -520,7 +520,9 @@ export const driverPositions = core.table("driver_positions", {
   eventId: uuid("event_id").notNull(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
-  location: customType<{ data: string }>({ dataType: () => "geometry(Point, 4326)" })("location").notNull(),
+  location: customType<{ data: string }>({ dataType: () => "geometry(Point, 4326)" })(
+    "location",
+  ).notNull(),
   accuracyM: doublePrecision("accuracy_m").notNull(),
 });
 

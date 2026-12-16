@@ -72,7 +72,7 @@ alter table core.driver_positions force row level security;
 revoke all on core.driver_positions from public;
 
 -- ---- what the writers may read and write --------------------------------------------------------------------------------------------------
--- The driver writer: the periods, the positions of the caller, the platform of a new phone, `position_at`.
+-- The driver writer: the periods, the positions of the caller, the platform of a new phone (written right after the insert, by the enrolment), `position_at`.
 grant select, insert on core.driver_duty_periods to fastgo_driver_writer;
 grant update (ends_at) on core.driver_duty_periods to fastgo_driver_writer;
 create policy driver_writer_select on core.driver_duty_periods for select to fastgo_driver_writer using (true);
@@ -84,7 +84,7 @@ create policy driver_writer_select_mine on core.driver_positions for select to f
 create policy driver_writer_insert_mine on core.driver_positions for insert to fastgo_driver_writer with check (driver_id = core.app_user_id());
 grant select (position_at) on core.driver_duty to fastgo_driver_writer;
 grant update (position_at) on core.driver_duty to fastgo_driver_writer;
-grant insert (platform) on core.driver_devices to fastgo_driver_writer;
+grant update (platform) on core.driver_devices to fastgo_driver_writer;
 
 -- The worker: the id and the time of a point older than 90 days (D9, PROVISIONAL), and its deletion. Nothing newer is visible to it.
 grant select (id, occurred_at) on core.driver_positions to fastgo_worker;

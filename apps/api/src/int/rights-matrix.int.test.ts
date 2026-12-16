@@ -807,6 +807,18 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // GH-293 (DR07, BO-06): the queue of the orders waiting for a driver, and (DR08 roles) the drivers judged for one of them.
+  listDispatchQueue: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/dispatch/queue" }),
+  },
+  listDispatchDrivers: {
+    success: 200,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      return { method: "GET", url: `/v1/dispatch/drivers?order_id=${order}` };
+    },
+  },
   rescheduleOrder: {
     success: 200,
     prepare: async () => {
@@ -843,6 +855,44 @@ const DEFS: Record<string, Def> = {
           JSON.stringify(
             (
               await q("select on_duty, since from core.driver_duty where driver_id = $1", [
+                target.id,
+              ])
+            ).rows,
+          ),
+      };
+    },
+  },
+  // GH-293 (EX16, LIV-02): a driver sends the position of his own phone; a refused role writes nothing.
+  createPositions: {
+    success: 200,
+    prepare: async (actor) => {
+      const own = actor.role === "driver" ? await driverActor() : undefined;
+      const target = own ?? (await driverActor());
+      // On duty since two hours ago: the point of a minute ago is recorded (off duty it would be ignored, and a refused role is told apart by the count).
+      await q(
+        `insert into core.driver_duty (driver_id, on_duty, since) values ($1, true, $2)
+         on conflict (driver_id) do update set on_duty = true, since = excluded.since`,
+        [target.id, new Date(clock.now - 2 * 3_600_000).toISOString()],
+      );
+      return {
+        method: "POST",
+        url: "/v1/positions",
+        body: {
+          items: [
+            {
+              event_id: randomUUID(),
+              occurred_at: new Date(clock.now - 60_000).toISOString(),
+              lat: 36.8065,
+              lng: 10.1815,
+              accuracy_m: 10,
+            },
+          ],
+        },
+        cookie: own?.cookie,
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select count(*)::int as n from core.driver_positions where driver_id = $1", [
                 target.id,
               ])
             ).rows,

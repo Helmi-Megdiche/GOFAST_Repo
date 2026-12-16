@@ -161,7 +161,8 @@ const send = (d: Driver, items: unknown[], transport: "cookie" | "bearer" = "coo
     ...(transport === "cookie" ? { cookie: d.cookie } : { bearer: d.bearer }),
   });
 const stored = async (d: Driver) =>
-  (await one(`select count(*)::int as n from core.driver_positions where driver_id = $1`, [d.id])).n as number;
+  (await one(`select count(*)::int as n from core.driver_positions where driver_id = $1`, [d.id]))
+    .n as number;
 const positionAt = async (d: Driver) =>
   (await one(`select position_at from core.driver_duty where driver_id = $1`, [d.id]))
     ?.position_at as Date | null;
@@ -187,22 +188,33 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
   it("T13 EX16 a point taken off duty is ignored and never stored, whenever the batch arrives (200, no 409)", async () => {
     // on duty from 10 h ago to 5 h ago, off duty since; then on again from 1 h ago (the trigger keeps the three periods)
     const d = await driver({ since: at(-600) });
-    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [d.id, at(-300)]);
+    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-300),
+    ]);
     let res = await send(d, [sample(-420), sample(-240), sample(-200)]);
     expect(res.json()).toEqual({ recorded: 1, ignored: 2 });
-    await q(`update core.driver_duty set on_duty = true, since = $2 where driver_id = $1`, [d.id, at(-60)]);
+    await q(`update core.driver_duty set on_duty = true, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-60),
+    ]);
     res = await send(d, [sample(-30), sample(-100)]);
     expect(res.json()).toEqual({ recorded: 1, ignored: 1 });
     expect(await stored(d)).toBe(2);
     // the batch of a driver who is off duty NOW is not refused either
-    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [d.id, at(-10)]);
+    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-10),
+    ]);
     res = await send(d, [sample(-5), sample(-40)]);
     expect([res.statusCode, res.json()]).toEqual([200, { recorded: 1, ignored: 1 }]);
     const periods = await q(
       `select starts_at, ends_at from core.driver_duty_periods where driver_id = $1 order by starts_at`,
       [d.id],
     );
-    expect(periods.rows.map((p) => [p.starts_at.toISOString(), p.ends_at?.toISOString() ?? null])).toEqual([
+    expect(
+      periods.rows.map((p) => [p.starts_at.toISOString(), p.ends_at?.toISOString() ?? null]),
+    ).toEqual([
       [at(-600), at(-300)],
       [at(-60), at(-10)],
     ]);
@@ -236,7 +248,11 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
         "STATE_CONFLICT",
         [{ name: "event_id", reason: "eventReused" }],
       ]);
-      expect(await one(`select count(*)::int as n from core.driver_positions where event_id = $1`, [fresh.event_id])).toEqual({ n: 0 });
+      expect(
+        await one(`select count(*)::int as n from core.driver_positions where event_id = $1`, [
+          fresh.event_id,
+        ]),
+      ).toEqual({ n: 0 });
     }
     expect(await stored(d)).toBe(2);
     // the event id is scoped per driver: another driver may use the same id
@@ -268,11 +284,15 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
     expect((await send(d, [])).statusCode).toBe(400);
     const before = await stored(d);
     // reception + the skew of the mission events is the last accepted instant; one second later is refused
-    const edge = await send(d, [sample(0, { occurred_at: new Date(clock.now + MISSION_EVENT_MAX_SKEW_MS).toISOString() })]);
+    const edge = await send(d, [
+      sample(0, { occurred_at: new Date(clock.now + MISSION_EVENT_MAX_SKEW_MS).toISOString() }),
+    ]);
     expect([edge.statusCode, edge.json()]).toEqual([200, { recorded: 1, ignored: 0 }]);
     const future = await send(d, [
       sample(-1),
-      sample(0, { occurred_at: new Date(clock.now + MISSION_EVENT_MAX_SKEW_MS + 1000).toISOString() }),
+      sample(0, {
+        occurred_at: new Date(clock.now + MISSION_EVENT_MAX_SKEW_MS + 1000).toISOString(),
+      }),
     ]);
     expect([future.statusCode, future.json().error.code, future.json().error.fields]).toEqual([
       400,
@@ -301,7 +321,10 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
     await send(d, [sample(-15)]);
     expect((await positionAt(d))!.toISOString()).toBe(new Date(clock.now - 10 * MIN).toISOString());
     // ignored points (off duty) never move it
-    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [d.id, at(-20)]);
+    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-20),
+    ]);
     const before = await positionAt(d);
     await send(d, [sample(-1)]);
     expect(await positionAt(d)).toEqual(before);
@@ -309,15 +332,25 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
   });
 
   it("EX16 rights: no session is 401; staff, a customer and a driver of another phone's session cannot send for someone else", async () => {
-    expect((await call("POST", "/v1/positions", { body: { items: [sample(-1)] } })).statusCode).toBe(401);
+    expect(
+      (await call("POST", "/v1/positions", { body: { items: [sample(-1)] } })).statusCode,
+    ).toBe(401);
     const d = await driver();
     for (const role of ["operations", "logistics", "admin", "individual"]) {
       seq += 1;
       const kind = role === "individual" ? "customer" : "staff";
       const id = (
-        await q(`insert into core.accounts (kind, role, full_name) values ($1, $2, 'Compte Test') returning id`, [kind, role])
+        await q(
+          `insert into core.accounts (kind, role, full_name) values ($1, $2, 'Compte Test') returning id`,
+          [kind, role],
+        )
       ).rows[0].id as string;
-      const from = (await one("select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1", [id])).v as string;
+      const from = (
+        await one(
+          "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+          [id],
+        )
+      ).v as string;
       const cookie = await new SessionStore(redis).create(id, kind === "staff", from);
       const res = await call("POST", "/v1/positions", { body: { items: [sample(-1)] }, cookie });
       expect([role, res.statusCode, res.json().error.code]).toEqual([role, 403, "ACCESS_DENIED"]);
@@ -332,8 +365,14 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
       const c = new pg.Client({ connectionString: testDb.url(login) });
       await c.connect();
       try {
-        await expectDbError(c.query(`select location from core.driver_positions`), /permission denied/);
-        await expectDbError(c.query(`select driver_id from core.driver_positions`), /permission denied/);
+        await expectDbError(
+          c.query(`select location from core.driver_positions`),
+          /permission denied/,
+        );
+        await expectDbError(
+          c.query(`select driver_id from core.driver_positions`),
+          /permission denied/,
+        );
         await expectDbError(c.query(`select * from core.driver_duty_periods`), /permission denied/);
       } finally {
         await c.end();
@@ -342,7 +381,10 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
     // a point 100 days old and one 80 days old (made as the superuser: the API refuses nothing old, the purge decides)
     const old = randomUUID();
     const recent = randomUUID();
-    for (const [id, days] of [[old, 100], [recent, 80]] as const)
+    for (const [id, days] of [
+      [old, 100],
+      [recent, 80],
+    ] as const)
       await q(
         `insert into core.driver_positions (driver_id, event_id, occurred_at, received_at, location, accuracy_m)
          values ($1, $2, now() - make_interval(days => $3), now(), ST_SetSRID(ST_MakePoint(10.18, 36.8), 4326), 5)`,
@@ -351,11 +393,17 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
     const worker = new Db(testDb.url("fastgo_worker"), 1);
     try {
       expect(await purgeOldPositions(worker)).toBe(1);
-      const left = (await q(`select event_id from core.driver_positions where event_id = any($1)`, [[old, recent]])).rows.map((r) => r.event_id);
+      const left = (
+        await q(`select event_id from core.driver_positions where event_id = any($1)`, [
+          [old, recent],
+        ])
+      ).rows.map((r) => r.event_id);
       expect(left).toEqual([recent]);
       expect(await purgeOldPositions(worker)).toBe(0);
       // whatever the clock it is given, the policy keeps the points younger than 90 days
-      expect(await purgeOldPositions(worker, () => new Date(Date.now() + 365 * 24 * 3600_000))).toBe(0);
+      expect(
+        await purgeOldPositions(worker, () => new Date(Date.now() + 365 * 24 * 3600_000)),
+      ).toBe(0);
     } finally {
       await worker.close();
     }
