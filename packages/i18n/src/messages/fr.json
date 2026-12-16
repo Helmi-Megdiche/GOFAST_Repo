@@ -2939,6 +2939,15 @@
       "title": "Livraison terminée",
       "body": "<ltr>{code}</ltr>, remis à <ltr>{time}</ltr>",
       "next": "Retour aux missions"
+    },
+    "position": {
+      "iphoneSharing": "Position partagée, application ouverte",
+      "iphoneKeep": "Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus.",
+      "denied": "Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service.",
+      "unavailable": "Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone.",
+      "lostTitle": "Votre position s'est arrêtée",
+      "lostBody": "GOFAST n'était plus à l'écran depuis {n} min. Le dispatch a été prévenu et peut vous appeler.",
+      "resume": "Reprendre le service"
     }
   },
   "pwa": {

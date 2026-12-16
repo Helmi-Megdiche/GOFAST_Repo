@@ -331,3 +331,28 @@ export interface MissionPort {
   /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is set and at or before `now` (server time) to `expired`. Returns their ids. */
   expireDue(now: number): Promise<string[]>;
 }
+
+/** LIV-02, R305: one position kept on the phone. `occurredAt` is the sample's own time (phone clock), ISO UTC. */
+export type PositionItem = {
+  eventId: string;
+  occurredAt: string;
+  lat: number;
+  lng: number;
+  accuracyM: number;
+};
+
+/**
+ * `ok`: the server processed the batch. `unavailable`: lost answer or 5xx, keep and retry. `invalid`: 400 on these items (indexes in the
+ * batch): drop them only. `conflict`: 409 `eventReused`, the batch is refused. `ended`: 401 or 403, stop sending.
+ */
+export type PositionSendResult =
+  | { kind: "ok"; recorded: number; ignored: number }
+  | { kind: "unavailable" }
+  | { kind: "invalid"; indexes: number[] }
+  | { kind: "conflict" }
+  | { kind: "ended" };
+
+/** `POST /v1/positions`. Only the signed-in driver sends. Never throws for a network or server problem. */
+export interface PositionPort {
+  send(driverId: string, items: PositionItem[]): Promise<PositionSendResult>;
+}
