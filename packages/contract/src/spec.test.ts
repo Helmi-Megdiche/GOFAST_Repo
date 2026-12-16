@@ -722,6 +722,7 @@ describe("GH-49 driver routes", () => {
         "createParcelProof",
         "createPositions",
         "declareCashHandover",
+        "enterMissionCash",
         "deleteDevice",
         "deleteSession",
         "getCashSession",
@@ -2539,6 +2540,7 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
       resolveCashGap: ["accountant", "management"],
       declareCashHandover: ["driver"],
       confirmCashCount: ["driver"],
+      enterMissionCash: ["driver"],
     };
     for (const [id, roles] of Object.entries(table))
       expect([...(opOf(id)["x-roles"] as string[])].sort(), id).toEqual([...roles].sort());
@@ -2557,11 +2559,12 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
     ["countCashSession", ["notDeclared", "reasonRequired"]],
     ["confirmCashCount", ["notCounted", "reasonRequired"]],
     ["resolveCashGap", ["notPending", "reasonRequired", "countedBySelf"]],
+    ["enterMissionCash", ["notFinished", "notOpen", "alreadyEntered", "noCash", "reasonRequired"]],
   ])("R702 R704 R705: %s describes each of its reasons", (id, reasons) => {
     for (const reason of reasons) expect(text(id), reason).toContain(`\`${reason}\``);
   });
 
-  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap"])(
+  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap", "enterMissionCash"])(
     "R202: %s is keyed, 409 is StateConflictOrKeyReused and 422 RULE_REFUSED is declared",
     (id) => {
       const responses = opOf(id).responses as Record<string, Json>;

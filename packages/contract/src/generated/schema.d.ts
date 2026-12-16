@@ -701,6 +701,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/missions/{id}/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter the cash received on a mission
+         * @description LIV-08, R703, AL12 (T27). Not in the cahier's table (addition). The driver says how much cash they received on a mission that collects cash, once the mission is `finished` with no end reason (the proof of the last parcel, the pickup of a `cashPickup` order, a delivery failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open` session as collected as expected (0052); this entry confirms them or changes the collected amounts, so it may arrive later from the phone's offline queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says what was recorded. A number is the whole amount received for the mission: the server spreads it over the mission's lines in their order (the freight, then the COD of each parcel by parcel id), each line up to its expected amount, and adds what is left to the last line. Each line that then differs from its expected amount carries the reason and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held. The expected amounts never change (R705). A number equal to the expected total is the same as null. One entry per mission: a second entry with another Idempotency-Key answers 409 `alreadyEntered`.
+         *     Refusals, with nothing written: 409 STATE_CONFLICT, reason `notFinished` (the mission is not `finished`, or it finished with an end reason), `notOpen` (the session holding the mission's lines is no longer `open`: the handover was declared, so a gap shows at the count), `alreadyEntered`; 422 RULE_REFUSED, reason `noCash` (the mission recorded no cash), `reasonRequired` on `reason` (the amount differs from the expected total and no reason is given), `required` on `reason_note` (the reason is `other` and the note is blank after trimming). 409 KEY_REUSED when the key was used with other content. Another driver's mission, or an unknown one, answers 404.
+         */
+        post: operations["enterMissionCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/missions/{id}/events": {
         parameters: {
             query?: never;
@@ -2209,6 +2230,29 @@ export interface components {
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description The cash of one mission as recorded on the driver's session (LIV-08). Sums of the mission's lines. */
+        MissionCash: {
+            collected_millimes: components["schemas"]["Money"];
+            /** @description When the driver's entry was recorded (the API clock). */
+            entered_at: components["schemas"]["UtcTimestamp"];
+            expected_millimes: components["schemas"]["Money"];
+            mission_id: components["schemas"]["ResourceId"];
+            /** @description Null when the amount received is the expected one. */
+            reason: components["schemas"]["MissionCashReason"] | null;
+            reason_note: string | null;
+            session_id: components["schemas"]["ResourceId"];
+        };
+        /**
+         * @description AL12, R703. Why the cash received differs from the expected amount. PROVISIONAL list (the cahier and the mockup give none; team choice of 16 Dec 2026, admin-editable later): `paidLess` (the recipient or sender paid less), `paidMore` (paid more), `noChange` (the driver had no change to give), `other` (with a note).
+         * @enum {string}
+         */
+        MissionCashReason: "paidLess" | "paidMore" | "noChange" | "other";
+        /** @description LIV-08, AL12. `collected_millimes` null: the amount was received as expected. A number: the whole amount received for the mission; when it differs from the expected total a `reason` is needed (422 `reasonRequired`), and `other` needs a `reason_note` (400 `required`). A reason sent with null or with the expected total is ignored. */
+        MissionCashRequest: {
+            collected_millimes: components["schemas"]["Money"] | null;
+            reason?: components["schemas"]["MissionCashReason"];
+            reason_note?: string;
         };
         /** @description The driver is at the address. Moves the mission from `accepted` to `arrived`. */
         MissionEventArrived: {
@@ -4516,6 +4560,42 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    enterMissionCash: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionCashRequest"];
+            };
+        };
+        responses: {
+            /** @description The mission's cash as recorded. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionCash"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
