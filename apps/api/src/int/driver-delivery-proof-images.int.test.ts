@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, startDelivery } from "./driver-delivery-setup.ts";
@@ -304,7 +305,7 @@ describe("T17 LIV-07 R401 the photo and signature proofs", () => {
     expect(ok.json().proof_status).toBe("verified");
   });
 
-  it("T17 R407 a photo captured after the parcel failed delivery is rejected missionEnded (no state change); one before it is stateChanged", async () => {
+  it("T17 R407 a photo captured after the parcel failed delivery is rejected missionEnded (no state change)", async () => {
     const { d, mission, parcels } = await ready(2);
     const fail = await env.event(d, mission, {
       type: "deliveryFailed",
@@ -325,15 +326,26 @@ describe("T17 LIV-07 R401 the photo and signature proofs", () => {
     );
     expect(after.json()).toMatchObject({ proof_status: "rejected", reason: "missionEnded" });
     expect(await parcelStatus(parcels[0]!)).toBe("delivery_failed");
-    // The phone's clock is behind: captured at the same time as the failure, received after: stateChanged only when before it ends.
-    const before = await env.proof(
-      d,
-      parcels[0]!,
-      await photoBody(d, mission, { occurred_at: env.iso(-1) }),
-    );
-    expect(before.statusCode).toBe(200);
-    expect(["timeOutOfWindow", "stateChanged"]).toContain(before.json().reason);
-    expect(await parcelStatus(parcels[0]!)).toBe("delivery_failed");
+    expect(await used(mission)).toBe(2); // the failure's photo and the rejected proof's
+  });
+
+  it("T17 R407 a photo captured before the order was canceled by someone else is stateChanged (one R407 alert, the photo used, no state move)", async () => {
+    const { d, mission, order, parcels } = await ready(1);
+    env.clock.now += 60_000; // the arrival is behind the capture
+    const photo = await photoBody(d, mission, { occurred_at: env.iso(-1000) });
+    // the cancel (an agent's decision) comes after the capture and before the phone's proof reaches the server
+    await env.q("update core.orders set status = 'canceled' where id = $1", [order]);
+    await env.q("update core.orders set ended_at = $2 where id = $1", [order, env.iso(-500)]);
+    const res = await env.proof(d, parcels[0]!, photo);
+    expect([res.statusCode, res.json()]).toMatchObject([
+      200,
+      { proof_status: "rejected", reason: "stateChanged" },
+    ]);
+    expect(await parcelStatus(parcels[0]!)).toBe("in_transit");
+    expect(await used(mission)).toBe(1);
+    expect((await alerts(d.id)).map((a) => [a.kind, a.rule, a.recipient_role])).toEqual([
+      ["proofStateChanged", "R407", "agent"],
+    ]);
   });
 });
 
@@ -422,6 +434,98 @@ describe("T17 R403 R404 the distance alert and the escalation", () => {
     );
     expect((await alerts(b.d.id)).map((x) => x.kind)).toContain("driverAlertsRepeated");
     expect((await alerts(a.d.id)).map((x) => x.kind)).toEqual(["proofFar"]);
+  });
+
+  it("T17 R404 two proof alerts of one driver committed at the same time still raise exactly one escalation (the lock is per driver)", async () => {
+    const { d } = await ready(1);
+    const at = env.iso();
+    const call = async (c: pg.Client, key: string) => {
+      await c.query("select set_config('app.user_id', $1, false)", [d.id]);
+      return c.query(
+        `select core.driver_proof_alert('proofFar', 'R403', 'agent', $1::uuid, 'parcel', $2, '{}'::jsonb, $3, $4::timestamptz)`,
+        [d.id, key, key, at],
+      );
+    };
+    // one alert already committed, threshold 3: the two concurrent ones are the 2nd and the 3rd
+    const sup = new pg.Client({ connectionString: env.url("postgres") });
+    await sup.connect();
+    await call(sup, "r404-seq");
+    await sup.end();
+    const a = new pg.Client({ connectionString: env.url("postgres") });
+    const b = new pg.Client({ connectionString: env.url("postgres") });
+    await Promise.all([a.connect(), b.connect()]);
+    try {
+      await Promise.all([a.query("begin"), b.query("begin")]);
+      await call(a, "r404-a");
+      const second = call(b, "r404-b"); // waits for a's lock until a commits
+      await new Promise((r) => setTimeout(r, 200));
+      await a.query("commit");
+      await second;
+      await b.query("commit");
+    } finally {
+      await a.end();
+      await b.end();
+    }
+    const kinds = (await alerts(d.id)).map((x) => x.kind);
+    expect(kinds.filter((k) => k === "driverAlertsRepeated")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "proofFar")).toHaveLength(3);
+  });
+
+  it("T17 LIV-07 a photo proof has no upper cap from the offline validity setting: accepted more than 12 h ago, it still verifies", async () => {
+    const { d, mission, parcels } = await ready(1);
+    env.clock.now += (PROVISIONAL.offlineCheckHours + 2) * 3_600_000;
+    const res = await env.proof(d, parcels[0]!, await photoBody(d, mission));
+    expect([res.statusCode, res.json().proof_status]).toEqual([200, "verified"]);
+    expect(await parcelStatus(parcels[0]!)).toBe("handed_over");
+    expect(await alerts(d.id)).toEqual([]);
+  });
+
+  it("T17 R404 tampered and state-changed alerts count, an alert older than the window and other kinds (cash, mission refusals) do not", async () => {
+    const { d } = await ready(1);
+    const at = env.iso();
+    const put = (kind: string, key: string, createdAt = at) =>
+      env.q(
+        `insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
+         values ($1, 'R404', 'agent', $2, 'driver', $5, '{}', $3, $4)`,
+        [kind, d.id, key, createdAt, d.id],
+      );
+    const trigger = async (key: string) => {
+      const c = new pg.Client({ connectionString: env.url("postgres") });
+      await c.connect();
+      try {
+        await c.query("select set_config('app.user_id', $1, false)", [d.id]);
+        await c.query(
+          `select core.driver_proof_alert('proofFar', 'R403', 'agent', $1::uuid, 'parcel', $2, '{}'::jsonb, $2, $3::timestamptz)`,
+          [d.id, key, at],
+        );
+      } finally {
+        await c.end();
+      }
+    };
+    await put("proofRejected", "old", env.iso(-169 * 3_600_000)); // outside the 168 h window
+    await put("missionRefusals", "other-1");
+    await put("cashGap", "other-2");
+    await trigger("t-1"); // counts: proofFar only
+    expect((await alerts(d.id)).map((a) => a.kind)).not.toContain("driverAlertsRepeated");
+    await put("proofTampered", "tampered");
+    await trigger("t-2"); // proofFar x2 + proofTampered = 3
+    expect((await alerts(d.id)).map((a) => a.kind)).toContain("driverAlertsRepeated");
+    // proofStateChanged counts as well
+    const e = await ready(1);
+    await env.q(
+      `insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
+       values ('proofStateChanged', 'R407', 'agent', $1::uuid, 'driver', $3, '{}', 's-1', $2), ('proofFar', 'R403', 'agent', $1::uuid, 'driver', $3, '{}', 's-2', $2)`,
+      [e.d.id, at, e.d.id],
+    );
+    const c = new pg.Client({ connectionString: env.url("postgres") });
+    await c.connect();
+    await c.query("select set_config('app.user_id', $1, false)", [e.d.id]);
+    await c.query(
+      `select core.driver_proof_alert('proofFar', 'R403', 'agent', $1::uuid, 'parcel', 's-3', '{}'::jsonb, 's-3', $2::timestamptz)`,
+      [e.d.id, at],
+    );
+    await c.end();
+    expect((await alerts(e.d.id)).map((a) => a.kind)).toContain("driverAlertsRepeated");
   });
 
   it("T17 R404 a window of NULL turns the escalation off", async () => {

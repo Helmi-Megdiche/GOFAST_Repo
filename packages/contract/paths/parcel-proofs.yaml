@@ -21,7 +21,7 @@ post:
     or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice
     in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: step 4a below. A photo is marked used when a proof row is stored
     (`verified` or `rejected`), not on a 400 or a 422. A photo proof carries no `checked_offline`: it always follows the offline time and
-    state rules (steps 5 and 6), its window is the acceptance plus the offline validity setting, and the R401 count is not touched.
+    state rules (steps 5 and 6), it starts at the driver's previous event and has no upper cap from the offline validity setting (PROVISIONAL, lead ruling), and the R401 count is not touched.
 
     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew
     setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his

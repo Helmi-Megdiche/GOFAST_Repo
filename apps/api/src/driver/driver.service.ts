@@ -787,6 +787,12 @@ export class DriverService {
       if (!isUuid(imageIds.photo)) bad("proof.photo_id", "invalid");
       if (imageIds.signature !== null && !isUuid(imageIds.signature))
         bad("proof.signature_photo_id", "invalid");
+      // RV-22: the same image twice is the database's 400 too (kept there as the last line); the service answers it first.
+      if (
+        imageIds.signature !== null &&
+        imageIds.signature.toLowerCase() === imageIds.photo.toLowerCase()
+      )
+        bad("proof.photo_id", "photoUsed");
     }
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       bad("occurred_at", "invalid");
@@ -814,7 +820,7 @@ export class DriverService {
                 sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
               )
             : await tx.execute(
-                sql`select core.parcel_proof_images(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${proof?.kind}, ${imageIds?.photo}::uuid, ${imageIds?.signature ?? null}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+                sql`select core.parcel_proof_images(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${proof?.kind}, ${imageIds?.photo}::uuid, ${imageIds?.signature ?? null}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
               );
         return (res.rows[0] as { r: typeof r }).r;
       });

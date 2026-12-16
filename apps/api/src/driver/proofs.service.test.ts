@@ -221,4 +221,16 @@ describe("T15 T16 the proof route, API side", () => {
       expect([x.status, x.fields]).toEqual([400, fields]);
     }
   });
+
+  it("T17 LIV-07 RV-22 the same image id twice is 400 photoUsed on proof.photo_id before the database is asked", async () => {
+    const { s, sent } = service({});
+    const e = await refusal(
+      s.createParcelProof(actor, PARCEL, {
+        ...(body() as object),
+        proof: { kind: "signatureAndPhoto", signature_photo_id: PHOTO, photo_id: PHOTO },
+      } as never),
+    );
+    expect([e.status, e.fields]).toEqual([400, [{ name: "proof.photo_id", reason: "photoUsed" }]]);
+    expect(sent).toEqual([]);
+  });
 });

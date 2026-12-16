@@ -61,6 +61,9 @@ declare
   v_hours integer;
   v_count integer;
 begin
+  -- One writer per driver at a time, so that the count below sees every alert committed before this one (READ COMMITTED). Taken last, once the
+  -- caller holds its order, mission and parcel locks (0033/0047 order): no other path waits for a row after this lock, so it cannot close a cycle.
+  perform pg_advisory_xact_lock(hashtext('r404'), hashtext(p_driver::text));
   insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
     values (p_kind, p_rule, p_recipient, p_driver, p_entity, p_entity_id, p_details, p_dedupe, p_at) on conflict do nothing;
   select s.driver_alerts_escalate_count, s.driver_alerts_window_hours into v_threshold, v_hours from core.pricing_settings s;
@@ -369,7 +372,7 @@ end $$;
 -- `unknownPhoto:<field>`, `photoUsed:<field>` with the field `photo_id` or `signature_photo_id`.
 create function core.parcel_proof_images(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
                                          p_lat double precision, p_lng double precision, p_accuracy double precision,
-                                         p_kind text, p_photo uuid, p_sig uuid, p_limit integer, p_validity_s integer,
+                                         p_kind text, p_photo uuid, p_sig uuid, p_limit integer,
                                          p_skew_s integer, p_at timestamptz)
   returns jsonb
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -398,7 +401,6 @@ declare
   v_attempt uuid := gen_random_uuid();
   v_n integer;
   v_prev timestamptz;
-  v_valid_until timestamptz;
   v_total integer;
   v_handed integer;
   v_final integer;
@@ -406,7 +408,7 @@ declare
   v_id uuid;
 begin
   if p_parcel is null or p_event is null or p_occurred_at is null or p_client_sent_at is null or p_kind is null or p_photo is null
-     or p_limit is null or p_validity_s is null or p_skew_s is null or p_at is null then
+     or p_limit is null or p_skew_s is null or p_at is null then
     raise exception 'every argument but the position and the signature is required' using errcode = 'null_value_not_allowed';
   end if;
   if p_kind not in ('photo', 'signatureAndPhoto') or (p_kind = 'photo') <> (p_sig is null) or p_limit < 1 then
@@ -473,11 +475,11 @@ begin
   v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
                      coalesce((select max(a.occurred_at) from core.proof_attempts a where a.driver_id = v_actor), v_accepted),
                      coalesce((select max(e.occurred_at) from core.status_events e where e.actor_id = v_actor), v_accepted));
-  v_valid_until := v_accepted + make_interval(secs => p_validity_s);
   v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
   perform set_config('app.at', p_at::text, true);
 
-  -- 5. a state that no longer allows the proof: the phone may have queued it, so the offline rules apply to every proof without a code
+  -- 5. a state that no longer allows the proof: the phone may have queued it, so the offline rules apply to every proof without a code,
+  --    but not the validity cap of the offline check (PROVISIONAL, lead ruling): a photo is no code, and the window is not a limit for it
   if v_ostatus = 'canceled' or v_mstatus <> 'arrived' or v_pstatus <> 'in_transit' then
     if v_mstatus in ('proposed', 'refused', 'expired', 'accepted') then
       raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove';
@@ -488,7 +490,7 @@ begin
     if v_ended is null then raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove'; end if;
     if p_occurred_at > v_ended then
       v_reason := 'missionEnded';
-    elsif p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
+    elsif p_occurred_at < v_prev then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted';
     else v_reason := 'stateChanged'; end if;
     v_proof := core.store_image_proofs(p_parcel, p_sig, p_photo, v_time, v_loc, p_at);
@@ -508,7 +510,7 @@ begin
   end if;
 
   -- 7. the time checks (no compare, no count)
-  if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
+  if p_occurred_at < v_prev then v_reason := 'timeOutOfWindow';
   elsif v_untrusted then v_reason := 'clockUntrusted';
   else v_reason := null; end if;
   v_proof := core.store_image_proofs(p_parcel, p_sig, p_photo, v_time, v_loc, p_at);
@@ -549,9 +551,9 @@ begin
 end $$;
 
 revoke execute on function core.parcel_proof_images(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                                    text, uuid, uuid, integer, integer, integer, timestamptz) from public;
+                                                    text, uuid, uuid, integer, integer, timestamptz) from public;
 grant execute on function core.parcel_proof_images(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision,
-                                                   text, uuid, uuid, integer, integer, integer, timestamptz) to fastgo_app;
+                                                   text, uuid, uuid, integer, integer, timestamptz) to fastgo_app;
 revoke execute on function core.driver_proof_alert(text, text, text, uuid, text, text, jsonb, text, timestamptz) from public;
 revoke execute on function core.proof_far_alert(uuid, uuid, uuid, public.geography, double precision, timestamptz) from public;
 revoke execute on function core.store_image_proofs(uuid, uuid, uuid, timestamptz, public.geography, timestamptz) from public;
