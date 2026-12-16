@@ -2105,6 +2105,69 @@
         "open": "View",
         "openLabel": "View order {code}",
         "windowRange": "<start></start>, until <end></end>"
+      },
+      "tabs": {
+        "label": "Incident type",
+        "pickups": "Failed pickups",
+        "deliveries": "Failed deliveries"
+      },
+      "deliveries": {
+        "caption": "Failed deliveries",
+        "intro": "Each parcel waits for a decision: another try, or a return to the sender.",
+        "loading": "Loading failed deliveries…",
+        "empty": "No failed delivery to handle.",
+        "error": "Could not load the failed deliveries.",
+        "columns": {
+          "parcel": "Parcel",
+          "reason": "Reason",
+          "declared": "Declared",
+          "attempt": "Attempt",
+          "actions": "Actions"
+        },
+        "attempt": "<n>{count}</n> of <n>{max}</n>",
+        "noFailure": "No reason recorded",
+        "note": "Note: {note}",
+        "photo": "Photo",
+        "photoLabel": "View the photo of parcel {code}",
+        "photoTitle": "Photo of the failed delivery of parcel <code></code>",
+        "photoAlt": "Photo of the failed delivery of parcel {code}",
+        "photoClose": "Close",
+        "noPhoto": "No photo",
+        "proposed": "Return proposed: last try reached",
+        "retry": "Try again",
+        "retryLabel": "Try again for parcel {code}",
+        "return": "Return",
+        "returnLabel": "Return parcel {code} to the sender",
+        "openLabel": "View the order of parcel {code}",
+        "retryDialog": {
+          "title": "Try parcel <code></code> again?",
+          "text": "The parcel goes back to « At the depot » and waits for a new delivery.",
+          "submit": "Start another try",
+          "busy": "Sending…",
+          "keep": "Close"
+        },
+        "returnDialog": {
+          "title": "Return parcel <code></code> to the sender?",
+          "text": "The parcel goes back to the sender. Give the reason for this decision.",
+          "reason": "Reason for the return",
+          "reasonHint": "Required, 500 characters at most.",
+          "required": "Give the reason for the return.",
+          "submit": "Return to the sender",
+          "busy": "Sending…",
+          "keep": "Close"
+        },
+        "unavailable": "The service is not answering. Try again: the action will not be applied twice.",
+        "outcome": {
+          "retried": "New try recorded. The parcel is at the depot.",
+          "returned": "Return recorded. The parcel goes back to the sender.",
+          "staleFrom": "This parcel is no longer a failed delivery. The list was reloaded.",
+          "notRetryable": "This parcel can no longer be tried again.",
+          "notReturnable": "This parcel can no longer be returned to the sender.",
+          "attemptsExhausted": "The number of tries is reached: only the return to the sender remains.",
+          "forbidden": "You are not allowed to do this.",
+          "notFound": "This parcel no longer exists.",
+          "rejected": "The server refused the request. Reload the page."
+        }
       }
     },
     "dispatch": {

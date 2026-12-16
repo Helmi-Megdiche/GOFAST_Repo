@@ -30,6 +30,12 @@ export const me = (role: string | null, over: Record<string, unknown> = {}) => (
 });
 export const customer = () => me("individual", { kind: "customer", name: "Nour H." });
 
+/** A 1x1 png, the body of a fake photo. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 export type Call = {
   method: string;
@@ -81,6 +87,12 @@ export async function fakeApi(
     cancel?: Reply | ((id: string, body: unknown) => Reply);
     /** POST /v1/orders/{id}/reschedule (26c-5). */
     reschedule?: Reply | ((id: string, body: unknown) => Reply);
+    /** GET /v1/parcels (26c-5, A09 failed deliveries): a reply, or a function of the query. */
+    parcels?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/photos/{id}: a reply, or a function of the id. Default: a 1x1 png. */
+    photo?: Reply | ((id: string) => Reply);
+    /** POST /v1/parcels/{id}/retry and /return (26c-5): a reply, or a function of the step, the id and the body. Not given: a failure of the test. */
+    parcelMove?: Reply | ((step: "retry" | "return", id: string, body: unknown) => Reply);
     /** Wait this long before answering a POST of an order action, to see the busy state. */
     actionDelayMs?: number;
     /** Any other route (drivers, zones, devices): the first handler that answers wins. Gets the call, body included. */
@@ -114,6 +126,12 @@ export async function fakeApi(
     confirm: initial.confirm,
     cancel: initial.cancel,
     reschedule: initial.reschedule,
+    parcels:
+      initial.parcels ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    photo: initial.photo,
+    parcelMove: initial.parcelMove,
     handlers: initial.handlers ?? [],
     cash:
       initial.cash ??
@@ -195,6 +213,28 @@ export async function fakeApi(
         state.calls.filter((c) => c.method === "POST" && c.path === "/v1/dispatch/assignments")
           .length - 1;
       const reply = typeof state.assign === "function" ? state.assign(n) : state.assign;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/parcels") {
+      const reply =
+        typeof state.parcels === "function" ? state.parcels(url.searchParams) : state.parcels;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path.startsWith("/v1/photos/")) {
+      const pick = state.photo;
+      const reply = typeof pick === "function" ? pick(path.split("/").pop()!) : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      if (reply) return json(reply);
+      return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    }
+    const move = /^\/v1\/parcels\/([^/]+)\/(retry|return)$/.exec(path);
+    if (request.method() === "POST" && move && state.parcelMove !== undefined) {
+      const pick = state.parcelMove;
+      const reply =
+        typeof pick === "function" ? pick(move[2] as "retry" | "return", move[1]!, body) : pick;
+      if (initial.actionDelayMs) await new Promise((r) => setTimeout(r, initial.actionDelayMs));
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }

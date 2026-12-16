@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { canReschedule, incidentTab, rescheduleProblems, rescheduleWindow } from "./incidents";
+import { createApiClient } from "./api";
+import {
+  canMoveParcel,
+  canReschedule,
+  fetchFailedDeliveries,
+  incidentTab,
+  rescheduleProblems,
+  rescheduleWindow,
+  retryParcel,
+  returnParcel,
+  returnProposed,
+  returnReason,
+} from "./incidents";
 
 // 26c-5 BO-08 BO-09 DR09 DR10: the pure parts of A09, failed pickups.
 
 describe("incidentTab", () => {
-  it.each([[null], ["pickups"], ["deliveries"], ["x"], [""]])(
-    "%s opens the failed pickups (the failed deliveries tab is not built yet)",
-    (value) => {
-      expect(incidentTab(new URLSearchParams(value === null ? "" : `tab=${value}`))).toBe(
-        "pickups",
-      );
-    },
-  );
+  it.each([
+    [null, "pickups"],
+    ["pickups", "pickups"],
+    ["deliveries", "deliveries"],
+    ["x", "pickups"],
+    ["", "pickups"],
+  ])("tab=%s opens %s", (value, expected) => {
+    expect(incidentTab(new URLSearchParams(value === null ? "" : `tab=${value}`))).toBe(expected);
+  });
 });
 
 describe("canReschedule (DR10)", () => {
@@ -82,5 +95,172 @@ describe("rescheduleProblems", () => {
     expect(rescheduleProblems("2026-12-15", "", "10:00")).toEqual(["start"]);
     expect(rescheduleProblems("2026-02-30", "09:00", "")).toEqual(["date", "end"]);
     expect(rescheduleProblems("2026-12-15", "09:00", "10:00")).toEqual([]);
+  });
+});
+
+// T18 BO-09 R501 R502 DR09 DR10: the failed deliveries tab.
+const ID = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a09";
+const answering = (status: number, body: unknown = {}) => {
+  const seen: { line: string; body: unknown }[] = [];
+  const client = createApiClient({
+    baseUrl: "http://localhost",
+    fetch: async (request) => {
+      const url = new URL(request.url);
+      const text = await request.text();
+      seen.push({
+        line: `${request.method} ${url.pathname}${url.search}`,
+        body: text ? JSON.parse(text) : undefined,
+      });
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  return { client, seen };
+};
+const refusal = (reason: string, name = "from") => ({
+  error: { code: "X", message: "m", fields: [{ name, reason }], trace_id: "t" },
+});
+
+describe("fetchFailedDeliveries", () => {
+  it("asks for the delivery_failed parcels, with the cursor when there is one", async () => {
+    const { client, seen } = answering(200, { items: [], next_cursor: null });
+    await fetchFailedDeliveries(client);
+    await fetchFailedDeliveries(client, "c1");
+    expect(seen.map((s) => s.line)).toEqual([
+      "GET /v1/parcels?status=delivery_failed",
+      "GET /v1/parcels?status=delivery_failed&cursor=c1",
+    ]);
+  });
+  it("200 gives the items and the next cursor", async () => {
+    const { client } = answering(200, { items: [{ barcode: "x" }], next_cursor: "n1" });
+    expect(await fetchFailedDeliveries(client)).toEqual({
+      status: "ok",
+      items: [{ barcode: "x" }],
+      nextCursor: "n1",
+    });
+  });
+  it.each([
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [400, "rejected"],
+    [500, "unavailable"],
+  ])("%i is %s", async (code, expected) => {
+    const { client } = answering(code);
+    expect((await fetchFailedDeliveries(client)).status).toBe(expected);
+  });
+  it("a cut connection is unavailable", async () => {
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () => {
+        throw new TypeError("cut");
+      },
+    });
+    expect(await fetchFailedDeliveries(client)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("canMoveParcel (DR10)", () => {
+  it.each([
+    ["operations", true],
+    ["agent", true],
+    ["logistics", true],
+    ["admin", true],
+    ["customer_service", false],
+    ["management", false],
+    ["accountant", false],
+    ["cashier", false],
+  ] as const)("%s: %s", (role, expected) => {
+    expect(canMoveParcel(role)).toBe(expected);
+  });
+});
+
+describe("returnProposed (R501)", () => {
+  it.each([
+    [0, false],
+    [1, false],
+    [2, true],
+    [3, true],
+  ])("%i failed tries: %s", (attempts, expected) => {
+    expect(returnProposed(attempts)).toBe(expected);
+  });
+});
+
+describe("returnReason", () => {
+  it("is trimmed, 1 to 500 characters", () => {
+    expect(returnReason("  Adresse fausse ")).toBe("Adresse fausse");
+    expect(returnReason("   ")).toBeNull();
+    expect(returnReason("a".repeat(500))).toHaveLength(500);
+    expect(returnReason("a".repeat(501))).toBeNull();
+  });
+});
+
+describe("retryParcel", () => {
+  it("sends from delivery_failed", async () => {
+    const { client, seen } = answering(200);
+    expect(await retryParcel(client, ID)).toEqual({ status: "ok" });
+    expect(seen).toEqual([
+      { line: `POST /v1/parcels/${ID}/retry`, body: { from: "delivery_failed" } },
+    ]);
+  });
+  it("an id that is not a uuid sends nothing", async () => {
+    const { client, seen } = answering(200);
+    expect(await retryParcel(client, "x")).toEqual({ status: "notFound" });
+    expect(seen).toEqual([]);
+  });
+  it.each([
+    [409, refusal("staleFrom"), { status: "refused", reason: "staleFrom" }],
+    [409, refusal("notRetryable", "status"), { status: "refused", reason: "notRetryable" }],
+    [409, refusal("busy", "request"), { status: "unavailable" }],
+    [
+      422,
+      refusal("attemptsExhausted", "attempts"),
+      { status: "refused", reason: "attemptsExhausted" },
+    ],
+    [422, refusal("other"), { status: "rejected" }],
+    [400, {}, { status: "rejected" }],
+    [401, {}, { status: "unauthorized" }],
+    [403, {}, { status: "forbidden" }],
+    [404, {}, { status: "notFound" }],
+    [500, {}, { status: "unavailable" }],
+  ])("%i %j is %j", async (code, body, expected) => {
+    const { client } = answering(code, body);
+    expect(await retryParcel(client, ID)).toEqual(expected);
+  });
+  it("a cut connection is unavailable", async () => {
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () => {
+        throw new TypeError("cut");
+      },
+    });
+    expect(await retryParcel(client, ID)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("returnParcel", () => {
+  it("sends from and the trimmed reason", async () => {
+    const { client, seen } = answering(200);
+    expect(await returnParcel(client, ID, " Adresse fausse ")).toEqual({ status: "ok" });
+    expect(seen).toEqual([
+      {
+        line: `POST /v1/parcels/${ID}/return`,
+        body: { from: "delivery_failed", reason: "Adresse fausse" },
+      },
+    ]);
+  });
+  it("a blank reason sends nothing", async () => {
+    const { client, seen } = answering(200);
+    expect(await returnParcel(client, ID, "  ")).toEqual({ status: "rejected" });
+    expect(seen).toEqual([]);
+  });
+  it.each([
+    [409, refusal("staleFrom"), { status: "refused", reason: "staleFrom" }],
+    [409, refusal("notReturnable", "status"), { status: "refused", reason: "notReturnable" }],
+    [500, {}, { status: "unavailable" }],
+  ])("%i %j is %j", async (code, body, expected) => {
+    const { client } = answering(code, body);
+    expect(await returnParcel(client, ID, "x")).toEqual(expected);
   });
 });
