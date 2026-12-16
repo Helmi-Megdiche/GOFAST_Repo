@@ -1967,7 +1967,9 @@
         "empty": "Aucune commande ne correspond à ces filtres.",
         "error": "Impossible de charger les commandes.",
         "retry": "Réessayer",
-        "summary": "{count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page}"
+        "summary": "{count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page}",
+        "late": "En retard",
+        "lateBy": "En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "detail": {
         "back": "Commandes",

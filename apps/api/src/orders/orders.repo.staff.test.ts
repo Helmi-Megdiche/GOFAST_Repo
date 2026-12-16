@@ -87,7 +87,7 @@ describe("BO-03 GH-221: listOrders SQL for the staff filters", () => {
   it("`false` for unassigned and late is no filter", async () => {
     const { repo, queries } = fake();
     await repo.list(staff, { limit: 5, staff: { at, unassigned: false, late: false } });
-    expect(queries[0]!.text).not.toMatch(/'confirmed'|core\.missions|eta|null::timestamptz/);
+    expect(queries[0]!.text).not.toMatch(/'confirmed'|core\.missions|::timestamptz and o\.status/);
   });
 
   it("late: an ETA in the past and a state that is not final (the final states of the domain, bound)", async () => {
@@ -125,7 +125,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
 
   it("a customer's read never touches accounts, missions or the actor definer, and gets null for the staff block and for every actor", async () => {
     const { repo, queries } = fake((t) =>
-      t.includes("core.status_events")
+      t.includes("e.to_status, e.occurred_at from core.status_events")
         ? [{ seq: "1", to_status: "received", occurred_at: at }]
         : rows(t),
     );
@@ -156,7 +156,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
             actor_status: "closed",
           },
         ];
-      if (t.includes("core.status_events"))
+      if (t.includes("e.to_status, e.occurred_at from core.status_events"))
         return [
           { seq: "1", to_status: "received", occurred_at: at },
           { seq: "2", to_status: "confirmed", occurred_at: at },
@@ -193,7 +193,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
   it("RV-28: an event that the definer does not answer for (a claim of staff over a stored customer) fails the read, never a silent `system`", async () => {
     const { repo } = fake((t) => {
       if (t.includes("core.order_event_actors")) return [];
-      if (t.includes("core.status_events"))
+      if (t.includes("e.to_status, e.occurred_at from core.status_events"))
         return [{ seq: "1", to_status: "received", occurred_at: at }];
       return rows(t);
     });

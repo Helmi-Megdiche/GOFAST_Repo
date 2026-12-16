@@ -6,7 +6,9 @@ import {
   filtersToSearch,
   goNext,
   goPrevious,
+  lateMinutes,
   parseOrderFilters,
+  toggleLate,
   toggleStatus,
   withFilters,
 } from "./order-filters";
@@ -23,6 +25,7 @@ describe("parseOrderFilters", () => {
       to: null,
       tracking: null,
       trackingRaw: null,
+      late: false,
       cursors: [],
       errors: { tracking: false, range: false },
     });
@@ -118,5 +121,39 @@ describe("the list of states", () => {
         expect(labels[status], `${locale} ${status}`).toBeTruthy();
       expect(Object.keys(labels).sort()).toEqual([...ORDER_STATUSES].sort());
     }
+  });
+});
+
+describe("SUI-01 GH-272 the late filter", () => {
+  it("SUI-01 GH-272 late=1 is read, sent as late=true, written back as late=1, and a new filter keeps it", () => {
+    const f = parse("status=confirmed&late=1");
+    expect(f.late).toBe(true);
+    expect(filtersToApiQuery(f)).toEqual({ status: ["confirmed"], late: true });
+    expect(filtersToSearch(f)).toBe("status=confirmed&late=1");
+    expect(withFilters(f, { from: "2026-12-01" }).late).toBe(true);
+  });
+
+  it("SUI-01 GH-272 anything but 1 is no filter, and the toggle goes back to the first page", () => {
+    expect(parse("late=true").late).toBe(false);
+    expect(filtersToApiQuery(parse("late=0"))).toEqual({});
+    const on = toggleLate(parse("cursor=c1"));
+    expect(on.late).toBe(true);
+    expect(on.cursors).toEqual([]);
+    expect(toggleLate(on).late).toBe(false);
+  });
+});
+
+describe("SUI-01 GH-272 lateMinutes", () => {
+  const now = new Date("2026-12-15T10:00:00Z");
+  it("SUI-01 GH-272 counts the minutes past the promise of an open order", () => {
+    expect(lateMinutes({ eta_at: "2026-12-15T09:52:00Z", status: "in_transit" }, now)).toBe(8);
+    expect(lateMinutes({ eta_at: "2026-12-15T09:59:59Z", status: "in_transit" }, now)).toBe(1);
+  });
+  it("SUI-01 GH-272 is null with no promise, a promise ahead, or a final state", () => {
+    expect(lateMinutes({ eta_at: null, status: "confirmed" }, now)).toBeNull();
+    expect(lateMinutes({ eta_at: "2026-12-15T10:30:00Z", status: "in_transit" }, now)).toBeNull();
+    expect(lateMinutes({ eta_at: "2026-12-15T10:00:00Z", status: "in_transit" }, now)).toBeNull();
+    for (const status of ["delivered", "canceled", "lost"] as const)
+      expect(lateMinutes({ eta_at: "2026-12-14T10:00:00Z", status }, now)).toBeNull();
   });
 });

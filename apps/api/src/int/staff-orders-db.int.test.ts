@@ -281,8 +281,8 @@ describe("BO-03 GH-221: the staff filters of the list, against the real database
     );
   });
 
-  it("BO-03 late: eta_at does not exist in the database yet, so nothing is late (the filter starts working with the ETA)", async () => {
-    expect(await list(as("agent"), { late: true })).toEqual([]);
+  it("BO-03 late: `false` is no filter, and an order with no promised time (no pickup yet) is never late (SUI-01 GH-272 has the ETA cases)", async () => {
+    expect(await list(as("agent"), { late: true })).not.toContain(samir.tracking);
     expect(await list(as("agent"), { late: false })).toEqual(
       expect.arrayContaining([samir.tracking]),
     );

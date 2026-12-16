@@ -16,6 +16,7 @@ import {
   Timeline,
   TimelineItem,
 } from "@fastgo/ui";
+import { formatDate } from "@fastgo/i18n";
 import { DateTime } from "@/components/money";
 import { PageHero } from "@/components/page-hero";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -37,6 +38,10 @@ const BADGE_TONE = {
   lost: "danger",
   canceled: "danger",
 } as const;
+
+/** A promise that is not today in Africa/Tunis (a Standard one is the next midnight) shows its day too: "00:00" alone would mislead. */
+const isTunisToday = (iso: string): boolean =>
+  formatDate(iso, "en", "date") === formatDate(new Date(), "en", "date");
 
 /**
  * Public tracking (SUI-01): a form, then status, estimated time and history. No personal data.
@@ -174,7 +179,10 @@ export function TrackingView({ code }: { code: string }) {
                     <p className="text-sm text-muted">{t("arrival")}</p>
                     <p className="font-display text-[44px] leading-tight font-bold">
                       {shown.tracking.etaUtc ? (
-                        <DateTime value={shown.tracking.etaUtc} style="time" />
+                        <DateTime
+                          value={shown.tracking.etaUtc}
+                          style={isTunisToday(shown.tracking.etaUtc) ? "time" : "dateTime"}
+                        />
                       ) : (
                         p("time")
                       )}
