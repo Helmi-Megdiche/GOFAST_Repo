@@ -202,8 +202,9 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `drivers and vehicles: ${BO}`,
+    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs. The list of drivers is BO-11 (#62).
+    operations: [read("getDriverProfile"), write("updateDriverProfile")],
+    missing: { what: "the list of drivers and their documents (BO-11)", blockedBy: BO },
   },
   {
     id: "DR20",

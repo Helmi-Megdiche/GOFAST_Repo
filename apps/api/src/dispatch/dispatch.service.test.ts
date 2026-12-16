@@ -369,6 +369,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
   const lockedAssign = (over: Partial<LockedAssign> = {}): LockedAssign => ({
     orderStatus: "confirmed",
     driverEligible: true,
+    driverReasons: [],
     activeMission: null,
     ...over,
   });
@@ -404,7 +405,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
           order_id: order,
           driver_id: driver,
           kind: "pickup",
-          status: "proposed",
+          status: d.via === "phone" ? "accepted" : "proposed",
+          via: d.via,
+          expires_at: null,
         };
       },
       async unassignMission(_actor, _id, decide) {
@@ -427,7 +430,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
     const { service, writes } = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
     const r = await service.assign(ops("u1"), { order_id: "o1", driver_id: "d1" });
     expect(r).toMatchObject({ order_id: "o1", driver_id: "d1", status: "proposed" });
-    expect(writes).toEqual([{ kind: "assign", orderStatus: "confirmed" }]);
+    expect(writes).toEqual([
+      { kind: "assign", orderStatus: "confirmed", via: "app", reasonNote: null },
+    ]);
   });
 
   it("assign refusals, nothing written: an active mission is 409 alreadyAssigned (first), another order state 409 notAssignable, a person who is no driver 422 notADriver", async () => {
@@ -461,6 +466,67 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
       ["RULE_REFUSED", "driver_id", "notADriver"],
       [],
     ]);
+  });
+
+  it("T14 R301 R302: the first blocking reason of the driver is 422 on driver_id, after the order checks; an order that is not confirmed is 409 first; nothing written", async () => {
+    const run = (a: LockedAssign) => {
+      const t = adPort(a, lockedMission("proposed", "confirmed"));
+      return reasonOf(t.service.assign(ops("u1"), { order_id: "o1", driver_id: "d1" })).then(
+        (r) => [r, t.writes],
+      );
+    };
+    expect(
+      await run(lockedAssign({ driverReasons: ["offDuty", "zoneNotCovered", "insuranceExpired"] })),
+    ).toEqual([["RULE_REFUSED", "driver_id", "offDuty"], []]);
+    for (const reason of [
+      "notAvailable",
+      "zoneNotCovered",
+      "insuranceExpired",
+      "inspectionExpired",
+    ])
+      expect(await run(lockedAssign({ driverReasons: [reason] }))).toEqual([
+        ["RULE_REFUSED", "driver_id", reason],
+        [],
+      ]);
+    expect(
+      await run(lockedAssign({ orderStatus: "received", driverReasons: ["insuranceExpired"] })),
+    ).toEqual([["STATE_CONFLICT", "order", "notAssignable"], []]);
+    expect(await run(lockedAssign({ driverEligible: false, driverReasons: ["offDuty"] }))).toEqual([
+      ["RULE_REFUSED", "driver_id", "notADriver"],
+      [],
+    ]);
+  });
+
+  it("T14 BO-07: `via` defaults to app; `phone` and the reason go to the write; a NUL in the reason is 400 before the lock", async () => {
+    const t = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    const r = await t.service.assign(ops("u1"), {
+      order_id: "o1",
+      driver_id: "d1",
+      via: "phone",
+      reason: "appel du 16 déc.",
+    });
+    expect(r).toMatchObject({ status: "accepted", via: "phone", expires_at: null });
+    expect(t.writes).toEqual([
+      { kind: "assign", orderStatus: "confirmed", via: "phone", reasonNote: "appel du 16 déc." },
+    ]);
+    const bad = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+    expect(
+      await reasonOf(
+        bad.service.assign(ops("u1"), { order_id: "o1", driver_id: "d1", reason: "\u0000" }),
+      ),
+    ).toEqual(["VALIDATION_FAILED", "reason", "invalid"]);
+    expect(bad.writes).toEqual([]);
+  });
+
+  it("T14 R302 R304: the checks of the database under the lock (DR302 and DR304 with the reason as the hint) are 422 RULE_REFUSED on driver_id", () => {
+    for (const [code, hint] of [
+      ["DR302", "insuranceExpired"],
+      ["DR304", "cashCeiling"],
+      ["DR304", "cashNotRemitted"],
+    ] as const) {
+      const e = dispatchErrorOf({ cause: { code, hint } }) as ApiError;
+      expect([e.code, e.fields]).toEqual(["RULE_REFUSED", [{ name: "driver_id", reason: hint }]]);
+    }
   });
 
   it("unassign: a `proposed` mission is withdrawn (the order stays `confirmed`); an `accepted` or `arrived` one is driverRemoved (`assigned` to `confirmed`)", async () => {

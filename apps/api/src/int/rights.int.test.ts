@@ -189,7 +189,7 @@ const EXPECTED: Record<string, Expect> = {
     rls: true,
   },
   "core.proofs": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
-  // Hash columns are hidden from the app: column grants only, so no table-level SELECT. No INSERT either (0043, RV-21): the codes are made
+  // Hash columns are hidden from the app: column grants only, so no table-level SELECT. No INSERT either (0045, RV-21): the codes are made
   // by `make_delivery_codes`, no route inserts one as the app.
   "core.delivery_codes": { app: [], ro: "none", rls: true },
   "core.recipient_links": { app: ["INSERT"], ro: "none", rls: true },
@@ -240,12 +240,15 @@ const EXPECTED: Record<string, Expect> = {
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
   "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
+  // GH-290 (0044, R302): the zones, the vehicle and the papers of a driver. Staff write them under the RLS policies (Log and Adm), Dir and Ops read.
+  "core.driver_profiles": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
+  "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
   // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
   // GH-230 (0037): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
   "core.mission_failures": { app: [], ro: "none", rls: true },
-  // GH-230 (0043): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
+  // GH-230 (0045): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
   "core.proof_attempts": { app: [], ro: "none", rls: true },
 };
 
@@ -501,7 +504,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "delivery_slot_end",
         "delivery_slot_start",
         "departure_zone_id",
-        "ended_at", // GH-230 (0043): when a cancel ended the order (R402 `missionEnded`)
+        "ended_at", // GH-230 (0045): when a cancel ended the order (R402 `missionEnded`)
         "id",
         "payment_mode",
         "pickup_address_id",
@@ -517,7 +520,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["status"],
     },
   },
-  // GH-230 (0043): the codes of the parcels of his delivery missions. The hash and the salt are read by the definers only (the compare, the
+  // GH-230 (0045): the codes of the parcels of his delivery missions. The hash and the salt are read by the definers only (the compare, the
   // offline check); the count of wrong codes is the one column updated.
   "core.delivery_codes": {
     c: {
@@ -543,7 +546,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["failed_attempts"],
     },
   },
-  // GH-230 (0043): the proof by code. Written by parcel_proof, never read back.
+  // GH-230 (0045): the proof by code. Written by parcel_proof, never read back.
   "core.proofs": {
     c: { INSERT: ["captured_at", "code_verified", "id", "kind", "location", "parcel_id"] },
   },
@@ -578,7 +581,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // GH-230 (0043): the alerts of R401, R402, R404 and R407. Insert only.
+  // GH-230 (0045): the alerts of R401, R402, R404 and R407. Insert only.
   "gestion.staff_alerts": {
     c: {
       INSERT: [
@@ -601,13 +604,13 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "cod_millimes",
         "id",
         "order_id",
-        "position", // GH-230 (0043): the order of the parcels in the answers
+        "position", // GH-230 (0045): the order of the parcels in the answers
         "proof_level",
         "size",
         "status",
         "weight_declared_g",
       ],
-      UPDATE: ["status"], // GH-230 (0037): scanned -> taken, the rest -> canceled; (0043) -> in_transit, -> handed_over
+      UPDATE: ["status"], // GH-230 (0037): scanned -> taken, the rest -> canceled; (0045) -> in_transit, -> handed_over
     },
   },
   "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
@@ -619,7 +622,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "actor_id",
         "client_event_id",
         "client_event_type", // GH-230 (0037): the replay tells pickedUp from pickupFailed
-        "from_status", // GH-230 (0043): when a parcel left in_transit (R402 `missionEnded`)
+        "from_status", // GH-230 (0045): when a parcel left in_transit (R402 `missionEnded`)
         "occurred_at",
         "order_id",
         "received_at",
@@ -680,10 +683,12 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_by",
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
+        "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
         "id",
         "lines",
         "owner_account_id",
         "owner_company_id",
+        "pickup_address_id", // GH-290 (0044): the zone of the pickup address when the order has none of its own
         "pickup_slot_end",
         "pickup_slot_start",
         "recipient_id",
@@ -718,6 +723,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.missions": {
     c: {
       SELECT: [
+        "accepted_at", // GH-290 (0044): a phone assignment creates the mission accepted
         "arrived_at",
         "created_at",
         "driver_id",
@@ -728,7 +734,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      INSERT: ["driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission
+      INSERT: ["accepted_at", "driver_id", "kind", "offered_at", "order_id", "status"], // GH-26 R4: assign_mission; GH-290: accepted_at (phone)
       UPDATE: ["end_reason", "finished_at", "status"],
     },
   },
@@ -759,9 +765,17 @@ const ORDER_WRITER: Record<string, Rights> = {
         "subject_id",
         "subject_type",
         "to_status",
+        "via", // GH-290 (0044): how a mission was given, app or phone
       ],
     },
   },
+  // GH-290 (0044, R302): what driver_block_reasons reads, and the zone of the pickup address. Never a phone, a hash or a position.
+  "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
+  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"], UPDATE: ["since"] } }, // GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
+  "core.driver_devices": { c: { SELECT: ["driver_id", "last_seen_at", "removed_at"] } },
+  "core.driver_profiles": { t: ["SELECT"] },
+  "core.driver_zones": { t: ["SELECT"] },
+  "core.pricing_settings": { c: { SELECT: ["driver_presence_seconds"] } },
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

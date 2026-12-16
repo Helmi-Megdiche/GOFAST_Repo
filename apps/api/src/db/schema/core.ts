@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   check,
+  date,
   doublePrecision,
   integer,
   jsonb,
@@ -90,6 +91,8 @@ export const pricingSettings = core.table("pricing_settings", {
   cashCeilingB2cMillimes: millimes("cash_ceiling_b2c_millimes").notNull().default(500000),
   cashWarnPercent: integer("cash_warn_percent").notNull().default(80),
   cashHandoverCutoffHour: integer("cash_handover_cutoff_hour").notNull().default(18),
+  /** GH-290 (0044, G-40, PROVISIONAL): a driver is present when a request of his phone is more recent than this. */
+  driverPresenceSeconds: integer("driver_presence_seconds").notNull().default(300),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
@@ -326,6 +329,8 @@ export const statusEvents = core.table("status_events", {
   /** GH-26 R3 (0028): one of the five failure reasons, or null for free text. Only the definers write it; the app login cannot read it. */
   reasonCode: text("reason_code"),
   reasonNote: text("reason_note"),
+  /** GH-290 (0044): how a mission was given, `app` or `phone`; null on every other event. */
+  via: text("via"),
   /** GH-230 RV-23 (0037): null = an event of 0033 (`arrived`) or a staff move; else `pickedUp` or `pickupFailed`. */
   clientEventType: text("client_event_type"),
   /** Null = no position or no estimate. */
@@ -356,11 +361,11 @@ export const deliveryCodes = core.table("delivery_codes", {
   codeHash: text("code_hash").notNull(),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   expiresAt: tstz("expires_at").notNull(),
-  // 0043 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
+  // 0045 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
   offlineSalt: customType<{ data: Buffer }>({ dataType: () => "bytea" })("offline_salt"),
   offlineIterations: integer("offline_iterations"),
   offlineFingerprint: text("offline_fingerprint"),
-  // 0043 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
+  // 0045 (SUI-02): the code sealed by the API for the recipient link (not built); no grant to the app, nothing reads it yet.
   codeSealed: text("code_sealed"),
   createdAt: createdAt(),
 });
@@ -392,7 +397,7 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
   >;
 }
 export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
-// 0043: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
+// 0045: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
 export const deliveryCodeColumns = withoutHashes(
   getTableColumns(deliveryCodes),
   "codeHash",
@@ -503,3 +508,25 @@ export const driverDuty = core.table("driver_duty", {
   onDuty: boolean("on_duty").notNull().default(false),
   since: timestamp("since", { withTimezone: true }),
 });
+
+// 0044 (GH-290, R302): the zones, the vehicle and the papers of a driver. Staff write them (Logistique, Admin), nobody else.
+export const driverProfiles = core.table("driver_profiles", {
+  driverId: uuid("driver_id")
+    .primaryKey()
+    .references(() => accounts.id),
+  vehicleKind: text("vehicle_kind"),
+  insuranceUntil: date("insurance_until"),
+  inspectionUntil: date("inspection_until"),
+});
+export const driverZones = core.table(
+  "driver_zones",
+  {
+    driverId: uuid("driver_id")
+      .notNull()
+      .references(() => accounts.id),
+    zoneId: uuid("zone_id")
+      .notNull()
+      .references(() => zones.id),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.zoneId] })],
+);

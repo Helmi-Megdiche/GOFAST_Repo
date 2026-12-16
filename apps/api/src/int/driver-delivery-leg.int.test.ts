@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, SECRET, startDelivery } from "./driver-delivery-setup.ts";
 
-// GH-230 slice 3 (LIV-05, LIV-07, R401, R402, 0043): accepting the delivery leg is the departure; the codes are made once and kept sealed
+// GH-230 slice 3 (LIV-05, LIV-07, R401, R402, 0045): accepting the delivery leg is the departure; the codes are made once and kept sealed
 // (no SMS, Helmi 16 Dec); `offline_check` is shown only where the contract allows it. Every test says what it protects.
 
 let env: Env;
