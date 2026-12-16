@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { signInUrl } from "./unauthorized";
+import { describe, expect, it, vi } from "vitest";
+import { leaveForSignInOnce, signInUrl } from "./unauthorized";
 
 describe("401 redirects to sign-in (#20)", () => {
   it("keeps a same-site path in ?next=", () => {
@@ -44,5 +44,22 @@ describe("401 redirects to sign-in (#20)", () => {
     const next = url.searchParams.get("next");
     if (next !== null) expect(next).not.toMatch(/^\/(connexion|inscription)(\/|\?|$)/);
     expect(url.search.match(/next=/g)?.length ?? 0).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("leaveForSignInOnce: one redirect on a 401 write", () => {
+  it("does not navigate when the session copy is gone (the account guard redirects)", () => {
+    const assign = vi.fn();
+    expect(leaveForSignInOnce("fr", "/compte/reclamations/T-1", assign, () => false)).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("navigates once when the copy is still there (nothing else will)", () => {
+    const assign = vi.fn();
+    expect(leaveForSignInOnce("fr", "/compte/reclamations/T-1", assign, () => true)).toBe(true);
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(
+      "/fr/connexion?next=" + encodeURIComponent("/compte/reclamations/T-1"),
+    );
   });
 });

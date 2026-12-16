@@ -8,7 +8,7 @@ import { Alert, Button, Card, Field, Ltr, Select, Textarea } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CLAIM_CATEGORIES, type ClaimCategory } from "@/lib/data/claim-model";
 import { AuthRequiredError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { claimsPort } from "@/lib/data";
 import type { ClaimContext } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
@@ -237,9 +237,7 @@ function ClaimForm({ context }: { context: Ready }) {
     } catch (error) {
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
-        window.location.assign(
-          signInUrl(locale, window.location.pathname + window.location.search),
-        );
+        leaveForSignInOnce(locale, window.location.pathname + window.location.search);
         return;
       }
       // The answer may have been lost after the claim was saved: the same key makes a retry safe.
