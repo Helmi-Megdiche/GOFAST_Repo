@@ -209,6 +209,8 @@ for (const locale of LOCALES) {
         await open(page, locale, pickup(status));
         await page.goto(`/${locale.code}/missions/p1${suffix}`);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // The step screens have no bottom tab bar (mockups AL06 to AL08); it would cover the submit button.
+        await expect(page.getByRole("navigation", { name: t.tabs.label })).toHaveCount(0);
         await checkScreen(page, locale, name.split(" ")[0]?.toLowerCase() ?? "al");
       });
     }
