@@ -118,8 +118,16 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
         if (out.status === "verified") {
           delivery.settle(parcelId, "handedOver");
           if (out.missionStatus === "finished") {
-            delivery.finish(mission.id, { trackingCode: mission.trackingCode, at: occurredAt });
-            void navigate(`/${locale}/missions/${mission.id}/termine`, { replace: true });
+            delivery.finish(mission.id, {
+              trackingCode: mission.trackingCode,
+              at: occurredAt,
+              cashMillimes: mission.cashMillimes,
+            });
+            // LIV-08: a mission with cash goes through AL12 before AL13.
+            void navigate(
+              `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
+              { replace: true },
+            );
           } else void navigate(detail, { replace: true });
           void refresh();
           return;

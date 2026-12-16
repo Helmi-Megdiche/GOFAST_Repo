@@ -23,7 +23,9 @@ export function Shell() {
 function ShellFrame() {
   const t = useTranslations("driverApp");
   const locale = useLocale();
-  const isStep = useMatch("/:locale/missions/:id/*") !== null;
+  const inMission = useMatch("/:locale/missions/:id/*") !== null;
+  const inHandover = useMatch("/:locale/caisse/remise/:id") !== null;
+  const isStep = inMission || inHandover;
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">

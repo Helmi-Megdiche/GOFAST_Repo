@@ -147,6 +147,7 @@ const cashItem = (missionId = "m1") => ({
   missionId,
   trackingCode: "FG-X",
   collectedMillimes: 40_000,
+  expectedMillimes: 48_500,
   reason: "paidLess" as const,
 });
 const stored = () => JSON.parse(localStorage.getItem("fg.driver.queue.d1") ?? "{}");
@@ -178,6 +179,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
       trackingCode: "FG-X",
       at: NOW,
       cashMillimes: 48_500,
+      kind: "delivery",
       cashEntered: false,
     });
   });

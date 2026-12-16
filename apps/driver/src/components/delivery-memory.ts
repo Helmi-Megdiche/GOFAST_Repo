@@ -39,6 +39,8 @@ export type FinishedDelivery = {
   trackingCode: string;
   at: string;
   cashMillimes?: number | null;
+  /** Default `delivery`. */
+  kind?: "pickup" | "delivery";
 };
 
 type Memory = {
@@ -66,6 +68,7 @@ export type CashEntryInput = {
   missionId: string;
   trackingCode: string;
   collectedMillimes: number | null;
+  expectedMillimes: number;
   reason?: MissionCashReason;
   reasonNote?: string;
 };
@@ -181,6 +184,7 @@ export function useDeliveryMemory(deps: {
                       at: item.request.occurredAt,
                       // Sent from the queue, the driver is no longer on the screen: the server recorded the cash as expected (0052).
                       cashMillimes: null,
+                      kind: "delivery" as const,
                       cashEntered: true,
                     },
                   }
@@ -309,6 +313,7 @@ export function useDeliveryMemory(deps: {
           trackingCode: entry.trackingCode,
           idempotencyKey: crypto.randomUUID(),
           collectedMillimes: entry.collectedMillimes,
+          expectedMillimes: entry.expectedMillimes,
           ...(entry.reason === undefined ? {} : { reason: entry.reason }),
           ...(entry.reasonNote === undefined ? {} : { reasonNote: entry.reasonNote }),
           queuedAt: new Date().toISOString(),
@@ -344,6 +349,7 @@ export function useDeliveryMemory(deps: {
               trackingCode: finished.trackingCode,
               at: finished.at,
               cashMillimes: finished.cashMillimes ?? null,
+              kind: finished.kind ?? "delivery",
               cashEntered: false,
             },
           },

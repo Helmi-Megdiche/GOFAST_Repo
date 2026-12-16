@@ -1181,6 +1181,49 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
+| `driverApp.cash.ceilingLine` | <held></held> من سقف قدره <ceiling></ceiling> | <held></held> sur un plafond de <ceiling></ceiling> | [ ] |
+| `driverApp.cash.cod` | الدفع عند الاستلام | COD | [ ] |
+| `driverApp.cash.due` | يجب التسليم قبل <when></when>. | À remettre avant le <when></when>. | [ ] |
+| `driverApp.cash.emptyBody` | ستظهر هنا الأموال النقدية التي تحصّلها أثناء مهامك. | Les espèces encaissées pendant vos missions apparaîtront ici. | [ ] |
+| `driverApp.cash.emptyTitle` | لا توجد أموال نقدية في الصندوق | Aucune espèce en caisse | [ ] |
+| `driverApp.cash.entriesLabel` | المبالغ المحصّلة | Encaissements | [ ] |
+| `driverApp.cash.entrySub` | {kind}، {time} | {kind}, {time} | [ ] |
+| `driverApp.cash.freight` | رسوم الشحن | Frais de port | [ ] |
+| `driverApp.cash.handover` | أسلّم صندوقي | Je remets ma caisse | [ ] |
+| `driverApp.cash.late` | متأخر | En retard | [ ] |
+| `driverApp.cash.lateBody` | التسليم متأخر. لن تصلك مهام فيها تحصيل نقدي قبل تسليم صندوقك. | La remise est en retard. Vous ne recevez plus de mission avec encaissement avant de remettre votre caisse. | [ ] |
+| `driverApp.cash.loadError` | تعذّر تحميل الصندوق. | La caisse n'a pas pu être chargée. | [ ] |
+| `driverApp.cash.loadRetry` | أعد المحاولة | Réessayer | [ ] |
+| `driverApp.cash.pendingCounted` | تم عدّ الصندوق. أجب عن العدّ. | La caisse a été comptée. Répondez au comptage. | [ ] |
+| `driverApp.cash.pendingDeclared` | تم التصريح بتسليم <amount></amount>. في انتظار العدّ. | Remise de <amount></amount> déclarée. En attente du comptage. | [ ] |
+| `driverApp.cash.pendingOpen` | عرض التسليم | Voir la remise | [ ] |
+| `driverApp.cash.pendingTitle` | التسليم قيد التنفيذ | Remise en cours | [ ] |
+| `driverApp.cash.progressLabel` | نسبة السقف المستخدمة: {segment} | Part du plafond utilisée : {segment} | [ ] |
+| `driverApp.cash.reached` | تم بلوغ السقف ({segment}). لن تصلك مهام فيها تحصيل نقدي حتى تسلّم صندوقك. | Plafond atteint ({segment}). Vous ne recevez plus de mission avec encaissement tant que la caisse n'est pas remise. | [ ] |
+| `driverApp.cash.segment.b2b` | طلبات التجّار | Commandes de commerçants | [ ] |
+| `driverApp.cash.segment.b2c` | طلبات الأفراد | Commandes de particuliers | [ ] |
+| `driverApp.cash.title` | صندوقي | Ma caisse | [ ] |
+| `driverApp.cash.warn` | اقتربت من السقف ({segment}). تذكّر تسليم صندوقك. | Vous approchez du plafond ({segment}). Pensez à remettre votre caisse. | [ ] |
+| `driverApp.cashEntry.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
+| `driverApp.cashEntry.amountLabel` | مبلغ مختلف (دينار) | Montant différent (TND) | [ ] |
+| `driverApp.cashEntry.amountMissing` | أدخل المبلغ المستلم. | Saisissez le montant reçu. | [ ] |
+| `driverApp.cashEntry.amountPlaceholder` | 0.000 | 0,000 | [ ] |
+| `driverApp.cashEntry.asExpected` | استلمت هذا المبلغ | J'ai reçu ce montant | [ ] |
+| `driverApp.cashEntry.newTotal` | سيصبح مبلغ صندوقك <amount></amount>. | Votre caisse passera à <amount></amount>. | [ ] |
+| `driverApp.cashEntry.noteLabel` | تعليق | Commentaire | [ ] |
+| `driverApp.cashEntry.noteMissing` | أضف تعليقًا. | Ajoutez un commentaire. | [ ] |
+| `driverApp.cashEntry.or` | أو | ou | [ ] |
+| `driverApp.cashEntry.reason.noChange` | لا توجد فكّة لإرجاعها | Pas de monnaie à rendre | [ ] |
+| `driverApp.cashEntry.reason.other` | أخرى (التعليق إلزامي) | Autre (commentaire obligatoire) | [ ] |
+| `driverApp.cashEntry.reason.paidLess` | دُفع أقل من المتوقع | Payé moins que prévu | [ ] |
+| `driverApp.cashEntry.reason.paidMore` | دُفع أكثر من المتوقع | Payé plus que prévu | [ ] |
+| `driverApp.cashEntry.reasonHint` | سيتم إشعار المحاسب. | Le comptable sera prévenu. | [ ] |
+| `driverApp.cashEntry.reasonLabel` | السبب | Raison | [ ] |
+| `driverApp.cashEntry.reasonMissing` | اختر سببًا. | Choisissez une raison. | [ ] |
+| `driverApp.cashEntry.reasonPlaceholder` | اختر سببًا | Choisir une raison | [ ] |
+| `driverApp.cashEntry.submitDifferent` | تأكيد مبلغ مختلف | Valider un montant différent | [ ] |
+| `driverApp.cashEntry.title` | الأموال المستلمة | Espèces reçues | [ ] |
+| `driverApp.cashEntry.toCollect` | المبلغ المطلوب تحصيله | Montant à encaisser | [ ] |
 | `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
 | `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name}. | Demandez le code à 4 chiffres reçu par {name}. | [ ] |
@@ -1289,6 +1332,45 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
+| `driverApp.handover.agree` | أؤكد هذا المبلغ | Je confirme ce montant | [ ] |
+| `driverApp.handover.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
+| `driverApp.handover.amountLabel` | المبلغ المسلَّم (دينار) | Montant remis (TND) | [ ] |
+| `driverApp.handover.amountMissing` | أدخل المبلغ المسلَّم. | Saisissez le montant remis. | [ ] |
+| `driverApp.handover.back` | العودة إلى الصندوق | Retour à la caisse | [ ] |
+| `driverApp.handover.cashierReason` | سبب الفرق: {reason} | Motif de l'écart : {reason} | [ ] |
+| `driverApp.handover.closedTitle` | اكتمل التسليم | Remise terminée | [ ] |
+| `driverApp.handover.counted` | المبلغ المعدود | Montant compté | [ ] |
+| `driverApp.handover.countedBy` | تم العدّ بواسطة {name} | Compté par {name} | [ ] |
+| `driverApp.handover.countedTitle` | تم عدّ صندوقك | Votre caisse a été comptée | [ ] |
+| `driverApp.handover.declare` | التصريح بالتسليم | Déclarer la remise | [ ] |
+| `driverApp.handover.declared` | المبلغ المصرَّح به | Montant déclaré | [ ] |
+| `driverApp.handover.disagree` | لا أوافق | Je ne suis pas d'accord | [ ] |
+| `driverApp.handover.disagreeLabel` | لماذا لا توافق؟ | Pourquoi n'êtes-vous pas d'accord ? | [ ] |
+| `driverApp.handover.disagreeSend` | إرسال اعتراضي | Envoyer mon désaccord | [ ] |
+| `driverApp.handover.expected` | المبلغ المتوقع: <amount></amount> | Montant attendu : <amount></amount> | [ ] |
+| `driverApp.handover.expectedLabel` | المبلغ المتوقع | Montant attendu | [ ] |
+| `driverApp.handover.gap` | الفرق | Écart | [ ] |
+| `driverApp.handover.gapNone` | لا فرق | Aucun écart | [ ] |
+| `driverApp.handover.gapOver` | زيادة <amount></amount> | <amount></amount> en trop | [ ] |
+| `driverApp.handover.gapPendingBody` | سيراجع المحاسب الفرق. | Le comptable va examiner l'écart. | [ ] |
+| `driverApp.handover.gapPendingTitle` | تم تسجيل الاعتراض | Désaccord enregistré | [ ] |
+| `driverApp.handover.gapShort` | ينقص <amount></amount> | Il manque <amount></amount> | [ ] |
+| `driverApp.handover.intro` | عُدّ صندوقك ثم صرّح بالمبلغ الذي تسلّمه. | Comptez votre caisse, puis déclarez le montant que vous remettez. | [ ] |
+| `driverApp.handover.reasonMissing` | اشرح سبب اعتراضك. | Expliquez votre désaccord. | [ ] |
+| `driverApp.handover.receipt.cashier` | وصل أمين الصندوق | Reçu de la caissière | [ ] |
+| `driverApp.handover.receipt.driver` | وصلك | Votre reçu | [ ] |
+| `driverApp.handover.receiptLine` | <ltr>{number}</ltr>، {time} | <ltr>{number}</ltr>, {time} | [ ] |
+| `driverApp.handover.receiptsTitle` | الوصولات | Reçus | [ ] |
+| `driverApp.handover.refusal.noCash` | هذا الصندوق فارغ. | Cette caisse est vide. | [ ] |
+| `driverApp.handover.refusal.notCounted` | لم يتم عدّ الصندوق بعد. تم تحديث الصندوق. | La caisse n'est pas encore comptée. La caisse est actualisée. | [ ] |
+| `driverApp.handover.refusal.notOpen` | تم التصريح بهذا التسليم من قبل. تم تحديث الصندوق. | Cette remise est déjà déclarée. La caisse est actualisée. | [ ] |
+| `driverApp.handover.refusal.offline` | لا توجد شبكة. أعد المحاولة عند عودتها. | Pas de réseau. Réessayez quand il est de retour. | [ ] |
+| `driverApp.handover.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.handover.title` | تسليم الصندوق | Remise de caisse | [ ] |
+| `driverApp.handover.waitingAmount` | المبلغ المصرَّح به | Montant déclaré | [ ] |
+| `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |
+| `driverApp.handover.waitingReceipt` | سيصلك هنا وصل بمجرد تأكيد التسليم. | Vous recevrez un reçu ici dès que la remise sera confirmée. | [ ] |
+| `driverApp.handover.waitingTitle` | توجّه إلى الصندوق | Présentez-vous à la caisse | [ ] |
 | `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
@@ -1329,8 +1411,23 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
-| `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
-| `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.offline.back` | العودة إلى المهام | Retour aux missions | [ ] |
+| `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
+| `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
+| `driverApp.offline.body` | سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق. | Elles partiront dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
+| `driverApp.offline.canContinue` | يمكنك المتابعة | Vous pouvez continuer | [ ] |
+| `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
+| `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
+| `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
+| `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
+| `driverApp.offline.offlineTitle` | غير متصل | Hors ligne | [ ] |
+| `driverApp.offline.pending` | معلّق | En attente | [ ] |
+| `driverApp.offline.proofCodeChecked` | {time}، تم التحقق من الرمز في الموقع | {time}, code vérifié sur place | [ ] |
+| `driverApp.offline.proofTime` | {time} | {time} | [ ] |
+| `driverApp.offline.proofTitle` | تسليم <ltr>{code}</ltr> | Remise <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
+| `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
 | `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.pickup.cashTitle` | المبلغ عند الاستلام | Espèces à la collecte | [ ] |

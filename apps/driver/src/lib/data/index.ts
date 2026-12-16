@@ -57,6 +57,8 @@ export { DutyRefused } from "./ports";
 export { MISSION_CASH_REASONS } from "./ports";
 export type {
   CashCeiling,
+  CashKind,
+  CashSegment,
   CashCeilingLevel,
   CashEntry,
   CashPort,

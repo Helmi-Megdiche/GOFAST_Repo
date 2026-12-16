@@ -34,6 +34,8 @@ export type QueuedCash = {
   idempotencyKey: string;
   /** Null: received as expected. */
   collectedMillimes: number | null;
+  /** What the mission was to collect, for the AL15 line. */
+  expectedMillimes: number;
   reason?: MissionCashReasonCode;
   reasonNote?: string;
   queuedAt: string;
@@ -46,6 +48,8 @@ export type StoredFinished = {
   at: string;
   /** Cash to collect of the mission, null when none; AL12 follows a finish with cash. */
   cashMillimes: number | null;
+  /** Which kind of mission ended: a pickup goes back to the list, a delivery to AL13. */
+  kind: "pickup" | "delivery";
   /** The AL12 entry was made (queued or sent): AL12 is not shown again. */
   cashEntered: boolean;
 };
@@ -76,6 +80,7 @@ function isItem(v: unknown): v is QueueItem {
   if (v.kind === "cash")
     return (
       isStr(v.idempotencyKey) &&
+      typeof v.expectedMillimes === "number" &&
       (v.collectedMillimes === null ||
         (typeof v.collectedMillimes === "number" && Number.isSafeInteger(v.collectedMillimes))) &&
       (v.reason === undefined || (isStr(v.reason) && REASONS.includes(v.reason))) &&
@@ -89,6 +94,7 @@ const isFinished = (v: unknown): v is StoredFinished =>
   isStr(v.trackingCode) &&
   isStr(v.at) &&
   (v.cashMillimes === null || typeof v.cashMillimes === "number") &&
+  (v.kind === "pickup" || v.kind === "delivery") &&
   typeof v.cashEntered === "boolean";
 
 function pick<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {

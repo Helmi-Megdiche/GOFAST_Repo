@@ -232,3 +232,26 @@ export function offerName(locale: Locale, code: "express" | "standard" | "schedu
     ]?.name ?? code
   );
 }
+
+/**
+ * Plays the other people of the cash through the dev tool of the dev screen (`window.__fgDevCash`, mock only), in another tab of the same
+ * browser: `count` is the cashier's count of the driver's declared session, `addLine` a collected mission on the open session.
+ */
+export async function devCash(
+  page: Page,
+  call:
+    | { method: "count"; args: [number, string?] }
+    | { method: "addLine"; args: [number, ("delivery" | "pickup")?] },
+): Promise<boolean> {
+  const other = await page.context().newPage();
+  await other.goto("/fr/dev");
+  await other.waitForFunction(() => "__fgDevCash" in window);
+  const ok = await other.evaluate(
+    ([method, args]) =>
+      (window as unknown as { __fgDevCash: Record<string, (...a: unknown[]) => boolean> })
+        .__fgDevCash[method as string]!(...(args as unknown[])),
+    [call.method, call.args] as const,
+  );
+  await other.close();
+  return ok;
+}

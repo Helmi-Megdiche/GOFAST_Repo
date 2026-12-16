@@ -1,0 +1,172 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
+import { parseMillimes } from "@fastgo/domain";
+import { formatMillimes } from "@fastgo/i18n";
+import { Button, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
+import { Money } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
+import { StepHeading } from "@/components/pickup-parts";
+import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/data";
+
+/** The longest note the contract takes (`MissionCashRequest.reason_note`). */
+const NOTE_MAX = 500;
+
+/** Where the driver goes once the cash is entered: AL13 for a delivery, the list for a pickup. */
+export const afterCash = (locale: string, missionId: string, kind: "pickup" | "delivery") =>
+  kind === "delivery"
+    ? { to: `/${locale}/missions/${missionId}/termine`, state: undefined }
+    : { to: `/${locale}/missions`, state: { notice: "pickedUp" } };
+
+/**
+ * AL12 (LIV-08, R703, T27): the cash received once a mission with cash is over. "J'ai reçu ce montant" sends null (as expected); another
+ * amount needs a reason (and a note for `other`). The entry goes through the offline queue (LIV-10): it is sent at once when the network
+ * allows, and later otherwise. The line "Votre caisse passera à" is shown only when the open session could be read. No "reçu envoyé au
+ * destinataire" sentence: the recipient receipt is not built.
+ */
+export function CashEntryScreen() {
+  const t = useTranslations("driverApp.cashEntry");
+  const locale = useLocale() as "fr" | "ar" | "en";
+  const navigate = useNavigate();
+  const { id = "" } = useParams();
+  const { delivery, duty } = useMissions();
+  const done = delivery.finished(id);
+  const expected = done?.cashMillimes ?? null;
+
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState<MissionCashReason | "">("");
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<{ amount?: string; reason?: string; note?: string }>({});
+  /** The open session's total without this mission's lines, when it could be read. */
+  const [others, setOthers] = useState<{ base: number; own: number } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const [open] = await cashPort().sessions(["open"]);
+        const session = open === undefined ? null : await cashPort().session(open.id);
+        if (!live || session === null) return;
+        const own = session.entries
+          .filter((e) => e.missionId === id)
+          .reduce((sum, e) => sum + e.collectedMillimes, 0);
+        setOthers({ base: session.expected.total - own, own });
+      } catch {
+        // The held total is not known: the line is left out.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (done === null || expected === null || done.cashEntered) {
+    // Nothing to enter (a reload keeps the finished delivery, so this is another visit): where the flow goes on.
+    if (done === null && duty === null) return null;
+    const kind = done?.kind ?? "delivery";
+    const next = afterCash(locale, id, kind);
+    return done === null ? (
+      <Navigate to={`/${locale}/missions`} replace />
+    ) : (
+      <Navigate to={next.to} state={next.state} replace />
+    );
+  }
+
+  const typed = amount.trim() === "" ? null : parseMillimes(amount, locale);
+  const typedMillimes = typed !== null && typed.ok ? typed.millimes : null;
+  const projected =
+    others === null ? null : others.base + (typedMillimes === null ? others.own : typedMillimes);
+
+  function finish(collected: number | null, why?: MissionCashReason, why_note?: string) {
+    if (done === null || expected === null) return;
+    delivery.queueCash({
+      missionId: id,
+      trackingCode: done.trackingCode,
+      collectedMillimes: collected,
+      expectedMillimes: expected,
+      ...(why === undefined ? {} : { reason: why }),
+      ...(why_note === undefined ? {} : { reasonNote: why_note }),
+    });
+    const next = afterCash(locale, id, done.kind);
+    void navigate(next.to, { replace: true, state: next.state });
+  }
+
+  function submitDifferent(event: FormEvent) {
+    event.preventDefault();
+    const next: typeof errors = {};
+    if (typed === null) next.amount = t("amountMissing");
+    else if (!typed.ok || typed.millimes === null) next.amount = t("amountInvalid");
+    if (reason === "") next.reason = t("reasonMissing");
+    if (reason === "other" && note.trim() === "") next.note = t("noteMissing");
+    setErrors(next);
+    if (Object.keys(next).length > 0 || typedMillimes === null || reason === "") return;
+    // The same as the expected amount is the same as "received": no reason is kept.
+    if (typedMillimes === expected) return finish(null);
+    finish(typedMillimes, reason, reason === "other" ? note.trim() : undefined);
+  }
+
+  return (
+    <div className="flex flex-1 flex-col gap-4 bg-surface px-4 py-6">
+      <StepHeading>{t("title")}</StepHeading>
+      <div className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-orange-light p-4 text-center">
+        <p className="text-sm">{t("toCollect")}</p>
+        <p className="font-display text-4xl font-bold" data-testid="expected">
+          <Money millimes={expected} />
+        </p>
+      </div>
+      <Button size="lg" fullWidth onClick={() => finish(null)}>
+        {t("asExpected")}
+      </Button>
+      <div className="flex items-center gap-2 text-xs text-muted" aria-hidden="true">
+        <hr className="flex-1 border-line" />
+        <span>{t("or")}</span>
+        <hr className="flex-1 border-line" />
+      </div>
+      <form className="flex flex-col gap-4" onSubmit={submitDifferent} noValidate>
+        <Field label={t("amountLabel")} error={errors.amount}>
+          <Input
+            dir="ltr"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={t("amountPlaceholder")}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        </Field>
+        <Field label={t("reasonLabel")} hint={t("reasonHint")} error={errors.reason}>
+          <Select
+            value={reason}
+            onChange={(event) => setReason(event.target.value as MissionCashReason | "")}
+          >
+            <option value="">{t("reasonPlaceholder")}</option>
+            {MISSION_CASH_REASONS.map((code) => (
+              <option key={code} value={code}>
+                {t(`reason.${code}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {reason === "other" ? (
+          <Field label={t("noteLabel")} error={errors.note}>
+            <Textarea
+              rows={3}
+              maxLength={NOTE_MAX}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </Field>
+        ) : null}
+        {projected === null ? null : (
+          <p className="text-center text-xs text-muted">
+            {t.rich("newTotal", {
+              amount: () => <Ltr>{formatMillimes(projected, locale)}</Ltr>,
+            })}
+          </p>
+        )}
+        <Button type="submit" variant="secondary" size="lg" fullWidth>
+          {t("submitDifferent")}
+        </Button>
+      </form>
+    </div>
+  );
+}
