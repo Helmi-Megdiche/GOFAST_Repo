@@ -667,17 +667,26 @@ describe("GH-205 DA3 LIV-03: accept", () => {
     }
   });
 
-  it("a DELIVERY mission: accepted, and no order state moves, no order event (supervisor change 3)", async () => {
+  it("a DELIVERY mission: accepted; only a `picked_up` order moves (to in_transit, with its event), `in_transit` and `assigned` stay (GH-230 0043, was supervisor change 3)", async () => {
     const d = await driver();
-    for (const orderState of ["picked_up", "in_transit", "assigned"]) {
+    for (const [orderState, after] of [
+      ["picked_up", "in_transit"],
+      ["in_transit", "in_transit"],
+      ["assigned", "assigned"],
+    ] as const) {
       const p = await place({ status: orderState });
       const m = await offer(d.id, { kind: "delivery", order: p.order });
       const r = await accept(d, m.id);
       expect([orderState, r.statusCode, r.json().status]).toEqual([orderState, 200, "accepted"]);
-      expect(await orderStatus(p.order)).toBe(orderState);
-      expect((await events(p.order)).map((e) => [e.subject_type, e.to_status])).toEqual([
-        ["mission", "accepted"],
-      ]);
+      expect(await orderStatus(p.order)).toBe(after);
+      expect((await events(p.order)).map((e) => [e.subject_type, e.to_status])).toEqual(
+        orderState === "picked_up"
+          ? [
+              ["mission", "accepted"],
+              ["order", "in_transit"],
+            ]
+          : [["mission", "accepted"]],
+      );
     }
   });
 

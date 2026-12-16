@@ -354,6 +354,10 @@ export const deliveryCodes = core.table("delivery_codes", {
   codeHash: text("code_hash").notNull(),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   expiresAt: tstz("expires_at").notNull(),
+  // 0043 (R402): the offline fingerprint; the three are set together or none. The app has no right on them (the definers read them).
+  offlineSalt: customType<{ data: Buffer }>({ dataType: () => "bytea" })("offline_salt"),
+  offlineIterations: integer("offline_iterations"),
+  offlineFingerprint: text("offline_fingerprint"),
   createdAt: createdAt(),
 });
 

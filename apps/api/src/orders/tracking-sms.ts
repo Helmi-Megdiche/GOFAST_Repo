@@ -7,14 +7,38 @@ import { BUSY_CODES, type Db, pgCode } from "../db/index.ts";
 import type { SmsSender } from "../auth/sms.ts";
 
 export const TRACKING_SMS_TOPIC = "sms.tracking";
+/** LIV-07: the delivery code(s) of an order, sent to the recipient when the driver accepts the delivery leg. */
+export const DELIVERY_CODE_SMS_TOPIC = "sms.delivery_code";
 const MAX_ATTEMPTS = 3;
 const templates = {
   fr: fr.apiSms.tracking,
   ar: ar.apiSms.tracking,
   en: en.apiSms.tracking,
 } as const;
+const codeTemplates = {
+  fr: fr.apiSms.deliveryCode,
+  ar: ar.apiSms.deliveryCode,
+  en: en.apiSms.deliveryCode,
+} as const;
 
-type Row = { id: string; attempts: number; payload: { order_id?: string } };
+type Payload = { order_id?: string; codes?: { n: number; code: string }[] };
+type Row = { id: string; attempts: number; payload: Payload };
+type Found = { phone: string; tracking_number: string; locale: string };
+
+/**
+ * The text of the delivery code SMS (R904: the codes and the number are the same in the three languages). One parcel: the code alone;
+ * several: "1: 4821, 2: 1932", the rank of each parcel of the order.
+ */
+export function deliveryCodeText(
+  locale: string,
+  trackingNumber: string,
+  codes: { n: number; code: string }[],
+): string {
+  const t = codeTemplates[locale as keyof typeof codeTemplates] ?? codeTemplates.fr;
+  const list =
+    codes.length === 1 ? codes[0]!.code : codes.map((c) => `${c.n}: ${c.code}`).join(", ");
+  return t.replace("{codes}", list).replace("{tracking_number}", trackingNumber);
+}
 
 /** The text of the tracking SMS: the number and the link are the same in the three languages (R904). */
 export function trackingText(locale: string, trackingNumber: string, webUrl: string): string {
@@ -49,17 +73,54 @@ export async function runTrackingSms(
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
+  return runRecipientSms(
+    db,
+    sender,
+    TRACKING_SMS_TOPIC,
+    (_row, p) => trackingText(p.locale, p.tracking_number, webUrl),
+    now,
+    warn,
+  );
+}
+
+/**
+ * LIV-07: the same pass for the delivery code(s). The row holds the order and the codes until the send; after a send, or after the last
+ * failed try, the payload is emptied (the codes are gone from the database). The phone, the number and the language are read now.
+ */
+export async function runDeliveryCodeSms(
+  db: Db,
+  sender: SmsSender,
+  now: () => Date = () => new Date(),
+  warn: WorkerWarn = (line) => logger.warn(line),
+): Promise<number> {
+  return runRecipientSms(
+    db,
+    sender,
+    DELIVERY_CODE_SMS_TOPIC,
+    (row, p) => deliveryCodeText(p.locale, p.tracking_number, row.payload.codes ?? []),
+    now,
+    warn,
+  );
+}
+
+async function runRecipientSms(
+  db: Db,
+  sender: SmsSender,
+  topic: string,
+  text: (row: Row, p: Found) => string,
+  now: () => Date,
+  warn: WorkerWarn,
+): Promise<number> {
   return db.withWorker(async (tx) => {
     const rows = (
       await tx.execute(sql`
         select id, attempts, payload from core.outbox
-         where topic = ${TRACKING_SMS_TOPIC} and processed_at is null
+         where topic = ${topic} and processed_at is null
          order by created_at limit 20 for update skip locked`)
     ).rows as Row[];
     let closed = 0;
     for (const row of rows) {
-      let found:
-        { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
+      let found: { p: Found | null } | undefined;
       try {
         found = await tx.transaction(
           async (sp) =>
@@ -84,10 +145,7 @@ export async function runTrackingSms(
           done = true; // nothing to send (a closed account): the row is closed and emptied
         else {
           try {
-            await sender.send(
-              found.p.phone,
-              trackingText(found.p.locale, found.p.tracking_number, webUrl),
-            );
+            await sender.send(found.p.phone, text(row, found.p));
             done = true;
           } catch {
             // the reason is not logged: it could hold a phone

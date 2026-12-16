@@ -1,0 +1,266 @@
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import pg from "pg";
+import { Keys } from "../auth/crypto.ts";
+import { Passwords } from "../auth/password.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { createApp } from "../app.ts";
+import { Db } from "../db/index.ts";
+import { enrol } from "../driver/enrol-cli.ts";
+import { driverOptions } from "../driver/wiring.ts";
+import { mergeOptions } from "../pricing/wiring.ts";
+import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// GH-230 slice 3 (LIV-05, LIV-06, LIV-07, R401, R402): what the delivery-leg and the proof tests share. Fake names, Tunisian-format fake phones.
+
+export const ORIGIN = "https://gofast.example";
+export const SECRET = "s".repeat(40);
+export const PIN = "4821";
+export type Res = { statusCode: number; json: () => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export type Env = Awaited<ReturnType<typeof startDelivery>>;
+
+/** The database, redis and the app, with a clock the test moves (ahead of the database's now(), so a mission accepted an hour ago is before every event). */
+export async function startDelivery() {
+  const testDb: TestDb = await startTestDb();
+  const r = await startRedis();
+  const redis: Redis = createRedis(r.url);
+  const db = new Db(testDb.url("fastgo_app"), 8);
+  const migrator = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
+  await migrator.connect();
+  await stagingEnrol(testDb.superClient);
+  const clock = { now: Date.now() + 3_600_000 };
+  const passwords = new Passwords();
+  const deps = {
+    db,
+    redis,
+    authSecret: SECRET,
+    totpKey: Buffer.alloc(32, 7),
+    now: () => new Date(clock.now),
+    passwords,
+  };
+  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  const merged = mergeOptions(auth, driverOptions(deps));
+  const app: NestFastifyApplication = await createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers },
+  );
+  await testDb.superClient.query(
+    `insert into core.zones (name, name_ar, name_en, governorate) values ('Alpha', 'ألفا', 'Alpha', 'Tunis'), ('Bravo', 'برافو', 'Bravo', 'Ariana')`,
+  );
+  const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+  const one = async (text: string, values: unknown[] = []) => (await q(text, values)).rows[0];
+  let seq = 0;
+
+  /** A driver with a phone, a bearer session and duty on. */
+  async function driver() {
+    seq += 1;
+    const done = await enrol(
+      migrator,
+      new Keys(SECRET),
+      passwords,
+      { name: "Karim Ben Salah", phone: `+2165${String(7000000 + seq)}`, label: "Samsung A14" },
+      PIN,
+    );
+    const device = (
+      await q("select id from core.driver_devices where driver_id = $1 and removed_at is null", [
+        done.driverId,
+      ])
+    ).rows[0].id as string;
+    const from = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [done.driverId],
+      )
+    ).rows[0].v as string;
+    const bearer = await new SessionStore(redis).create(done.driverId, true, from, {
+      deviceId: device,
+      bearer: true,
+    });
+    await q(`insert into core.driver_duty (driver_id, on_duty, since) values ($1, true, now())`, [
+      done.driverId,
+    ]);
+    return { id: done.driverId, bearer };
+  }
+
+  /**
+   * An order `picked_up` with `n` parcels `taken` (barcodes FGP-<seq>-<i>), a recipient in locale `locale`, and its `proposed` delivery mission
+   * for `driverId` (what `pickedUp` makes). Fake names, fake phones.
+   */
+  async function delivery(
+    driverId: string,
+    o: {
+      n?: number;
+      locale?: string;
+      parcelStatus?: string;
+      orderStatus?: string;
+      missionStatus?: string;
+    } = {},
+  ) {
+    seq += 1;
+    const n = o.n ?? 2;
+    const zones = (await q("select id from core.zones order by name")).rows as { id: string }[];
+    const owner = (
+      await q(
+        `insert into core.accounts (kind, role, full_name) values ('customer', 'individual', 'Client Test') returning id`,
+      )
+    ).rows[0].id as string;
+    const pickup = (
+      await q(
+        `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Départ 1', $2) returning id`,
+        [owner, zones[0]!.id],
+      )
+    ).rows[0].id as string;
+    const dest = (
+      await q(
+        `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Avenue de l''Arrivée 9', $2) returning id`,
+        [owner, zones[1]!.id],
+      )
+    ).rows[0].id as string;
+    const phone = `+2162099${String(1000 + seq)}`;
+    const recipient = (
+      await q(
+        `insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Leila Destinataire', $2, $3) returning id`,
+        [owner, phone, dest],
+      )
+    ).rows[0].id as string;
+    const order = (
+      await q(
+        `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
+                                  pickup_address_id, recipient_id, sender_name, sender_phone, recipient_locale)
+         values ($1, $2, $2, 'standard', 'account', 'sender', 10000, $3, $4, 'Sami Expéditeur', '+21620555000', $5) returning id`,
+        [`FG-D${String(seq).padStart(3, "0")}-0000`, owner, pickup, recipient, o.locale ?? "fr"],
+      )
+    ).rows[0].id as string;
+    const parcels: string[] = [];
+    for (let i = 1; i <= n; i++) {
+      parcels.push(
+        (
+          await q(
+            `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, cod_millimes, status, barcode)
+             values ($1, 'small', 800, 'codeOrPhotoWithPosition', $2, 0, $3, $4) returning id`,
+            [order, i, o.parcelStatus ?? "taken", `FGP-${String(seq).padStart(4, "0")}-${i}`],
+          )
+        ).rows[0].id as string,
+      );
+    }
+    await q("update core.orders set status = $2 where id = $1", [
+      order,
+      o.orderStatus ?? "picked_up",
+    ]);
+    const status = o.missionStatus ?? "proposed";
+    const mission = (
+      await one(
+        `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, arrived_at)
+         values ($1, $2, 'delivery', $3, now(),
+                 case when $3::text in ('accepted', 'arrived') then date_trunc('milliseconds', now() - interval '1 hour') end,
+                 case when $3::text = 'arrived' then date_trunc('milliseconds', now() - interval '30 minutes') end) returning id`,
+        [order, driverId, status],
+      )
+    ).id as string;
+    return { order, mission, parcels, phone };
+  }
+
+  const iso = (offsetMs = 0) => new Date(clock.now + offsetMs).toISOString();
+  const auth_ = (d: { bearer: string }) => ({ authorization: `Bearer ${d.bearer}` });
+  const accept = (d: { bearer: string }, id: string): Promise<Res> =>
+    app.inject({
+      method: "POST",
+      url: `/v1/missions/${id}/accept`,
+      remoteAddress: "127.0.0.1",
+      headers: auth_(d),
+    }) as unknown as Promise<Res>;
+  const list = (d: { bearer: string }, query = ""): Promise<Res> =>
+    app.inject({
+      method: "GET",
+      url: `/v1/missions${query}`,
+      remoteAddress: "127.0.0.1",
+      headers: auth_(d),
+    }) as unknown as Promise<Res>;
+  const event = (d: { bearer: string }, id: string, body: Record<string, unknown>): Promise<Res> =>
+    app.inject({
+      method: "POST",
+      url: `/v1/missions/${id}/events`,
+      remoteAddress: "127.0.0.1",
+      payload: { event_id: randomUUID(), occurred_at: iso(), ...body },
+      headers: auth_(d),
+    }) as unknown as Promise<Res>;
+  const proof = (
+    d: { bearer: string },
+    parcel: string,
+    body: Record<string, unknown>,
+  ): Promise<Res> =>
+    app.inject({
+      method: "POST",
+      url: `/v1/parcels/${parcel}/proofs`,
+      remoteAddress: "127.0.0.1",
+      payload: body,
+      headers: auth_(d),
+    }) as unknown as Promise<Res>;
+
+  /** The body of a proof: a fresh event id, now, the code, online unless said otherwise. */
+  const proofBody = (code: string, o: Record<string, unknown> = {}) => ({
+    event_id: randomUUID(),
+    occurred_at: iso(),
+    client_sent_at: iso(),
+    proof: {
+      kind: "code",
+      code,
+      checked_offline: false,
+      offline_failed_attempts: 0,
+      ...((o.proof as object | undefined) ?? {}),
+    },
+    ...Object.fromEntries(Object.entries(o).filter(([k]) => k !== "proof")),
+  });
+
+  /** An `arrived` delivery mission whose parcels are `in_transit` with a known code each (the codes by the API's own path: the accept). */
+  async function arrivedWithCodes(d: { id: string; bearer: string }, n = 2) {
+    const m = await delivery(d.id, { n });
+    const accepted = await accept(d, m.mission);
+    if (accepted.statusCode !== 200) throw new Error(`accept: ${accepted.statusCode}`);
+    await q(
+      `update core.missions set status = 'arrived', arrived_at = date_trunc('milliseconds', now() - interval '30 minutes') where id = $1`,
+      [m.mission],
+    );
+    return m;
+  }
+
+  /** Overwrite the code of a parcel with a known one (the HMAC the API would have stored), keeping its offline fields coherent. */
+  async function setCode(parcel: string, code: string) {
+    const { createHmac } = await import("node:crypto");
+    const hash = createHmac("sha256", SECRET)
+      .update(`delivery-code\0${parcel}:${code}`)
+      .digest("base64url");
+    await q("update core.delivery_codes set code_hash = $2 where parcel_id = $1", [parcel, hash]);
+  }
+
+  async function stop() {
+    await app?.close();
+    await migrator?.end().catch(() => undefined);
+    redis?.disconnect();
+    await db?.close().catch(() => undefined);
+    await r.stop();
+    await testDb?.stop();
+  }
+
+  return {
+    testDb,
+    app,
+    clock,
+    q,
+    one,
+    driver,
+    delivery,
+    accept,
+    list,
+    event,
+    proof,
+    proofBody,
+    arrivedWithCodes,
+    setCode,
+    iso,
+    stop,
+  };
+}

@@ -4,7 +4,7 @@ import type { SmsSender } from "./auth/sms.ts";
 import { type Db, pgCode } from "./db/index.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
-import { runTrackingSms } from "./orders/tracking-sms.ts";
+import { runDeliveryCodeSms, runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
 
 const logger = new Logger("worker");
@@ -72,9 +72,11 @@ export function startWorkerLoops(
   };
 
   loop("sms", every.smsMs, () =>
-    runSmsOutbox(db, deps.sender).then(() =>
-      deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
-    ),
+    runSmsOutbox(db, deps.sender)
+      .then(() =>
+        deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
+      )
+      .then(() => runDeliveryCodeSms(db, deps.sender)),
   );
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));

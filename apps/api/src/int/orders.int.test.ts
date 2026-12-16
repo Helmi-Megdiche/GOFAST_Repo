@@ -307,12 +307,14 @@ describe("definer functions", () => {
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
+      "delivery_code_targets",
       "driver_create_account",
       "driver_device_active",
       "driver_device_hint",
       "driver_devices_driver_check",
       "driver_enrol",
       "driver_me",
+      "driver_mission_items",
       "driver_missions",
       "driver_sign_in_row",
       "find_customer",
@@ -327,6 +329,7 @@ describe("definer functions", () => {
       "lock_reschedule",
       "login_account",
       "loss_json",
+      "make_delivery_codes",
       "mark_phone_verified",
       "mission_arrived",
       "mission_picked_up",
@@ -334,6 +337,7 @@ describe("definer functions", () => {
       "move_parcel",
       "order_event_actors",
       "order_phone_account",
+      "parcel_proof",
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -454,6 +458,11 @@ describe("definer functions", () => {
         "mission_pickup_failed",
         "create_mission_photo",
         "photo_file",
+        // GH-230 (0043): the delivery leg and the proof by code
+        "delivery_code_targets",
+        "make_delivery_codes",
+        "driver_mission_items",
+        "parcel_proof",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
@@ -470,6 +479,10 @@ describe("definer functions", () => {
             "mission_pickup_failed",
             "create_mission_photo",
             "photo_file",
+            "delivery_code_targets",
+            "make_delivery_codes",
+            "driver_mission_items",
+            "parcel_proof",
           ].includes(f.proname),
           ro: false,
           worker: false,

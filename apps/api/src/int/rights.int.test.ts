@@ -244,6 +244,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.mission_photos": { app: [], ro: "none", rls: true },
   // GH-230 (0037): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
   "core.mission_failures": { app: [], ro: "none", rls: true },
+  // GH-230 (0043): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
+  "core.proof_attempts": { app: [], ro: "none", rls: true },
 };
 
 // What the worker and the public reader (owner of the definer functions) may do. A table that is not
@@ -486,6 +488,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "delivery_slot_end",
         "delivery_slot_start",
         "departure_zone_id",
+        "ended_at", // GH-230 (0043): when a cancel ended the order (R402 `missionEnded`)
         "id",
         "payment_mode",
         "pickup_address_id",
@@ -501,6 +504,82 @@ const DRIVER_WRITER: Record<string, Rights> = {
       UPDATE: ["status"],
     },
   },
+  // GH-230 (0043): the codes of the parcels of his delivery missions. The hash and the salt are read by the definers only (the compare, the
+  // offline check); the count of wrong codes is the one column updated.
+  "core.delivery_codes": {
+    c: {
+      SELECT: [
+        "code_hash",
+        "expires_at",
+        "failed_attempts",
+        "id",
+        "offline_fingerprint",
+        "offline_iterations",
+        "offline_salt",
+        "parcel_id",
+      ],
+      INSERT: [
+        "code_hash",
+        "expires_at",
+        "offline_fingerprint",
+        "offline_iterations",
+        "offline_salt",
+        "parcel_id",
+      ],
+      UPDATE: ["failed_attempts"],
+    },
+  },
+  // GH-230 (0043): the proof by code. Written by parcel_proof, never read back.
+  "core.proofs": {
+    c: { INSERT: ["captured_at", "code_verified", "id", "kind", "location", "parcel_id"] },
+  },
+  "core.proof_attempts": {
+    c: {
+      SELECT: [
+        "attempts_left",
+        "client_event_id",
+        "driver_id",
+        "id",
+        "mission_id",
+        "occurred_at",
+        "parcel_id",
+        "reason",
+        "verdict",
+      ],
+      INSERT: [
+        "attempts_left",
+        "checked_offline",
+        "client_event_id",
+        "clock_untrusted",
+        "driver_id",
+        "id",
+        "mission_id",
+        "occurred_at",
+        "offline_failed_attempts",
+        "parcel_id",
+        "proof_id",
+        "reason",
+        "received_at",
+        "verdict",
+      ],
+    },
+  },
+  // GH-230 (0043): the alerts of R401, R402, R404 and R407. Insert only.
+  "gestion.staff_alerts": {
+    c: {
+      INSERT: [
+        "created_at",
+        "dedupe_key",
+        "details",
+        "driver_id",
+        "entity",
+        "entity_id",
+        "kind",
+        "recipient_role",
+        "rule",
+      ],
+    },
+  },
   "core.parcels": {
     c: {
       SELECT: [
@@ -508,12 +587,13 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "cod_millimes",
         "id",
         "order_id",
+        "position", // GH-230 (0043): the order of the parcels in the answers
         "proof_level",
         "size",
         "status",
         "weight_declared_g",
       ],
-      UPDATE: ["status"], // GH-230 (0037): scanned -> taken, the rest -> canceled
+      UPDATE: ["status"], // GH-230 (0037): scanned -> taken, the rest -> canceled; (0043) -> in_transit, -> handed_over
     },
   },
   "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
@@ -525,6 +605,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "actor_id",
         "client_event_id",
         "client_event_type", // GH-230 (0037): the replay tells pickedUp from pickupFailed
+        "from_status", // GH-230 (0043): when a parcel left in_transit (R402 `missionEnded`)
         "occurred_at",
         "order_id",
         "received_at",
