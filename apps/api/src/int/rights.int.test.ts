@@ -646,9 +646,9 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
-  // GH-221 P2c (0040): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
-  // individual (R605); created_at orders the memberships. No policy of the app is widened; the staff member's rights are checked inside.
-  "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
+  // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
+  "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
   "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
   "core.status_events": {
     c: {

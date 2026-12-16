@@ -11,7 +11,7 @@
 -- ---- (1) phone_order_customer ---------------------------------------------------------------------------------------------------------------
 -- The owner reads the memberships of a company (a merchant's orders belong to its company) and the unpaid return fees of one account (R605: the
 -- staff member's own rows are not the customer's, and return_balance reads with the caller's rights).
-grant select (account_id, company_id, created_at) on core.company_members to fastgo_order_writer;
+grant select (account_id, company_id) on core.company_members to fastgo_order_writer;
 create policy order_writer_select on core.company_members for select to fastgo_order_writer using (true);
 grant select (account_id, amount_millimes, settled_at) on core.return_charges to fastgo_order_writer;
 create policy order_writer_select on core.return_charges for select to fastgo_order_writer using (true);
@@ -114,13 +114,22 @@ create function core.journal_phone_order(p_order uuid, p_customer uuid) returns 
 declare
   v_actor uuid := core.app_user_id();
   v_role text;
+  v_owner_account uuid;
+  v_owner_company uuid;
 begin
   select a.role into v_role from core.accounts a where a.id = v_actor and a.status = 'active' for share;
   if not found or v_role not in ('agent', 'operations', 'admin') then
     raise exception 'forbidden' using errcode = 'insufficient_privilege';
   end if;
-  perform 1 from core.orders o where o.id = p_order and o.created_by = v_actor;
+  select o.owner_account_id, o.owner_company_id into v_owner_account, v_owner_company
+    from core.orders o where o.id = p_order and o.created_by = v_actor;
   if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
+  -- The customer of the journal row is read from the order, not trusted: it is the owning account, or a member of the owning company.
+  if not (coalesce(v_owner_account = p_customer, false)
+          or (v_owner_company is not null
+              and exists (select 1 from core.company_members m where m.company_id = v_owner_company and m.account_id = p_customer))) then
+    raise exception 'customer is not the owner of the order' using errcode = 'insufficient_privilege';
+  end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, v_role, 'order.phone_created', 'order', p_order::text, jsonb_build_object('customer_id', p_customer));
 end $$;

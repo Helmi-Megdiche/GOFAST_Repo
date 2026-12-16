@@ -7,7 +7,7 @@ import type { Actor } from "../http/session.ts";
 import { OrdersRepo } from "../orders/orders.repo.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-221 (P2c): migration 0040 at the database level: BO-04 (the phone order: who may order for a customer, which accounts are a customer),
+// GH-221 (P2c): migration 0041 at the database level: BO-04 (the phone order: who may order for a customer, which accounts are a customer),
 // DR04 (the roles, from the STORED role: RV-19), R102 (the phone of the customer is reported as it is stored), R105 (a closed account),
 // R605 (the return balance of the customer), and the history of the order: the staff member is the actor of its events. Real Postgres, real RLS,
 // the login of the app. The HTTP behaviour is in orders-phone.int.test.ts. All names and phones are fake.
@@ -311,6 +311,38 @@ describe("BO-04 DR04 GH-221: the history of an order made by staff for a custome
     await expect(record(as("logistics"), byLogistics)).rejects.toThrow();
     expect(await events(order)).toEqual([]);
     expect(await events(byLogistics)).toEqual([]);
+  });
+
+  it("R805 BO-04: journal_phone_order trusts nobody: the owner of the order or a member of its company is journaled, any other customer is refused and nothing is written", async () => {
+    const journal = (actor: Actor, order: string, customer: string) =>
+      appDb.withActor(actor, (tx) =>
+        tx.execute(sql`select core.journal_phone_order(${order}::uuid, ${customer}::uuid)`),
+      );
+    const rows = async (order: string) =>
+      (
+        await q(
+          "select details->>'customer_id' as c from gestion.audit_events where entity = 'order' and entity_id = $1 and action = 'order.phone_created'",
+          [order],
+        )
+      ).rows.map((r) => r.c);
+    const own = await phoneOrder(staffIds.agent, { account: verifiedClient });
+    await journal(as("agent"), own, verifiedClient);
+    expect(await rows(own)).toEqual([verifiedClient]);
+    const company = await phoneOrder(staffIds.agent, { company: shopCompany });
+    await journal(as("agent"), company, shop);
+    expect(await rows(company)).toEqual([shop]);
+    // another customer, a member of another company, a staff id and an unknown id: refused (42501), no row
+    for (const [order, other] of [
+      [own, client],
+      [own, shop],
+      [company, verifiedClient],
+      [company, staffIds.agent],
+      [own, randomUUID()],
+    ] as const) {
+      await expect(journal(as("agent"), order, other)).rejects.toThrow();
+    }
+    expect(await rows(own)).toEqual([verifiedClient]);
+    expect(await rows(company)).toEqual([shop]);
   });
 
   it("BO-04: lock_order in mode creator (the automatic confirmation) accepts the staff creator of the order, and nobody else", async () => {

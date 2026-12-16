@@ -48,7 +48,7 @@ OrderCreate:
     customer_id:
       description: >-
         BO-04. Staff only (Agent, Opérations, Admin): the customer account the order is placed for, found with `findCustomer`.
-        Required when the caller is staff; a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on this field.
+        Required when the caller is staff; a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on this field (so does any non-staff caller, a guest included).
         The order belongs to that account, its `channel` is `phone` and the staff member is the `actor` of its events. An
         unknown id, a closed, staff or driver account answers one 404 NOT_FOUND.
       x-cahier: addition

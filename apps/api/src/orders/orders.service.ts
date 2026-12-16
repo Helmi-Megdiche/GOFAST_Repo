@@ -613,6 +613,9 @@ export class OrdersService {
     ctx: { scope: string | null; locale: Locale },
   ): Promise<{ order: OrderOut; accountId: string; replay: boolean }> {
     const { port } = this.d;
+    // BO-04, DR04: `customer_id` is the staff's; a guest is no staff either (same field and reason as a customer). First: nothing is read or written.
+    if (body.customer_id !== undefined)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
     const bodyHash = bodyHashOf(this.d.keys, body);
     // R202 first (B1): an order already made with this scope (a retry whose first answer was lost, after the interceptor's
     // lease) is answered again, before the proof is read: it was spent by the first call. Its owner comes from a definer
