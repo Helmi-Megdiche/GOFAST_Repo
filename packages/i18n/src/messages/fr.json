@@ -2105,6 +2105,69 @@
         "open": "Voir",
         "openLabel": "Voir la commande {code}",
         "windowRange": "<start></start>, jusqu'à <end></end>"
+      },
+      "tabs": {
+        "label": "Type d'incident",
+        "pickups": "Collectes ratées",
+        "deliveries": "Remises ratées"
+      },
+      "deliveries": {
+        "caption": "Remises ratées",
+        "intro": "Chaque colis attend une décision : un nouvel essai, ou le retour à l'expéditeur.",
+        "loading": "Chargement des remises ratées…",
+        "empty": "Aucune remise ratée à traiter.",
+        "error": "Impossible de charger les remises ratées.",
+        "columns": {
+          "parcel": "Colis",
+          "reason": "Motif",
+          "declared": "Déclaré",
+          "attempt": "Tentative",
+          "actions": "Actions"
+        },
+        "attempt": "<n>{count}</n> sur <n>{max}</n>",
+        "noFailure": "Aucun motif enregistré",
+        "note": "Note : {note}",
+        "photo": "Photo",
+        "photoLabel": "Voir la photo du colis {code}",
+        "photoTitle": "Photo de la remise ratée du colis <code></code>",
+        "photoAlt": "Photo de la remise ratée du colis {code}",
+        "photoClose": "Fermer",
+        "noPhoto": "Aucune photo",
+        "proposed": "Retour proposé : dernier essai atteint",
+        "retry": "Nouvel essai",
+        "retryLabel": "Nouvel essai pour le colis {code}",
+        "return": "Retour",
+        "returnLabel": "Retour à l'expéditeur du colis {code}",
+        "openLabel": "Voir la commande du colis {code}",
+        "retryDialog": {
+          "title": "Nouvel essai pour le colis <code></code> ?",
+          "text": "Le colis repasse « Au dépôt » et attend une nouvelle remise.",
+          "submit": "Lancer un nouvel essai",
+          "busy": "Envoi…",
+          "keep": "Fermer"
+        },
+        "returnDialog": {
+          "title": "Retour à l'expéditeur du colis <code></code> ?",
+          "text": "Le colis repart chez l'expéditeur. Indiquez le motif de cette décision.",
+          "reason": "Motif du retour",
+          "reasonHint": "Obligatoire, 500 caractères au maximum.",
+          "required": "Indiquez le motif du retour.",
+          "submit": "Renvoyer à l'expéditeur",
+          "busy": "Envoi…",
+          "keep": "Fermer"
+        },
+        "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
+        "outcome": {
+          "retried": "Nouvel essai enregistré. Le colis est au dépôt.",
+          "returned": "Retour enregistré. Le colis repart chez l'expéditeur.",
+          "staleFrom": "Ce colis n'est plus en remise ratée. La liste a été rechargée.",
+          "notRetryable": "Ce colis ne peut plus faire l'objet d'un nouvel essai.",
+          "notReturnable": "Ce colis ne peut plus être renvoyé à l'expéditeur.",
+          "attemptsExhausted": "Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible.",
+          "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
+          "notFound": "Ce colis n'existe plus.",
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
+        }
       }
     },
     "dispatch": {

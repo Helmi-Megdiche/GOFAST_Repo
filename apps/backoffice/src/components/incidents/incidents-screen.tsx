@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Ltr, PageHeader, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
-import { canReschedule, incidentTab } from "@/lib/incidents";
+import { canReschedule, incidentTab, type IncidentTab } from "@/lib/incidents";
 import { canCancel } from "@/lib/order-actions";
 import { fetchOrders, type Order } from "@/lib/orders";
 import { DateTime } from "../format";
@@ -18,19 +18,48 @@ import {
 } from "../orders/order-actions";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { DeliveriesTab } from "./deliveries-tab";
 
 /**
- * A09 (BO-08, BO-09, DR09 to DR11), short version (26c-5): the failed pickups, each with its next step: a new window or Cancel. The pages
- * already seen are kept here (a stack of cursors). The tab comes from the address.
- * TODO(#26 plan 26c-5): the "Remises ratées" tab (failed deliveries, retry or return) waits for its read route, which is not in the contract.
+ * A09 (BO-08, BO-09, DR09 to DR11): two tabs, in the address (`?tab=`): the failed pickups (a new window or Cancel) and the failed
+ * deliveries (a new try or a return, `DeliveriesTab`).
  */
 export function IncidentsScreen() {
+  const tab = incidentTab(useSearchParams());
+  const tabs = <IncidentTabs tab={tab} />;
+  return tab === "deliveries" ? <DeliveriesTab tabs={tabs} /> : <PickupsTab tabs={tabs} />;
+}
+
+/** The two tabs as links: the address is the source of truth, the active one carries `aria-current`. */
+function IncidentTabs({ tab }: { tab: IncidentTab }) {
+  const t = useTranslations("backoffice.incidents.tabs");
+  return (
+    <nav aria-label={t("label")} className="mb-3 flex gap-2">
+      {(["pickups", "deliveries"] as const).map((name) => (
+        <Link
+          key={name}
+          href={{ pathname: "/incidents", query: { tab: name } }}
+          aria-current={tab === name ? "page" : undefined}
+          className={`inline-flex h-9 items-center rounded-lg border px-3 text-sm font-semibold ${
+            tab === name
+              ? "border-orange-dark bg-orange-light text-orange-dark"
+              : "border-line text-ink"
+          }`}
+        >
+          {t(name)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** The failed pickups, each with its next step: a new window or Cancel. The pages already seen are kept here (a stack of cursors). */
+function PickupsTab({ tabs }: { tabs: ReactNode }) {
   const t = useTranslations("backoffice.incidents.pickups");
   const list = useTranslations("backoffice.orders.list");
   const nav = useTranslations("backoffice.nav.items");
   const role = useRole();
-  // Only one tab exists today; the address is read so a second one can be added without changing the links.
-  const tab = incidentTab(useSearchParams());
+  const tab = "pickups";
   const [cursors, setCursors] = useState<string[]>([]);
   const [reschedule, setReschedule] = useState<Order | null>(null);
   const [cancel, setCancel] = useState<Order | null>(null);
@@ -51,6 +80,7 @@ export function IncidentsScreen() {
   return (
     <>
       <PageHeader title={nav("incidents")} />
+      {tabs}
       {outcome ? <OutcomeNotice outcome={outcome} /> : null}
       <p className="mb-3 text-sm text-muted">{t("intro")}</p>
       {answer === null ? (

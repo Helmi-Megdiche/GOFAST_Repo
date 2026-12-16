@@ -1,13 +1,19 @@
-import { hasAccess, tunisTimeToUtc, type BackofficeRole } from "@fastgo/domain";
+import {
+  DELIVERY_ATTEMPTS_MAX,
+  hasAccess,
+  tunisTimeToUtc,
+  type BackofficeRole,
+} from "@fastgo/domain";
+import type { components } from "@fastgo/contract";
+import type { ApiClient } from "./api";
 
-// 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups. The tab is in the address (`?tab=`).
-// TODO(#26 plan 26c-5): the "Remises ratées" tab (`deliveries`) waits for its read route (GET /v1/parcels?status=delivery_failed, not in
-// the contract yet). It is not rendered and not parsed until then.
+// 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups and the failed deliveries. The tab is in the address (`?tab=`).
 
-export type IncidentTab = "pickups";
+export type IncidentTab = "pickups" | "deliveries";
 
-export function incidentTab(_params: URLSearchParams): IncidentTab {
-  return "pickups";
+/** An unknown or missing `?tab=` opens the failed pickups. */
+export function incidentTab(params: URLSearchParams): IncidentTab {
+  return params.get("tab") === "deliveries" ? "deliveries" : "pickups";
 }
 
 /** DR10: the API's x-roles for POST /reschedule (agent, operations, logistics, admin). Only a failed pickup can be given a new window. */
@@ -17,10 +23,7 @@ export const canReschedule = (role: BackofficeRole, status: string): boolean =>
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/**
- * The window typed on the screen (a Tunis date and two Tunis times) as two UTC instants. Only the shape is checked here: whether the window
- * is valid (ends after it starts, not over, before the delivery slot) is the server's rule, and its 422 is shown.
- */
+/** A field of the typed window. */
 export type WindowField = "date" | "start" | "end";
 
 /** The fields of the window that are missing or not a real date or time (shape only). */
@@ -40,6 +43,10 @@ export function rescheduleProblems(date: string, start: string, end: string): Wi
   return bad;
 }
 
+/**
+ * The window typed on the screen (a Tunis date and two Tunis times) as two UTC instants. Only the shape is checked here: whether the window
+ * is valid (ends after it starts, not over, before the delivery slot) is the server's rule, and its 422 is shown.
+ */
 export function rescheduleWindow(
   date: string,
   start: string,
@@ -50,4 +57,125 @@ export function rescheduleWindow(
   const noon = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12));
   const at = (time: string) => new Date(tunisTimeToUtc(noon.getTime(), 0, time)).toISOString();
   return { start_at: at(start), end_at: at(end) };
+}
+
+export type FailedParcel = components["schemas"]["ParcelQueueItem"];
+
+type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
+/** `rejected` is a 400: a stale or bad cursor, so a retry must not send the same cursor. */
+export type ParcelsAnswer =
+  | { status: "ok"; items: FailedParcel[]; nextCursor: string | null }
+  | { status: "rejected" }
+  | Failure;
+
+/** GET /v1/parcels?status=delivery_failed (DR09). A cut or a timeout is `unavailable`. */
+export async function fetchFailedDeliveries(
+  client: ApiClient,
+  cursor?: string,
+): Promise<ParcelsAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/parcels", {
+      params: { query: { status: ["delivery_failed"], ...(cursor ? { cursor } : {}) } },
+      querySerializer: { array: { style: "form", explode: true } },
+    });
+    if (response.ok && data)
+      return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+    if (response.status === 400) return { status: "rejected" };
+    return {
+      status:
+        response.status === 401
+          ? "unauthorized"
+          : response.status === 403
+            ? "forbidden"
+            : "unavailable",
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** DR10: the API's x-roles for POST /retry and /return (operations, agent, logistics, admin). */
+export const canMoveParcel = (role: BackofficeRole): boolean => hasAccess(role, ["DR10"]);
+
+/** R501: the parcel failed its last allowed try, so the return is proposed and a new try is not offered. */
+export const returnProposed = (attempts: number): boolean => attempts >= DELIVERY_ATTEMPTS_MAX;
+
+export type ParcelRefusal = "staleFrom" | "notRetryable" | "notReturnable" | "attemptsExhausted";
+export type ParcelMoveAnswer =
+  | { status: "ok" }
+  | { status: "refused"; reason: ParcelRefusal }
+  | { status: "notFound" | "rejected" | Failure["status"] };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const fieldsOf = (error: unknown): { name: string; reason: string }[] => {
+  const fields = (error as { error?: { fields?: unknown } } | undefined)?.error?.fields;
+  return Array.isArray(fields) ? (fields as { name: string; reason: string }[]) : [];
+};
+
+/** The return reason as sent: trimmed, 1 to 500 characters (StaffReason). Null when it is blank or too long. */
+export function returnReason(text: string): string | null {
+  const reason = text.trim();
+  return reason.length >= 1 && reason.length <= 500 ? reason : null;
+}
+
+function moveAnswer(
+  response: Response,
+  error: unknown,
+  notMovable: "notRetryable" | "notReturnable",
+): ParcelMoveAnswer {
+  if (response.ok) return { status: "ok" };
+  const fields = fieldsOf(error);
+  // #139: a busy database is a 409 with nothing written: retry like a 5xx.
+  if (response.status === 409) {
+    if (fields.some((f) => f.name === "request" && f.reason === "busy"))
+      return { status: "unavailable" };
+    return {
+      status: "refused",
+      reason: fields.some((f) => f.reason === "staleFrom") ? "staleFrom" : notMovable,
+    };
+  }
+  if (response.status === 422)
+    return fields.some((f) => f.reason === "attemptsExhausted")
+      ? { status: "refused", reason: "attemptsExhausted" }
+      : { status: "rejected" };
+  if (response.status === 400) return { status: "rejected" };
+  if (response.status === 401) return { status: "unauthorized" };
+  if (response.status === 403) return { status: "forbidden" };
+  if (response.status === 404) return { status: "notFound" };
+  return { status: "unavailable" };
+}
+
+/** POST /v1/parcels/{id}/retry. Replay by state (a parcel already at the depot answers 200): a retry after a cut sends the same body. */
+export async function retryParcel(client: ApiClient, id: string): Promise<ParcelMoveAnswer> {
+  if (!UUID.test(id)) return { status: "notFound" };
+  try {
+    const { response, error } = await client.POST("/v1/parcels/{id}/retry", {
+      params: { path: { id } },
+      body: { from: "delivery_failed" },
+    });
+    return moveAnswer(response, error, "notRetryable");
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** POST /v1/parcels/{id}/return with the typed reason (1 to 500 characters). Never refused for the number of attempts. */
+export async function returnParcel(
+  client: ApiClient,
+  id: string,
+  reason: string,
+): Promise<ParcelMoveAnswer> {
+  const text = returnReason(reason);
+  if (!UUID.test(id)) return { status: "notFound" };
+  if (text === null) return { status: "rejected" };
+  try {
+    const { response, error } = await client.POST("/v1/parcels/{id}/return", {
+      params: { path: { id } },
+      body: { from: "delivery_failed", reason: text },
+    });
+    return moveAnswer(response, error, "notReturnable");
+  } catch {
+    return { status: "unavailable" };
+  }
 }

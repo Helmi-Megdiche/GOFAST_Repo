@@ -578,6 +578,54 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.zone.unknown` | … | … | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
+| `backoffice.incidents.deliveries.attempt` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
+| `backoffice.incidents.deliveries.caption` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
+| `backoffice.incidents.deliveries.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.incidents.deliveries.columns.attempt` | المحاولة | Tentative | [ ] |
+| `backoffice.incidents.deliveries.columns.declared` | تاريخ التصريح | Déclaré | [ ] |
+| `backoffice.incidents.deliveries.columns.parcel` | الطرد | Colis | [ ] |
+| `backoffice.incidents.deliveries.columns.reason` | السبب | Motif | [ ] |
+| `backoffice.incidents.deliveries.empty` | لا توجد عمليات تسليم فاشلة للمعالجة. | Aucune remise ratée à traiter. | [ ] |
+| `backoffice.incidents.deliveries.error` | تعذّر تحميل عمليات التسليم الفاشلة. | Impossible de charger les remises ratées. | [ ] |
+| `backoffice.incidents.deliveries.intro` | كل طرد ينتظر قرارًا: محاولة جديدة أو إعادته إلى المرسل. | Chaque colis attend une décision : un nouvel essai, ou le retour à l'expéditeur. | [ ] |
+| `backoffice.incidents.deliveries.loading` | جارٍ تحميل عمليات التسليم الفاشلة… | Chargement des remises ratées… | [ ] |
+| `backoffice.incidents.deliveries.noFailure` | لا يوجد سبب مسجّل | Aucun motif enregistré | [ ] |
+| `backoffice.incidents.deliveries.noPhoto` | لا توجد صورة | Aucune photo | [ ] |
+| `backoffice.incidents.deliveries.note` | ملاحظة: {note} | Note : {note} | [ ] |
+| `backoffice.incidents.deliveries.openLabel` | عرض طلب الطرد {code} | Voir la commande du colis {code} | [ ] |
+| `backoffice.incidents.deliveries.outcome.attemptsExhausted` | بلغ عدد المحاولات حدّه: لم يبقَ سوى إعادة الطرد إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
+| `backoffice.incidents.deliveries.outcome.forbidden` | ليس لديك صلاحية تنفيذ هذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.incidents.deliveries.outcome.notFound` | هذا الطرد لم يعد موجودًا. | Ce colis n'existe plus. | [ ] |
+| `backoffice.incidents.deliveries.outcome.notRetryable` | لا يمكن إعادة محاولة تسليم هذا الطرد. | Ce colis ne peut plus faire l'objet d'un nouvel essai. | [ ] |
+| `backoffice.incidents.deliveries.outcome.notReturnable` | لا يمكن إعادة هذا الطرد إلى المرسل. | Ce colis ne peut plus être renvoyé à l'expéditeur. | [ ] |
+| `backoffice.incidents.deliveries.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.incidents.deliveries.outcome.retried` | تم تسجيل محاولة جديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
+| `backoffice.incidents.deliveries.outcome.returned` | تم تسجيل الإعادة. يُعاد الطرد إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
+| `backoffice.incidents.deliveries.outcome.staleFrom` | لم يعد هذا الطرد في حالة تسليم فاشل. أُعيد تحميل القائمة. | Ce colis n'est plus en remise ratée. La liste a été rechargée. | [ ] |
+| `backoffice.incidents.deliveries.photo` | الصورة | Photo | [ ] |
+| `backoffice.incidents.deliveries.photoAlt` | صورة التسليم الفاشل للطرد {code} | Photo de la remise ratée du colis {code} | [ ] |
+| `backoffice.incidents.deliveries.photoClose` | إغلاق | Fermer | [ ] |
+| `backoffice.incidents.deliveries.photoLabel` | عرض صورة الطرد {code} | Voir la photo du colis {code} | [ ] |
+| `backoffice.incidents.deliveries.photoTitle` | صورة التسليم الفاشل للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
+| `backoffice.incidents.deliveries.proposed` | الإعادة مقترحة: بلغت المحاولة الأخيرة | Retour proposé : dernier essai atteint | [ ] |
+| `backoffice.incidents.deliveries.retry` | محاولة جديدة | Nouvel essai | [ ] |
+| `backoffice.incidents.deliveries.retryDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.incidents.deliveries.retryDialog.keep` | إغلاق | Fermer | [ ] |
+| `backoffice.incidents.deliveries.retryDialog.submit` | بدء محاولة جديدة | Lancer un nouvel essai | [ ] |
+| `backoffice.incidents.deliveries.retryDialog.text` | يعود الطرد إلى حالة «في المستودع» وينتظر تسليمًا جديدًا. | Le colis repasse « Au dépôt » et attend une nouvelle remise. | [ ] |
+| `backoffice.incidents.deliveries.retryDialog.title` | محاولة جديدة للطرد <code></code>؟ | Nouvel essai pour le colis <code></code> ? | [ ] |
+| `backoffice.incidents.deliveries.retryLabel` | محاولة جديدة للطرد {code} | Nouvel essai pour le colis {code} | [ ] |
+| `backoffice.incidents.deliveries.return` | إعادة | Retour | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.keep` | إغلاق | Fermer | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.reason` | سبب الإعادة | Motif du retour | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.reasonHint` | إلزامي، 500 حرف كحد أقصى. | Obligatoire, 500 caractères au maximum. | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.required` | اذكر سبب الإعادة. | Indiquez le motif du retour. | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.submit` | إعادة إلى المرسل | Renvoyer à l'expéditeur | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.text` | يُعاد الطرد إلى المرسل. اذكر سبب هذا القرار. | Le colis repart chez l'expéditeur. Indiquez le motif de cette décision. | [ ] |
+| `backoffice.incidents.deliveries.returnDialog.title` | إعادة الطرد <code></code> إلى المرسل؟ | Retour à l'expéditeur du colis <code></code> ? | [ ] |
+| `backoffice.incidents.deliveries.returnLabel` | إعادة الطرد {code} إلى المرسل | Retour à l'expéditeur du colis {code} | [ ] |
+| `backoffice.incidents.deliveries.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |
 | `backoffice.incidents.pickups.cancelLabel` | إلغاء الطلب {code} | Annuler la commande {code} | [ ] |
 | `backoffice.incidents.pickups.cancelShort` | إلغاء | Annuler | [ ] |
@@ -592,6 +640,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.pickups.rescheduleShort` | نافذة جديدة | Nouvelle fenêtre | [ ] |
 | `backoffice.incidents.pickups.window` | النافذة المقررة | Fenêtre prévue | [ ] |
 | `backoffice.incidents.pickups.windowRange` | <start></start>، حتى <end></end> | <start></start>, jusqu'à <end></end> | [ ] |
+| `backoffice.incidents.tabs.deliveries` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
+| `backoffice.incidents.tabs.label` | نوع الحادث | Type d'incident | [ ] |
+| `backoffice.incidents.tabs.pickups` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |

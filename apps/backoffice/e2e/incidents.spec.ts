@@ -3,7 +3,7 @@ import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers"
 import { ID_B, ID_C, failedPickup } from "./orders-fixtures";
 
 // 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups (new window, cancel), against a faked /v1.
-// The "Remises ratées" tab is not built: its read route does not exist (#26 plan 26c-5).
+// T18 BO-09 R501 R502: the "Remises ratées" tab (failed deliveries: reason, photo, new try or return) is at the end of this file.
 
 const ITEMS = [
   failedPickup(ID_B, "FG-7K4M-2QXP"),
@@ -78,14 +78,18 @@ for (const locale of LOCALES) {
   }
 }
 
-test("DR09 A09 asks for the pickup_failed orders only, and no failed-deliveries tab is drawn", async ({
+test("DR09 A09 asks for the pickup_failed orders only, and the two tabs are links", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("agent"), orders: queue });
   await page.goto("/fr/incidents?tab=deliveries");
+  await page.goto("/fr/incidents");
   await expect(page.locator("main h1")).toHaveText("Incidents");
   await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Collectes ratées" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   expect(api.calls.find((c) => c.path === "/v1/orders")?.search).toBe("?status=pickup_failed");
 });
 
@@ -426,4 +430,297 @@ test("DR09 the list: empty, error with a retry", async ({ page }) => {
   await expect(page.getByText("Impossible de charger les collectes ratées.")).toBeVisible();
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByText("Aucune collecte ratée à traiter.")).toBeVisible();
+});
+
+// T18 BO-09 R501 R502 DR09 DR10: the failed deliveries tab.
+const P1 = "5c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01";
+const P2 = "5c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c02";
+const PHOTO = "4c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01";
+const failedParcel = (
+  id: string,
+  barcode: string,
+  attempts: number,
+  failure: Record<string, unknown> | null,
+) => ({
+  parcel_id: id,
+  barcode,
+  order_id: ID_B,
+  tracking_number: "FG-7K4M-2QXP",
+  status: "delivery_failed",
+  attempts,
+  last_failure: failure && {
+    reason_code: "recipientAbsent",
+    reason_note: null,
+    at: "2026-12-14T09:30:00Z",
+    photo_id: null,
+    ...failure,
+  },
+});
+const first = failedParcel(P1, "FG-7K4M-2QXP-01", 1, {
+  reason_note: "Sonnette en panne",
+  photo_id: PHOTO,
+});
+const last = failedParcel(P2, "FG-7K4M-2QXP-02", 2, { reason_code: "addressIncorrect" });
+const parcels = { status: 200, body: { items: [first, last], next_cursor: null } };
+const MOVED = { status: 200, body: { id: P1, status: "at_depot", attempts: 1 } };
+const TAB = "/fr/incidents?tab=deliveries";
+const rowOf = (page: Page, code: string) => page.getByRole("row", { name: new RegExp(code) });
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T18 DR09 the failed deliveries tab in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { me: me("agent"), parcels });
+      await page.goto(`/${locale.code}/incidents?tab=deliveries`);
+      await expect(page.getByText("FG-7K4M-2QXP-01").first()).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+
+    test(`T18 DR10 the photo, new try and return dialogs in ${locale.code} at ${viewport.width}px: axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { me: me("agent"), parcels });
+      await page.goto(`/${locale.code}/incidents?tab=deliveries`);
+      await expect(page.getByText("FG-7K4M-2QXP-01").first()).toBeVisible();
+      // Buttons of the table, in order: photo, new try, return (first row); return (second row).
+      for (const index of [0, 1, 2]) {
+        await page.locator("main table button").nth(index).click();
+        await expect(dialog(page)).toBeVisible();
+        await checkPage(page, locale);
+        await page.keyboard.press("Escape");
+        await expect(dialog(page)).toBeHidden();
+      }
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("T18 BO-09 the failed delivery shows its reason, note, attempts and photo", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), parcels });
+  await page.goto(TAB);
+  const row = rowOf(page, "FG-7K4M-2QXP-01");
+  await expect(row).toContainText("Destinataire absent");
+  await expect(row).toContainText("Sonnette en panne");
+  await expect(row).toContainText("1 sur 2");
+  await expect(
+    row.getByRole("link", { name: "Voir la commande du colis FG-7K4M-2QXP-01" }),
+  ).toHaveAttribute("href", `/fr/commandes/${ID_B}`);
+  await row.getByRole("button", { name: "Voir la photo du colis FG-7K4M-2QXP-01" }).click();
+  const image = dialog(page).getByRole("img", {
+    name: "Photo de la remise ratée du colis FG-7K4M-2QXP-01",
+  });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute("src", `/v1/photos/${PHOTO}`);
+  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
+  // No photo: said as text, no button.
+  const bare = rowOf(page, "FG-7K4M-2QXP-02");
+  await expect(bare).toContainText("Aucune photo");
+  await expect(bare).toContainText("Adresse incorrecte ou introuvable");
+  expect(api.calls.find((c) => c.path === "/v1/parcels")?.search).toBe("?status=delivery_failed");
+});
+
+test("T18 the tab is in the address and the links switch it", async ({ page }) => {
+  await fakeApi(page, { me: me("agent"), orders: queue, parcels });
+  await page.goto(TAB);
+  const deliveries = page.getByRole("link", { name: "Remises ratées" });
+  await expect(deliveries).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Collectes ratées" }).click();
+  await expect(page).toHaveURL(/tab=pickups/);
+  await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toBeVisible();
+  await deliveries.click();
+  await expect(page).toHaveURL(/tab=deliveries/);
+  await expect(rowOf(page, "FG-7K4M-2QXP-01")).toBeVisible();
+  await page.goto("/fr/incidents?tab=x");
+  await expect(page.getByRole("link", { name: "Collectes ratées" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("T18 R501 after the last try only the return is proposed", async ({ page }) => {
+  let done = false;
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    parcels: () => ({
+      status: 200,
+      body: { items: done ? [first] : [first, last], next_cursor: null },
+    }),
+    parcelMove: () => {
+      done = true;
+      return { status: 200, body: { id: P2, status: "returning", attempts: 2 } };
+    },
+  });
+  await page.goto(TAB);
+  const row = rowOf(page, "FG-7K4M-2QXP-02");
+  await expect(row).toContainText("2 sur 2");
+  await expect(row).toContainText("Retour proposé : dernier essai atteint");
+  await expect(row.getByRole("button", { name: /Nouvel essai/ })).toHaveCount(0);
+  await row.getByRole("button", { name: /Retour à l'expéditeur/ }).click();
+  const send = dialog(page).getByRole("button", { name: "Renvoyer à l'expéditeur" });
+  await send.click();
+  await expect(dialog(page)).toContainText("Indiquez le motif du retour.");
+  expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
+  await dialog(page)
+    .getByLabel(/Motif du retour/)
+    .fill("  Adresse introuvable, expéditeur prévenu ");
+  await send.click();
+  await expect(page.getByRole("status").filter({ hasText: "Retour enregistré" })).toBeVisible();
+  await expect(page.getByText("FG-7K4M-2QXP-02")).toHaveCount(0);
+  const posts = api.calls.filter((c) => c.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({
+    path: `/v1/parcels/${P2}/return`,
+    body: { from: "delivery_failed", reason: "Adresse introuvable, expéditeur prévenu" },
+  });
+});
+
+test("T18 a first failure offers a new try and a return", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), parcels, parcelMove: MOVED });
+  await page.goto(TAB);
+  const row = rowOf(page, "FG-7K4M-2QXP-01");
+  await expect(row.getByRole("button", { name: /Nouvel essai/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: /Retour à l'expéditeur/ })).toBeVisible();
+  await expect(row).not.toContainText("Retour proposé");
+  await row.getByRole("button", { name: /Nouvel essai/ }).click();
+  await dialog(page).getByRole("button", { name: "Lancer un nouvel essai" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Nouvel essai enregistré" }),
+  ).toBeVisible();
+  const posts = api.calls.filter((c) => c.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({
+    path: `/v1/parcels/${P1}/retry`,
+    body: { from: "delivery_failed" },
+  });
+  expect(posts[0]!.headers["idempotency-key"]).toBeUndefined(); // x-replay is state: no key
+});
+
+test("T18 R501 422 attemptsExhausted is said as text and the list is read again", async ({
+  page,
+}) => {
+  let reads = 0;
+  await fakeApi(page, {
+    me: me("agent"),
+    parcels: () => {
+      reads++;
+      return parcels;
+    },
+    parcelMove: refusal(422, "RULE_REFUSED", "attempts", "attemptsExhausted"),
+  });
+  await page.goto(TAB);
+  await rowOf(page, "FG-7K4M-2QXP-01")
+    .getByRole("button", { name: /Nouvel essai/ })
+    .click();
+  await dialog(page).getByRole("button", { name: "Lancer un nouvel essai" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(
+    page.getByRole("status").filter({ hasText: "seul le retour à l'expéditeur reste possible" }),
+  ).toBeVisible();
+  await expect.poll(() => reads).toBe(2);
+});
+
+test("T18 409 staleFrom is said as text and the list is read again", async ({ page }) => {
+  let reads = 0;
+  await fakeApi(page, {
+    me: me("agent"),
+    parcels: () => {
+      reads++;
+      return parcels;
+    },
+    parcelMove: refusal(409, "STATE_CONFLICT", "from", "staleFrom"),
+  });
+  await page.goto(TAB);
+  await rowOf(page, "FG-7K4M-2QXP-02")
+    .getByRole("button", { name: /Retour à l'expéditeur/ })
+    .click();
+  await dialog(page)
+    .getByLabel(/Motif du retour/)
+    .fill("Adresse fausse");
+  await dialog(page).getByRole("button", { name: "Renvoyer à l'expéditeur" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "n'est plus en remise ratée" }),
+  ).toBeVisible();
+  await expect.poll(() => reads).toBe(2);
+});
+
+for (const [name, reply] of [
+  ["a 500", apiError(500, "INTERNAL_ERROR")],
+  ["a cut connection", "abort"],
+  ["a 409 request busy (#139)", BUSY_409],
+] as const) {
+  test(`T18 ${name} keeps the return step, and the retry sends the same body`, async ({ page }) => {
+    let answers = 0;
+    const api = await fakeApi(page, {
+      me: me("agent"),
+      parcels,
+      parcelMove: () => (answers++ === 0 ? reply : MOVED),
+    });
+    await page.goto(TAB);
+    await rowOf(page, "FG-7K4M-2QXP-01")
+      .getByRole("button", { name: /Retour à l'expéditeur/ })
+      .click();
+    await dialog(page)
+      .getByLabel(/Motif du retour/)
+      .fill("Adresse fausse");
+    const send = dialog(page).getByRole("button", { name: "Renvoyer à l'expéditeur" });
+    await send.click();
+    await expect(dialog(page)).toContainText("ne répond pas");
+    await send.click();
+    await expect(page.getByRole("status").filter({ hasText: "Retour enregistré" })).toBeVisible();
+    const posts = api.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]!.body).toEqual(posts[0]!.body);
+  });
+}
+
+for (const role of ACT_ROLES) {
+  test(`T18 DR10 the ${role} sees New try and Return on a first failure, Return only after the last`, async ({
+    page,
+  }) => {
+    await fakeApi(page, { me: me(role), parcels });
+    await page.goto(TAB);
+    await expect(rowOf(page, "FG-7K4M-2QXP-01").locator("button")).toHaveCount(3);
+    await expect(rowOf(page, "FG-7K4M-2QXP-02").locator("button")).toHaveCount(1);
+  });
+}
+for (const role of VIEW_ONLY) {
+  test(`T18 DR09 DR10 the ${role} sees the failed deliveries and no action`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), parcels });
+    await page.goto(TAB);
+    const row = rowOf(page, "FG-7K4M-2QXP-01");
+    await expect(row).toContainText("Destinataire absent");
+    await expect(row.getByRole("button", { name: /Nouvel essai|Retour/ })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /photo/ })).toHaveCount(1);
+  });
+}
+for (const role of NO_ACCESS) {
+  test(`T18 DR09 the ${role} gets no access to the failed deliveries, and no parcel is requested`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, { me: me(role), parcels });
+    await page.goto(TAB);
+    await expect(page.getByText("FG-7K4M-2QXP-01")).toHaveCount(0);
+    expect(api.calls.filter((c) => c.path === "/v1/parcels")).toEqual([]);
+  });
+}
+
+test("T18 DR09 the failed deliveries: empty, error with a retry", async ({ page }) => {
+  let n = 0;
+  await fakeApi(page, {
+    me: me("agent"),
+    parcels: () =>
+      n++ === 0
+        ? apiError(500, "INTERNAL_ERROR")
+        : { status: 200, body: { items: [], next_cursor: null } },
+  });
+  await page.goto(TAB);
+  await expect(page.getByText("Impossible de charger les remises ratées.")).toBeVisible();
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Aucune remise ratée à traiter.")).toBeVisible();
 });
