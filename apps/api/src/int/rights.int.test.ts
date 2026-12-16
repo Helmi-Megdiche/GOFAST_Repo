@@ -336,6 +336,7 @@ const PUBLIC_READER: Record<string, Rights> = {
       SELECT: [
         "arrival_zone_id",
         "created_at",
+        "delivery_instructions", // GH-38 0053: the instructions (consignes) of the recipient link
         "delivery_slot_end", // GH-272 0051: the promise of core.tracking
         "departure_zone_id",
         "ended_at",
