@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
 import { MissionsProvider } from "@/components/missions-provider";
 import { OfferAlerts } from "@/components/offer-alert";
+import { PositionTracker } from "@/components/position-tracker";
 
 const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
   { to: "missions", icon: "list", label: "missions" },
@@ -14,8 +15,10 @@ const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile"
 export function Shell() {
   return (
     <MissionsProvider>
-      <ShellFrame />
-      <OfferAlerts />
+      <PositionTracker>
+        <ShellFrame />
+        <OfferAlerts />
+      </PositionTracker>
     </MissionsProvider>
   );
 }

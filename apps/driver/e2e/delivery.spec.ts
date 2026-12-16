@@ -276,6 +276,8 @@ for (const locale of LOCALES) {
       await context.setGeolocation({ latitude: 36.8065, longitude: 10.1815, accuracy: 20 });
       await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
       await page.getByRole("link", { name: t.code.noCode }).click();
+      // The position tracker (A3) already watches on duty, and the test browser only answers a new reading when the position changes: move the phone.
+      await context.setGeolocation({ latitude: 36.8066, longitude: 10.1816, accuracy: 20 });
       await expect(page.getByText(t.deliveryProof.positionOk)).toBeVisible();
       await expect(page.getByLabel(t.deliveryProof.sigLabel)).toHaveCount(0);
       await page.locator("#delivery-photo").setInputFiles(PHOTO);
@@ -286,7 +288,10 @@ for (const locale of LOCALES) {
 
     test("LIV-06 'Pas de code' with no position: signature and photo, the signature is required", async ({
       page,
+      context,
     }) => {
+      // The config grants the location to every test (A3); this phone refuses it.
+      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
       await page.getByRole("link", { name: t.code.noCode }).click();
       const pad = page.getByLabel(t.deliveryProof.sigLabel);
@@ -330,7 +335,10 @@ for (const locale of LOCALES) {
 
     test("T18 failed delivery requires a reason, a comment for other and a photo; every parcel gets its own photo", async ({
       page,
+      context,
     }) => {
+      // The config grants the location to every test (A3); these never had a position.
+      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.deliveryFail.title);
       await expect(page.getByRole("radio")).toHaveCount(5);
@@ -352,7 +360,10 @@ for (const locale of LOCALES) {
 
     test("T18 one parcel failed, the other still to hand over: back on the mission", async ({
       page,
+      context,
     }) => {
+      // The config grants the location to every test (A3); these never had a position.
+      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await page.getByRole("checkbox").nth(1).uncheck();
       await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();

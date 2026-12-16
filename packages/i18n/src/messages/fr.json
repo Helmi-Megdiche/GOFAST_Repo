@@ -3066,6 +3066,15 @@
       },
       "escalatedTitle": "Remise transmise à la direction",
       "escalatedBody": "La direction traite l'écart."
+    },
+    "position": {
+      "iphoneSharing": "Position partagée, application ouverte",
+      "iphoneKeep": "Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus.",
+      "denied": "Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service.",
+      "unavailable": "Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone.",
+      "lostTitle": "Votre position s'est arrêtée",
+      "lostBody": "GOFAST n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler.",
+      "resume": "Reprendre le service"
     }
   },
   "pwa": {

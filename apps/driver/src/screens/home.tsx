@@ -5,6 +5,7 @@ import { EnableSound } from "@/components/enable-sound";
 import { PendingBanner } from "@/components/pending-banner";
 import { MissionsList } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
+import { usePosition } from "@/components/position-tracker";
 import { useSession } from "@/components/require-session";
 
 /**
@@ -16,6 +17,7 @@ export function HomeScreen() {
   const t = useTranslations("driverApp");
   const { firstName } = useSession();
   const { duty, failed, activeMission, busy, missions, setOnDuty } = useMissions();
+  const { status, lostMinutes, iphone, resume } = usePosition();
   const onDuty = duty?.onDuty === true;
   // The pickup screens come back here with a line saying what was recorded (navigation state: gone on reload).
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
@@ -54,6 +56,26 @@ export function HomeScreen() {
               <Alert tone="error" className="mx-4 mt-4 text-start">
                 {t("genericError")}
               </Alert>
+            ) : null}
+            {lostMinutes !== null ? (
+              <Alert tone="warning" className="mx-4 mt-4 text-start">
+                <p className="font-semibold">{t("position.lostTitle")}</p>
+                <p>{t("position.lostBody", { n: lostMinutes })}</p>
+                <Button size="md" fullWidth className="mt-3" onClick={resume}>
+                  {t("position.resume")}
+                </Button>
+              </Alert>
+            ) : null}
+            {status === "denied" || status === "unavailable" ? (
+              <Alert tone="error" className="mx-4 mt-4 text-start">
+                {t(status === "denied" ? "position.denied" : "position.unavailable")}
+              </Alert>
+            ) : null}
+            {status === "sharing" && iphone && lostMinutes === null ? (
+              <div className="mx-4 mt-4 text-start text-sm text-muted">
+                <p className="font-semibold text-ink">{t("position.iphoneSharing")}</p>
+                <p>{t("position.iphoneKeep")}</p>
+              </div>
             ) : null}
             {activeMission ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">

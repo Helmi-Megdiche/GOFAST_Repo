@@ -1,13 +1,15 @@
-import type { CashPort, DriverAuthPort, DutyPort, MissionPort } from "./ports";
+import type { CashPort, DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
 import { createApiCash } from "./api/cash";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
+import { createApiPositions } from "./api/positions";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockCashPort } from "./mock/cash";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
+import { createMockPositionPort } from "./mock/positions";
 
 /**
  * The adapters, and the only place that picks one. `VITE_FG_API_DOMAINS` (see `api-domains.ts`) puts a domain on the API; empty means
@@ -37,6 +39,10 @@ const cash: CashPort = usesApi("cash")
   ? createApiCash(auth, { onUnauthorized })
   : createMockCashPort(auth);
 
+const positions: PositionPort = usesApi("missions")
+  ? createApiPositions(auth, { onUnauthorized })
+  : createMockPositionPort(auth);
+
 export function driverAuthPort(): DriverAuthPort {
   return auth;
 }
@@ -51,6 +57,10 @@ export function missionPort(): MissionPort {
 
 export function cashPort(): CashPort {
   return cash;
+}
+
+export function positionPort(): PositionPort {
+  return positions;
 }
 
 export { DutyRefused } from "./ports";
@@ -88,6 +98,9 @@ export type {
   PhotoRefusal,
   PhotoResult,
   PickupFailure,
+  PositionItem,
+  PositionPort,
+  PositionSendResult,
   ProofInput,
   ProofOutcome,
   ProofPosition,
