@@ -2771,7 +2771,6 @@
       "fail": "Collecte impossible",
       "doneNotice": "Collecte enregistrée.",
       "failedNotice": "Le responsable est prévenu.",
-      "deliveryHint": "La livraison arrive bientôt dans l'application.",
       "refusal": {
         "notFound": "Cette mission n'existe plus.",
         "illegalMove": "Cette mission n'est plus à cette étape. Revenez à la liste.",
@@ -2780,7 +2779,9 @@
         "unknownBarcode": "Un code scanné n'appartient pas à cette commande.",
         "reasonNoteRequired": "Écrivez un commentaire pour « Autre ».",
         "photoUsed": "La photo n'est plus valable. Reprenez-la."
-      }
+      },
+      "retry": "Réessayer",
+      "pendingLocked": "L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez."
     },
     "scan": {
       "title": "Scanner",

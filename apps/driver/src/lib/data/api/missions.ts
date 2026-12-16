@@ -22,6 +22,8 @@ type ContractStop = components["schemas"]["MissionStop"];
 export type ApiMissionsOptions = ApiClientOptions & {
   /** The server's time as ISO UTC, for the answers that carry none in their body. Default: the shared server clock (fed by `Date`). */
   serverNow?: () => string;
+  /** The photo upload waits for the server's ClamAV scan: longer than the 10 s default. */
+  uploadTimeoutMs?: number;
 };
 
 /** Pages are 100 at most; a driver has a handful of live missions. The cap only stops a server that never ends its cursor. */
@@ -89,6 +91,11 @@ export function createApiMissions(
   options: ApiMissionsOptions = {},
 ): MissionPort {
   const client = createApiClient(options);
+  // The server answers a photo only after the ClamAV scan: a longer timeout than the other routes, or a slow network gives `unavailable` and 409 `busy` on the replay.
+  const uploadClient = createApiClient({
+    ...options,
+    timeoutMs: options.uploadTimeoutMs ?? 60_000,
+  });
   const serverNow = options.serverNow ?? (() => new Date(serverClock.nowMs()).toISOString());
   const signedIn = () => auth.currentSession()?.driverId ?? null;
 
@@ -264,7 +271,7 @@ export function createApiMissions(
 
     async uploadPhoto(missionId, file, idempotencyKey): Promise<PhotoResult> {
       try {
-        const { data, response, error } = await client.POST("/v1/missions/{id}/photos", {
+        const { data, response, error } = await uploadClient.POST("/v1/missions/{id}/photos", {
           params: { path: { id: missionId }, header: { "Idempotency-Key": idempotencyKey } },
           // The contract types the file as a string (binary); the form carries the real Blob.
           body: { file: "" },

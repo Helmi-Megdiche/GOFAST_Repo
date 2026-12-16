@@ -14,7 +14,7 @@ import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { createScanner, type ScannerStart } from "@/lib/scanner";
 
 type Note = "unknown" | "duplicate" | "added" | null;
-type Pending = { eventId: string; occurredAt: string };
+type Pending = { eventId: string; occurredAt: string; barcodes: string[] };
 
 /** The camera view. It starts when the screen shows and stops (tracks closed) when it leaves. Never blocks: the manual entry is always there. */
 function Camera({ onCode }: { onCode: (code: string) => void }) {
@@ -51,9 +51,8 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
         muted
         playsInline
         aria-label={t("camera")}
-        className={
-          failure === null ? "aspect-[4/3] w-full rounded-xl bg-navy object-cover" : "sr-only"
-        }
+        hidden={failure !== null}
+        className="aspect-[4/3] w-full rounded-xl bg-navy object-cover"
       />
       {state === "starting" ? (
         <p role="status" className="text-sm text-muted">
@@ -74,8 +73,9 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
 }
 
 /** AL07 (LIV-05, R502, T21): scan the parcels of an arrived pickup, then "Colis récupéré" (`pickedUp`). */
-function ScanStep({ mission }: { mission: Mission }) {
+export function ScanStep({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.scan");
+  const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const navigate = useNavigate();
   const { refresh, noteServerTime } = useMissions();
@@ -85,7 +85,9 @@ function ScanStep({ mission }: { mission: Mission }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
+  // Set at the first send: the barcodes are part of the event, so a retry sends exactly this list and the screen is locked until a final answer.
   const pending = useRef<Pending | null>(null);
+  const [locked, setLocked] = useState(false);
   const known = useMemo(() => new Set(mission.items.map((i) => i.barcode)), [mission.items]);
   const total = mission.items.length;
   const missing = total - scanned.length;
@@ -106,6 +108,18 @@ function ScanStep({ mission }: { mission: Mission }) {
     [known],
   );
 
+  // The camera reports the same code every tick while it stays in view: a repeat of the last code read is not a second scan.
+  const lastCamera = useRef<string | null>(null);
+  const takeCamera = useCallback(
+    (raw: string) => {
+      const value = raw.trim();
+      if (value === lastCamera.current) return;
+      lastCamera.current = value;
+      take(value);
+    },
+    [take],
+  );
+
   function submitManual(event: FormEvent) {
     event.preventDefault();
     take(code);
@@ -113,15 +127,16 @@ function ScanStep({ mission }: { mission: Mission }) {
   }
 
   async function send() {
-    // The set of scanned codes is fixed by the time of the first tap: a retry sends the same event.
-    pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
+    pending.current ??= {
+      eventId: crypto.randomUUID(),
+      occurredAt: new Date().toISOString(),
+      barcodes: scannedRef.current,
+    };
     setBusy(true);
     setRefusal(null);
     try {
-      const result = await missionPort().pickedUp(mission.id, {
-        ...pending.current,
-        barcodes: scanned,
-      });
+      setLocked(true);
+      const result = await missionPort().pickedUp(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
         pending.current = null;
@@ -129,7 +144,10 @@ function ScanStep({ mission }: { mission: Mission }) {
         void refresh();
         return;
       }
-      if (result.reason !== "unavailable") pending.current = null;
+      if (result.reason !== "unavailable") {
+        pending.current = null;
+        setLocked(false);
+      }
       setRefusal(result.reason);
       setConfirming(false);
     } catch {
@@ -155,7 +173,7 @@ function ScanStep({ mission }: { mission: Mission }) {
         {confirming ? t("partialTitle") : t("heading")}
       </StepHeading>
 
-      {confirming ? (
+      {confirming && !locked ? (
         <div className="flex flex-col gap-4">
           <Alert tone="warning" className="text-start">
             {t.rich("partialBody", { count: missing, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
@@ -202,32 +220,40 @@ function ScanStep({ mission }: { mission: Mission }) {
             })}
           </ul>
 
-          <Camera onCode={take} />
+          {locked ? (
+            <Alert tone="warning" className="text-start">
+              {tp("pendingLocked")}
+            </Alert>
+          ) : (
+            <Camera onCode={takeCamera} />
+          )}
 
-          <form
-            onSubmit={submitManual}
-            className="flex flex-col gap-2"
-            aria-label={t("manualTitle")}
-          >
-            <h2 className="text-sm font-semibold text-muted">{t("manualTitle")}</h2>
-            <div className="flex items-end gap-2">
-              <Field label={t("manualLabel")} className="flex-1">
-                <Input
-                  dir="ltr"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                />
-              </Field>
-              <Button type="submit" variant="secondary">
-                {t("add")}
-              </Button>
-            </div>
-          </form>
+          {locked ? null : (
+            <form
+              onSubmit={submitManual}
+              className="flex flex-col gap-2"
+              aria-label={t("manualTitle")}
+            >
+              <h2 className="text-sm font-semibold text-muted">{t("manualTitle")}</h2>
+              <div className="flex items-end gap-2">
+                <Field label={t("manualLabel")} className="flex-1">
+                  <Input
+                    dir="ltr"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Button type="submit" variant="secondary">
+                  {t("add")}
+                </Button>
+              </div>
+            </form>
+          )}
 
-          {noteText === null ? null : (
+          {locked ? null : noteText === null ? null : (
             <Alert
               tone={note === "unknown" ? "error" : note === "added" ? "success" : "warning"}
               className="text-start"
@@ -241,9 +267,9 @@ function ScanStep({ mission }: { mission: Mission }) {
             size="lg"
             fullWidth
             disabled={scanned.length === 0 || busy}
-            onClick={() => (missing > 0 ? setConfirming(true) : void send())}
+            onClick={() => (missing > 0 && !locked ? setConfirming(true) : void send())}
           >
-            {t("confirm")}
+            {locked ? tp("retry") : t("confirm")}
           </Button>
         </>
       )}

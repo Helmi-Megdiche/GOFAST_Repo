@@ -26,6 +26,8 @@ import { readItem } from "../../storage";
 export type Row = FixtureMission & {
   refusalReason?: string;
   endEventId?: string;
+  endEventType?: "pickedUp" | "pickupFailed";
+  endEventAt?: string;
   taken?: string[];
 };
 
@@ -65,6 +67,8 @@ export function toMission(row: Row): Mission {
   delete mission.driverId;
   delete mission.refusalReason;
   delete mission.endEventId;
+  delete mission.endEventType;
+  delete mission.endEventAt;
   delete mission.taken;
   // An offer shows the totals only: the contract sends `items` from `accepted` on.
   if (row.status === "proposed")
@@ -135,6 +139,27 @@ export function createMockMissionPort(
    * The checks both writes share, in the contract's order, after the replay by state: `expired` (status `expired`, or a set delay
    * that has passed), then `notOffered` (any other state than `proposed`). Null when the mission can be answered.
    */
+  /**
+   * The contract's event id check, before the state check: an id already used by a finished mission is a replay only for the same
+   * mission, type and `occurred_at`; any other use is `eventReused` (409).
+   */
+  function endEventUse(
+    missions: Map<string, Row>,
+    missionId: string,
+    type: "pickedUp" | "pickupFailed",
+    event: { eventId: string; occurredAt: string },
+  ): "free" | "replay" | "reused" {
+    for (const row of missions.values()) {
+      if (row.endEventId !== event.eventId) continue;
+      return row.id === missionId &&
+        row.endEventType === type &&
+        row.endEventAt === event.occurredAt
+        ? "replay"
+        : "reused";
+    }
+    return "free";
+  }
+
   function notAnswerable(row: Row, at: number): MissionRefusal | null {
     if (row.status === "expired" || (row.status === "proposed" && isPastExpiry(row, at)))
       return "expired";
@@ -204,9 +229,10 @@ export function createMockMissionPort(
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { missions, row } = own;
-      // Replay by event: the same id on a finished mission answers ok again, nothing is written.
-      if (row.status === "finished" && row.endEventId === event.eventId)
-        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      // Replay by event: the same id, mission, type and time answers ok again, nothing is written. Any other use of the id is refused.
+      const use = endEventUse(missions, missionId, "pickedUp", event);
+      if (use === "reused") return refused("eventReused");
+      if (use === "replay") return { ok: true, mission: toMission(row), serverNow: serverNow() };
       if (
         row.kind !== "pickup" ||
         !("ok" in checkMissionMove(row, "finished", null, ["taken"], "public"))
@@ -214,19 +240,28 @@ export function createMockMissionPort(
         return refused("illegalMove");
       const known = new Set(row.items.map((i) => i.barcode));
       const barcodes = [...new Set(event.barcodes)];
+      // An empty list is a shape error (400, then `unavailable`) in the contract; the screen never sends it.
       if (barcodes.length === 0 || !barcodes.every((b) => known.has(b)))
         return refused("unknownBarcode");
       // R502 / regles.md line 53: the parcels not scanned are cancelled, the scanned ones are taken. The mission is finished.
-      const next: Row = { ...row, status: "finished", endEventId: event.eventId, taken: barcodes };
+      const next: Row = {
+        ...row,
+        status: "finished",
+        endEventId: event.eventId,
+        endEventType: "pickedUp",
+        endEventAt: event.occurredAt,
+        taken: barcodes,
+      };
       if (!save(missions, next)) return refused("unavailable");
       return { ok: true, mission: toMission(next), serverNow: serverNow() };
     },
 
     async uploadPhoto(missionId, file, key): Promise<PhotoResult> {
-      const own = ownRow(missionId);
-      if (own === null) return { ok: false, reason: "notFound" };
+      // The contract checks the file (400) before the mission (404).
       if ((file.type !== "image/jpeg" && file.type !== "image/png") || file.size > PHOTO_MAX_BYTES)
         return { ok: false, reason: "invalidPhoto" };
+      const own = ownRow(missionId);
+      if (own === null) return { ok: false, reason: "notFound" };
       const photos = readTable(PHOTOS_KEY, isPhotoRow);
       // Replay of the key, before any state check: the first answer again, no second photo.
       for (const [id, photo] of photos)
@@ -246,8 +281,9 @@ export function createMockMissionPort(
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { missions, row } = own;
-      if (row.status === "finished" && row.endEventId === failure.eventId)
-        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      const use = endEventUse(missions, missionId, "pickupFailed", failure);
+      if (use === "reused") return refused("eventReused");
+      if (use === "replay") return { ok: true, mission: toMission(row), serverNow: serverNow() };
       if (row.kind !== "pickup" || row.status !== "arrived") return refused("illegalMove");
       if (!FAILURE_REASONS.includes(failure.reasonCode)) return refused("unavailable");
       if (failure.reasonCode === "other" && (failure.reasonNote ?? "").trim() === "")
@@ -256,7 +292,13 @@ export function createMockMissionPort(
       const photo = photos.get(failure.photoId);
       if (photo === undefined || photo.missionId !== missionId || photo.used)
         return refused("photoUsed");
-      const next: Row = { ...row, status: "finished", endEventId: failure.eventId };
+      const next: Row = {
+        ...row,
+        status: "finished",
+        endEventId: failure.eventId,
+        endEventType: "pickupFailed",
+        endEventAt: failure.occurredAt,
+      };
       if (!writeTable(PHOTOS_KEY, new Map(photos).set(failure.photoId, { ...photo, used: true })))
         return refused("unavailable");
       if (!save(missions, next)) return refused("unavailable");

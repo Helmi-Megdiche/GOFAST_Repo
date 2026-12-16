@@ -1242,7 +1242,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
 | `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.pickup.cashTitle` | المبلغ عند الاستلام | Espèces à la collecte | [ ] |
-| `driverApp.pickup.deliveryHint` | التسليم سيتوفر قريباً في التطبيق. | La livraison arrive bientôt dans l'application. | [ ] |
 | `driverApp.pickup.doneNotice` | تم تسجيل الاستلام. | Collecte enregistrée. | [ ] |
 | `driverApp.pickup.fail` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickup.failedNotice` | تم إبلاغ المسؤول. | Le responsable est prévenu. | [ ] |
@@ -1252,6 +1251,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |
 | `driverApp.pickup.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
 | `driverApp.pickup.parcelsTitle` | الطرود المطلوب استلامها | Colis à récupérer | [ ] |
+| `driverApp.pickup.pendingLocked` | الإرسال ينتظر الرد. ما أدخلتَه محفوظ ولا يمكن تغييره الآن: أعد المحاولة. | L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez. | [ ] |
 | `driverApp.pickup.refusal.eventReused` | هذا الإجراء مرتبط بمهمة أخرى. ارجع إلى القائمة. | Cette action est déjà liée à une autre mission. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.illegalMove` | لم تعد هذه المهمة في هذه الخطوة. ارجع إلى القائمة. | Cette mission n'est plus à cette étape. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.invalidTime` | يبدو أن وقت هذا الهاتف غير صحيح. تحقق من التاريخ والوقت ثم حاول مرة أخرى. | L'heure de ce téléphone semble incorrecte. Vérifiez la date et l'heure, puis réessayez. | [ ] |
@@ -1259,6 +1259,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.refusal.photoUsed` | لم تعد الصورة صالحة. التقطها من جديد. | La photo n'est plus valable. Reprenez-la. | [ ] |
 | `driverApp.pickup.refusal.reasonNoteRequired` | اكتب تعليقاً لخيار «أخرى». | Écrivez un commentaire pour « Autre ». | [ ] |
 | `driverApp.pickup.refusal.unknownBarcode` | أحد الرموز الممسوحة لا يخص هذا الطلب. | Un code scanné n'appartient pas à cette commande. | [ ] |
+| `driverApp.pickup.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.pickup.scan` | مسح الطرود | Scanner les colis | [ ] |
 | `driverApp.pickup.step` | الخطوة 1 من 2: الاستلام | Étape 1 sur 2 : collecte | [ ] |
 | `driverApp.pickup.stop` | عنوان الاستلام | Lieu de collecte | [ ] |

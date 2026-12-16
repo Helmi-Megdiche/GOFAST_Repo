@@ -483,6 +483,32 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     expect((form.get("file") as File).size).toBe(3);
   });
 
+  it("R502 the upload has its own, longer timeout (the server waits for the virus scan)", async () => {
+    const slow = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return json(201, { photo_id: "88888888-8888-4888-8888-888888888888" });
+    };
+    const make = (uploadTimeoutMs?: number) =>
+      createApiMissions(
+        { currentSession: () => ({ driverId: DRIVER, firstName: "Sami", deviceId: "d" }) },
+        { get: async () => ({ onDuty: true, since: null }) },
+        {
+          fetch: slow,
+          baseUrl: "http://d.test",
+          locale: () => "fr",
+          onServerTime: () => {},
+          serverNow: () => NOW,
+          timeoutMs: 20,
+          ...(uploadTimeoutMs === undefined ? {} : { uploadTimeoutMs }),
+        },
+      );
+    expect(await make(500).uploadPhoto(MISSION, file, KEY)).toMatchObject({ ok: true });
+    expect(await make(20).uploadPhoto(MISSION, file, KEY)).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
   it.each([
     ["200 not stored", 200, { stored: false, reason: "missionEnded" }, "missionEnded"],
     [

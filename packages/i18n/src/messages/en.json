@@ -2771,7 +2771,6 @@
       "fail": "Pickup not possible",
       "doneNotice": "Pickup recorded.",
       "failedNotice": "The manager has been told.",
-      "deliveryHint": "Delivery is coming soon in the app.",
       "refusal": {
         "notFound": "This mission no longer exists.",
         "illegalMove": "This mission is no longer at this step. Go back to the list.",
@@ -2780,7 +2779,9 @@
         "unknownBarcode": "A scanned code does not belong to this order.",
         "reasonNoteRequired": "Write a comment for \"Other\".",
         "photoUsed": "The photo is no longer valid. Take it again."
-      }
+      },
+      "retry": "Try again",
+      "pendingLocked": "The send is waiting for an answer. What you entered is kept and can no longer change: try again."
     },
     "scan": {
       "title": "Scan",

@@ -14,7 +14,13 @@ import {
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { preparePhoto } from "@/lib/photo";
 
-type Pending = { eventId: string; occurredAt: string };
+type Pending = {
+  eventId: string;
+  occurredAt: string;
+  reasonCode: FailureReason;
+  reasonNote?: string;
+  photoId: string;
+};
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
@@ -22,7 +28,7 @@ type Problem =
   | null;
 
 /** AL08 (R502, LIV-05): the pickup cannot be done. A reason of the contract, a comment for `other`, and a photo, then `pickupFailed`. */
-function FailForm({ mission }: { mission: Mission }) {
+export function FailForm({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.pickupFail");
   const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
@@ -37,7 +43,9 @@ function FailForm({ mission }: { mission: Mission }) {
   // One key per chosen photo; the photo id is kept once stored, so a retry of the event does not upload again.
   const photoKey = useRef<string>("");
   const photoId = useRef<string | null>(null);
+  // Set at the first send: the reason, the note and the photo are part of the event, so a retry sends exactly these and the inputs are locked.
   const pending = useRef<Pending | null>(null);
+  const [locked, setLocked] = useState(false);
   const problemRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,6 +77,7 @@ function FailForm({ mission }: { mission: Mission }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending.current !== null) return void sendEvent(pending.current);
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
@@ -95,24 +104,42 @@ function FailForm({ mission }: { mission: Mission }) {
                             : "unavailable",
                     },
           );
+          setBusy(false);
           return;
         }
         photoId.current = up.photoId;
       }
-      pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
-      const result = await missionPort().pickupFailed(mission.id, {
-        ...pending.current,
+      pending.current = {
+        eventId: crypto.randomUUID(),
+        occurredAt: new Date().toISOString(),
         reasonCode: reason,
         ...(reason === "other" ? { reasonNote: text.trim() } : {}),
         photoId: photoId.current,
-      });
+      };
+    } catch {
+      setProblem({ kind: "refusal", reason: "unavailable" });
+      setBusy(false);
+      return;
+    }
+    await sendEvent(pending.current);
+  }
+
+  async function sendEvent(event: Pending) {
+    setLocked(true);
+    setBusy(true);
+    setProblem(null);
+    try {
+      const result = await missionPort().pickupFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {
         void navigate(`/${locale}/missions`, { state: { notice: "pickupFailed" } });
         void refresh();
         return;
       }
-      if (result.reason !== "unavailable") pending.current = null;
+      if (result.reason !== "unavailable") {
+        pending.current = null;
+        setLocked(false);
+      }
       // The photo is single use: after a refusal about it, a new upload (new key) is needed.
       if (result.reason === "photoUsed") {
         photoId.current = null;
@@ -148,6 +175,7 @@ function FailForm({ mission }: { mission: Mission }) {
               setReason(code);
               setProblem(null);
             }}
+            disabled={locked}
             title={t(`reason.${code}`)}
           />
         ))}
@@ -159,7 +187,11 @@ function FailForm({ mission }: { mission: Mission }) {
           required
           error={noteError ? tp("refusal.reasonNoteRequired") : undefined}
         >
-          <Textarea value={text} onChange={(event) => setText(event.target.value)} />
+          <Textarea
+            disabled={locked}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
         </Field>
       ) : null}
 
@@ -169,6 +201,8 @@ function FailForm({ mission }: { mission: Mission }) {
           type="file"
           accept="image/jpeg,image/png"
           capture="environment"
+          disabled={locked}
+          aria-required
           onChange={(event) => void choosePhoto(event)}
           className="peer sr-only"
         />
@@ -187,6 +221,12 @@ function FailForm({ mission }: { mission: Mission }) {
           />
         )}
       </div>
+
+      {locked ? (
+        <Alert tone="warning" className="text-start">
+          {tp("pendingLocked")}
+        </Alert>
+      ) : null}
 
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">
@@ -207,7 +247,7 @@ function FailForm({ mission }: { mission: Mission }) {
       )}
 
       <Button type="submit" size="lg" fullWidth disabled={busy}>
-        {busy ? t("sending") : t("send")}
+        {busy ? t("sending") : locked ? tp("retry") : t("send")}
       </Button>
     </form>
   );

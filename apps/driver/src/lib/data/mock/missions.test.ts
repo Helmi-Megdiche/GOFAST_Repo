@@ -525,6 +525,37 @@ describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
     });
   });
 
+  it("LIV-05 T21 RV-28 an event id reused for another type, time or mission is eventReused, like the contract", async () => {
+    putMissions(
+      { id: "m1", status: "arrived", kind: "pickup", items },
+      { id: "m2", status: "arrived", kind: "pickup", items },
+    );
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+      ok: true,
+    });
+    const before = stored();
+    // same id, other type
+    const up = await port.uploadPhoto("m1", photo(), "k1");
+    const photoId = up.ok ? up.photoId : "";
+    expect(
+      await port.pickupFailed("m1", { ...ev, reasonCode: "recipientAbsent", photoId }),
+    ).toMatchObject({ ok: false, reason: "eventReused" });
+    // same id, other occurred_at
+    expect(
+      await port.pickedUp("m1", {
+        ...ev,
+        occurredAt: new Date(T0 + 1000).toISOString(),
+        barcodes: [items[0]!.barcode],
+      }),
+    ).toMatchObject({ ok: false, reason: "eventReused" });
+    // same id, another mission
+    expect(await port.pickedUp("m2", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+      ok: false,
+      reason: "eventReused",
+    });
+    expect(stored()).toBe(before);
+  });
+
   it("LIV-05 T21 an unknown barcode, or none, is refused and nothing is written", async () => {
     arrivedPickup();
     const before = stored();
@@ -647,6 +678,11 @@ describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
       reason: "illegalMove",
     });
     expect(await port.uploadPhoto("zz", photo(), "k6")).toEqual({ ok: false, reason: "notFound" });
+    // the file is checked before the mission, like the contract (400 before 404)
+    expect(await port.uploadPhoto("zz", photo("text/plain"), "k7")).toEqual({
+      ok: false,
+      reason: "invalidPhoto",
+    });
   });
 
   it("LIV-05 an offer shows no parcels, an accepted mission does", async () => {
