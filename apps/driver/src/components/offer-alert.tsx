@@ -42,6 +42,10 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
     case "invalidTime":
     case "eventReused":
     case "illegalMove":
+    case "unknownBarcode":
+    case "reasonNoteRequired":
+    case "photoUsed":
+    case "invalidRequest":
       return null;
   }
 }

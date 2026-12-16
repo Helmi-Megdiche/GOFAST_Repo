@@ -13,6 +13,7 @@ export const DEVICES_KEY = "fg.driver.mock.devices";
 export const PIN_STATE_KEY = "fg.driver.mock.pinState";
 export const DUTY_KEY = "fg.driver.mock.duty";
 export const MISSIONS_KEY = "fg.driver.mock.missions";
+export const PHOTOS_KEY = "fg.driver.mock.photos";
 
 export function readTable<T>(key: string, isRow: (value: unknown) => value is T): Map<string, T> {
   const rows = new Map<string, T>();

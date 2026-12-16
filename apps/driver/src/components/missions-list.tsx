@@ -1,4 +1,5 @@
-import { useTranslations } from "use-intl";
+import { Link } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
 import { Badge, Icon, Ltr } from "@fastgo/ui";
 import { Money, Time } from "@/components/format";
 import type { Mission } from "@/lib/data";
@@ -6,7 +7,7 @@ import { groupMissions, stepStop } from "@/lib/missions";
 import { googleMapsUrl, wazeUrl } from "@/lib/navigation";
 
 /** The two navigation actions of a mission. Only coordinates go in the URLs. No coordinates, no button, and a line says so. */
-function Directions({ mission }: { mission: Mission }) {
+export function Directions({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const stop = stepStop(mission);
   const google = googleMapsUrl(stop);
@@ -43,6 +44,7 @@ function Directions({ mission }: { mission: Mission }) {
 
 function CurrentCard({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
+  const locale = useLocale();
   const stop = stepStop(mission);
   return (
     <article
@@ -59,7 +61,9 @@ function CurrentCard({ mission }: { mission: Mission }) {
       </p>
       {stop.name === null ? null : (
         <h2 id="current-mission" className="font-display text-xl font-semibold">
-          {stop.name}
+          <Link to={`/${locale}/missions/${mission.id}`} className="underline">
+            {stop.name}
+          </Link>
         </h2>
       )}
       <p className="text-muted">
@@ -87,13 +91,16 @@ function CurrentCard({ mission }: { mission: Mission }) {
 
 function NextItem({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
+  const locale = useLocale();
   const stop = stepStop(mission);
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
       <p className="font-semibold">
-        {mission.kind === "pickup"
-          ? t("itemPickup", { street: stop.street })
-          : t("itemDelivery", { street: stop.street })}
+        <Link to={`/${locale}/missions/${mission.id}`} className="underline">
+          {mission.kind === "pickup"
+            ? t("itemPickup", { street: stop.street })
+            : t("itemDelivery", { street: stop.street })}
+        </Link>
       </p>
       <p className="text-sm text-muted">
         {mission.cashMillimes === null

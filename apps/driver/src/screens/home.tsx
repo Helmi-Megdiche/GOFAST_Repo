@@ -1,3 +1,4 @@
+import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { EnableSound } from "@/components/enable-sound";
@@ -15,6 +16,8 @@ export function HomeScreen() {
   const { firstName } = useSession();
   const { duty, failed, activeMission, busy, missions, setOnDuty } = useMissions();
   const onDuty = duty?.onDuty === true;
+  // The pickup screens come back here with a line saying what was recorded (navigation state: gone on reload).
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -36,6 +39,11 @@ export function HomeScreen() {
           </div>
         ) : onDuty ? (
           <>
+            {notice === "pickedUp" || notice === "pickupFailed" ? (
+              <Alert tone="success" className="mx-4 mt-4 text-start">
+                {notice === "pickedUp" ? t("pickup.doneNotice") : t("pickup.failedNotice")}
+              </Alert>
+            ) : null}
             {failed ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
                 {t("genericError")}

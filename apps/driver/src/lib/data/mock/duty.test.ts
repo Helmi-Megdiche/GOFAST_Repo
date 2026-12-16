@@ -112,7 +112,9 @@ describe("duty port (LIV-02, mock only: no location)", () => {
   it("LIV-02: going off duty during an accepted or arrived mission is refused, like the API (activeMission)", async () => {
     // The wiring of `index.ts`: the reader reads the mission port, which is built after the duty port.
     const wired: ReturnType<typeof createMockDutyPort> = createMockDutyPort(auth, async (id) =>
-      (await missions.list(id)).missions.some((m) => m.status === "accepted" || m.status === "arrived"),
+      (await missions.list(id)).missions.some(
+        (m) => m.status === "accepted" || m.status === "arrived",
+      ),
     );
     const missions = createMockMissionPort(auth, wired);
     await signInSami();

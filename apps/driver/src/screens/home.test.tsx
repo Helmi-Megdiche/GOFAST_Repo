@@ -1,5 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -44,9 +45,11 @@ async function mount() {
   await act(async () => {
     root.render(
       <IntlProvider locale="fr" messages={messages.fr}>
-        <MissionsProvider>
-          <HomeScreen />
-        </MissionsProvider>
+        <MemoryRouter>
+          <MissionsProvider>
+            <HomeScreen />
+          </MissionsProvider>
+        </MemoryRouter>
       </IntlProvider>,
     );
   });
