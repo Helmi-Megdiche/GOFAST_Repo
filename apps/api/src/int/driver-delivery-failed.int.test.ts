@@ -224,6 +224,8 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
       ["parcels[0].reason_note", [{ ...ok, reason_code: "other", reason_note: "   " }]],
       ["parcels[0].reason_note", [{ ...ok, reason_note: "x".repeat(2001) }]],
       ["parcels[0].photo_id", [{ ...ok, photo_id: "nope" }]],
+      ["parcels[0].photo_id", [{ ...ok, photo_id: undefined }]],
+      ["parcels[0].reason_code", [{ ...ok, reason_code: undefined }]],
       ["parcels[0].offline_failed_attempts", [{ ...ok, offline_failed_attempts: -1 }]],
       ["parcels[0].offline_failed_attempts", [{ ...ok, offline_failed_attempts: 1.5 }]],
       ["parcels[0].offline_failed_attempts", [{ ...ok, offline_failed_attempts: undefined }]],
@@ -315,6 +317,34 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
     ]);
     const asPickedUp = await env.event(a.d, a.mission, { type: "arrived", event_id: id });
     expect(asPickedUp.statusCode).toBe(409);
+    // the id of a pickupFailed on a pickup mission, replayed as a deliveryFailed on that mission at the same time, is another event
+    const pk = await env.delivery(a.d.id, {
+      n: 1,
+      missionStatus: "arrived",
+      orderStatus: "assigned",
+      parcelStatus: "to_collect",
+    });
+    await env.q("update core.missions set kind = 'pickup' where id = $1", [pk.mission]);
+    const pkId = randomUUID();
+    const pkAt = env.iso(-1000);
+    const pf = await env.event(a.d, pk.mission, {
+      type: "pickupFailed",
+      event_id: pkId,
+      occurred_at: pkAt,
+      reason_code: "recipientAbsent",
+      photo_id: await env.photo(a.d.id, pk.mission),
+    });
+    expect(pf.statusCode).toBe(200);
+    const beforePk = await written(pk.mission, pk.order);
+    const reused = await failed(a.d, pk.mission, [await failure(a.d, pk.mission, pk.parcels[0]!)], {
+      event_id: pkId,
+      occurred_at: pkAt,
+    });
+    expect([reused.statusCode, reused.json().error.fields]).toEqual([
+      409,
+      [{ name: "event_id", reason: "eventReused" }],
+    ]);
+    expect(await written(pk.mission, pk.order)).toEqual(beforePk);
     // the id of another driver's mission is his own
     const h = await failure(b.d, b.mission, b.parcels[0]!);
     expect((await failed(b.d, b.mission, [h], { event_id: id })).statusCode).toBe(200);
@@ -338,19 +368,19 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
     const unknownPhoto = await failed(a.d, a.mission, [{ ...f0, photo_id: randomUUID() }]);
     expect([unknownPhoto.statusCode, unknownPhoto.json().error.fields]).toEqual([
       400,
-      [{ name: "photo_id", reason: "unknownPhoto" }],
+      [{ name: "parcels[0].photo_id", reason: "unknownPhoto" }],
     ]);
     const otherMissionPhoto = await failed(a.d, a.mission, [
       { ...f0, photo_id: await env.photo(a.d.id, other.mission) },
     ]);
     expect(otherMissionPhoto.json().error.fields).toEqual([
-      { name: "photo_id", reason: "unknownPhoto" },
+      { name: "parcels[0].photo_id", reason: "unknownPhoto" },
     ]);
     const otherDriverPhoto = await failed(a.d, a.mission, [
       { ...f0, photo_id: await env.photo(other.d.id, a.mission) },
     ]);
     expect(otherDriverPhoto.json().error.fields).toEqual([
-      { name: "photo_id", reason: "unknownPhoto" },
+      { name: "parcels[0].photo_id", reason: "unknownPhoto" },
     ]);
     // one photo for two parcels: the second finds it used, and the first is rolled back too
     const twice = await failed(a.d, a.mission, [
@@ -359,7 +389,7 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
     ]);
     expect([twice.statusCode, twice.json().error.fields]).toEqual([
       400,
-      [{ name: "photo_id", reason: "photoUsed" }],
+      [{ name: "parcels[1].photo_id", reason: "photoUsed" }],
     ]);
     expect(await written(a.mission, a.order)).toEqual(before);
     expect((await parcelRow(a.parcels[0]!)).status).toBe("in_transit");
@@ -370,7 +400,7 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
     ]);
     expect([reuse.statusCode, reuse.json().error.fields]).toEqual([
       400,
-      [{ name: "photo_id", reason: "photoUsed" }],
+      [{ name: "parcels[0].photo_id", reason: "photoUsed" }],
     ]);
   });
 

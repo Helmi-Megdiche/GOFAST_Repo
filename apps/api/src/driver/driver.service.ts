@@ -639,8 +639,21 @@ export class DriverService {
       throw new ApiError("VALIDATION_FAILED", [
         { name: `parcels[${unknownParcel[1]}].parcel_id`, reason: "unknownParcel" },
       ]);
+    const photo = hint === undefined ? null : /^(unknownPhoto|photoUsed):(\d+)$/.exec(hint);
+    if (code === "22023" && photo)
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: `parcels[${photo[2]}].photo_id`, reason: photo[1]! },
+      ]);
     if (code === "22023" && (hint === "unknownPhoto" || hint === "photoUsed"))
       throw new ApiError("VALIDATION_FAILED", [{ name: "photo_id", reason: hint }]);
+    const indexed =
+      hint === undefined ? null : /^(required|offline_failed_attempts):(\d+)$/.exec(hint);
+    if (code === "22023" && indexed)
+      throw new ApiError("VALIDATION_FAILED", [
+        indexed[1] === "required"
+          ? { name: `parcels[${indexed[2]}].reason_note`, reason: "required" }
+          : { name: `parcels[${indexed[2]}].offline_failed_attempts`, reason: "invalid" },
+      ]);
     if (code === "22023" && hint === "required")
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "required" }]);
     if (

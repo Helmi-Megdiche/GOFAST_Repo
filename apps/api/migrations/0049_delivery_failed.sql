@@ -39,7 +39,7 @@ create policy driver_writer_update_delivery on core.parcels for update to fastgo
                     and m.kind = 'delivery' and m.status in ('accepted', 'arrived')))
   with check (status in ('in_transit', 'handed_over', 'delivery_failed'));
 -- Failures: the replay reads its own rows (the event, the mission, the time), nothing else.
-grant select (mission_id, client_event_id, occurred_at, received_at) on core.mission_failures to fastgo_driver_writer;
+grant select (mission_id, parcel_id, client_event_id, occurred_at, received_at) on core.mission_failures to fastgo_driver_writer;
 create policy driver_writer_select on core.mission_failures for select to fastgo_driver_writer using (driver_id = core.app_user_id());
 
 -- ---- what the staff read definer reads (fastgo_order_writer) --------------------------------------------------------------------------
@@ -102,14 +102,14 @@ begin
       raise exception 'reason_code is not in the list' using errcode = '22023', hint = 'reason_code';
     end if;
     if v_code = 'other' and v_note is null then
-      raise exception 'reason_note is required for other' using errcode = '22023', hint = 'required';
+      raise exception 'reason_note is required for other' using errcode = '22023', hint = 'required:' || v_ord::text;
     end if;
     if v_note is not null and char_length(v_note) > 2000 then
       raise exception 'reason_note is 1 to 2000 characters' using errcode = '22023', hint = 'reason_note';
     end if;
     if jsonb_typeof(v_item -> 'offline_failed_attempts') is distinct from 'number' or (v_item ->> 'offline_failed_attempts')::numeric < 0
        or (v_item ->> 'offline_failed_attempts')::numeric <> trunc((v_item ->> 'offline_failed_attempts')::numeric) then
-      raise exception 'offline_failed_attempts is a whole number from 0' using errcode = '22023', hint = 'offline_failed_attempts';
+      raise exception 'offline_failed_attempts is a whole number from 0' using errcode = '22023', hint = 'offline_failed_attempts:' || v_ord::text;
     end if;
     if (v_item ->> 'parcel_id') is null or (v_item ->> 'photo_id') is null or (v_item ->> 'parcel_id')::uuid = any (v_seen_parcels) then
       raise exception 'parcels: a parcel and a photo each, no parcel twice' using errcode = '22023', hint = 'parcels';
@@ -131,7 +131,7 @@ begin
   end if;
   -- 2. replay by event: this mission's failure rows with this event id and this time; the id on any other event is eventReused
   select f.occurred_at, f.received_at into v_prior
-    from core.mission_failures f where f.mission_id = p_mission and f.client_event_id = p_event limit 1;
+    from core.mission_failures f where f.mission_id = p_mission and f.client_event_id = p_event and f.parcel_id is not null limit 1;
   if found then
     if v_prior.occurred_at = least(p_occurred_at, v_prior.received_at) then return 'replay'; end if;
     raise exception 'the event id was used for another event' using errcode = '55000', hint = 'eventReused';
@@ -154,13 +154,13 @@ begin
       raise exception 'parcels[%]: not a parcel of this mission', v_ord using errcode = '22023', hint = 'unknownParcel:' || v_ord::text;
     end if;
   end loop;
-  for v_item in select t.value from jsonb_array_elements(p_parcels) with ordinality as t (value, ord) order by t.ord loop
+  for v_item, v_ord in select t.value, (t.ord - 1)::integer from jsonb_array_elements(p_parcels) with ordinality as t (value, ord) order by t.ord loop
     v_photo_id := (v_item ->> 'photo_id')::uuid;
     select ph.used_at into v_photo from core.mission_photos ph
      where ph.id = v_photo_id and ph.driver_id = v_actor and ph.mission_id = p_mission for update;
-    if not found then raise exception 'photo unknown or of another mission' using errcode = '22023', hint = 'unknownPhoto'; end if;
+    if not found then raise exception 'photo unknown or of another mission' using errcode = '22023', hint = 'unknownPhoto:' || v_ord::text; end if;
     if v_photo.used_at is not null or v_photo_id = any (v_seen_photos) then
-      raise exception 'photo already used' using errcode = '22023', hint = 'photoUsed';
+      raise exception 'photo already used' using errcode = '22023', hint = 'photoUsed:' || v_ord::text;
     end if;
     v_seen_photos := v_seen_photos || v_photo_id;
   end loop;

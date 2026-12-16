@@ -496,7 +496,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "received_at",
       ],
       // GH-230 (0049): the replay of a deliveryFailed reads its own failure rows.
-      SELECT: ["client_event_id", "mission_id", "occurred_at", "received_at"],
+      SELECT: ["client_event_id", "mission_id", "occurred_at", "parcel_id", "received_at"],
     },
   },
   "core.files": {
