@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T02:51:15Z",
+    "readAt":  "2026-12-16T03:51:14Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,8 +252,18 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  292,
-                    "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code",
+                    "n":  301,
+                    "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "running",
+                    "detail":  "0 passed, 1 running",
+                    "group":  "running",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  300,
+                    "title":  "LIV-06 R501 R502 GH-230: failed delivery event and parcel queue (P1c slice 4)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "green",
                     "detail":  "14 of 14 passed",
@@ -264,9 +274,24 @@
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "12 passed, 3 running on 174d8f9 (Merge pull request #294 from Helmi-Megdiche/claude/project-t)"
+                       "detail":  "12 passed, 2 running on 4ca3e4a (Merge pull request #299 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  299,
+                       "title":  "FIN-06 GH-234 C4: back-office cash screen A22 (Caisses du jour)",
+                       "at":  "2026-12-16T03:43:49Z"
+                   },
+                   {
+                       "n":  297,
+                       "title":  "LIV-03 BO-06 R303 GH-296: offer timeout, next driver, alert after 3 refusals",
+                       "at":  "2026-12-16T03:21:22Z"
+                   },
+                   {
+                       "n":  292,
+                       "title":  "LIV-05 LIV-07 R401 R402 GH-230: delivery leg, delivery codes, proof by code",
+                       "at":  "2026-12-16T03:04:38Z"
+                   },
                    {
                        "n":  294,
                        "title":  "LIV-02 R305 BO-06 GH-293: driver positions, dispatch queue and drivers list",
@@ -291,21 +316,6 @@
                        "n":  280,
                        "title":  "BO-04 DR04 R102 GH-221: phone order by staff (P2c)",
                        "at":  "2026-12-16T00:34:10Z"
-                   },
-                   {
-                       "n":  271,
-                       "title":  "BO-03 BO-04 DR04 DR12 GH-221: staff order reads and customer lookup (P2a)",
-                       "at":  "2026-12-16T00:01:00Z"
-                   },
-                   {
-                       "n":  288,
-                       "title":  "BO-01 DR01 DR02: dashboard screen",
-                       "at":  "2026-12-15T23:52:04Z"
-                   },
-                   {
-                       "n":  277,
-                       "title":  "BO-01 DR01 DR02: dashboard API (GET /v1/dashboard)",
-                       "at":  "2026-12-15T23:27:25Z"
                    }
                ]
 }
