@@ -207,6 +207,101 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
+| `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
+| `backoffice.cash.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.cash.columns.expected` | المتوقّع | Attendu | [ ] |
+| `backoffice.cash.columns.gap` | الفرق | Écart | [ ] |
+| `backoffice.cash.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.cash.count.amount` | المبلغ المعدود (د.ت) | Montant compté (TND) | [ ] |
+| `backoffice.cash.count.amountInvalid` | أدخل مبلغًا صحيحًا، مثل 495.000. | Saisissez un montant valide, par exemple 495,000. | [ ] |
+| `backoffice.cash.count.done` | تم حفظ العدّ. على السائق الآن أن يردّ. | Le comptage est enregistré. Le livreur doit maintenant répondre. | [ ] |
+| `backoffice.cash.count.gapPreview` | الفرق: <amount></amount> | Écart : <amount></amount> | [ ] |
+| `backoffice.cash.count.hint` | يحسب الخادم المبلغ المتوقّع ولا يمكنك تغييره. | Le montant attendu est calculé par le serveur : vous ne pouvez pas le modifier. | [ ] |
+| `backoffice.cash.count.reason` | سبب الفرق (إلزامي عند وجوده) | Motif de l'écart (obligatoire s'il y en a un) | [ ] |
+| `backoffice.cash.count.reasonMissing` | اذكر سبب الفرق. | Indiquez le motif de l'écart. | [ ] |
+| `backoffice.cash.count.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.cash.count.submit` | حفظ العدّ | Enregistrer le comptage | [ ] |
+| `backoffice.cash.count.title` | عدّ المبلغ المُسلَّم | Compter la remise | [ ] |
+| `backoffice.cash.empty` | لا يوجد صندوق يطابق هذه المرشّحات. | Aucune caisse ne correspond à ces filtres. | [ ] |
+| `backoffice.cash.error` | تعذّر تحميل الصناديق. | Impossible de charger les caisses. | [ ] |
+| `backoffice.cash.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد لحظة. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.cash.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.cash.errors.invalid` | المعلومات المرسلة غير صحيحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.cash.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.cash.errors.notDeclared` | لم يُعلن السائق عن تسليمه بعد. حدّث القائمة. | Le livreur n'a pas encore déclaré sa remise. Actualisez la liste. | [ ] |
+| `backoffice.cash.errors.notFound` | تعذّر العثور على هذا الصندوق. | Cette caisse est introuvable. | [ ] |
+| `backoffice.cash.errors.notPending` | لا يوجد في هذا الصندوق فرق يمكنك معالجته. حدّث القائمة. | Cette caisse n'a pas d'écart que vous puissiez traiter. Actualisez la liste. | [ ] |
+| `backoffice.cash.errors.reasonRequired` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
+| `backoffice.cash.errors.sameActor` | لا يمكنك اعتماد فرق صندوق قمت بعدّه بنفسك. | Vous ne pouvez pas valider l'écart d'une caisse que vous avez comptée. | [ ] |
+| `backoffice.cash.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.cash.filtersLabel` | تصفية الصناديق | Filtrer les caisses | [ ] |
+| `backoffice.cash.late` | متأخر | En retard | [ ] |
+| `backoffice.cash.loading` | جارٍ تحميل الصناديق… | Chargement des caisses… | [ ] |
+| `backoffice.cash.next` | التالي | Suivant | [ ] |
+| `backoffice.cash.open` | فتح صندوق {name} | Ouvrir la caisse de {name} | [ ] |
+| `backoffice.cash.pagination` | صفحات الصناديق | Pages des caisses | [ ] |
+| `backoffice.cash.panel.ceilingReached` | بلغ السقف: لا يتلقى السائق مهمة نقدية جديدة حتى تُسلَّم الأموال (R304). | Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise (R304). | [ ] |
+| `backoffice.cash.panel.ceilingsTitle` | النقد المحتفظ به مقابل السقف | Espèces détenues face au plafond | [ ] |
+| `backoffice.cash.panel.close` | إغلاق التفاصيل | Fermer le détail | [ ] |
+| `backoffice.cash.panel.cod` | الدفع عند الاستلام | COD | [ ] |
+| `backoffice.cash.panel.countReason` | سبب الفرق عند العدّ | Motif du comptage | [ ] |
+| `backoffice.cash.panel.counted` | المعدود | Compté | [ ] |
+| `backoffice.cash.panel.countedBy` | عدّه <bdi>{name}</bdi> | Compté par <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.panel.declared` | المبلغ الذي أعلنه السائق | Déclaré par le livreur | [ ] |
+| `backoffice.cash.panel.driverReason` | سبب السائق | Motif du livreur | [ ] |
+| `backoffice.cash.panel.escalatedBy` | حوَّله <bdi>{name}</bdi> | Transmis par <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.panel.expected` | المتوقّع | Attendu | [ ] |
+| `backoffice.cash.panel.freight` | رسوم الشحن | Frais de port | [ ] |
+| `backoffice.cash.panel.gap` | الفرق | Écart | [ ] |
+| `backoffice.cash.panel.reason` | السبب: <bdi>{reason}</bdi> | Motif : <bdi>{reason}</bdi> | [ ] |
+| `backoffice.cash.panel.receiptCashier` | إيصال أمين الصندوق | Reçu du caissier | [ ] |
+| `backoffice.cash.panel.receiptDriver` | إيصال السائق | Reçu du livreur | [ ] |
+| `backoffice.cash.panel.receiptsTitle` | الإيصالات | Reçus | [ ] |
+| `backoffice.cash.panel.resolvedJustified` | بُرِّر من <bdi>{name}</bdi> | Justifié par <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.panel.resolvedUnjustified` | غير مبرَّر، قرّره <bdi>{name}</bdi> | Non justifié, décidé par <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.panel.segmentB2b` | B2B | B2B | [ ] |
+| `backoffice.cash.panel.segmentB2c` | B2C | B2C | [ ] |
+| `backoffice.cash.panel.stateOk` | دون السقف | Sous le plafond | [ ] |
+| `backoffice.cash.panel.stateReached` | بلغ السقف | Plafond atteint | [ ] |
+| `backoffice.cash.panel.stateWarn` | قريب من السقف | Proche du plafond | [ ] |
+| `backoffice.cash.panel.title` | صندوق <bdi>{name}</bdi> | Caisse de <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.previous` | السابق | Précédent | [ ] |
+| `backoffice.cash.reset` | إعادة التعيين | Réinitialiser | [ ] |
+| `backoffice.cash.resolve.done` | تم تسجيل القرار. | La décision est enregistrée. | [ ] |
+| `backoffice.cash.resolve.justified` | فرق مبرَّر | Écart justifié | [ ] |
+| `backoffice.cash.resolve.legend` | القرار | Décision | [ ] |
+| `backoffice.cash.resolve.note` | للمحاسب والإدارة فقط. من يعدّ المبلغ لا يستطيع اعتماد الفرق. | Réservé au comptable et à la direction. La personne qui compte ne peut pas valider l'écart. | [ ] |
+| `backoffice.cash.resolve.placeholder` | اشرح سبب الفرق | Expliquez l'écart | [ ] |
+| `backoffice.cash.resolve.reason` | السبب (إلزامي) | Motif (obligatoire) | [ ] |
+| `backoffice.cash.resolve.reasonMissing` | اذكر سبب قرارك. | Indiquez le motif de votre décision. | [ ] |
+| `backoffice.cash.resolve.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.cash.resolve.submit` | اعتماد وإغلاق | Valider et clôturer | [ ] |
+| `backoffice.cash.resolve.submitEscalate` | تحويل إلى الإدارة | Transmettre à la direction | [ ] |
+| `backoffice.cash.resolve.submitUnjustified` | إغلاق كغير مبرَّر | Clôturer comme non justifié | [ ] |
+| `backoffice.cash.resolve.unjustified` | فرق غير مبرَّر | Écart non justifié | [ ] |
+| `backoffice.cash.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.cash.status.closed` | مغلق | Clôturée | [ ] |
+| `backoffice.cash.status.counted` | تمّ العدّ، بانتظار السائق | Comptée, en attente du livreur | [ ] |
+| `backoffice.cash.status.declared` | تسليم مُعلَن، بانتظار العدّ | Remise déclarée, à compter | [ ] |
+| `backoffice.cash.status.escalated` | فرق محوَّل إلى الإدارة | Écart transmis à la direction | [ ] |
+| `backoffice.cash.status.gapPending` | فرق يجب تبريره | Écart à justifier | [ ] |
+| `backoffice.cash.status.late` | تسليم متأخر، التحصيل عند الاستلام موقوف | Remise en retard, COD bloqué | [ ] |
+| `backoffice.cash.status.open` | قيد التحصيل | En collecte | [ ] |
+| `backoffice.cash.statusLabel` | الحالة | Statut | [ ] |
+| `backoffice.cash.subtitle` | تأخّر تسليم الصندوق يوقف المهام التي تتضمّن تحصيلًا نقديًا. | Une caisse remise en retard bloque les missions avec encaissement. | [ ] |
+| `backoffice.cash.summary` | {count, plural, zero {لا صناديق في هذه الصفحة} one {صندوق واحد في هذه الصفحة} two {صندوقان في هذه الصفحة} few {<n>#</n> صناديق في هذه الصفحة} many {<n>#</n> صندوقًا في هذه الصفحة} other {<n>#</n> صندوق في هذه الصفحة}} · الصفحة <n>{page}</n> | {count, plural, one {<n>#</n> caisse sur cette page} other {<n>#</n> caisses sur cette page}} · Page <n>{page}</n> | [ ] |
+| `backoffice.cash.tiles.closed` | الصناديق المغلقة | Caisses clôturées | [ ] |
+| `backoffice.cash.tiles.closedValue` | <n>{closed}</n> من <n>{total}</n> | <n>{closed}</n> sur <n>{total}</n> | [ ] |
+| `backoffice.cash.tiles.counted` | المبلغ المعدود | Compté | [ ] |
+| `backoffice.cash.tiles.desksOnPage` | {count, plural, zero {لا صناديق} one {صندوق واحد} two {صندوقان} few {<n>#</n> صناديق} many {<n>#</n> صندوقًا} other {<n>#</n> صندوق}} في هذه الصفحة | {count, plural, one {<n>#</n> caisse} other {<n>#</n> caisses}} sur cette page | [ ] |
+| `backoffice.cash.tiles.expected` | المبلغ المتوقّع | Attendu | [ ] |
+| `backoffice.cash.tiles.gap` | فرق يجب معالجته | Écart à traiter | [ ] |
+| `backoffice.cash.tiles.gapOnPage` | {count, plural, one {صندوق واحد} two {صندوقان} few {<n>#</n> صناديق} many {<n>#</n> صندوقًا} other {<n>#</n> صندوق}} في هذه الصفحة: <list>{names}</list> | {count, plural, one {<n>#</n> caisse} other {<n>#</n> caisses}} sur cette page : <list>{names}</list> | [ ] |
+| `backoffice.cash.tiles.nameSeparator` | ،  | ,  | [ ] |
+| `backoffice.cash.tiles.noGap` | لا فرق في هذه الصفحة | Aucun écart sur cette page | [ ] |
+| `backoffice.cash.tiles.onPage` | في هذه الصفحة | sur cette page | [ ] |
+| `backoffice.cash.title` | صناديق اليوم | Caisses du jour | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
