@@ -206,18 +206,62 @@ describe("T27 FIN-06 R607: the cash is recorded when the last parcel is handed o
     expect((await sessions(account.d)).items).toEqual([]);
   });
 
-  it("T27 a finish by someone other than the mission's driver records nothing and does not fail", async () => {
+  it("T27 FIN-06 a partial delivery: one parcel handed over, one failed: the driver's session counts the freight and the COD of the delivered parcel only", async () => {
+    const { d, mission, parcels } = await arrived({
+      payment: "cashDelivery",
+      total: 12000,
+      cods: [30000, 20000],
+      merchant: true,
+    });
+    expect((await env.proof(d, parcels[0]!, env.proofBody(GOOD))).statusCode).toBe(200);
+    expect(await entryCount(mission)).toBe(0); // the second parcel is still in transit
+    const failed = await env.event(d, mission, {
+      type: "deliveryFailed",
+      parcels: [
+        {
+          parcel_id: parcels[1]!,
+          reason_code: "recipientAbsent",
+          photo_id: await env.photo(d.id, mission),
+          offline_failed_attempts: 0,
+        },
+      ],
+    });
+    expect(failed.statusCode).toBe(200);
+
+    const { items, detail } = await sessions(d);
+    expect(items).toHaveLength(1);
+    expect(detail).toMatchObject({
+      status: "open",
+      expected: { total_millimes: 42000, freight_millimes: 12000, cod_millimes: 30000 },
+    });
+    expect(
+      detail.entries.map((e: any) => [e.kind, e.expected_millimes, e.mission_id]).sort(),
+    ).toEqual([
+      ["cod", 30000, mission],
+      ["freight", 12000, mission],
+    ]);
+  });
+
+  it("T27 a finish by someone other than the mission's driver (another account signed in) records nothing and does not fail", async () => {
     const { d, mission } = await arrived({ payment: "cashDelivery", total: 12000 });
+    const other = await env.driver();
     await env.q(
       "update core.parcels set status = 'handed_over' where order_id = (select order_id from core.missions where id = $1)",
       [mission],
     );
-    // the superuser, with no signed-in account (a staff move or a fixture): the finish goes through, the cash is not recorded
-    await env.q("update core.missions set status = 'finished', finished_at = now() where id = $1", [
-      mission,
-    ]);
+    // another account is signed in (a staff move, another driver): the finish goes through, the cash is not recorded (0052)
+    await env.q(
+      `begin;
+       select set_config('app.user_id', '${other.id}', true);
+       update core.missions set status = 'finished', finished_at = now() where id = '${mission}';
+       commit;`,
+    );
+    expect(
+      (await env.one("select status from core.missions where id = $1", [mission])).status,
+    ).toBe("finished");
     expect(await entryCount(mission)).toBe(0);
     expect((await sessions(d)).items).toEqual([]);
+    expect((await sessions(other)).items).toEqual([]);
   });
 });
 
