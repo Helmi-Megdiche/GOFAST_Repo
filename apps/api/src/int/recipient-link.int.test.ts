@@ -308,6 +308,21 @@ describe("SUI-02: what the page shows", () => {
     ]);
   });
 
+  it("SUI-02 a returning parcel's code is null, a delivery_failed one keeps it", async () => {
+    ip = "10.30.3.5";
+    const s = await seed({
+      parcels: [
+        { status: "returning", code: "8642" },
+        { status: "delivery_failed", code: "9753" },
+      ],
+    });
+    const body = (await open(s.tok)).json();
+    expect(body.parcels.map((p: { delivery_code: string | null }) => p.delivery_code)).toEqual([
+      null,
+      "9753",
+    ]);
+  });
+
   it("R405 the public tracking still shows no code", async () => {
     ip = "10.30.3.4";
     const s = await seed({ parcels: [{ status: "in_transit", code: "9753" }] });

@@ -2087,6 +2087,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
+| `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |

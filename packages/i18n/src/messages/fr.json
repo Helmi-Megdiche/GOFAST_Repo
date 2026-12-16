@@ -2874,6 +2874,7 @@
       "title": "Lien introuvable",
       "text": "Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis."
     },
-    "instructions": "Consignes de livraison"
+    "instructions": "Consignes de livraison",
+    "title": "Votre livraison"
   }
 }

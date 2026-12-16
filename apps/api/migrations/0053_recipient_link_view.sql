@@ -43,7 +43,7 @@ create function core.recipient_link_view(p_token_hash text, p_at timestamptz) re
            'parcels', coalesce((select jsonb_agg(jsonb_build_object(
                                   'position', p.position,
                                   'status', p.status,
-                                  'sealed', case when p.status in ('handed_over', 'returned', 'lost', 'canceled') or dc.expires_at <= p_at
+                                  'sealed', case when p.status in ('handed_over', 'returning', 'returned', 'lost', 'canceled') or dc.expires_at <= p_at
                                                  then null else dc.code_sealed end)
                                 order by p.position, p.id)
                                   from core.parcels p

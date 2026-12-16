@@ -21,3 +21,4 @@ blob-report/
 playwright-report-api/
 playwright-report-smoke/
 apps/web/e2e-smoke/.auth/
+dump.rdb

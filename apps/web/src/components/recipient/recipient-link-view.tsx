@@ -41,10 +41,10 @@ export function RecipientLinkView({ token }: { token: string }) {
   const result = stored?.token === token ? stored.result : null;
 
   return (
-    <Container className="flex max-w-[560px] flex-col gap-4 py-6" aria-live="polite">
+    <Container className="flex max-w-[560px] flex-col gap-4 py-6">
       {result === null ? (
         <>
-          <h1 className="text-h3">{t("metaTitle").split(" | ")[0]}</h1>
+          <h1 className="text-h3">{t("title")}</h1>
           <Card className="text-muted">{tr("searching")}</Card>
         </>
       ) : result.status === "found" ? (
@@ -82,7 +82,7 @@ export function RecipientLinkView({ token }: { token: string }) {
               {link.trackingNumber}
             </span>
           </div>
-          <h1 className="font-display text-[40px] leading-tight font-bold">
+          <h1 className="font-display text-2xl leading-tight font-bold">
             {link.etaUtc ? (
               <DateTime
                 value={link.etaUtc}
@@ -92,13 +92,15 @@ export function RecipientLinkView({ token }: { token: string }) {
               p("time")
             )}
           </h1>
-          <p className="text-sm">
-            {client}
-            {link.senderName ? ` ${t("sender", { name: link.senderName })}` : ""}
-          </p>
-          <Badge tone="info" icon="truck">
-            {o(`status.${link.status}`)}
-          </Badge>
+          <div aria-live="polite" className="flex flex-col gap-2">
+            <p className="text-sm">
+              {client}
+              {link.senderName ? ` ${t("sender", { name: link.senderName })}` : ""}
+            </p>
+            <Badge tone="info" icon="truck">
+              {o(`status.${link.status}`)}
+            </Badge>
+          </div>
         </Card>
 
         <div className="grid grid-cols-2 gap-3">
