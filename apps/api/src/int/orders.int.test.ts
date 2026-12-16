@@ -298,7 +298,7 @@ describe("definer functions", () => {
       "claim_actor",
       "claim_for_update",
       "claim_light_account",
-      "claim_light_account_google", // GH-212 (0040): the Google claim of a light account, owned by fastgo_account_writer
+      "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
       "close_account",
       "confirm_order",
       "contact_order_id",

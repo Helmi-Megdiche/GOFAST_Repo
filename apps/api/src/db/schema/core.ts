@@ -140,7 +140,7 @@ export const accounts = core.table("accounts", {
     .default(sql`'epoch'`),
   email: text("email"),
   googleSub: text("google_sub").unique(),
-  // 0040 (GH-212): when a new account accepted the terms. Written by the sign-up definers only.
+  // 0042 (GH-212): when a new account accepted the terms. Written by the sign-up definers only.
   termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   locale: text("locale").notNull().default("fr"),
