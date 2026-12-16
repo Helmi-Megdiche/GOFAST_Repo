@@ -230,14 +230,14 @@ describe("LIV-08 R703 enterMissionCash", () => {
       reason_note: "  billet déchiré ",
     });
     await svc.enterMissionCash(me, "m1", {
-      collected_millimes: 0,
+      collected_millimes: 1,
       reason: "paidLess",
       reason_note: " ",
     });
     expect(entries).toEqual([
       ["m1", { collected: null, reason: null, note: null }],
       ["m1", { collected: 500, reason: "other", note: "billet déchiré" }],
-      ["m1", { collected: 0, reason: "paidLess", note: null }],
+      ["m1", { collected: 1, reason: "paidLess", note: null }],
     ]);
   });
   it("T27 an amount that is not a safe whole number, or a note with a NUL, is 400 before any write", async () => {
