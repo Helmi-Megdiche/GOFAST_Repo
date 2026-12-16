@@ -102,7 +102,7 @@ Assignment:
     A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via`
     is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional,
     empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers
-    the pickup to the next eligible driver of `GET /v1/dispatch/drivers`. The worker is not in this version; the field is.
+    the pickup to the next eligible driver of `GET /v1/dispatch/drivers`.
   required: [mission_id, order_id, driver_id, kind, status]
   additionalProperties: false
   properties:
