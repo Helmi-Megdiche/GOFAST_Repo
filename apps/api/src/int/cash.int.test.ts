@@ -774,7 +774,7 @@ describe("T45 R701: the warning at 80 % of the ceiling (HTTP)", () => {
 });
 
 describe("T45 R701: the driver reads the warning on their own session (HTTP)", () => {
-  it("T45 R701 the driver sees the warning on their own session (driver bearer), below 80 % ok", async () => {
+  it("T45 R701 the driver sees the warning on their own session (signed in as that driver), below 80 % ok", async () => {
     const driver = await person("driver");
     const first = await collected(driver, { total: 799_999 });
     const read = async () => {
