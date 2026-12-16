@@ -3,7 +3,13 @@
  * adapter. The mock adapter is the default; an API adapter per domain exists behind `VITE_FG_API_DOMAINS` (see `api-domains.ts`). Functions return codes, ids,
  * epoch ms and ISO UTC dates: never display text.
  */
-import type { MissionStatus, ParcelTypeCode, ProofLevel, ServiceCode } from "@fastgo/domain";
+import type {
+  FailureReason,
+  MissionStatus,
+  ParcelTypeCode,
+  ProofLevel,
+  ServiceCode,
+} from "@fastgo/domain";
 
 export type DriverSession = { driverId: string; firstName: string; deviceId: string };
 
@@ -104,6 +110,8 @@ export type Mission = {
   pickup: MissionStop;
   delivery: MissionStop;
   parcels: { count: number; size: ParcelTypeCode; weightGrams: number };
+  /** The parcels one by one, for the scan (LIV-05). Empty while the contract omits them (a `proposed` offer). */
+  items: { parcelId: string; barcode: string }[];
   /** Cash to collect in millimes, or null. */
   cashMillimes: number | null;
   proofLevel: ProofLevel;
@@ -129,6 +137,12 @@ export type MissionRefusal =
   | "eventReused"
   /** `arrived` only: the mission thread refuses the move (409 `illegalMove`). The same event id can be sent again. */
   | "illegalMove"
+  /** `pickedUp` only: a scanned barcode is not a parcel of this order (400 on `parcels`, `unknownBarcode`). Nothing was written. */
+  | "unknownBarcode"
+  /** `pickupFailed` only: the reason is `other` and the note is missing or blank (400 on `reason_note`, `required`). */
+  | "reasonNoteRequired"
+  /** `pickupFailed` only: the photo is unknown, of another mission or already used (400 on `photo_id`). Upload it again. */
+  | "photoUsed"
   /** Storage refused the write, or the answer was lost or unexpected: nothing is known to have changed, send it again. */
   | "unavailable";
 
@@ -144,6 +158,31 @@ export type MissionResult =
 export type RefuseResult =
   | { ok: true; refused: { id: string; status: "refused" }; serverNow: string }
   | { ok: false; reason: MissionRefusal; serverNow: string };
+
+/** Why a photo was not stored (contract `POST /v1/missions/{id}/photos`). */
+export type PhotoRefusal =
+  | "notFound"
+  /** 409 `illegalMove`: the mission was never accepted. */
+  | "illegalMove"
+  /** 200 `MissionPhotoNotStored`: the mission is over; nothing is stored. */
+  | "missionEnded"
+  /** 400 on `file` (`invalidType`, `tooLarge`). */
+  | "invalidPhoto"
+  /** 422 `infected`: the scan refused the file. */
+  | "photoRefused"
+  /** 503, a lost answer, or any other answer: send again with the same key. */
+  | "unavailable";
+
+export type PhotoResult = { ok: true; photoId: string } | { ok: false; reason: PhotoRefusal };
+
+/** The reason codes of `pickupFailed` are the contract's `FailureReasonCode` (`FAILURE_REASONS` of the domain). */
+export type PickupFailure = {
+  eventId: string;
+  occurredAt: string;
+  reasonCode: FailureReason;
+  reasonNote?: string;
+  photoId: string;
+};
 
 export type MissionRead = { missions: Mission[]; serverNow: string };
 
@@ -165,6 +204,19 @@ export interface MissionPort {
     missionId: string,
     event: { eventId: string; occurredAt: string },
   ): Promise<MissionResult>;
+  /**
+   * LIV-05, R502: the scan is done (`pickedUp` event; the mission must be a `pickup` mission `arrived`). `barcodes` are the codes
+   * scanned (at least one); the parcels not scanned are cancelled by the server (regles.md line 53). The mission is `finished` in the answer.
+   * Same `eventId` and `occurredAt` on a retry: the server replays by event.
+   */
+  pickedUp(
+    missionId: string,
+    event: { eventId: string; occurredAt: string; barcodes: string[] },
+  ): Promise<MissionResult>;
+  /** R502: the photo of a failed pickup. One `idempotencyKey` per chosen photo, reused on a retry. */
+  uploadPhoto(missionId: string, file: Blob, idempotencyKey: string): Promise<PhotoResult>;
+  /** R502: the pickup failed (`pickupFailed` event, the mission must be `arrived`). `photoId` comes from `uploadPhoto` and is usable once. */
+  pickupFailed(missionId: string, failure: PickupFailure): Promise<MissionResult>;
   refuse(missionId: string, reason: string): Promise<RefuseResult>;
   /** Mock only (the real server does it): moves every `proposed` mission whose `expiresAt` is set and at or before `now` (server time) to `expired`. Returns their ids. */
   expireDue(now: number): Promise<string[]>;

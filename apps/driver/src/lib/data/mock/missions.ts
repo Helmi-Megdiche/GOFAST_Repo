@@ -1,4 +1,5 @@
 import {
+  FAILURE_REASONS,
   MISSION_NEXT,
   checkMissionMove,
   cleanRefusalReason,
@@ -12,13 +13,32 @@ import type {
   Mission,
   MissionPort,
   MissionRefusal,
+  PhotoResult,
   RefuseResult,
 } from "../ports";
-import { MISSIONS_KEY, readTable, writeTable } from "./tables";
+import { MISSIONS_KEY, PHOTOS_KEY, readTable, writeTable } from "./tables";
 import { readItem } from "../../storage";
 
-/** A stored mission: the fixture shape plus the reason of a refusal. The row keeps what the server holds back (the delivery name). */
-export type Row = FixtureMission & { refusalReason?: string };
+/**
+ * A stored mission: the fixture shape plus the reason of a refusal and, once the pickup is over, its event (id, and the barcodes taken).
+ * The row keeps what the server holds back (the delivery name, and the parcels of an offer).
+ */
+export type Row = FixtureMission & {
+  refusalReason?: string;
+  endEventId?: string;
+  taken?: string[];
+};
+
+/** A stored photo (R502): the mission it was uploaded for, the key of the upload, and whether an event used it. */
+type PhotoRow = { missionId: string; key: string; used: boolean };
+const isPhotoRow = (v: unknown): v is PhotoRow =>
+  isObject(v) &&
+  typeof v.missionId === "string" &&
+  typeof v.key === "string" &&
+  typeof v.used === "boolean";
+
+/** The contract's limit for one photo (`MissionPhotoInput`): jpeg or png, 5 MB at most. */
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isStatus = (v: unknown): v is MissionStatus =>
@@ -44,8 +64,11 @@ export function toMission(row: Row): Mission {
   const mission: Partial<Row> = { ...row };
   delete mission.driverId;
   delete mission.refusalReason;
+  delete mission.endEventId;
+  delete mission.taken;
+  // An offer shows the totals only: the contract sends `items` from `accepted` on.
   if (row.status === "proposed")
-    return { ...(mission as Mission), delivery: { ...row.delivery, name: null } };
+    return { ...(mission as Mission), items: [], delivery: { ...row.delivery, name: null } };
   return mission as Mission;
 }
 
@@ -173,6 +196,69 @@ export function createMockMissionPort(
       if (!("ok" in checkMissionMove(row, "arrived", null, [], "public")))
         return refused("illegalMove");
       const next: Row = { ...row, status: "arrived" };
+      if (!save(missions, next)) return refused("unavailable");
+      return { ok: true, mission: toMission(next), serverNow: serverNow() };
+    },
+
+    async pickedUp(missionId, event) {
+      const own = ownRow(missionId);
+      if (own === null) return refused("notFound");
+      const { missions, row } = own;
+      // Replay by event: the same id on a finished mission answers ok again, nothing is written.
+      if (row.status === "finished" && row.endEventId === event.eventId)
+        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      if (
+        row.kind !== "pickup" ||
+        !("ok" in checkMissionMove(row, "finished", null, ["taken"], "public"))
+      )
+        return refused("illegalMove");
+      const known = new Set(row.items.map((i) => i.barcode));
+      const barcodes = [...new Set(event.barcodes)];
+      if (barcodes.length === 0 || !barcodes.every((b) => known.has(b)))
+        return refused("unknownBarcode");
+      // R502 / regles.md line 53: the parcels not scanned are cancelled, the scanned ones are taken. The mission is finished.
+      const next: Row = { ...row, status: "finished", endEventId: event.eventId, taken: barcodes };
+      if (!save(missions, next)) return refused("unavailable");
+      return { ok: true, mission: toMission(next), serverNow: serverNow() };
+    },
+
+    async uploadPhoto(missionId, file, key): Promise<PhotoResult> {
+      const own = ownRow(missionId);
+      if (own === null) return { ok: false, reason: "notFound" };
+      if ((file.type !== "image/jpeg" && file.type !== "image/png") || file.size > PHOTO_MAX_BYTES)
+        return { ok: false, reason: "invalidPhoto" };
+      const photos = readTable(PHOTOS_KEY, isPhotoRow);
+      // Replay of the key, before any state check: the first answer again, no second photo.
+      for (const [id, photo] of photos)
+        if (photo.key === key && photo.missionId === missionId) return { ok: true, photoId: id };
+      const { status } = own.row;
+      if (status === "finished") return { ok: false, reason: "missionEnded" };
+      if (status !== "accepted" && status !== "arrived")
+        return { ok: false, reason: "illegalMove" };
+      const photoId = crypto.randomUUID();
+      const next = new Map(photos).set(photoId, { missionId, key, used: false });
+      return writeTable(PHOTOS_KEY, next)
+        ? { ok: true, photoId }
+        : { ok: false, reason: "unavailable" };
+    },
+
+    async pickupFailed(missionId, failure) {
+      const own = ownRow(missionId);
+      if (own === null) return refused("notFound");
+      const { missions, row } = own;
+      if (row.status === "finished" && row.endEventId === failure.eventId)
+        return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      if (row.kind !== "pickup" || row.status !== "arrived") return refused("illegalMove");
+      if (!FAILURE_REASONS.includes(failure.reasonCode)) return refused("unavailable");
+      if (failure.reasonCode === "other" && (failure.reasonNote ?? "").trim() === "")
+        return refused("reasonNoteRequired");
+      const photos = readTable(PHOTOS_KEY, isPhotoRow);
+      const photo = photos.get(failure.photoId);
+      if (photo === undefined || photo.missionId !== missionId || photo.used)
+        return refused("photoUsed");
+      const next: Row = { ...row, status: "finished", endEventId: failure.eventId };
+      if (!writeTable(PHOTOS_KEY, new Map(photos).set(failure.photoId, { ...photo, used: true })))
+        return refused("unavailable");
       if (!save(missions, next)) return refused("unavailable");
       return { ok: true, mission: toMission(next), serverNow: serverNow() };
     },

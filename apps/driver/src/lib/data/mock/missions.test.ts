@@ -496,3 +496,163 @@ describe("mission port: arrived event (LIV-06)", () => {
     expect(await port.arrived("nope", event)).toMatchObject({ ok: false, reason: "notFound" });
   });
 });
+
+describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
+  const items = [
+    { parcelId: "p1", barcode: "FG-TEST-0001-1" },
+    { parcelId: "p2", barcode: "FG-TEST-0001-2" },
+  ];
+  const ev = { eventId: "e1", occurredAt: new Date(T0).toISOString() };
+  const photo = (type = "image/jpeg", size = 10) => new Blob([new Uint8Array(size)], { type });
+  const arrivedPickup = () => putMissions({ id: "m1", status: "arrived", kind: "pickup", items });
+
+  it("LIV-05 T21 pickedUp finishes an arrived pickup, keeps the scanned barcodes and replays by event id", async () => {
+    arrivedPickup();
+    const first = await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] });
+    expect(first.ok && first.mission.status).toBe("finished");
+    expect(rowOf("m1")).toMatchObject({ status: "finished", taken: [items[0]!.barcode] });
+    const before = stored();
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+      ok: true,
+    });
+    expect(stored()).toBe(before);
+    // another event id on a finished mission: the move is refused
+    expect(
+      await port.pickedUp("m1", { ...ev, eventId: "e2", barcodes: [items[0]!.barcode] }),
+    ).toMatchObject({
+      ok: false,
+      reason: "illegalMove",
+    });
+  });
+
+  it("LIV-05 T21 an unknown barcode, or none, is refused and nothing is written", async () => {
+    arrivedPickup();
+    const before = stored();
+    expect(await port.pickedUp("m1", { ...ev, barcodes: ["FG-X"] })).toMatchObject({
+      ok: false,
+      reason: "unknownBarcode",
+    });
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [] })).toMatchObject({
+      ok: false,
+      reason: "unknownBarcode",
+    });
+    expect(stored()).toBe(before);
+  });
+
+  it.each(["proposed", "accepted"] as const)(
+    "LIV-05 pickedUp on a %s mission, or on a delivery mission, is illegalMove",
+    async (status) => {
+      putMissions(
+        { id: "m1", status, items },
+        { id: "m2", status: "arrived", kind: "delivery", items },
+      );
+      expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+        reason: "illegalMove",
+      });
+      expect(await port.pickedUp("m2", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+        reason: "illegalMove",
+      });
+    },
+  );
+
+  it("LIV-05 another driver's mission is notFound", async () => {
+    putMissions({ id: "m1", status: "arrived", items, driverId: "someone-else" });
+    expect(await port.pickedUp("m1", { ...ev, barcodes: ["FG-TEST-0001-1"] })).toMatchObject({
+      reason: "notFound",
+    });
+  });
+
+  it("R502 T21 a pickup failure with a photo finishes the mission; the photo is single use", async () => {
+    arrivedPickup();
+    const up = await port.uploadPhoto("m1", photo(), "k1");
+    expect(up.ok).toBe(true);
+    const photoId = up.ok ? up.photoId : "";
+    const failure = { ...ev, reasonCode: "recipientAbsent" as const, photoId };
+    const done = await port.pickupFailed("m1", failure);
+    expect(done.ok && done.mission.status).toBe("finished");
+    // replay by event id
+    expect(await port.pickupFailed("m1", failure)).toMatchObject({ ok: true });
+    // the photo cannot serve a second mission
+    putMissions({ id: "m1", status: "arrived", kind: "pickup", items });
+    expect(await port.pickupFailed("m1", { ...failure, eventId: "e9" })).toMatchObject({
+      ok: false,
+      reason: "photoUsed",
+    });
+  });
+
+  it("R502 other needs a note, a photo of another mission or an unknown one is refused", async () => {
+    putMissions(
+      { id: "m1", status: "arrived", kind: "pickup", items },
+      { id: "m2", status: "arrived", kind: "pickup", items },
+    );
+    const up = await port.uploadPhoto("m2", photo(), "k2");
+    const photoId = up.ok ? up.photoId : "";
+    expect(
+      await port.pickupFailed("m1", { ...ev, reasonCode: "other", reasonNote: "  ", photoId }),
+    ).toMatchObject({ reason: "reasonNoteRequired" });
+    expect(
+      await port.pickupFailed("m1", {
+        ...ev,
+        reasonCode: "other",
+        reasonNote: "Portail fermé",
+        photoId,
+      }),
+    ).toMatchObject({ reason: "photoUsed" });
+    expect(
+      await port.pickupFailed("m1", {
+        ...ev,
+        reasonCode: "other",
+        reasonNote: "x",
+        photoId: "nope",
+      }),
+    ).toMatchObject({ reason: "photoUsed" });
+    expect(statusOf("m1")).toBe("arrived");
+  });
+
+  it("R502 a failure needs the mission arrived", async () => {
+    putMissions({ id: "m1", status: "accepted", kind: "pickup", items });
+    const up = await port.uploadPhoto("m1", photo(), "k1");
+    expect(
+      await port.pickupFailed("m1", {
+        ...ev,
+        reasonCode: "recipientAbsent",
+        photoId: up.ok ? up.photoId : "",
+      }),
+    ).toMatchObject({ reason: "illegalMove" });
+  });
+
+  it("R502 uploadPhoto: replay by key, type and size limits, mission states", async () => {
+    putMissions(
+      { id: "m1", status: "arrived", kind: "pickup", items },
+      { id: "m2", status: "finished", kind: "pickup", items },
+      { id: "m3", status: "proposed", kind: "pickup", items },
+    );
+    const a = await port.uploadPhoto("m1", photo(), "k1");
+    const b = await port.uploadPhoto("m1", photo(), "k1");
+    expect(a.ok && b.ok && a.photoId === b.photoId).toBe(true);
+    expect(await port.uploadPhoto("m1", photo("image/gif"), "k2")).toEqual({
+      ok: false,
+      reason: "invalidPhoto",
+    });
+    expect(await port.uploadPhoto("m1", photo("image/jpeg", 5 * 1024 * 1024 + 1), "k3")).toEqual({
+      ok: false,
+      reason: "invalidPhoto",
+    });
+    expect(await port.uploadPhoto("m2", photo(), "k4")).toEqual({
+      ok: false,
+      reason: "missionEnded",
+    });
+    expect(await port.uploadPhoto("m3", photo(), "k5")).toEqual({
+      ok: false,
+      reason: "illegalMove",
+    });
+    expect(await port.uploadPhoto("zz", photo(), "k6")).toEqual({ ok: false, reason: "notFound" });
+  });
+
+  it("LIV-05 an offer shows no parcels, an accepted mission does", async () => {
+    putMissions({ id: "m1", status: "proposed", items }, { id: "m2", status: "accepted", items });
+    const list = (await port.list(SAMI.id)).missions;
+    expect(list.find((m) => m.id === "m1")?.items).toEqual([]);
+    expect(list.find((m) => m.id === "m2")?.items).toEqual(items);
+  });
+});

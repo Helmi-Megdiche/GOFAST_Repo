@@ -39,7 +39,23 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
     end_at: "2026-12-15T12:00:00.000Z",
   }),
   delivery: stop(null),
-  parcels: { count: 2, size: "small", weight_grams: 2000 },
+  parcels: {
+    count: 2,
+    size: "small",
+    weight_grams: 2000,
+    items: [
+      {
+        parcel_id: "77777777-7777-4777-8777-777777777771",
+        barcode: "FG-7K4M-2QXP-1",
+        offline_check: null,
+      },
+      {
+        parcel_id: "77777777-7777-4777-8777-777777777772",
+        barcode: "FG-7K4M-2QXP-2",
+        offline_check: null,
+      },
+    ],
+  },
   cash_to_collect_millimes: 48_500,
   proof_level: "codeOrAgentPhoneWithSignatureAndPhoto",
   ...overrides,
@@ -106,6 +122,10 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
         window: null,
       },
       parcels: { count: 2, size: "small", weightGrams: 2000 },
+      items: [
+        { parcelId: "77777777-7777-4777-8777-777777777771", barcode: "FG-7K4M-2QXP-1" },
+        { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "FG-7K4M-2QXP-2" },
+      ],
       cashMillimes: 48_500,
       proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
       offeredAt: OFFERED,
@@ -333,5 +353,171 @@ describe("R303 offer timeout is the server's", () => {
     const { port, fetchImpl } = setup(async () => json(200, page([])));
     expect(await port.expireDue(Date.now())).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)", () => {
+  const event = { eventId: EVENT, occurredAt: "2026-12-15T09:59:30.000Z" };
+  const PHOTO = "88888888-8888-4888-8888-888888888888";
+
+  it("LIV-05 the contract's items become the mission's parcels (empty when omitted)", () => {
+    expect(toMission(wire({ status: "accepted" }) as never).items).toEqual([
+      { parcelId: "77777777-7777-4777-8777-777777777771", barcode: "FG-7K4M-2QXP-1" },
+      { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "FG-7K4M-2QXP-2" },
+    ]);
+    const bare = wire({ parcels: { count: 2, size: "small", weight_grams: 1 } });
+    expect(toMission(bare as never).items).toEqual([]);
+  });
+
+  it("LIV-05 T21 pickedUp sends the barcodes with the event id and returns the finished mission", async () => {
+    const { port, fetchImpl } = setup(async () => json(200, wire({ status: "finished" })));
+    const result = await port.pickedUp(MISSION, { ...event, barcodes: ["FG-7K4M-2QXP-1"] });
+    expect(result.ok && result.mission.status).toBe("finished");
+    const request = fetchImpl.mock.calls[0]![0];
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe(`/v1/missions/${MISSION}/events`);
+    const body = (await bodyOf(request)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      event_id: EVENT,
+      occurred_at: event.occurredAt,
+      type: "pickedUp",
+      parcels: ["FG-7K4M-2QXP-1"],
+    });
+    expect(typeof body.client_sent_at).toBe("string");
+    expect(body).not.toHaveProperty("position");
+  });
+
+  it("R502 pickupFailed sends reason, note and photo", async () => {
+    const { port, fetchImpl } = setup(async () => json(200, wire({ status: "finished" })));
+    await port.pickupFailed(MISSION, {
+      ...event,
+      reasonCode: "other",
+      reasonNote: "Portail fermé",
+      photoId: PHOTO,
+    });
+    expect(await bodyOf(fetchImpl.mock.calls[0]![0])).toMatchObject({
+      type: "pickupFailed",
+      reason_code: "other",
+      reason_note: "Portail fermé",
+      photo_id: PHOTO,
+    });
+  });
+
+  it.each([
+    [
+      "400 parcels/unknownBarcode",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "parcels", reason: "unknownBarcode" }]),
+      "unknownBarcode",
+    ],
+    [
+      "400 reason_note/required",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "reason_note", reason: "required" }]),
+      "reasonNoteRequired",
+    ],
+    [
+      "400 photo_id/unknownPhoto",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "photo_id", reason: "unknownPhoto" }]),
+      "photoUsed",
+    ],
+    [
+      "400 photo_id/photoUsed",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "photo_id", reason: "photoUsed" }]),
+      "photoUsed",
+    ],
+    [
+      "400 occurred_at",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "occurred_at", reason: "ahead" }]),
+      "invalidTime",
+    ],
+    ["409 eventReused", 409, conflict("event_id", "eventReused"), "eventReused"],
+    ["409 status/illegalMove", 409, conflict("status", "illegalMove"), "illegalMove"],
+    [
+      "409 parcels[0].status/illegalMove",
+      409,
+      conflict("parcels[0].status", "illegalMove"),
+      "illegalMove",
+    ],
+    ["404", 404, errorBody("NOT_FOUND"), "notFound"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
+    ["500", 500, errorBody("INTERNAL_ERROR"), "unavailable"],
+  ])("LIV-05 R502 %s answers %s", async (_name, status, body, reason) => {
+    const { port } = setup(async () => json(status, body));
+    const expected = { ok: false, reason, serverNow: NOW };
+    expect(await port.pickedUp(MISSION, { ...event, barcodes: ["a"] })).toEqual(expected);
+    expect(
+      await port.pickupFailed(MISSION, { ...event, reasonCode: "recipientAbsent", photoId: PHOTO }),
+    ).toEqual(expected);
+  });
+
+  it("LIV-05 a lost answer is unavailable (the same event id is sent again)", async () => {
+    const { port } = setup(async () => Promise.reject(new TypeError("cut")));
+    expect(await port.pickedUp(MISSION, { ...event, barcodes: ["a"] })).toMatchObject({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+});
+
+describe("R502 POST /v1/missions/{id}/photos", () => {
+  const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" });
+  const KEY = "99999999-9999-4999-8999-999999999999";
+
+  it("R502 201 sends a multipart file with the Idempotency-Key and returns the photo id", async () => {
+    const { port, fetchImpl } = setup(async () =>
+      json(201, { photo_id: "88888888-8888-4888-8888-888888888888" }),
+    );
+    expect(await port.uploadPhoto(MISSION, file, KEY)).toEqual({
+      ok: true,
+      photoId: "88888888-8888-4888-8888-888888888888",
+    });
+    const request = fetchImpl.mock.calls[0]![0];
+    expect(new URL(request.url).pathname).toBe(`/v1/missions/${MISSION}/photos`);
+    expect(request.headers.get("Idempotency-Key")).toBe(KEY);
+    expect(request.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
+    const form = await request.clone().formData();
+    expect((form.get("file") as File).size).toBe(3);
+  });
+
+  it.each([
+    ["200 not stored", 200, { stored: false, reason: "missionEnded" }, "missionEnded"],
+    [
+      "400 file/invalidType",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "file", reason: "invalidType" }]),
+      "invalidPhoto",
+    ],
+    [
+      "400 file/tooLarge",
+      400,
+      errorBody("VALIDATION_FAILED", [{ name: "file", reason: "tooLarge" }]),
+      "invalidPhoto",
+    ],
+    [
+      "422 file/infected",
+      422,
+      errorBody("RULE_REFUSED", [{ name: "file", reason: "infected" }]),
+      "photoRefused",
+    ],
+    ["503", 503, errorBody("PROVIDER_UNAVAILABLE"), "unavailable"],
+    ["404", 404, errorBody("NOT_FOUND"), "notFound"],
+    ["409 status/illegalMove", 409, conflict("status", "illegalMove"), "illegalMove"],
+    ["409 request/busy", 409, conflict("request", "busy"), "unavailable"],
+    ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
+  ])("R502 photo %s answers %s", async (_name, status, body, reason) => {
+    const { port } = setup(async () => json(status, body));
+    expect(await port.uploadPhoto(MISSION, file, KEY)).toEqual({ ok: false, reason });
+  });
+
+  it("R502 a lost answer is unavailable", async () => {
+    const { port } = setup(async () => Promise.reject(new TypeError("cut")));
+    expect(await port.uploadPhoto(MISSION, file, KEY)).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
   });
 });
