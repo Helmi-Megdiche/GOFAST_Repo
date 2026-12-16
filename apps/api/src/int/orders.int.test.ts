@@ -298,12 +298,14 @@ describe("definer functions", () => {
       "claim_actor",
       "claim_for_update",
       "claim_light_account",
+      "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
       "close_account",
       "confirm_order",
       "contact_order_id",
       "create_account",
       "create_claim",
       "create_contact_request",
+      "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
@@ -318,9 +320,11 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_sign_in_row",
       "find_customer",
+      "google_account",
       "guest_order_owner",
       "journal_phone_order",
       "light_account_for_order",
+      "link_google",
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -426,6 +430,7 @@ describe("definer functions", () => {
       if (
         [
           "claim_light_account",
+          "claim_light_account_google",
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",

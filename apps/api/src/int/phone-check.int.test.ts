@@ -47,6 +47,19 @@ describe("phone checks (R101, R102)", () => {
     expect(await checks.consume(v.checkId, "+21620000002", "reset")).toBe(false);
   });
 
+  it("GH-212 B1: peek is true for its own phone and purpose and spends nothing; consume then works once", async () => {
+    clock = 3_500_000;
+    await checks.send(PHONE, "googlePhone", "111222");
+    const v = await checks.verify(PHONE, "googlePhone", "111222");
+    if (!v.ok) throw new Error("expected ok");
+    expect(await checks.peek(v.checkId, "+21620000002", "googlePhone")).toBe(false);
+    expect(await checks.peek(v.checkId, PHONE, "signUp")).toBe(false);
+    expect(await checks.peek(v.checkId, PHONE, "googlePhone")).toBe(true);
+    expect(await checks.peek(v.checkId, PHONE, "googlePhone")).toBe(true);
+    expect(await checks.consume(v.checkId, PHONE, "googlePhone")).toBe(true);
+    expect(await checks.peek(v.checkId, PHONE, "googlePhone")).toBe(false);
+  });
+
   it("a check for another phone is refused, then burnt", async () => {
     clock = 3_500_000;
     await checks.send(PHONE, "signUp", "111111");

@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { buildCsp } from "./src/csp";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -14,20 +15,14 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
  * - font-src 'self': next/font self-hosts the fonts under /_next/static/media.
  * - connect-src 'self': the browser only calls this origin; /v1 is rewritten to the API server-side.
  * - 'unsafe-eval' only in `next dev` (React refresh), never in the production build.
+ * - Google sign-in (ESP-09): only when NEXT_PUBLIC_GOOGLE_CLIENT_ID is set, the four sources of Google
+ *   Identity Services are added (src/csp.ts). Nothing else is widened.
  * No report-uri / report-to: there is no report endpoint; the violations show in the browser console.
  */
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+const csp = buildCsp({
+  production: process.env.NODE_ENV === "production",
+  googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+});
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

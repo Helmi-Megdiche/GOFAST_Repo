@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CODE_RESEND_DELAY_MS } from "@fastgo/domain";
 import { SESSION_KEY, getSession, setSession, type Session } from "../data/session";
 import { useMemoryStorage } from "../storage";
+import type { components } from "@fastgo/contract";
 import { createApiAuth } from "./auth";
 import { createApiClient } from "./client";
 
@@ -509,5 +510,143 @@ describe("api auth adapter: session copy", () => {
 
   it("the copy key is the one the pages read", () => {
     expect(SESSION_KEY).toBe("fg.mock.session");
+  });
+});
+
+describe("api auth adapter: Google sign-in (ESP-09, T07, R103)", () => {
+  type Body = components["schemas"]["GoogleSignInRequest"];
+  const TOKEN = "fake.google.id-token";
+  const sendBody = async (request: Request) => (await request.clone().json()) as Body;
+  const google = (respond: (request: Request) => Response) =>
+    setup((request) =>
+      new URL(request.url).pathname === "/v1/sessions/google" ? respond(request) : noBody(501),
+    );
+
+  it("googleAvailable follows the client id, which is never an empty string", () => {
+    const client = createApiClient({ fetch: async () => noBody(501), baseUrl: "http://web.test" });
+    expect(createApiAuth(client).googleAvailable).toBe(false);
+    expect(createApiAuth(client, { googleClientId: "" }).googleAvailable).toBe(false);
+    expect(createApiAuth(client, { googleClientId: "  " }).googleClientId).toBeNull();
+    const on = createApiAuth(client, { googleClientId: "fake.apps.googleusercontent.com" });
+    expect([on.googleAvailable, on.googleClientId]).toEqual([
+      true,
+      "fake.apps.googleusercontent.com",
+    ]);
+  });
+
+  it("a known identity: 201 sends the credential and the locale only, and keeps the display copy", async () => {
+    const { auth, sent, fetchImpl } = google(() => json(201, me({ locale: "ar" })));
+    const result = await auth.googleSession({ credential: TOKEN, locale: "ar" });
+    expect(result).toMatchObject({ status: "ok", locale: "ar", session: { accountId: "acc-1" } });
+    expect(sent().map((c) => `${c.method} ${c.path}`)).toEqual(["POST /v1/sessions/google"]);
+    const body = await sendBody((fetchImpl.mock.calls[0] as unknown as [Request])[0]);
+    expect(body).toEqual({ credential: TOKEN, locale: "ar" } satisfies Body);
+    expect(getSession()?.accountId).toBe("acc-1");
+    // The ID token is held by the caller only: not in storage.
+    expect(JSON.stringify([...store.entries()])).not.toContain(TOKEN);
+  });
+
+  it("a new person: 422 phone_check_id phoneRequired, then the phone, the proof, the terms and the locale", async () => {
+    let n = 0;
+    const { auth, fetchImpl } = google(() =>
+      ++n === 1 ? json(422, refused("phone_check_id", "phoneRequired")) : json(201, me()),
+    );
+    expect(await auth.googleSession({ credential: TOKEN, locale: "fr" })).toEqual({
+      status: "phoneRequired",
+    });
+    const result = await auth.googleSession({
+      credential: TOKEN,
+      locale: "fr",
+      phone: "55 123 456",
+      phoneCheckId: CHECK_ID,
+      termsAccepted: true,
+    });
+    expect(result.status).toBe("ok");
+    const body = await sendBody((fetchImpl.mock.calls[1] as unknown as [Request])[0]);
+    expect(body).toEqual({
+      credential: TOKEN,
+      phone: "+21655123456",
+      phone_check_id: CHECK_ID,
+      terms_accepted: true,
+      locale: "fr",
+    } satisfies Body);
+  });
+
+  it("a phone that cannot be normalized is never sent: phoneInvalid, no call", async () => {
+    const { auth, sent } = google(() => json(201, me()));
+    const result = await auth.googleSession({
+      credential: TOKEN,
+      locale: "fr",
+      phone: "12 34",
+      phoneCheckId: CHECK_ID,
+      termsAccepted: true,
+    });
+    expect(result).toEqual({ status: "phoneInvalid" });
+    expect(sent()).toEqual([]);
+  });
+
+  it("a known e-mail: 422 credential linkCodeRequired, then the same credential with link_code", async () => {
+    let n = 0;
+    const { auth, fetchImpl } = google(() =>
+      ++n === 1 ? json(422, refused("credential", "linkCodeRequired")) : json(201, me()),
+    );
+    expect(await auth.googleSession({ credential: TOKEN, locale: "en" })).toEqual({
+      status: "linkCodeRequired",
+    });
+    expect(
+      (await auth.googleSession({ credential: TOKEN, locale: "en", linkCode: "123456" })).status,
+    ).toBe("ok");
+    const body = await sendBody((fetchImpl.mock.calls[1] as unknown as [Request])[0]);
+    expect(body).toEqual({ credential: TOKEN, link_code: "123456", locale: "en" } satisfies Body);
+  });
+
+  it.each([
+    [refused("link_code", "wrong", { attempts_left: 2 }), { status: "linkWrong", attemptsLeft: 2 }],
+    [refused("link_code", "expired"), { status: "linkExpired" }],
+    [refused("link_code", "noCode"), { status: "linkNoCode" }],
+    [refused("credential", "otherGoogleAccount"), { status: "otherGoogleAccount" }],
+    [refused("terms_accepted", "termsRequired"), { status: "termsRequired" }],
+    [refused("phone", "phoneTaken"), { status: "phoneTaken" }],
+    [refused("phone_check_id", "invalid"), { status: "phoneCheckInvalid" }],
+    [refused("phone_check_id", "phoneRequired"), { status: "phoneRequired" }],
+  ])("422 %j", async (payload, expected) => {
+    const { auth } = google(() => json(422, payload));
+    expect(await auth.googleSession({ credential: TOKEN, locale: "fr" })).toEqual(expected);
+  });
+
+  it("403 staff or driver, 401 bad token, 503 Google keys: each its own result, no session copy", async () => {
+    const cases = [
+      [json(403, err("ACCESS_DENIED")), "forbidden"],
+      [
+        json(401, err("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }])),
+        "invalidCredential",
+      ],
+      [json(503, err("PROVIDER_UNAVAILABLE")), "providerUnavailable"],
+      [json(500, err("INTERNAL_ERROR")), "unavailable"],
+    ] as const;
+    for (const [response, status] of cases) {
+      const { auth } = google(() => response.clone());
+      expect((await auth.googleSession({ credential: TOKEN, locale: "fr" })).status).toBe(status);
+    }
+    expect(getSession()).toBeNull();
+  });
+
+  it("429 gives one wait from Retry-After; a cut is unavailable; a staff Me is refused", async () => {
+    const wait = google(() => json(429, err("TOO_MANY_ATTEMPTS"), { "retry-after": "30" }));
+    expect(await wait.auth.googleSession({ credential: TOKEN, locale: "fr" })).toEqual({
+      status: "wait",
+      retryAt: iso(NOW + 30_000),
+    });
+    const cut = setup(() => {
+      throw new TypeError("fetch failed");
+    });
+    expect((await cut.auth.googleSession({ credential: TOKEN, locale: "fr" })).status).toBe(
+      "unavailable",
+    );
+    const staff = google(() => json(201, me({ kind: "agent" })));
+    expect((await staff.auth.googleSession({ credential: TOKEN, locale: "fr" })).status).toBe(
+      "forbidden",
+    );
+    expect(getSession()).toBeNull();
   });
 });

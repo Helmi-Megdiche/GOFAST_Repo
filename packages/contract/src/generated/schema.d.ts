@@ -1185,7 +1185,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with Google
-         * @description R103. Public, because the caller has no session yet; the handler refuses a driver or an internal account (403 ACCESS_DENIED), as the cahier lists Particulier and Commerçant only. A new Google account needs a verified phone (`phone_check_id`); without it the answer is 422 RULE_REFUSED with the field `phone_check_id` and the reason `phoneRequired`. A Google e-mail that already has an account joins it after a code sent by SMS to the phone stored on that account. The first call answers 422 RULE_REFUSED with `fields: [{ name: credential, reason: linkCodeRequired }]` and sends the code. The client calls again with the same `credential` and the `link_code`. A wrong code answers 422 RULE_REFUSED with `fields: [{ name: link_code, reason: wrong, details: { attempts_left } }]`; when no attempt is left, 429 TOO_MANY_ATTEMPTS.
+         * @description R103. Public, because the caller has no session yet; the handler refuses a driver or an internal account (403 ACCESS_DENIED), as the cahier lists Particulier and Commerçant only. A new Google account needs a verified phone (`phone_check_id`); without it the answer is 422 RULE_REFUSED with the field `phone_check_id` and the reason `phoneRequired`; the check must be for `phone` (purpose `googlePhone`), else `phone_check_id` `invalid`. A new account also needs `terms_accepted: true`, else 422 RULE_REFUSED with `terms_accepted` `termsRequired` (GH-212). A taken phone answers 422 RULE_REFUSED `phone` `phoneTaken`, as the sign-up. A new account is always an individual account (#189). The token is checked against Google's keys (`iss`, `aud`, expiry, `email_verified` true): a bad token is 401 AUTH_REQUIRED with `credential` `invalidCredentials`, and 503 PROVIDER_UNAVAILABLE when Google's keys cannot be read. A Google e-mail that already has an account joins it after a code sent by SMS to the phone stored on that account. The first call answers 422 RULE_REFUSED with `fields: [{ name: credential, reason: linkCodeRequired }]` and sends the code. The client calls again with the same `credential` and the `link_code`. A wrong code answers 422 RULE_REFUSED with `fields: [{ name: link_code, reason: wrong, details: { attempts_left } }]` (`expired` or `noCode` when the code is gone); when no attempt is left, 429 TOO_MANY_ATTEMPTS. The code is bound to the Google identity that asked for it. An e-mail whose account is already joined to another Google identity answers 422 RULE_REFUSED `credential` `otherGoogleAccount`, before any SMS (GH-212). Calls are limited per IP (429). Known risk (#213): an e-mail is not verified yet, so one set on another account blocks this e-mail's Google sign-up.
          */
         post: operations["createGoogleSession"];
         delete?: never;
@@ -2040,8 +2040,14 @@ export interface components {
             credential: string;
             /** @description The code sent by SMS to the stored phone when the Google e-mail already has an account (R103). Absent on the first call. */
             link_code?: string | null;
+            /** @description GH-212 (x-cahier: addition, Helmi 13 Dec). The language of a new account, the page the person chose (R902). When absent, the first of fr, ar, en in Accept-Language, else fr (R901). */
+            locale?: components["schemas"]["Locale"] | null;
+            /** @description GH-212 (x-cahier: addition). The phone that `phone_check_id` verified (purpose `googlePhone`): the check is bound to its phone, so a new Google account sends both. Ignored when the Google identity or e-mail already has an account. */
+            phone?: components["schemas"]["PhoneE164"] | null;
             /** @description Required for a new Google account, whose phone is verified once (R103). */
             phone_check_id?: components["schemas"]["PhoneCheckId"] | null;
+            /** @description GH-212 (x-cahier: addition, Helmi 13 Dec). Must be true when the call creates an account, otherwise 422 RULE_REFUSED with `terms_accepted` `termsRequired`; the time is stored on the account. Not needed to join an existing account. */
+            terms_accepted?: boolean;
         };
         HourCount: {
             /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). The current hour counts up to `generated_at`. */

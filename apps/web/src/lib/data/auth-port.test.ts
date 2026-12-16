@@ -30,11 +30,20 @@ describe("adapter selection for auth (#20, PR 4a)", () => {
     }
   });
 
-  it("the auth flag selects the api adapter, with no Google and no remember box", () => {
-    const port = authPort("auth,orders,pricing");
+  it("the auth flag selects the api adapter, with no remember box and Google only with a client id (ESP-09)", () => {
+    const port = authPort("auth,orders,pricing", "");
     expect(port.kind).toBe("api");
     expect(port.googleAvailable).toBe(false);
+    expect(port.googleClientId).toBeNull();
     expect(port.rememberMe).toBe(false);
+    for (const empty of [undefined, " "]) {
+      expect(authPort("auth,orders,pricing", empty).googleAvailable).toBe(false);
+    }
+    const withId = authPort("auth,orders,pricing", "fake-client-id.apps.googleusercontent.com");
+    expect(withId.googleAvailable).toBe(true);
+    expect(withId.googleClientId).toBe("fake-client-id.apps.googleusercontent.com");
+    // The mock keeps its chooser and never takes a client id.
+    expect(authPort("", "fake-id").googleClientId).toBeNull();
   });
 
   it("another domain alone leaves auth on the mock, and an unknown name fails", () => {

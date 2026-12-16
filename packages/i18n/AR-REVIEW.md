@@ -109,13 +109,16 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.contractRequired` | الدفع على الحساب يتطلب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `apiErrors.feeRequired` | تغيّرت رسوم الإلغاء: راجعها قبل التأكيد. | Les frais d'annulation ont changé : vérifiez-les avant de confirmer. | [ ] |
 | `apiErrors.freightPayerRequired` | اقبل شروط دفع الشحن عند الاستلام لتتمكن من الدفع عند التسليم. | Acceptez les conditions du port dû pour payer à la livraison. | [ ] |
+| `apiErrors.linkCodeRequired` | تم إرسال رمز عبر رسالة نصية قصيرة إلى الهاتف المسجَّل في هذا الحساب. أدخله لربط حسابك في Google. | Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google. | [ ] |
 | `apiErrors.notCancellable` | لا يمكن إلغاء هذا الطلب بعد الآن. | Cette commande ne peut plus être annulée. | [ ] |
 | `apiErrors.notWaitingForConfirmation` | هذا الطلب لا ينتظر التأكيد. | Cette commande n'attend pas de confirmation. | [ ] |
+| `apiErrors.otherGoogleAccount` | هذا الحساب في GOFAST مرتبط بالفعل بحساب Google آخر. | Ce compte GOFAST est déjà lié à un autre compte Google. | [ ] |
 | `apiErrors.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `apiErrors.phoneRequired` | تحقّق من رقم هاتفك عبر رسالة نصية لإتمام الطلب. | Vérifiez votre numéro de téléphone par SMS pour passer commande. | [ ] |
 | `apiErrors.priceUnavailable` | سعر هذا الخيار غير متوفر بعد. | Le prix de cette option n'est pas encore disponible. | [ ] |
 | `apiErrors.quoteChanged` | تغيّر السعر: راجع المجموع الجديد قبل التأكيد. | Le prix a changé : vérifiez le nouveau total avant de valider. | [ ] |
 | `apiErrors.slotInvalid` | الفترة الزمنية المختارة غير صالحة: تحقق من الأوقات أو اختر فترة لم تنقضِ بعد. | Le créneau choisi n'est pas valable : vérifiez les heures, ou choisissez un créneau à venir. | [ ] |
+| `apiErrors.termsRequired` | يرجى قبول الشروط والأحكام لإنشاء حسابك. | Acceptez les conditions générales pour créer votre compte. | [ ] |
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
@@ -152,12 +155,15 @@ native-speaker review before release (CLAUDE.md).
 | `auth.google.close` | إغلاق | Fermer | [ ] |
 | `auth.google.connectedAs` | {email}، متصل عبر Google | {email}, connecté avec Google | [ ] |
 | `auth.google.continue` | المتابعة عبر Google | Continuer avec Google | [ ] |
+| `auth.google.expired` | انتهت صلاحية تسجيل الدخول عبر Google. سجّل الدخول عبر Google من جديد. | La connexion avec Google a expiré. Continuez avec Google à nouveau. | [ ] |
+| `auth.google.forbidden` | تسجيل الدخول عبر Google مخصص لحسابات العملاء والتجار. | La connexion avec Google est réservée aux comptes client et commerçant. | [ ] |
 | `auth.googlePhone.changePhone` | تغيير الرقم | Changer de numéro | [ ] |
 | `auth.googlePhone.emailSubmit` | احصل على الرمز بالبريد الإلكتروني | Recevoir le code par e-mail | [ ] |
 | `auth.googlePhone.knownEmail` | لهذا البريد الإلكتروني حساب GOFAST. أكّده بالرمز المرسل بالبريد الإلكتروني، ثم أضف هاتفك. | Cet e-mail a déjà un compte GOFAST. Confirmez-le avec le code envoyé par e-mail, puis ajoutez votre téléphone. | [ ] |
 | `auth.googlePhone.missing` | لا يوجد تسجيل دخول جارٍ عبر Google. | Aucune connexion Google en cours. | [ ] |
 | `auth.googlePhone.phone` | الهاتف | Téléphone | [ ] |
 | `auth.googlePhone.phoneMismatch` | هذا الرقم ليس رقم حسابك. أدخل الهاتف المسجّل في حسابك على GOFAST. | Ce numéro n'est pas celui de votre compte. Saisissez le téléphone enregistré sur votre compte GOFAST. | [ ] |
+| `auth.googlePhone.proofInvalid` | لم يعد التحقق من هاتفك صالحًا. أعد التحقق للمتابعة عبر Google. | La vérification de votre téléphone n'est plus valable. Recommencez-la pour continuer avec Google. | [ ] |
 | `auth.googlePhone.submit` | احصل على الرمز | Recevoir le code | [ ] |
 | `auth.googlePhone.text` | يحتاجه السائق والتتبع. نتحقق منه مرة واحدة برسالة نصية. | Le livreur et le suivi en ont besoin. Nous le vérifions une seule fois par SMS. | [ ] |
 | `auth.googlePhone.title` | الخطوة الأخيرة: هاتفك | Dernière étape : votre téléphone | [ ] |

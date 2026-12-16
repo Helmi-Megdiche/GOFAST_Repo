@@ -1266,6 +1266,23 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(String(op.description), reason).toContain(reason);
   });
 
+  it("GH-212 R103: createGoogleSession lists the reasons it can answer", () => {
+    const op = operations.find((o) => o.id === "createGoogleSession")?.op as Json;
+    for (const reason of [
+      "phoneRequired",
+      "invalid",
+      "termsRequired",
+      "phoneTaken",
+      "linkCodeRequired",
+      "wrong",
+      "expired",
+      "noCode",
+      "otherGoogleAccount",
+      "invalidCredentials",
+    ])
+      expect(String(op.description), reason).toContain(reason);
+  });
+
   it("GH-182 R605: getMyBalance is for the private customer only, answers Money, and closeMe names its amountDue refusal", () => {
     const op = operations.find((o) => o.id === "getMyBalance")?.op as Json;
     expect(op["x-roles"]).toEqual(["individual"]);

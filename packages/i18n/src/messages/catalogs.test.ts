@@ -68,6 +68,19 @@ describe("apiErrors", () => {
   });
 });
 
+describe("apiErrors of the Google sign-in", () => {
+  it("GH-212 R103: every RULE_REFUSED reason of createGoogleSession that has no other text has a message in fr, en and ar", () => {
+    for (const reason of [
+      "phoneRequired",
+      "termsRequired",
+      "otherGoogleAccount",
+      "linkCodeRequired",
+    ])
+      for (const [locale, entries] of Object.entries(flat))
+        expect(entries[`apiErrors.${reason}`], `${locale} ${reason}`).toBeTruthy();
+  });
+});
+
 describe("apiErrors of cancel and confirm", () => {
   it("GH-22 R212 R209: every refusal reason of cancelOrder and confirmOrder has a message in fr, en and ar", () => {
     for (const reason of [

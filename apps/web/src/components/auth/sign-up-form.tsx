@@ -64,7 +64,9 @@ export function SignUpForm({ next }: { next: string | null }) {
   return (
     <>
       <h1 className="text-d3">{t("title")}</h1>
-      {sharedAuthPort().googleAvailable ? (
+      {/* The api creates a Google account as an individual only (#189): nothing on the merchant tab. */}
+      {sharedAuthPort().googleAvailable &&
+      !(sharedAuthPort().kind === "api" && kind === "merchant") ? (
         <>
           <GoogleSignIn next={next} kind={kind} />
           <OrDivider />
