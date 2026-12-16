@@ -658,6 +658,10 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
+  // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
+  // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
+  "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
+  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
   "core.status_events": {
     c: {
       // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0039, who made each event); to_status: GH-26 (0038_dashboard) for the dashboard

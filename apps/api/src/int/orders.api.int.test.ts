@@ -258,6 +258,24 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     ).toBe(401);
   });
 
+  it("BO-04 DR04: a guest (Origin and a valid proof) who sends customer_id gets 400 VALIDATION_FAILED staffOnly on that field, no order, no light account", async () => {
+    ip = "10.20.9.9";
+    const phone = guestPhone();
+    const other = (await customer()).id;
+    const check = await proof(phone, "order");
+    const orders = async () =>
+      Number((await q("select count(*)::int as n from core.orders")).rows[0].n);
+    const before = await orders();
+    const res = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: check, customer_id: other }),
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("VALIDATION_FAILED");
+    expect(res.json().error.fields).toEqual([{ name: "customer_id", reason: "staffOnly" }]);
+    expect(await orders()).toBe(before);
+    expect(await accountOf(phone)).toHaveLength(0);
+  });
+
   it("R101, RV-31: a phone with a full account answers 422 accountExists and the proof stays usable (mutation: spend first)", async () => {
     ip = "10.20.9.2";
     const who = await customer();

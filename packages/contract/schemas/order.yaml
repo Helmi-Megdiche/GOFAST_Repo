@@ -45,6 +45,14 @@ OrderCreate:
   properties:
     quote_id: { $ref: "common.yaml#/ResourceId" }
     accepted_total_millimes: { $ref: "common.yaml#/Money" }
+    customer_id:
+      description: >-
+        BO-04. Staff only (Agent, Opérations, Admin): the customer account the order is placed for, found with `findCustomer`.
+        Required when the caller is staff; a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on this field (so does any non-staff caller, a guest included).
+        The order belongs to that account, its `channel` is `phone` and the staff member is the `actor` of its events. An
+        unknown id, a closed, staff or driver account answers one 404 NOT_FOUND.
+      x-cahier: addition
+      $ref: "common.yaml#/ResourceId"
     phone_check_id:
       description: >-
         Proof that the sender's phone was verified for the purpose `order` (R102). Needed only while
@@ -212,7 +220,9 @@ OrderStaff:
   additionalProperties: false
   properties:
     channel:
-      description: How the order was placed. `phone` is a phone order (BO-04).
+      description: >-
+        How the order was placed (BO-04): `phone` for an order created by staff through `createOrder`, `web` otherwise. `api` is
+        reserved and not produced in L1.
       type: string
       enum: [web, phone, api]
     driver:
@@ -320,8 +330,8 @@ OrderFields:
       x-cahier: addition
     staff:
       description: >-
-        BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Sent by the API from P2
-        (#221); until then it is absent, so it is not in `required` yet.
+        BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Detail only (`getOrder`),
+        not in list items. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet.
       x-cahier: addition
       oneOf: [{ $ref: "#/OrderStaff" }, { type: "null" }]
 Order:
