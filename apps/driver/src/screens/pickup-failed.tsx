@@ -175,7 +175,7 @@ export function FailForm({ mission }: { mission: Mission }) {
               setReason(code);
               setProblem(null);
             }}
-            disabled={locked}
+            disabled={locked || busy}
             title={t(`reason.${code}`)}
           />
         ))}
@@ -188,7 +188,7 @@ export function FailForm({ mission }: { mission: Mission }) {
           error={noteError ? tp("refusal.reasonNoteRequired") : undefined}
         >
           <Textarea
-            disabled={locked}
+            disabled={locked || busy}
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
@@ -201,7 +201,7 @@ export function FailForm({ mission }: { mission: Mission }) {
           type="file"
           accept="image/jpeg,image/png"
           capture="environment"
-          disabled={locked}
+          disabled={locked || busy}
           aria-required
           onChange={(event) => void choosePhoto(event)}
           className="peer sr-only"

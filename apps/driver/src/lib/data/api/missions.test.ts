@@ -547,3 +547,41 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     });
   });
 });
+
+describe("LIV-05 R502 T21 an unmapped 400 is final (invalidRequest)", () => {
+  const event = { eventId: EVENT, occurredAt: "2026-12-15T09:59:30.000Z" };
+  const PHOTO = "88888888-8888-4888-8888-888888888888";
+  const invalid = errorBody("VALIDATION_FAILED", [{ name: "reason_note", reason: "tooLong" }]);
+
+  it("R502 pickupFailed: a 400 on another field is invalidRequest, a 500 and a lost answer stay unavailable", async () => {
+    const call = (port: ReturnType<typeof setup>["port"]) =>
+      port.pickupFailed(MISSION, {
+        ...event,
+        reasonCode: "other",
+        reasonNote: "x",
+        photoId: PHOTO,
+      });
+    expect(await call(setup(async () => json(400, invalid)).port)).toMatchObject({
+      ok: false,
+      reason: "invalidRequest",
+    });
+    expect(
+      await call(setup(async () => json(500, errorBody("INTERNAL_ERROR"))).port),
+    ).toMatchObject({ reason: "unavailable" });
+    expect(await call(setup(async () => Promise.reject(new TypeError("cut"))).port)).toMatchObject({
+      reason: "unavailable",
+    });
+  });
+
+  it("T21 pickedUp: a 400 on another field is invalidRequest, a 500 stays unavailable", async () => {
+    const call = (port: ReturnType<typeof setup>["port"]) =>
+      port.pickedUp(MISSION, { ...event, barcodes: ["FG-7K4M-2QXP-1"] });
+    expect(await call(setup(async () => json(400, invalid)).port)).toMatchObject({
+      ok: false,
+      reason: "invalidRequest",
+    });
+    expect(
+      await call(setup(async () => json(500, errorBody("INTERNAL_ERROR"))).port),
+    ).toMatchObject({ reason: "unavailable" });
+  });
+});

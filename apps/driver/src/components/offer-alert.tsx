@@ -45,6 +45,7 @@ function outcomeOf(reason: MissionRefusal): Outcome | null {
     case "unknownBarcode":
     case "reasonNoteRequired":
     case "photoUsed":
+    case "invalidRequest":
       return null;
   }
 }

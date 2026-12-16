@@ -1254,6 +1254,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.pendingLocked` | الإرسال ينتظر الرد. ما أدخلتَه محفوظ ولا يمكن تغييره الآن: أعد المحاولة. | L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez. | [ ] |
 | `driverApp.pickup.refusal.eventReused` | هذا الإجراء مرتبط بمهمة أخرى. ارجع إلى القائمة. | Cette action est déjà liée à une autre mission. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.illegalMove` | لم تعد هذه المهمة في هذه الخطوة. ارجع إلى القائمة. | Cette mission n'est plus à cette étape. Revenez à la liste. | [ ] |
+| `driverApp.pickup.refusal.invalidRequest` | رفض الخادم هذه البيانات. تحقق منها ثم حاول مرة أخرى. | Le serveur a refusé ces données. Vérifiez-les, puis réessayez. | [ ] |
 | `driverApp.pickup.refusal.invalidTime` | يبدو أن وقت هذا الهاتف غير صحيح. تحقق من التاريخ والوقت ثم حاول مرة أخرى. | L'heure de ce téléphone semble incorrecte. Vérifiez la date et l'heure, puis réessayez. | [ ] |
 | `driverApp.pickup.refusal.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
 | `driverApp.pickup.refusal.photoUsed` | لم تعد الصورة صالحة. التقطها من جديد. | La photo n'est plus valable. Reprenez-la. | [ ] |

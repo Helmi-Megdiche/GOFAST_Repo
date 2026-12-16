@@ -117,6 +117,9 @@ export function loadMissions(): Map<string, Row> {
 const byOldestOffer = (a: Row, b: Row) =>
   Date.parse(a.offeredAt) - Date.parse(b.offeredAt) || a.id.localeCompare(b.id);
 
+/** The states before an acceptance: the contract answers `illegalMove` to an event on them, before the replay check. */
+const NEVER_ACCEPTED: readonly string[] = ["proposed", "refused", "expired"];
+
 export function createMockMissionPort(
   auth: Pick<DriverAuthPort, "currentSession">,
   duty: Pick<DutyPort, "get">,
@@ -136,21 +139,19 @@ export function createMockMissionPort(
   }
 
   /**
-   * The checks both writes share, in the contract's order, after the replay by state: `expired` (status `expired`, or a set delay
-   * that has passed), then `notOffered` (any other state than `proposed`). Null when the mission can be answered.
-   */
-  /**
    * The contract's event id check, before the state check: an id already used by a finished mission is a replay only for the same
-   * mission, type and `occurred_at`; any other use is `eventReused` (409).
+   * mission, type and `occurred_at`; any other use is `eventReused` (409). Event ids are scoped per driver: only this driver's
+   * missions are read.
    */
   function endEventUse(
     missions: Map<string, Row>,
+    driverId: string,
     missionId: string,
     type: "pickedUp" | "pickupFailed",
     event: { eventId: string; occurredAt: string },
   ): "free" | "replay" | "reused" {
     for (const row of missions.values()) {
-      if (row.endEventId !== event.eventId) continue;
+      if (row.driverId !== driverId || row.endEventId !== event.eventId) continue;
       return row.id === missionId &&
         row.endEventType === type &&
         row.endEventAt === event.occurredAt
@@ -160,6 +161,10 @@ export function createMockMissionPort(
     return "free";
   }
 
+  /**
+   * The checks both writes share, in the contract's order, after the replay by state: `expired` (status `expired`, or a set delay
+   * that has passed), then `notOffered` (any other state than `proposed`). Null when the mission can be answered.
+   */
   function notAnswerable(row: Row, at: number): MissionRefusal | null {
     if (row.status === "expired" || (row.status === "proposed" && isPastExpiry(row, at)))
       return "expired";
@@ -228,9 +233,11 @@ export function createMockMissionPort(
     async pickedUp(missionId, event) {
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
-      const { missions, row } = own;
+      const { driverId, missions, row } = own;
+      // The contract answers `illegalMove` for a mission never accepted before it looks at the event id.
+      if (NEVER_ACCEPTED.includes(row.status)) return refused("illegalMove");
       // Replay by event: the same id, mission, type and time answers ok again, nothing is written. Any other use of the id is refused.
-      const use = endEventUse(missions, missionId, "pickedUp", event);
+      const use = endEventUse(missions, driverId, missionId, "pickedUp", event);
       if (use === "reused") return refused("eventReused");
       if (use === "replay") return { ok: true, mission: toMission(row), serverNow: serverNow() };
       if (
@@ -280,8 +287,9 @@ export function createMockMissionPort(
     async pickupFailed(missionId, failure) {
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
-      const { missions, row } = own;
-      const use = endEventUse(missions, missionId, "pickupFailed", failure);
+      const { driverId, missions, row } = own;
+      if (NEVER_ACCEPTED.includes(row.status)) return refused("illegalMove");
+      const use = endEventUse(missions, driverId, missionId, "pickupFailed", failure);
       if (use === "reused") return refused("eventReused");
       if (use === "replay") return { ok: true, mission: toMission(row), serverNow: serverNow() };
       if (row.kind !== "pickup" || row.status !== "arrived") return refused("illegalMove");

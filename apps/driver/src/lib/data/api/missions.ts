@@ -135,7 +135,11 @@ export function createApiMissions(
     paths["/v1/missions/{id}/events"]["post"]["requestBody"]["content"]["application/json"];
 
   /** The `POST /v1/missions/{id}/events` answers, shared by every event type. A lost answer is `unavailable`: the same event id is sent again. */
-  const postEvent = (missionId: string, body: EventBody) =>
+  const postEvent = (
+    missionId: string,
+    body: EventBody,
+    otherBadRequest: MissionRefusal = "unavailable",
+  ) =>
     guarded(async () => {
       const { data, response, error } = await client.POST("/v1/missions/{id}/events", {
         params: { path: { id: missionId } },
@@ -157,7 +161,8 @@ export function createApiMissions(
           if (field?.name === "reason_note" && field.reason === "required")
             return refusedAnswer("reasonNoteRequired");
           if (field?.name === "photo_id") return refusedAnswer("photoUsed");
-          return refusedAnswer("unavailable");
+          // Any other 400 writes nothing and a retry gets the same answer: final, not `unavailable`.
+          return refusedAnswer(otherBadRequest);
         case 409:
           if (field?.name === "event_id" && field.reason === "eventReused")
             return refusedAnswer("eventReused");
@@ -250,24 +255,32 @@ export function createApiMissions(
       }),
 
     pickedUp: (missionId, event) =>
-      postEvent(missionId, {
-        event_id: event.eventId,
-        occurred_at: event.occurredAt,
-        client_sent_at: new Date(now()).toISOString(),
-        type: "pickedUp",
-        parcels: event.barcodes,
-      }),
+      postEvent(
+        missionId,
+        {
+          event_id: event.eventId,
+          occurred_at: event.occurredAt,
+          client_sent_at: new Date(now()).toISOString(),
+          type: "pickedUp",
+          parcels: event.barcodes,
+        },
+        "invalidRequest",
+      ),
 
     pickupFailed: (missionId, failure) =>
-      postEvent(missionId, {
-        event_id: failure.eventId,
-        occurred_at: failure.occurredAt,
-        client_sent_at: new Date(now()).toISOString(),
-        type: "pickupFailed",
-        reason_code: failure.reasonCode,
-        ...(failure.reasonNote === undefined ? {} : { reason_note: failure.reasonNote }),
-        photo_id: failure.photoId,
-      }),
+      postEvent(
+        missionId,
+        {
+          event_id: failure.eventId,
+          occurred_at: failure.occurredAt,
+          client_sent_at: new Date(now()).toISOString(),
+          type: "pickupFailed",
+          reason_code: failure.reasonCode,
+          ...(failure.reasonNote === undefined ? {} : { reason_note: failure.reasonNote }),
+          photo_id: failure.photoId,
+        },
+        "invalidRequest",
+      ),
 
     async uploadPhoto(missionId, file, idempotencyKey): Promise<PhotoResult> {
       try {

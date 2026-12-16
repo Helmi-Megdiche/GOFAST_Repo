@@ -556,6 +556,38 @@ describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
     expect(stored()).toBe(before);
   });
 
+  it("LIV-05 T21 RV-28 event ids are scoped per driver: another driver's use of the same id is not eventReused", async () => {
+    putMissions({ id: "m1", status: "arrived", kind: "pickup", items }, {
+      id: "m9",
+      driverId: AMINE.id,
+      status: "finished",
+      kind: "pickup",
+      items,
+      endEventId: "e1",
+      endEventType: "pickedUp",
+      endEventAt: ev.occurredAt,
+    } as Partial<FixtureMission>);
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("LIV-05 T21 a never-accepted mission is illegalMove before the replay check, like the contract", async () => {
+    putMissions({
+      id: "m1",
+      status: "proposed",
+      kind: "pickup",
+      items,
+      endEventId: "e1",
+      endEventType: "pickedUp",
+      endEventAt: ev.occurredAt,
+    } as Partial<FixtureMission>);
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toMatchObject({
+      ok: false,
+      reason: "illegalMove",
+    });
+  });
+
   it("LIV-05 T21 an unknown barcode, or none, is refused and nothing is written", async () => {
     arrivedPickup();
     const before = stored();

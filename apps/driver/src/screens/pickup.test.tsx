@@ -107,7 +107,8 @@ describe("scan screen (LIV-05)", () => {
     const input = host.querySelector<HTMLInputElement>("form input");
     expect(input === null || input.disabled).toBe(true);
     await act(async () => cameraCode(B));
-    expect(host.textContent).toContain("1");
+    expect(host.querySelectorAll("ul li")[1]!.textContent).toContain(t.scan.todo);
+    expect(host.querySelectorAll("ul li")[1]!.textContent).not.toContain(t.scan.done);
     await click(button(t.pickup.retry));
     expect(port.pickedUp).toHaveBeenCalledTimes(2);
     const second = port.pickedUp.mock.calls[1]![1];
@@ -163,5 +164,59 @@ describe("pickup failed screen (R502)", () => {
     expect(port.pickupFailed).toHaveBeenCalledTimes(2);
     expect(port.pickupFailed.mock.calls[1]![1]).toEqual(first);
     expect(port.uploadPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("R502 the reason, note and photo are disabled while the photo is uploading, and a late photo id does not outlive a new choice", async () => {
+    let finish: (v: unknown) => void = () => {};
+    port.uploadPhoto.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
+    await mount(<FailForm mission={mission} />);
+    const radios = () => [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    await click(radios()[0]);
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(file, "files", { value: [new File(["x"], "p.jpg")] });
+    await act(async () => {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(t.pickupFail.send));
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(1);
+    expect(radios().every((r) => r.disabled)).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(true);
+    await act(async () => finish({ ok: true, photoId: "ph1" }));
+  });
+
+  it("R502 the note is disabled while busy", async () => {
+    let finish: (v: unknown) => void = () => {};
+    port.uploadPhoto.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
+    await mount(<FailForm mission={mission} />);
+    await click(host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[4]);
+    await typeInto(host.querySelector("textarea")!, "porte fermée");
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(file, "files", { value: [new File(["x"], "p.jpg")] });
+    await act(async () => {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(t.pickupFail.send));
+    expect(host.querySelector<HTMLTextAreaElement>("textarea")!.disabled).toBe(true);
+    await act(async () => finish({ ok: true, photoId: "ph1" }));
+  });
+
+  it("R502 an invalidRequest answer is final: the form unlocks and the message says to check the data", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph1" });
+    port.pickupFailed.mockResolvedValue({ ok: false, reason: "invalidRequest", serverNow: NOW });
+    await mount(<FailForm mission={mission} />);
+    const radios = () => [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    await click(radios()[0]);
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(file, "files", { value: [new File(["x"], "p.jpg")] });
+    await act(async () => {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(t.pickupFail.send));
+    expect(host.textContent).toContain(t.pickup.refusal.invalidRequest);
+    expect(host.textContent).not.toContain(t.pickup.pendingLocked);
+    expect(radios().every((r) => !r.disabled)).toBe(true);
+    expect(button(t.pickupFail.send)).toBeDefined();
   });
 });

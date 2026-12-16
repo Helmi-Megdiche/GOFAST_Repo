@@ -143,6 +143,8 @@ export type MissionRefusal =
   | "reasonNoteRequired"
   /** `pickupFailed` only: the photo is unknown, of another mission or already used (400 on `photo_id`). Upload it again. */
   | "photoUsed"
+  /** `pickedUp`, `pickupFailed`: another 400 the app does not map (for example a note over the server's maximum). Final: a retry gets the same answer. */
+  | "invalidRequest"
   /** Storage refused the write, or the answer was lost or unexpected: nothing is known to have changed, send it again. */
   | "unavailable";
 

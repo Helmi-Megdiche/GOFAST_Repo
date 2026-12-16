@@ -96,7 +96,8 @@ export function ScanStep({ mission }: { mission: Mission }) {
   const take = useCallback(
     (raw: string) => {
       const value = raw.trim();
-      if (value === "") return;
+      // Locked once the event is built: the camera callback may still fire, and a scan now would show a parcel that is not sent.
+      if (value === "" || pending.current !== null) return;
       if (!known.has(value)) setNote("unknown");
       else if (scannedRef.current.includes(value)) setNote("duplicate");
       else {

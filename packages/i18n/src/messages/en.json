@@ -2778,7 +2778,8 @@
         "eventReused": "This action is already tied to another mission. Go back to the list.",
         "unknownBarcode": "A scanned code does not belong to this order.",
         "reasonNoteRequired": "Write a comment for \"Other\".",
-        "photoUsed": "The photo is no longer valid. Take it again."
+        "photoUsed": "The photo is no longer valid. Take it again.",
+        "invalidRequest": "The server refused this data. Check it, then try again."
       },
       "retry": "Try again",
       "pendingLocked": "The send is waiting for an answer. What you entered is kept and can no longer change: try again."

@@ -2778,7 +2778,8 @@
         "eventReused": "Cette action est déjà liée à une autre mission. Revenez à la liste.",
         "unknownBarcode": "Un code scanné n'appartient pas à cette commande.",
         "reasonNoteRequired": "Écrivez un commentaire pour « Autre ».",
-        "photoUsed": "La photo n'est plus valable. Reprenez-la."
+        "photoUsed": "La photo n'est plus valable. Reprenez-la.",
+        "invalidRequest": "Le serveur a refusé ces données. Vérifiez-les, puis réessayez."
       },
       "retry": "Réessayer",
       "pendingLocked": "L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez."
