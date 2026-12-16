@@ -313,7 +313,7 @@ OrderFields:
     created_at: { $ref: "common.yaml#/UtcTimestamp" }
     eta_at:
       description: >-
-        The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Derived, not stored.
+        The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     sender: { $ref: "#/OrderParty" }
     recipient: { $ref: "#/OrderParty" }
@@ -422,7 +422,7 @@ PublicTracking:
     status: { $ref: "common.yaml#/OrderStatus" }
     eta_at:
       description: >-
-        The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Derived, not stored. Kept after delivery (the history shows when it arrived).
+        The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. The history shows when it arrived.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     history:
       type: array
