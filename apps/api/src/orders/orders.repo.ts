@@ -28,6 +28,7 @@ import {
   type OrdersPort,
   type PhoneCustomer,
   ScopeTaken,
+  type RecipientLinkRaw,
   type TrackingOut,
 } from "./orders.service.ts";
 
@@ -808,6 +809,16 @@ export class OrdersRepo implements OrdersPort {
     } catch (error) {
       throw definerErrorOf(error) ?? error;
     }
+  }
+
+  /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). */
+  async recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
+    return this.run(null, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v`,
+      );
+      return ((r.rows as Raw[])[0]?.v as RecipientLinkRaw | null) ?? null;
+    });
   }
 
   async tracking(number: string, locale: "fr" | "ar" | "en"): Promise<TrackingOut | null> {

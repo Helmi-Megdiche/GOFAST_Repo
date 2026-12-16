@@ -19,7 +19,7 @@ import {
   type OrderStatus,
   type ParcelStatus,
 } from "../states";
-import { FOUND_TRACKING_CODE } from "./tracking";
+import { FIXTURE_RECIPIENT_TOKEN, FOUND_TRACKING_CODE } from "./tracking";
 
 /**
  * Fake orders for the mock (ESP-00). Every state is reached through `createMission` and
@@ -166,7 +166,11 @@ function createFixtureOrder(spec: OrderSpec): { ids: string[]; next: Next } {
       expiresAt: null,
     });
   });
-  mintRecipientLink(spec.code, "fr");
+  mintRecipientLink(
+    spec.code,
+    "fr",
+    spec.code === FOUND_TRACKING_CODE ? FIXTURE_RECIPIENT_TOKEN : undefined,
+  );
   return { ids, next: stepper(spec.createdAt) };
 }
 

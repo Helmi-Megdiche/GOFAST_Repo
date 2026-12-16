@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -478,6 +478,16 @@ async function solvedCaptcha(): Promise<string> {
   throw new Error("unsolvable challenge");
 }
 
+/** SUI-02 (#38): a live recipient link of the shared individual order; the database keeps only the hash of the token. */
+async function recipientToken(): Promise<string> {
+  const token = randomBytes(16).toString("base64url");
+  await q(
+    "insert into core.recipient_links (order_id, token_hash, expires_at) values ($1, $2, now() + interval '1 hour')",
+    [shared.individualOrder.id, createHash("sha256").update(token).digest("hex")],
+  );
+  return token;
+}
+
 // What every role signs in with, and what the reads share.
 const actors: Record<string, Actor> = {};
 let shared: {
@@ -585,6 +595,11 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/tracking/${shared.individualOrder.tracking_number}`,
     }),
+  },
+  // SUI-02 (#38): the token of a live link is the proof; the route is public.
+  getRecipientLink: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/recipient-links/${await recipientToken()}` }),
   },
   createQuote: {
     success: 201,
@@ -1240,6 +1255,26 @@ describe("EX02: a tracking number out of scope is a 404", () => {
     expect(known.statusCode).toBe(200);
     const unknown = await call("GET", "/v1/tracking/FG-ZZZZ-ZZZZ");
     expect(unknown.statusCode).toBe(404);
+  });
+});
+
+describe("EX03: the recipient opens only their own link", () => {
+  it("EX03: a live token is 200 with no session, an unknown or expired one is 404 (the check can fail)", async () => {
+    const own = await call("GET", `/v1/recipient-links/${await recipientToken()}`);
+    expect(own.statusCode).toBe(200);
+    // the recipient's link answers for its own order only: the number of the link is the one of the order it was made for
+    expect(own.json().tracking_number).toBe(shared.individualOrder.tracking_number);
+    const unknown = await call(
+      "GET",
+      `/v1/recipient-links/${randomBytes(16).toString("base64url")}`,
+    );
+    expect(unknown.statusCode).toBe(404);
+    const expired = randomBytes(16).toString("base64url");
+    await q(
+      "insert into core.recipient_links (order_id, token_hash, expires_at) values ($1, $2, now() - interval '1 minute')",
+      [shared.individualOrder.id, createHash("sha256").update(expired).digest("hex")],
+    );
+    expect((await call("GET", `/v1/recipient-links/${expired}`)).statusCode).toBe(404);
   });
 });
 

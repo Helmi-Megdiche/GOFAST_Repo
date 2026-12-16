@@ -300,7 +300,7 @@ export const ROWS: Row[] = [
     letters: { Visiteur: "V", Destinataire: "V", Particulier: "V", Commerçant: "V" },
     operations: [read("getTracking")],
   },
-  { id: "EX03", letters: { Destinataire: "M" }, operations: [], blockedBy: "recipient link (#38)" },
+  { id: "EX03", letters: { Destinataire: "M" }, operations: [read("getRecipientLink")] },
   { id: "EX04", letters: { Destinataire: "M" }, operations: [], blockedBy: "recipient link (#38)" },
   {
     id: "EX05",

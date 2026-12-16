@@ -38,8 +38,9 @@ const nextConfig: NextConfig = {
     return origin ? [{ source: "/v1/:path*", destination: origin + "/v1/:path*" }] : [];
   },
   // Security headers on pages (GH-162). Not on /v1 (the API sets its own with Helmet), /_next nor
-  // files with an extension (logos, PDFs). Caddy also sets nosniff and Referrer-Policy with the same
-  // values (`header` replaces, so no duplicate); here they make a direct hit on the web port answer alike.
+  // files with an extension (logos, PDFs). Caddy sets nosniff, and Referrer-Policy only when the app set
+  // none (`?Referrer-Policy` in infra/compose/Caddyfile), so the app's value wins (the recipient link
+  // needs no-referrer); a direct hit on the web port answers alike.
   async headers() {
     return [
       {
@@ -49,6 +50,15 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      // SUI-02: the recipient's link holds a bearer token and the delivery codes: never cached, never sent on as a referrer.
+      {
+        source: "/:locale(fr|ar|en)/d/:token",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
     ];

@@ -346,6 +346,7 @@ describe("definer functions", () => {
       "loss_json",
       "make_delivery_codes",
       "mark_phone_verified",
+      "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
       "mission_delivery_failed", // GH-230 (0049)
       "mission_picked_up",
@@ -361,6 +362,7 @@ describe("definer functions", () => {
       "pickup_arrivals",
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "recipient_link",
+      "recipient_link_view", // GH-38 (0053): the page of the recipient's link, owned by fastgo_public_reader, called by the app
       "record_order_created",
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
@@ -527,6 +529,7 @@ describe("definer functions", () => {
       const orderWriter = [
         "record_order_created",
         "sms_tracking_payload",
+        "mint_recipient_link", // GH-38 (0053)
         "assert_order_actor",
         "auto_confirm_order",
         "cancel_order",
@@ -570,6 +573,7 @@ describe("definer functions", () => {
         app: ![
           "account_for_login",
           "sms_tracking_payload",
+          "mint_recipient_link", // GH-38: the worker only
           "assert_order_actor",
           "loss_json", // GH-26: internal, called by the other definers only
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
@@ -581,7 +585,10 @@ describe("definer functions", () => {
           "staff_totp_reset",
         ].includes(f.proname),
         ro: false,
-        worker: f.proname === "sms_tracking_payload" || f.proname === "run_offer_timeouts",
+        worker:
+          f.proname === "sms_tracking_payload" ||
+          f.proname === "mint_recipient_link" ||
+          f.proname === "run_offer_timeouts",
       });
       expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
     }

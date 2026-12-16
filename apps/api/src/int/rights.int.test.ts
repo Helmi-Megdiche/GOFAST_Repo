@@ -336,28 +336,34 @@ const PUBLIC_READER: Record<string, Rights> = {
       SELECT: [
         "arrival_zone_id",
         "created_at",
+        "delivery_instructions", // GH-38 0053: the instructions (consignes) of the recipient link
         "delivery_slot_end", // GH-272 0051: the promise of core.tracking
         "departure_zone_id",
         "ended_at",
+        "freight_payer", // GH-38 0053: the amount due of the recipient link
         "id",
+        "owner_company_id", // GH-38 0053: the sender's company name
         "pickup_address_id",
         "recipient_id",
         "service", // GH-272 0051
         "status",
+        "total_millimes", // GH-38 0053: the freight, when the recipient pays it
         "tracking_number",
         "updated_at",
       ],
     },
   },
-  "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
+  "core.addresses": { c: { SELECT: ["id", "landmark", "line", "zone_id"] } }, // GH-38 0053: the address line of the recipient link
   "core.recipients": { c: { SELECT: ["address_id", "id"] } },
   "core.zones": { c: { SELECT: ["id", "name", "name_ar", "name_en"] } },
   "core.status_events": {
     c: { SELECT: ["occurred_at", "order_id", "seq", "subject_type", "to_status"] },
   },
   // GH-22: the tracking counts and lists the states of the parcels (never a weight, a value or a barcode).
-  "core.parcels": { c: { SELECT: ["id", "order_id", "position", "status"] } },
+  "core.parcels": { c: { SELECT: ["cod_millimes", "id", "order_id", "position", "status"] } }, // GH-38 0053: the amount due
   "core.recipient_links": { t: ["SELECT"] },
+  // GH-38 0053: the recipient link shows the company name of a merchant sender and the sealed code (the API opens the seal).
+  "core.delivery_codes": { c: { SELECT: ["code_sealed", "expires_at", "parcel_id"] } },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
   // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0042): link_google sets google_sub.
   // #181 (review S2): the claim of a light account, which also writes the name, the e-mail and the locale, is a definer of
@@ -374,7 +380,7 @@ const PUBLIC_READER: Record<string, Rights> = {
       ],
     },
   },
-  "core.companies": { t: ["INSERT"] },
+  "core.companies": { c: { SELECT: ["id", "legal_name"] }, t: ["INSERT"] }, // GH-38 0053: the sender's company name
   "core.company_members": { t: ["INSERT", "SELECT"] },
   // GH-205 (0022): the pre-session reads of the driver sign-in (the hint, the sign-in row, the session's phone check).
   "core.driver_devices": {
@@ -765,6 +771,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },
+  // GH-38 (0053): mint_recipient_link writes the link of an order (the hash of the token, never the token).
+  "core.recipient_links": { c: { INSERT: ["expires_at", "locale", "order_id", "token_hash"] } },
   "core.missions": {
     c: {
       SELECT: [

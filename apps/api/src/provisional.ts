@@ -70,6 +70,11 @@ export const PROVISIONAL = {
   deliveryCodeDays: 7,
   offlineCheckHours: 12,
   offlineIterations: 100_000,
+  /**
+   * GH-38 (SUI-02, R406), provisional, a team choice (not GOFAST): the hard cap of a recipient link, in days from the tracking SMS. The cahier rule
+   * (the link closes 24 h after the end of the delivery) is enforced by `core.recipient_link` whatever this says.
+   */
+  recipientLinkDays: 30,
   /** Session cookie name. */
   cookieName: "session",
 } as const;
