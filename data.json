@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T07:51:17Z",
+    "readAt":  "2026-12-16T08:51:15Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,31 +252,46 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  309,
-                    "title":  "SUI-02 R406: recipient link GET in the contract (draft)",
+                    "n":  312,
+                    "title":  "BO-06 R303 docs: status snapshot of 16 Dec, real README, stale contract sentence (draft)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "running",
-                    "detail":  "14 passed, 1 running",
+                    "detail":  "12 passed, 3 running",
                     "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
                 {
-                    "n":  307,
-                    "title":  "LIV-05 GH-49: driver app pickup scan and pickup failed (D2)",
+                    "n":  311,
+                    "title":  "LIV-06 LIV-07 GH-49: driver app delivery with proof (D3) (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
+                    "checks":  "red",
+                    "detail":  "1 failed, 10 passed",
+                    "group":  "red",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
-                       "state":  "red",
-                       "detail":  "17 passed, 0 running on 1e41a6d (Merge pull request #308 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "running",
+                       "detail":  "11 passed, 3 running on 71f77ce (Merge pull request #310 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  310,
+                       "title":  "SUI-02 R406 T11: recipient link API, SMS link and page",
+                       "at":  "2026-12-16T08:47:09Z"
+                   },
+                   {
+                       "n":  309,
+                       "title":  "SUI-02 R406: recipient link GET in the contract",
+                       "at":  "2026-12-16T08:11:04Z"
+                   },
+                   {
+                       "n":  307,
+                       "title":  "LIV-05 GH-49: driver app pickup scan and pickup failed (D2)",
+                       "at":  "2026-12-16T07:56:39Z"
+                   },
                    {
                        "n":  308,
                        "title":  "FIN-06 R304 R701: record the collected cash when a mission finishes (0052)",
@@ -301,21 +316,6 @@
                        "n":  304,
                        "title":  "api LIV-07 R403 R404: photo and signature proofs, distance alert, escalation",
                        "at":  "2026-12-16T05:47:21Z"
-                   },
-                   {
-                       "n":  303,
-                       "title":  "contract LIV-07 R403 R404: photo and signature delivery proofs",
-                       "at":  "2026-12-16T05:36:53Z"
-                   },
-                   {
-                       "n":  302,
-                       "title":  "BO-09 R501 R502 T18: A09 failed deliveries tab",
-                       "at":  "2026-12-16T04:27:10Z"
-                   },
-                   {
-                       "n":  300,
-                       "title":  "LIV-06 R501 R502 GH-230: failed delivery event and parcel queue (P1c slice 4)",
-                       "at":  "2026-12-16T04:02:50Z"
                    }
                ]
 }
