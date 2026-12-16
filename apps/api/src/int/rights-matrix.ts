@@ -457,7 +457,7 @@ export const NO_ROW: Record<string, string> = {
   declareCashHandover:
     "the driver's own handover (EX17); `cash.int.test.ts` \"EX17 driver A on B's session: get, handover and confirm are 404\"; not in the matrix run yet (GH-234)",
   enterMissionCash:
-    "the driver's own mission cash (EX17 style: another driver's mission is 404); `mission-cash.int.test.ts` \"T27 another driver gets 404 ...\" and the role refusals; not in the matrix run yet (GH-51)",
+    "the driver's own mission cash (EX17 style: another driver's mission is 404); `mission-cash.int.test.ts` \"T27 EX17 another driver's mission and an unknown one answer the same 404\" and the role refusals; not in the matrix run yet (GH-51)",
   countCashSession:
     'DR28: called as every role in `cash.int.test.ts` "DR28 the nine other roles get 403 ..."; not in the matrix run yet (GH-234)',
   confirmCashCount:
