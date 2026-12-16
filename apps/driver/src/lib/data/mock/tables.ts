@@ -13,6 +13,8 @@ export const DEVICES_KEY = "fg.driver.mock.devices";
 export const PIN_STATE_KEY = "fg.driver.mock.pinState";
 export const DUTY_KEY = "fg.driver.mock.duty";
 export const MISSIONS_KEY = "fg.driver.mock.missions";
+/** The mock cash sessions of every driver (FIN-06): rows by session id, with the driver, the entries and the keys of the steps. */
+export const CASH_KEY = "fg.driver.mock.cash";
 export const PHOTOS_KEY = "fg.driver.mock.photos";
 /** Dev switch (e2e): "1" makes the mock "server" unreachable for proofs, failed deliveries and photo uploads (they answer `unavailable`). */
 export const OFFLINE_KEY = "fg.driver.mock.offline";

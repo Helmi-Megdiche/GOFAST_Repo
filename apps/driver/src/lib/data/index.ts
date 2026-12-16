@@ -1,9 +1,11 @@
-import type { DriverAuthPort, DutyPort, MissionPort } from "./ports";
+import type { CashPort, DriverAuthPort, DutyPort, MissionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
+import { createApiCash } from "./api/cash";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
 import { createMockAuthPort } from "./mock/auth";
+import { createMockCashPort } from "./mock/cash";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
 
@@ -31,6 +33,10 @@ const missions: MissionPort = usesApi("missions")
   ? createApiMissions(auth, duty, { onUnauthorized })
   : createMockMissionPort(auth, duty);
 
+const cash: CashPort = usesApi("cash")
+  ? createApiCash(auth, { onUnauthorized })
+  : createMockCashPort(auth);
+
 export function driverAuthPort(): DriverAuthPort {
   return auth;
 }
@@ -43,8 +49,25 @@ export function missionPort(): MissionPort {
   return missions;
 }
 
+export function cashPort(): CashPort {
+  return cash;
+}
+
 export { DutyRefused } from "./ports";
+export { MISSION_CASH_REASONS } from "./ports";
 export type {
+  CashCeiling,
+  CashCeilingLevel,
+  CashEntry,
+  CashPort,
+  CashReceipt,
+  CashRefusal,
+  CashResult,
+  CashSession,
+  CashSessionStatus,
+  CashTotals,
+  MissionCashReason,
+  MissionCashRecord,
   DeliveryFailure,
   DeviceStatus,
   DriverAuthPort,

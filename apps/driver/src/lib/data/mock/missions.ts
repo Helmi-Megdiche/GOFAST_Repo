@@ -26,6 +26,7 @@ import type {
   ProofRejectReason,
   RefuseResult,
 } from "../ports";
+import { recordMissionCash } from "./cash";
 import { MISSIONS_KEY, OFFLINE_KEY, PHOTOS_KEY, readTable, writeTable } from "./tables";
 import { readItem } from "../../storage";
 
@@ -270,7 +271,31 @@ export function createMockMissionPort(
     return { use: "free" };
   }
 
+  /**
+   * FIN-06: a mission that finishes with cash puts its line on the driver's open session (collected as expected, like the API does at the
+   * finish, 0052). Not after a failed pickup, nor a delivery with no parcel handed over. Once per mission.
+   */
+  function recordCash(previous: Row | undefined, next: Row): boolean {
+    if (previous === undefined || previous.status === "finished" || next.status !== "finished")
+      return true;
+    if (next.cashMillimes === null || next.cashMillimes <= 0) return true;
+    if (next.endEventType === "pickupFailed") return true;
+    const handed = Object.entries(next.deliveryParcels ?? {}).find(
+      ([, p]) => p.status === "handed_over",
+    );
+    if (next.kind === "delivery" && handed === undefined) return true;
+    return recordMissionCash({
+      driverId: next.driverId,
+      missionId: next.id,
+      trackingCode: next.trackingCode,
+      kind: next.kind,
+      cashMillimes: next.cashMillimes,
+      parcelId: handed?.[0] ?? null,
+    });
+  }
+
   function save(missions: Map<string, Row>, next: Row): boolean {
+    if (!recordCash(missions.get(next.id), next)) return false;
     return writeTable(MISSIONS_KEY, new Map(missions).set(next.id, next));
   }
 
