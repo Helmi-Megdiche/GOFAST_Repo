@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { MISSION_EVENT_MAX_SKEW_MS } from "@fastgo/domain";
 import pg from "pg";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { Keys } from "../auth/crypto.ts";
@@ -218,6 +219,88 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
       [at(-600), at(-300)],
       [at(-60), at(-10)],
     ]);
+  });
+
+  it("T13 R305 LIV-02: the boundaries of a duty period, the start is included and the end is excluded", async () => {
+    // on duty from 10 h ago to 5 h ago, then on again from 1 h ago
+    const d = await driver({ since: at(-600) });
+    await q(`update core.driver_duty set on_duty = false, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-300),
+    ]);
+    await q(`update core.driver_duty set on_duty = true, since = $2 where driver_id = $1`, [
+      d.id,
+      at(-60),
+    ]);
+    const exactly = (offsetMs: number, minutes: number) =>
+      sample(0, { occurred_at: new Date(clock.now + minutes * MIN + offsetMs).toISOString() });
+    const res = await send(d, [
+      exactly(-1, -600), // 1 ms before the start of the first period: off duty
+      exactly(0, -600), // the start: included
+      exactly(-1, -300), // 1 ms before the end: included
+      exactly(0, -300), // the end: excluded
+      exactly(-1, -60), // 1 ms before the start of the second period: off duty
+      exactly(0, -60), // its start: included
+    ]);
+    expect([res.statusCode, res.json()]).toEqual([200, { recorded: 3, ignored: 3 }]);
+    const kept = (
+      await q(
+        `select to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as t from core.driver_positions where driver_id = $1 order by occurred_at`,
+        [d.id],
+      )
+    ).rows.map((r) => r.t);
+    expect(kept).toEqual([at(-600), new Date(clock.now - 300 * MIN - 1).toISOString(), at(-60)]);
+  });
+
+  it("D9 LIV-02: a point older than 90 days is ignored at write time and never stored (the bound is the purge's); the contract is unchanged (200, counted in ignored)", async () => {
+    const DAY = 24 * 60;
+    const d = await driver({ since: at(-100 * DAY) });
+    const old = (offsetMs: number, days: number) =>
+      sample(0, { occurred_at: new Date(clock.now - days * DAY * MIN + offsetMs).toISOString() });
+    const res = await send(d, [
+      old(0, 91), // too old
+      old(-1, 90), // 1 ms past the 90 days: too old
+      old(0, 90), // exactly 90 days: kept (the purge deletes what is strictly older)
+      old(0, 89),
+      sample(-10),
+    ]);
+    expect([res.statusCode, res.json()]).toEqual([200, { recorded: 3, ignored: 2 }]);
+    expect(await stored(d)).toBe(3);
+    // nothing of the ignored points is in the table: the purge has nothing of them to delete
+    const worker = new Db(testDb.url("fastgo_worker"), 1);
+    try {
+      expect(await purgeOldPositions(worker, () => new Date(clock.now))).toBe(0);
+    } finally {
+      await worker.close();
+    }
+    // position_at follows the recorded points only (never an ignored one)
+    expect((await positionAt(d))?.toISOString()).toBe(at(-10));
+  });
+
+  it("T13 LIV-02: a driver whose account is closed sends positions: refused, nothing stored (the session is refused: 401; the definer also refuses: forbidden)", async () => {
+    const d = await driver();
+    expect((await send(d, [sample(-30)])).statusCode).toBe(200);
+    expect(await stored(d)).toBe(1);
+    await q(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null,
+              password_hash = null, phone_verified_at = null where id = $1`,
+      [d.id],
+    );
+    for (const transport of ["cookie", "bearer"] as const) {
+      const res = await send(d, [sample(-20)], transport);
+      expect([transport, res.statusCode]).toEqual([transport, 401]);
+    }
+    expect(await stored(d)).toBe(1);
+    // RV-19: even with a session that got through, the stored account decides
+    await expectDbError(
+      db.withActor({ accountId: d.id, userId: d.id, role: "driver" }, (tx) =>
+        tx.execute(
+          sql`select core.record_positions(${JSON.stringify([sample(-5)])}::jsonb, ${at(0)}::timestamptz)`,
+        ),
+      ),
+      /forbidden/,
+    );
+    expect(await stored(d)).toBe(1);
   });
 
   it("T13 a driver who never went on duty has no duty row: every point is ignored, nothing stored", async () => {
