@@ -300,7 +300,8 @@ MissionCashRequest:
   description: >-
     LIV-08, AL12. `collected_millimes` null: the amount was received as expected. A number: the whole amount received for the mission;
     when it differs from the expected total a `reason` is needed (422 `reasonRequired`), and `other` needs a `reason_note` (400
-    `required`). A reason sent with null or with the expected total is ignored.
+    VALIDATION_FAILED `required` on `reason_note`, blank after trimming). A reason or a note sent with null or with the expected total is
+    ignored, and so is a note with a reason other than `other`.
   required: [collected_millimes]
   additionalProperties: false
   properties:
