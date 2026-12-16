@@ -197,6 +197,10 @@ for (const locale of LOCALES) {
       await here(page);
       await page.goto(`/${locale.code}/missions/mis-2`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.notYet.title);
+      const back = page.getByRole("link", { name: t.pickup.back });
+      await expect(back).toBeVisible();
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
     });
 
     for (const [name, status, suffix] of [

@@ -131,12 +131,24 @@ function PickupDetail({ mission }: { mission: Mission }) {
   );
 }
 
+/** The tab bar is hidden on `missions/:id`, so the not-yet screen of a delivery mission needs its own way back. */
+function DeliveryNotYet() {
+  const t = useTranslations("driverApp.pickup");
+  const base = useBase();
+  return (
+    <div className="flex flex-col px-4 py-4">
+      <BackLink to={base}>{t("back")}</BackLink>
+      <NotYetScreen />
+    </div>
+  );
+}
+
 /** `missions/:id`: AL06 for a pickup mission; a delivery mission shows the "not available yet" screen until D3. */
 export function MissionDetailScreen() {
   const { mission } = useRouteMission();
   return (
     <MissionGate mission={mission}>
-      {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <NotYetScreen />)}
+      {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <DeliveryNotYet />)}
     </MissionGate>
   );
 }
