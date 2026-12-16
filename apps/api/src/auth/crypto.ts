@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, hkdfSync, randomBytes, randomInt } from "node:crypto";
 
 /**
  * Keyed hashes of what must not sit readable in Redis or logs (RV-18): phones, identifiers, codes.
@@ -11,6 +11,11 @@ export class Keys {
 
   mac(purpose: string, value: string): string {
     return createHmac("sha256", this.secret).update(`${purpose}\0${value}`).digest("base64url");
+  }
+
+  /** A 32-byte key for one use (HKDF-SHA256 of the secret, `info` names the use): never the secret itself. */
+  derive(info: string): Buffer {
+    return Buffer.from(hkdfSync("sha256", this.secret, Buffer.alloc(0), info, 32));
   }
 }
 

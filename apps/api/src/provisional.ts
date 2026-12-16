@@ -59,6 +59,17 @@ export const PROVISIONAL = {
    * Provisional, admin-editable: not in the cahier, no GOFAST answer yet (counted with the other provisional values in #189).
    */
   customerLookupsPerStaff: { limit: 30, windowMs: 10 * 60_000 },
+  /**
+   * GH-230 (LIV-06, R401, R402), provisional, admin-editable, [À FIXER] with GOFAST. Every delivery code value below is unsourced by the cahier:
+   * - `proofCodeLimit`: wrong delivery codes (R401 "codes faux répétés") after which only an agent can settle the parcel. Helmi, 15 Dec 2026;
+   * - `deliveryCodeDays`: how long a delivery code lives (team choice);
+   * - `offlineCheckHours`: how long the phone may check a code offline after a read (the length of a driver session);
+   * - `offlineIterations`: PBKDF2 rounds of the offline fingerprint (not yet timed on a cheap phone).
+   */
+  proofCodeLimit: 5,
+  deliveryCodeDays: 7,
+  offlineCheckHours: 12,
+  offlineIterations: 100_000,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

@@ -572,7 +572,7 @@ describe("Schemathesis against the contract", () => {
   // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
   it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
     await schemathesis(
-      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent"],
+      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent", "createParcelProof"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${driverBearer}`],
     );
