@@ -6,10 +6,13 @@ import { Shell } from "@/components/shell";
 import { readStoredLocale } from "@/lib/locale";
 import { DevScreen } from "@/screens/dev";
 import { HomeScreen } from "@/screens/home";
+import { MissionDetailScreen } from "@/screens/mission-detail";
 import { LanguageScreen } from "@/screens/language";
 import { NotFoundScreen } from "@/screens/not-found";
 import { NotYetScreen } from "@/screens/not-yet";
+import { PickupFailedScreen } from "@/screens/pickup-failed";
 import { ProfileScreen } from "@/screens/profile";
+import { ScanScreen } from "@/screens/scan";
 import { SignInScreen } from "@/screens/sign-in";
 
 /**
@@ -38,6 +41,9 @@ export function App() {
             <Route element={<Shell />}>
               <Route index element={<Navigate to="missions" replace />} />
               <Route path="missions" element={<HomeScreen />} />
+              <Route path="missions/:id" element={<MissionDetailScreen />} />
+              <Route path="missions/:id/scan" element={<ScanScreen />} />
+              <Route path="missions/:id/collecte-impossible" element={<PickupFailedScreen />} />
               <Route path="caisse" element={<NotYetScreen />} />
               <Route path="profil" element={<ProfileScreen />} />
             </Route>
