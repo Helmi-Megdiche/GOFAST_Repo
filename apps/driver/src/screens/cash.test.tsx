@@ -18,6 +18,9 @@ const cash = {
 const delivery = {
   finished: vi.fn(),
   queueCash: vi.fn(),
+  items: [] as unknown[],
+  sending: false,
+  retry: vi.fn(),
 };
 vi.mock("@/lib/data", () => ({
   cashPort: () => cash,
@@ -107,6 +110,7 @@ const session = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delivery.items = [];
   cash.sessions.mockResolvedValue([]);
   cash.session.mockResolvedValue(null);
   delivery.finished.mockReturnValue({
@@ -175,18 +179,45 @@ describe("T27 LIV-08 AL12 cash entry", () => {
     expect(delivery.queueCash.mock.calls[0]?.[0]).toMatchObject({ collectedMillimes: null });
   });
 
-  it("T27 'Votre caisse passera à' only when the open session could be read, and follows the typed amount", async () => {
+  it("T27 'Votre caisse passera à' uses what the caisse holds (collected), not the expected total, and follows the typed amount", async () => {
     await open();
     expect(host.textContent).not.toContain("Votre caisse passera");
     act(() => root.unmount());
     host.remove();
+    // Expected 60 000 but held 48 500 (this mission's own line is 48 500): typing 40 000 leaves 40 000.
     cash.sessions.mockResolvedValue([session()]);
     cash.session.mockResolvedValue(session({ expected: { total: 60_000 } }));
     await open();
     expect(host.textContent).toContain("Votre caisse passera à");
-    expect(host.textContent).toContain("60,000");
+    expect(host.textContent).toContain("48,500");
+    expect(host.textContent).not.toContain("60,000");
     await type(host.querySelector("input")!, "40,000");
-    expect(host.textContent).toContain("51,500");
+    expect(host.textContent).toContain("40,000");
+    expect(host.textContent).not.toContain("51,500");
+  });
+
+  it("T27 the held total without ceilings is the sum of the collected lines; other missions' lines stay in it", async () => {
+    const other = { ...session().entries[0], id: "e2", missionId: "m2", collectedMillimes: 10_000 };
+    const s = session({ ceilings: null });
+    cash.sessions.mockResolvedValue([s]);
+    cash.session.mockResolvedValue({ ...s, entries: [...s.entries, other] });
+    await open();
+    await type(host.querySelector("input")!, "40,000");
+    expect(host.textContent).toContain("50,000");
+  });
+
+  it("T27 an amount of 0 is refused client-side with its own message, nothing is queued", async () => {
+    await open();
+    await type(host.querySelector("input")!, "0");
+    await type(host.querySelector("select")!, "paidLess");
+    await click(button(t.cashEntry.submitDifferent));
+    expect(host.textContent).toContain(t.cashEntry.amountZero);
+    expect(delivery.queueCash).not.toHaveBeenCalled();
+    await type(host.querySelector("input")!, "0,001");
+    await click(button(t.cashEntry.submitDifferent));
+    expect(delivery.queueCash).toHaveBeenCalledWith(
+      expect.objectContaining({ collectedMillimes: 1 }),
+    );
   });
 
   it("T27 nothing to enter after the entry: the flow goes on", async () => {
@@ -239,6 +270,15 @@ describe("T45 R701 LIV-09 AL16 caisse", () => {
       "Plafond atteint",
     );
     expect(host.querySelector('[data-testid="ceiling-b2c-warn"]')).toBeNull();
+  });
+
+  it("T27 a cash entry still queued blocks the handover button, says why and sends the queue", async () => {
+    delivery.items = [{ kind: "cash", missionId: "m1" }];
+    await show(session());
+    expect(host.textContent).toContain(t.cash.queuedBlock);
+    expect(host.querySelector('a[href="/fr/caisse/remise/s1"]')).toBeNull();
+    expect(button(t.cash.handover).disabled).toBe(true);
+    expect(delivery.retry).toHaveBeenCalled();
   });
 
   it("R304 a late session shows the late mark", async () => {
@@ -317,6 +357,22 @@ describe("T27 R702 AL17 handover", () => {
     expect(cash.confirm.mock.calls[0]?.[1]).toEqual({ agree: false, reason: "J'ai remis 48,500" });
     expect(host.textContent).toContain("RC-D-1");
     expect(host.textContent).toContain("RC-C-1");
+  });
+
+  it("T27 declaring is blocked while a cash entry is still queued, with the reason", async () => {
+    delivery.items = [{ kind: "cash", missionId: "m1" }];
+    await show(session());
+    expect(host.textContent).toContain(t.cash.queuedBlock);
+    expect(button(t.handover.declare).disabled).toBe(true);
+    await click(button(t.handover.declare));
+    expect(cash.declare).not.toHaveBeenCalled();
+  });
+
+  it("R704 an escalated session says management handles it, not the accountant", async () => {
+    await show(session({ status: "escalated" }));
+    expect(host.textContent).toContain(t.handover.escalatedTitle);
+    expect(host.textContent).toContain(t.handover.escalatedBody);
+    expect(host.textContent).not.toContain(t.handover.gapPendingTitle);
   });
 
   it("T27 an unknown session goes back to the caisse", async () => {

@@ -13,6 +13,8 @@ const delivery = {
   sending: false,
   retry,
   items: [] as unknown[],
+  refusedCash: [] as unknown[],
+  dismissRefusedCash: vi.fn(),
 };
 vi.mock("@/components/missions-provider", () => ({ useMissions: () => ({ delivery }) }));
 const { PendingScreen } = await import("./pending");
@@ -94,5 +96,35 @@ describe("LIV-10 AL15 pending list", () => {
     delivery.items = [];
     await render(<PendingBanner />);
     expect(host.textContent).toBe("");
+  });
+
+  it("T27 a cash entry the server refused for good is shown with its reason, and dismissed", async () => {
+    delivery.items = [];
+    delivery.refusedCash = [
+      {
+        missionId: "m1",
+        trackingCode: "FG-7K4M-2QXP",
+        collectedMillimes: 40_000,
+        expectedMillimes: 48_500,
+        reason: "notOpen",
+        at: "2026-12-16T13:20:00.000Z",
+      },
+    ];
+    await render(<PendingScreen />);
+    const text = host.textContent ?? "";
+    expect(text).toContain(t.refusedHeading);
+    expect(text).toContain("FG-7K4M-2QXP");
+    expect(text).toContain("40,000");
+    expect(text).toContain(t.refusal.notOpen);
+    const dismiss = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(t.refusedDismiss),
+    )!;
+    await act(async () => dismiss.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(delivery.dismissRefusedCash).toHaveBeenCalledWith("m1");
+    act(() => root.unmount());
+    host.remove();
+    await render(<PendingBanner />);
+    expect(host.textContent).toContain(t.refusedBanner);
+    delivery.refusedCash = [];
   });
 });

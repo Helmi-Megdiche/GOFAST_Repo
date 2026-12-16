@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { formatDate } from "@fastgo/i18n";
-import { Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
@@ -34,6 +34,7 @@ export function PendingScreen() {
   const online = useOnline();
   const { delivery } = useMissions();
   const items = delivery.items;
+  const refused = delivery.refusedCash;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -43,6 +44,35 @@ export function PendingScreen() {
         <span className="ms-auto text-xs">{t("canContinue")}</span>
       </div>
       <div className="flex flex-col gap-4 px-4 py-4">
+        {refused.length === 0 ? null : (
+          <section aria-labelledby="refused-heading" className="flex flex-col gap-2">
+            <h2 id="refused-heading" className="font-semibold">
+              {t("refusedHeading")}
+            </h2>
+            {refused.map((entry) => (
+              <Alert key={entry.missionId} tone="error" className="text-start">
+                <p className="font-semibold">
+                  {t.rich("refusedLine", {
+                    code: entry.trackingCode,
+                    ltr: (c) => <Ltr>{c}</Ltr>,
+                    amount: () => (
+                      <Money millimes={entry.collectedMillimes ?? entry.expectedMillimes} />
+                    ),
+                  })}
+                </p>
+                <p>{t(`refusal.${entry.reason}`)}</p>
+                <Button
+                  size="md"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => delivery.dismissRefusedCash(entry.missionId)}
+                >
+                  {t("refusedDismiss")}
+                </Button>
+              </Alert>
+            ))}
+          </section>
+        )}
         {items.length === 0 ? (
           <p role="status" className="text-muted">
             {t("empty")}

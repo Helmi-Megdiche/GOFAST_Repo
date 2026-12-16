@@ -33,7 +33,7 @@ type MissionsState = {
   serverNowMs(): number;
   /** Keeps the server time of an answer (`serverNow`) for `serverNowMs`. */
   noteServerTime(serverNowIso: string): void;
-  /** LIV-06, R402: the settled parcels and the proofs waiting for the final check (memory only, gone at sign-out). */
+  /** LIV-06, R402: the settled parcels (memory) and the offline queue, stored per driver (LIV-10), which sign-out keeps. */
   delivery: DeliveryMemory;
 };
 

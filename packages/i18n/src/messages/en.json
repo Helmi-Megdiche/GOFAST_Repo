@@ -2958,7 +2958,8 @@
       "amountMissing": "Enter the amount received.",
       "reasonMissing": "Choose a reason.",
       "noteMissing": "Add a comment.",
-      "newTotal": "Your cash will be <amount></amount>."
+      "newTotal": "Your cash will be <amount></amount>.",
+      "amountZero": "The amount must be at least 0.001 TND."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action waiting to be sent} other {# actions waiting to be sent}}",
@@ -2977,7 +2978,19 @@
       "retry": "Try again now",
       "sending": "Sending…",
       "empty": "Nothing is waiting to be sent.",
-      "back": "Back to missions"
+      "back": "Back to missions",
+      "refusedHeading": "Cash entries not recorded",
+      "refusedLine": "<ltr>{code}</ltr>, <amount></amount>",
+      "refusedDismiss": "Got it",
+      "refusedBanner": "A cash entry was not recorded",
+      "refusal": {
+        "notFinished": "The delivery is not finished on the server: this amount was not recorded. Report it to operations.",
+        "notOpen": "Your cash was already handed over: this amount was not added. Report it to operations.",
+        "alreadyEntered": "An amount is already recorded for this mission.",
+        "noCash": "This mission has no cash to collect.",
+        "reasonRequired": "A reason is needed for this amount. Report it to operations.",
+        "other": "This amount could not be recorded. Report it to operations."
+      }
     },
     "cash": {
       "title": "My cash",
@@ -2985,7 +2998,7 @@
         "b2b": "Merchant orders",
         "b2c": "Private customer orders"
       },
-      "ceilingLine": "<held></held> of a <ceiling></ceiling> ceiling",
+      "ceilingLine": "{segment}: <held></held> of a <ceiling></ceiling> ceiling",
       "progressLabel": "Share of the ceiling used: {segment}",
       "cod": "COD",
       "freight": "Delivery fee",
@@ -3004,7 +3017,8 @@
       "pendingCounted": "Your cash was counted. Answer the count.",
       "pendingOpen": "View the hand-over",
       "loadError": "The cash could not be loaded.",
-      "loadRetry": "Try again"
+      "loadRetry": "Try again",
+      "queuedBlock": "A cash entry is waiting to be sent. Send it before you hand over your cash."
     },
     "handover": {
       "title": "Cash hand-over",
@@ -3049,7 +3063,9 @@
         "notOpen": "This hand-over is already declared. The cash was refreshed.",
         "notCounted": "The cash is not counted yet. The cash was refreshed.",
         "offline": "No network. Try again when it is back."
-      }
+      },
+      "escalatedTitle": "Handover passed to management",
+      "escalatedBody": "Management is handling the gap."
     }
   },
   "pwa": {

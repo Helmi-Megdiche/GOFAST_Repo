@@ -37,8 +37,8 @@ export function CashEntryScreen() {
   const [reason, setReason] = useState<MissionCashReason | "">("");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ amount?: string; reason?: string; note?: string }>({});
-  /** The open session's total without this mission's lines, when it could be read. */
-  const [others, setOthers] = useState<{ base: number; own: number } | null>(null);
+  /** What the open session holds (collected, not expected) and what of it this mission's lines hold, when it could be read. */
+  const [held, setHeld] = useState<{ total: number; own: number } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -50,7 +50,12 @@ export function CashEntryScreen() {
         const own = session.entries
           .filter((e) => e.missionId === id)
           .reduce((sum, e) => sum + e.collectedMillimes, 0);
-        setOthers({ base: session.expected.total - own, own });
+        // The held total: the ceilings' `held_millimes` of both segments, else the sum of what was collected (not the expected total).
+        const total =
+          session.ceilings === null
+            ? session.entries.reduce((sum, e) => sum + e.collectedMillimes, 0)
+            : session.ceilings.b2b.heldMillimes + session.ceilings.b2c.heldMillimes;
+        setHeld({ total, own });
       } catch {
         // The held total is not known: the line is left out.
       }
@@ -75,7 +80,9 @@ export function CashEntryScreen() {
   const typed = amount.trim() === "" ? null : parseMillimes(amount, locale);
   const typedMillimes = typed !== null && typed.ok ? typed.millimes : null;
   const projected =
-    others === null ? null : others.base + (typedMillimes === null ? others.own : typedMillimes);
+    held === null
+      ? null
+      : held.total - held.own + (typedMillimes === null ? held.own : typedMillimes);
 
   function finish(collected: number | null, why?: MissionCashReason, why_note?: string) {
     if (done === null || expected === null) return;
@@ -96,6 +103,8 @@ export function CashEntryScreen() {
     const next: typeof errors = {};
     if (typed === null) next.amount = t("amountMissing");
     else if (!typed.ok || typed.millimes === null) next.amount = t("amountInvalid");
+    // The server answers 400 to 0 (a session at 0 could never be handed over): at least 0,001 TND.
+    else if (typed.millimes < 1) next.amount = t("amountZero");
     if (reason === "") next.reason = t("reasonMissing");
     if (reason === "other" && note.trim() === "") next.note = t("noteMissing");
     setErrors(next);

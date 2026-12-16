@@ -9,14 +9,17 @@ export function PendingBanner() {
   const locale = useLocale();
   const { delivery } = useMissions();
   const count = delivery.items.length;
-  if (count === 0) return null;
+  // An entry refused for good has no queue item left: it still has to be read (AL15).
+  if (count === 0 && delivery.refusedCash.length === 0) return null;
   return (
     <Link
       to={`/${locale}/en-attente`}
       className="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-warning-light px-3 py-3 text-sm font-semibold text-warning"
     >
       <Icon name="nowifi" />
-      <span className="flex-1">{t("bannerTitle", { count })}</span>
+      <span className="flex-1">
+        {count === 0 ? t("refusedBanner") : t("bannerTitle", { count })}
+      </span>
       <span className="underline">{t("bannerOpen")}</span>
     </Link>
   );

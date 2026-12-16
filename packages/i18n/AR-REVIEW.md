@@ -1181,7 +1181,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
-| `driverApp.cash.ceilingLine` | <held></held> من سقف قدره <ceiling></ceiling> | <held></held> sur un plafond de <ceiling></ceiling> | [ ] |
+| `driverApp.cash.ceilingLine` | {segment}: <held></held> من سقف قدره <ceiling></ceiling> | {segment} : <held></held> sur un plafond de <ceiling></ceiling> | [ ] |
 | `driverApp.cash.cod` | الدفع عند الاستلام | COD | [ ] |
 | `driverApp.cash.due` | يجب التسليم قبل <when></when>. | À remettre avant le <when></when>. | [ ] |
 | `driverApp.cash.emptyBody` | ستظهر هنا الأموال النقدية التي تحصّلها أثناء مهامك. | Les espèces encaissées pendant vos missions apparaîtront ici. | [ ] |
@@ -1199,6 +1199,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cash.pendingOpen` | عرض التسليم | Voir la remise | [ ] |
 | `driverApp.cash.pendingTitle` | التسليم قيد التنفيذ | Remise en cours | [ ] |
 | `driverApp.cash.progressLabel` | نسبة السقف المستخدمة: {segment} | Part du plafond utilisée : {segment} | [ ] |
+| `driverApp.cash.queuedBlock` | هناك مبلغ مقبوض ينتظر الإرسال. أرسله قبل تسليم صندوقك. | Un encaissement attend d'être envoyé. Envoyez-le avant de remettre votre caisse. | [ ] |
 | `driverApp.cash.reached` | تم بلوغ السقف ({segment}). لن تصلك مهام فيها تحصيل نقدي حتى تسلّم صندوقك. | Plafond atteint ({segment}). Vous ne recevez plus de mission avec encaissement tant que la caisse n'est pas remise. | [ ] |
 | `driverApp.cash.segment.b2b` | طلبات التجّار | Commandes de commerçants | [ ] |
 | `driverApp.cash.segment.b2c` | طلبات الأفراد | Commandes de particuliers | [ ] |
@@ -1208,6 +1209,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.amountLabel` | مبلغ مختلف (دينار) | Montant différent (TND) | [ ] |
 | `driverApp.cashEntry.amountMissing` | أدخل المبلغ المستلم. | Saisissez le montant reçu. | [ ] |
 | `driverApp.cashEntry.amountPlaceholder` | 0.000 | 0,000 | [ ] |
+| `driverApp.cashEntry.amountZero` | يجب ألا يقل المبلغ عن 0٫001 دينار. | Le montant doit être d'au moins 0,001 TND. | [ ] |
 | `driverApp.cashEntry.asExpected` | استلمت هذا المبلغ | J'ai reçu ce montant | [ ] |
 | `driverApp.cashEntry.newTotal` | سيصبح مبلغ صندوقك <amount></amount>. | Votre caisse passera à <amount></amount>. | [ ] |
 | `driverApp.cashEntry.noteLabel` | تعليق | Commentaire | [ ] |
@@ -1347,6 +1349,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.disagree` | لا أوافق | Je ne suis pas d'accord | [ ] |
 | `driverApp.handover.disagreeLabel` | لماذا لا توافق؟ | Pourquoi n'êtes-vous pas d'accord ? | [ ] |
 | `driverApp.handover.disagreeSend` | إرسال اعتراضي | Envoyer mon désaccord | [ ] |
+| `driverApp.handover.escalatedBody` | تتولى الإدارة معالجة الفرق. | La direction traite l'écart. | [ ] |
+| `driverApp.handover.escalatedTitle` | تم تحويل التسليم إلى الإدارة | Remise transmise à la direction | [ ] |
 | `driverApp.handover.expected` | المبلغ المتوقع: <amount></amount> | Montant attendu : <amount></amount> | [ ] |
 | `driverApp.handover.expectedLabel` | المبلغ المتوقع | Montant attendu | [ ] |
 | `driverApp.handover.gap` | الفرق | Écart | [ ] |
@@ -1425,6 +1429,16 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.proofCodeChecked` | {time}، تم التحقق من الرمز في الموقع | {time}, code vérifié sur place | [ ] |
 | `driverApp.offline.proofTime` | {time} | {time} | [ ] |
 | `driverApp.offline.proofTitle` | تسليم <ltr>{code}</ltr> | Remise <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.refusal.alreadyEntered` | يوجد مبلغ مسجَّل بالفعل لهذه المهمة. | Un montant est déjà enregistré pour cette mission. | [ ] |
+| `driverApp.offline.refusal.noCash` | لا يوجد مبلغ للتحصيل في هذه المهمة. | Cette mission n'a pas d'encaissement. | [ ] |
+| `driverApp.offline.refusal.notFinished` | التسليم غير منتهٍ لدى الخادم: لم يتم تسجيل هذا المبلغ. أبلغ فريق التشغيل. | La livraison n'est pas terminée côté serveur : ce montant n'a pas été enregistré. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.refusal.notOpen` | كان صندوقك قد سُلّم بالفعل: لم تتم إضافة هذا المبلغ. أبلغ فريق التشغيل. | Votre caisse était déjà remise : ce montant n'a pas été ajouté. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.refusal.other` | تعذّر تسجيل هذا المبلغ. أبلغ فريق التشغيل. | Ce montant n'a pas pu être enregistré. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.refusal.reasonRequired` | السبب مطلوب لهذا المبلغ. أبلغ فريق التشغيل. | Une raison est nécessaire pour ce montant. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.refusedBanner` | لم يتم تسجيل مبلغ مقبوض | Un encaissement n'a pas été enregistré | [ ] |
+| `driverApp.offline.refusedDismiss` | فهمت | Compris | [ ] |
+| `driverApp.offline.refusedHeading` | تسجيلات نقدية لم تُسجَّل | Encaissements non enregistrés | [ ] |
+| `driverApp.offline.refusedLine` | <ltr>{code}</ltr>، <amount></amount> | <ltr>{code}</ltr>, <amount></amount> | [ ] |
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |

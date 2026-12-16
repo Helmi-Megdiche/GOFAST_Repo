@@ -54,14 +54,33 @@ export type StoredFinished = {
   cashEntered: boolean;
 };
 
+/** A cash entry the server refused for good (409, 422, 400): kept until the driver has read why (AL15), never sent again. */
+export type StoredRefusedCash = {
+  missionId: string;
+  trackingCode: string;
+  /** Null: received as expected. */
+  collectedMillimes: number | null;
+  expectedMillimes: number;
+  reason: "notFinished" | "notOpen" | "alreadyEntered" | "noCash" | "reasonRequired" | "other";
+  at: string;
+};
+
 export type StoredState = {
   items: QueueItem[];
+  /** By mission id. */
+  refused: Record<string, StoredRefusedCash>;
   wrong: Record<string, number>;
   locked: Record<string, true>;
   finished: Record<string, StoredFinished>;
 };
 
-export const EMPTY_STORED: StoredState = { items: [], wrong: {}, locked: {}, finished: {} };
+export const EMPTY_STORED: StoredState = {
+  items: [],
+  refused: {},
+  wrong: {},
+  locked: {},
+  finished: {},
+};
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isStr = (v: unknown): v is string => typeof v === "string";
@@ -82,7 +101,9 @@ function isItem(v: unknown): v is QueueItem {
       isStr(v.idempotencyKey) &&
       typeof v.expectedMillimes === "number" &&
       (v.collectedMillimes === null ||
-        (typeof v.collectedMillimes === "number" && Number.isSafeInteger(v.collectedMillimes))) &&
+        (typeof v.collectedMillimes === "number" &&
+          Number.isSafeInteger(v.collectedMillimes) &&
+          v.collectedMillimes >= 1)) &&
       (v.reason === undefined || (isStr(v.reason) && REASONS.includes(v.reason))) &&
       (v.reasonNote === undefined || isStr(v.reasonNote))
     );
@@ -96,6 +117,17 @@ const isFinished = (v: unknown): v is StoredFinished =>
   (v.cashMillimes === null || typeof v.cashMillimes === "number") &&
   (v.kind === "pickup" || v.kind === "delivery") &&
   typeof v.cashEntered === "boolean";
+
+const REFUSED = ["notFinished", "notOpen", "alreadyEntered", "noCash", "reasonRequired", "other"];
+const isRefused = (v: unknown): v is StoredRefusedCash =>
+  isObject(v) &&
+  isStr(v.missionId) &&
+  isStr(v.trackingCode) &&
+  isStr(v.at) &&
+  typeof v.expectedMillimes === "number" &&
+  (v.collectedMillimes === null || typeof v.collectedMillimes === "number") &&
+  isStr(v.reason) &&
+  REFUSED.includes(v.reason);
 
 function pick<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
   const out: Record<string, T> = {};
@@ -113,11 +145,20 @@ export function loadQueue(driverId: string): StoredState {
     return EMPTY_STORED;
   }
   if (!isObject(parsed)) return EMPTY_STORED;
+  const items = Array.isArray(parsed.items) ? parsed.items.filter(isItem) : [];
+  // A finished delivery whose cash is entered and sent is of no use any more (AL12 and AL13 only read the ones still open): dropped at
+  // load, so the row does not grow for ever. One whose entry still waits in the queue stays.
+  const finished = Object.fromEntries(
+    Object.entries(pick(parsed.finished, isFinished)).filter(
+      ([id, f]) => !f.cashEntered || items.some((i) => i.missionId === id),
+    ),
+  );
   return {
-    items: Array.isArray(parsed.items) ? parsed.items.filter(isItem) : [],
+    items,
+    refused: pick(parsed.refused, isRefused),
+    finished,
     wrong: pick(parsed.wrong, (x): x is number => typeof x === "number" && x > 0),
     locked: pick(parsed.locked, (x): x is true => x === true),
-    finished: pick(parsed.finished, isFinished),
   };
 }
 

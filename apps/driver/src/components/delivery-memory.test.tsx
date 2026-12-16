@@ -266,4 +266,99 @@ describe("the persisted queue (T16, LIV-10)", () => {
     });
     expect(mem().items.filter((i) => i.kind === "cash")).toHaveLength(1);
   });
+
+  it("T27 a cash entry queued while a run is sending goes in the same run, not at the next online event", async () => {
+    // The driver declares the handover meanwhile: waiting for the next event would get 409 notOpen.
+    cash.enterMissionCash.mockResolvedValue({ ok: true, value: {} });
+    port.submitProof.mockImplementation(async () => {
+      act(() => mem().queueCash(cashItem()));
+      return verified;
+    });
+    await retry();
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
+    expect(cash.enterMissionCash).toHaveBeenCalledTimes(1);
+    expect(mem().items).toEqual([]);
+  });
+
+  it("T27 the loop tries each item once: an offline phone does not loop", async () => {
+    port.submitProof.mockResolvedValue(offline);
+    await retry();
+    act(() => mem().queueCash(cashItem()));
+    await retry();
+    expect(port.submitProof).toHaveBeenCalledTimes(2);
+    expect(cash.enterMissionCash).not.toHaveBeenCalled();
+  });
+
+  it("T27 AL12 right after an offline handover: the entry waits behind the proof and both go, the row of AL12 kept", async () => {
+    act(() => mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 }));
+    port.submitProof.mockResolvedValue(offline);
+    act(() => mem().queueCash(cashItem()));
+    await act(async () => {});
+    expect(mem().finished("m1")).toMatchObject({ cashMillimes: 48_500, cashEntered: true });
+    expect(mem().items.map((i) => i.kind)).toEqual(["proof", "cash"]);
+    port.submitProof.mockResolvedValue(verified);
+    cash.enterMissionCash.mockResolvedValue({ ok: true, value: {} });
+    await retry();
+    // The answer of the proof did not overwrite the finished row with "received as expected".
+    expect(mem().finished("m1")).toMatchObject({ cashMillimes: 48_500, cashEntered: true });
+    expect(cash.enterMissionCash).toHaveBeenCalledTimes(1);
+    expect(mem().items).toEqual([]);
+    expect(mem().refusedCash).toEqual([]);
+  });
+
+  it("T27 a proof refused for good takes the open AL12 row back; the cash entered behind it is refused and shown", async () => {
+    act(() => mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 }));
+    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "invalidTime" }));
+    await retry();
+    expect(mem().finished("m1")).toBeNull();
+  });
+
+  it("T27 a cash entry refused for good is kept for AL15 with its reason, survives a reload, and is dismissed", async () => {
+    port.submitProof.mockResolvedValue(verified);
+    cash.enterMissionCash.mockResolvedValue({ ok: false, reason: "notOpen" });
+    act(() => mem().queueCash(cashItem()));
+    await retry();
+    expect(mem().cashPending("m1")).toBe(false);
+    expect(mem().refusedCash).toEqual([
+      expect.objectContaining({
+        missionId: "m1",
+        trackingCode: "FG-X",
+        collectedMillimes: 40_000,
+        reason: "notOpen",
+      }),
+    ]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<Probe />));
+    expect(mem().refusedCash).toHaveLength(1);
+    act(() => mem().dismissRefusedCash("m1"));
+    expect(mem().refusedCash).toEqual([]);
+    expect(stored().refused).toEqual({});
+  });
+
+  it("T27 a refusal that is not listed (400) reads as 'other'", async () => {
+    port.submitProof.mockResolvedValue(verified);
+    cash.enterMissionCash.mockResolvedValue({ ok: false, reason: "invalidRequest" });
+    act(() => mem().queueCash(cashItem()));
+    await retry();
+    expect(mem().refusedCash[0]?.reason).toBe("other");
+  });
+
+  it("T27 a finished delivery whose cash is sent is dropped at the next load; one still waiting stays", async () => {
+    act(() => {
+      mem().finish("m3", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+      mem().finish("m2", { trackingCode: "FG-Y", at: NOW, cashMillimes: 48_500 });
+      mem().queueCash(cashItem("m2"));
+    });
+    port.submitProof.mockResolvedValue(offline);
+    // m3: entered and sent long ago (simulated in the row); m2: its entry is still queued.
+    const row = stored();
+    row.finished.m3.cashEntered = true;
+    localStorage.setItem("fg.driver.queue.d1", JSON.stringify(row));
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<Probe />));
+    expect(mem().finished("m3")).toBeNull();
+    expect(mem().finished("m2")).not.toBeNull();
+  });
 });

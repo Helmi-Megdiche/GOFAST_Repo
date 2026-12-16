@@ -1,9 +1,11 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr, cn } from "@fastgo/ui";
 import { Money } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
 import type { CashCeiling, CashSegment, CashSession } from "@/lib/data";
 import { useCash } from "@/lib/use-cash";
 
@@ -30,6 +32,18 @@ export function CashScreen() {
   const tApp = useTranslations("driverApp");
   const locale = useLocale();
   const { load, reload } = useCash();
+  const { delivery } = useMissions();
+  // A cash entry that waits for the network is not in the session yet: send it first, read the caisse again once it is gone.
+  const queued = delivery.items.some((i) => i.kind === "cash");
+  const wasQueued = useRef(queued);
+  useEffect(() => {
+    if (queued) void delivery.retry();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (wasQueued.current && !queued) void reload();
+    wasQueued.current = queued;
+  }, [queued, reload]);
 
   if (load.status !== "ok")
     return (
@@ -63,7 +77,7 @@ export function CashScreen() {
           <p className="text-muted">{t("emptyBody")}</p>
         </div>
       ) : (
-        <OpenSession session={open} />
+        <OpenSession session={open} queued={queued} />
       )}
       {pending === null ? null : (
         <section className="mx-4 mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
@@ -84,9 +98,11 @@ export function CashScreen() {
   );
 }
 
-function OpenSession({ session }: { session: CashSession }) {
+function OpenSession({ session, queued }: { session: CashSession; queued: boolean }) {
   const t = useTranslations("driverApp.cash");
   const locale = useLocale();
+  const tOffline = useTranslations("driverApp.offline");
+  const { delivery } = useMissions();
   const ceilings = session.ceilings;
   return (
     <>
@@ -116,8 +132,8 @@ function OpenSession({ session }: { session: CashSession }) {
                       />
                     </div>
                     <p className="text-xs text-on-inverse-muted">
-                      {t(`segment.${segment}`)} :{" "}
                       {t.rich("ceilingLine", {
+                        segment: t(`segment.${segment}`),
                         held: () => <Money millimes={c.heldMillimes} />,
                         ceiling: () => <Money millimes={c.ceilingMillimes} />,
                       })}
@@ -192,9 +208,29 @@ function OpenSession({ session }: { session: CashSession }) {
               })}
             </p>
           )}
-          <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} size="lg" fullWidth>
-            {t("handover")}
-          </Button>
+          {queued ? (
+            <>
+              <Alert tone="warning" className="text-start">
+                {t("queuedBlock")}
+              </Alert>
+              <Button
+                variant="secondary"
+                size="lg"
+                fullWidth
+                disabled={delivery.sending}
+                onClick={() => void delivery.retry()}
+              >
+                {delivery.sending ? tOffline("sending") : tOffline("retry")}
+              </Button>
+              <Button size="lg" fullWidth disabled>
+                {t("handover")}
+              </Button>
+            </>
+          ) : (
+            <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} size="lg" fullWidth>
+              {t("handover")}
+            </Button>
+          )}
         </div>
       </div>
     </>

@@ -104,6 +104,40 @@ for (const locale of LOCALES) {
       await expect(page.getByTestId("cash-total")).toContainText(money(40_000));
     });
 
+    test("T27 LIV-08 LIV-10 the last parcel handed over offline: AL12 opens at once, its entry waits behind the proof, both go when the network is back", async ({
+      page,
+    }) => {
+      await signIn(page, locale.code);
+      await putMissions(page, { "mis-cod": arrived });
+      await goOnDuty(page, locale.code);
+      await page.goto(`/${locale.code}/missions/mis-cod/remise/${DELIVERY_PARCEL_COD}`);
+      await setOffline(page, true);
+      for (const digit of CODE_COD)
+        await page.getByRole("button", { name: digit, exact: true }).click();
+      await page.getByRole("button", { name: t.code.submit }).click();
+
+      // The proof waits; the cash is in the driver's hands, so AL12 opens without the server's answer.
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-cod/especes$`));
+      await page.getByLabel(t.cashEntry.amountLabel).fill(typed(40_000));
+      await page.getByLabel(t.cashEntry.reasonLabel).selectOption("paidLess");
+      await page.getByRole("button", { name: t.cashEntry.submitDifferent }).click();
+      await expect(page).toHaveURL(/termine$/);
+      expect(await queued(page)).toMatchObject([{ kind: "proof" }, { kind: "cash" }]);
+
+      await page.getByRole("link", { name: t.deliveryDone.next }).click();
+
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page
+        .getByRole("navigation", { name: t.tabs.label })
+        .getByRole("link", { name: t.tabs.cash })
+        .click();
+      await expect(page.getByTestId("cash-total")).toContainText(money(40_000), {
+        timeout: 15_000,
+      });
+      expect(await queued(page)).toHaveLength(0);
+    });
+
     test("T27 LIV-08 'J'ai reçu ce montant' keeps the expected amount in the caisse", async ({
       page,
     }) => {

@@ -5,6 +5,7 @@ import { millimesInputText, parseMillimes } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Button, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
 import { Money } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
 import { cashPort, type CashRefusal, type CashSession } from "@/lib/data";
 import { POLL_MS } from "@/lib/poll";
@@ -126,6 +127,10 @@ function Declare({
   const tApp = useTranslations("driverApp");
   const locale = useLocale();
   const keyFor = useKey();
+  const tCash = useTranslations("driverApp.cash");
+  const { delivery } = useMissions();
+  // A cash entry still queued is not in the expected total: the handover waits for it.
+  const queued = delivery.items.some((i) => i.kind === "cash");
   const [amount, setAmount] = useState(() => millimesInputText(session.expected.total, locale));
   const [error, setError] = useState<string | null>(null);
   const [alert, setAlert] = useState<string | null>(null);
@@ -133,7 +138,7 @@ function Declare({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || queued) return;
     const parsed = parseMillimes(amount, locale);
     if (!parsed.ok) return setError(t("amountInvalid"));
     if (parsed.millimes === null) return setError(t("amountMissing"));
@@ -171,12 +176,17 @@ function Declare({
           onChange={(event) => setAmount(event.target.value)}
         />
       </Field>
+      {queued ? (
+        <Alert tone="warning" className="text-start">
+          {tCash("queuedBlock")}
+        </Alert>
+      ) : null}
       {alert === null ? null : (
         <Alert tone="error" className="text-start">
           {alert}
         </Alert>
       )}
-      <Button type="submit" size="lg" fullWidth disabled={busy}>
+      <Button type="submit" size="lg" fullWidth disabled={busy || queued}>
         {busy ? t("sending") : t("declare")}
       </Button>
     </form>
@@ -311,6 +321,8 @@ function Done({ session }: { session: CashSession }) {
   const t = useTranslations("driverApp.handover");
   const locale = useLocale();
   const closed = session.status === "closed";
+  // R704: an unjustified gap is in the hands of management (`escalated`); `gapPending` is the accountant's.
+  const escalated = session.status === "escalated";
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
@@ -318,9 +330,13 @@ function Done({ session }: { session: CashSession }) {
           <Icon name="check" size="xl" />
         </span>
         <h2 className="font-display text-xl font-semibold">
-          {closed ? t("closedTitle") : t("gapPendingTitle")}
+          {closed ? t("closedTitle") : escalated ? t("escalatedTitle") : t("gapPendingTitle")}
         </h2>
-        {closed ? null : <p className="text-sm text-muted">{t("gapPendingBody")}</p>}
+        {closed ? null : (
+          <p className="text-sm text-muted">
+            {escalated ? t("escalatedBody") : t("gapPendingBody")}
+          </p>
+        )}
       </div>
       {session.receipts.length === 0 ? null : (
         <section className="flex flex-col gap-2">

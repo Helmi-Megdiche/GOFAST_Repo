@@ -179,6 +179,20 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
                 },
               },
             });
+            // LIV-08: the last parcel of a mission with cash. The server answers later, but the cash is in the driver's hands now: AL12
+            // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
+            const last = mission.items.every(
+              (i) => i.parcelId === parcelId || delivery.parcelState(i.parcelId) !== "inTransit",
+            );
+            if (last && mission.cashMillimes !== null) {
+              delivery.finish(mission.id, {
+                trackingCode: mission.trackingCode,
+                at: occurredAt,
+                cashMillimes: mission.cashMillimes,
+              });
+              void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+              return;
+            }
             void navigate(detail, { replace: true });
             return;
           }

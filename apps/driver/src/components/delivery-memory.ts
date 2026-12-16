@@ -15,6 +15,7 @@ import {
   type QueuedCash,
   type QueuedProof,
   type StoredFinished,
+  type StoredRefusedCash,
 } from "@/lib/offline-queue";
 
 /**
@@ -47,6 +48,8 @@ type Memory = {
   settled: Record<string, "handedOver" | "failed">;
   /** The FIFO queue (stored). */
   items: QueueItem[];
+  /** Cash entries the server refused for good, by mission, until the driver has read why (stored, AL15). */
+  refused: Record<string, StoredRefusedCash>;
   /** The wrong codes refused offline that no server answer has counted yet (stored). */
   wrong: Record<string, number>;
   /** Parcels that go to an agent (R401): the code screen and the photo screen both show the agent message (stored). */
@@ -57,6 +60,14 @@ type Memory = {
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+
+const STORED_REASONS: CashRefusal[] = [
+  "notFinished",
+  "notOpen",
+  "alreadyEntered",
+  "noCash",
+  "reasonRequired",
+];
 
 const fromStored = (driverId: string): Memory => {
   const stored = loadQueue(driverId);
@@ -94,6 +105,9 @@ export type DeliveryMemory = {
   queueCash(entry: CashEntryInput): void;
   /** True while the cash entry of this mission waits in the queue. */
   cashPending(missionId: string): boolean;
+  /** The cash entries the server refused for good (409, 422, 400): shown on AL15 with the reason, until dismissed. */
+  refusedCash: StoredRefusedCash[];
+  dismissRefusedCash(missionId: string): void;
   problem(parcelId: string): ParcelProblem | null;
   clearProblem(parcelId: string): void;
   finish(missionId: string, finished: FinishedDelivery): void;
@@ -125,8 +139,10 @@ export function useDeliveryMemory(deps: {
       ref.current = change(ref.current);
       setMemory(ref.current);
       // A write that fails keeps the memory: the screens go on, the queue is then lost on a reload (storage full or blocked).
-      const { items, wrong, locked, finished } = ref.current;
-      saveQueue(driverId, { items, wrong, locked, finished });
+      // Two tabs of the same driver overwrite each other's row (the last write wins, nothing is merged): the app is one phone, one tab
+      // (the PWA or the Android shell), and a second tab only reads the row at its start.
+      const { items, refused, wrong, locked, finished } = ref.current;
+      saveQueue(driverId, { items, refused, wrong, locked, finished });
     },
     [driverId],
   );
@@ -170,14 +186,17 @@ export function useDeliveryMemory(deps: {
           locked: gate ? { ...m.locked, [item.parcelId]: true } : m.locked,
         };
         if (outcome.ok && outcome.status === "verified") {
+          // The driver may have entered the cash behind this proof already (AL12 right after the offline handover): that row stays.
+          const known = m.finished[item.missionId];
           return {
             ...m,
             items,
             problems,
             settled: { ...m.settled, [item.parcelId]: "handedOver" },
             finished:
-              outcome.missionStatus === "finished"
-                ? {
+              outcome.missionStatus !== "finished" || known !== undefined
+                ? m.finished
+                : {
                     ...m.finished,
                     [item.missionId]: {
                       trackingCode: item.trackingCode,
@@ -187,15 +206,24 @@ export function useDeliveryMemory(deps: {
                       kind: "delivery" as const,
                       cashEntered: true,
                     },
-                  }
-                : m.finished,
+                  },
           };
         }
         // Refused for good: the parcel is still to be handed over, and the screen says why.
         const problem: ParcelProblem = outcome.ok
           ? { kind: "rejected", reason: outcome.reason ?? "stateChanged" }
           : { kind: "refusal", reason: outcome.reason };
-        return { ...m, items, problems: { ...problems, [item.parcelId]: problem } };
+        // The mission did not finish: the cash screen that was opened ahead of the answer has nothing to enter.
+        const open = m.finished[item.missionId];
+        return {
+          ...m,
+          items,
+          problems: { ...problems, [item.parcelId]: problem },
+          finished:
+            open !== undefined && !open.cashEntered
+              ? without(m.finished, item.missionId)
+              : m.finished,
+        };
       });
       return true;
     },
@@ -221,7 +249,28 @@ export function useDeliveryMemory(deps: {
       }
       const lost: CashRefusal[] = ["offline", "unavailable"];
       if (!result.ok && lost.includes(result.reason)) return false;
-      update((m) => ({ ...m, items: m.items.filter((i) => i !== item) }));
+      const refusal = result.ok ? null : result.reason;
+      update((m) => ({
+        ...m,
+        items: m.items.filter((i) => i !== item),
+        // Refused for good: kept for AL15 with the reason, never dropped without a word.
+        refused:
+          refusal === null
+            ? without(m.refused, item.missionId)
+            : {
+                ...m.refused,
+                [item.missionId]: {
+                  missionId: item.missionId,
+                  trackingCode: item.trackingCode,
+                  collectedMillimes: item.collectedMillimes,
+                  expectedMillimes: item.expectedMillimes,
+                  reason: STORED_REASONS.includes(refusal)
+                    ? (refusal as StoredRefusedCash["reason"])
+                    : "other",
+                  at: new Date().toISOString(),
+                },
+              },
+      }));
       return true;
     },
     [update],
@@ -233,7 +282,13 @@ export function useDeliveryMemory(deps: {
     setSending(true);
     try {
       // FIFO: the first item that cannot be sent stops the run, so a cash entry never goes before the proof that finishes its mission.
-      for (const item of [...ref.current.items]) {
+      // An item queued while the run is sending (the driver goes on) is sent in the same run: look again for one not tried yet, so
+      // none waits for the next `online` event. Each item is tried once per run, so an offline phone ends the loop at the first one.
+      const tried = new Set<QueueItem>();
+      for (;;) {
+        const item = ref.current.items.find((i) => !tried.has(i));
+        if (item === undefined) break;
+        tried.add(item);
         const go = item.kind === "proof" ? await sendProof(item) : await sendCash(item);
         if (!go) break;
       }
@@ -323,6 +378,7 @@ export function useDeliveryMemory(deps: {
           return {
             ...m,
             items: [...m.items, item],
+            refused: without(m.refused, entry.missionId),
             finished:
               done === undefined
                 ? m.finished
@@ -333,6 +389,10 @@ export function useDeliveryMemory(deps: {
       },
       cashPending: (missionId) =>
         memory.items.some((i) => i.kind === "cash" && i.missionId === missionId),
+      refusedCash: Object.values(memory.refused),
+      dismissRefusedCash(missionId) {
+        update((m) => ({ ...m, refused: without(m.refused, missionId) }));
+      },
       problem: (parcelId) => memory.problems[parcelId] ?? null,
       clearProblem(parcelId) {
         update((m) => {

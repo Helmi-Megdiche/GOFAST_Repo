@@ -2958,7 +2958,8 @@
       "amountMissing": "Saisissez le montant reçu.",
       "reasonMissing": "Choisissez une raison.",
       "noteMissing": "Ajoutez un commentaire.",
-      "newTotal": "Votre caisse passera à <amount></amount>."
+      "newTotal": "Votre caisse passera à <amount></amount>.",
+      "amountZero": "Le montant doit être d'au moins 0,001 TND."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}}",
@@ -2977,7 +2978,19 @@
       "retry": "Réessayer maintenant",
       "sending": "Envoi en cours…",
       "empty": "Rien n'est en attente d'envoi.",
-      "back": "Retour aux missions"
+      "back": "Retour aux missions",
+      "refusedHeading": "Encaissements non enregistrés",
+      "refusedLine": "<ltr>{code}</ltr>, <amount></amount>",
+      "refusedDismiss": "Compris",
+      "refusedBanner": "Un encaissement n'a pas été enregistré",
+      "refusal": {
+        "notFinished": "La livraison n'est pas terminée côté serveur : ce montant n'a pas été enregistré. Signalez-le à l'exploitation.",
+        "notOpen": "Votre caisse était déjà remise : ce montant n'a pas été ajouté. Signalez-le à l'exploitation.",
+        "alreadyEntered": "Un montant est déjà enregistré pour cette mission.",
+        "noCash": "Cette mission n'a pas d'encaissement.",
+        "reasonRequired": "Une raison est nécessaire pour ce montant. Signalez-le à l'exploitation.",
+        "other": "Ce montant n'a pas pu être enregistré. Signalez-le à l'exploitation."
+      }
     },
     "cash": {
       "title": "Ma caisse",
@@ -2985,7 +2998,7 @@
         "b2b": "Commandes de commerçants",
         "b2c": "Commandes de particuliers"
       },
-      "ceilingLine": "<held></held> sur un plafond de <ceiling></ceiling>",
+      "ceilingLine": "{segment} : <held></held> sur un plafond de <ceiling></ceiling>",
       "progressLabel": "Part du plafond utilisée : {segment}",
       "cod": "COD",
       "freight": "Frais de port",
@@ -3004,7 +3017,8 @@
       "pendingCounted": "La caisse a été comptée. Répondez au comptage.",
       "pendingOpen": "Voir la remise",
       "loadError": "La caisse n'a pas pu être chargée.",
-      "loadRetry": "Réessayer"
+      "loadRetry": "Réessayer",
+      "queuedBlock": "Un encaissement attend d'être envoyé. Envoyez-le avant de remettre votre caisse."
     },
     "handover": {
       "title": "Remise de caisse",
@@ -3049,7 +3063,9 @@
         "notOpen": "Cette remise est déjà déclarée. La caisse est actualisée.",
         "notCounted": "La caisse n'est pas encore comptée. La caisse est actualisée.",
         "offline": "Pas de réseau. Réessayez quand il est de retour."
-      }
+      },
+      "escalatedTitle": "Remise transmise à la direction",
+      "escalatedBody": "La direction traite l'écart."
     }
   },
   "pwa": {
