@@ -216,3 +216,10 @@ export function createAttemptKeys(make: () => string = () => crypto.randomUUID()
     },
   };
 }
+
+/** The mark of a list row (R701): `reached` wins over `warn`; `null` when both segments are ok or the session carries no ceilings (not open). */
+export function ceilingMark(s: Pick<CashSession, "ceilings">): "warn" | "reached" | null {
+  const states = [s.ceilings?.b2b.state, s.ceilings?.b2c.state];
+  if (states.includes("reached")) return "reached";
+  return states.includes("warn") ? "warn" : null;
+}

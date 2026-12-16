@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api";
 import {
   canCount,
+  ceilingMark,
   canResolve,
   countCashSession,
   createAttemptKeys,
@@ -230,5 +231,20 @@ describe("createAttemptKeys", () => {
     expect(keys.forAttempt("b")).toBe("k2");
     keys.done();
     expect(keys.forAttempt("b")).toBe("k3");
+  });
+});
+
+describe("ceilingMark", () => {
+  const seg = (state: "ok" | "warn" | "reached") => ({
+    held_millimes: 1,
+    ceiling_millimes: 2,
+    state,
+  });
+  it("T45 R701 reached wins over warn, warn on either segment, ok or no ceilings gives no mark", () => {
+    expect(ceilingMark({ ceilings: { b2b: seg("warn"), b2c: seg("reached") } })).toBe("reached");
+    expect(ceilingMark({ ceilings: { b2b: seg("warn"), b2c: seg("ok") } })).toBe("warn");
+    expect(ceilingMark({ ceilings: { b2b: seg("ok"), b2c: seg("warn") } })).toBe("warn");
+    expect(ceilingMark({ ceilings: { b2b: seg("ok"), b2c: seg("ok") } })).toBeNull();
+    expect(ceilingMark({ ceilings: null })).toBeNull();
   });
 });

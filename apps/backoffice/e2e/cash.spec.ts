@@ -287,6 +287,54 @@ test("T27 R304 an open session at its ceiling shows the blocked state, one below
   await expect(page.locator("main aside").getByRole("region", { name: /plafond/i })).toHaveCount(0);
 });
 
+test("T45 R701 logistics sees which drivers are near or at their ceiling on the A22 list", async ({
+  page,
+}) => {
+  const open1 = (
+    id: string,
+    name: string,
+    b2b: ReturnType<typeof ceilingState>,
+    b2c = ceilingState(10000, "ok"),
+  ) =>
+    cashSession({
+      id,
+      driver: { id: `7c1d7c1e-0a52-4c0e-9b6a-${id.slice(-12)}`, name },
+      ceilings: { b2b, b2c },
+    });
+  await fakeApi(page, {
+    me: me("logistics"),
+    cash: {
+      status: 200,
+      body: {
+        items: [
+          open1("9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d40", "Anis F.", ceilingState(400000, "warn")),
+          open1(
+            "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d41",
+            "Lina D.",
+            ceilingState(400000, "warn"),
+            ceilingState(500000, "reached"),
+          ),
+          open1("9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d42", "Sami K.", ceilingState(100000, "ok")),
+          ...ITEMS.filter((item) => item.status !== "open"),
+        ],
+        next_cursor: null,
+      },
+    },
+  });
+  await page.goto("/fr/caisses");
+  const row = (name: string) =>
+    page
+      .getByRole("row")
+      .filter({ has: page.getByRole("button", { name: `Ouvrir la caisse de ${name}` }) });
+  await expect(row("Anis F.").locator('[data-ceiling="warn"]')).toHaveText("Proche du plafond");
+  // reached wins over warn on the other segment
+  await expect(row("Lina D.").locator("[data-ceiling]")).toHaveCount(1);
+  await expect(row("Lina D.").locator('[data-ceiling="reached"]')).toHaveText("Plafond atteint");
+  await expect(row("Sami K.").locator("[data-ceiling]")).toHaveCount(0);
+  await expect(page.locator("main [data-ceiling]")).toHaveCount(2);
+  await checkPage(page, LOCALES[0]!);
+});
+
 test("DR29 the accountant resolves a gap: the reason is mandatory, then the decision is sent and the list read again", async ({
   page,
 }) => {

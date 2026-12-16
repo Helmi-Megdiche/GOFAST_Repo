@@ -45,7 +45,7 @@ import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { CashPanel } from "./cash-panel";
-import { CashStatusBadge } from "./cash-status";
+import { CashStatusBadge, CeilingMark } from "./cash-status";
 
 /**
  * A22 (FIN-06, DR27): the cash sessions, newest first. The address is the source of truth: status chips, late, the session open in the
@@ -266,7 +266,10 @@ function Row({
         )}
       </Td>
       <Td label={t("columns.status")}>
-        <CashStatusBadge session={session} />
+        <div className="flex flex-wrap gap-1">
+          <CashStatusBadge session={session} />
+          <CeilingMark session={session} />
+        </div>
       </Td>
     </Tr>
   );

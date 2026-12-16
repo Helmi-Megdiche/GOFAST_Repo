@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Badge, type BadgeTone } from "@fastgo/ui";
-import type { CashSession, CashStatus } from "@/lib/cash";
+import { ceilingMark, type CashSession, type CashStatus } from "@/lib/cash";
 
 const TONE: Record<CashStatus, BadgeTone> = {
   open: "neutral",
@@ -31,6 +31,18 @@ export function CashStatusBadge({ session }: { session: Pick<CashSession, "statu
       }
     >
       {t(session.status)}
+    </Badge>
+  );
+}
+
+/** The ceiling mark of an open session in the list (R701): near the ceiling or at it; nothing otherwise. */
+export function CeilingMark({ session }: { session: Pick<CashSession, "ceilings"> }) {
+  const t = useTranslations("backoffice.cash.panel");
+  const mark = ceilingMark(session);
+  if (!mark) return null;
+  return (
+    <Badge tone={mark === "reached" ? "danger" : "warning"} icon="warn">
+      <span data-ceiling={mark}>{mark === "reached" ? t("stateReached") : t("stateWarn")}</span>
     </Badge>
   );
 }
