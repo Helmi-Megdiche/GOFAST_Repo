@@ -179,10 +179,10 @@ Mission:
       description: >-
         The end of the acceptance delay (LIV-03). After it the mission can no longer be accepted or refused. The length of the
         delay is an admin setting, not a value of the contract: the cahier gives no number ("À mesurer au pilote", regles.md), so
-        it is null for now (PROVISIONAL, G-32) and LIV-03 needs a value before go-live. Null means no delay is set and the offer
+        the setting `mission_offer_seconds` has the PROVISIONAL default of 120 s (G-32, GOFAST decides). Null means no delay is set and the offer
         does not expire: the phone shows no countdown, and `expired` is answered only when a delay exists.
         R303: at `expires_at` with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible
-        driver (the worker ends the offer after `mission_offer_seconds` and re-offers the pickup). After 3 refusals the logistics manager is alerted (one `missionRefusals` alert): G-39, a team decision,
+        driver (the worker ends the offer after `mission_offer_seconds` and re-offers the pickup). After 3 refused or expired offers of one order (once per order; only offers that had an `expires_at` count as expired) the logistics manager is alerted (one `missionRefusals` alert): G-39, a team decision,
         PROVISIONAL, admin setting `mission_refusals_alert`. There is no second delay setting.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     arrived_at:
@@ -259,7 +259,7 @@ MissionRefuseRequest:
 MissionPosition:
   type: object
   description: >-
-    The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional. For a delivery proof it is what
+    The driver's position when the phone has one (regles.md: "pour un livreur, sa position"). Optional, but required for a `photo` proof. For a delivery proof it is what
     R403 compares with the address.
   required: [lat, lng, accuracy_m]
   additionalProperties: false
@@ -369,7 +369,7 @@ ParcelProofRequest:
   properties:
     event_id: { $ref: "common.yaml#/ResourceId" }
     occurred_at:
-      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered.
+      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered, or when the photo or the signature was taken.
       $ref: "common.yaml#/UtcTimestamp"
     client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
     position: { $ref: "#/MissionPosition" }
@@ -380,7 +380,7 @@ DeliveryProof:
     `position` of the request required (400 `required` on `position` when it is missing). `signatureAndPhoto`: the recipient's
     signature as an image and one photo, the `position` optional. Both images come from `POST /v1/missions/{id}/photos` of the delivery
     mission (jpeg or png, scanned), each usable once. The strongest proof wins (regles.md section 4): the kinds accepted by the parcel's
-    `proof_level` are listed on `POST /v1/parcels/{id}/proofs`; a kind that the level does not take answers 422 `proofKindNotAllowed`.
+    `proof_level` are listed on `POST /v1/parcels/{id}/proofs`; a kind that the level does not take answers 422 `proofKindNotAllowed` on `proof.kind`.
   oneOf:
     - $ref: "#/DeliveryProofCode"
     - $ref: "#/DeliveryProofPhoto"
@@ -442,7 +442,7 @@ ProofStatus:
 ProofRejectReason:
   type: string
   description: >-
-    Why an offline proof was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
+    Why an offline proof (a code, a photo or a signature; a photo kind carries no `checked_offline` and always follows these rules) was rejected by the server (R402): `codeInvalid` (the full check failed), `timeOutOfWindow` (`occurred_at`
     breaks the time checks), `clockUntrusted` (`client_sent_at` is off by more than the skew), `missionEnded` (the queued proof was captured after the end: the order cancelled, the mission finished, or the parcel no longer `in_transit`; makes no compare), `stateChanged` (the proof was captured before the parcel left
     `in_transit` but received after: the code was compared and stored, the parcel did not move, an agent alert goes out, R407). Only `codeInvalid` counts for R401 and
     closes the `agentRequired` gate (R401 "codes faux répétés"; R402 asks only for a time check): `timeOutOfWindow`, `clockUntrusted`,
@@ -457,8 +457,8 @@ ProofResult:
     parcel_id: { $ref: "common.yaml#/ResourceId" }
     proof_status:
       description: >-
-        `verified`: the parcel is `handed_over` (`code_verified` true). `rejected`: only for an offline proof (`checked_offline:
-        true`). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof
+        `verified`: the parcel is `handed_over` (`code_verified` true for a code proof, false for a photo kind). `rejected`: only for an offline proof
+        (`checked_offline: true`) or a photo kind (never `checked_offline`, always the offline rules). For `codeInvalid`, `timeOutOfWindow`, `clockUntrusted` and `missionEnded` the parcel stays `in_transit` and the proof
         is stored with `code_verified` false. For `stateChanged` no state changes (the parcel already left `in_transit`; `code_verified`
         is the result of the compare; R407 alert). An agent alert goes out. The phone does not resend that queued item. After a time
         rejection an online proof stays open; only `codeInvalid` closes the `agentRequired` gate (R401).

@@ -1891,7 +1891,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     const d = String(find("assignMission").op.description);
     expect(d).toContain("G-39");
     expect(d).toContain("mission_refusals_alert");
-    expect(d).toContain("3 refusals");
+    expect(d).toContain("3 refused or expired offers");
     expect(String(props("Mission").expires_at?.description)).toContain("mission_refusals_alert");
   });
 
@@ -2422,6 +2422,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
   it("GH-230 review: gaps are stated, not hidden (S3)", () => {
     expect(String(schemas.ParcelProofRequest?.description)).toMatch(/LIV-07/);
     expect(description("createParcelProof")).toMatch(/not in this version \(follow-up\)/);
+    expect(description("createParcelProof")).toMatch(/`proofKindNotAllowed` on the field `proof\.kind`/);
   });
 
   it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {
