@@ -442,6 +442,61 @@ PublicTracking:
     parcel_outcomes:
       type: array
       items: { $ref: "common.yaml#/ParcelStatus" }
+RecipientLink:
+  type: object
+  description: >-
+    SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only.
+    No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here.
+  required: [tracking_number, status, eta_at, history, locale, sender_name, amount_due_millimes, address, landmark, instructions, parcels]
+  additionalProperties: false
+  properties:
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    status: { $ref: "common.yaml#/OrderStatus" }
+    eta_at:
+      description: Same as `eta_at` of `PublicTracking`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    history:
+      type: array
+      description: The order's own events, oldest first (same items as `PublicTracking`).
+      items:
+        type: object
+        required: [status, at]
+        additionalProperties: false
+        properties:
+          status: { $ref: "common.yaml#/OrderStatus" }
+          at: { $ref: "common.yaml#/UtcTimestamp" }
+    locale:
+      description: The language of the link (R901).
+      $ref: "common.yaml#/Locale"
+    sender_name:
+      description: The company name for a merchant sender, null otherwise.
+      type: [string, "null"]
+    amount_due_millimes:
+      description: >-
+        What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight
+        when `freight_payer` is `recipient`. 0 when nothing is due.
+      $ref: "common.yaml#/Money"
+    address:
+      type: string
+      description: The delivery address line.
+    landmark: { type: [string, "null"] }
+    instructions:
+      type: string
+      description: The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none.
+    parcels:
+      type: array
+      description: The parcels of the order in position order; canceled parcels are left out.
+      items:
+        type: object
+        required: [position, status, delivery_code]
+        additionalProperties: false
+        properties:
+          position: { type: integer, minimum: 1 }
+          status: { $ref: "common.yaml#/ParcelStatus" }
+          delivery_code:
+            type: [string, "null"]
+            pattern: '^[0-9]{4}$'
+            description: The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state.
 CustomerLookup:
   type: object
   description: >-

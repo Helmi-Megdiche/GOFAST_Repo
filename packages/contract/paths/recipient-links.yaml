@@ -1,0 +1,33 @@
+get:
+  operationId: getRecipientLink
+  summary: Open the recipient's personal link
+  description: >-
+    Public, no account (SUI-02, R406). The token is a bearer secret: 22 base64url characters. A token of another shape
+    answers 400; an unknown token, an expired link and an order ended more than 24 h ago all answer the same 404.
+    Misses count like `getTracking` (T11), and every call counts in the 120 a minute of the IP. The answer carries
+    `Cache-Control: no-store`. The token is never logged nor sent back in an error. It sits in the path, so the
+    web page that holds it sends `Referrer-Policy: no-referrer`, and the edge writes no access log (infra/compose/Caddyfile;
+    only a request the WAF blocks or flags has its URI in the audit line). The `delivery_code` comes from
+    `delivery_codes.code_sealed` (AES-256-GCM, migration 0047, Helmi's ruling of 16 Dec 2026: the code reaches the
+    recipient only through this link), opened by the API for this answer only.
+  tags: [recipient-links]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: cahier
+  security: []
+  parameters:
+    - $ref: "../parameters.yaml#/RecipientLinkTokenPath"
+  responses:
+    "200":
+      description: The recipient's view of the delivery.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/RecipientLink" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
