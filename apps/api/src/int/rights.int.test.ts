@@ -495,6 +495,8 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "reason_note",
         "received_at",
       ],
+      // GH-230 (0048): the replay of a deliveryFailed reads its own failure rows.
+      SELECT: ["client_event_id", "mission_id", "occurred_at", "received_at"],
     },
   },
   "core.files": {
@@ -731,9 +733,13 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-293 (0046): `size` and `cod_millimes` for the dispatch queue (bulky, COD total).
   "core.parcels": {
     c: {
-      SELECT: ["attempts", "cod_millimes", "id", "order_id", "size", "status"],
+      SELECT: ["attempts", "barcode", "cod_millimes", "id", "order_id", "size", "status"], // barcode: GH-230 (0048), the parcel queue
       UPDATE: ["status"],
     },
+  },
+  // GH-230 (0048): the parcel queue reads the latest failure of a parcel.
+  "core.mission_failures": {
+    c: { SELECT: ["id", "occurred_at", "parcel_id", "photo_id", "reason_code", "reason_note"] },
   },
   // GH-26 R1 (0028): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
   "core.loss_declarations": {

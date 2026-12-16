@@ -174,6 +174,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listDispatchQueue",
       "listMissions",
       "listOrders",
+      "listParcels",
       "listRecipients",
       "listServices",
       "listTickets",

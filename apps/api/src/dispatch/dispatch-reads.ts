@@ -16,6 +16,9 @@ const CURSOR =
 /** What blocks an offer in the app and not a call (R305): the two reasons a phone assignment leaves out. */
 export const APP_ONLY_REASONS: readonly string[] = ["positionLost", "callOnly"];
 
+const PARCEL_CURSOR = /^([01])\|(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
+
+export type ParcelQueueQuery = { status: string[]; cursor?: string; limit: number };
 export type QueueQuery = { zone?: string; service?: string; cursor?: string; limit: number };
 
 /**
@@ -134,6 +137,60 @@ export class DispatchReads {
       const hint = pgHint(error);
       if (code === "55000" && (hint === "alreadyAssigned" || hint === "notAssignable"))
         throw new ApiError("STATE_CONFLICT", [{ name: "order", reason: hint }]);
+      throw error;
+    }
+  }
+
+  /**
+   * `GET /v1/parcels` (BO-09, DR09): the parcels in any of the states asked, the newest failure first, then the parcels that never failed
+   * (newest order first). The definer `core.parcel_queue` checks the stored role of the caller (403 for any other).
+   */
+  async parcels(actor: Actor, q: ParcelQueueQuery): Promise<Schemas["ParcelQueueList"]> {
+    let after: [number, string, string] | null = null;
+    if (q.cursor) {
+      const m = PARCEL_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      if (!m || !isStorableTimestamp(m[2]!) || !UUID.test(m[3]!))
+        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+      after = [Number(m[1]), m[2]!, m[3]!];
+    }
+    try {
+      const rows = (
+        await this.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select * from core.parcel_queue(${`{${q.status.join(",")}}`}::text[], ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1})`,
+          ),
+        )
+      ).rows as Row[];
+      const page = rows.slice(0, q.limit);
+      const last = page[page.length - 1];
+      return {
+        items: page.map((r) => ({
+          parcel_id: r.parcel_id as string,
+          barcode: r.barcode as string,
+          order_id: r.order_id as string,
+          tracking_number: r.tracking_number as string,
+          status: r.status as Schemas["ParcelQueueItem"]["status"],
+          attempts: Number(r.attempts),
+          last_failure:
+            r.failure_at == null
+              ? null
+              : {
+                  reason_code: r.failure_reason as Schemas["ParcelFailure"]["reason_code"],
+                  reason_note: (r.failure_note as string | null) ?? null,
+                  at: iso(r.failure_at),
+                  photo_id: (r.failure_photo as string | null) ?? null,
+                },
+        })),
+        next_cursor:
+          rows.length > q.limit && last
+            ? Buffer.from(
+                `${Number(last.cursor_g)}|${last.cursor_t as string}|${last.parcel_id as string}`,
+                "utf8",
+              ).toString("base64url")
+            : null,
+      };
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
       throw error;
     }
   }

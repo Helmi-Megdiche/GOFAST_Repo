@@ -113,9 +113,9 @@ describe("GH-205 DA3: createMissionEvent, layer one (the domain's move check bef
   });
 });
 
-describe("GH-230 B1: the events route refuses the types that are not built", () => {
-  it("deliveryFailed and an unknown type are 409 illegalMove on type, and the database is never called", async () => {
-    for (const type of ["deliveryFailed", "bogus"]) {
+describe("GH-230 B1: the events route refuses a type that does not exist", () => {
+  it("an unknown type is 409 illegalMove on type, and the database is never called", async () => {
+    for (const type of ["bogus", "handedOver"]) {
       const { s, sent } = service("accepted");
       const body = { ...(event() as object), type } as never;
       await expect(s.createMissionEvent(actor, "id", body), type).rejects.toMatchObject({
@@ -400,5 +400,104 @@ describe("GH-205 DA3 round 1: S1, S5, N6, N1", () => {
           : s.acceptMission(actor, "id");
       await expect(call, hint).rejects.toMatchObject({ code: name, fields });
     }
+  });
+});
+
+const PARCEL = "00000000-0000-4000-8000-0000000000f1";
+const entry = (extra: object = {}) => ({
+  parcel_id: PARCEL,
+  reason_code: "recipientAbsent",
+  photo_id: PHOTO,
+  offline_failed_attempts: 0,
+  ...extra,
+});
+const delivered = (parcels: unknown, extra: object = {}) =>
+  ({
+    event_id: "00000000-0000-4000-8000-0000000000ef",
+    occurred_at: NOW.toISOString(),
+    type: "deliveryFailed",
+    parcels,
+    ...extra,
+  }) as never;
+
+describe("T18 LIV-06 R502 GH-230 slice 4: deliveryFailed, the body is checked before any read (400)", () => {
+  it.each([
+    ["no parcels", delivered([]), "parcels", "required"],
+    ["parcels that is not a list", delivered("x"), "parcels", "required"],
+    ["an entry that is not an object", delivered(["x"]), "parcels[0]", "invalid"],
+    [
+      "a parcel_id that is not a uuid",
+      delivered([entry({ parcel_id: "x" })]),
+      "parcels[0].parcel_id",
+      "invalid",
+    ],
+    [
+      "a parcel named twice",
+      delivered([entry(), entry({ photo_id: "00000000-0000-4000-8000-0000000000a2" })]),
+      "parcels",
+      "duplicate",
+    ],
+    [
+      "a reason out of the list",
+      delivered([entry({ reason_code: "tired" })]),
+      "parcels[0].reason_code",
+      "invalid",
+    ],
+    [
+      "other without a note",
+      delivered([entry({ reason_code: "other" })]),
+      "parcels[0].reason_note",
+      "required",
+    ],
+    [
+      "a photo that is not a uuid",
+      delivered([entry({ photo_id: "x" })]),
+      "parcels[0].photo_id",
+      "invalid",
+    ],
+    [
+      "a negative offline count",
+      delivered([entry({ offline_failed_attempts: -1 })]),
+      "parcels[0].offline_failed_attempts",
+      "invalid",
+    ],
+    [
+      "a fractional offline count",
+      delivered([entry({ offline_failed_attempts: 1.5 })]),
+      "parcels[0].offline_failed_attempts",
+      "invalid",
+    ],
+    [
+      "a missing offline count",
+      delivered([entry({ offline_failed_attempts: undefined })]),
+      "parcels[0].offline_failed_attempts",
+      "invalid",
+    ],
+    [
+      "a latitude out of range",
+      delivered([entry()], { position: { lat: 91, lng: 10, accuracy_m: 5 } }),
+      "position.lat",
+      "invalid",
+    ],
+  ])("%s is a 400 on the field and nothing is sent", async (_n, body, name, reason) => {
+    const { s, sent } = service("arrived");
+    await expect(s.createMissionEvent(actor, "id", body)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name, reason }],
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("a good body goes to the deliveryFailed definer, with the note trimmed", async () => {
+    const { s, sent } = service("arrived");
+    await s.createMissionEvent(
+      actor,
+      "id",
+      delivered([entry({ reason_code: "other", reason_note: "  portail fermé " })]),
+    );
+    const call = sent.find((t) => t.includes("mission_delivery_failed"));
+    expect(call).toBeDefined();
+    expect(call).toContain("portail fermé");
+    expect(call).not.toContain("  portail");
   });
 });
