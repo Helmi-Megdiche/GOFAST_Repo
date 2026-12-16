@@ -95,6 +95,8 @@ export const pricingSettings = core.table("pricing_settings", {
   driverPresenceSeconds: integer("driver_presence_seconds").notNull().default(300),
   /** GH-293 (0046, R303, G-39, PROVISIONAL): the logistics manager is alerted after this many refusals of one order. NULL: no alert. */
   missionRefusalsAlert: integer("mission_refusals_alert").default(3),
+  /** GH-296 (0048, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
+  missionOfferSeconds: integer("mission_offer_seconds").default(120),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
