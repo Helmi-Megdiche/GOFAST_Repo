@@ -313,6 +313,40 @@ describe("the persisted queue (T16, LIV-10)", () => {
     expect(mem().finished("m1")).toBeNull();
   });
 
+  it("T27 a proof refused for good after the cash was entered: the row goes, the queued entry is withdrawn into AL15, nothing is sent", async () => {
+    act(() => mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 }));
+    port.submitProof.mockResolvedValue(offline);
+    act(() => mem().queueCash(cashItem()));
+    await act(async () => {});
+    expect(mem().finished("m1")).toMatchObject({ cashEntered: true });
+    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "invalidTime" }));
+    await retry();
+    // No redirect to AL13 through the finished row: the mission is still in progress.
+    expect(mem().finished("m1")).toBeNull();
+    expect(cash.enterMissionCash).not.toHaveBeenCalled();
+    expect(mem().cashPending("m1")).toBe(false);
+    expect(mem().refusedCash).toEqual([
+      expect.objectContaining({
+        missionId: "m1",
+        collectedMillimes: 40_000,
+        reason: "notFinished",
+      }),
+    ]);
+    expect(mem().problem(A)).not.toBeNull();
+  });
+
+  it("T27 a cash entry the server answers 409 notFinished lands in AL15 and takes the AL12 row back (no AL13)", async () => {
+    // The entry was already on its way when the proof was refused: it cannot be withdrawn, its own answer is shown.
+    act(() => mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 }));
+    cash.enterMissionCash.mockResolvedValue({ ok: false, reason: "notFinished" });
+    port.submitProof.mockResolvedValue(verified);
+    act(() => mem().queueCash(cashItem()));
+    await retry();
+    expect(mem().finished("m1")).toBeNull();
+    expect(mem().refusedCash).toHaveLength(1);
+    expect(mem().refusedCash[0]?.reason).toBe("notFinished");
+  });
+
   it("T27 a cash entry refused for good is kept for AL15 with its reason, survives a reload, and is dismissed", async () => {
     port.submitProof.mockResolvedValue(verified);
     cash.enterMissionCash.mockResolvedValue({ ok: false, reason: "notOpen" });

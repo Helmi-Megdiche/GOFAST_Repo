@@ -213,16 +213,30 @@ export function useDeliveryMemory(deps: {
         const problem: ParcelProblem = outcome.ok
           ? { kind: "rejected", reason: outcome.reason ?? "stateChanged" }
           : { kind: "refusal", reason: outcome.reason };
-        // The mission did not finish: the cash screen that was opened ahead of the answer has nothing to enter.
-        const open = m.finished[item.missionId];
+        // The mission did not finish: the AL12 row has nothing to enter, whatever `cashEntered` says (it would send the driver
+        // to AL13 for a mission still in progress). A cash entry queued behind this proof is withdrawn on purpose, into
+        // `refused` (not silently removed): the driver sees on AL15 that the amount was never sent, and the server would
+        // only answer 409 notFinished. An entry already in flight cannot be withdrawn: sendCash lands its own 409 there.
+        const behind = m.items.find((i) => i.kind === "cash" && i.missionId === item.missionId);
         return {
           ...m,
-          items,
+          items: behind === undefined ? items : items.filter((i) => i !== behind),
           problems: { ...problems, [item.parcelId]: problem },
-          finished:
-            open !== undefined && !open.cashEntered
-              ? without(m.finished, item.missionId)
-              : m.finished,
+          refused:
+            behind?.kind === "cash"
+              ? {
+                  ...m.refused,
+                  [behind.missionId]: {
+                    missionId: behind.missionId,
+                    trackingCode: behind.trackingCode,
+                    collectedMillimes: behind.collectedMillimes,
+                    expectedMillimes: behind.expectedMillimes,
+                    reason: "notFinished" as const,
+                    at: new Date().toISOString(),
+                  },
+                }
+              : m.refused,
+          finished: without(m.finished, item.missionId),
         };
       });
       return true;
@@ -253,6 +267,8 @@ export function useDeliveryMemory(deps: {
       update((m) => ({
         ...m,
         items: m.items.filter((i) => i !== item),
+        // notFinished: the mission is not finished, so the AL12 row must not send the driver to AL13.
+        finished: refusal === "notFinished" ? without(m.finished, item.missionId) : m.finished,
         // Refused for good: kept for AL15 with the reason, never dropped without a word.
         refused:
           refusal === null
