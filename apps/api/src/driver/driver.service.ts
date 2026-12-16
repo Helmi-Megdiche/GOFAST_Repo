@@ -100,6 +100,9 @@ function positionOf(p: unknown, bad: (name: string, reason: string) => never): P
   if (!ok(q.accuracy_m, 0, Number.MAX_VALUE)) bad("position.accuracy_m", "invalid");
   return { lat: q.lat as number, lng: q.lng as number, accuracy: q.accuracy_m as number };
 }
+const isUuid = (v: unknown): v is string =>
+  typeof v === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const stamp = (v: unknown) => (v === null || v === undefined ? null : iso(v));
 const win = (a: unknown, b: unknown) =>
   a === null || a === undefined || b === null || b === undefined
@@ -644,6 +647,14 @@ export class DriverService {
       throw new ApiError("VALIDATION_FAILED", [
         { name: `parcels[${photo[2]}].photo_id`, reason: photo[1]! },
       ]);
+    const image =
+      hint === undefined
+        ? null
+        : /^(unknownPhoto|photoUsed):(photo_id|signature_photo_id)$/.exec(hint);
+    if (code === "22023" && image)
+      throw new ApiError("VALIDATION_FAILED", [{ name: `proof.${image[2]}`, reason: image[1]! }]);
+    if (code === "22023" && hint === "positionRequired")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "position", reason: "required" }]);
     if (code === "22023" && (hint === "unknownPhoto" || hint === "photoUsed"))
       throw new ApiError("VALIDATION_FAILED", [{ name: "photo_id", reason: hint }]);
     const indexed =
@@ -758,12 +769,31 @@ export class DriverService {
     const bad = (name: string, reason: string): never => {
       throw new ApiError("VALIDATION_FAILED", [{ name, reason }]);
     };
-    // Photo and signature kinds come in the next PR (LIV-07): until then any other kind is refused like a bad code.
-    if (body.proof?.kind !== "code")
-      throw new ApiError("VALIDATION_FAILED", [{ name: "proof.code", reason: "invalid" }]);
-    const proof = body.proof;
-    if (!new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(proof.code)))
-      bad("proof.code", "invalid");
+    // LIV-07: the body is checked by kind (RV-22: every refusal the input can reach answers 400 on its field before the database is asked).
+    const proof = body.proof as Schemas["DeliveryProof"] | undefined;
+    const kind = proof?.kind as string | undefined;
+    if (kind !== "code" && kind !== "photo" && kind !== "signatureAndPhoto")
+      bad("proof.kind", "invalid");
+    const imageIds: { photo: string; signature: string | null } | null =
+      proof?.kind === "photo"
+        ? { photo: proof.photo_id, signature: null }
+        : proof?.kind === "signatureAndPhoto"
+          ? { photo: proof.photo_id, signature: proof.signature_photo_id }
+          : null;
+    if (proof?.kind === "code") {
+      if (!new RegExp(`^[0-9]{${DELIVERY_CODE_DIGITS}}$`).test(String(proof.code)))
+        bad("proof.code", "invalid");
+    } else if (imageIds) {
+      if (!isUuid(imageIds.photo)) bad("proof.photo_id", "invalid");
+      if (imageIds.signature !== null && !isUuid(imageIds.signature))
+        bad("proof.signature_photo_id", "invalid");
+      // RV-22: the same image twice is the database's 400 too (kept there as the last line); the service answers it first.
+      if (
+        imageIds.signature !== null &&
+        imageIds.signature.toLowerCase() === imageIds.photo.toLowerCase()
+      )
+        bad("proof.photo_id", "photoUsed");
+    }
     if (!isStorableTimestamp(body.occurred_at) || Number.isNaN(Date.parse(body.occurred_at)))
       bad("occurred_at", "invalid");
     if (Date.parse(body.occurred_at) > received.getTime() + MISSION_EVENT_MAX_SKEW_MS)
@@ -771,21 +801,27 @@ export class DriverService {
     if (!isStorableTimestamp(body.client_sent_at) || Number.isNaN(Date.parse(body.client_sent_at)))
       bad("client_sent_at", "invalid");
     const pos = positionOf(body.position, bad);
+    if (proof?.kind === "photo" && pos.lat === null) bad("position", "required");
     // The instants go to the database in UTC: it refuses an offset past 15:59 that the contract's date-time allows (a 500 otherwise).
     const occurredAt = new Date(Date.parse(body.occurred_at)).toISOString();
     const sentAt = new Date(Date.parse(body.client_sent_at)).toISOString();
-    const hash = this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${proof.code}`);
     let r: {
-      outcome: "verified" | "rejected" | "codeInvalid" | "agentRequired" | "gate";
+      outcome:
+        "verified" | "rejected" | "codeInvalid" | "agentRequired" | "gate" | "kindNotAllowed";
       reason: Schemas["ProofRejectReason"] | null;
       attempts_left: number | null;
       mission_status: Schemas["MissionStatus"];
     };
     try {
       r = await this.d.db.withActor(actor, async (tx) => {
-        const res = await tx.execute(
-          sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${hash}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
-        );
+        const res =
+          proof?.kind === "code"
+            ? await tx.execute(
+                sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+              )
+            : await tx.execute(
+                sql`select core.parcel_proof_images(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${proof?.kind}, ${imageIds?.photo}::uuid, ${imageIds?.signature ?? null}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+              );
         return (res.rows[0] as { r: typeof r }).r;
       });
     } catch (error) {
@@ -799,8 +835,12 @@ export class DriverService {
           details: { attempts_left: Number(r.attempts_left) },
         },
       ]);
+    if (r.outcome === "kindNotAllowed")
+      throw new ApiError("RULE_REFUSED", [{ name: "proof.kind", reason: "proofKindNotAllowed" }]);
     if (r.outcome === "agentRequired" || r.outcome === "gate")
-      throw new ApiError("RULE_REFUSED", [{ name: "proof.code", reason: "agentRequired" }]);
+      throw new ApiError("RULE_REFUSED", [
+        { name: proof?.kind === "code" ? "proof.code" : "proof.kind", reason: "agentRequired" },
+      ]);
     return {
       parcel_id: parcelId,
       proof_status: r.outcome,

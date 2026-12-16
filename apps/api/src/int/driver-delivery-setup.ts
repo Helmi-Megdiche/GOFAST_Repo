@@ -334,6 +334,8 @@ export async function startDelivery() {
     staffPost,
     staffGet,
     photo,
+    /** A connection string of the test database ("postgres" is the superuser), for tests that need their own clients. */
+    url: testDb.url,
     stop,
   };
 }

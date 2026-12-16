@@ -97,6 +97,12 @@ export const pricingSettings = core.table("pricing_settings", {
   missionRefusalsAlert: integer("mission_refusals_alert").default(3),
   /** GH-296 (0048, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
   missionOfferSeconds: integer("mission_offer_seconds").default(120),
+  /** GH-230 (0050, R403, PROVISIONAL): a proof farther than this many metres from the recipient's address raises an alert. NULL: off. */
+  proofDistanceAlertM: integer("proof_distance_alert_m").default(500),
+  /** GH-230 (0050, R404, PROVISIONAL): this many delivery-proof alerts of one driver in the window escalate to operations. NULL: off. */
+  driverAlertsEscalateCount: integer("driver_alerts_escalate_count").default(3),
+  /** GH-230 (0050, R404, PROVISIONAL): the window of that count, in hours. NULL: off. */
+  driverAlertsWindowHours: integer("driver_alerts_window_hours").default(168),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */
