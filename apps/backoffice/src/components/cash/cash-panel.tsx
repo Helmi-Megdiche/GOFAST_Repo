@@ -94,14 +94,16 @@ export function CashPanel({ session, role, personId, onClose, onDone }: Props) {
       <KeyValue items={items} />
       {session.count_reason ? (
         <p className="text-sm">
-          <span className="text-muted">{t("countReason")} : </span>
-          {session.count_reason}
+          <span className="text-muted">
+            {t.rich("labelled", { label: t("countReason"), value: () => session.count_reason })}
+          </span>
         </p>
       ) : null}
       {session.driver_reason ? (
         <p className="text-sm">
-          <span className="text-muted">{t("driverReason")} : </span>
-          {session.driver_reason}
+          <span className="text-muted">
+            {t.rich("labelled", { label: t("driverReason"), value: () => session.driver_reason })}
+          </span>
         </p>
       ) : null}
       <Decisions session={session} />
@@ -129,9 +131,14 @@ function Receipts({ session }: { session: CashSession }) {
       <ul className="flex flex-col gap-1">
         {session.receipts.map((receipt) => (
           <li key={receipt.number}>
-            {receipt.party === "driver" ? t("receiptDriver") : t("receiptCashier")}
-            {" : "}
-            <bdi dir="ltr">{receipt.number}</bdi> <DateTime value={receipt.issued_at} />
+            {t.rich("labelled", {
+              label: receipt.party === "driver" ? t("receiptDriver") : t("receiptCashier"),
+              value: () => (
+                <>
+                  <bdi dir="ltr">{receipt.number}</bdi> <DateTime value={receipt.issued_at} />
+                </>
+              ),
+            })}
           </li>
         ))}
       </ul>
@@ -162,11 +169,16 @@ function Ceilings({ session }: { session: CashSession }) {
       <ul className="flex flex-col gap-1">
         {segments.map(({ key, label, state }) => (
           <li key={key} data-state={state.state}>
-            <span className="font-medium">{label}</span>
-            {" : "}
-            <Amount millimes={state.held_millimes} />
-            {" / "}
-            <Amount millimes={state.ceiling_millimes} />{" "}
+            {t.rich("labelled", {
+              label,
+              value: () => (
+                <>
+                  <Amount millimes={state.held_millimes} />
+                  {" / "}
+                  <Amount millimes={state.ceiling_millimes} />
+                </>
+              ),
+            })}{" "}
             <span className={tone[state.state]}>{stateLabel[state.state]}</span>
           </li>
         ))}
@@ -232,8 +244,9 @@ function useStep(onOk: () => void) {
     } else if (answer.status === "unauthorized") {
       reload();
     } else if (answer.status === "refused") {
-      // A refusal ends the attempt, a cut does not (the retry keeps its key).
-      keys.current.done();
+      // A refusal ends the attempt, a cut does not (the retry keeps its key). Busy (409) is
+      // "nothing was written, resend the same request": it keeps its key too (errors.yaml).
+      if (answer.refusal !== "busy") keys.current.done();
       setError(t(answer.refusal));
     } else setError(t("unavailable"));
   }

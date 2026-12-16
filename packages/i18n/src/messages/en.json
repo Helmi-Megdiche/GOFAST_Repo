@@ -2512,7 +2512,8 @@
         "stateOk": "Below the ceiling",
         "stateWarn": "Close to the ceiling",
         "stateReached": "Ceiling reached",
-        "ceilingReached": "Ceiling reached: the driver gets no new cash mission until the cash is handed over (R304)."
+        "ceilingReached": "Ceiling reached: the driver gets no new cash mission until the cash is handed over.",
+        "labelled": "{label}: <value></value>"
       },
       "resolve": {
         "legend": "Decision",

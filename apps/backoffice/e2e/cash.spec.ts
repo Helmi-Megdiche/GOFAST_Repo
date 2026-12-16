@@ -193,6 +193,9 @@ test("T27 the panel shows freight, COD, expected, who counted and the gap; openi
   await expect(panel).toContainText("16,500 TND");
   await expect(panel).toContainText("COD");
   await expect(panel).toContainText("48,500 TND");
+  await expect(
+    panel.locator("dt", { hasText: /^Attendu$/ }).locator("xpath=following-sibling::dd[1]"),
+  ).toContainText("65,000 TND");
   await expect(panel).toContainText("Compté par Nadia B.");
   await expect(panel).toContainText("-5,000 TND");
   await expect(panel).toContainText("Billet manquant");
@@ -333,7 +336,7 @@ test("DR29 the accountant who declares the gap unjustified sends it to managemen
   });
 });
 
-test("DR29 only management decides an escalated session; the accountant is offered nothing", async ({
+test("DR29 management sees the escalation and the form to decide an escalated session", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("management"), cash: pages });
@@ -461,4 +464,38 @@ test("T27 a closed session is read only for everyone", async ({ page }) => {
   await page.goto(`/fr/caisses?caisse=${CASH_CLOSED}`);
   await expect(page.locator("main aside h2")).toBeVisible();
   await expect(page.locator("main aside form")).toHaveCount(0);
+});
+
+test("T27 R702 a busy refusal (409) shows the busy message and the retry sends the same Idempotency-Key", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("accountant", { user_id: "acc-other-accountant" }),
+    cash: pages,
+    cashStep: (_step, _call) =>
+      api.calls.filter((c) => c.method === "POST").length <= 1
+        ? {
+            status: 409,
+            body: {
+              error: {
+                code: "STATE_CONFLICT",
+                message: "x",
+                fields: [{ name: "request", reason: "busy" }],
+              },
+            },
+          }
+        : { status: 200, body: { ...ITEMS[2], status: "closed" } },
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_GAP}`);
+  const panel = page.locator("main aside");
+  await panel
+    .getByRole("textbox", { name: "Motif (obligatoire)", exact: true })
+    .fill("Erreur de caisse");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Le service est occupé");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect.poll(() => api.calls.filter((c) => c.method === "POST").length).toBe(2);
+  const sent = api.calls.filter((c) => c.method === "POST");
+  expect(sent[0]!.headers["idempotency-key"]).toBeDefined();
+  expect(sent[1]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
 });

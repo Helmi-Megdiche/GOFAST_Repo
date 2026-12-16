@@ -241,7 +241,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.next` | التالي | Suivant | [ ] |
 | `backoffice.cash.open` | فتح صندوق {name} | Ouvrir la caisse de {name} | [ ] |
 | `backoffice.cash.pagination` | صفحات الصناديق | Pages des caisses | [ ] |
-| `backoffice.cash.panel.ceilingReached` | بلغ السقف: لا يتلقى السائق مهمة نقدية جديدة حتى تُسلَّم الأموال (R304). | Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise (R304). | [ ] |
+| `backoffice.cash.panel.ceilingReached` | بلغ السقف: لا يتلقى السائق مهمة نقدية جديدة حتى تُسلَّم الأموال. | Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise. | [ ] |
 | `backoffice.cash.panel.ceilingsTitle` | النقد المحتفظ به مقابل السقف | Espèces détenues face au plafond | [ ] |
 | `backoffice.cash.panel.close` | إغلاق التفاصيل | Fermer le détail | [ ] |
 | `backoffice.cash.panel.cod` | الدفع عند الاستلام | COD | [ ] |
@@ -254,6 +254,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.expected` | المتوقّع | Attendu | [ ] |
 | `backoffice.cash.panel.freight` | رسوم الشحن | Frais de port | [ ] |
 | `backoffice.cash.panel.gap` | الفرق | Écart | [ ] |
+| `backoffice.cash.panel.labelled` | {label}: <value></value> | {label} : <value></value> | [ ] |
 | `backoffice.cash.panel.reason` | السبب: <bdi>{reason}</bdi> | Motif : <bdi>{reason}</bdi> | [ ] |
 | `backoffice.cash.panel.receiptCashier` | إيصال أمين الصندوق | Reçu du caissier | [ ] |
 | `backoffice.cash.panel.receiptDriver` | إيصال السائق | Reçu du livreur | [ ] |

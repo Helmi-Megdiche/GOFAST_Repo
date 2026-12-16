@@ -2512,7 +2512,8 @@
         "stateOk": "Sous le plafond",
         "stateWarn": "Proche du plafond",
         "stateReached": "Plafond atteint",
-        "ceilingReached": "Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise (R304)."
+        "ceilingReached": "Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise.",
+        "labelled": "{label} : <value></value>"
       },
       "resolve": {
         "legend": "Décision",
