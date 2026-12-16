@@ -209,10 +209,13 @@ export class CashService {
     mission: string,
     body: MissionCashIn,
   ): Promise<MissionCashOut> {
+    // null is "as expected"; an amount is at least 1 (a 0 would zero every line and leave a session that can never be declared)
     const collected =
       body.collected_millimes === null
         ? null
         : amountOf("collected_millimes", body.collected_millimes);
+    if (collected !== null && collected < 1)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "collected_millimes", reason: "invalid" }]);
     if (body.reason_note?.includes("\u0000"))
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "invalid" }]);
     const note = body.reason_note?.trim() || null;

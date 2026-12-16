@@ -246,11 +246,19 @@ describe("LIV-08 R703 enterMissionCash", () => {
       { collected_millimes: 2 ** 53 },
       { collected_millimes: 1.5 },
       { collected_millimes: -1 },
+      { collected_millimes: 0, reason: "paidLess" as const },
       { collected_millimes: 10, reason: "other" as const, reason_note: "a\u0000b" },
     ]) {
       const e = await refused(svc.enterMissionCash(actor("driver"), "m1", body));
       expect(e.code).toBe("VALIDATION_FAILED");
     }
+    expect(entries).toEqual([]);
+  });
+  it("T27 a 0 amount answers 400 on collected_millimes and changes nothing", async () => {
+    const { svc, entries } = entering();
+    const e = await refused(svc.enterMissionCash(actor("driver"), "m1", { collected_millimes: 0 }));
+    expect(e.code).toBe("VALIDATION_FAILED");
+    expect(JSON.stringify(e)).toContain("collected_millimes");
     expect(entries).toEqual([]);
   });
   const pg = (code: string, hint?: string) =>

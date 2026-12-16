@@ -91,7 +91,6 @@ declare
   v_reason text;
   v_note text := nullif(btrim(p_note), '');
   v_old bigint;
-  v_cutoff integer;
   v_warn integer;
   v_ceiling bigint;
   v_held_before bigint;
@@ -107,7 +106,7 @@ begin
   if v_role <> 'driver' or not found or v_mdriver is distinct from v_actor then
     raise exception 'mission not found' using errcode = 'no_data_found';
   end if;
-  if p_collected is not null and p_collected < 0 then
+  if p_collected is not null and p_collected < 1 then
     raise exception 'collected amount invalid' using errcode = 'invalid_parameter_value', hint = 'invalid';
   end if;
   if p_reason is not null and p_reason not in ('paidLess', 'paidMore', 'noChange', 'other') then
@@ -153,7 +152,7 @@ begin
   end if;
   v_stored_reason := case when v_reason = 'other' then 'other: ' || v_note else v_reason end;
 
-  select ps.cash_handover_cutoff_hour, ps.cash_warn_percent into v_cutoff, v_warn from core.pricing_settings ps;
+  select ps.cash_warn_percent into v_warn from core.pricing_settings ps;
   v_ceiling := gestion.cash_ceiling(v_segment);
   v_held_before := gestion.cash_held(v_actor, v_segment);
 

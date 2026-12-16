@@ -303,12 +303,75 @@ describe("T27 LIV-08 R703: POST /v1/missions/{id}/cash", () => {
     const { d, mission } = await finished(9000);
     for (const body of [
       { collected_millimes: -1, reason: "paidLess" },
+      { collected_millimes: 0, reason: "paidLess" },
       { collected_millimes: 10.5, reason: "paidLess" },
       { collected_millimes: 5000, reason: "forgot" },
       {},
     ])
       expect((await enter(d, mission, body)).statusCode).toBe(400);
     expect((await lines(mission))[0]).toMatchObject({ collected: 9000 });
+  });
+
+  it("T27 a 0 amount answers 400 and changes nothing", async () => {
+    const { d, mission } = await finished(12000, [30000], true);
+    const res = await enter(d, mission, { collected_millimes: 0, reason: "paidLess" });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.stringify(res.json())).toContain("collected_millimes");
+    expect((await lines(mission)).map((r: any) => [r.collected, r.reason])).toEqual([
+      [12000, null],
+      [30000, null],
+    ]);
+    expect(await alerts(d, "cashCollectionGap")).toBe(0);
+    // the session can still be declared with its full total
+    const detail = await session(d);
+    expect(
+      (
+        await call("POST", d, `/v1/cash-sessions/${detail.id}/handover`, {
+          declared_millimes: 42000,
+        })
+      ).statusCode,
+    ).toBe(200);
+  });
+
+  it("T27 two entries with different keys in parallel: one 200, one 409 alreadyEntered", async () => {
+    const { d, mission } = await finished(9000);
+    const [a, b] = await Promise.all([
+      enter(d, mission, { collected_millimes: 8000, reason: "paidLess" }),
+      enter(d, mission, { collected_millimes: 7000, reason: "paidLess" }),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    const lost = a.statusCode === 409 ? a : b;
+    const won = a.statusCode === 200 ? a : b;
+    expect(JSON.stringify(lost.json())).toContain("alreadyEntered");
+    expect((await lines(mission))[0]).toMatchObject({ collected: won.json().collected_millimes });
+    expect(await alerts(d, "cashCollectionGap")).toBe(1);
+  });
+
+  it("T27 a declare in parallel with an entry: the entry is 409 notOpen, or the declared total includes it", async () => {
+    const { d, mission } = await finished(9000);
+    const detail = await session(d);
+    const [entry, declared] = await Promise.all([
+      enter(d, mission, { collected_millimes: 5000, reason: "paidLess" }),
+      call("POST", d, `/v1/cash-sessions/${detail.id}/handover`, { declared_millimes: 9000 }),
+    ]);
+    expect(declared.statusCode).toBe(200);
+    const after = (await lines(mission))[0];
+    if (entry.statusCode === 409) {
+      expect(JSON.stringify(entry.json())).toContain("notOpen");
+      expect(after).toMatchObject({ collected: 9000 });
+    } else {
+      expect(entry.statusCode).toBe(200);
+      expect(after).toMatchObject({ collected: 5000 });
+    }
+    const total = Number(
+      (
+        await env.one(
+          "select sum(collected_millimes) as n from gestion.cash_entries where session_id = $1",
+          [detail.id],
+        )
+      ).n,
+    );
+    expect(total).toBe(after.collected);
   });
 
   it("T45 R701 a higher amount that crosses 80 % of the ceiling raises one ceilingWarn, and not twice", async () => {
