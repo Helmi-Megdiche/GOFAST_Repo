@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-16T06:51:13Z",
+    "readAt":  "2026-12-16T07:51:17Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -252,21 +252,41 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  301,
-                    "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique (draft)",
+                    "n":  309,
+                    "title":  "SUI-02 R406: recipient link GET in the contract (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "running",
+                    "detail":  "14 passed, 1 running",
+                    "group":  "running",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  307,
+                    "title":  "LIV-05 GH-49: driver app pickup scan and pickup failed (D2)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "green",
-                    "detail":  "14 of 14 passed",
+                    "detail":  "17 of 17 passed",
                     "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
-                       "state":  "running",
-                       "detail":  "3 passed, 4 running on d27d196 (Merge pull request #306 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "red",
+                       "detail":  "17 passed, 0 running on 1e41a6d (Merge pull request #308 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  308,
+                       "title":  "FIN-06 R304 R701: record the collected cash when a mission finishes (0052)",
+                       "at":  "2026-12-16T07:36:11Z"
+                   },
+                   {
+                       "n":  301,
+                       "title":  "LIV-09 R701 T45: cash ceiling warning to the driver and Logistique",
+                       "at":  "2026-12-16T07:06:52Z"
+                   },
                    {
                        "n":  306,
                        "title":  "SUI-01 GH-272: ETA on tracking, orders and the back-office late filter",
@@ -296,16 +316,6 @@
                        "n":  300,
                        "title":  "LIV-06 R501 R502 GH-230: failed delivery event and parcel queue (P1c slice 4)",
                        "at":  "2026-12-16T04:02:50Z"
-                   },
-                   {
-                       "n":  299,
-                       "title":  "FIN-06 GH-234 C4: back-office cash screen A22 (Caisses du jour)",
-                       "at":  "2026-12-16T03:43:49Z"
-                   },
-                   {
-                       "n":  297,
-                       "title":  "LIV-03 BO-06 R303 GH-296: offer timeout, next driver, alert after 3 refusals",
-                       "at":  "2026-12-16T03:21:22Z"
                    }
                ]
 }
