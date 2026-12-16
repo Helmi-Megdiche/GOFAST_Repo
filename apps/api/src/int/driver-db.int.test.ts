@@ -203,7 +203,7 @@ describe("GH-205: the definers", () => {
           and p.proname in ('driver_device_hint', 'driver_sign_in_row', 'driver_device_active', 'driver_me',
                             'remove_driver_device', 'touch_driver_device', 'driver_enrol', 'driver_create_account', 'set_driver_duty',
                             'driver_missions', 'accept_mission', 'refuse_mission', 'mission_arrived',
-                            'driver_devices_driver_check') order by 1`,
+                            'driver_devices_driver_check', 'driver_duty_track', 'record_positions') order by 1`,
     );
     const pinned = {
       prosecdef: true,
@@ -220,11 +220,14 @@ describe("GH-205: the definers", () => {
       { f: "driver_device_active", ...reader },
       { f: "driver_device_hint", ...reader },
       { f: "driver_devices_driver_check", ...writer, app: false },
+      { f: "driver_duty_track", ...writer, app: false },
       { f: "driver_enrol", ...writer, app: false },
+      { f: "driver_enrol", ...writer, app: false }, // GH-293 (0046): the form with a platform
       { f: "driver_me", ...reader },
       { f: "driver_missions", ...writer },
       { f: "driver_sign_in_row", ...reader },
       { f: "mission_arrived", ...writer },
+      { f: "record_positions", ...writer },
       { f: "refuse_mission", ...writer },
       { f: "remove_driver_device", ...writer },
       { f: "set_driver_duty", ...writer },
@@ -232,6 +235,7 @@ describe("GH-205: the definers", () => {
     ]);
     expect(fns.filter((f) => f.migrator).map((f) => f.f)).toEqual([
       "driver_create_account",
+      "driver_enrol",
       "driver_enrol",
     ]);
   });

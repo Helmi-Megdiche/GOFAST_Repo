@@ -137,13 +137,18 @@ export const ROWS: Row[] = [
   {
     id: "DR07",
     letters: { Ops: "V", Agt: "V", Log: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `dispatch queue and map: ${DISPATCH}`,
+    operations: [read("listDispatchQueue")],
+    missing: { what: "the map (no route, BO-06)", blockedBy: DISPATCH },
   },
   {
     id: "DR08",
     letters: { Ops: "G", Log: "G", Adm: "G" },
-    operations: [write("assignMission"), write("unassignMission")],
+    operations: [
+      write("assignMission"),
+      write("unassignMission"),
+      // GH-293: the drivers list carries phones; the contract gives it the roles of DR08 (not DR07: DR19 refuses Agent).
+      read("listDispatchDrivers"),
+    ],
   },
   {
     id: "DR09",
@@ -369,7 +374,7 @@ export const ROWS: Row[] = [
       blockedBy: "proof routes (#50)",
     },
   },
-  { id: "EX16", letters: { Livreur: "M" }, operations: [], blockedBy: "position route (#205)" },
+  { id: "EX16", letters: { Livreur: "M" }, operations: [write("createPositions")] },
   { id: "EX17", letters: { Livreur: "M" }, operations: [], blockedBy: "driver cash routes (#205)" },
 ];
 

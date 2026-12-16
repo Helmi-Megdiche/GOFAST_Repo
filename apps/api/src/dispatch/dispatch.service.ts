@@ -12,6 +12,7 @@ import {
 } from "@fastgo/domain";
 import type { EndReason, MissionStatus, OrderStatus, ParcelStatus } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
+import { APP_ONLY_REASONS } from "./dispatch-reads.ts";
 import type { Actor } from "../http/session.ts";
 
 export type LossDeclarationIn = components["schemas"]["LossDeclarationCreate"];
@@ -329,7 +330,8 @@ export class DispatchService {
           throw conflict("order", "notAssignable");
         if (!f.driverEligible)
           throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
-        const blocked = f.driverReasons[0];
+        // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.
+        const blocked = f.driverReasons.find((r) => via === "app" || !APP_ONLY_REASONS.includes(r));
         if (blocked) throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: blocked }]);
         return { kind: "assign", orderStatus: f.orderStatus, via, reasonNote };
       },

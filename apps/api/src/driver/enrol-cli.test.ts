@@ -19,6 +19,18 @@ describe("GH-205: the staging driver:enrol command", () => {
       phone: "+21698000111",
       label: undefined,
     });
+    // R305: the platform of the phone (absent: not judged), android or ios only
+    expect(parseArgs(["--driver", ID, "--platform", "ios"])).toEqual({
+      driver: ID,
+      label: undefined,
+      platform: "ios",
+    });
+    expect(
+      parseArgs(["--name", "Sami Trabelsi", "--phone", "+21698000111", "--platform", "android"]),
+    ).toMatchObject({
+      platform: "android",
+    });
+    expect(() => parseArgs(["--driver", ID, "--platform", "windows"])).toThrow(/android or ios/);
     for (const bad of [
       [],
       ["--driver", "x"],

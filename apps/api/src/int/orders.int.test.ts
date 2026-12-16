@@ -309,13 +309,20 @@ describe("definer functions", () => {
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
+      "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
+      "dispatch_counts",
+      "dispatch_drivers",
+      "dispatch_queue",
+      "dispatch_waiting",
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
       "driver_create_account",
       "driver_device_active",
       "driver_device_hint",
       "driver_devices_driver_check",
+      "driver_duty_track", // GH-293 (0046): the trigger that keeps the duty periods, owned by fastgo_driver_writer, called by nobody
       "driver_enrol",
+      "driver_enrol", // the form with a platform
       "driver_me",
       "driver_missions",
       "driver_sign_in_row",
@@ -345,6 +352,7 @@ describe("definer functions", () => {
       "pickup_arrivals",
       "recipient_link",
       "record_order_created",
+      "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
       "rehash_password",
       "remove_driver_device",
@@ -461,6 +469,8 @@ describe("definer functions", () => {
         "mission_pickup_failed",
         "create_mission_photo",
         "photo_file",
+        "driver_duty_track",
+        "record_positions",
       ];
       if (driverWriter.includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
@@ -477,6 +487,7 @@ describe("definer functions", () => {
             "mission_pickup_failed",
             "create_mission_photo",
             "photo_file",
+            "record_positions",
           ].includes(f.proname),
           ro: false,
           worker: false,
@@ -499,6 +510,11 @@ describe("definer functions", () => {
         "declare_loss",
         "driver_account_exists",
         "driver_block_reasons",
+        "dispatch_actor",
+        "dispatch_counts",
+        "dispatch_drivers",
+        "dispatch_queue",
+        "dispatch_waiting",
         "lock_assign",
         "lock_loss",
         "lock_mission",
@@ -526,6 +542,8 @@ describe("definer functions", () => {
           "assert_order_actor",
           "loss_json", // GH-26: internal, called by the other definers only
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
+          "dispatch_actor", // GH-293: internal, called by the dispatch reads only
+          "dispatch_waiting",
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),

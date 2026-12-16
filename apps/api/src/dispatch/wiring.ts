@@ -1,5 +1,6 @@
 import type { AppOptions } from "../app.module.ts";
 import type { Db } from "../db/index.ts";
+import { DispatchReads } from "./dispatch-reads.ts";
 import { DispatchController } from "./dispatch.controller.ts";
 import { DispatchRepo } from "./dispatch.repo.ts";
 import { DispatchService } from "./dispatch.service.ts";
@@ -15,6 +16,7 @@ export function dispatchOptions(deps: {
     controllers: [DispatchController],
     providers: [
       { provide: DispatchService, useValue: service },
+      { provide: DispatchReads, useValue: new DispatchReads(deps.db, deps.now) },
       { provide: DriverProfileService, useValue: new DriverProfileService(deps.db) },
     ],
   };

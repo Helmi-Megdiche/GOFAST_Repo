@@ -135,6 +135,16 @@ export class DriverController {
     return this.drivers.createMissionEvent(req.actor as Signed, id, body);
   }
 
+  @Post("positions")
+  @HttpCode(200)
+  @Operation("createPositions")
+  createPositions(
+    @Body() body: Schemas["PositionBatch"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["PositionBatchResult"]> {
+    return this.drivers.recordPositions(req.actor as Signed, body);
+  }
+
   @Get("devices")
   @HttpCode(200)
   @Operation("listDevices")

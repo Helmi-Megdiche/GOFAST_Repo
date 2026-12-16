@@ -1,0 +1,140 @@
+import type { components } from "@fastgo/contract";
+import { isStorableTimestamp } from "@fastgo/domain";
+import { sql } from "drizzle-orm";
+import type { Db } from "../db/index.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+
+type Schemas = components["schemas"];
+type Row = Record<string, unknown>;
+const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CURSOR =
+  /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
+
+/** What blocks an offer in the app and not a call (R305): the two reasons a phone assignment leaves out. */
+export const APP_ONLY_REASONS: readonly string[] = ["positionLost", "callOnly"];
+
+export type QueueQuery = { zone?: string; service?: string; cursor?: string; limit: number };
+
+/**
+ * BO-06, DR07, DR08. The two reads of the dispatch screen, answered by the definers of 0046 (they check the stored role of the caller, RV-19:
+ * the queue is Agent, Logistique, Opérations and Admin; the drivers list is Logistique, Opérations and Admin, it carries phones). The clock is
+ * read once per request (RV-08).
+ */
+export class DispatchReads {
+  private readonly now: () => Date;
+  constructor(
+    private readonly db: Db,
+    now?: () => Date,
+  ) {
+    this.now = now ?? (() => new Date());
+  }
+
+  /** `GET /v1/dispatch/queue`: one page of the waiting orders and the counts of the header. */
+  async queue(actor: Actor, q: QueueQuery): Promise<Schemas["DispatchQueue"]> {
+    let after: [string, string, string] | null = null;
+    if (q.cursor) {
+      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      if (!m || !isStorableTimestamp(m[1]!) || !isStorableTimestamp(m[2]!) || !UUID.test(m[3]!))
+        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+      after = [m[1]!, m[2]!, m[3]!];
+    }
+    const at = this.now().toISOString();
+    try {
+      const { rows, counts } = await this.db.withActor(actor, async (tx) => ({
+        rows: (
+          await tx.execute(
+            sql`select * from core.dispatch_queue(${q.zone ?? null}::uuid, ${q.service ?? null}::text, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1})`,
+          )
+        ).rows as Row[],
+        counts: (
+          await tx.execute(
+            sql`select waiting, drivers_on_run, drivers_available, refusals_alert_after from core.dispatch_counts(${at}::timestamptz)`,
+          )
+        ).rows[0] as Row,
+      }));
+      const page = rows.slice(0, q.limit);
+      const last = page[page.length - 1];
+      return {
+        items: page.map((r) => ({
+          order_id: r.order_id as string,
+          tracking_number: r.tracking_number as string,
+          service: r.service as Schemas["DispatchQueueItem"]["service"],
+          pickup_slot: { start_at: iso(r.slot_start), end_at: iso(r.slot_end) },
+          departure: {
+            zone_id: r.departure_zone_id as string,
+            zone_name: r.departure_zone_name as string,
+          },
+          arrival: {
+            zone_id: r.arrival_zone_id as string,
+            zone_name: r.arrival_zone_name as string,
+          },
+          parcel_count: Number(r.parcel_count),
+          cod_total_millimes: Number(r.cod_total),
+          payment_mode: r.payment_mode as Schemas["DispatchQueueItem"]["payment_mode"],
+          fragile: r.fragile as boolean,
+          bulky: r.bulky as boolean,
+          waiting_since: iso(r.waiting_since),
+          refusals: Number(r.refusals),
+        })),
+        next_cursor:
+          rows.length > q.limit && last
+            ? Buffer.from(
+                `${last.cursor_slot as string}|${last.cursor_wait as string}|${last.order_id as string}`,
+                "utf8",
+              ).toString("base64url")
+            : null,
+        counts: {
+          waiting: Number(counts.waiting),
+          drivers_on_run: Number(counts.drivers_on_run),
+          drivers_available: Number(counts.drivers_available),
+        },
+        refusals_alert_after:
+          counts.refusals_alert_after === null ? null : Number(counts.refusals_alert_after),
+      };
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
+  /** `GET /v1/dispatch/drivers`: every active driver account judged for one order; 404 unknown order, 409 `alreadyAssigned` or `notAssignable`. */
+  async drivers(actor: Actor, orderId: string): Promise<Schemas["DispatchDriverList"]> {
+    const at = this.now().toISOString();
+    try {
+      const rows = (
+        await this.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select * from core.dispatch_drivers(${orderId}::uuid, ${at}::timestamptz)`,
+          ),
+        )
+      ).rows as Row[];
+      return {
+        items: rows.map((r) => ({
+          driver_id: r.driver_id as string,
+          name: r.name as string,
+          phone: r.phone as string,
+          on_duty: r.on_duty as boolean,
+          last_seen_at: r.last_seen_at == null ? null : iso(r.last_seen_at),
+          device_platform: (r.device_platform as "android" | "ios" | null) ?? null,
+          active_missions: Number(r.active_missions),
+          vehicle_kind: (r.vehicle_kind as Schemas["DispatchDriver"]["vehicle_kind"]) ?? null,
+          position_at: r.position_at == null ? null : iso(r.position_at),
+          cash: null,
+          eligible: r.eligible as boolean,
+          reasons: r.reasons as Schemas["DispatchDriver"]["reasons"],
+        })),
+      };
+    } catch (error) {
+      const code = pgCode(error);
+      if (code === "42501") throw new ApiError("ACCESS_DENIED");
+      if (code === "P0002") throw new ApiError("NOT_FOUND");
+      const hint = pgHint(error);
+      if (code === "55000" && (hint === "alreadyAssigned" || hint === "notAssignable"))
+        throw new ApiError("STATE_CONFLICT", [{ name: "order", reason: hint }]);
+      throw error;
+    }
+  }
+}
