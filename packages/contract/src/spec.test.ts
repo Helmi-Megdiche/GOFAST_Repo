@@ -722,6 +722,7 @@ describe("GH-49 driver routes", () => {
         "createParcelProof",
         "createPositions",
         "declareCashHandover",
+        "enterMissionCash",
         "deleteDevice",
         "deleteSession",
         "getCashSession",
@@ -2539,9 +2540,41 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
       resolveCashGap: ["accountant", "management"],
       declareCashHandover: ["driver"],
       confirmCashCount: ["driver"],
+      enterMissionCash: ["driver"],
     };
     for (const [id, roles] of Object.entries(table))
       expect([...(opOf(id)["x-roles"] as string[])].sort(), id).toEqual([...roles].sort());
+  });
+
+  it("LIV-08 R703 R705: MissionCashRequest is closed, takes a nullable amount, the four reasons and a note", () => {
+    expect(schemas.MissionCashRequest?.additionalProperties).toBe(false);
+    expect(schemas.MissionCashRequest?.required).toEqual(["collected_millimes"]);
+    expect(JSON.stringify(props("MissionCashRequest").collected_millimes)).toContain('"null"');
+    expect(props("MissionCashRequest").collected_millimes).toMatchObject({ minimum: 1 });
+    expect(schemas.MissionCashReason?.enum).toEqual(["paidLess", "paidMore", "noChange", "other"]);
+    expect(
+      Object.keys(props("MissionCashRequest")).filter((k) => k.startsWith("expected")),
+    ).toEqual([]);
+  });
+
+  it("LIV-08: enterMissionCash gives its answer order, the 400 on reason_note and keeps expected amounts (R705)", () => {
+    const d = text("enterMissionCash");
+    expect(d).toMatch(/400 VALIDATION_FAILED `required` on `reason_note`/);
+    const order = [
+      "KEY_REUSED",
+      "404",
+      "`notFinished`",
+      "`noCash`",
+      "`alreadyEntered`",
+      "`notOpen`",
+      "`reasonRequired`",
+      "`reason_note`",
+    ];
+    const tail = d.slice(d.indexOf("The order of the answers"));
+    const at = order.map((w) => tail.indexOf(w));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(d).toMatch(/expected\s+amounts never change \(R705\)/);
   });
 
   it("R705: CashCountRequest has no expected* property and is closed", () => {
@@ -2557,11 +2590,12 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
     ["countCashSession", ["notDeclared", "reasonRequired"]],
     ["confirmCashCount", ["notCounted", "reasonRequired"]],
     ["resolveCashGap", ["notPending", "reasonRequired", "countedBySelf"]],
+    ["enterMissionCash", ["notFinished", "notOpen", "alreadyEntered", "noCash", "reasonRequired"]],
   ])("R702 R704 R705: %s describes each of its reasons", (id, reasons) => {
     for (const reason of reasons) expect(text(id), reason).toContain(`\`${reason}\``);
   });
 
-  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap"])(
+  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap", "enterMissionCash"])(
     "R202: %s is keyed, 409 is StateConflictOrKeyReused and 422 RULE_REFUSED is declared",
     (id) => {
       const responses = opOf(id).responses as Record<string, Json>;

@@ -288,3 +288,56 @@ CashResolveRequest:
     reason:
       type: string
       minLength: 1
+MissionCashReason:
+  type: string
+  description: >-
+    AL12, R703. Why the cash received differs from the expected amount. PROVISIONAL list (the cahier and the mockup give none; team
+    choice of 16 Dec 2026, admin-editable later): `paidLess` (the recipient or sender paid less), `paidMore` (paid more), `noChange`
+    (the driver had no change to give), `other` (with a note).
+  enum: [paidLess, paidMore, noChange, other]
+MissionCashRequest:
+  type: object
+  description: >-
+    LIV-08, AL12. `collected_millimes` null: the amount was received as expected. A number: the whole amount received for the mission;
+    when it differs from the expected total a `reason` is needed (422 `reasonRequired`), and `other` needs a `reason_note` (400
+    VALIDATION_FAILED `required` on `reason_note`, blank after trimming). A reason or a note sent with null or with the expected total is
+    ignored, and so is a note with a reason other than `other`.
+  required: [collected_millimes]
+  additionalProperties: false
+  properties:
+    collected_millimes:
+      description: >-
+        Null, or at least 1 millime: 0 answers 400 VALIDATION_FAILED. A cash mission that collected nothing was not handed over
+        against its cash (the parcel stays with the driver, failure flow); and a session whose lines all fell to 0 could never be
+        declared (`noCash`) and would block the driver (R304).
+      minimum: 1
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    reason: { $ref: "#/MissionCashReason" }
+    reason_note:
+      type: string
+      maxLength: 500
+MissionCash:
+  type: object
+  description: The cash of one mission as recorded on the driver's session (LIV-08). Sums of the mission's lines.
+  required:
+    - mission_id
+    - session_id
+    - expected_millimes
+    - collected_millimes
+    - reason
+    - reason_note
+    - entered_at
+  additionalProperties: false
+  properties:
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    session_id: { $ref: "common.yaml#/ResourceId" }
+    expected_millimes: { $ref: "common.yaml#/Money" }
+    collected_millimes: { $ref: "common.yaml#/Money" }
+    reason:
+      description: Null when the amount received is the expected one.
+      oneOf: [{ $ref: "#/MissionCashReason" }, { type: "null" }]
+    reason_note:
+      type: [string, "null"]
+    entered_at:
+      description: When the driver's entry was recorded (the API clock).
+      $ref: "common.yaml#/UtcTimestamp"
