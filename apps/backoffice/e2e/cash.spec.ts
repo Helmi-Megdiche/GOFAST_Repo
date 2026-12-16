@@ -359,7 +359,8 @@ test("DR29 the accountant resolves a gap: the reason is mandatory, then the deci
   expect(post).toHaveLength(1);
   expect(post[0]!.path).toBe(`/v1/cash-sessions/${CASH_GAP}/resolve`);
   expect(post[0]!.body).toEqual({ decision: "justified", reason: "Erreur de caisse" });
-  expect(api.calls.filter((c) => c.path === "/v1/cash-sessions")).toHaveLength(2);
+  // The list is read again after the success message shows: wait for it, do not race it.
+  await expect.poll(() => api.calls.filter((c) => c.path === "/v1/cash-sessions").length).toBe(2);
 });
 
 test("DR29 the accountant who declares the gap unjustified sends it to management", async ({
