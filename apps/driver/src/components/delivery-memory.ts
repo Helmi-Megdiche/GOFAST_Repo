@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   missionPort,
+  type ProofOutcome,
   type ProofRefusal,
   type ProofRejectReason,
   type ProofRequest,
@@ -31,7 +32,10 @@ export type FinishedDelivery = { trackingCode: string; at: string };
 type Memory = {
   settled: Record<string, "handedOver" | "failed">;
   pending: PendingProof[];
+  /** The wrong codes refused offline that no server answer has counted yet. */
   wrong: Record<string, number>;
+  /** Parcels that go to an agent (R401): the code screen and the photo screen both show the agent message. */
+  locked: Record<string, true>;
   finished: Record<string, FinishedDelivery>;
   problems: Record<string, ParcelProblem>;
 };
@@ -39,14 +43,26 @@ type Memory = {
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
-const EMPTY: Memory = { settled: {}, pending: [], wrong: {}, finished: {}, problems: {} };
+const EMPTY: Memory = {
+  settled: {},
+  pending: [],
+  wrong: {},
+  locked: {},
+  finished: {},
+  problems: {},
+};
 
 export type DeliveryMemory = {
   parcelState(parcelId: string): ParcelState;
-  /** The wrong codes this phone refused offline for the parcel. */
+  /** The wrong codes this phone refused offline for the parcel and that no server answer has counted yet. */
   wrongCount(parcelId: string): number;
   /** One more wrong code refused offline; returns the new count. */
   addWrong(parcelId: string): number;
+  /** The server processed an event that carried `count` of the offline wrongs: they are counted there, take them off (not zero: wrongs added meanwhile stay). */
+  reported(parcelId: string, count: number): void;
+  /** R401: the parcel goes to an agent. Kept for the session, whichever screen found out. */
+  lock(parcelId: string): void;
+  isLocked(parcelId: string): boolean;
   settle(parcelId: string, state: "handedOver" | "failed"): void;
   /** The proof was accepted offline: the parcel counts as handed over for the screens, the server answers later. */
   queue(proof: PendingProof): void;
@@ -60,6 +76,11 @@ export type DeliveryMemory = {
   /** Sends every pending proof again (the `online` event and the retry button). */
   retry(): Promise<void>;
 };
+
+/** The server counted the offline wrongs of this answer: 200, or 422 `codeInvalid` / `agentRequired`. Anything else keeps them. */
+export function proofProcessed(outcome: ProofOutcome): boolean {
+  return outcome.ok || outcome.reason === "codeInvalid" || outcome.reason === "agentRequired";
+}
 
 export function useDeliveryMemory(deps: {
   noteServerTime(iso: string): void;
@@ -95,9 +116,28 @@ export function useDeliveryMemory(deps: {
         // No network or a server that does not answer: keep it, and do not try the others.
         if (!outcome.ok && (outcome.reason === "offline" || outcome.reason === "unavailable"))
           break;
+        const sent =
+          item.request.proof.kind === "code" ? item.request.proof.offlineFailedAttempts : 0;
+        const gate =
+          (!outcome.ok && outcome.reason === "agentRequired") ||
+          (outcome.ok && outcome.status === "rejected" && outcome.reason === "codeInvalid");
         update((m) => {
           const pending = m.pending.filter((p) => p.parcelId !== item.parcelId);
           const problems = without(m.problems, item.parcelId);
+          // The server processed the event (200, 422 codeInvalid or agentRequired): it counted these wrongs.
+          const counted = proofProcessed(outcome)
+            ? {
+                wrong: {
+                  ...m.wrong,
+                  [item.parcelId]: Math.max(0, (m.wrong[item.parcelId] ?? 0) - sent),
+                },
+              }
+            : {};
+          m = {
+            ...m,
+            ...counted,
+            locked: gate ? { ...m.locked, [item.parcelId]: true } : m.locked,
+          };
           if (outcome.ok && outcome.status === "verified") {
             return {
               ...m,
@@ -148,6 +188,16 @@ export function useDeliveryMemory(deps: {
         update((m) => ({ ...m, wrong: { ...m.wrong, [parcelId]: next } }));
         return next;
       },
+      reported(parcelId, count) {
+        update((m) => ({
+          ...m,
+          wrong: { ...m.wrong, [parcelId]: Math.max(0, (m.wrong[parcelId] ?? 0) - count) },
+        }));
+      },
+      lock(parcelId) {
+        update((m) => ({ ...m, locked: { ...m.locked, [parcelId]: true } }));
+      },
+      isLocked: (parcelId) => memory.locked[parcelId] === true,
       settle(parcelId, state) {
         update((m) => {
           const problems = without(m.problems, parcelId);

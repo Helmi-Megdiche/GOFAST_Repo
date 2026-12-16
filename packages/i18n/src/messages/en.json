@@ -2839,7 +2839,6 @@
       "step": "Step 2 of 2: delivery",
       "stop": "Delivery address",
       "navigate": "Navigate",
-      "instruction": "Instruction",
       "cashTitle": "Cash to collect",
       "listTitle": "Parcels to hand over",
       "listLabel": "Parcels of the delivery",
@@ -2859,8 +2858,13 @@
         "rejected": "The final check refused this parcel: it is not handed over. An agent has been told.",
         "codeInvalid": "The code was refused at the final check.",
         "agentRequired": "Too many tries: an agent must validate this parcel.",
-        "other": "This parcel could not be validated. Do it again."
-      }
+        "other": "This parcel could not be validated. Do it again.",
+        "timeOutOfWindow": "The final check came too late: the parcel is not handed over. Enter the code while online.",
+        "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, then enter the code while online.",
+        "missionEnded": "The mission is over: this parcel can no longer be validated.",
+        "stateChanged": "The parcel's state has changed: refresh the mission."
+      },
+      "instructionLine": "Instruction: {note}"
     },
     "code": {
       "title": "Delivery code",
@@ -2876,7 +2880,6 @@
       "noCode": "No code",
       "wrong": "Wrong code. Tries left: <ltr>{count}</ltr>.",
       "wrongNoCount": "Wrong code. Check the code and try again.",
-      "offlineOk": "Code correct. Final check when the network is back.",
       "locked": "Too many wrong codes. An agent must validate this parcel: contact them.",
       "cannotCheck": "This code cannot be checked without a network. Wait for the network, then try again.",
       "agentOnly": "This parcel has a COD: an agent must validate by phone."

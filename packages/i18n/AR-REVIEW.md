@@ -1191,7 +1191,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: تواصل معه. | Trop de codes incorrects. Un agent doit valider ce colis : contactez-le. | [ ] |
 | `driverApp.code.noCode` | لا يوجد رمز | Pas de code | [ ] |
 | `driverApp.code.offline` | دون اتصال | Hors ligne | [ ] |
-| `driverApp.code.offlineOk` | الرمز صحيح. التحقق النهائي عند عودة الشبكة. | Code correct. Contrôle final au retour du réseau. | [ ] |
 | `driverApp.code.parcel` | الطرد: <ltr>{barcode}</ltr> | Colis : <ltr>{barcode}</ltr> | [ ] |
 | `driverApp.code.sending` | جارٍ التحقق… | Vérification… | [ ] |
 | `driverApp.code.submit` | متابعة | Continuer | [ ] |
@@ -1206,7 +1205,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.handFor` | تسليم الطرد {barcode} | Remettre le colis {barcode} | [ ] |
 | `driverApp.delivery.handedOver` | تم التسليم | Remis | [ ] |
 | `driverApp.delivery.inTransit` | للتسليم | À remettre | [ ] |
-| `driverApp.delivery.instruction` | تعليمات | Instruction | [ ] |
+| `driverApp.delivery.instructionLine` | تعليمات: {note} | Instruction : {note} | [ ] |
 | `driverApp.delivery.listLabel` | طرود التسليم | Colis de la livraison | [ ] |
 | `driverApp.delivery.listTitle` | الطرود المطلوب تسليمها | Colis à remettre | [ ] |
 | `driverApp.delivery.navigate` | التنقل | Naviguer | [ ] |
@@ -1216,9 +1215,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.pendingSending` | جارٍ التحقق… | Vérification en cours… | [ ] |
 | `driverApp.delivery.pendingTitle` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
 | `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
+| `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
 | `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
+| `driverApp.delivery.problem.missionEnded` | انتهت المهمة: لم يعد بالإمكان تأكيد هذا الطرد. | La mission est terminée : ce colis ne peut plus être validé. | [ ] |
 | `driverApp.delivery.problem.other` | تعذر تأكيد هذا الطرد. أعد المحاولة. | Ce colis n'a pas pu être validé. Faites-le de nouveau. | [ ] |
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
+| `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
+| `driverApp.delivery.problem.timeOutOfWindow` | وصل التحقق النهائي متأخرًا: لم يتم تسليم الطرد. أدخل الرمز عند توفر الشبكة. | Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau. | [ ] |
 | `driverApp.delivery.step` | الخطوة 2 من 2: التسليم | Étape 2 sur 2 : livraison | [ ] |
 | `driverApp.delivery.stop` | عنوان التسليم | Lieu de livraison | [ ] |
 | `driverApp.delivery.title` | التسليم | Livraison | [ ] |

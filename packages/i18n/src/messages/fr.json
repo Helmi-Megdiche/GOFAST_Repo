@@ -2839,7 +2839,6 @@
       "step": "Étape 2 sur 2 : livraison",
       "stop": "Lieu de livraison",
       "navigate": "Naviguer",
-      "instruction": "Instruction",
       "cashTitle": "À encaisser en espèces",
       "listTitle": "Colis à remettre",
       "listLabel": "Colis de la livraison",
@@ -2859,8 +2858,13 @@
         "rejected": "Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu.",
         "codeInvalid": "Le code a été refusé au contrôle final.",
         "agentRequired": "Trop d'essais : un agent doit valider ce colis.",
-        "other": "Ce colis n'a pas pu être validé. Faites-le de nouveau."
-      }
+        "other": "Ce colis n'a pas pu être validé. Faites-le de nouveau.",
+        "timeOutOfWindow": "Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau.",
+        "clockUntrusted": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau.",
+        "missionEnded": "La mission est terminée : ce colis ne peut plus être validé.",
+        "stateChanged": "L'état du colis a changé : actualisez la mission."
+      },
+      "instructionLine": "Instruction : {note}"
     },
     "code": {
       "title": "Code de remise",
@@ -2876,7 +2880,6 @@
       "noCode": "Pas de code",
       "wrong": "Code incorrect. Essais restants : <ltr>{count}</ltr>.",
       "wrongNoCount": "Code incorrect. Vérifiez le code et réessayez.",
-      "offlineOk": "Code correct. Contrôle final au retour du réseau.",
       "locked": "Trop de codes incorrects. Un agent doit valider ce colis : contactez-le.",
       "cannotCheck": "Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez.",
       "agentOnly": "Ce colis a un COD : un agent doit valider par téléphone."

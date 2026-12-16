@@ -5,17 +5,27 @@ import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
-import { missionPort, type Mission, type MissionRefusal, type ProofRefusal } from "@/lib/data";
+import {
+  missionPort,
+  type Mission,
+  type MissionRefusal,
+  type ProofPosition,
+  type ProofRefusal,
+} from "@/lib/data";
+import { proofProcessed } from "@/components/delivery-memory";
 import { checkOfflineProof, proofKinds } from "@/lib/delivery-proof";
+import { currentPosition } from "@/lib/position";
 
 /** The recipient's code has 4 digits (`checkOfflineCode`, contract `OfflineCheck`). */
 const CODE_LENGTH = 4;
+/** R403: the position of a code proof is best effort: one short try. */
+const BEST_EFFORT_POSITION_MS = 3000;
 const KEY =
   "flex h-15 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface font-mono text-2xl font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50";
 
 type Message =
   | { kind: "wrong"; left: number | null }
-  | { kind: "offlineOk" | "locked" | "cannotCheck" | "agentOnly" }
+  | { kind: "locked" | "cannotCheck" | "agentOnly" }
   | { kind: "refusal"; reason: MissionRefusal }
   | null;
 
@@ -38,10 +48,24 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const { noteServerTime, serverNowMs, refresh, delivery } = useMissions();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
-  const [blocked, setBlocked] = useState(false);
-  // The same code after an unanswered send is the same event (replay by event id); a new code is a new event.
-  const attempt = useRef<{ code: string; eventId: string; occurredAt: string } | null>(null);
+  // R401: locked on this screen, on the photo screen or by an earlier answer: the agent message, no more entry.
+  const [blocked, setBlockedState] = useState(() => delivery.isLocked(parcelId));
+  const [message, setMessage] = useState<Message>(() =>
+    delivery.isLocked(parcelId) ? { kind: "locked" } : null,
+  );
+  // The same code after an unanswered send is the same event (replay by event id); a new code is a new event. `reported` freezes the
+  // offline wrongs the event carries: the server adds them once per processed event, so they come off the memory when it answers.
+  const attempt = useRef<{
+    code: string;
+    eventId: string;
+    occurredAt: string;
+    reported: number;
+    position?: ProofPosition;
+  } | null>(null);
+  const setBlocked = (value: boolean) => {
+    if (value) delivery.lock(parcelId);
+    setBlockedState(value);
+  };
   const item = mission.items.find((i) => i.parcelId === parcelId);
   const kinds = proofKinds(mission.proofLevel);
   const hasOtherKind = kinds.length > 1;
@@ -55,25 +79,41 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (code.length !== CODE_LENGTH || busy || blocked || item === undefined) return;
-    if (attempt.current?.code !== code)
-      attempt.current = {
-        code,
-        eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
-      };
-    const { eventId, occurredAt } = attempt.current;
-    const wrong = delivery.wrongCount(parcelId);
-    const request = {
-      eventId,
-      occurredAt,
-      clientSentAt: new Date().toISOString(),
-      proof: { kind: "code" as const, code, checkedOffline: false, offlineFailedAttempts: wrong },
-    };
     setBusy(true);
     setMessage(null);
     try {
+      if (attempt.current?.code !== code) {
+        // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
+        const here = await currentPosition(BEST_EFFORT_POSITION_MS);
+        attempt.current = {
+          code,
+          eventId: crypto.randomUUID(),
+          occurredAt: new Date().toISOString(),
+          reported: delivery.wrongCount(parcelId),
+          ...(here === null ? {} : { position: here }),
+        };
+      }
+      const { eventId, occurredAt, reported, position } = attempt.current;
+      const wrong = delivery.wrongCount(parcelId);
+      const request = {
+        eventId,
+        occurredAt,
+        clientSentAt: new Date().toISOString(),
+        ...(position === undefined ? {} : { position }),
+        proof: {
+          kind: "code" as const,
+          code,
+          checkedOffline: false,
+          offlineFailedAttempts: reported,
+        },
+      };
       const out = await missionPort().submitProof(mission.id, parcelId, request);
       noteServerTime(out.serverNow);
+      // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
+      if (proofProcessed(out)) {
+        delivery.reported(parcelId, reported);
+        if (!out.ok) void refresh();
+      }
       if (out.ok) {
         if (out.status === "verified") {
           delivery.settle(parcelId, "handedOver");
@@ -84,6 +124,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           void refresh();
           return;
         }
+        // 200 `rejected`: show its reason; the code is not kept.
+        attempt.current = null;
+        setCode("");
         setMessage({ kind: "refusal", reason: "illegalMove" });
         return;
       }
@@ -99,7 +142,13 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           break;
         case "offline": {
           // R402: no answer at all. Keep the same event for the retry.
-          attempt.current = { code, eventId, occurredAt };
+          attempt.current = {
+            code,
+            eventId,
+            occurredAt,
+            reported,
+            ...(position === undefined ? {} : { position }),
+          };
           const check = await checkOfflineProof({
             offlineCheck: item.offlineCheck,
             parcelId,
@@ -114,7 +163,12 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
               trackingCode: mission.trackingCode,
               request: {
                 ...request,
-                proof: { kind: "code", code, checkedOffline: true, offlineFailedAttempts: wrong },
+                proof: {
+                  kind: "code",
+                  code,
+                  checkedOffline: true,
+                  offlineFailedAttempts: reported,
+                },
               },
             });
             void navigate(detail, { replace: true });
@@ -137,7 +191,13 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
         }
         case "unavailable":
           // The server did not give an answer we can use (401, 5xx): not "no network", no offline check. Same event on the retry.
-          attempt.current = { code, eventId, occurredAt };
+          attempt.current = {
+            code,
+            eventId,
+            occurredAt,
+            reported,
+            ...(position === undefined ? {} : { position }),
+          };
           setMessage({ kind: "refusal", reason: "unavailable" });
           break;
         default:
@@ -201,16 +261,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       {message === null ? null : message.kind === "refusal" ? (
         <RefusalAlert reason={message.reason} />
       ) : (
-        <Alert
-          tone={
-            message.kind === "offlineOk"
-              ? "success"
-              : message.kind === "agentOnly"
-                ? "info"
-                : "error"
-          }
-          className="text-start"
-        >
+        <Alert tone={message.kind === "agentOnly" ? "info" : "error"} className="text-start">
           {message.kind === "wrong"
             ? message.left === null
               ? t("wrongNoCount")
@@ -248,7 +299,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       <Button type="submit" size="lg" fullWidth disabled={code.length !== CODE_LENGTH || off}>
         {busy ? t("sending") : t("submit")}
       </Button>
-      {hasOtherKind ? (
+      {hasOtherKind && !blocked ? (
         <Button
           as={Link}
           to={`${detail}/remise/${parcelId}/photo`}
@@ -264,7 +315,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           size="lg"
           fullWidth
           variant="secondary"
-          onClick={() => setMessage({ kind: "agentOnly" })}
+          onClick={() => setMessage({ kind: blocked ? "locked" : "agentOnly" })}
         >
           {t("noCode")}
         </Button>

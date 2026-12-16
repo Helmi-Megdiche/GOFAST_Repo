@@ -4,6 +4,7 @@ import {
   base64urlToBytes,
   checkOfflineProof,
   proofKinds,
+  rejectedKey,
   type OfflineCheckInput,
 } from "./delivery-proof";
 
@@ -76,5 +77,16 @@ describe("T16 R402 offline code check", () => {
       await checkOfflineProof({ ...input, offlineCheck: { ...input.offlineCheck!, salt: "AAEC" } }),
     ).toEqual({ result: "none" });
     expect(await checkOfflineProof({ ...input, code: "12" })).toEqual({ result: "wrong" });
+  });
+});
+
+describe("rejectedKey (what a 200 rejected tells the driver)", () => {
+  it("T15 each rejected reason has its own message key, none gives the generic one", () => {
+    expect(rejectedKey("codeInvalid")).toBe("rejected");
+    expect(rejectedKey("timeOutOfWindow")).toBe("timeOutOfWindow");
+    expect(rejectedKey("clockUntrusted")).toBe("clockUntrusted");
+    expect(rejectedKey("missionEnded")).toBe("missionEnded");
+    expect(rejectedKey("stateChanged")).toBe("stateChanged");
+    expect(rejectedKey(null)).toBe("other");
   });
 });

@@ -13,10 +13,14 @@ const NOW = "2026-12-09T10:00:00.000Z";
 const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const SALT = "AAECAwQFBgcICQoLDA0ODw";
 const port = { submitProof: vi.fn() };
+let wrongs = 0;
 const delivery = {
   parcelState: vi.fn(() => "inTransit"),
-  wrongCount: vi.fn(() => 0),
-  addWrong: vi.fn(() => 1),
+  wrongCount: vi.fn(() => wrongs),
+  addWrong: vi.fn(() => ++wrongs),
+  reported: vi.fn(),
+  isLocked: vi.fn(() => false),
+  lock: vi.fn(),
   settle: vi.fn(),
   queue: vi.fn(),
   finish: vi.fn(),
@@ -78,6 +82,7 @@ async function type(code: string) {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  wrongs = 0;
   fingerprint = await offlineFingerprint(
     "4821",
     Uint8Array.from({ length: 16 }, (_, i) => i),
@@ -113,21 +118,53 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(host.textContent).toContain(t.genericError);
   });
 
-  it("T16 offline: the right code is queued with checked_offline, the same event is kept", async () => {
+  it("T16 offline: the right code is queued with checked_offline true and the event id and occurred_at of the online send", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));
     await type("4821");
     expect(delivery.queue).toHaveBeenCalledTimes(1);
-    const queued = delivery.queue.mock.calls[0]![0] as { request: { proof: unknown } };
+    const sent = port.submitProof.mock.calls[0]![2] as { eventId: string; occurredAt: string };
+    const queued = delivery.queue.mock.calls[0]![0] as {
+      request: { eventId: string; occurredAt: string; proof: unknown };
+    };
     expect(queued.request.proof).toMatchObject({ kind: "code", checkedOffline: true });
+    expect(queued.request.eventId).toBe(sent.eventId);
+    expect(queued.request.occurredAt).toBe(sent.occurredAt);
   });
 
-  it("T16 offline: a wrong code is refused and counted, locked at the limit", async () => {
+  it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));
-    delivery.addWrong.mockReturnValueOnce(1).mockReturnValueOnce(2);
     await type("1111");
     expect(delivery.queue).not.toHaveBeenCalled();
     expect(delivery.addWrong).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("Code incorrect");
+  });
+
+  it("T16 offline: the wrong code that reaches maxAttempts locks the entry and shows the agent message", async () => {
+    port.submitProof.mockResolvedValue(refused("offline"));
+    await type("1111");
+    expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(false);
+    await type("2222");
+    expect(delivery.addWrong).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain(t.code.locked);
+    expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    expect(delivery.lock).toHaveBeenCalledWith(PARCEL);
+  });
+
+  it("T16 offline: the event carries the unreported wrongs frozen at its creation, and the server's answer takes them off", async () => {
+    wrongs = 1;
+    port.submitProof.mockResolvedValueOnce({ ...refused("codeInvalid"), attemptsLeft: 2 });
+    await type("1111");
+    expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
+      proof: { offlineFailedAttempts: 1 },
+    });
+    expect(delivery.reported).toHaveBeenCalledWith(PARCEL, 1);
+  });
+
+  it("T16 offline: a send that got no answer keeps the wrongs (nothing is taken off)", async () => {
+    wrongs = 1;
+    port.submitProof.mockResolvedValue(refused("unavailable"));
+    await type("4821");
+    expect(delivery.reported).not.toHaveBeenCalled();
   });
 
   it("T15 online: a wrong code shows the attempts left, agentRequired blocks the entry", async () => {

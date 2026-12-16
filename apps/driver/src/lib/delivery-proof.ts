@@ -1,5 +1,5 @@
 import { checkOfflineCode, type ProofLevel } from "@fastgo/domain";
-import type { OfflineCheck } from "./data/ports";
+import type { OfflineCheck, ProofRejectReason } from "./data/ports";
 
 /**
  * LIV-06, LIV-07, R401, R402: the pure rules of the delivery proof on the phone.
@@ -72,5 +72,22 @@ export async function checkOfflineProof(input: OfflineCheckInput): Promise<Offli
   } catch {
     // A malformed parcel id or iteration count: nothing can be checked here.
     return { result: "none" };
+  }
+}
+
+/** The `driverApp.delivery.problem` key that tells a driver why a 200 `rejected` answer left the parcel to hand over. */
+export function rejectedKey(
+  reason: ProofRejectReason | null,
+): "rejected" | "timeOutOfWindow" | "clockUntrusted" | "missionEnded" | "stateChanged" | "other" {
+  switch (reason) {
+    case "codeInvalid":
+      return "rejected";
+    case "timeOutOfWindow":
+    case "clockUntrusted":
+    case "missionEnded":
+    case "stateChanged":
+      return reason;
+    default:
+      return "other";
   }
 }

@@ -14,7 +14,7 @@ import {
   type ProofInput,
   type ProofPosition,
 } from "@/lib/data";
-import { proofKinds } from "@/lib/delivery-proof";
+import { proofKinds, rejectedKey } from "@/lib/delivery-proof";
 import { preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
@@ -22,6 +22,7 @@ type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" | "needsNetwork" }
   | { kind: "sig" | "photoMissing" }
+  | { kind: "rejected"; key: ReturnType<typeof rejectedKey> }
   | null;
 type Pending = {
   eventId: string;
@@ -30,15 +31,19 @@ type Pending = {
   position?: ProofPosition;
 };
 
+/** R403: one short try for a position on a proof that does not need it; it never blocks the send. */
+const BEST_EFFORT_POSITION_MS = 3000;
+
 /**
  * AL11 (LIV-06, LIV-07, T16): the recipient has no code. Signature and photo (levels `codeOrPhotoWithPosition` and
  * `codeOrSignatureAndPhoto`), or a photo with the position when the level allows it and the phone gives one. At the cash-on-delivery
  * level there is no such path: an agent validates by phone (no number, no call button: the contract gives none).
  */
-function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
+export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.deliveryProof");
   const tc = useTranslations("driverApp.code");
   const tp = useTranslations("driverApp.pickup");
+  const td = useTranslations("driverApp.delivery");
   const locale = useLocale();
   const navigate = useNavigate();
   const { noteServerTime, refresh, delivery } = useMissions();
@@ -54,6 +59,9 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
+  // R401: the parcel goes to an agent (found out here or on the code screen).
+  const [gated, setGated] = useState(() => delivery.isLocked(parcelId));
+  const capturedAt = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const keys = useRef({ photo: "", signature: "" });
   const ids = useRef<{ photo: string | null; signature: string | null }>({
@@ -96,6 +104,7 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
     keys.current.photo = crypto.randomUUID();
     ids.current.photo = null;
+    capturedAt.current = new Date().toISOString();
     setProblem(null);
     setPhoto(ready);
   }
@@ -165,11 +174,18 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
           photoId: ids.current.photo,
         };
       }
+      // The position is optional off the photo kind: the one reading of the screen, else one short try.
+      const here =
+        typeof position === "object" && position !== null
+          ? position
+          : canPhotoOnly
+            ? null
+            : await currentPosition(BEST_EFFORT_POSITION_MS);
       pending.current = {
         eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
+        occurredAt: capturedAt.current ?? new Date().toISOString(),
         proof,
-        ...(photoOnly && typeof position === "object" && position !== null ? { position } : {}),
+        ...(here === null ? {} : { position: here }),
       };
     } catch {
       setProblem({ kind: "refusal", reason: "unavailable" });
@@ -202,9 +218,22 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
         return;
       }
       if (out.ok) {
+        // 200 `rejected`: the server stored the proof and used both images, so the next send needs fresh uploads.
         pending.current = null;
         setLocked(false);
-        return setProblem({ kind: "refusal", reason: "illegalMove" });
+        ids.current = { photo: null, signature: null };
+        keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
+        capturedAt.current = null;
+        setProblem({ kind: "rejected", key: rejectedKey(out.reason) });
+        void refresh();
+        return;
+      }
+      if (out.reason === "agentRequired") {
+        pending.current = null;
+        delivery.lock(parcelId);
+        setGated(true);
+        void refresh();
+        return;
       }
       if (out.reason !== "unavailable" && out.reason !== "offline") {
         pending.current = null;
@@ -215,7 +244,7 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
         keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
       }
       const reason: MissionRefusal =
-        out.reason === "codeInvalid" || out.reason === "agentRequired"
+        out.reason === "codeInvalid"
           ? "invalidRequest"
           : out.reason === "positionRequired" || out.reason === "proofKindNotAllowed"
             ? "invalidRequest"
@@ -228,13 +257,13 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
     }
   }
 
-  if (!allowed)
+  if (!allowed || gated)
     return (
       <div className="flex flex-col gap-5 px-4 py-4">
         <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
         <StepHeading>{t("noCode")}</StepHeading>
-        <Alert tone="info" className="text-start">
-          {tc("agentOnly")}
+        <Alert tone={gated ? "error" : "info"} className="text-start">
+          {gated ? tc("locked") : tc("agentOnly")}
         </Alert>
       </div>
     );
@@ -310,6 +339,10 @@ function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }
         <div ref={problemRef} tabIndex={-1} className="outline-none">
           {problem.kind === "refusal" ? (
             <RefusalAlert reason={problem.reason} />
+          ) : problem.kind === "rejected" ? (
+            <Alert tone="error" className="text-start">
+              {td(`problem.${problem.key}`)}
+            </Alert>
           ) : (
             <Alert tone="error" className="text-start">
               {problem.kind === "photo"

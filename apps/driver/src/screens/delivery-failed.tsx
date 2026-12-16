@@ -135,7 +135,11 @@ function FailStep({ mission }: { mission: Mission }) {
       const result = await missionPort().deliveryFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {
-        for (const p of event.parcels) delivery.settle(p.parcelId, "failed");
+        for (const p of event.parcels) {
+          // The server counted the offline wrongs this event carried.
+          delivery.reported(p.parcelId, p.offlineFailedAttempts);
+          delivery.settle(p.parcelId, "failed");
+        }
         if (result.mission.status === "finished")
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailed" } });
         else void navigate(detail);

@@ -6,6 +6,7 @@ import { Money } from "@/components/format";
 import { Directions } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
+import { rejectedKey } from "@/lib/delivery-proof";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 
 type Pending = { eventId: string; occurredAt: string };
@@ -83,10 +84,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         )}
         <p>{`${stop.street}, ${stop.delegation}`}</p>
         {stop.note === null ? null : (
-          <p className="text-sm">
-            <span className="text-muted">{t("instruction")} : </span>
-            <span className="font-semibold">{stop.note}</span>
-          </p>
+          <p className="text-sm font-semibold">{t("instructionLine", { note: stop.note })}</p>
         )}
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
@@ -151,7 +149,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
                     {problem === null ? null : (
                       <Alert tone="error" className="text-start">
                         {problem.kind === "rejected"
-                          ? t("problem.rejected")
+                          ? t(`problem.${rejectedKey(problem.reason)}`)
                           : problem.reason === "codeInvalid"
                             ? t("problem.codeInvalid")
                             : problem.reason === "agentRequired"

@@ -145,6 +145,32 @@ for (const locale of LOCALES) {
       await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
     });
 
+    test("T16 the typed code and the offline check never reach localStorage or sessionStorage, pending or settled", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      const secrets = [codeOf(DELIVERY_PARCEL_A), DELIVERY_SECRETS[DELIVERY_PARCEL_A]!.fingerprint];
+      const leaks = () =>
+        page.evaluate((needles) => {
+          const values: string[] = [];
+          for (const store of [localStorage, sessionStorage])
+            for (let i = 0; i < store.length; i += 1) {
+              const key = store.key(i) ?? "";
+              values.push(key, store.getItem(key) ?? "");
+            }
+          return needles.filter((n) => values.some((v) => v.includes(n)));
+        }, secrets);
+      expect(await leaks()).toEqual([]);
+      await setOffline(page, false);
+      await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
+      expect(await leaks()).toEqual([]);
+    });
+
     test("T16 offline: the last parcel pending, then the network is back ('online' event): sent by itself, mission ends", async ({
       page,
     }) => {
