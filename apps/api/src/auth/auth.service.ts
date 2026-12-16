@@ -8,6 +8,7 @@ import type { Actor } from "../http/session.ts";
 import type { Role } from "../http/spec.ts";
 import { type Keys, sixDigitCode } from "./crypto.ts";
 import { ipKey } from "./ip.ts";
+import { GoogleTokenInvalid, GoogleUnavailable, type GoogleVerifier } from "./google.ts";
 import { SMS_TOPIC } from "./outbox-worker.ts";
 import type { Passwords } from "./password.ts";
 import type { PhoneChecks, Purpose } from "./phone-check.ts";
@@ -48,6 +49,8 @@ export type Deps = {
   limiter: RateLimiter;
   /** The key of the second-factor secrets (T60): 32 bytes. */
   totpKey: Buffer;
+  /** GH-212: the check of Google ID tokens. Absent: the Google route answers 503 (no client ID configured). */
+  google?: GoogleVerifier;
   now?: () => Date;
 };
 
@@ -214,6 +217,217 @@ export class AuthService {
     return this.open(accountId, role);
   }
 
+  // ---- Google sign-in (R103, T07, GH-212) ------------------------------------------------------
+
+  /**
+   * The order of the plan (#212 v2): the per-IP limit, the token (401, or 503 when Google's keys cannot be read), then the account the
+   * identity points to. A known `sub` signs in; a known e-mail joins after the SMS code to its phone; a new person needs the terms, a
+   * phone check of `phone` (googlePhone) and a free phone. Staff and drivers are refused (403), a closed account is 401. Every refusal
+   * comes before any write; the phone check is looked at first (peek), then the taken phone, and spent only just before the create.
+   */
+  async googleSignIn(
+    body: components["schemas"]["GoogleSignInRequest"],
+    ctx: Ctx,
+  ): Promise<SignedIn> {
+    const byIp = await this.limit("google-ip", ipKey(ctx.ip), LIMITS.signInPerIp);
+    if (!byIp.allowed) throw this.tooMany(byIp.retryAfterMs);
+    if (!this.d.google) throw new ApiError("PROVIDER_UNAVAILABLE");
+    let who: { sub: string; email: string; name: string | null };
+    try {
+      who = await this.d.google.verify(body.credential);
+    } catch (error) {
+      if (error instanceof GoogleUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+      if (error instanceof GoogleTokenInvalid)
+        throw new ApiError("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }]);
+      throw error;
+    }
+    const row = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select id, role, status, phone_e164, locale, google_sub, matched from core.google_account(${who.sub}, ${who.email})`,
+        ),
+      )
+    ).rows[0] as
+      | {
+          id: string;
+          role: Role;
+          status: string;
+          phone_e164: string | null;
+          locale: string;
+          google_sub: string | null;
+          matched: "sub" | "email";
+        }
+      | undefined;
+
+    if (row) {
+      // R103: the cahier lists Particulier and Commerçant only; staff and drivers sign in elsewhere.
+      if (row.role !== "individual" && row.role !== "merchant") throw new ApiError("ACCESS_DENIED");
+      // Defence only: a closed account has neither e-mail nor Google identity left (R105), so it is never found here.
+      if (row.status !== "active") throw new ApiError("AUTH_REQUIRED");
+      // The e-mail's account is already joined to another Google identity: refused before any SMS (review B1). A join does not
+      // replace an identity; whether it should is a question for the supervisor (#212).
+      if (row.matched === "email" && row.google_sub !== null)
+        throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
+      if (row.matched === "email") await this.joinGoogle(row, who, body.link_code ?? null);
+      await this.d.limiter.undo(byIp.key);
+      await this.audit(
+        ctx,
+        row.matched === "email" ? "account.google.joined" : "signin.google",
+        row.id,
+      );
+      if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
+      return this.open(row.id, row.role);
+    }
+
+    // A new person (R103): phone first (Ala, 13 Dec), the terms (Helmi, 13 Dec), always an individual account (#189).
+    if (!body.phone_check_id)
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "phoneRequired" }]);
+    if (!body.phone)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "phone", reason: "required" }]);
+    const phone = this.phoneOf(body.phone);
+    if (body.terms_accepted !== true)
+      throw new ApiError("RULE_REFUSED", [{ name: "terms_accepted", reason: "termsRequired" }]);
+    // Peek, then refuse, then spend (RV-22 and review B1). The proof is looked at first, without spending it, so the answer for a
+    // taken phone is never given to a caller who does not hold a proof of that phone (no phone lookup); the taken phone is refused
+    // while the proof is still unspent; the proof is spent just before the create.
+    if (!(await this.d.checks.peek(body.phone_check_id, phone, "googlePhone")))
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+    const taken = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select 1 from core.login_account(${phone}, null)`),
+      )
+    ).rows.length;
+    // R101, #181: the phone of a light account (made by a guest order) is not taken: the person has just proved it by SMS, so the
+    // account becomes theirs, with its orders. Any other account on the phone (full, merchant, staff, driver) stays phoneTaken.
+    const light =
+      taken > 0 &&
+      (
+        (
+          await this.d.db.withNoActor((tx) =>
+            tx.execute(sql`select state from core.order_phone_account(${phone})`),
+          )
+        ).rows[0] as { state: string } | undefined
+      )?.state === "light";
+    if (taken > 0 && !light)
+      throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    // A lost race on the proof (two calls with the same id) is still `invalid` for the one that loses.
+    if (!(await this.d.checks.consume(body.phone_check_id, phone, "googlePhone")))
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+    const locale = body.locale ?? ctx.locale ?? "fr";
+    const at = this.now().toISOString();
+    let accountId: string | null;
+    let claimed = false;
+    try {
+      if (light) {
+        accountId = (
+          (
+            await this.d.db.withNoActor((tx) =>
+              tx.execute(
+                sql`select core.claim_light_account_google(${phone}, ${who.name}, ${who.email}, ${who.sub}, ${locale},
+                    ${at}::timestamptz) as id`,
+              ),
+            )
+          ).rows[0] as { id: string | null }
+        ).id;
+        claimed = accountId !== null;
+        // The light account was claimed by someone else between the read and the write: the phone is taken now.
+        if (!claimed) throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+      } else {
+        accountId = (
+          (
+            await this.d.db.withNoActor((tx) =>
+              tx.execute(
+                sql`select core.create_google_account(${who.name}, ${phone}, ${who.email}, ${who.sub}, ${locale},
+                    ${at}::timestamptz) as id`,
+              ),
+            )
+          ).rows[0] as { id: string }
+        ).id;
+      }
+    } catch (error) {
+      throw this.duplicate(error);
+    }
+    if (claimed && accountId) await this.d.sessions.destroyAll(accountId);
+    await this.d.limiter.undo(byIp.key);
+    await this.audit(
+      ctx,
+      claimed ? "account.google.claimed" : "account.google.created",
+      accountId as string,
+    );
+    if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
+    return this.open(accountId as string, "individual");
+  }
+
+  /**
+   * R103: a known e-mail joins its account after a code sent by SMS to the phone stored on that account (purpose `googleLink`, kept
+   * in Redis as an HMAC like every code). Without `link_code` the code is sent and the answer is 422 `linkCodeRequired`.
+   */
+  private async joinGoogle(
+    row: { id: string; phone_e164: string | null; locale: string },
+    who: { sub: string; email: string },
+    linkCode: string | null,
+  ): Promise<void> {
+    // R101: every active customer account has a phone; none here is a broken row, not a user error.
+    if (!row.phone_e164) throw new Error("google join: the account has no phone");
+    if (linkCode === null) {
+      const code = sixDigitCode(CODE_LENGTH);
+      const sent = await this.d.checks.send(
+        row.phone_e164,
+        "googleLink",
+        code,
+        this.linkScope(who.sub),
+      );
+      if (!sent.ok) throw this.tooMany(sent.retryAfterMs);
+      const payload = {
+        kind: "code",
+        purpose: "googleLink",
+        phone: row.phone_e164,
+        code,
+        locale: row.locale,
+      };
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(
+          sql`insert into core.outbox (topic, payload) values (${SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
+        ),
+      );
+      throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "linkCodeRequired" }]);
+    }
+    const r = await this.d.checks.verify(
+      row.phone_e164,
+      "googleLink",
+      linkCode,
+      this.linkScope(who.sub),
+    );
+    if (!r.ok) {
+      if (r.reason === "locked") throw this.tooMany(r.retryAfterMs);
+      throw new ApiError("RULE_REFUSED", [
+        { name: "link_code", reason: r.reason, details: { attempts_left: r.attemptsLeft } },
+      ]);
+    }
+    // The verify left a one-time proof in Redis; it is not needed (the join happens now), so it is burnt.
+    await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink", this.linkScope(who.sub));
+    try {
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.link_google(${row.id}::uuid, ${who.sub}, ${who.email}, ${this.now().toISOString()}::timestamptz)`,
+        ),
+      );
+    } catch (error) {
+      // A join raced with another one (the row changed after the read): the account is no longer free to join.
+      const code =
+        (error as { code?: string; cause?: { code?: string } }).cause?.code ??
+        (error as { code?: string }).code;
+      if (code === "23514")
+        throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
+      throw this.duplicate(error);
+    }
+  }
+
+  /** The join code is bound to the Google identity that asked for it (review S2): a code sent for one `sub` joins no other. */
+  private linkScope(sub: string): string {
+    return this.d.keys.mac("google-link", sub);
+  }
+
   /** R101: a taken phone or e-mail is a refusal of the rule, with the field that is taken. */
   private duplicate(error: unknown): unknown {
     const e = error as {
@@ -223,6 +437,9 @@ export class AuthService {
     const code = e.cause?.code ?? e.code;
     if (code !== "23505") return error;
     const where = `${e.cause?.constraint ?? ""} ${e.cause?.detail ?? ""}`;
+    // GH-212 (review N1): the same Google identity created or joined twice at once: it belongs to another account now.
+    if (/google_sub/i.test(where))
+      return new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
     const email = /email/i.test(where);
     return new ApiError("RULE_REFUSED", [
       { name: email ? "email" : "phone", reason: email ? "emailTaken" : "phoneTaken" },

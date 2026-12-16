@@ -243,3 +243,61 @@ describe("#181 core.claim_light_account (sign-up with the phone of a light accou
     expect(await claim(phone())).toBeNull();
   });
 });
+
+describe("GH-212 R101 core.claim_light_account_google (Google sign-up with the phone of a light account)", () => {
+  const claimG = (p: string, email: string, sub: string) =>
+    app.withNoActor((tx) =>
+      tx.execute(
+        sql`select core.claim_light_account_google(${p}, 'Sami Test', ${email}, ${sub}, 'en', ${AT}::timestamptz) as id`,
+      ),
+    );
+
+  it("claims a light account: keeps the id, sets name, e-mail, google_sub, locale, terms time; ends old sessions; null for the others", async () => {
+    const p = phone();
+    const id = await lightFor(p);
+    const before = (await one(`select sessions_valid_from from core.accounts where id = $1`, [id]))
+      .sessions_valid_from as Date;
+    expect(((await claimG(p, `g${n}@example.test`, `sub-${n}`)).rows[0] as { id: string }).id).toBe(
+      id,
+    );
+    const row = await one(
+      `select full_name, email, google_sub, locale, terms_accepted_at, password_hash, sessions_valid_from from core.accounts where id = $1`,
+      [id],
+    );
+    expect(row).toMatchObject({
+      full_name: "Sami Test",
+      email: `g${n}@example.test`,
+      google_sub: `sub-${n}`,
+      locale: "en",
+      password_hash: null,
+    });
+    expect((row.terms_accepted_at as Date).getTime()).toBe(new Date(AT).getTime());
+    expect((row.sessions_valid_from as Date).getTime()).toBeGreaterThan(before.getTime());
+    // now it is no longer light: a second claim, a full account and an unknown phone give null
+    expect(
+      ((await claimG(p, `h${n}@example.test`, `sub2-${n}`)).rows[0] as { id: string | null }).id,
+    ).toBeNull();
+    const f = phone();
+    await full(f);
+    expect(
+      ((await claimG(f, `i${n}@example.test`, `sub3-${n}`)).rows[0] as { id: string | null }).id,
+    ).toBeNull();
+    expect(
+      ((await claimG(phone(), `j${n}@example.test`, `sub4-${n}`)).rows[0] as { id: string | null })
+        .id,
+    ).toBeNull();
+  });
+
+  it("an e-mail held by another account raises unique_violation and leaves the light account as it was", async () => {
+    const holder = phone();
+    await full(holder);
+    const taken = `held${n}@example.test`;
+    await q(`update core.accounts set email = $2 where phone_e164 = $1`, [holder, taken]);
+    const p = phone();
+    const id = await lightFor(p);
+    await expectDbError(claimG(p, taken, `sub5-${n}`), /unique|duplicate/i);
+    expect(
+      (await one(`select google_sub from core.accounts where id = $1`, [id])).google_sub,
+    ).toBeNull();
+  });
+});

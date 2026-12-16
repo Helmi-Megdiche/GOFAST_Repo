@@ -2,7 +2,9 @@ import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { JoseGoogleVerifier } from "../auth/google.ts";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -135,7 +137,15 @@ beforeAll(async () => {
     );
   }
   // GH-25: the second-factor key too, and the back-office origin, for the staff sign-in route.
-  const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
+  // GH-212: a real token check against a local key set (no token Schemathesis makes can pass it: 401).
+  const googleKey = await generateKeyPair("RS256");
+  const google = new JoseGoogleVerifier(
+    ["test-client.apps.googleusercontent.com"],
+    createLocalJWKSet({
+      keys: [{ ...(await exportJWK(googleKey.publicKey)), kid: "k1", alg: "RS256" }],
+    }),
+  );
+  const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6), google };
   const auth = authOptions(
     { nodeEnv: "test", allowedOrigins: [ORIGIN, "https://backoffice.gofast.example"] },
     deps,
@@ -487,6 +497,16 @@ describe("Schemathesis against the contract", () => {
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${closerCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-212: the Google sign-in. A schema-valid body with a token no key signed is 401 (documented), which Schemathesis reads as
+  // "rejected" (`positive_data_acceptance`). The success paths are in google-signin.int.test.ts.
+  it("finds no difference on the Google sign-in", async () => {
+    await schemathesis(
+      ["createGoogleSession"],
+      ["unsupported_method", "positive_data_acceptance"],
+      [`Origin: ${ORIGIN}`],
     );
   });
 

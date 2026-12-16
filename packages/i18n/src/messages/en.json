@@ -1126,7 +1126,9 @@
       "chooserTitle": "Choose a Google account (simulation)",
       "chooserText": "Simulation: the real Google sign-in comes later.",
       "close": "Close",
-      "connectedAs": "{email}, signed in with Google"
+      "connectedAs": "{email}, signed in with Google",
+      "forbidden": "Google sign-in is for client and merchant accounts.",
+      "expired": "The Google sign-in has expired. Sign in with Google again."
     },
     "signIn": {
       "title": "Sign in to your account",
@@ -1224,7 +1226,8 @@
       "emailSubmit": "Get the code by email",
       "missing": "No Google sign-in in progress.",
       "phoneMismatch": "This number is not the one on your account. Enter the phone saved on your GOFAST account.",
-      "changePhone": "Change number"
+      "changePhone": "Change number",
+      "proofInvalid": "Your phone check is no longer valid. Do it again to continue with Google."
     },
     "noJs": "This page needs JavaScript. Turn it on in your browser."
   },
@@ -1829,7 +1832,10 @@
     "claimOnly": "The parcel has already been picked up: open a claim.",
     "notCancellable": "This order can no longer be canceled.",
     "notWaitingForConfirmation": "This order is not waiting for confirmation.",
-    "activeOrder": "An order is still in progress. You can close your account once it is over."
+    "activeOrder": "An order is still in progress. You can close your account once it is over.",
+    "termsRequired": "Accept the terms and conditions to create your account.",
+    "otherGoogleAccount": "This GOFAST account is already linked to another Google account.",
+    "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account."
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",

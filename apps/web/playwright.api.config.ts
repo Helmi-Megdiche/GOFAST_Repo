@@ -18,7 +18,13 @@ export default defineConfig({
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report-api" }]]
     : [["list"]],
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+    // No test reaches Google (ESP-09): the GIS script is stubbed where it matters, and anywhere else
+    // its host does not resolve, so a page never loads the real one.
+    launchOptions: { args: ["--host-resolver-rules=MAP accounts.google.com ~NOTFOUND"] },
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
@@ -34,6 +40,8 @@ export default defineConfig({
         FG_DEV_UI: "1",
         NEXT_PUBLIC_FG_MOCK_DELAY_MS: "25",
         NEXT_PUBLIC_API_DOMAINS: "auth,orders,pricing,account",
+        // A fake id: the Google button shows (ESP-09). Never a real one.
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: "fake-client-id.apps.googleusercontent.com",
         NEXT_DIST_DIR: ".next-api",
         API_ORIGIN: `http://127.0.0.1:${FAKE_API_PORT}`,
       },

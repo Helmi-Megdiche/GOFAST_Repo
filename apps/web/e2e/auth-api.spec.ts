@@ -170,12 +170,16 @@ for (const path of ["/connexion", "/inscription"]) {
   }
 }
 
-test("api mode: no remember box and no Google on W18 and W19", async ({ page }) => {
+test("api mode: no remember box on W18 and W19; the Google button is the one of the Google script (T07)", async ({
+  page,
+}) => {
   await fakeApi(page);
   for (const path of ["/fr/connexion", "/fr/inscription"]) {
     await open(page, path);
     await expect(page.getByRole("checkbox", { name: "Rester connecté" })).toHaveCount(0);
-    await expect(page.locator("main button").filter({ hasText: "Google" })).toHaveCount(0);
+    // Google's script does not resolve here (playwright.api.config.ts): no mock chooser either way.
+    await expect(page.locator("main dialog")).toHaveCount(0);
+    await expect(page.getByText("Choisir un compte Google (simulation)")).toHaveCount(0);
   }
 });
 

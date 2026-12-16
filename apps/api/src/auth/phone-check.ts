@@ -11,7 +11,8 @@ import {
 import type { Redis } from "ioredis";
 import type { Keys } from "./crypto.ts";
 
-export type Purpose = "order" | "signUp" | "reset" | "googlePhone";
+/** `googleLink` (GH-212) is internal: the R103 join code, never asked for or checked through the public phone-check routes. */
+export type Purpose = "order" | "signUp" | "reset" | "googlePhone" | "googleLink";
 
 export type SendResult =
   { ok: true; expiresAt: number; resendAt: number } | { ok: false; retryAfterMs: number };
@@ -86,8 +87,12 @@ export class PhoneChecks {
     private readonly now: () => number = Date.now,
   ) {}
 
-  private slot(phone: string, purpose: Purpose) {
-    const m = this.keys.mac("phone-check", `${phone}|${purpose}`);
+  /** `scope` binds a code to more than the phone (GH-212: the join code to one Google `sub`). Absent for the public checks. */
+  private slot(phone: string, purpose: Purpose, scope = "") {
+    const m = this.keys.mac(
+      "phone-check",
+      scope ? `${phone}|${purpose}|${scope}` : `${phone}|${purpose}`,
+    );
     return { hash: `pc:${m}`, lock: `pcl:${m}`, sends: `pcs:${m}`, binding: m };
   }
 
@@ -95,8 +100,8 @@ export class PhoneChecks {
     return this.keys.mac("code", `${phone}|${purpose}|${code}`);
   }
 
-  async send(phone: string, purpose: Purpose, code: string): Promise<SendResult> {
-    const s = this.slot(phone, purpose);
+  async send(phone: string, purpose: Purpose, code: string, scope = ""): Promise<SendResult> {
+    const s = this.slot(phone, purpose, scope);
     const r = (await this.redis.eval(
       SEND,
       3,
@@ -114,8 +119,8 @@ export class PhoneChecks {
     return { ok: false, retryAfterMs: Number(r[1]) };
   }
 
-  async verify(phone: string, purpose: Purpose, code: string): Promise<VerifyResult> {
-    const s = this.slot(phone, purpose);
+  async verify(phone: string, purpose: Purpose, code: string, scope = ""): Promise<VerifyResult> {
+    const s = this.slot(phone, purpose, scope);
     const checkId = randomUUID();
     const now = this.now();
     const r = (await this.redis.eval(
@@ -145,19 +150,22 @@ export class PhoneChecks {
     }
   }
 
-  /** #181: whether `consume` would accept this check, without using it up (the guest order reads it before it decides). */
-  async peek(checkId: string, phone: string, purpose: Purpose): Promise<boolean> {
+  /**
+   * #181 (the guest order reads it before it decides) and GH-212. Looks at a verified check without using it: true when it is still valid for this phone and purpose (same binding as
+   * `consume`). Nothing is deleted, so a later refusal does not cost the person a new SMS code (RV-22, GH-212 B1).
+   */
+  async peek(checkId: string, phone: string, purpose: Purpose, scope = ""): Promise<boolean> {
     const stored = await this.redis.get(verifiedKey(checkId));
-    return stored !== null && stored === this.slot(phone, purpose).binding;
+    return stored !== null && stored === this.slot(phone, purpose, scope).binding;
   }
 
   /**
    * Uses a verified check, once. It is burnt even when it does not match this phone and purpose
    * (a `signUp` check cannot reset a password, and cannot be tried again for something else).
    */
-  async consume(checkId: string, phone: string, purpose: Purpose): Promise<boolean> {
+  async consume(checkId: string, phone: string, purpose: Purpose, scope = ""): Promise<boolean> {
     const stored = await this.redis.getdel(verifiedKey(checkId));
-    return stored !== null && stored === this.slot(phone, purpose).binding;
+    return stored !== null && stored === this.slot(phone, purpose, scope).binding;
   }
 }
 

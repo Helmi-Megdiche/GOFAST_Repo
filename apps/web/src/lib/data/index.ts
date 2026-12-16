@@ -130,8 +130,13 @@ export function pricingPort(
 }
 
 /** The auth screens: sign-in, sign-up, phone code, password reset, sign-out. */
-export function authPort(flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS): AuthPort {
-  return usesApi("auth", flag) ? createApiAuth(createApiClient()) : createMockAuth();
+export function authPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  googleClientId: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+): AuthPort {
+  return usesApi("auth", flag)
+    ? createApiAuth(createApiClient(), { googleClientId })
+    : createMockAuth();
 }
 
 let shared: AuthPort | undefined;

@@ -120,7 +120,10 @@ export function createMockAuth(): AuthPort {
   return {
     kind: "mock",
     googleAvailable: true,
+    googleClientId: null,
     rememberMe: true,
+    // The mock has a chooser of its own (lib/data/google.ts); this call is never made.
+    googleSession: async () => ({ status: "unavailable" }),
     signIn,
     sendCode: (phone, purpose) => sendCode({ channel: "sms", value: phone }, purpose),
     verifyCode: (phone, purpose, code) =>

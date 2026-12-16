@@ -1,7 +1,7 @@
 "use client";
 
 import { waitText } from "@/lib/auth/wait";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -11,10 +11,21 @@ import { clearPendingGoogle, markGoogleEmailVerified, pendingGoogle } from "@/li
 import { consumeVerification } from "@/lib/data/otp";
 import { sharedAuthPort } from "@/lib/data";
 import { getSession, setSession } from "@/lib/data/session";
-import { currentFlow, endFlow, type AuthFlow } from "@/lib/auth/flow";
+import {
+  currentFlow,
+  endFlow,
+  handoffGoogleFlow,
+  holdGoogleFlow,
+  patchGoogleFlow,
+  setGoogleNotice,
+  type AuthFlow,
+} from "@/lib/auth/flow";
 import { afterSignInPath, withNext } from "@/lib/auth/next";
 import { safeNext, maskEmail, maskPhone, normalizePhone } from "@fastgo/domain";
+import { CODE_RESEND_DELAY_MS, CODE_VALIDITY_MS } from "@fastgo/domain";
+import type { AuthPort, GoogleSessionResult } from "@/lib/data/ports";
 import { AccountExists, CodeVerification } from "./code-verification";
+import { useGoogleMessage } from "./google-error";
 
 /**
  * W20 on the web chrome: the code step of sign-up, password reset and Google. The step in progress
@@ -82,6 +93,8 @@ export function CodePage({ next }: { next: string | null }) {
       </>
     );
   }
+
+  if (flow.kind === "googleToken") return <GoogleTokenStep flow={flow} next={next} />;
 
   const phone = normalizePhone(flow.kind === "signUp" ? flow.account.phone : flow.phone) ?? "";
   const purpose =
@@ -251,5 +264,232 @@ function PhoneMismatch({ href }: { href: ReturnType<typeof withNext> }) {
         {t("changePhone")}
       </Button>
     </div>
+  );
+}
+
+type GoogleTokenFlow = Extract<AuthFlow, { kind: "googleToken" }>;
+
+/**
+ * W20 for Google on the api (ESP-09, R103). A new person verifies the phone typed on W22 (purpose
+ * googlePhone), then the session is asked with the proof, the phone and the terms. A known e-mail
+ * types the code the first call sent by SMS to the phone of its account, and the same token is
+ * sent again with it. The token lives in the flow (memory) and goes with endFlow().
+ */
+function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string | null }) {
+  const t = useTranslations("auth.code");
+  const e = useTranslations("apiErrors");
+  const g = useTranslations("auth.googlePhone");
+  const router = useRouter();
+  const locale = useLocale() as Locale;
+  const message = useGoogleMessage();
+  const port = sharedAuthPort();
+  const signInHref = `/${locale}/connexion${next ? `?next=${encodeURIComponent(safeNext(next))}` : ""}`;
+  const [linking, setLinking] = useState(flow.linkRequired);
+  const heading = <h1 className="text-d3">{t("title")}</h1>;
+
+  // Leaving the flow (not the hop to W22) drops the token.
+  useEffect(() => holdGoogleFlow(), []);
+
+  /** The token is refused (expired mid-flow): back to the sign-in screen, which says to start again. */
+  const expired = () => {
+    endFlow();
+    setGoogleNotice("expired");
+    router.replace(withNext("/connexion", next));
+  };
+
+  useEffect(() => {
+    // A new person who has not typed the phone yet starts at W22.
+    if (!flow.linkRequired && !flow.phone) {
+      handoffGoogleFlow();
+      router.replace(withNext("/google-telephone", next));
+    }
+  }, [flow, router, next]);
+
+  const done = (result: Extract<GoogleSessionResult, { status: "ok" }>) => {
+    endFlow();
+    router.push(afterSignInPath(flow.next || next, result.session), { locale: result.locale });
+  };
+
+  if (linking) {
+    return (
+      <>
+        {heading}
+        <GoogleLinkCode
+          flow={flow}
+          port={port}
+          locale={locale}
+          intro={e("linkCodeRequired")}
+          alreadySent
+          onDone={done}
+          onExpired={expired}
+        />
+      </>
+    );
+  }
+  if (!flow.phone) return heading;
+  const phone = normalizePhone(flow.phone) ?? "";
+
+  async function onVerified(checkId?: string): Promise<ReactNode | void> {
+    const result = await port.googleSession({
+      credential: flow.credential,
+      locale,
+      phone,
+      phoneCheckId: checkId,
+      termsAccepted: true,
+    });
+    switch (result.status) {
+      case "ok":
+        done(result);
+        return;
+      case "phoneTaken":
+        return <AccountExists signInHref={signInHref} />;
+      case "phoneInvalid":
+        patchGoogleFlow({ phone: undefined });
+        handoffGoogleFlow();
+        router.replace(withNext("/google-telephone", next));
+        return;
+      case "invalidCredential":
+        expired();
+        return;
+      case "phoneRequired":
+      case "phoneCheckInvalid":
+        // The proof is spent, expired or for another phone: ask the phone check again from W22.
+        patchGoogleFlow({ phone: undefined, proofInvalid: true });
+        handoffGoogleFlow();
+        router.replace(withNext("/google-telephone", next));
+        return;
+      case "linkCodeRequired":
+        // The e-mail got an account meanwhile: the SMS of this call carries the code (R103).
+        setLinking(true);
+        return;
+      case "wait":
+      case "unavailable":
+      case "providerUnavailable":
+        // Nothing final: the verified code is kept and the person retries.
+        return (
+          <SignUpRetry
+            wait={result.status === "wait" ? Date.parse(result.retryAt) : null}
+            onRetry={() => onVerified(checkId)}
+          />
+        );
+      default:
+        // A final refusal (403, another Google account, terms): the token goes.
+        endFlow();
+        return <Alert tone="error">{message(result)}</Alert>;
+    }
+  }
+
+  return (
+    <>
+      {heading}
+      <p className="sr-only">{g("title")}</p>
+      <CodeVerification
+        target={{ channel: "sms", value: phone }}
+        maskedTarget={maskPhone(phone)}
+        purpose="googlePhone"
+        onVerified={onVerified}
+        auth={{ port, purpose: "googlePhone" }}
+      />
+    </>
+  );
+}
+
+/**
+ * The code of a known e-mail (R103). The first call already sent it, so the first "send" of the code
+ * form only reports it; a resend is the same call without a code. A refusal that is not about the
+ * code (another Google account, 403, 401, 503) is kept and shown by onVerified after the right shape.
+ */
+function GoogleLinkCode({
+  flow,
+  port,
+  locale,
+  intro,
+  alreadySent,
+  onDone,
+  onExpired,
+}: {
+  flow: GoogleTokenFlow;
+  port: AuthPort;
+  locale: Locale;
+  intro: string;
+  alreadySent: boolean;
+  onDone: (result: Extract<GoogleSessionResult, { status: "ok" }>) => void;
+  onExpired: () => void;
+}) {
+  const message = useGoogleMessage();
+  const [final, setFinal] = useState<GoogleSessionResult | null>(null);
+  /** Final refusals end the step and the token; 500, 503 and a cut leave the form for a retry. */
+  const refuse = (result: GoogleSessionResult) => {
+    endFlow();
+    if (result.status === "invalidCredential") onExpired();
+    else setFinal(result);
+  };
+  const first = useRef(alreadySent);
+  const outcome = useRef<GoogleSessionResult | null>(null);
+  const sentAt = () => ({
+    status: "sent" as const,
+    expiresAt: new Date(Date.now() + CODE_VALIDITY_MS).toISOString(),
+    resendAt: new Date(Date.now() + CODE_RESEND_DELAY_MS).toISOString(),
+  });
+  const shim: Pick<AuthPort, "sendCode" | "verifyCode"> = {
+    async sendCode() {
+      if (first.current) {
+        first.current = false;
+        return sentAt();
+      }
+      const result = await port.googleSession({ credential: flow.credential, locale });
+      if (result.status === "linkCodeRequired") return sentAt();
+      if (result.status === "wait") return result;
+      if (result.status === "ok") {
+        outcome.current = result;
+        return sentAt();
+      }
+      if (result.status === "unavailable" || result.status === "providerUnavailable") {
+        return { status: "unavailable" };
+      }
+      refuse(result);
+      return { status: "unavailable" };
+    },
+    async verifyCode(_phone, _purpose, code) {
+      const result = await port.googleSession({
+        credential: flow.credential,
+        locale,
+        linkCode: code,
+      });
+      switch (result.status) {
+        case "linkWrong":
+          return { status: "wrong", attemptsLeft: result.attemptsLeft };
+        case "linkExpired":
+          return { status: "expired" };
+        case "linkNoCode":
+        case "linkCodeRequired":
+          return { status: "noCode" };
+        case "wait":
+          return { status: "locked", retryAt: result.retryAt };
+        case "unavailable":
+        case "providerUnavailable":
+          return { status: "unavailable" };
+        case "ok":
+          outcome.current = result;
+          return { status: "ok" };
+        default:
+          refuse(result);
+          return { status: "ok" };
+      }
+    },
+  };
+  if (final) return <Alert tone="error">{message(final)}</Alert>;
+  return (
+    <CodeVerification
+      target={{ channel: "sms", value: "" }}
+      maskedTarget=""
+      purpose="googlePhone"
+      intro={intro}
+      auth={{ port: shim, purpose: "googlePhone" }}
+      onVerified={async () => {
+        const result = outcome.current;
+        if (result?.status === "ok") onDone(result);
+      }}
+    />
   );
 }

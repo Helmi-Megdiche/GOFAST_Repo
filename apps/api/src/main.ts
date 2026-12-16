@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createApp } from "./app.ts";
+import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
@@ -27,7 +28,10 @@ const { altchaHmacKey, s3 } = requireContact(config);
 const clamd = requireScanner(config);
 const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(redisUrl);
-const auth = await bootAuth(config, { db, redis, authSecret, totpKey });
+// GH-212: the Google sign-in is on only when GOOGLE_CLIENT_ID is set (else its route answers 503).
+const google =
+  config.googleClientIds.length > 0 ? new JoseGoogleVerifier(config.googleClientIds) : undefined;
+const auth = await bootAuth(config, { db, redis, authSecret, totpKey, google });
 const pricing = pricingOptions({
   db,
   redis,

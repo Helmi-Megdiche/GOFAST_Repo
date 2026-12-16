@@ -1126,7 +1126,9 @@
       "chooserTitle": "Choisir un compte Google (simulation)",
       "chooserText": "Simulation : la vraie connexion Google arrive plus tard.",
       "close": "Fermer",
-      "connectedAs": "{email}, connecté avec Google"
+      "connectedAs": "{email}, connecté avec Google",
+      "forbidden": "La connexion avec Google est réservée aux comptes client et commerçant.",
+      "expired": "La connexion avec Google a expiré. Continuez avec Google à nouveau."
     },
     "signIn": {
       "title": "Connexion à votre compte",
@@ -1224,7 +1226,8 @@
       "emailSubmit": "Recevoir le code par e-mail",
       "missing": "Aucune connexion Google en cours.",
       "phoneMismatch": "Ce numéro n'est pas celui de votre compte. Saisissez le téléphone enregistré sur votre compte GOFAST.",
-      "changePhone": "Changer de numéro"
+      "changePhone": "Changer de numéro",
+      "proofInvalid": "La vérification de votre téléphone n'est plus valable. Recommencez-la pour continuer avec Google."
     },
     "noJs": "Cette page a besoin de JavaScript. Activez-le dans votre navigateur."
   },
@@ -1829,7 +1832,10 @@
     "claimOnly": "Le colis est déjà pris en charge : faites une réclamation.",
     "notCancellable": "Cette commande ne peut plus être annulée.",
     "notWaitingForConfirmation": "Cette commande n'attend pas de confirmation.",
-    "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée."
+    "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée.",
+    "termsRequired": "Acceptez les conditions générales pour créer votre compte.",
+    "otherGoogleAccount": "Ce compte GOFAST est déjà lié à un autre compte Google.",
+    "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",

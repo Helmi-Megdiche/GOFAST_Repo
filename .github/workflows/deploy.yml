@@ -63,6 +63,7 @@ jobs:
           SHA: ${{ steps.sha.outputs.sha }}
           SITE_URL: ${{ vars.SITE_URL }}
           API_DOMAINS: ${{ vars.API_DOMAINS }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           src="https://github.com/$GITHUB_REPOSITORY"
@@ -71,7 +72,7 @@ jobs:
           caddy="ghcr.io/$owner/gofast-caddy:$SHA"
           docker build -f infra/docker/api.Dockerfile --label "org.opencontainers.image.source=$src" --label "org.opencontainers.image.revision=$SHA" -t "$api" .
           docker build -f infra/docker/web.Dockerfile --label "org.opencontainers.image.source=$src" --label "org.opencontainers.image.revision=$SHA" \
-            --build-arg "NEXT_PUBLIC_SITE_URL=${SITE_URL:-https://staging.invalid}" --build-arg "NEXT_PUBLIC_API_DOMAINS=$API_DOMAINS" -t "$web" .
+            --build-arg "NEXT_PUBLIC_SITE_URL=${SITE_URL:-https://staging.invalid}" --build-arg "NEXT_PUBLIC_API_DOMAINS=$API_DOMAINS" --build-arg "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}" -t "$web" .
           # Caddy with the Coraza WAF: its build context is infra/docker (the Dockerfile copies the entrypoint from there).
           docker build -f infra/docker/caddy.Dockerfile --label "org.opencontainers.image.source=$src" --label "org.opencontainers.image.revision=$SHA" -t "$caddy" infra/docker
           docker push "$api"

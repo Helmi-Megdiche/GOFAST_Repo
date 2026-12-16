@@ -7,6 +7,8 @@ import { useRouter } from "@/i18n/navigation";
 import { googleProfiles, googleSignIn } from "@/lib/data/google";
 import type { GoogleProfileId } from "@/lib/data/fixtures/accounts";
 import { withNext } from "@/lib/auth/next";
+import { sharedAuthPort } from "@/lib/data";
+import { GoogleApiButton } from "./google-api-button";
 
 /**
  * "Continuer avec Google" (ESP-09): opens a mock account chooser for now (decision 19). A new
@@ -19,6 +21,14 @@ export function GoogleSignIn({
   next: string | null;
   kind?: "customer" | "merchant";
 }) {
+  // The api creates an individual account only (#189): no button on the merchant sign-up tab.
+  if (sharedAuthPort().kind === "api") {
+    return kind === "merchant" ? null : <GoogleApiButton next={next} />;
+  }
+  return <GoogleMockChooser next={next} kind={kind} />;
+}
+
+function GoogleMockChooser({ next, kind }: { next: string | null; kind: "customer" | "merchant" }) {
   const t = useTranslations("auth.google");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);

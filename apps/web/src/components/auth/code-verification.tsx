@@ -24,6 +24,7 @@ export function CodeVerification({
   onVerified,
   footer,
   auth,
+  intro,
 }: {
   target: CodeTarget;
   maskedTarget: string;
@@ -33,6 +34,8 @@ export function CodeVerification({
   footer?: ReactNode;
   /** Sign-up, reset and order: send and verify through the auth port. Otherwise the mock otp. */
   auth?: { port: Pick<AuthPort, "sendCode" | "verifyCode">; purpose: AuthPurpose };
+  /** Replaces the "code sent to ..." line, when the phone is not known here (Google, known e-mail). */
+  intro?: string;
 }) {
   const t = useTranslations("auth.code");
   const tNotice = useTranslations("auth.notices");
@@ -129,10 +132,11 @@ export function CodeVerification({
       className="flex flex-col items-center gap-4 text-center"
     >
       <p className="text-sm text-muted">
-        {t.rich(target.channel === "email" ? "sentToEmail" : "sentTo", {
-          target: () => <Ltr>{maskedTarget}</Ltr>,
-          minutes: CODE_VALIDITY_MS / 60_000,
-        })}
+        {intro ??
+          t.rich(target.channel === "email" ? "sentToEmail" : "sentTo", {
+            target: () => <Ltr>{maskedTarget}</Ltr>,
+            minutes: CODE_VALIDITY_MS / 60_000,
+          })}
       </p>
       {/* The input is named by aria-label; the notice below describes it (wrong, expired code...). */}
       <div className="flex w-full flex-col items-center">
