@@ -235,7 +235,7 @@ export function createMockCashPort(auth: Pick<DriverAuthPort, "currentSession">)
         if (row.declare.key === key) return fail("invalidRequest");
       }
       if (row.status !== "open") return fail("notOpen");
-      if (row.entries.length === 0 || row.expected.total === 0) return fail("noCash");
+      if (row.entries.reduce((sum, e) => sum + e.collectedMillimes, 0) === 0) return fail("noCash");
       const next: MockSession = {
         ...row,
         status: "declared",
