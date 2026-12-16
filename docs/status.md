@@ -1,6 +1,6 @@
 # GOFAST launch status
 
-Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #309, open issues and PRs. Earlier snapshots: 20 Nov, 9 Dec (PRs up to #174), 10 Dec (loss of contact with GOFAST). Update this file when a PR merges or a blocker clears.
+Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issues and PRs. Earlier snapshots: 20 Nov, 9 Dec (PRs up to #174), 10 Dec (loss of contact with GOFAST). Update this file when a PR merges or a blocker clears.
 
 ## Team
 
@@ -31,7 +31,7 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #309, open issu
 | Client space and public site | #247 claims on the API. #248 contact form on `POST /v1/contact-requests`. #256 Google sign-in, API and web, with light-account takeover (ESP-09, T07, migration 0042; replaces #238). #261 light account (CMD-03). #262 Origin and JSON checks on every route that opens a session. #263 busy 409. #305, #306 `eta_at` on tracking and the late filter (SUI-01, migration 0051) |
 | Back-office | #232 orders list and detail. #251 confirm and cancel. #252 dispatch screen. #253 incidents, failed pickups. #260 drivers list and profile. #288 dashboard A01 (API #277). #299 cash handover screen A22. #302 incidents, failed deliveries tab (T18) |
 | API: orders and dispatch | #226 dispatch and incidents (26a). #228, #267, #268, #274 contract slices. #271 staff order reads and customer lookup. #280 phone order by staff (BO-04). #291 assignments with R301, R302, R304 and phone assign (T14, migration 0044). #294 positions, dispatch queue and dispatch drivers (R305, migration 0046). #297 offer timeout, next driver and alert after 3 refusals (R303, migration 0048) |
-| API: driver and missions | #219 driver sign-in. #254 duty (DA2). #255 missions (DA3). #266 test driver script `driver:sim` (staging only). #269, #286 mission events contract; #270 the events route refuses a type until it is built. #216 ClamAV in the compose stack, #282 mission photos scanned with it. #285 `pickedUp` and `pickupFailed`. #292 delivery leg, delivery codes, offline check (T15, T16 server side, migration 0047). #300 `deliveryFailed` and `GET /v1/parcels?status=` (migration 0049). #303, #304 photo and signature proofs, R403 and R404 alerts (T17, migration 0050). #309 recipient link in the contract (SUI-02) |
+| API: driver and missions | #219 driver sign-in. #254 duty (DA2). #255 missions (DA3). #266 test driver script `driver:sim` (staging only). #269, #286 mission events contract; #270 the events route refuses a type until it is built. #216 ClamAV in the compose stack, #282 mission photos scanned with it. #285 `pickedUp` and `pickupFailed`. #292 delivery leg, delivery codes, offline check (T15, T16 server side, migration 0047). #300 `deliveryFailed` and `GET /v1/parcels?status=` (migration 0049). #303, #304 photo and signature proofs, R403 and R404 alerts (T17, migration 0050). #309, #310 recipient link with the delivery code: contract, API, SMS link and page (SUI-02, R406, T11). The delivery code reaches the recipient only through this link (Helmi, 16 Dec) |
 | API: cash | #220 COD. #257 cash contract and domain. #281 cash sessions (FIN-06, R304, R701 to R705, migration 0035). #301 ceiling warning (R701, T45 partial). #308 cash recorded when a mission finishes (migration 0052) |
 | Driver app | #249 sign-in on the API (A1). #276 duty and missions (A2). #307 pickup, scan and pickup failed (D2, T21 on the mock and recorded API answers) |
 | Domain | #287 R402 offline code fingerprint |
@@ -43,7 +43,6 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #309, open issu
 
 | Issue | What | Who | Left to do |
 |---|---|---|---|
-| SUI-02 | Recipient link with the delivery code (R406, T11) | Claude session (Helmi reviews) | Contract merged (#309). API, SMS link and page in draft PR #310. The delivery code reaches the recipient only through this link (Helmi, 16 Dec): until it merges nobody receives the code |
 | #49, #50 | Driver app: delivery with proof (D3: code, photo, failure with photo) | Claude session (Helmi reviews) | Draft PR #311. Then positions from the app (A3) and the checks on real phones: label scan, camera and photo permissions, photo capture |
 | #51 | Driver app: cash entry, receipt, offline queue (LIV-08 to LIV-10) | Helmi | Not started. T27 and T45 stay partial until it lands. It must pass the driver-entered amount inside the mission finish (#308) |
 | #230 | Mission events and proofs (P1c) | Helmi | API slices 1 to 5 merged (#282, #285, #292, #300, #303, #304). Left: a COD parcel without a code needs the agent-by-phone validation (back-office, not built); the staff alerts (`missionRefusals`, `proofFar`, `driverAlertsRepeated`, `ceilingWarn`) have no back-office reader yet. Provisional: R401 limit 5, acceptance = departure, `proof_distance_alert_m` 500, `driver_alerts_escalate_count` 3, `driver_alerts_window_hours` 168 |
@@ -102,7 +101,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | # | Who | Action |
 |---|---|---|
 | 1 | Helmi | Order the staging host, then run `infra/servers/setup.sh`. It blocks every hardening proof (#235) |
-| 2 | Helmi | Merge #310 (recipient link) and #311 (driver app delivery proof) when green with a final, then one session on real phones for the driver app |
+| 2 | Helmi | Merge #311 (driver app delivery proof) when green with a final, then one session on real phones for the driver app. Recipient notices and `/v1/live` (SUI-03, SUI-04) come after |
 | 3 | Helmi | Driver app: positions (A3), then cash, receipt and offline queue (#51). **Driver app, known gap:** the fixture drivers and their PINs must not ship in a production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); check it before any real build (`apps/driver/CLAUDE.md`) |
 | 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
 | 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
