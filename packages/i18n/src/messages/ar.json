@@ -1969,7 +1969,7 @@
         "retry": "إعادة المحاولة",
         "summary": "{count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page}",
         "late": "متأخرة",
-        "lateBy": "متأخرة −{hours, plural, =0 {<n>{minutes}</n> د} other {<n>{hours}</n> س <n>{mm}</n> د}}"
+        "lateBy": "متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}}"
       },
       "detail": {
         "back": "الطلبات",

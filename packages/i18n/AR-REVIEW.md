@@ -782,7 +782,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
 | `backoffice.orders.list.from` | أُنشئت من | Créée à partir du | [ ] |
 | `backoffice.orders.list.late` | متأخرة | En retard | [ ] |
-| `backoffice.orders.list.lateBy` | متأخرة −{hours, plural, =0 {<n>{minutes}</n> د} other {<n>{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
+| `backoffice.orders.list.lateBy` | متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
 | `backoffice.orders.list.next` | التالي | Suivant | [ ] |
 | `backoffice.orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |

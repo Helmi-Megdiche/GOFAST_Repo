@@ -20,8 +20,11 @@ grant execute on function core.promised_at(text, timestamptz, timestamptz) to fa
 -- Public tracking reads the two more columns of the order (by column, R405: no personal field).
 grant select (service, delivery_slot_end) on core.orders to fastgo_public_reader;
 
--- core.tracking(text, text) as in 0011, with `eta_at` filled (UTC ISO with milliseconds, the format of the dashboard). `create or replace`
--- keeps the owner and the grants.
+-- core.tracking(text, text) as in 0011, with `eta_at` filled (UTC ISO with milliseconds, the format of the dashboard). The migrator cannot
+-- replace a function it does not own (no inherit): its owner `fastgo_public_reader` replaces it, with CREATE lent for this statement only
+-- (as 0027). The role switch is local to the migration's transaction. `create or replace` keeps the owner and the grants.
+grant create on schema core to fastgo_public_reader;
+select set_config('role', 'fastgo_public_reader', true);
 create or replace function core.tracking(p_number text, p_locale text) returns jsonb
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select jsonb_build_object(
@@ -46,3 +49,5 @@ create or replace function core.tracking(p_number text, p_locale text) returns j
                         where e.order_id = o.id and e.subject_type = 'order' and e.to_status = 'picked_up') pk on true
    where o.tracking_number = p_number
 $$;
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_public_reader;

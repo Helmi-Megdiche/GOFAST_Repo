@@ -39,6 +39,10 @@ const BADGE_TONE = {
   canceled: "danger",
 } as const;
 
+/** A promise that is not today in Africa/Tunis (a Standard one is the next midnight) shows its day too: "00:00" alone would mislead. */
+const isTunisToday = (iso: string): boolean =>
+  formatDate(iso, "en", "date") === formatDate(new Date(), "en", "date");
+
 /**
  * Public tracking (SUI-01): a form, then status, estimated time and history. No personal data.
  *
@@ -46,10 +50,6 @@ const BADGE_TONE = {
  * the URL, the lookup runs from an effect keyed on the code, and what is shown is derived while
  * rendering from the stored { code, result }.
  */
-/** A promise that is not today in Africa/Tunis (a Standard one is the next midnight) shows its day too: "00:00" alone would mislead. */
-const isTunisToday = (iso: string): boolean =>
-  formatDate(iso, "en", "date") === formatDate(new Date(), "en", "date");
-
 export function TrackingView({ code }: { code: string }) {
   const t = useTranslations("tracking");
   const o = useTranslations("orders");
