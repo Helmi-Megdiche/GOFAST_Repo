@@ -713,7 +713,7 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
       for (const status of ["refused", "refused", "expired"]) await missionOf(o, x.id, status);
     await q(
       `create or replace function public.t42_poison_alert() returns trigger language plpgsql as $$ begin
-         if new.entity_id = '${bad}'::uuid then raise exception 't42 poisoned alert'; end if; return new; end $$`,
+         if new.entity_id = '${bad}' then raise exception 't42 poisoned alert'; end if; return new; end $$`,
     );
     try {
       await q(
