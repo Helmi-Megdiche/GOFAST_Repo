@@ -8,8 +8,9 @@ info:
 
     **Version for G2 (21 Nov 2026).** Only the routes the public site, the order flow, the client
     space and the staff order list need, and the driver's devices, duty and missions up to the
-    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (imports, invoices, proofs, positions, cash, back-office) join with
-    their lots.
+    acceptance and the arrival (GH-49). Routes of the cahier that are not here yet (imports,
+    invoices, proofs, positions, cash, back-office, and the PATCH of recipient links, SUI-03) join
+    with their lots.
 
     **Conventions.**
     - JSON uses snake_case. Money is an integer number of millimes. Times are UTC.

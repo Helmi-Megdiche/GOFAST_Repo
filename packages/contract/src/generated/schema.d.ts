@@ -1143,7 +1143,7 @@ export interface paths {
         };
         /**
          * Open the recipient's personal link
-         * @description Public, no account (SUI-02, R406). The token is a bearer secret: 22 base64url characters. A token of another shape answers 400; an unknown token, an expired link and an order ended more than 24 h ago all answer the same 404. Misses count like `getTracking` (T11), and every call counts in the 120 a minute of the IP. The answer carries `Cache-Control: no-store`. The token is never logged nor sent back in an error.
+         * @description Public, no account (SUI-02, R406). The token is a bearer secret: 22 base64url characters. A token of another shape answers 400; an unknown token, an expired link and an order ended more than 24 h ago all answer the same 404. Misses count like `getTracking` (T11), and every call counts in the 120 a minute of the IP. The answer carries `Cache-Control: no-store`. The token is never logged nor sent back in an error. It sits in the path, so the web page that holds it sends `Referrer-Policy: no-referrer`, and the edge writes no access log (infra/compose/Caddyfile; only a request the WAF blocks or flags has its URI in the audit line). The `delivery_code` comes from `delivery_codes.code_sealed` (AES-256-GCM, migration 0047, Helmi's ruling of 16 Dec 2026: the code reaches the recipient only through this link), opened by the API for this answer only.
          */
         get: operations["getRecipientLink"];
         put?: never;
@@ -3298,7 +3298,7 @@ export interface components {
         ParcelId: string;
         QuoteId: string;
         RecipientId: string;
-        /** @description The bearer secret of the link (22 base64url characters, 128 random bits). Never log it. */
+        /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
@@ -5240,7 +5240,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bearer secret of the link (22 base64url characters, 128 random bits). Never log it. */
+                /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
                 token: components["parameters"]["RecipientLinkTokenPath"];
             };
             cookie?: never;
