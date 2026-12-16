@@ -1,4 +1,5 @@
-import type { components } from "@fastgo/contract";
+import type { components, paths } from "@fastgo/contract";
+import { now } from "../../clock";
 import { serverClock } from "../../server-clock";
 import type {
   DriverAuthPort,
@@ -9,6 +10,7 @@ import type {
   MissionRefusal,
   MissionResult,
   MissionStop,
+  PhotoResult,
   RefuseResult,
 } from "../ports";
 import { createApiClient, type ApiClientOptions } from "./client";
@@ -20,6 +22,8 @@ type ContractStop = components["schemas"]["MissionStop"];
 export type ApiMissionsOptions = ApiClientOptions & {
   /** The server's time as ISO UTC, for the answers that carry none in their body. Default: the shared server clock (fed by `Date`). */
   serverNow?: () => string;
+  /** The photo upload waits for the server's ClamAV scan: longer than the 10 s default. */
+  uploadTimeoutMs?: number;
 };
 
 /** Pages are 100 at most; a driver has a handful of live missions. The cap only stops a server that never ends its cursor. */
@@ -46,6 +50,7 @@ export function toMission(m: ContractMission): Mission {
     pickup: toStop(m.pickup),
     delivery: toStop(m.delivery),
     parcels: { count: m.parcels.count, size: m.parcels.size, weightGrams: m.parcels.weight_grams },
+    items: (m.parcels.items ?? []).map((i) => ({ parcelId: i.parcel_id, barcode: i.barcode })),
     cashMillimes: m.cash_to_collect_millimes,
     proofLevel: m.proof_level,
     offeredAt: m.offered_at,
@@ -86,6 +91,11 @@ export function createApiMissions(
   options: ApiMissionsOptions = {},
 ): MissionPort {
   const client = createApiClient(options);
+  // The server answers a photo only after the ClamAV scan: a longer timeout than the other routes, or a slow network gives `unavailable` and 409 `busy` on the replay.
+  const uploadClient = createApiClient({
+    ...options,
+    timeoutMs: options.uploadTimeoutMs ?? 60_000,
+  });
   const serverNow = options.serverNow ?? (() => new Date(serverClock.nowMs()).toISOString());
   const signedIn = () => auth.currentSession()?.driverId ?? null;
 
@@ -120,6 +130,52 @@ export function createApiMissions(
     }
     throw new Error("missions read: the cursor never ended");
   }
+
+  type EventBody =
+    paths["/v1/missions/{id}/events"]["post"]["requestBody"]["content"]["application/json"];
+
+  /** The `POST /v1/missions/{id}/events` answers, shared by every event type. A lost answer is `unavailable`: the same event id is sent again. */
+  const postEvent = (
+    missionId: string,
+    body: EventBody,
+    otherBadRequest: MissionRefusal = "unavailable",
+  ) =>
+    guarded(async () => {
+      const { data, response, error } = await client.POST("/v1/missions/{id}/events", {
+        params: { path: { id: missionId } },
+        body,
+      });
+      if (response.status === 200 && isMission(data))
+        return { ok: true, mission: toMission(data), serverNow: serverNow() };
+      const field = fieldOf(error);
+      switch (response.status) {
+        // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the screen as it is.
+        case 401:
+          return refusedAnswer("unavailable");
+        case 404:
+          return refusedAnswer("notFound");
+        case 400:
+          if (field?.name === "occurred_at") return refusedAnswer("invalidTime");
+          if (field?.name === "parcels" && field.reason === "unknownBarcode")
+            return refusedAnswer("unknownBarcode");
+          if (field?.name === "reason_note" && field.reason === "required")
+            return refusedAnswer("reasonNoteRequired");
+          if (field?.name === "photo_id") return refusedAnswer("photoUsed");
+          // Any other 400 writes nothing and a retry gets the same answer: final, not `unavailable`.
+          return refusedAnswer(otherBadRequest);
+        case 409:
+          if (field?.name === "event_id" && field.reason === "eventReused")
+            return refusedAnswer("eventReused");
+          if (
+            field?.reason === "illegalMove" &&
+            /^(status|parcels\[\d+\]\.status)$/.test(field.name)
+          )
+            return refusedAnswer("illegalMove");
+          return refusedAnswer("unavailable");
+        default:
+          return refusedAnswer("unavailable");
+      }
+    });
 
   return {
     async list(driverId) {
@@ -192,32 +248,94 @@ export function createApiMissions(
       }),
 
     arrived: (missionId, event) =>
-      guarded(async () => {
-        const { data, response, error } = await client.POST("/v1/missions/{id}/events", {
-          params: { path: { id: missionId } },
-          body: { event_id: event.eventId, occurred_at: event.occurredAt, type: "arrived" },
+      postEvent(missionId, {
+        event_id: event.eventId,
+        occurred_at: event.occurredAt,
+        type: "arrived",
+      }),
+
+    pickedUp: (missionId, event) =>
+      postEvent(
+        missionId,
+        {
+          event_id: event.eventId,
+          occurred_at: event.occurredAt,
+          client_sent_at: new Date(now()).toISOString(),
+          type: "pickedUp",
+          parcels: event.barcodes,
+        },
+        "invalidRequest",
+      ),
+
+    pickupFailed: (missionId, failure) =>
+      postEvent(
+        missionId,
+        {
+          event_id: failure.eventId,
+          occurred_at: failure.occurredAt,
+          client_sent_at: new Date(now()).toISOString(),
+          type: "pickupFailed",
+          reason_code: failure.reasonCode,
+          ...(failure.reasonNote === undefined ? {} : { reason_note: failure.reasonNote }),
+          photo_id: failure.photoId,
+        },
+        "invalidRequest",
+      ),
+
+    async uploadPhoto(missionId, file, idempotencyKey): Promise<PhotoResult> {
+      try {
+        const { data, response, error } = await uploadClient.POST("/v1/missions/{id}/photos", {
+          params: { path: { id: missionId }, header: { "Idempotency-Key": idempotencyKey } },
+          // The contract types the file as a string (binary); the form carries the real Blob.
+          body: { file: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file, file.type === "image/png" ? "photo.png" : "photo.jpg");
+            return form;
+          },
         });
-        if (response.status === 200 && isMission(data))
-          return { ok: true, mission: toMission(data), serverNow: serverNow() };
         const field = fieldOf(error);
         switch (response.status) {
-          // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the offer on screen.
-          case 401:
-            return refusedAnswer("unavailable");
-          case 404:
-            return refusedAnswer("notFound");
+          case 201:
+            return data && "photo_id" in data && typeof data.photo_id === "string"
+              ? { ok: true, photoId: data.photo_id }
+              : { ok: false, reason: "unavailable" };
+          case 200:
+            return data && "stored" in data && data.stored === false
+              ? { ok: false, reason: "missionEnded" }
+              : { ok: false, reason: "unavailable" };
           case 400:
-            return refusedAnswer(field?.name === "occurred_at" ? "invalidTime" : "unavailable");
+            return {
+              ok: false,
+              reason: field?.name === "file" ? "invalidPhoto" : "unavailable",
+            };
+          case 404:
+            return { ok: false, reason: "notFound" };
           case 409:
-            if (field?.name === "event_id" && field.reason === "eventReused")
-              return refusedAnswer("eventReused");
-            if (field?.name === "status" && field.reason === "illegalMove")
-              return refusedAnswer("illegalMove");
-            return refusedAnswer("unavailable");
+            return {
+              ok: false,
+              reason:
+                field?.name === "status" && field.reason === "illegalMove"
+                  ? "illegalMove"
+                  : "unavailable",
+            };
+          case 422:
+            return {
+              ok: false,
+              reason:
+                field?.name === "file" && field.reason === "infected"
+                  ? "photoRefused"
+                  : "unavailable",
+            };
           default:
-            return refusedAnswer("unavailable");
+            // 401 is a lost session, 503 an unavailable scan or store: send again.
+            return { ok: false, reason: "unavailable" };
         }
-      }),
+      } catch (caught) {
+        if (caught instanceof NetworkError) return { ok: false, reason: "unavailable" };
+        throw caught;
+      }
+    },
 
     // The server expires an offer by itself (R303): nothing to do, and nothing is expired here.
     async expireDue() {

@@ -33,16 +33,18 @@ export function createDevOfferTool(
       if (auth.currentSession()?.driverId !== driverId) return { ok: false, reason: "notFound" };
       if (!(await duty.get(driverId)).onDuty) return { ok: false, reason: "offDuty" };
       const at = now();
+      const trackingCode = randomTrackingCode();
       const row: Row = {
         id: `mis-${crypto.randomUUID()}`,
         driverId,
         kind: "pickup",
         status: "proposed",
-        trackingCode: randomTrackingCode(),
+        trackingCode,
         offer: "express",
         pickup: OFFER_STOPS.pickup,
         delivery: OFFER_STOPS.delivery,
         parcels: { count: 1, size: "small", weightGrams: 2000 },
+        items: [{ parcelId: `par-${crypto.randomUUID()}`, barcode: `${trackingCode}-1` }],
         cashMillimes: 48_500,
         proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
         offeredAt: new Date(at).toISOString(),

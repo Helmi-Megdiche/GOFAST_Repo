@@ -1239,11 +1239,78 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
 | `driverApp.notYet.body` | ستتم إضافة هذه الشاشة في إصدار قادم. | Cet écran sera ajouté dans une prochaine version. | [ ] |
 | `driverApp.notYet.title` | غير متوفر بعد | Pas encore disponible | [ ] |
+| `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
+| `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |
+| `driverApp.pickup.cashTitle` | المبلغ عند الاستلام | Espèces à la collecte | [ ] |
+| `driverApp.pickup.doneNotice` | تم تسجيل الاستلام. | Collecte enregistrée. | [ ] |
+| `driverApp.pickup.fail` | الاستلام غير ممكن | Collecte impossible | [ ] |
+| `driverApp.pickup.failedNotice` | تم إبلاغ المسؤول. | Le responsable est prévenu. | [ ] |
+| `driverApp.pickup.instruction` | تعليمات | Instruction | [ ] |
+| `driverApp.pickup.loading` | جارٍ تحميل المهمة… | Chargement de la mission… | [ ] |
+| `driverApp.pickup.navigate` | التنقل | Naviguer | [ ] |
+| `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |
+| `driverApp.pickup.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
+| `driverApp.pickup.parcelsTitle` | الطرود المطلوب استلامها | Colis à récupérer | [ ] |
+| `driverApp.pickup.pendingLocked` | الإرسال ينتظر الرد. ما أدخلتَه محفوظ ولا يمكن تغييره الآن: أعد المحاولة. | L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez. | [ ] |
+| `driverApp.pickup.refusal.eventReused` | هذا الإجراء مرتبط بمهمة أخرى. ارجع إلى القائمة. | Cette action est déjà liée à une autre mission. Revenez à la liste. | [ ] |
+| `driverApp.pickup.refusal.illegalMove` | لم تعد هذه المهمة في هذه الخطوة. ارجع إلى القائمة. | Cette mission n'est plus à cette étape. Revenez à la liste. | [ ] |
+| `driverApp.pickup.refusal.invalidRequest` | رفض الخادم هذه البيانات. تحقق منها ثم حاول مرة أخرى. | Le serveur a refusé ces données. Vérifiez-les, puis réessayez. | [ ] |
+| `driverApp.pickup.refusal.invalidTime` | يبدو أن وقت هذا الهاتف غير صحيح. تحقق من التاريخ والوقت ثم حاول مرة أخرى. | L'heure de ce téléphone semble incorrecte. Vérifiez la date et l'heure, puis réessayez. | [ ] |
+| `driverApp.pickup.refusal.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
+| `driverApp.pickup.refusal.photoUsed` | لم تعد الصورة صالحة. التقطها من جديد. | La photo n'est plus valable. Reprenez-la. | [ ] |
+| `driverApp.pickup.refusal.reasonNoteRequired` | اكتب تعليقاً لخيار «أخرى». | Écrivez un commentaire pour « Autre ». | [ ] |
+| `driverApp.pickup.refusal.unknownBarcode` | أحد الرموز الممسوحة لا يخص هذا الطلب. | Un code scanné n'appartient pas à cette commande. | [ ] |
+| `driverApp.pickup.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.pickup.scan` | مسح الطرود | Scanner les colis | [ ] |
+| `driverApp.pickup.step` | الخطوة 1 من 2: الاستلام | Étape 1 sur 2 : collecte | [ ] |
+| `driverApp.pickup.stop` | عنوان الاستلام | Lieu de collecte | [ ] |
+| `driverApp.pickup.title` | الاستلام | Collecte | [ ] |
+| `driverApp.pickupFail.note` | تعليق | Commentaire | [ ] |
+| `driverApp.pickupFail.photo` | التقاط صورة (إلزامي) | Prendre une photo (obligatoire) | [ ] |
+| `driverApp.pickupFail.photoChange` | إعادة التقاط الصورة | Reprendre la photo | [ ] |
+| `driverApp.pickupFail.photoInvalid` | يجب أن تكون الصورة بصيغة JPEG أو PNG وبحجم 5 ميغابايت كحد أقصى. | La photo doit être un JPEG ou un PNG de 5 Mo au maximum. | [ ] |
+| `driverApp.pickupFail.photoMissing` | أضف صورة. | Ajoutez une photo. | [ ] |
+| `driverApp.pickupFail.photoMissionEnded` | انتهت هذه المهمة: لم يتم حفظ الصورة. | Cette mission est terminée : la photo n'a pas été enregistrée. | [ ] |
+| `driverApp.pickupFail.photoPreview` | معاينة الصورة | Aperçu de la photo | [ ] |
+| `driverApp.pickupFail.photoRefused` | تم رفض الصورة. التقط صورة أخرى. | La photo a été refusée. Prenez-en une autre. | [ ] |
+| `driverApp.pickupFail.reason.addressIncorrect` | العنوان غير موجود | Adresse introuvable | [ ] |
+| `driverApp.pickupFail.reason.other` | أخرى (التعليق إلزامي) | Autre (commentaire obligatoire) | [ ] |
+| `driverApp.pickupFail.reason.phoneUnreachable` | الهاتف لا يرد | Téléphone injoignable | [ ] |
+| `driverApp.pickupFail.reason.recipientAbsent` | العميل غائب | Client absent | [ ] |
+| `driverApp.pickupFail.reason.recipientRefused` | العميل يرفض تسليم الطرد | Le client refuse de remettre le colis | [ ] |
+| `driverApp.pickupFail.reasonMissing` | اختر سبباً. | Choisissez une raison. | [ ] |
+| `driverApp.pickupFail.send` | إرسال إلى المسؤول | Envoyer au responsable | [ ] |
+| `driverApp.pickupFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.pickupFail.title` | الاستلام غير ممكن | Collecte impossible | [ ] |
+| `driverApp.pickupFail.why` | لماذا؟ | Pourquoi ? | [ ] |
 | `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
 | `driverApp.proof.codeOrSignatureAndPhoto` | رمز، أو توقيع وصورة | Code, ou signature et photo | [ ] |
 | `driverApp.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.scan.add` | إضافة | Ajouter | [ ] |
+| `driverApp.scan.added` | تم مسح الطرد. | Colis scanné. | [ ] |
+| `driverApp.scan.camera` | الكاميرا لمسح الرمز الشريطي | Caméra pour scanner le code-barres | [ ] |
+| `driverApp.scan.cameraFailed` | تعذر تشغيل الكاميرا. أدخل الرمز يدوياً. | La caméra ne démarre pas. Saisissez le code à la main. | [ ] |
+| `driverApp.scan.cameraStarting` | جارٍ فتح الكاميرا… | Ouverture de la caméra… | [ ] |
+| `driverApp.scan.confirm` | تم استلام الطرود | Colis récupéré | [ ] |
+| `driverApp.scan.denied` | تم رفض الوصول إلى الكاميرا. أدخل الرمز يدوياً. | L'accès à la caméra est refusé. Saisissez le code à la main. | [ ] |
+| `driverApp.scan.done` | تم المسح | Scanné | [ ] |
+| `driverApp.scan.duplicate` | تم مسح هذا الطرد من قبل. | Ce colis est déjà scanné. | [ ] |
+| `driverApp.scan.heading` | مسح الطرود | Scanner les colis | [ ] |
+| `driverApp.scan.listLabel` | طرود المهمة | Colis de la mission | [ ] |
+| `driverApp.scan.manualLabel` | الرمز الشريطي للطرد | Code-barres du colis | [ ] |
+| `driverApp.scan.manualTitle` | إدخال الرمز يدوياً | Saisir le code à la main | [ ] |
+| `driverApp.scan.noCamera` | الكاميرا غير متاحة. أدخل الرمز يدوياً. | La caméra n'est pas disponible. Saisissez le code à la main. | [ ] |
+| `driverApp.scan.noItems` | لا يوجد رمز طرد لهذه المهمة. | Aucun code de colis pour cette mission. | [ ] |
+| `driverApp.scan.partialBack` | رجوع | Retour | [ ] |
+| `driverApp.scan.partialBody` | {count, plural, one {سيتم إلغاء الطرد الذي لم يُمسح: لن يتم تسليمه.} two {سيتم إلغاء الطردين اللذين لم يُمسحا: لن يتم تسليمهما.} few {سيتم إلغاء <ltr>#</ltr> طرود لم تُمسح: لن يتم تسليمها.} many {سيتم إلغاء <ltr>#</ltr> طردًا لم يُمسح: لن يتم تسليمها.} other {سيتم إلغاء <ltr>{count}</ltr> طرد لم يُمسح: لن يتم تسليمها.}} | {count, plural, one {Le colis non scanné sera annulé : il ne sera pas livré.} other {Les <ltr>{count}</ltr> colis non scannés seront annulés : ils ne seront pas livrés.}} | [ ] |
+| `driverApp.scan.partialConfirm` | تأكيد | Confirmer | [ ] |
+| `driverApp.scan.partialTitle` | لم يتم مسح كل الطرود | Tous les colis ne sont pas scannés | [ ] |
+| `driverApp.scan.progress` | الطرود الممسوحة: <ltr>{scanned}</ltr> من <ltr>{total}</ltr>. | Colis scannés : <ltr>{scanned}</ltr> sur <ltr>{total}</ltr>. | [ ] |
+| `driverApp.scan.title` | المسح | Scanner | [ ] |
+| `driverApp.scan.todo` | بانتظار المسح | À scanner | [ ] |
+| `driverApp.scan.unknown` | هذا الرمز ليس طرداً من هذه المهمة. | Ce code n'est pas un colis de cette mission. | [ ] |
 | `driverApp.signIn.erase` | مسح | Effacer | [ ] |
 | `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
 | `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
