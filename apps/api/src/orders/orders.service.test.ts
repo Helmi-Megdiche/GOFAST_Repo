@@ -1,6 +1,7 @@
 import { addressPriceKey } from "@fastgo/domain";
 import { describe, expect, it, vi } from "vitest";
 import { Keys } from "../auth/crypto.ts";
+import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "../driver/delivery-code-seal.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { ReadQuote, Settings } from "../pricing/pricing.service.ts";
@@ -15,6 +16,8 @@ import {
   type OrderOut,
   type OrdersPort,
   OrdersService,
+  RECIPIENT_TOKEN,
+  recipientTokenHash,
   ScopeTaken,
   TRACKING_LIMITS,
 } from "./orders.service.ts";
@@ -116,6 +119,7 @@ function build(
     list: vi.fn(),
     get: vi.fn(),
     tracking: vi.fn(async () => null),
+    recipientLink: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
     phoneAccount: vi.fn(async () => ({
@@ -591,6 +595,74 @@ describe("GH-22 T11 R405: the public tracking limits", () => {
     );
     // another IP is not affected
     await expect(t.service.malformedTracking({ ip: "6.6.6.6" })).resolves.toBeUndefined();
+  });
+});
+
+describe("SUI-02 R406 T11: the recipient link", () => {
+  const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA";
+  const raw = (sealed: string | null) => ({
+    tracking_number: "FG-AAAA-0001",
+    status: "in_transit",
+    eta_at: null,
+    history: [],
+    locale: "ar",
+    sender_name: null,
+    amount_due_millimes: 0,
+    address: "Rue Test",
+    landmark: null,
+    instructions: "",
+    parcels: [{ position: 1, status: "in_transit", sealed }],
+  });
+
+  it("T11 R406: the token shape is 22 base64url characters, and the stored value is the sha256 hex of the token", () => {
+    expect(RECIPIENT_TOKEN.test(TOKEN)).toBe(true);
+    expect(RECIPIENT_TOKEN.test("short")).toBe(false);
+    expect(RECIPIENT_TOKEN.test(`${TOKEN}=`)).toBe(false);
+    expect(recipientTokenHash(TOKEN)).toBe(
+      "8a5bdb4cc15164126c6ef2668de9dd240d299ce6397a42c95a9411b93d080ed8",
+    );
+  });
+
+  it("SUI-02: the service opens the sealed code and hands the clear one; a seal that does not open is a null code, not a 500", async () => {
+    const t = build();
+    const good = sealDeliveryCode(keys.derive(DELIVERY_CODE_SEAL_INFO), "4821");
+    const other = sealDeliveryCode(Buffer.alloc(32, 9), "1111");
+    (t.port.recipientLink as ReturnType<typeof vi.fn>).mockResolvedValueOnce(raw(good));
+    const out = await t.service.recipientLink(TOKEN, { ip: "7.7.7.7" });
+    expect(out.parcels).toEqual([{ position: 1, status: "in_transit", delivery_code: "4821" }]);
+    expect(JSON.stringify(out)).not.toContain("sealed");
+    expect(t.port.recipientLink).toHaveBeenCalledWith(recipientTokenHash(TOKEN), expect.any(Date));
+    (t.port.recipientLink as ReturnType<typeof vi.fn>).mockResolvedValueOnce(raw(other));
+    expect(
+      (await t.service.recipientLink(TOKEN, { ip: "7.7.7.7" })).parcels[0]!.delivery_code,
+    ).toBeNull();
+    (t.port.recipientLink as ReturnType<typeof vi.fn>).mockResolvedValueOnce(raw(null));
+    expect(
+      (await t.service.recipientLink(TOKEN, { ip: "7.7.7.7" })).parcels[0]!.delivery_code,
+    ).toBeNull();
+  });
+
+  it("T11: a miss (and a malformed token) is counted under its own key, and past the limit every call of the IP is 429", async () => {
+    const t = build();
+    for (let i = 0; i < TRACKING_LIMITS.misses.limit - 1; i += 1)
+      await t.service.malformedRecipientLink({ ip: "8.8.8.8" });
+    expect((await reasonOf(t.service.recipientLink(TOKEN, { ip: "8.8.8.8" }))).code).toBe(
+      "NOT_FOUND",
+    );
+    expect((await reasonOf(t.service.recipientLink(TOKEN, { ip: "8.8.8.8" }))).code).toBe(
+      "TOO_MANY_ATTEMPTS",
+    );
+    const keysUsed = (t.limiter.hit as ReturnType<typeof vi.fn>).mock.calls.map(
+      (c) => c[0] as string,
+    );
+    expect(keysUsed.some((k) => k.startsWith("rl:recipient-link-miss:"))).toBe(true);
+    expect(keysUsed.some((k) => k.startsWith("rl:tracking-miss:"))).toBe(false);
+    // the misses of the links do not block the tracking of the same IP
+    await expect(t.service.tracking("FG-NOPE-0000", "fr", { ip: "8.8.8.8" })).rejects.toMatchObject(
+      {
+        code: "NOT_FOUND",
+      },
+    );
   });
 });
 

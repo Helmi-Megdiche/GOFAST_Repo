@@ -29,6 +29,7 @@ import {
   type OrderDetailOut,
   type OrderOut,
   OrdersService,
+  type RecipientLinkOut,
   type TrackingOut,
 } from "./orders.service.ts";
 
@@ -154,5 +155,18 @@ export class OrdersController {
   @Operation("getTracking")
   getTracking(@Param("number") number: string, @Req() req: FastifyRequest): Promise<TrackingOut> {
     return this.orders.tracking(number, pickLocale(req.headers["accept-language"]), { ip: req.ip });
+  }
+
+  @Get("recipient-links/:token")
+  @HttpCode(200)
+  @Operation("getRecipientLink")
+  getRecipientLink(
+    @Param("token") token: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RecipientLinkOut> {
+    // SUI-02: the answer holds the delivery codes: never kept by a cache (also set on the refusals, which hold nothing).
+    void reply.header("Cache-Control", "no-store");
+    return this.orders.recipientLink(token, { ip: req.ip });
   }
 }

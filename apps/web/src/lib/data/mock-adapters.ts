@@ -18,6 +18,7 @@ import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
 import { activePickupMission } from "./states";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
+import { lookupRecipientLink } from "./recipient-links";
 import { lookupTracking } from "./tracking";
 import { submitContact } from "./contact";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
@@ -87,6 +88,7 @@ export function createMockOrders(): OrdersPort {
     getOrderDetail,
     cancelOrder,
     lookupTracking,
+    lookupRecipientLink,
   };
 }
 

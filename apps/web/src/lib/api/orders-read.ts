@@ -15,6 +15,7 @@ import {
 } from "../data/cancel-option";
 import type { OrdersPort } from "../data/ports";
 import { buildOrdersPage, type OrderRow } from "../data/orders-page";
+import type { RecipientLinkResult } from "../data/recipient-links";
 import type { TrackingResult } from "../data/tracking";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
@@ -173,7 +174,12 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
 
 type OrdersRead = Pick<
   OrdersPort,
-  "listOrders" | "getConfirmation" | "getOrderDetail" | "cancelOrder" | "lookupTracking"
+  | "listOrders"
+  | "getConfirmation"
+  | "getOrderDetail"
+  | "cancelOrder"
+  | "lookupTracking"
+  | "lookupRecipientLink"
 >;
 
 export function createApiOrdersRead(client: Client): OrdersRead {
@@ -282,6 +288,40 @@ export function createApiOrdersRead(client: Client): OrdersRead {
             toCity: data.to_city,
             parcelCount: data.parcel_count,
             parcelOutcomes: data.parcel_outcomes,
+          },
+        };
+      } catch {
+        return { status: "unavailable" };
+      }
+    },
+
+    async lookupRecipientLink(token): Promise<RecipientLinkResult> {
+      // A token of another shape is a dead link; the API would answer 400 and count it as a miss.
+      if (!/^[A-Za-z0-9_-]{22}$/.test(token)) return { status: "not-found" };
+      try {
+        const { data, response } = await client.GET("/v1/recipient-links/{token}", {
+          params: { path: { token } },
+        });
+        if (response.status === 404 || response.status === 400) return { status: "not-found" };
+        if (!response.ok || !data) return { status: "unavailable" };
+        return {
+          status: "found",
+          link: {
+            trackingNumber: data.tracking_number,
+            status: data.status,
+            etaUtc: data.eta_at,
+            history: data.history.map((e) => ({ status: e.status, atUtc: e.at })),
+            locale: data.locale,
+            senderName: data.sender_name,
+            amountDueMillimes: data.amount_due_millimes,
+            address: data.address,
+            landmark: data.landmark,
+            instructions: data.instructions,
+            parcels: data.parcels.map((p) => ({
+              position: p.position,
+              status: p.status,
+              deliveryCode: p.delivery_code,
+            })),
           },
         };
       } catch {

@@ -2859,5 +2859,22 @@
     },
     "smsNote": "Without notifications, you still receive important messages by SMS.",
     "continue": "Continue without installing"
+  },
+  "recipientLink": {
+    "metaTitle": "Your delivery | GOFAST",
+    "arrival": "Your parcel arrives around",
+    "sender": "Sent by {name}.",
+    "toPay": "To pay in cash",
+    "nothingToPay": "Nothing to pay",
+    "code": "Code to give",
+    "codeParcel": "Code of parcel <n></n>",
+    "codeNote": "Only give this code when the parcel is handed over.",
+    "address": "Delivery address",
+    "dead": {
+      "title": "Link not found",
+      "text": "This link is no longer valid. Contact GOFAST if you are waiting for a parcel."
+    },
+    "instructions": "Delivery instructions",
+    "title": "Your delivery"
   }
 }

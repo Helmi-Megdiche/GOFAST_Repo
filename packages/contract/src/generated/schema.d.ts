@@ -2871,7 +2871,7 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient pays in cash at the door: the COD of the parcels not canceled, plus the freight when `freight_payer` is `recipient`. 0 when nothing is due. */
+            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;

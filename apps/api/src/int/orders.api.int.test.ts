@@ -1806,7 +1806,9 @@ describe("GH-22 R903 R105: the tracking SMS goes out from the outbox", () => {
     const mine = sender.sent.filter((s) => s.text.includes(order.tracking_number));
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ phone: "+21620999001" });
-    expect(mine[0]!.text).toContain(`${WEB}/ar/suivi?n=${order.tracking_number}`);
+    // SUI-02: the link is the recipient's personal link, not the public tracking page
+    expect(mine[0]!.text).toMatch(new RegExp(`${WEB}/ar/d/[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])`));
+    expect(mine[0]!.text).not.toContain("/suivi");
     const row = (
       await q(
         "select payload, processed_at from core.outbox where topic = 'sms.tracking' and id = (select id from core.outbox where topic = 'sms.tracking' order by created_at desc limit 1)",
