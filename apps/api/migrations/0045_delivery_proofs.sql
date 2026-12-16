@@ -61,6 +61,9 @@ create table core.proof_attempts (
   constraint proof_attempts_event unique (driver_id, client_event_id)
 );
 create index proof_attempts_parcel on core.proof_attempts (parcel_id);
+-- The floor of an offline proof reads the driver's latest attempt and latest history row.
+create index proof_attempts_driver on core.proof_attempts (driver_id, occurred_at);
+create index status_events_actor on core.status_events (actor_id, occurred_at);
 alter table core.proof_attempts enable row level security;
 alter table core.proof_attempts force row level security;
 revoke all on core.proof_attempts from public;

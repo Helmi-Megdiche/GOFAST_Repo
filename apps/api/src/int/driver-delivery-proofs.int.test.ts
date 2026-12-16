@@ -612,6 +612,30 @@ describe("review round 1: the previous event, the alerts", () => {
     ]);
   });
 
+  it("R402 S1 an offline proof dated before the driver's rejected ONLINE try on another order (no status_event) is timeOutOfWindow", async () => {
+    const d: D = await env.driver();
+    const a = await env.arrivedWithCodes(d, 1);
+    await env.setCode(a.parcels[0]!, GOOD);
+    const b = await env.arrivedWithCodes(d, 1);
+    await env.setCode(b.parcels[0]!, GOOD);
+    const tB = env.clock.now; // B's arrival is the last event row of the driver
+    env.clock.now += 20 * 60_000;
+    const wrong = await env.proof(d, b.parcels[0]!, env.proofBody(BAD));
+    expect(wrong.statusCode).toBe(422);
+    // dated after every history row, before the rejected try: only the proof_attempts term of the floor catches it
+    const late = await env.proof(
+      d,
+      a.parcels[0]!,
+      offline(GOOD, { occurred_at: new Date(tB + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, body(late).proof_status, body(late).reason]).toEqual([
+      200,
+      "rejected",
+      "timeOutOfWindow",
+    ]);
+    expect((await parcelRow(a.parcels[0]!)).status).toBe("in_transit");
+  });
+
   it("R401 M1 one agent alert per parcel and reason, however many offline proofs are queued after the end", async () => {
     const { d, parcels, order } = await ready(2);
     await env.q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);
