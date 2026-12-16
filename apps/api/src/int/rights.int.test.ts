@@ -564,7 +564,9 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   // GH-230 (0047): the proof by code. Written by parcel_proof, never read back.
   "core.proofs": {
-    c: { INSERT: ["captured_at", "code_verified", "id", "kind", "location", "parcel_id"] },
+    c: {
+      INSERT: ["captured_at", "code_verified", "file_id", "id", "kind", "location", "parcel_id"], // GH-230 (0050): file_id of an image proof
+    },
   },
   "core.proof_attempts": {
     c: {
@@ -597,9 +599,10 @@ const DRIVER_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // GH-230 (0047): the alerts of R401, R402, R404 and R407. Insert only.
+  // GH-230 (0047): the alerts of R401, R402, R404 and R407. Insert; (0050) the count of R404 reads the driver's own kind and time.
   "gestion.staff_alerts": {
     c: {
+      SELECT: ["created_at", "driver_id", "kind"],
       INSERT: [
         "created_at",
         "dedupe_key",
@@ -632,6 +635,16 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.addresses": { c: { SELECT: ["id", "landmark", "line", "location", "zone_id"] } },
   "core.recipients": { c: { SELECT: ["address_id", "id", "name"] } },
   "core.zones": { c: { SELECT: ["id", "name"] } },
+  // GH-230 (0050): R403 and R404 read the three settings of the proofs
+  "core.pricing_settings": {
+    c: {
+      SELECT: [
+        "driver_alerts_escalate_count",
+        "driver_alerts_window_hours",
+        "proof_distance_alert_m",
+      ],
+    },
+  },
   "core.status_events": {
     c: {
       SELECT: [

@@ -15,6 +15,8 @@ const actor = {
 } as unknown as Actor;
 const PARCEL = "00000000-0000-4000-8000-0000000000C1";
 const keys = new Keys("k".repeat(40));
+const PHOTO = "00000000-0000-4000-8000-0000000000F1";
+const POS = { lat: 36.8, lng: 10.18, accuracy_m: 8 };
 type Answer = Record<string, unknown>;
 
 function service(answer: Answer | Error) {
@@ -129,7 +131,14 @@ describe("T15 T16 the proof route, API side", () => {
       [{ client_sent_at: "nope" }, {}, "client_sent_at"],
       [{ position: { lat: 99, lng: 10, accuracy_m: 5 } }, {}, "position.lat"],
       [{}, { code: "48" }, "proof.code"],
-      [{}, { kind: "photo" }, "proof.code"],
+      [{}, { kind: "photo" }, "proof.photo_id"],
+      [{}, { kind: "photo", photo_id: PHOTO }, "position"],
+      [
+        { position: POS },
+        { kind: "signatureAndPhoto", photo_id: PHOTO },
+        "proof.signature_photo_id",
+      ],
+      [{}, { kind: "agentPhone" }, "proof.kind"],
     ];
     for (const [over, proof, field] of cases) {
       const { s, sent } = service({});
@@ -151,6 +160,65 @@ describe("T15 T16 the proof route, API side", () => {
       const { s } = service(error);
       const e = await refusal(s.createParcelProof(actor, PARCEL, body()));
       expect([e.status, e.fields]).toEqual([status, fields]);
+    }
+  });
+
+  it("T17 LIV-07 a photo proof goes to parcel_proof_images with the ids and the position, no code hash", async () => {
+    const { s, sent } = service({
+      outcome: "verified",
+      reason: null,
+      attempts_left: null,
+      mission_status: "finished",
+    });
+    const res = await s.createParcelProof(actor, PARCEL, {
+      ...(body() as object),
+      position: POS,
+      proof: { kind: "photo", photo_id: PHOTO },
+    } as never);
+    expect(res).toEqual({
+      parcel_id: PARCEL,
+      proof_status: "verified",
+      reason: null,
+      mission_status: "finished",
+    });
+    expect(sent.join("")).toContain("parcel_proof_images");
+    expect(sent.join("")).toContain(PHOTO);
+  });
+
+  it("T17 LIV-07 the new database answers become the contract's: proofKindNotAllowed 422, agentRequired on proof.kind, the 400s on the image fields", async () => {
+    const photoBody = {
+      ...(body() as object),
+      position: POS,
+      proof: { kind: "photo", photo_id: PHOTO },
+    } as never;
+    const kind = service({
+      outcome: "kindNotAllowed",
+      reason: null,
+      attempts_left: null,
+      mission_status: "arrived",
+    });
+    const e = await refusal(kind.s.createParcelProof(actor, PARCEL, photoBody));
+    expect([e.status, e.fields]).toEqual([
+      422,
+      [{ name: "proof.kind", reason: "proofKindNotAllowed" }],
+    ]);
+    const gate = service({
+      outcome: "gate",
+      reason: null,
+      attempts_left: 0,
+      mission_status: "arrived",
+    });
+    const g = await refusal(gate.s.createParcelProof(actor, PARCEL, photoBody));
+    expect(g.fields).toEqual([{ name: "proof.kind", reason: "agentRequired" }]);
+    const pg = (hint: string) => Object.assign(new Error("x"), { code: "22023", hint });
+    for (const [hint, fields] of [
+      ["unknownPhoto:photo_id", [{ name: "proof.photo_id", reason: "unknownPhoto" }]],
+      ["photoUsed:signature_photo_id", [{ name: "proof.signature_photo_id", reason: "photoUsed" }]],
+      ["positionRequired", [{ name: "position", reason: "required" }]],
+    ] as const) {
+      const { s } = service(pg(hint));
+      const x = await refusal(s.createParcelProof(actor, PARCEL, photoBody));
+      expect([x.status, x.fields]).toEqual([400, fields]);
     }
   });
 });

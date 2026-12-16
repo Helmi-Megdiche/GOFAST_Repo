@@ -328,6 +328,7 @@ describe("definer functions", () => {
       "driver_me",
       "driver_mission_items",
       "driver_missions",
+      "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_sign_in_row",
       "find_customer",
       "google_account",
@@ -353,10 +354,12 @@ describe("definer functions", () => {
       "order_event_actors",
       "order_phone_account",
       "parcel_proof",
+      "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
+      "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "recipient_link",
       "record_order_created",
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
@@ -376,6 +379,7 @@ describe("definer functions", () => {
       "staff_totp_reset",
       "staff_totp_secret",
       "staff_totp_use",
+      "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "touch_driver_device",
       "tracking",
       "unassign_mission",
@@ -483,6 +487,10 @@ describe("definer functions", () => {
         "make_delivery_codes",
         "driver_mission_items",
         "parcel_proof",
+        "parcel_proof_images",
+        "driver_proof_alert",
+        "proof_far_alert",
+        "store_image_proofs",
         "driver_duty_track",
         "record_positions",
       ];
@@ -506,6 +514,7 @@ describe("definer functions", () => {
             "make_delivery_codes",
             "driver_mission_items",
             "parcel_proof",
+            "parcel_proof_images",
             "record_positions",
           ].includes(f.proname),
           ro: false,
