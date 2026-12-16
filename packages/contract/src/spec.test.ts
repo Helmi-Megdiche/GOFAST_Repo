@@ -3051,7 +3051,7 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(String(op("findCustomer")?.description)).toMatch(/Served from P2c \(#221\)/);
   });
 
-  it("GH-272: channel is `phone` for a staff-created order, `web` otherwise, `api` reserved; staff is detail only; late returns none in L1", () => {
+  it("GH-272: channel is `phone` for a staff-created order, `web` otherwise, `api` reserved; staff is detail only; late keeps past `eta_at` only", () => {
     const ch = String(
       (((schemas.OrderStaff as Json).properties as Record<string, Json>).channel as Json)
         .description,
@@ -3064,7 +3064,16 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(st).toMatch(/Detail only \(`getOrder`\), not in list items/);
     const late = String(query("listOrders", "late")?.description);
     expect(late).toMatch(
-      /In L1 no order has an `eta_at`, so `late=true` returns no order until the ETA source lands \(dispatch, P3\)/,
+      /An order\s+with a null `eta_at` is never late \(GH-272\)/,
     );
+  });
+
+  it("SUI-01 GH-272: eta_at on orders and on public tracking is the dashboard's promised time", () => {
+    for (const name of ["OrderFields", "PublicTracking"]) {
+      const d = String(((schemas[name]?.properties as Json | undefined)?.eta_at as Json | undefined)?.description);
+      expect(d, name).toMatch(/same definition as `eta_at` of the dashboard's at-risk orders/);
+      expect(d, name).toMatch(/Express = first `picked_up` status event of the order \+ 12 h/);
+      expect(d, name).toMatch(/Programmée = `delivery_slot_end`/);
+    }
   });
 });

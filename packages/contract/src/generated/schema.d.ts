@@ -2469,6 +2469,7 @@ export interface components {
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
             departure: components["schemas"]["QuoteZone"];
+            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Derived, not stored. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The sender declared the parcels fragile. */
             fragile: boolean;
@@ -2766,6 +2767,7 @@ export interface components {
         };
         /** @description R405. The allowlist of what anyone holding the number may see: no name, phone, address, driver, position or handover code. */
         PublicTracking: {
+            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Derived, not stored. Kept after delivery (the history shows when it arrived). */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             from_city: string | null;
             /** @description The order's own events, oldest first. */
@@ -4585,7 +4587,7 @@ export interface operations {
                 driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */
                 from?: string;
-                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state. No threshold is added. In L1 no order has an `eta_at`, so `late=true` returns no order until the ETA source lands (dispatch, P3). `false` or absent: no filter. */
+                /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state (`delivered`, `partially_delivered`, `returned`, `lost`, `canceled`), at the API clock. No threshold is added. An order with a null `eta_at` is never late (GH-272). `false` or absent: no filter. */
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
