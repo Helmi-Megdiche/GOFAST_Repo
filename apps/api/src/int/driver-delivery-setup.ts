@@ -7,6 +7,7 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { createApp } from "../app.ts";
+import { cashOptions } from "../cash/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import { enrol } from "../driver/enrol-cli.ts";
@@ -48,6 +49,7 @@ export async function startDelivery() {
     auth,
     driverOptions(deps),
     dispatchOptions({ db, now: () => new Date(clock.now) }),
+    cashOptions({ db, now: () => new Date(clock.now) }),
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },
@@ -103,6 +105,10 @@ export async function startDelivery() {
       parcelStatus?: string;
       orderStatus?: string;
       missionStatus?: string;
+      /** A merchant order (an order with a company), the only one that may carry COD (FIN-06). */
+      merchant?: boolean;
+      /** The COD of each parcel, by position (a merchant order only; frozen once the order is confirmed). */
+      cods?: number[];
     } = {},
   ) {
     seq += 1;
@@ -113,31 +119,46 @@ export async function startDelivery() {
         `insert into core.accounts (kind, role, full_name) values ('customer', 'individual', 'Client Test') returning id`,
       )
     ).rows[0].id as string;
+    const company = o.merchant
+      ? ((
+          await one(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+        ).id as string)
+      : null;
     const pickup = (
       await q(
-        `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Départ 1', $2) returning id`,
-        [owner, zones[0]!.id],
+        `insert into core.addresses (owner_account_id, owner_company_id, line, zone_id)
+         values (case when $3::uuid is null then $1::uuid end, $3, 'Rue du Départ 1', $2) returning id`,
+        [owner, zones[0]!.id, company],
       )
     ).rows[0].id as string;
     const dest = (
       await q(
-        `insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Avenue de l''Arrivée 9', $2) returning id`,
-        [owner, zones[1]!.id],
+        `insert into core.addresses (owner_account_id, owner_company_id, line, zone_id)
+         values (case when $3::uuid is null then $1::uuid end, $3, 'Avenue de l''Arrivée 9', $2) returning id`,
+        [owner, zones[1]!.id, company],
       )
     ).rows[0].id as string;
     const phone = `+2162099${String(1000 + seq)}`;
     const recipient = (
       await q(
-        `insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Leila Destinataire', $2, $3) returning id`,
-        [owner, phone, dest],
+        `insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id)
+         values (case when $4::uuid is null then $1::uuid end, $4, 'Leila Destinataire', $2, $3) returning id`,
+        [owner, phone, dest, company],
       )
     ).rows[0].id as string;
     const order = (
       await q(
         `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
-                                  pickup_address_id, recipient_id, sender_name, sender_phone, recipient_locale)
-         values ($1, $2, $2, 'standard', 'account', 'sender', 10000, $3, $4, 'Sami Expéditeur', '+21620555000', $5) returning id`,
-        [`FG-D${String(seq).padStart(3, "0")}-0000`, owner, pickup, recipient, o.locale ?? "fr"],
+                                  pickup_address_id, recipient_id, sender_name, sender_phone, recipient_locale, owner_company_id)
+         values ($1, case when $6::uuid is null then $2::uuid end, $2, 'standard', 'account', 'sender', 10000, $3, $4, 'Sami Expéditeur', '+21620555000', $5, $6) returning id`,
+        [
+          `FG-D${String(seq).padStart(3, "0")}-0000`,
+          owner,
+          pickup,
+          recipient,
+          o.locale ?? "fr",
+          company,
+        ],
       )
     ).rows[0].id as string;
     const parcels: string[] = [];
@@ -146,8 +167,14 @@ export async function startDelivery() {
         (
           await q(
             `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, cod_millimes, status, barcode)
-             values ($1, 'small', 800, 'codeOrPhotoWithPosition', $2, 0, $3, $4) returning id`,
-            [order, i, o.parcelStatus ?? "taken", `FGP-${String(seq).padStart(4, "0")}-${i}`],
+             values ($1, 'small', 800, case when $5::bigint > 0 then 'codeOrAgentPhoneWithSignatureAndPhoto' else 'codeOrPhotoWithPosition' end, $2, $5, $3, $4) returning id`,
+            [
+              order,
+              i,
+              o.parcelStatus ?? "taken",
+              `FGP-${String(seq).padStart(4, "0")}-${i}`,
+              o.cods?.[i - 1] ?? 0,
+            ],
           )
         ).rows[0].id as string,
       );
@@ -272,8 +299,12 @@ export async function startDelivery() {
   });
 
   /** An `arrived` delivery mission whose parcels are `in_transit` with a known code each (the codes by the API's own path: the accept). */
-  async function arrivedWithCodes(d: { id: string; bearer: string }, n = 2) {
-    const m = await delivery(d.id, { n });
+  async function arrivedWithCodes(
+    d: { id: string; bearer: string },
+    n = 2,
+    o: { merchant?: boolean; cods?: number[] } = {},
+  ) {
+    const m = await delivery(d.id, { n, ...o });
     const accepted = await accept(d, m.mission);
     if (accepted.statusCode !== 200) throw new Error(`accept: ${accepted.statusCode}`);
     // The driver arrives 30 minutes after the acceptance (the clock moves), by the real route: `occurred_at` is not before the acceptance.
