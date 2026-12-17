@@ -11,7 +11,7 @@ const t = messages.fr.driverApp;
 const NOW = "2026-12-09T10:00:00.000Z";
 const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const POSITION = { lat: 36.8, lng: 10.18, accuracyM: 12 };
-const port = { submitProof: vi.fn(), uploadPhoto: vi.fn() };
+const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
 const lockedIds = new Set<string>();
 const delivery = {
   parcelState: vi.fn(() => "inTransit"),
@@ -63,6 +63,7 @@ vi.mock("@/components/signature-pad", () => ({
 
 const { PhotoStep } = await import("./delivery-photo");
 const { CodeStep } = await import("./delivery-code");
+const { FailStep } = await import("./delivery-failed");
 
 let root: Root;
 let host: HTMLElement;
@@ -140,7 +141,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(status()).not.toBeNull();
     expect(send().disabled).toBe(true);
-    expect(file.disabled).toBe(true);
+    expect(file.disabled).toBe(false);
     await act(async () => {
       host.querySelector("form")!.requestSubmit();
     });
@@ -220,5 +221,41 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     await takePhotoAndSend();
     expect(port.submitProof).toHaveBeenCalledTimes(1);
     expect(port.submitProof.mock.calls[0]![2].position).toBeUndefined();
+  });
+});
+
+describe("failed delivery screen (R502, T18)", () => {
+  it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
+    let ready: (v: Blob) => void = () => {};
+    preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+    await render(<FailStep mission={mission()} />);
+    await act(async () => {
+      host.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+    });
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(file, "files", {
+        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+        configurable: true,
+      });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const status = () =>
+      [...host.querySelectorAll('[role="status"]')].find(
+        (e) => e.textContent === t.pickup.photoPreparing,
+      ) ?? null;
+    const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(status()).not.toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(file.disabled).toBe(false);
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.deliveryFailed).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(t.deliveryFail.photoMissing);
+    await act(async () => ready(new Blob(["x"])));
+    expect(status()).toBeNull();
+    expect(send().disabled).toBe(false);
   });
 });

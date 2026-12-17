@@ -176,7 +176,7 @@ describe("pickup failed screen (R502)", () => {
     const send = () => button(t.pickupFail.send) as HTMLButtonElement;
     expect(status()).not.toBeNull();
     expect(send().disabled).toBe(true);
-    expect(file.disabled).toBe(true);
+    expect(file.disabled).toBe(false);
     await act(async () => {
       host.querySelector("form")!.requestSubmit();
     });

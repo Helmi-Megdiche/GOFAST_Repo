@@ -100,7 +100,8 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file === undefined) return;
+    // The input stays enabled while a photo is prepared, so focus is not lost; a second choice then is ignored.
+    if (file === undefined || preparing) return;
     setPreparing(true);
     let ready: Blob | null;
     try {
@@ -322,7 +323,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           type="file"
           accept={PHOTO_ACCEPT}
           capture="environment"
-          disabled={locked || busy || preparing}
+          disabled={locked || busy}
           aria-required
           onChange={(event) => void choosePhoto(event)}
           className="peer sr-only"
@@ -334,7 +335,11 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           <Icon name="scan" />
           {photo === null ? t("photo") : t("photoChange")}
         </label>
-        {preparing ? <p role="status">{tp("photoPreparing")}</p> : null}
+        {preparing ? (
+          <p role="status" className="text-sm text-muted">
+            {tp("photoPreparing")}
+          </p>
+        ) : null}
         {preview === null || photo === null ? null : (
           <img
             src={preview}
