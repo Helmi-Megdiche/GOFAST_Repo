@@ -3122,6 +3122,42 @@
       "text": "This link is no longer valid. Contact GOFAST if you are waiting for a parcel."
     },
     "instructions": "Delivery instructions",
-    "title": "Your delivery"
+    "title": "Your delivery",
+    "share": {
+      "title": "Where are you?",
+      "hint": "The driver will see this point and your note.",
+      "button": "Share my location",
+      "locating": "Finding your location…",
+      "found": "Location found, accurate to about <m></m> m.",
+      "confirm": "Confirm my location",
+      "landmarkLabel": "Note (optional)",
+      "landmarkPlaceholder": "Green door, first floor",
+      "saveLandmark": "Save the note",
+      "shared": "Location shared at <time></time>.",
+      "landmarkSaved": "Note saved.",
+      "denied": "We could not get your location. Allow location in your browser and try again, or leave a note.",
+      "unsupported": "Your browser cannot share your location. Leave a note instead.",
+      "ended": "This delivery is over: the location and the note can no longer be changed.",
+      "error": "We could not save. Try again in a moment."
+    },
+    "failure": {
+      "title": "We could not deliver your parcel.",
+      "reason": "Reason: {reason}, <time></time>.",
+      "question": "What would you like to do?",
+      "answerBy": "Pick a new window before <time></time>, otherwise the parcel goes back to the sender.",
+      "closed": "The time to pick another window has passed. Contact GOFAST about your parcel."
+    },
+    "slot": {
+      "legend": "Available windows",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "range": "<start></start> to <end></end>",
+      "confirm": "Confirm this window",
+      "chosen": "Window chosen: <when></when>.",
+      "changeNote": "You can pick another one before <time></time>.",
+      "notOffered": "This window is no longer offered. The list has been updated.",
+      "ended": "This delivery is over: a window can no longer be chosen.",
+      "error": "We could not save your choice. Try again in a moment."
+    }
   }
 }
