@@ -7,6 +7,11 @@ export const PHOTO_MAX_SIDE = 1600;
 /** The contract's limit for one photo: 5 MB. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const JPEG_QUALITY = 0.85;
+/**
+ * The `accept` of the photo inputs. Capacitor's BridgeWebChromeClient opens the camera only when accept is exactly `image/*`
+ * (a list such as `image/jpeg,image/png` opens the file picker). `preparePhoto` still refuses anything that is not jpeg or png.
+ */
+export const PHOTO_ACCEPT = "image/*";
 export const PHOTO_TYPES = ["image/jpeg", "image/png"] as const;
 
 /** The size to draw: the same shape, the longest side at most `max`, never enlarged, never 0. */

@@ -29,8 +29,10 @@ vi.mock("@/lib/scanner", () => ({
     stop: () => {},
   }),
 }));
-vi.mock("@/lib/photo", () => ({
-  preparePhoto: () => Promise.resolve(new Blob(["x"], { type: "image/jpeg" })),
+const preparePhoto = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/photo", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  preparePhoto,
 }));
 
 const { ScanStep } = await import("./scan");
@@ -80,6 +82,7 @@ async function manual(code: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"], { type: "image/jpeg" })));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -156,6 +159,35 @@ describe("scan screen (LIV-05)", () => {
 });
 
 describe("pickup failed screen (R502)", () => {
+  it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
+    let ready: (v: Blob) => void = () => {};
+    preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+    await mount(<FailForm mission={mission} />);
+    await click(host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[0]);
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(file, "files", { value: [new File(["x"], "p.jpg")] });
+    await act(async () => {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const status = () =>
+      [...host.querySelectorAll('[role="status"]')].find(
+        (e) => e.textContent === t.pickup.photoPreparing,
+      ) ?? null;
+    const send = () => button(t.pickupFail.send) as HTMLButtonElement;
+    expect(status()).not.toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(file.disabled).toBe(false);
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.pickupFailed).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(t.pickupFail.photoMissing);
+    await act(async () => ready(new Blob(["x"], { type: "image/jpeg" })));
+    expect(status()).toBeNull();
+    expect(send().disabled).toBe(false);
+  });
+
   it("R502 after an unavailable answer the reason, note and photo are frozen: a retry sends the same event", async () => {
     port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph1" });
     port.pickupFailed

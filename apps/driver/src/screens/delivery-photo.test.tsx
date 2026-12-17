@@ -11,7 +11,7 @@ const t = messages.fr.driverApp;
 const NOW = "2026-12-09T10:00:00.000Z";
 const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const POSITION = { lat: 36.8, lng: 10.18, accuracyM: 12 };
-const port = { submitProof: vi.fn(), uploadPhoto: vi.fn() };
+const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
 const lockedIds = new Set<string>();
 const delivery = {
   parcelState: vi.fn(() => "inTransit"),
@@ -26,7 +26,11 @@ const position = vi.fn();
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/lib/position", () => ({ currentPosition: (ms: number) => position(ms) }));
-vi.mock("@/lib/photo", () => ({ preparePhoto: () => Promise.resolve(new Blob(["x"])) }));
+const preparePhoto = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/photo", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  preparePhoto,
+}));
 vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({
     refresh: () => Promise.resolve(),
@@ -59,6 +63,7 @@ vi.mock("@/components/signature-pad", () => ({
 
 const { PhotoStep } = await import("./delivery-photo");
 const { CodeStep } = await import("./delivery-code");
+const { FailStep } = await import("./delivery-failed");
 
 let root: Root;
 let host: HTMLElement;
@@ -99,6 +104,7 @@ async function takePhotoAndSend() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"])));
   lockedIds.clear();
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
@@ -116,6 +122,62 @@ afterEach(() => {
 const refused = (reason: string) => ({ ok: false, reason, serverNow: NOW });
 
 describe("delivery photo screen (R401, R403, T15)", () => {
+  it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
+    let ready: (v: Blob) => void = () => {};
+    preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+    await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(file, "files", {
+        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+        configurable: true,
+      });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const status = () =>
+      [...host.querySelectorAll('[role="status"]')].find(
+        (e) => e.textContent === t.pickup.photoPreparing,
+      ) ?? null;
+    const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(status()).not.toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(file.disabled).toBe(false);
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.submitProof).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(t.deliveryProof.photoMissing);
+    await act(async () => ready(new Blob(["x"])));
+    expect(status()).toBeNull();
+    expect(send().disabled).toBe(false);
+  });
+
+  it("R502 #322 a second photo chosen while one is prepared is ignored, on each photo screen", async () => {
+    for (const node of [
+      <PhotoStep key="p" mission={mission()} parcelId={PARCEL} />,
+      <FailStep key="f" mission={mission()} />,
+    ]) {
+      preparePhoto.mockClear();
+      let ready: (v: Blob) => void = () => {};
+      preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+      await render(node);
+      const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+      for (const name of ["a.jpg", "b.jpg"]) {
+        await act(async () => {
+          Object.defineProperty(file, "files", {
+            value: [new File(["x"], name, { type: "image/jpeg" })],
+            configurable: true,
+          });
+          file.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
+      expect(preparePhoto).toHaveBeenCalledTimes(1);
+      await act(async () => ready(new Blob(["x"])));
+      expect(host.textContent).not.toContain(t.pickup.photoPreparing);
+    }
+  });
+
   it("T15 agentRequired on a photo proof shows the agent message and blocks any further send", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     port.submitProof.mockResolvedValue(refused("agentRequired"));
@@ -184,5 +246,41 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     await takePhotoAndSend();
     expect(port.submitProof).toHaveBeenCalledTimes(1);
     expect(port.submitProof.mock.calls[0]![2].position).toBeUndefined();
+  });
+});
+
+describe("failed delivery screen (R502, T18)", () => {
+  it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
+    let ready: (v: Blob) => void = () => {};
+    preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+    await render(<FailStep mission={mission()} />);
+    await act(async () => {
+      host.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+    });
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(file, "files", {
+        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+        configurable: true,
+      });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const status = () =>
+      [...host.querySelectorAll('[role="status"]')].find(
+        (e) => e.textContent === t.pickup.photoPreparing,
+      ) ?? null;
+    const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(status()).not.toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(file.disabled).toBe(false);
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.deliveryFailed).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(t.deliveryFail.photoMissing);
+    await act(async () => ready(new Blob(["x"])));
+    expect(status()).toBeNull();
+    expect(send().disabled).toBe(false);
   });
 });

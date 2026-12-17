@@ -15,7 +15,7 @@ import {
   type ProofPosition,
 } from "@/lib/data";
 import { proofKinds, rejectedKey } from "@/lib/delivery-proof";
-import { preparePhoto } from "@/lib/photo";
+import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
 type Problem =
@@ -58,6 +58,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [locked, setLocked] = useState(false);
   // R401: the parcel goes to an agent (found out here or on the code screen).
   const [gated, setGated] = useState(() => delivery.isLocked(parcelId));
@@ -99,8 +100,15 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file === undefined) return;
-    const ready = await preparePhoto(file);
+    // The input stays enabled while a photo is prepared, so focus is not lost; a second choice then is ignored.
+    if (file === undefined || preparing) return;
+    setPreparing(true);
+    let ready: Blob | null;
+    try {
+      ready = await preparePhoto(file);
+    } finally {
+      setPreparing(false);
+    }
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
     keys.current.photo = crypto.randomUUID();
     ids.current.photo = null;
@@ -133,7 +141,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || preparing) return;
     if (pending.current !== null) return void send(pending.current);
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
@@ -313,7 +321,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         <input
           id="delivery-photo"
           type="file"
-          accept="image/jpeg,image/png"
+          accept={PHOTO_ACCEPT}
           capture="environment"
           disabled={locked || busy}
           aria-required
@@ -327,6 +335,11 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           <Icon name="scan" />
           {photo === null ? t("photo") : t("photoChange")}
         </label>
+        {preparing ? (
+          <p role="status" className="text-sm text-muted">
+            {tp("photoPreparing")}
+          </p>
+        ) : null}
         {preview === null || photo === null ? null : (
           <img
             src={preview}
@@ -362,7 +375,12 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         </div>
       )}
 
-      <Button type="submit" size="lg" fullWidth disabled={busy || position === "waiting"}>
+      <Button
+        type="submit"
+        size="lg"
+        fullWidth
+        disabled={busy || preparing || position === "waiting"}
+      >
         {busy ? t("sending") : locked ? tp("retry") : t("send")}
       </Button>
     </form>

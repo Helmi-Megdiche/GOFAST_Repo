@@ -12,7 +12,7 @@ import {
   useRouteMission,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
-import { preparePhoto } from "@/lib/photo";
+import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 
 type Pending = {
   eventId: string;
@@ -40,6 +40,7 @@ export function FailForm({ mission }: { mission: Mission }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   // One key per chosen photo; the photo id is kept once stored, so a retry of the event does not upload again.
   const photoKey = useRef<string>("");
   const photoId = useRef<string | null>(null);
@@ -63,8 +64,15 @@ export function FailForm({ mission }: { mission: Mission }) {
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file === undefined) return;
-    const ready = await preparePhoto(file);
+    // The input stays enabled while a photo is prepared, so focus is not lost; a second choice then is ignored.
+    if (file === undefined || preparing) return;
+    setPreparing(true);
+    let ready: Blob | null;
+    try {
+      ready = await preparePhoto(file);
+    } finally {
+      setPreparing(false);
+    }
     if (ready === null) {
       setProblem({ kind: "photo", key: "photoInvalid" });
       return;
@@ -77,6 +85,7 @@ export function FailForm({ mission }: { mission: Mission }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (preparing) return;
     if (pending.current !== null) return void sendEvent(pending.current);
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
@@ -199,7 +208,7 @@ export function FailForm({ mission }: { mission: Mission }) {
         <input
           id="pickup-photo"
           type="file"
-          accept="image/jpeg,image/png"
+          accept={PHOTO_ACCEPT}
           capture="environment"
           disabled={locked || busy}
           aria-required
@@ -213,6 +222,11 @@ export function FailForm({ mission }: { mission: Mission }) {
           <Icon name="scan" />
           {photo === null ? t("photo") : t("photoChange")}
         </label>
+        {preparing ? (
+          <p role="status" className="text-sm text-muted">
+            {tp("photoPreparing")}
+          </p>
+        ) : null}
         {preview === null || photo === null ? null : (
           <img
             src={preview}
@@ -246,7 +260,7 @@ export function FailForm({ mission }: { mission: Mission }) {
         </div>
       )}
 
-      <Button type="submit" size="lg" fullWidth disabled={busy}>
+      <Button type="submit" size="lg" fullWidth disabled={busy || preparing}>
         {busy ? t("sending") : locked ? tp("retry") : t("send")}
       </Button>
     </form>
