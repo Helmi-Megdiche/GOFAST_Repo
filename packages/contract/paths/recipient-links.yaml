@@ -31,3 +31,49 @@ get:
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
     "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateRecipientLink
+  summary: Act on the recipient's personal link
+  description: >-
+    Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`,
+    R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a
+    failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400,
+    404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`.
+    Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`,
+    `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still
+    change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with
+    nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no
+    `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may
+    pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the
+    offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the
+    sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg
+    (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded`
+    still answers 409 for `landmark`, `position` and `slot` once the order has ended.
+  tags: [recipient-links]
+  x-roles: [public]
+  x-replay: state
+  x-cahier: cahier
+  security: []
+  parameters:
+    - $ref: "../parameters.yaml#/RecipientLinkTokenPath"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/RecipientLinkUpdate" }
+  responses:
+    "200":
+      description: Applied; the link as it is now.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/RecipientLink" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -498,6 +498,92 @@ RecipientLink:
             type: [string, "null"]
             pattern: '^[0-9]{4}$'
             description: The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state.
+    last_failure:
+      description: >-
+        SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the
+        R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`. Optional
+        in this version of the contract; the API sends it from SUI-03 on.
+      oneOf: [{ $ref: "#/RecipientFailure" }, { type: "null" }]
+    slot_offer:
+      description: >-
+        SUI-03, R503 (D3). The windows the recipient may pick now, or null when there is nothing to pick. Optional in this version of
+        the contract; the API sends it from SUI-03 on.
+      oneOf: [{ $ref: "#/RecipientSlotOffer" }, { type: "null" }]
+    chosen_slot:
+      description: >-
+        SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch
+        moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`.
+        Optional in this version of the contract; the API sends it from SUI-03 on.
+      oneOf: [{ $ref: "mission.yaml#/RecipientSlotChoice" }, { type: "null" }]
+    position_shared_at:
+      description: >-
+        SUI-03 (D2). When the recipient last shared a position through the link; null when never. The position itself is not sent
+        back. Optional in this version of the contract; the API sends it from SUI-03 on.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+RecipientFailure:
+  type: object
+  description: A failed delivery as the recipient sees it (SUI-03, D4).
+  required: [reason_code, at]
+  additionalProperties: false
+  properties:
+    reason_code: { $ref: "mission.yaml#/FailureReasonCode" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+RecipientSlotOffer:
+  type: object
+  description: >-
+    R503 (D3). The offer covers every parcel of the order that is `delivery_failed` with fewer failed attempts than the R501
+    limit (one new try remains). Each of those parcels has a latest failure. The offer is open while the LATEST of them + the
+    answer delay (reponses-gofast.md R503: 24 h after the failure, PROVISIONAL setting) is ahead of the server's now, also after
+    a window was chosen, so every covered parcel gets at least the full delay. `windows` are the R503 windows of each day in
+    Tunis time (reponses-gofast.md: 08 h-10 h, 10 h-12 h, 12 h-14 h, 14 h-16 h, 16 h-20 h, PROVISIONAL setting) that start after
+    the server's now and end before the first covered parcel leaves the depot (the EARLIEST of those failures + the D2 keeping
+    time, 48 h, PROVISIONAL setting), earliest first. Windows that do not fit are left out; an offer with no window left is null.
+  required: [answer_by, windows]
+  additionalProperties: false
+  properties:
+    answer_by:
+      description: The latest failure of the covered parcels + the answer delay. After it, the return starts (R503) and the offer is null.
+      $ref: "common.yaml#/UtcTimestamp"
+    windows:
+      type: array
+      minItems: 1
+      items: { $ref: "common.yaml#/TimeWindow" }
+RecipientLinkUpdate:
+  type: object
+  description: >-
+    SUI-03. What the recipient changes through the link. At least one property. The values are checked before anything is
+    written; see `updateRecipientLink` for the refusals.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    locale:
+      description: R903. The language of the link and of the next SMS to the recipient (R904).
+      $ref: "common.yaml#/Locale"
+    landmark:
+      type: string
+      maxLength: 300
+      description: >-
+        The corrected landmark of the delivery address ("" clears it). It replaces the landmark of this order's delivery address
+        only (not the sender's address book, not the delivery instructions) and reaches the driver as `MissionStop.note` of the
+        delivery leg, which is that landmark alone.
+    position:
+      $ref: "#/RecipientPositionInput"
+    slot:
+      description: R503. One of `slot_offer.windows`, as sent by the API.
+      $ref: "common.yaml#/TimeWindow"
+RecipientPositionInput:
+  type: object
+  description: SUI-03 (D2). Where the recipient is, as the phone gave it, after a tap on "Partager ma position".
+  required: [lat, lng, accuracy_m]
+  additionalProperties: false
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90, description: WGS84 }
+    lng: { type: number, minimum: -180, maximum: 180, description: WGS84 }
+    accuracy_m:
+      type: number
+      minimum: 0
+      maximum: 100000
+      description: The phone's estimate of the error, in metres (the maximum is a technical guard).
 CustomerLookup:
   type: object
   description: >-
