@@ -1969,7 +1969,27 @@
         "retry": "Réessayer",
         "summary": "{count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page}",
         "late": "En retard",
-        "lateBy": "En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
+        "lateBy": "En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "export": {
+          "button": "Exporter (CSV)",
+          "busy": "Export en cours…",
+          "error": "Impossible d'exporter les commandes.",
+          "truncated": "L'export est coupé à <n>{max}</n> lignes. Affinez les filtres pour obtenir les autres commandes.",
+          "columns": {
+            "tracking": "Numéro",
+            "created": "Créée le",
+            "status": "Statut",
+            "sender": "Expéditeur",
+            "from": "Départ",
+            "to": "Arrivée",
+            "service": "Offre",
+            "payment": "Règlement",
+            "totalMillimes": "Total TTC (millimes)",
+            "total": "Total TTC (TND)",
+            "codMillimes": "Contre-remboursement (millimes)",
+            "cod": "Contre-remboursement (TND)"
+          }
+        }
       },
       "detail": {
         "back": "Commandes",

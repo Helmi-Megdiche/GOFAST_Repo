@@ -37,6 +37,7 @@ import { splitMinutes } from "@/lib/dashboard";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
 import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "./order-status";
+import { ExportButton } from "./export-button";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
@@ -78,7 +79,10 @@ export function OrdersScreen() {
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <>
-      <PageHeader title={nav("commandes")} />
+      <PageHeader
+        title={nav("commandes")}
+        actions={<ExportButton query={query} disabled={filters.errors.tracking} />}
+      />
       <FilterBar key={search} filters={filters} onChange={go} />
       {answer === null ? (
         <Loading>{t("loading")}</Loading>

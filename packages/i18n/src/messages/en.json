@@ -1969,7 +1969,27 @@
         "retry": "Try again",
         "summary": "{count, plural, one {# order on this page} other {# orders on this page}} · Page {page}",
         "late": "Late",
-        "lateBy": "Late −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
+        "lateBy": "Late −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "export": {
+          "button": "Export (CSV)",
+          "busy": "Exporting…",
+          "error": "Could not export the orders.",
+          "truncated": "The export was cut at <n>{max}</n> rows. Narrow the filters to get the other orders.",
+          "columns": {
+            "tracking": "Number",
+            "created": "Created on",
+            "status": "Status",
+            "sender": "Sender",
+            "from": "From",
+            "to": "To",
+            "service": "Offer",
+            "payment": "Payment",
+            "totalMillimes": "Total incl. VAT (millimes)",
+            "total": "Total incl. VAT (TND)",
+            "codMillimes": "Cash on delivery (millimes)",
+            "cod": "Cash on delivery (TND)"
+          }
+        }
       },
       "detail": {
         "back": "Orders",
