@@ -36,8 +36,9 @@ MissionStop:
     recipient_position:
       description: >-
         SUI-03 (D2). The position the recipient shared through the link, on the `delivery` leg only, sent from `accepted` on like
-        `name`; null on the `pickup` leg, while `proposed`, and when the recipient shared none. It does not replace `latitude` and
-        `longitude` (the address pin, which R403 compares with the proof). Optional in this version of the contract; the API sends
+        `name`; null on the `pickup` leg, while `proposed`, once the mission is finished, once the order has ended, and when the
+        recipient shared none. It does not replace `latitude` and `longitude` (the address pin, which R403 compares with the
+        proof). No staff route sends it, and the stored value is erased when the link stops working (R406). Optional in this version of the contract; the API sends
         it from SUI-03 on.
       oneOf: [{ $ref: "#/RecipientPosition" }, { type: "null" }]
 RecipientPosition:
@@ -586,7 +587,7 @@ ParcelQueueItem:
       oneOf: [{ $ref: "#/RecipientSlotChoice" }, { type: "null" }]
 RecipientSlotChoice:
   type: object
-  description: A window the recipient picked (R503).
+  description: A window the recipient picked through the link (R503), the same value on `RecipientLink.chosen_slot`.
   required: [start_at, end_at, chosen_at]
   additionalProperties: false
   properties:

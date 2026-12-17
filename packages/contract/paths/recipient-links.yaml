@@ -39,12 +39,15 @@ patch:
     R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a
     failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400,
     404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`.
-    `landmark`, `position` and `slot` need an order that has not ended: otherwise 409 STATE_CONFLICT, reason `orderEnded` on
-    that field (the language can still change while the link lives). `slot` must be one of `slot_offer.windows` of the link at the
-    time of the call: 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer`, `slotInvalid` when the
-    window is not one of the list. A chosen window is shown to dispatch on the parcel queue (`ParcelQueueItem.recipient_slot`)
-    and the sender gets an SMS (T12). A shared position reaches the driver of the delivery leg (`MissionStop.recipient_position`).
-    Replay by state: sending the values already stored answers 200 with no new event and no new SMS.
+    Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`,
+    `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still
+    change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with
+    nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no
+    `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may
+    pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the
+    offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the
+    sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg
+    (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS.
   tags: [recipient-links]
   x-roles: [public]
   x-replay: state
