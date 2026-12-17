@@ -270,8 +270,16 @@ export async function updateRecipientLink(
   let next: RecipientLinkRow = { ...row };
   if (locale !== undefined) next.locale = locale;
   if (landmark !== undefined) next.landmark = landmark;
-  if (position !== undefined)
-    next.position = { ...position, sharedAt: new Date(now).toISOString() };
+  if (position !== undefined) {
+    const prev = row.position;
+    const same =
+      prev &&
+      prev.lat === position.lat &&
+      prev.lng === position.lng &&
+      prev.accuracyM === position.accuracyM;
+    // Replay by state, like the API: the same position again keeps its time.
+    if (!same) next.position = { ...position, sharedAt: new Date(now).toISOString() };
+  }
   if (slot !== undefined && !(row.chosenSlot && sameWindow(row.chosenSlot, slot))) {
     const offer = (await viewOf(row, order, now)).slotOffer;
     if (!offer) return { status: "refused", reason: "slotNotOffered" };

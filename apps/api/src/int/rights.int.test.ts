@@ -372,7 +372,7 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.recipient_links": { t: ["SELECT"] },
   // GH-38 SUI-03 (0057): recipient_link_extra reads the latest failure of a parcel (never its note or photo), the choices and the time of a shared position.
   "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
-  "core.recipient_positions": { t: ["SELECT"] },
+  "core.recipient_positions": { c: { SELECT: ["order_id", "shared_at"] } },
   "core.recipient_slot_choices": { t: ["SELECT"] },
   // GH-38 0053: the recipient link shows the company name of a merchant sender and the sealed code (the API opens the seal).
   "core.delivery_codes": { c: { SELECT: ["code_sealed", "expires_at", "parcel_id"] } },
@@ -727,6 +727,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-38 SUI-03 (0057): the PATCH of the recipient link (lock, apply), the sender's SMS and the erasure of the positions.
   "core.recipient_positions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id"] } },
   "core.orders": {
     c: {
       SELECT: [

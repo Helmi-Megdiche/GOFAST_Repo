@@ -49,7 +49,7 @@ export function RecipientShare({
           kind: "ready",
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
-          accuracyM: Math.round(pos.coords.accuracy),
+          accuracyM: Math.min(100_000, Math.round(pos.coords.accuracy)),
         }),
       () => setStep({ kind: "denied" }),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },

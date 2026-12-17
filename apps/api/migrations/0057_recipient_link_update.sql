@@ -49,12 +49,16 @@ create policy order_writer_all on core.recipient_slot_choices for all to fastgo_
 grant select (id, order_id, token_hash, locale, expires_at) on core.recipient_links to fastgo_order_writer;
 grant update (locale) on core.recipient_links to fastgo_order_writer;
 create policy order_writer_select on core.recipient_links for select to fastgo_order_writer using (true);
+-- The update policies below are column-limited by the grants; only core.recipient_link_apply relies on them.
 create policy order_writer_update on core.recipient_links for update to fastgo_order_writer using (true) with check (true);
 grant select (ended_at, recipient_locale, sender_phone, recipient_id, owner_account_id, owner_company_id, created_by) on core.orders to fastgo_order_writer;
 grant update (recipient_locale, recipient_id) on core.orders to fastgo_order_writer;
 grant select (owner_account_id, owner_company_id, label, line, landmark, location, zone_id, archived_at) on core.addresses to fastgo_order_writer;
 grant insert (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at) on core.addresses to fastgo_order_writer;
 grant update (landmark) on core.addresses to fastgo_order_writer;
+-- The in-place landmark update must not touch a company's billing address.
+grant select (id, billing_address_id) on core.companies to fastgo_order_writer;
+create policy order_writer_select on core.companies for select to fastgo_order_writer using (true);
 create policy order_writer_insert on core.addresses for insert to fastgo_order_writer with check (true);
 create policy order_writer_update on core.addresses for update to fastgo_order_writer using (true) with check (true);
 grant select (owner_account_id, owner_company_id, name, address_id, locale, archived_at) on core.recipients to fastgo_order_writer;
@@ -68,7 +72,9 @@ create policy order_writer_insert on core.outbox for insert to fastgo_order_writ
 grant select (attempts) on core.parcels to fastgo_public_reader;
 grant select (id, parcel_id, reason_code, occurred_at) on core.mission_failures to fastgo_public_reader;
 create policy definer_select on core.mission_failures for select to fastgo_public_reader using (true);
-grant select on core.recipient_positions, core.recipient_slot_choices to fastgo_public_reader;
+-- Only `shared_at` of a position: the public reader never sees where the recipient is.
+grant select (order_id, shared_at) on core.recipient_positions to fastgo_public_reader;
+grant select on core.recipient_slot_choices to fastgo_public_reader;
 create policy definer_select on core.recipient_positions for select to fastgo_public_reader using (true);
 create policy definer_select on core.recipient_slot_choices for select to fastgo_public_reader using (true);
 
@@ -182,7 +188,9 @@ begin
     if v_addr.id is not null and v_addr.landmark is distinct from p_landmark then
       if v_addr.archived_at is null or v_r.r_archived is null
          or exists (select 1 from core.recipients x where x.address_id = v_addr.id and x.id <> v_r.id)
-         or exists (select 1 from core.orders x where x.recipient_id = v_r.id and x.id <> v_order) then
+         or exists (select 1 from core.orders x where x.recipient_id = v_r.id and x.id <> v_order)
+         or exists (select 1 from core.orders x where x.pickup_address_id = v_addr.id)
+         or exists (select 1 from core.companies c where c.billing_address_id = v_addr.id) then
         insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
           values (v_addr.owner_account_id, v_addr.owner_company_id, v_addr.line, p_landmark, v_addr.location, v_addr.zone_id, p_at)
           returning id into v_new_addr;
