@@ -827,7 +827,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change an order before pickup, with a new price
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. The price is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: a body that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing. What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either. A written change goes in the audit log (R805) with the names of the fields and both totals; a new recipient phone gets the recipient SMS of the creation again (R903), in the stored language unless `recipient.sms_locale` is sent. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (the order is picked up, further on, or canceled), or `missionOpen` (a pickup mission is proposed, accepted or arrived: take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, and the COD and cash ceiling reasons of the create on `parcel.cod_millimes` when the new price takes the cash of the order over the ceiling.
+         */
+        patch: operations["editOrder"];
         trace?: never;
     };
     "/v1/orders/{id}/cancel": {
@@ -2516,6 +2520,52 @@ export interface components {
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description BO-04, `editOrder`. Every group and field is optional except `accepted_total_millimes`: what is not sent keeps its stored value. An address replaces the stored one whole (text, landmark, pin, zone). */
+        OrderEdit: {
+            /** @description Null asks for the new price only (nothing written). The total of that answer, sent back, writes the change. */
+            accepted_total_millimes: components["schemas"]["Money"] | null;
+            parcel?: {
+                content?: string;
+                declared_value_millimes?: components["schemas"]["Money"] | null;
+                fragile?: boolean;
+                packaging?: boolean;
+                /** @description The weight of each parcel, in the stored order of the parcels. The number of parcels cannot change. */
+                parcels?: components["schemas"]["QuoteParcels"];
+                type?: components["schemas"]["ParcelTypeCode"];
+            };
+            recipient?: {
+                address?: components["schemas"]["AddressInput"];
+                instructions?: string;
+                name?: string;
+                phone?: components["schemas"]["PhoneE164"];
+                sms_locale?: components["schemas"]["Locale"];
+            };
+            sender?: {
+                address?: components["schemas"]["AddressInput"];
+                name?: string;
+                slot?: components["schemas"]["TimeWindow"];
+            };
+            service?: {
+                code?: components["schemas"]["ServiceCode"];
+                /** @description Delivery window of a scheduled order; null when the new service is not `scheduled`. */
+                slot?: components["schemas"]["TimeWindow"] | null;
+            };
+        };
+        /** @description The answer of `editOrder`. */
+        OrderEditResult: {
+            /** @description As on the order, after the change (R201). */
+            address_unconfirmed: boolean;
+            /** @description True when the change is written (or there was nothing to change); false for the price only. */
+            applied: boolean;
+            /** @description The fields whose value differs from the stored one, as dotted names of the body (`recipient.phone`, `parcel.parcels`), sorted. Empty when nothing changes. */
+            changed: string[];
+            /** @description Every line of the new price (R204). */
+            lines: components["schemas"]["PriceLine"][];
+            /** @description The total before the change. */
+            previous_total_millimes: components["schemas"]["Money"];
+            /** @description The total after the change (equal to the previous one when the price does not move). */
+            total_millimes: components["schemas"]["Money"];
         };
         /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
         OrderEventActor: {
@@ -4880,6 +4930,39 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    editOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderEdit"];
+            };
+        };
+        responses: {
+            /** @description The new price, and the order changed (`applied`) or not yet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEditResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

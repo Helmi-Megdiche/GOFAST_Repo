@@ -465,6 +465,14 @@ describe("GH-49 driver routes", () => {
       "addition",
     ],
     [
+      "editOrder",
+      "PATCH",
+      "/v1/orders/{id}",
+      ["agent", "operations", "logistics", "admin"],
+      "state",
+      "addition",
+    ],
+    [
       "getPhoto",
       "GET",
       "/v1/photos/{id}",
@@ -1851,7 +1859,9 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     for (const d of [orderParam, drivers, assign]) {
       expect(d).toContain("`alreadyAssigned`");
       expect(d).toContain("`notAssignable`");
-      expect(d).not.toMatch(/active pickup mission,? answers 409 STATE_CONFLICT, reason `notAssignable`/);
+      expect(d).not.toMatch(
+        /active pickup mission,? answers 409 STATE_CONFLICT, reason `notAssignable`/,
+      );
       expect(d).not.toMatch(/no active pickup mission, else[^.]*`notAssignable`/);
     }
     expect(drivers).toMatch(/not `confirmed`[^.]*`notAssignable`/);
@@ -2424,7 +2434,9 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
   it("GH-230 review: gaps are stated, not hidden (S3)", () => {
     expect(String(schemas.ParcelProofRequest?.description)).toMatch(/LIV-07/);
     expect(description("createParcelProof")).toMatch(/not in this version \(follow-up\)/);
-    expect(description("createParcelProof")).toMatch(/`proofKindNotAllowed` on the field `proof\.kind`/);
+    expect(description("createParcelProof")).toMatch(
+      /`proofKindNotAllowed` on the field `proof\.kind`/,
+    );
   });
 
   it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {
@@ -2595,7 +2607,13 @@ describe("FIN-06 R701-R705 cash sessions (GH-234 round 1)", () => {
     for (const reason of reasons) expect(text(id), reason).toContain(`\`${reason}\``);
   });
 
-  it.each(["declareCashHandover", "countCashSession", "confirmCashCount", "resolveCashGap", "enterMissionCash"])(
+  it.each([
+    "declareCashHandover",
+    "countCashSession",
+    "confirmCashCount",
+    "resolveCashGap",
+    "enterMissionCash",
+  ])(
     "R202: %s is keyed, 409 is StateConflictOrKeyReused and 422 RULE_REFUSED is declared",
     (id) => {
       const responses = opOf(id).responses as Record<string, Json>;
@@ -3098,14 +3116,14 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     const st = String((props("OrderFields").staff as Json).description);
     expect(st).toMatch(/Detail only \(`getOrder`\), not in list items/);
     const late = String(query("listOrders", "late")?.description);
-    expect(late).toMatch(
-      /An order\s+with a null `eta_at` is never late \(GH-272\)/,
-    );
+    expect(late).toMatch(/An order\s+with a null `eta_at` is never late \(GH-272\)/);
   });
 
   it("SUI-01 GH-272: eta_at on orders and on public tracking is the dashboard's promised time", () => {
     for (const name of ["OrderFields", "PublicTracking"]) {
-      const d = String(((schemas[name]?.properties as Json | undefined)?.eta_at as Json | undefined)?.description);
+      const d = String(
+        ((schemas[name]?.properties as Json | undefined)?.eta_at as Json | undefined)?.description,
+      );
       expect(d, name).toMatch(/same definition as `eta_at` of the dashboard's at-risk orders/);
       expect(d, name).toMatch(/Express = first `picked_up` status event of the order \+ 12 h/);
       expect(d, name).toMatch(/Programmée = `delivery_slot_end`/);
