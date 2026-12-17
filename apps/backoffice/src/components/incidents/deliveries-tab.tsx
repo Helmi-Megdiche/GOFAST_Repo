@@ -323,7 +323,9 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                             {reasons(failure.reason_code)}
                             {failure.reason_note ? (
                               <span className="block text-xs text-muted">
-                                {t("note", { note: failure.reason_note })}
+                                {failure.reason_note === "recipientNoAnswer"
+                                  ? t("noteRecipientNoAnswer")
+                                  : t("note", { note: failure.reason_note })}
                               </span>
                             ) : null}
                           </>
