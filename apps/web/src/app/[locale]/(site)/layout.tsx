@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { AnalyticsConsent } from "@/components/analytics/consent-banner";
 import { resolveLocale, type PageParams } from "@/lib/page";
 
 type Props = PageParams & { children: ReactNode };
@@ -19,6 +20,7 @@ export default async function SiteLayout({ children, params }: Props) {
       <SiteHeader />
       <main id="main">{children}</main>
       <SiteFooter />
+      <AnalyticsConsent />
     </>
   );
 }

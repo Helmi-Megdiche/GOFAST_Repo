@@ -1017,6 +1017,12 @@ native-speaker review before release (CLAUDE.md).
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |
+| `cookies.accept` | قبول | Accepter | [ ] |
+| `cookies.label` | قياس عدد الزيارات | Mesure d'audience | [ ] |
+| `cookies.manage` | إدارة ملفات تعريف الارتباط | Gérer les cookies | [ ] |
+| `cookies.more` | اعرف المزيد | En savoir plus | [ ] |
+| `cookies.refuse` | رفض | Refuser | [ ] |
+| `cookies.text` | بموافقتك، نقيس زيارات الموقع من أجل تحسينه. يمكنك تغيير رأيك في أي وقت. | Avec votre accord, nous mesurons les visites du site pour l'améliorer. Vous pouvez changer d'avis à tout moment. | [ ] |
 | `devUi.adminShell.action` | تصدير | Exporter | [ ] |
 | `devUi.adminShell.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `devUi.adminShell.subtitle` | مثال صفحة: العنوان وسطر تحته والإجراءات. | Exemple de page : le titre, une ligne sous le titre et les actions. | [ ] |

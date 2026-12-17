@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CmdHeader } from "@/components/order/cmd-header";
+import { AnalyticsConsent } from "@/components/analytics/consent-banner";
 import { resolveLocale, type PageParams } from "@/lib/page";
 
 type Props = PageParams & { children: ReactNode };
@@ -16,6 +17,7 @@ export default async function CmdLayout({ children, params }: Props) {
       <main id="main" className="min-h-[calc(100dvh-56px)] bg-surface">
         {children}
       </main>
+      <AnalyticsConsent />
     </>
   );
 }

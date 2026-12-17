@@ -1,10 +1,21 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Container, Logo } from "@fastgo/ui";
+import { ManageCookies } from "@/components/analytics/manage-cookies";
 import { Link } from "@/i18n/navigation";
+import { ANALYTICS_ON } from "@/lib/analytics/matomo";
 
 type FooterLink = { href: string; label: string };
 
-function Column({ title, links }: { title: string; links: FooterLink[] }) {
+function Column({
+  title,
+  links,
+  extra,
+}: {
+  title: string;
+  links: FooterLink[];
+  extra?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-sm font-semibold text-on-inverse">{title}</h2>
@@ -16,6 +27,7 @@ function Column({ title, links }: { title: string; links: FooterLink[] }) {
             </Link>
           </li>
         ))}
+        {extra}
       </ul>
     </div>
   );
@@ -59,6 +71,13 @@ export function SiteFooter() {
               { href: "/legal/confidentialite", label: t("privacy") },
               { href: "/legal/mentions-legales", label: t("notice") },
             ]}
+            extra={
+              ANALYTICS_ON ? (
+                <li>
+                  <ManageCookies />
+                </li>
+              ) : undefined
+            }
           />
         </div>
         <p className="border-t border-inverse-line pt-6 text-xs text-on-inverse-muted">
