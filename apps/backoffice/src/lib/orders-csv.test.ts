@@ -98,7 +98,7 @@ describe("ordersToCsv", () => {
     expect(rows).toContain("2026-12-11 00:30");
   });
 
-  it("uses the closed-account label when the sender name is null, and an empty COD when there is none", () => {
+  it("uses the closed-account label when the sender name is null, and a zero COD when there is none", () => {
     const row = ordersToCsv([order({ sender: { name: null }, cod_total_millimes: 0 })], labels)
       .slice(1)
       .split("\r\n")[1]!;

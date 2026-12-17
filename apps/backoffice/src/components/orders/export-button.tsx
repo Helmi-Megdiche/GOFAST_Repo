@@ -104,5 +104,6 @@ function download(text: string, fileName: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Revoked a moment later: Firefox and older Safari can cancel a download whose URL is revoked at once.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
