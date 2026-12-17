@@ -7,10 +7,11 @@ import { SmsSender } from "../auth/sms.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { runRecipientReturns } from "../dispatch/recipient-returns.ts";
-import { runRecipientSms } from "../orders/recipient-sms.ts";
+import { recipientSmsText, runRecipientSms } from "../orders/recipient-sms.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
+import { startDelivery } from "./driver-delivery-setup.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-38 SUI-04 R503 T12 T50 R904: the recipient's three SMS (departure, failure, delivery) and the R503 return after 24 h without an answer.
@@ -301,6 +302,43 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
     expect(sent[0]!.text).not.toMatch(/millimes|TND|code:/i);
   });
 
+  it("SUI-04 R501 failure: when no failed parcel has a try left the SMS does not invite to pick a window, it says the parcel goes back (fr, ar, en)", async () => {
+    for (const locale of ["fr", "ar", "en"] as const) {
+      const s = await seed({
+        locale,
+        parcels: [
+          { status: "delivery_failed", attempts: 2, failedHoursAgo: 1 },
+          { status: "delivery_failed", attempts: 2, failedHoursAgo: 1 },
+        ],
+      });
+      await failedEvent(s, s.parcels[0]!, randomUUID());
+      const sent = await send(s);
+      expect(sent, locale).toHaveLength(1);
+      expect(sent[0]!.text, locale).toBe(
+        recipientSmsText(
+          "sms.failed",
+          locale,
+          s.tracking,
+          /(https:\/\/\S+)/.exec(sent[0]!.text)![1],
+          true,
+        ),
+      );
+      expect(sent[0]!.text, locale).not.toBe(
+        recipientSmsText("sms.failed", locale, s.tracking, "https://x"),
+      );
+    }
+    // one parcel with a try left keeps the invitation
+    const open = await seed({
+      locale: "en",
+      parcels: [
+        { status: "delivery_failed", attempts: 2, failedHoursAgo: 1 },
+        { status: "delivery_failed", attempts: 1, failedHoursAgo: 1 },
+      ],
+    });
+    await failedEvent(open, open.parcels[0]!, randomUUID());
+    expect((await send(open))[0]!.text).toMatch(/window/);
+  });
+
   it("SUI-04 delivery: delivered or partially delivered writes one row, once for the order, in the order's language", async () => {
     const s = await seed({ locale: "ar", orderStatus: "in_transit" });
     await orderTo(s, "in_transit", "partially_delivered");
@@ -425,4 +463,82 @@ describe("T12 R503 SUI-04: a parcel the recipient did not answer for within 24 h
     );
     expect(n.n).toBe(1);
   });
+});
+
+describe("SUI-04 R501 T12 the recipient hears each moment once, through the real routes", () => {
+  it("SUI-04 accept, deliveryFailed on 2 parcels (and its replay), a retry and the proofs: one row per moment and per step, one SMS each", async () => {
+    const env = await startDelivery();
+    const worker = new Db(env.url("fastgo_worker"), 2);
+    try {
+      const d = await env.driver();
+      const m1 = await env.arrivedWithCodes(d, 2);
+      for (const p of m1.parcels) await env.setCode(p, "4821");
+      const count = async (topic: string) =>
+        (
+          await env.one(
+            `select count(*)::int as n from core.outbox where topic = $1 and payload->>'order_id' = $2`,
+            [topic, m1.order],
+          )
+        ).n as number;
+      expect([await count("sms.departure"), await count("sms.failed")]).toEqual([1, 0]);
+
+      const entries = [] as Record<string, unknown>[];
+      for (const p of m1.parcels)
+        entries.push({
+          parcel_id: p,
+          reason_code: "recipientAbsent",
+          photo_id: await env.photo(d.id, m1.mission),
+          offline_failed_attempts: 0,
+        });
+      const eventId = randomUUID();
+      const body = { type: "deliveryFailed", parcels: entries, event_id: eventId };
+      const first = await env.event(d, m1.mission, body);
+      expect(first.statusCode, JSON.stringify(first.json())).toBe(200);
+      const replay = await env.event(d, m1.mission, body);
+      expect(replay.statusCode, JSON.stringify(replay.json())).toBe(200);
+      expect([await count("sms.departure"), await count("sms.failed")]).toEqual([1, 1]);
+
+      // staff retry both parcels; the second leg accepted is a second departure
+      const ops = await env.staff("operations");
+      for (const p of m1.parcels)
+        expect(
+          (await env.staffPost(ops, `/v1/parcels/${p}/retry`, { from: "delivery_failed" }))
+            .statusCode,
+        ).toBe(200);
+      expect([await count("sms.departure"), await count("sms.failed")]).toEqual([1, 1]);
+      const m2 = (
+        await env.one(
+          `insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', now()) returning id`,
+          [m1.order, d.id],
+        )
+      ).id as string;
+      expect((await env.accept(d, m2)).statusCode).toBe(200);
+      expect([await count("sms.departure"), await count("sms.failed")]).toEqual([2, 1]);
+      env.clock.now += 30 * 60_000;
+      expect((await env.event(d, m2, { type: "arrived" })).statusCode).toBe(200);
+      for (const p of m1.parcels)
+        expect((await env.proof(d, p, env.proofBody("4821"))).json().proof_status).toBe("verified");
+      expect(
+        (await env.one("select status from core.orders where id = $1", [m1.order])).status,
+      ).toBe("delivered");
+      expect([
+        await count("sms.departure"),
+        await count("sms.failed"),
+        await count("sms.delivered"),
+      ]).toEqual([2, 1, 1]);
+
+      // the pass sends them: two departures, one failure (a try left: the window link), one delivery
+      const sender = new CaptureSms();
+      await runRecipientSms(worker, sender, WEB);
+      const tracking = (
+        await env.one("select tracking_number from core.orders where id = $1", [m1.order])
+      ).tracking_number as string;
+      const mine = sender.sent.filter((x) => x.text.includes(tracking));
+      expect(mine).toHaveLength(4);
+      expect(mine.filter((x) => x.text.includes("/d/"))).toHaveLength(1);
+    } finally {
+      await worker.close();
+      await env.stop();
+    }
+  }, 240_000);
 });

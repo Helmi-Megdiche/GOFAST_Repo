@@ -1843,6 +1843,7 @@
     "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
     "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
+    "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
     "delivered": "GOFAST : votre colis {tracking_number} a été livré."
   },
   "backoffice": {
@@ -2153,6 +2154,7 @@
         "attempt": "<n>{count}</n> sur <n>{max}</n>",
         "noFailure": "Aucun motif enregistré",
         "note": "Note : {note}",
+        "noteRecipientNoAnswer": "Le destinataire n'a pas répondu à temps",
         "photo": "Photo",
         "photoLabel": "Voir la photo du colis {code}",
         "photoTitle": "Photo de la remise ratée du colis <code></code>",

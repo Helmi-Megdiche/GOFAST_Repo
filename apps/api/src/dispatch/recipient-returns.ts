@@ -14,12 +14,8 @@ export const RECIPIENT_RETURN_EVERY_MS = 5 * 60_000;
 const logger = new Logger("worker");
 const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
 
-type Candidate = {
-  parcel_id: string;
-  order_id: string;
-  order_status: OrderStatus;
-  parcels: { id: string; status: ParcelStatus }[];
-};
+type Candidate = { parcel_id: string; order_id: string; order_status: OrderStatus };
+type Snapshot = { order_status: OrderStatus; parcels: { id: string; status: ParcelStatus }[] };
 
 /**
  * SUI-04, R503: a parcel that failed, has a try left, and whose recipient did not answer within `recipientAnswerHours` (no chosen window) goes
@@ -43,11 +39,20 @@ export async function runRecipientReturns(
     let moved = 0;
     for (const c of rows) {
       try {
-        const after = c.parcels.map((p) => (p.id === c.parcel_id ? "returning" : p.status));
-        const orderTo = nextOrderOutcome(c.order_status, after as ParcelStatus[]).status;
         const ok = await tx.transaction(async (sp) => {
+          // the locks first, then the outcome from the state under them: a parcel or an order that moved meanwhile cannot skew it
+          const snap = (
+            (
+              await sp.execute(
+                sql`select core.recipient_return_snapshot(${c.parcel_id}::uuid) as s`,
+              )
+            ).rows[0] as { s: Snapshot | null }
+          ).s;
+          if (!snap) return false;
+          const after = snap.parcels.map((p) => (p.id === c.parcel_id ? "returning" : p.status));
+          const orderTo = nextOrderOutcome(snap.order_status, after).status;
           const r = await sp.execute(
-            sql`select core.recipient_return_parcel(${c.parcel_id}::uuid, ${c.order_status}, ${orderTo}, ${at}::timestamptz, ${hours}::integer, ${DELIVERY_ATTEMPTS_MAX}::integer) as ok`,
+            sql`select core.recipient_return_parcel(${c.parcel_id}::uuid, ${snap.order_status}, ${orderTo}, ${at}::timestamptz, ${hours}::integer, ${DELIVERY_ATTEMPTS_MAX}::integer) as ok`,
           );
           return (r.rows[0] as { ok: boolean }).ok;
         });

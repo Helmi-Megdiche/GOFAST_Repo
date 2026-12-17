@@ -130,6 +130,25 @@ create function core.recipient_return_candidates(p_at timestamptz, p_hours integ
    limit p_limit
 $$;
 
+-- The order and its parcels as they are under the lock (same lock order as below), for the caller to derive the order outcome from; null when
+-- the parcel is gone. The locks are held to the end of the transaction, so the move that follows sees the same state.
+create function core.recipient_return_snapshot(p_parcel uuid) returns jsonb
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_order uuid;
+begin
+  select p.order_id into v_order from core.parcels p where p.id = p_parcel;
+  if not found then return null; end if;
+  perform 1 from core.orders o where o.id = v_order for no key update;
+  perform 1 from core.missions m where m.order_id = v_order and m.kind = 'pickup' for no key update;
+  perform 1 from core.parcels p where p.order_id = v_order order by p.id for no key update;
+  return (select jsonb_build_object('order_status', o.status,
+            'parcels', (select jsonb_agg(jsonb_build_object('id', x.id, 'status', x.status) order by x.id) from core.parcels x where x.order_id = v_order))
+            from core.orders o where o.id = v_order);
+end $$;
+revoke execute on function core.recipient_return_snapshot(uuid) from public;
+grant execute on function core.recipient_return_snapshot(uuid) to fastgo_worker;
+
 -- Moves one due parcel to `returning` (system actor, NULL). Same lock order as lock_parcel; everything is re-checked under the lock, so a
 -- parcel staff moved meanwhile, or one the recipient answered for, is left alone (false). The order outcome is the domain's (the caller derived it).
 create function core.recipient_return_parcel(p_parcel uuid, p_order_from text, p_order_to text, p_at timestamptz, p_hours integer,
@@ -148,6 +167,15 @@ begin
   perform core.move_parcel_apply(p_parcel, 'delivery_failed', 'returning', p_order_from, p_order_to, 'recipientNoAnswer', p_at, null);
   return true;
 end $$;
+
+-- R501 (SMS text): does a failed parcel of the order still have a try left? When none has, the failure SMS does not invite to pick a window.
+create function core.recipient_retry_left(p_order uuid, p_attempts_max integer) returns boolean
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select exists (select 1 from core.parcels p where p.order_id = p_order and p.status = 'delivery_failed' and p.attempts < p_attempts_max)
+      or not exists (select 1 from core.parcels p where p.order_id = p_order and p.status = 'delivery_failed')
+$$;
+revoke execute on function core.recipient_retry_left(uuid, integer) from public;
+grant execute on function core.recipient_retry_left(uuid, integer) to fastgo_worker;
 
 revoke execute on function core.recipient_return_due(uuid, timestamptz, integer, integer) from public;
 revoke execute on function core.recipient_return_candidates(timestamptz, integer, integer, integer) from public;

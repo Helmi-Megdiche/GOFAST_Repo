@@ -1,3 +1,4 @@
+import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
@@ -29,15 +30,20 @@ const KEYS: Record<Topic, "departure" | "deliveryFailed" | "delivered"> = {
 const logger = new Logger("worker");
 const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
 
-/** The text, in the order's language at send time (R904): the number is the same in the three; only the failure SMS has the link, no amount, no code. */
+/**
+ * The text, in the order's language at send time (R904): the number is the same in the three; only the failure SMS has the link, no amount, no
+ * code. `final` (R501: no failed parcel has a try left) swaps the invitation to pick a window for "goes back to the sender".
+ */
 export function recipientSmsText(
   topic: Topic,
   locale: string,
   trackingNumber: string,
   link?: string,
+  final = false,
 ): string {
   const l: Locale = locale in templates ? (locale as Locale) : "fr";
-  return templates[l][KEYS[topic]]
+  const key = final && topic === "sms.failed" ? "deliveryFailedFinal" : KEYS[topic];
+  return templates[l][key]
     .replace("{tracking_number}", trackingNumber)
     .replace("{link}", link ?? "");
 }
@@ -72,6 +78,7 @@ export async function runRecipientSms(
       let found:
         { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
       let token = "";
+      let final = false;
       try {
         found = await tx.transaction(async (sp) => {
           const got = (
@@ -80,6 +87,14 @@ export async function runRecipientSms(
             )
           ).rows[0] as typeof found;
           if (got?.p && row.topic === "sms.failed") {
+            // decided now, from the parcels' state: the link is the same either way, only the text differs
+            final = !(
+              (
+                await sp.execute(
+                  sql`select core.recipient_retry_left(${row.payload.order_id}::uuid, ${DELIVERY_ATTEMPTS_MAX}::integer) as left`,
+                )
+              ).rows[0] as { left: boolean }
+            ).left;
             token = mintRecipientToken();
             const expires = new Date(now().getTime() + PROVISIONAL.recipientLinkDays * 86_400_000);
             await sp.execute(
@@ -111,6 +126,7 @@ export async function runRecipientSms(
                 found.p.locale,
                 found.p.tracking_number,
                 token ? `${webUrl}/${lang}/d/${token}` : undefined,
+                final,
               ),
             );
             done = true;
