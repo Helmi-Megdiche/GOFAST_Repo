@@ -3186,5 +3186,13 @@
       "ended": "Cette livraison est terminée : le créneau ne peut plus être choisi.",
       "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
     }
+  },
+  "cookies": {
+    "label": "Mesure d'audience",
+    "text": "Avec votre accord, nous mesurons les visites du site pour l'améliorer. Vous pouvez changer d'avis à tout moment.",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "more": "En savoir plus",
+    "manage": "Gérer les cookies"
   }
 }

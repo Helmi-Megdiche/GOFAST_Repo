@@ -14,7 +14,10 @@ ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ARG NEXT_PUBLIC_API_DOMAINS
 # The OAuth client id of the website (public by design). Empty: no Google button, no Google host in the CSP.
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_API_DOMAINS=$NEXT_PUBLIC_API_DOMAINS NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
+# FE-09: "matomo" builds the cookie banner and the audience measurement in. Empty: none of it.
+ARG NEXT_PUBLIC_ANALYTICS
+ARG NEXT_PUBLIC_MATOMO_SITE_ID
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_API_DOMAINS=$NEXT_PUBLIC_API_DOMAINS NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID NEXT_PUBLIC_ANALYTICS=$NEXT_PUBLIC_ANALYTICS NEXT_PUBLIC_MATOMO_SITE_ID=$NEXT_PUBLIC_MATOMO_SITE_ID
 # NEXT_OUTPUT is set here only: the e2e build (next build && next start) keeps its normal output.
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1
 RUN pnpm install --frozen-lockfile --filter "@fastgo/web..." && pnpm --filter @fastgo/web build

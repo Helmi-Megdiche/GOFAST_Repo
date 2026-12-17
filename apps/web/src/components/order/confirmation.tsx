@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { isValidTrackingCode } from "@fastgo/domain";
@@ -8,6 +8,7 @@ import { Alert, Button, Card, Icon, Ltr, Timeline, TimelineItem } from "@fastgo/
 import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { Link } from "@/i18n/navigation";
+import { trackOrderCreated } from "@/lib/analytics/matomo";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { ordersPort } from "@/lib/data";
@@ -68,6 +69,16 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     // `id` covers the account, the number and the retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, session]);
+
+  // FE-09: "order created" when an order is really shown (never for "not found"); once per order and tab.
+  const created = useRef(false);
+  const shown = stored?.result.status === "ready" && stored.result.order !== null;
+  useEffect(() => {
+    if (!shown || created.current) return;
+    created.current = true;
+    trackOrderCreated(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
 
   // A new read of the same account and number keeps the order it shows until the answer arrives.
   const rereading =

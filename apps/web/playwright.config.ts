@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// 3100 by default; .claude/skills/fastgo-e2e-fast/run.sh sets E2E_PORT for its own server.
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -17,6 +18,25 @@ export default defineConfig({
     : [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // FE-09: this build has the audience banner on, so every spec starts with the cookie choice
+    // already made (refused, dated when the run starts: a spec clock set earlier still reads it as
+    // valid, and the date never ages out of CONSENT_VALIDITY_MS). No banner, no tracking: other specs
+    // are unaffected. analytics.spec.ts
+    // starts from an empty storage instead.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${PORT}`,
+          localStorage: [
+            {
+              name: "fg.consent.v1",
+              value: JSON.stringify({ analytics: false, at: new Date().toISOString() }),
+            },
+          ],
+        },
+      ],
+    },
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
@@ -27,7 +47,12 @@ export default defineConfig({
     url: `http://localhost:${PORT}/fr/dev/ui`,
     // NEXT_PUBLIC_FG_MOCK_DELAY_MS is inlined at build time: 25 ms instead of 350 ms of fake
     // network time, so the suite does not spend minutes asleep (#76).
-    env: { FG_DEV_UI: "1", NEXT_PUBLIC_FG_MOCK_DELAY_MS: "25" },
+    env: {
+      FG_DEV_UI: "1",
+      NEXT_PUBLIC_FG_MOCK_DELAY_MS: "25",
+      // FE-09: the banner and the loader are built in; they stay inert until a test accepts.
+      NEXT_PUBLIC_ANALYTICS: "matomo",
+    },
     reuseExistingServer: false,
     timeout: 300_000,
   },

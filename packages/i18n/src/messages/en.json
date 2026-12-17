@@ -3186,5 +3186,13 @@
       "ended": "This delivery is over: a window can no longer be chosen.",
       "error": "We could not save your choice. Try again in a moment."
     }
+  },
+  "cookies": {
+    "label": "Audience measurement",
+    "text": "With your consent, we measure visits to the site to improve it. You can change your mind at any time.",
+    "accept": "Accept",
+    "refuse": "Decline",
+    "more": "Learn more",
+    "manage": "Manage cookies"
   }
 }
