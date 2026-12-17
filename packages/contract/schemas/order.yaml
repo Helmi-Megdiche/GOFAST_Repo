@@ -222,7 +222,9 @@ OrderEditResult:
   properties:
     applied:
       type: boolean
-      description: True when the change is written (or there was nothing to change); false for the price only.
+      description: >-
+        True when the change is written, or when a body with a total changes nothing; false when `accepted_total_millimes` is null
+        (the price only).
     changed:
       description: >-
         The fields whose value differs from the stored one, as dotted names of the body (`recipient.phone`, `parcel.parcels`),
