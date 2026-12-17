@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-17T18:51:19Z",
+    "readAt":  "2026-12-17T19:51:18Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -112,33 +112,39 @@
     "areas":  [
                   {
                       "name":  "Public site",
-                      "state":  "almost",
-                      "pct":  98,
-                      "now":  "Contact form on the real API (#248 merged).",
+                      "state":  "active",
+                      "pct":  88,
+                      "now":  "Pages, contact, tracking and install page on the real API. Left: FE-08 sitemap, robots and structured data (building now), city and offer pages; FE-09 audience after consent (tool not chosen); #163 map pin and #166 hero wait on you; legal text waits on GOFAST.",
                       "due":  "2026-12-31",
                       "links":  [
                                     248
-                                ]
+                                ],
+                      "inferred":  true
                   },
                   {
                       "name":  "Client space",
-                      "state":  "almost",
-                      "pct":  92,
-                      "now":  "Claims on the real API (#247 merged). Google sign-in #238 waits on conflict fix.",
+                      "state":  "active",
+                      "pct":  85,
+                      "now":  "Sign-in, Google (#256), profile, addresses, orders, claims on the real API. Left: claims double redirect (#318); e-mail, amount-due and return-balance routes (#125); order slip PDF and e-mail (#213). Invoices hidden until phase 2 (your call).",
                       "due":  "2026-12-31",
                       "links":  [
-                                    238
-                                ]
+                                    256,
+                                    318
+                                ],
+                      "inferred":  true
                   },
                   {
                       "name":  "Back office orders",
-                      "state":  "review",
-                      "pct":  55,
-                      "now":  "#232 green, waits on Ala\u0027s final.",
+                      "state":  "active",
+                      "pct":  65,
+                      "now":  "List, detail with history, to-confirm, confirm and cancel merged (#232, #251). Left: CSV export (building now), A04 phone order screen (API #280 done), edit before pickup with new price (no route yet), BO-05 risk inputs.",
                       "due":  "2026-12-30",
                       "links":  [
-                                    232
-                                ]
+                                    232,
+                                    251,
+                                    280
+                                ],
+                      "inferred":  true
                   },
                   {
                       "name":  "Dispatch",
@@ -252,31 +258,21 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  319,
-                    "title":  "CI: pull Docker Hub images through mirror.gcr.io (draft)",
+                    "n":  325,
+                    "title":  "BO-03: export the filtered orders of A02 as CSV (draft)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "running",
-                    "detail":  "14 passed, 1 running",
+                    "detail":  "5 passed, 9 running",
                     "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
                 {
-                    "n":  318,
-                    "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error",
+                    "n":  319,
+                    "title":  "CI: pull Docker Hub images through mirror.gcr.io",
                     "author":  "Helmi-Megdiche",
                     "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  316,
-                    "title":  "LIV-08 LIV-09 LIV-10 GH-51: driver app cash entry, caisse, handover, offline queue (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
+                    "detail":  "16 of 16 passed",
                     "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
@@ -284,9 +280,24 @@
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "3 passed, 3 running on c3311e5 (Merge pull request #317 from Helmi-Megdiche/api/GH-298-clean)"
+                       "detail":  "14 passed, 2 running on 51e8aeb (Merge pull request #318 from Helmi-Megdiche/web/cleanup-foll)"
                    },
     "merged":  [
+                   {
+                       "n":  318,
+                       "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error",
+                       "at":  "2026-12-17T19:42:40Z"
+                   },
+                   {
+                       "n":  323,
+                       "title":  "R502 LIV-07: driver photo button opens the camera, waits while preparing (#321, #322)",
+                       "at":  "2026-12-17T19:28:27Z"
+                   },
+                   {
+                       "n":  316,
+                       "title":  "LIV-08 LIV-09 LIV-10 GH-51: driver app cash entry, caisse, handover, offline queue",
+                       "at":  "2026-12-17T19:07:26Z"
+                   },
                    {
                        "n":  317,
                        "title":  "R303 R305 GH-298 GH-295: offer worker savepoint and log, positions retention and tests",
@@ -311,21 +322,6 @@
                        "n":  217,
                        "title":  "GH-183: api-mode fakes checked against the contract (A1 change 2)",
                        "at":  "2026-12-15T23:04:45Z"
-                   },
-                   {
-                       "n":  204,
-                       "title":  "CMD-08 RV-05 GH-152: the cancel sends the amount the client saw (merge after #195)",
-                       "at":  "2026-12-11T17:46:03Z"
-                   },
-                   {
-                       "n":  178,
-                       "title":  "FE-13 GH-37: installable web app (manifest per language, install page, C01 banner)",
-                       "at":  "2026-12-10T01:15:12Z"
-                   },
-                   {
-                       "n":  174,
-                       "title":  "GH-171 follow-up: e2e opens sign-in with openForm before clicking",
-                       "at":  "2026-12-09T11:43:30Z"
                    }
                ]
 }
