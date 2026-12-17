@@ -65,3 +65,45 @@ describe("#139: worker passes and the database limits", () => {
     expect(await passWith("23505")).toEqual([]);
   });
 });
+
+// #298: the orders a pass of the offers job skipped (one savepoint each) leave one line with the job and the count.
+describe("#298 R303: the offers pass logs the orders it skipped", () => {
+  const passReturning = async (counts: Record<string, number>) => {
+    const db = {
+      withWorker: (fn: (tx: unknown) => unknown) =>
+        fn({ execute: () => Promise.resolve({ rows: [{ r: counts }] }) }),
+    } as unknown as Db;
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const loops = startWorkerLoops(
+      db,
+      { sender: { send: vi.fn() } as never },
+      {
+        smsMs: 1_000_000,
+        quotesMs: 1_000_000,
+        idempotencyMs: 1_000_000,
+        cashMs: 1_000_000,
+        positionsMs: 1_000_000,
+        offersMs: 5,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    return lines;
+  };
+
+  it("T42 R303: skipped > 0 leaves worker_rows_skipped with the job and the count, nothing else", async () => {
+    const lines = await passReturning({ expired: 1, reoffered: 0, alerts: 0, skipped: 2 });
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_rows_skipped",
+      job: "offers",
+      count: 2,
+    });
+  });
+
+  it("T42 R303: skipped = 0 leaves no line", async () => {
+    expect(await passReturning({ expired: 1, reoffered: 1, alerts: 1, skipped: 0 })).toEqual([]);
+  });
+});
