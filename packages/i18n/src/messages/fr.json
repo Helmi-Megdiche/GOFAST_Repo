@@ -163,6 +163,14 @@
         "title": "Installer GOFAST sur votre téléphone | GOFAST",
         "description": "Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches."
       }
+    },
+    "cityPage": {
+      "title": "Livraison à {city} | GOFAST",
+      "description": "Livraison de plis et de colis à {city} : Express, Standard ou Programmée. Le prix s'affiche avant de commander."
+    },
+    "offerPage": {
+      "title": "Offre {offer} | GOFAST",
+      "description": "{offer} : {tagline} Le prix s'affiche avant de commander."
     }
   },
   "common": {
@@ -171,7 +179,8 @@
     "loading": "Chargement…",
     "from": "À partir de",
     "notAvailableYet": "Cette section n’est pas encore disponible.",
-    "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment."
+    "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
+    "breadcrumb": "Fil d'Ariane"
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -541,6 +550,12 @@
       "title": "Adresse non reconnue.",
       "text": "Ajoutez la rue et la ville, ou un point de repère. Vous pouvez aussi nous contacter.",
       "contact": "Nous contacter"
+    },
+    "cities": "Villes desservies",
+    "city": {
+      "title": "Livraison de plis et colis à {city}",
+      "offersTitle": "Offres et tarifs",
+      "otherCities": "Autres villes"
     }
   },
   "help": {

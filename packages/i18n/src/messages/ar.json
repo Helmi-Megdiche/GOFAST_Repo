@@ -163,6 +163,14 @@
         "title": "تثبيت GOFAST على هاتفك | GOFAST",
         "description": "أضف GOFAST إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات."
       }
+    },
+    "cityPage": {
+      "title": "التوصيل في {city} | GOFAST",
+      "description": "توصيل الوثائق والطرود في {city}: سريع أو عادي أو مجدول. يظهر السعر قبل الطلب."
+    },
+    "offerPage": {
+      "title": "عرض {offer} | GOFAST",
+      "description": "{offer}: {tagline} يظهر السعر قبل الطلب."
     }
   },
   "common": {
@@ -171,7 +179,8 @@
     "loading": "جارٍ التحميل…",
     "from": "ابتداءً من",
     "notAvailableYet": "هذا القسم غير متاح بعد.",
-    "pricesUnavailable": "لا يمكن عرض الأسعار حاليًا."
+    "pricesUnavailable": "لا يمكن عرض الأسعار حاليًا.",
+    "breadcrumb": "مسار التنقل"
   },
   "languageSwitcher": {
     "label": "اللغة"
@@ -541,6 +550,12 @@
       "title": "لم نتعرّف على هذا العنوان.",
       "text": "أضف الشارع والمدينة أو معلمًا قريبًا. يمكنك أيضًا التواصل معنا.",
       "contact": "اتصل بنا"
+    },
+    "cities": "المدن المشمولة",
+    "city": {
+      "title": "توصيل الوثائق والطرود في {city}",
+      "offersTitle": "الخدمات والأسعار",
+      "otherCities": "مدن أخرى"
     }
   },
   "help": {

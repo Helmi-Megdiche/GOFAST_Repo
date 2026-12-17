@@ -13,17 +13,22 @@ export type PageKey = keyof Messages["meta"]["pages"];
 /**
  * Title, description, canonical link and hreflang alternates per page and language. The sitemap,
  * robots.txt and JSON-LD are in `seo-routes.ts`, `app/sitemap.ts`, `app/robots.ts` and `json-ld.ts`
- * (FE-08). City and offer landing pages are not built. `path` starts with "/" ("" for the home page).
+ * (FE-08). `path` starts with "/" ("" for the home page). A page with a fixed text gives `key`; a
+ * city or offer page gives its own `title` and `description` (from `meta.cityPage`, `meta.offerPage`).
  */
 export async function pageMetadata({
   locale,
   path,
   key,
+  title,
+  description,
   noindex,
 }: {
   locale: Locale;
   path: string;
-  key: PageKey;
+  key?: PageKey;
+  title?: string;
+  description?: string;
   /** Pages that only say "coming soon". */
   noindex?: boolean;
 }): Promise<Metadata> {
@@ -31,8 +36,8 @@ export async function pageMetadata({
   const url = (code: Locale) => `/${code}${path}`;
 
   return {
-    title: t(`pages.${key}.title`),
-    description: t(`pages.${key}.description`),
+    title: title ?? (key ? t(`pages.${key}.title`) : undefined),
+    description: description ?? (key ? t(`pages.${key}.description`) : undefined),
     alternates: {
       canonical: url(locale),
       languages: {
