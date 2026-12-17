@@ -1,0 +1,571 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  LOCALES,
+  VIEWPORTS,
+  alertOf,
+  apiError,
+  checkPage,
+  fakeApi,
+  me,
+  type Call,
+} from "./helpers";
+import { ID_B, ITEMS, ORDER_RECEIVED } from "./orders-fixtures";
+import {
+  CALLER_E164,
+  CALLER_PHONE,
+  CATALOG,
+  CREATED,
+  CUSTOMER,
+  CUSTOMER_ID,
+  MERCHANT,
+  QUOTE,
+  QUOTE_ID,
+  UNVERIFIED,
+  ZONE_BARDO,
+  ZONE_LAC,
+} from "./phone-order-fixtures";
+
+// BO-04 DR04 (A04): an order taken by phone, against a faked /v1. The fake answers are typed on the contract (phone-order-fixtures.ts).
+
+type Reply = { status: number; body?: unknown } | "abort";
+type Options = {
+  role?: string;
+  customer?: Reply;
+  quote?: Reply;
+  create?: Reply | ((n: number) => Reply);
+};
+
+async function setup(page: Page, options: Options = {}) {
+  let created = 0;
+  const api = await fakeApi(page, {
+    me: me(options.role ?? "agent"),
+    orders: { status: 200, body: { items: ITEMS, next_cursor: null } },
+    order: { status: 200, body: ORDER_RECEIVED },
+    handlers: [
+      (call: Call) => {
+        if (call.method === "GET" && call.path === "/v1/services")
+          return { status: 200, body: CATALOG };
+        if (call.method === "GET" && call.path === "/v1/customers")
+          return options.customer ?? { status: 200, body: CUSTOMER };
+        if (call.method === "POST" && call.path === "/v1/quotes")
+          return options.quote ?? { status: 201, body: QUOTE };
+        if (call.method === "POST" && call.path === "/v1/orders") {
+          const pick = options.create ?? { status: 201, body: CREATED };
+          return typeof pick === "function" ? pick(created++) : pick;
+        }
+        return undefined;
+      },
+    ],
+  });
+  return api;
+}
+
+const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const label = (scope: Page | ReturnType<typeof region>, text: string) =>
+  scope.getByLabel(new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\*?$`));
+const calls = (api: Awaited<ReturnType<typeof setup>>, method: string, path: string) =>
+  api.calls.filter((c) => c.method === method && c.path === path);
+
+async function findCaller(page: Page) {
+  await label(page, "Téléphone de l'appelant").fill(CALLER_PHONE);
+  await page.getByRole("button", { name: "Rechercher" }).click();
+}
+
+/** The whole form of a customer who sends a small parcel from Lac 2 to Bardo, standard, cash at pickup. */
+async function fillOrder(page: Page, over: { payment?: string; merchant?: boolean } = {}) {
+  await findCaller(page);
+  await expect(page.getByText(/Client connu/)).toBeVisible();
+  const pickup = region(page, "Collecte");
+  await label(pickup, "Adresse de collecte").fill("Avenue Habib Bourguiba");
+  await label(pickup, "Point de repère (facultatif)").fill("Près du café");
+  await label(pickup, "Délégation").selectOption(ZONE_LAC);
+  await label(pickup, "Créneau de collecte").selectOption({ index: 1 });
+  const delivery = region(page, "Livraison");
+  await label(delivery, "Nom du destinataire").fill("Rim A.");
+  await label(delivery, "Téléphone").fill("50 123 112");
+  await label(delivery, "Adresse de livraison").fill("Rue du Bardo 12");
+  await label(delivery, "Délégation").selectOption(ZONE_BARDO);
+  await label(delivery, "Langue du SMS et du lien").selectOption("ar");
+  const parcels = region(page, "Colis et service");
+  await label(parcels, "Type d'envoi").selectOption("small");
+  await label(parcels, "Poids estimé (kg)").fill("2");
+  await label(parcels, "Contenu").fill("Documents");
+  await parcels.getByRole("radio", { name: /Standard/ }).check();
+  await region(page, "Règlement")
+    .getByRole("radio", { name: new RegExp(over.payment ?? "Espèces à l'enlèvement") })
+    .check();
+}
+
+const aside = (page: Page) => page.getByRole("complementary");
+const calculate = (page: Page) => aside(page).getByRole("button", { name: "Calculer le prix" });
+const create = (page: Page) => aside(page).getByRole("button", { name: "Créer et envoyer le SMS" });
+const terms = (page: Page) => aside(page).getByLabel("Le client accepte les CGV");
+
+/** Fill, calculate, accept the terms. */
+async function readyToCreate(page: Page, over: Parameters<typeof fillOrder>[1] = {}) {
+  await fillOrder(page, over);
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await terms(page).check();
+}
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-04 DR04 A04 in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await setup(page);
+      await page.goto(`/${locale.code}/commandes/nouvelle`);
+      await expect(page.locator("main h1")).toBeVisible();
+      await expect(page.locator("#po-order > fieldset[disabled]")).toBeVisible();
+      await checkPage(page, locale);
+      // The form open, with the customer found and a price read: every part of the page is on screen.
+      await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
+      await page.locator("form").first().getByRole("button").click();
+      await expect(page.locator("#po-order > fieldset:not([disabled])")).toBeVisible();
+      await page.locator("#po-order select").first().selectOption(ZONE_LAC);
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`BO-04 DR04 A04 with the price read, in fr at ${viewport.width}px: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const api = await setup(page, { customer: { status: 200, body: MERCHANT } });
+    await page.goto("/fr/commandes/nouvelle");
+    await readyToCreate(page, { payment: "Espèces à la livraison" });
+    await create(page).click();
+    await expect(
+      page.getByText("Acceptez ces conditions pour payer à la livraison."),
+    ).toBeVisible();
+    await checkPage(page, LOCALES[0]);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+test("BO-04 DR04 an agent finds the customer, reads the price and creates the order, which opens on A03", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await expect(page.locator("main h1")).toHaveText("Commande par téléphone");
+  // Locked until a customer is found.
+  await expect(create(page)).toBeDisabled();
+  await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toBeDisabled();
+
+  await fillOrder(page);
+  // The lookup asked for the E.164 phone; the phone is in no address of the page.
+  expect(calls(api, "GET", "/v1/customers").map((c) => c.search)).toEqual([
+    `?phone=${encodeURIComponent(CALLER_E164)}`,
+  ]);
+  expect(page.url()).not.toContain("20123456");
+  expect(page.url()).not.toContain("20%20123");
+  await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toHaveValue("Amel B.");
+  await expect(label(region(page, "Collecte"), "Téléphone de l'expéditeur")).toHaveValue(
+    CALLER_E164,
+  );
+  await expect(label(region(page, "Collecte"), "Téléphone de l'expéditeur")).not.toBeEditable();
+
+  // Nothing is created before a price is read to the customer.
+  await create(page).click();
+  await expect(aside(page).getByText("Calculez d'abord le prix.")).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  // A line with no amount yet shows its placeholder, never 0.
+  await expect(aside(page).getByText("[TVA]")).toBeVisible();
+  await expect(aside(page).getByText("[PRIX]").first()).toBeVisible();
+  await expect(aside(page).getByText(/Prix garanti jusqu'à/)).toBeVisible();
+  const quote = calls(api, "POST", "/v1/quotes");
+  expect(quote).toHaveLength(1);
+  expect(quote[0]!.body).toEqual({
+    service: "standard",
+    parcel_type: "small",
+    parcels: [{ weight_g: 2000 }],
+    packaging: false,
+    fragile: false,
+    declared_value_millimes: null,
+    departure: { text: "Avenue Habib Bourguiba", landmark: "Près du café", zone_id: ZONE_LAC },
+    arrival: { text: "Rue du Bardo 12", landmark: "", zone_id: ZONE_BARDO },
+  });
+
+  // The terms are the customer's: the agent ticks them.
+  await create(page).click();
+  await expect(page.getByText("Acceptez les conditions pour continuer.")).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+  await terms(page).check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
+
+  const orders = calls(api, "POST", "/v1/orders");
+  expect(orders).toHaveLength(1);
+  const slot = orders[0]!.body as { sender: { slot: { start_at: string } } };
+  expect(orders[0]!.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(orders[0]!.body).toEqual({
+    quote_id: QUOTE_ID,
+    accepted_total_millimes: 8330,
+    customer_id: CUSTOMER_ID,
+    sender: {
+      name: "Amel B.",
+      phone: CALLER_E164,
+      address: { text: "Avenue Habib Bourguiba", landmark: "Près du café", zone_id: ZONE_LAC },
+      slot: { start_at: slot.sender.slot.start_at, end_at: expect.any(String) },
+    },
+    recipient: {
+      name: "Rim A.",
+      phone: "+21650123112",
+      address: { text: "Rue du Bardo 12", landmark: "", zone_id: ZONE_BARDO },
+      instructions: "",
+      sms_locale: "ar",
+      save: false,
+    },
+    parcel: {
+      type: "small",
+      parcels: [{ weight_g: 2000 }],
+      content: "Documents",
+      declared_value_millimes: null,
+      fragile: false,
+      packaging: false,
+    },
+    service: { code: "standard", slot: null },
+    payment_mode: "cashPickup",
+    freight_payer_accepted: false,
+    terms_accepted: true,
+  });
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-04 DR04 a price calculated for other fields is cleared by any change of a priced field", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  // The content is not priced: the price stays.
+  await label(region(page, "Colis et service"), "Contenu").fill("Contrat");
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  // The weight is: the price is gone and the request is not sent again by itself.
+  await label(region(page, "Colis et service"), "Poids estimé (kg)").fill("3");
+  await expect(aside(page).getByText("8,330 TND")).toBeHidden();
+  await expect(aside(page).getByText("Le prix s'affiche ici une fois calculé.")).toBeVisible();
+  expect(calls(api, "POST", "/v1/quotes")).toHaveLength(1);
+});
+
+test("BO-04 DR04 several parcels have one weight each, in grams in the request", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  const parcels = region(page, "Colis et service");
+  await label(parcels, "Nombre de colis").fill("2");
+  await label(parcels, "Poids du colis 1 (kg)").fill("2");
+  await label(parcels, "Poids du colis 2 (kg)").fill("0,5");
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  expect((calls(api, "POST", "/v1/quotes")[0]!.body as { parcels: unknown }).parcels).toEqual([
+    { weight_g: 2000 },
+    { weight_g: 500 },
+  ]);
+});
+
+test("BO-04 DR04 a phone with no account says so and keeps the form locked", async ({ page }) => {
+  const api = await setup(page, { customer: apiError(404, "NOT_FOUND") });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await expect(
+    page.getByText(
+      "Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard.",
+    ),
+  ).toBeVisible();
+  await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toBeDisabled();
+  await expect(create(page)).toBeDisabled();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-04 DR04 R102 a customer whose phone is not verified must verify it first: the form stays locked", async ({
+  page,
+}) => {
+  const api = await setup(page, { customer: { status: 200, body: UNVERIFIED } });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await expect(page.getByText(/Le téléphone de ce client n'est pas vérifié/)).toBeVisible();
+  await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toBeDisabled();
+  await expect(create(page)).toBeDisabled();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+});
+
+test("BO-04 DR04 a phone that is not a Tunisian number is refused with no request, and too many lookups say so", async ({
+  page,
+}) => {
+  const api = await setup(page, { customer: apiError(429, "TOO_MANY_ATTEMPTS") });
+  await page.goto("/fr/commandes/nouvelle");
+  await label(page, "Téléphone de l'appelant").fill("12 34");
+  await page.getByRole("button", { name: "Rechercher" }).click();
+  await expect(page.getByText(/Numéro invalide/)).toBeVisible();
+  expect(calls(api, "GET", "/v1/customers")).toHaveLength(0);
+  await label(page, "Téléphone de l'appelant").fill(CALLER_PHONE);
+  await page.getByRole("button", { name: "Rechercher" }).click();
+  await expect(page.getByText("Trop de recherches. Réessayez dans un moment.")).toBeVisible();
+});
+
+test("BO-04 DR04 a merchant has the COD of each parcel and the account payment, a customer has neither", async ({
+  page,
+}) => {
+  const customerApi = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await expect(page.getByText(/Client connu/)).toBeVisible();
+  await expect(label(region(page, "Colis et service"), "Contre-remboursement (TND)")).toHaveCount(
+    0,
+  );
+  await expect(region(page, "Règlement").getByRole("radio", { name: /Compte client/ })).toHaveCount(
+    0,
+  );
+  expect(customerApi.unexpected).toEqual([]);
+});
+
+test("BO-04 DR04 a merchant: COD per parcel in millimes and payment on account in the order", async ({
+  page,
+}) => {
+  const api = await setup(page, { customer: { status: 200, body: MERCHANT } });
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page, { payment: "Compte client" });
+  await expect(page.getByText(/Client connu : .*commerçant/)).toBeVisible();
+  const parcels = region(page, "Colis et service");
+  await label(parcels, "Contre-remboursement (TND)").fill("45,000");
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await terms(page).check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  const body = calls(api, "POST", "/v1/orders")[0]!.body as {
+    parcel: { cod_millimes: number[] };
+    payment_mode: string;
+    customer_id: string;
+  };
+  expect(body.parcel.cod_millimes).toEqual([45000]);
+  expect(body.payment_mode).toBe("account");
+  expect(body.customer_id).toBe(MERCHANT.id);
+});
+
+test("BO-04 DR04 R607 cash on delivery needs the freight terms ticked, and the order carries them", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page, { payment: "Espèces à la livraison" });
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await terms(page).check();
+  await create(page).click();
+  await expect(page.getByText("Acceptez ces conditions pour payer à la livraison.")).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+  await region(page, "Règlement").getByRole("checkbox").check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  expect(
+    (calls(api, "POST", "/v1/orders")[0]!.body as { freight_payer_accepted: boolean })
+      .freight_payer_accepted,
+  ).toBe(true);
+});
+
+const refused = (name: string, reason: string) => ({
+  status: 422,
+  body: {
+    error: {
+      code: "RULE_REFUSED",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name, reason }],
+      trace_id: "tr-e2e",
+    },
+  },
+});
+
+test("BO-04 DR04 422 phoneRequired is shown with the customer", async ({ page }) => {
+  await setup(page, { create: refused("sender.phone", "phoneRequired") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(
+    region(page, "Client").getByText(
+      "Le téléphone de l'expéditeur doit être celui du compte client.",
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
+});
+
+test("BO-04 DR04 422 phoneNotVerified on customer_id is shown with the customer", async ({
+  page,
+}) => {
+  await setup(page, { create: refused("customer_id", "phoneNotVerified") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(
+    region(page, "Client").getByText(/Le téléphone de ce client n'est pas vérifié/),
+  ).toBeVisible();
+});
+
+test("BO-04 DR04 422 contractRequired is shown on the payment", async ({ page }) => {
+  await setup(page, {
+    customer: { status: 200, body: MERCHANT },
+    create: refused("payment_mode", "contractRequired"),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page, { payment: "Compte client" });
+  await create(page).click();
+  await expect(
+    region(page, "Règlement").getByText(
+      "Ce compte n'a pas de contrat validé : le règlement sur compte est refusé.",
+    ),
+  ).toBeVisible();
+});
+
+test("BO-04 DR04 422 quoteChanged clears the price and asks to calculate again", async ({
+  page,
+}) => {
+  await setup(page, { create: refused("accepted_total_millimes", "quoteChanged") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(
+    aside(page)
+      .getByText(/Le prix a changé\. Recalculez-le/)
+      .first(),
+  ).toBeVisible();
+  await expect(aside(page).getByText("8,330 TND")).toBeHidden();
+});
+
+test("BO-04 DR04 410 QUOTE_EXPIRED says the price expired and clears it", async ({ page }) => {
+  const api = await setup(page, { create: apiError(410, "QUOTE_EXPIRED") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(
+    alertOf(page).getByText("Le prix a expiré. Recalculez-le et relisez-le au client."),
+  ).toBeVisible();
+  await expect(aside(page).getByText("8,330 TND")).toBeHidden();
+  await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
+  // Calculate again, and the order can be sent.
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  expect(calls(api, "POST", "/v1/quotes")).toHaveLength(2);
+});
+
+test("BO-04 DR04 a quote refused for an address out of zone says so, and no order can be created", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    quote: {
+      status: 422,
+      body: {
+        error: {
+          code: "RULE_REFUSED",
+          message: "x",
+          fields: [{ name: "arrival", reason: "outOfZone" }],
+          trace_id: "t",
+        },
+      },
+    },
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  await calculate(page).click();
+  await expect(aside(page).getByText("Cette adresse n'est pas encore desservie.")).toBeVisible();
+  await create(page).click();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+});
+
+test("BO-04 DR04 R202 a cut keeps the same Idempotency-Key for the same body, a refusal does not", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    create: (n) => (n === 0 ? "abort" : { status: 201, body: CREATED }),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(
+    alertOf(page).getByText(
+      "Le service ne répond pas. Réessayez : la commande ne sera pas créée deux fois.",
+    ),
+  ).toBeVisible();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  const sent = calls(api, "POST", "/v1/orders");
+  expect(sent).toHaveLength(2);
+  expect(sent[0]!.headers["idempotency-key"]).toBe(sent[1]!.headers["idempotency-key"]);
+  expect(sent[1]!.body).toEqual(sent[0]!.body);
+});
+
+test("BO-04 DR04 a 5xx and a 403 on the order are said, and the page stays", async ({ page }) => {
+  await setup(page, {
+    create: (n) => (n === 0 ? apiError(500, "INTERNAL_ERROR") : apiError(403, "ACCESS_DENIED")),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(alertOf(page).getByText(/Le service ne répond pas/)).toBeVisible();
+  await create(page).click();
+  await expect(
+    alertOf(page).getByText("Vous n'avez pas le droit de créer une commande par téléphone."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
+});
+
+test("BO-04 DR04 Annuler goes back to A02", async ({ page }) => {
+  await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await aside(page).getByRole("link", { name: "Annuler" }).click();
+  await expect(page).toHaveURL(/\/fr\/commandes$/);
+});
+
+const DR04_ROLES = ["agent", "operations", "admin"] as const;
+const OPEN_ORDERS_ONLY = ["logistics", "customer_service"] as const;
+
+for (const role of DR04_ROLES) {
+  test(`BO-04 DR04 the ${role} sees the link on A02 and opens the page`, async ({ page }) => {
+    const api = await setup(page, { role });
+    await page.goto("/fr/commandes");
+    await page.getByRole("link", { name: "Nouvelle commande" }).click();
+    await expect(page).toHaveURL(/\/fr\/commandes\/nouvelle$/);
+    await expect(page.locator("main h1")).toHaveText("Commande par téléphone");
+    expect(calls(api, "GET", "/v1/services")).toHaveLength(1);
+  });
+}
+
+for (const role of OPEN_ORDERS_ONLY) {
+  test(`BO-04 DR04 the ${role} sees no link on A02 and gets no access to the page, with no request`, async ({
+    page,
+  }) => {
+    const api = await setup(page, { role });
+    await page.goto("/fr/commandes");
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nouvelle commande" })).toHaveCount(0);
+    await page.goto("/fr/commandes/nouvelle");
+    await expect(page.locator("main h1")).toHaveText("Accès refusé");
+    expect(calls(api, "GET", "/v1/services")).toHaveLength(0);
+    expect(calls(api, "GET", "/v1/customers")).toHaveLength(0);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+for (const role of ["management", "accountant", "cashier"] as const) {
+  test(`BO-04 DR04 the ${role} gets no access to the page (no DR03 either)`, async ({ page }) => {
+    const api = await setup(page, { role });
+    await page.goto("/fr/commandes/nouvelle");
+    await expect(page.locator("main h1")).toHaveText("Accès refusé");
+    expect(calls(api, "GET", "/v1/services")).toHaveLength(0);
+  });
+}
