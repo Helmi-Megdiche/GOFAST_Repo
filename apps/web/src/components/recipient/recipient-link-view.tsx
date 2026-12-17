@@ -22,8 +22,6 @@ import { FINAL_ORDER_STATES } from "@/lib/data/states";
 export function RecipientLinkView({ token }: { token: string }) {
   const t = useTranslations("recipientLink");
   const tr = useTranslations("tracking");
-  const o = useTranslations("orders");
-  const p = useTranslations("placeholders");
   const [stored, setStored] = useState<{ token: string; result: RecipientLinkResult } | null>(null);
 
   useEffect(() => {
