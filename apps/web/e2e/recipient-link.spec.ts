@@ -72,7 +72,7 @@ for (const locale of LOCALES) {
       // the reason of the R502 list and the time to answer by; no "attempts left", no 48 h
       const main = page.locator("main");
       await expect(main).toContainText(REASON[locale.code]);
-      await expect(main).not.toContainText("48");
+      await expect(main).not.toContainText(/48\s?(h|heures|hours)/);
       await expect(offer.getByRole("heading", { level: 3 }).first()).toContainText(
         TODAY_OR_TOMORROW[locale.code],
       );
