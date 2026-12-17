@@ -625,13 +625,9 @@ test("GH-92 public pages are not noindex", async ({ page }) => {
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
 
-test("no sitemap, no structured data, no analytics, no cookie banner", async ({
-  page,
-  request,
-}) => {
-  const sitemap = await request.get("/sitemap.xml");
-  expect(sitemap.status()).toBe(404);
-  await page.goto("/fr");
+// FE-08 added the sitemap and the home JSON-LD (e2e/seo.spec.ts).
+test("no structured data off the home page, no analytics, no cookie banner", async ({ page }) => {
+  await page.goto("/fr/services");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/cookies?/i)).toHaveCount(0);

@@ -66,7 +66,9 @@ apps/web/
 - Functions in `lib/data` return codes, keys, ISO UTC dates and millimes. **Never display text.** Words come from the catalogs.
 - Values GOFAST has not given yet (prices, hours, limits, fees, cities) are `null`: the page prints the
   placeholder in the active language (`placeholders.*`: `[PRIX]`, `[HEURE]`, `[LIMITE]`, `[TARIF]`, `[VILLE]`...).
-- `NEXT_PUBLIC_SITE_URL` (see `.env.example`) feeds the canonical and hreflang links.
+- `NEXT_PUBLIC_SITE_URL` (see `.env.example`) feeds the canonical and hreflang links, the sitemap and the JSON-LD.
+- SEO (FE-08): `lib/seo-routes.ts` is the list of public pages (sitemap, `legal/[doc]`) and of private prefixes (robots). `app/sitemap.ts` and `app/robots.ts` are metadata routes; `proxy.ts` skips them (paths with a dot). Home carries one JSON-LD block (`lib/json-ld.ts`: Organization and WebSite, name, url, logo, language only; no address, phone, tax id, hours or prices until GOFAST gives them). The CSP has `'unsafe-inline'` for scripts, so the block needs no nonce. A new indexable page goes in `INDEXABLE_PATHS`.
+- Indexing is off by default: `robots.txt` says `Disallow: /` unless the runtime variable `FG_INDEXING=on` is set on the web container AND `NEXT_PUBLIC_SITE_URL` is a real address (not localhost, not `.invalid`). Runtime, not `NEXT_PUBLIC_`, because one image serves staging and production. Production must set it. `NEXT_PUBLIC_SITE_URL` itself is fixed at build time: staging's sitemap and canonical links carry the URL of the image's build. Private prefixes are disallowed, so a linked private URL can still be indexed by address only (crawlers never read its noindex).
 - `pnpm --filter @fastgo/web test` runs the unit tests of the data layer and the form schemas.
 
 ## Order flow and sign-in (Prompt 3)
