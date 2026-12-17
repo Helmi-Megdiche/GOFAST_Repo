@@ -1840,7 +1840,10 @@
   "apiSms": {
     "code": "GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد.",
     "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",
-    "slotChosen": "GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}."
+    "slotChosen": "GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}.",
+    "departure": "GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}.",
+    "deliveryFailed": "GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
+    "delivered": "GOFAST: تم تسليم الطرد {tracking_number}."
   },
   "backoffice": {
     "meta": {
