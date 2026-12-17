@@ -12,6 +12,7 @@ const PRIVATE = [
   "/inscription",
   "/google-telephone",
   "/dev",
+  "/pro",
 ];
 
 test("FE-08 /sitemap.xml is XML with fr, ar and en urls and no private path", async ({
