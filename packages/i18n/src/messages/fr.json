@@ -2109,6 +2109,77 @@
         "confirmLabel": "Confirmer la commande {code}",
         "confirmShort": "Confirmer",
         "order": "Les plus récentes d'abord."
+      },
+      "phoneOrder": {
+        "title": "Commande par téléphone",
+        "subtitle": "Formulaire rapide pour l'agent, sur une seule page",
+        "newOrder": "Nouvelle commande",
+        "cancel": "Annuler",
+        "loading": "Chargement des délégations…",
+        "catalogError": "Impossible de charger les délégations.",
+        "retry": "Réessayer",
+        "locked": "Cherchez d'abord le client : le reste du formulaire s'ouvre ensuite.",
+        "fixFields": "Corrigez les champs signalés.",
+        "sections": {
+          "customer": "Client",
+          "pickup": "Collecte",
+          "delivery": "Livraison",
+          "parcels": "Colis et service",
+          "payment": "Règlement"
+        },
+        "customer": {
+          "phone": "Téléphone de l'appelant",
+          "search": "Rechercher",
+          "searching": "Recherche…",
+          "found": "Client connu : <name></name>, {kind}.",
+          "notFound": "Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard.",
+          "notVerified": "Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place (R102).",
+          "limited": "Trop de recherches. Réessayez dans un moment.",
+          "unavailable": "Le service ne répond pas. Réessayez.",
+          "kinds": {
+            "customer": "particulier",
+            "merchant": "commerçant"
+          }
+        },
+        "pickup": {
+          "name": "Nom de l'expéditeur",
+          "phone": "Téléphone de l'expéditeur",
+          "phoneHint": "C'est celui du compte client (R102) : il ne se change pas.",
+          "slotsProvisional": "Créneaux d'exemple : GOFAST n'a pas encore donné ses horaires."
+        },
+        "parcels": {
+          "cod": "Contre-remboursement (TND)",
+          "codN": "Contre-remboursement du colis {n} (TND)",
+          "codHint": "Commerçants seulement. Vide ou 0 : pas de contre-remboursement sur ce colis."
+        },
+        "payment": {
+          "freightAccept": "Le client accepte que, si le destinataire refuse le colis, le port (<freight></freight>) et le retour (<fee></fee>) soient à sa charge."
+        },
+        "price": {
+          "title": "Récapitulatif à lire au client",
+          "calculate": "Calculer le prix",
+          "calculating": "Calcul du prix…",
+          "hint": "Toute modification de l'adresse, des colis ou du service efface le prix : il faut le recalculer.",
+          "valid": "Prix garanti jusqu'à <time></time>.",
+          "needQuote": "Calculez d'abord le prix.",
+          "empty": "Le prix s'affiche ici une fois calculé."
+        },
+        "terms": "Le client accepte les CGV",
+        "create": "Créer et envoyer le SMS",
+        "creating": "Création…",
+        "errors": {
+          "unavailable": "Le service ne répond pas. Réessayez : la commande ne sera pas créée deux fois.",
+          "forbidden": "Vous n'avez pas le droit de créer une commande par téléphone.",
+          "quoteUnavailable": "Le prix ne peut pas être calculé pour le moment.",
+          "quoteExpired": "Le prix a expiré. Recalculez-le et relisez-le au client.",
+          "quoteChanged": "Le prix a changé. Recalculez-le et relisez-le au client.",
+          "customerNotFound": "Ce compte client n'existe plus.",
+          "conflict": "Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page.",
+          "phoneRequired": "Le téléphone de l'expéditeur doit être celui du compte client.",
+          "contractRequired": "Ce compte n'a pas de contrat validé : le règlement sur compte est refusé.",
+          "codMerchantOnly": "Le contre-remboursement est réservé aux commerçants.",
+          "invalid": "Le serveur n'accepte pas certaines informations. Vérifiez le formulaire."
+        }
       }
     },
     "incidents": {
