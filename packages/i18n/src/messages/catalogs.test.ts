@@ -104,6 +104,19 @@ describe("apiSms", () => {
   });
 });
 
+describe("apiSms SUI-04", () => {
+  it("SUI-04 the recipient SMS carry the number in all languages, only the failure SMS the link, none an amount or a code", () => {
+    for (const [locale, entries] of Object.entries(flat)) {
+      for (const key of ["departure", "deliveryFailed", "delivered"]) {
+        const text = entries[`apiSms.${key}`] ?? "";
+        expect(text, `${locale} ${key}`).toContain("{tracking_number}");
+        expect(text.includes("{link}"), `${locale} ${key}`).toBe(key === "deliveryFailed");
+        expect(text, `${locale} ${key}`).not.toMatch(/\{(code|amount|minutes)\}/);
+      }
+    }
+  });
+});
+
 describe("backoffice (GH-25 25b)", () => {
   const GROUPS = ["pilotage", "exploitation", "relation", "finance", "gestion", "administration"];
   const ITEMS = [
