@@ -109,10 +109,11 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
     ).rows.map((r) => r.code_hash);
     expect(after).toEqual(before);
     expect(await env.codesOf(m.order)).toHaveLength(3);
+    // SUI-04: the acceptance queues the departure SMS (number only); no SMS carries a code
     expect(
       (
         await env.one(
-          "select count(*)::int as n from core.outbox where topic like 'sms.%' and payload->>'order_id' = $1",
+          "select count(*)::int as n from core.outbox where topic like 'sms.%' and topic <> 'sms.departure' and payload->>'order_id' = $1",
           [m.order],
         )
       ).n,
@@ -186,7 +187,7 @@ describe("LIV-07 R401 R402 the delivery codes", () => {
     expect(
       (
         await env.one(
-          "select count(*)::int as n from core.outbox where payload->>'order_id' = $1",
+          "select count(*)::int as n from core.outbox where topic <> 'sms.departure' and payload->>'order_id' = $1",
           [m.order],
         )
       ).n,
