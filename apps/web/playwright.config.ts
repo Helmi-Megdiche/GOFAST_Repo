@@ -19,8 +19,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     // FE-09: this build has the audience banner on, so every spec starts with the cookie choice
-    // already made (refused, a fixed UTC date inside the validity of CONSENT_VALIDITY_MS for the
-    // clocks the specs install). No banner, no tracking: other specs are unaffected. analytics.spec.ts
+    // already made (refused, dated when the run starts: a spec clock set earlier still reads it as
+    // valid, and the date never ages out of CONSENT_VALIDITY_MS). No banner, no tracking: other specs
+    // are unaffected. analytics.spec.ts
     // starts from an empty storage instead.
     storageState: {
       cookies: [],
@@ -30,7 +31,7 @@ export default defineConfig({
           localStorage: [
             {
               name: "fg.consent.v1",
-              value: JSON.stringify({ analytics: false, at: "2026-11-01T00:00:00.000Z" }),
+              value: JSON.stringify({ analytics: false, at: new Date().toISOString() }),
             },
           ],
         },

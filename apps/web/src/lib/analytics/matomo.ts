@@ -24,7 +24,7 @@ function start(): void {
   if (started || typeof window === "undefined") return;
   started = true;
   const paq = (window._paq = window._paq ?? []);
-  // Provisional (Helmi): cookieless, so nothing is written on the visitor's device.
+  // Provisional (lead choice, FE-09): cookieless, so nothing is written on the visitor's device.
   paq.push(["disableCookies"]);
   paq.push(["setSiteId", SITE_ID]);
   paq.push(["setTrackerUrl", "/stats/matomo.php"]);
