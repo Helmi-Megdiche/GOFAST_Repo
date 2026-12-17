@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-17T18:43:30Z",
+    "readAt":  "2026-12-17T18:51:19Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -256,28 +256,18 @@
                     "title":  "CI: pull Docker Hub images through mirror.gcr.io (draft)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "running",
-                    "detail":  "4 passed, 9 running",
+                    "detail":  "14 passed, 1 running",
                     "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
                 {
                     "n":  318,
-                    "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error (draft)",
+                    "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "13 passed, 3 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  317,
-                    "title":  "R303 R305 GH-298 GH-295: offer worker savepoint and log, positions retention and tests (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "10 passed, 3 running",
-                    "group":  "running",
+                    "checks":  "green",
+                    "detail":  "17 of 17 passed",
+                    "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
@@ -285,28 +275,28 @@
                     "n":  316,
                     "title":  "LIV-08 LIV-09 LIV-10 GH-51: driver app cash entry, caisse, handover, offline queue (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "13 passed, 3 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  315,
-                    "title":  "LIV-08 R703 GH-51: API, driver cash entry on a finished mission (0054) (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "10 passed, 3 running",
-                    "group":  "running",
+                    "checks":  "green",
+                    "detail":  "17 of 17 passed",
+                    "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "20 passed, 2 running on 65ab6da (Merge pull request #314: LIV-02 R305 T13 driver app sends po)"
+                       "detail":  "3 passed, 3 running on c3311e5 (Merge pull request #317 from Helmi-Megdiche/api/GH-298-clean)"
                    },
     "merged":  [
+                   {
+                       "n":  317,
+                       "title":  "R303 R305 GH-298 GH-295: offer worker savepoint and log, positions retention and tests",
+                       "at":  "2026-12-17T18:50:39Z"
+                   },
+                   {
+                       "n":  315,
+                       "title":  "LIV-08 R703 GH-51: API, driver cash entry on a finished mission (0054)",
+                       "at":  "2026-12-17T18:50:22Z"
+                   },
                    {
                        "n":  314,
                        "title":  "LIV-02 R305 T13: driver app sends positions while on duty (A3)",
@@ -336,16 +326,6 @@
                        "n":  174,
                        "title":  "GH-171 follow-up: e2e opens sign-in with openForm before clicking",
                        "at":  "2026-12-09T11:43:30Z"
-                   },
-                   {
-                       "n":  172,
-                       "title":  "GH-160 ESP-02 R105: C09 closes the account through DELETE /v1/me",
-                       "at":  "2026-12-09T08:54:36Z"
-                   },
-                   {
-                       "n":  169,
-                       "title":  "GH-159 S2 S3 N8: web fixes from the local API run (sign-in loop, Arabic dates, header)",
-                       "at":  "2026-12-09T08:54:31Z"
                    }
                ]
 }
