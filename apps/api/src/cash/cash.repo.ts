@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { pgCode, pgHint } from "../db/retry.ts";
 import { isStorableTimestamp, type CashSessionStatus } from "@fastgo/domain";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -12,6 +13,8 @@ import type {
   CashSessionOut,
   CashWrite,
   LockedCash,
+  MissionCashEntry,
+  MissionCashOut,
 } from "./cash.service.ts";
 
 type Json = Record<string, unknown>;
@@ -48,6 +51,30 @@ export const cashErrorOf = (error: unknown, action?: CashWrite["action"]): ApiEr
   // 22023: the definer's own input check (a gap without a reason, a blank reason, a negative amount) after the service's.
   if (code === "22023")
     return new ApiError("RULE_REFUSED", [{ name: "reason", reason: "invalid" }]);
+  return definerErrorOf(error);
+};
+
+/**
+ * What `gestion.enter_mission_cash` (0054) refuses, by the hint it puts on the error: the states are 409, the missing amount or reason 422, the
+ * missing note 400 (the contract's table). Anything else is `definerErrorOf`'s (P0002: unknown or another driver's mission, 404).
+ */
+export const missionCashErrorOf = (error: unknown): ApiError | undefined => {
+  const hint = pgHint(error);
+  const code = pgCode(error);
+  if (code === "55000" && hint === "notFinished")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notFinished" }]);
+  if (code === "40001" && (hint === "notOpen" || hint === "alreadyEntered"))
+    return new ApiError("STATE_CONFLICT", [
+      { name: hint === "notOpen" ? "status" : "mission_id", reason: hint },
+    ]);
+  if (code === "22023" && hint === "noCash")
+    return new ApiError("RULE_REFUSED", [{ name: "collected_millimes", reason: "noCash" }]);
+  if (code === "22023" && hint === "reasonRequired")
+    return new ApiError("RULE_REFUSED", [{ name: "reason", reason: "reasonRequired" }]);
+  if (code === "22023" && hint === "noteRequired")
+    return new ApiError("VALIDATION_FAILED", [{ name: "reason_note", reason: "required" }]);
+  if (code === "22023" && hint === "invalid")
+    return new ApiError("VALIDATION_FAILED", [{ name: "collected_millimes", reason: "invalid" }]);
   return definerErrorOf(error);
 };
 
@@ -145,6 +172,26 @@ export class CashRepo implements CashPort {
         sql`select gestion.read_cash_session(${id}::uuid, ${now().toISOString()}::timestamptz) as r`,
       )) as CashSessionDetailOut;
     });
+  }
+
+  async enter(
+    actor: Actor,
+    mission: string,
+    now: () => Date,
+    entry: MissionCashEntry,
+  ): Promise<MissionCashOut> {
+    try {
+      return await this.db.withActor(
+        actor,
+        async (tx) =>
+          (await first(
+            tx,
+            sql`select gestion.enter_mission_cash(${mission}::uuid, ${now().toISOString()}::timestamptz, ${entry.collected}::bigint, ${entry.reason}, ${entry.note}) as r`,
+          )) as MissionCashOut,
+      );
+    } catch (error) {
+      throw missionCashErrorOf(error) ?? error;
+    }
   }
 
   move(

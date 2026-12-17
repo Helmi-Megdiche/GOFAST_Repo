@@ -439,6 +439,25 @@ describe("gestion.record_cash_collection (R304, R701, R705)", () => {
     ).toBe(1);
   });
 
+  it("T27 enter_mission_cash refuses a 0 amount with the invalid hint and changes nothing", async () => {
+    const d = await account(db, "driver");
+    const m = await finished(d, { total: 5000 });
+    await collect(d, m.mission, T0);
+    const before = await snapshot();
+    const err = await asApp(
+      db,
+      drv(d),
+      "select gestion.enter_mission_cash($1, $2, 0, 'paidLess', null)",
+      [m.mission, T0],
+    ).then(
+      () => undefined,
+      (e: any) => e,
+    );
+    const cause = err?.cause ?? err;
+    expect([cause?.code, cause?.hint]).toEqual(["22023", "invalid"]);
+    expect(await snapshot()).toBe(before);
+  });
+
   it("zero cash: answers null and opens no session", async () => {
     const d = await account(db, "driver");
     const m = await finished(d, { paymentMode: "account" });
@@ -1265,7 +1284,12 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
     ).filter(
       (f) =>
         /cash|reconcile/.test(f.proname) &&
-        !["cash_append_only", "cash_entries_guard", "cash_receipt_number"].includes(f.proname),
+        ![
+          "cash_append_only",
+          "cash_entries_guard",
+          "cash_entries_amend",
+          "cash_receipt_number",
+        ].includes(f.proname),
     );
     const app = new Set([
       "record_cash_collection",
@@ -1276,6 +1300,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       "confirm_cash_count",
       "resolve_cash_gap",
       "read_cash_session",
+      "enter_mission_cash",
     ]);
     expect(r.map((x) => x.proname)).toEqual(
       expect.arrayContaining([...app, "reconcile_cash", "cash_session_json", "cash_lock_driver"]),

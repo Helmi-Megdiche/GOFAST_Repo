@@ -236,6 +236,8 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.cash_receipts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.staff_alerts": { app: ["SELECT"], ro: "none", rls: true },
+  // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
+  "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
@@ -969,8 +971,11 @@ const CASH_WRITER: Record<string, Rights> = {
         "segment",
         "session_id",
       ],
+      // 0054: the driver's entry changes the collected amount and its reason, nothing else (a trigger refuses any other writer)
+      UPDATE: ["collected_millimes", "reason"],
     },
   },
+  "gestion.mission_cash_entries": { t: ["INSERT", "SELECT"] },
   "gestion.cash_receipts": {
     t: ["SELECT"],
     c: { INSERT: ["issued_at", "party", "session_id"] },

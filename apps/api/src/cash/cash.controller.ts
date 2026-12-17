@@ -11,6 +11,8 @@ import {
   type CashSessionDetailOut,
   type CashSessionListOut,
   type CashSessionOut,
+  type MissionCashIn,
+  type MissionCashOut,
 } from "./cash.service.ts";
 import type { CashSessionStatus } from "@fastgo/domain";
 
@@ -99,5 +101,17 @@ export class CashController {
     @Req() req: FastifyRequest,
   ): Promise<CashSessionOut> {
     return this.cash.resolve(req.actor!, id, body);
+  }
+
+  /** LIV-08 (AL12): the driver's own mission; another driver's, like an unknown one, is 404. Replays by Idempotency-Key are the guard's. */
+  @Post("missions/:id/cash")
+  @HttpCode(200)
+  @Operation("enterMissionCash")
+  enterMissionCash(
+    @Param("id") id: string,
+    @Body() body: MissionCashIn,
+    @Req() req: FastifyRequest,
+  ): Promise<MissionCashOut> {
+    return this.cash.enterMissionCash(req.actor!, id, body);
   }
 }
