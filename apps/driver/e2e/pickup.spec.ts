@@ -80,6 +80,9 @@ for (const locale of LOCALES) {
       ).toBeVisible();
       await page.getByRole("button", { name: t.scan.confirm }).click();
 
+      // LIV-08: this pickup collects cash, so AL12 comes before the list.
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/[^/]+/especes$`));
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
       await expect(page.getByText(t.pickup.doneNotice)).toBeVisible();
       await expect(page.getByRole("article")).toHaveCount(0);
@@ -103,6 +106,8 @@ for (const locale of LOCALES) {
       ).toBeVisible();
       await page.getByRole("button", { name: t.scan.confirm }).click();
       await page.getByRole("button", { name: t.scan.partialConfirm }).click();
+      // The fixture pickup collects cash: AL12 first (LIV-08).
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
       expect(await rowStatus(page, "p1")).toMatchObject({
         status: "finished",

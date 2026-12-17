@@ -1,9 +1,9 @@
 /**
  * Which data domains of the driver app talk to the API (GH-49, A1). One adapter per domain; a domain is on the API only when it is
  * listed in VITE_FG_API_DOMAINS (a comma list). Empty or unset means everything stays on the mock (dev, tests and e2e).
- * `auth` is A1; `missions` (duty, the list, accept, refuse and the arrived event) is A2. Same shape as apps/web/src/lib/api/domains.ts.
+ * `auth` is A1; `missions` (duty, the list, accept, refuse and the arrived event) is A2; `cash` (the driver's cash sessions and the mission cash entry, LIV-08, LIV-09) is A4. Same shape as apps/web/src/lib/api/domains.ts.
  */
-export const API_DOMAINS = ["auth", "missions"] as const;
+export const API_DOMAINS = ["auth", "missions", "cash"] as const;
 export type ApiDomain = (typeof API_DOMAINS)[number];
 
 /** Parses the list. An unknown name throws: a typo must not silently leave a domain on the mock. */

@@ -60,6 +60,7 @@ const Ctx = createContext<Record<string, unknown> | null>(null);
 function Provider({ children }: { children: ReactNode }) {
   const [, setN] = useState(0);
   const delivery = useDeliveryMemory({
+    driverId: "d1",
     noteServerTime: () => {},
     refresh: () => {
       setN((n) => n + 1);

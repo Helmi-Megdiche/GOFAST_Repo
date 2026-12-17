@@ -78,7 +78,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
   const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { refresh, noteServerTime } = useMissions();
+  const { refresh, noteServerTime, delivery } = useMissions();
   const [scanned, setScanned] = useState<string[]>([]);
   const [note, setNote] = useState<Note>(null);
   const [code, setCode] = useState("");
@@ -140,8 +140,18 @@ export function ScanStep({ mission }: { mission: Mission }) {
       const result = await missionPort().pickedUp(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
+        const sentAt = pending.current?.occurredAt ?? new Date().toISOString();
         pending.current = null;
-        void navigate(`/${locale}/missions`, { state: { notice: "pickedUp" } });
+        if (mission.cashMillimes !== null) {
+          // LIV-08: a pickup that collects cash asks how much was received (AL12), then goes back to the list.
+          delivery.finish(mission.id, {
+            trackingCode: mission.trackingCode,
+            at: sentAt,
+            cashMillimes: mission.cashMillimes,
+            kind: "pickup",
+          });
+          void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+        } else void navigate(`/${locale}/missions`, { state: { notice: "pickedUp" } });
         void refresh();
         return;
       }

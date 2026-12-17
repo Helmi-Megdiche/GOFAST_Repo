@@ -332,6 +332,145 @@ export interface MissionPort {
   expireDue(now: number): Promise<string[]>;
 }
 
+/* ------------------------------------------------------------------------------------------------------------------------------
+ * Cash (LIV-08, LIV-09, FIN-06; R304, R701 to R705). Contract: `cash-sessions*.yaml`, `mission-cash.yaml`.
+ * ---------------------------------------------------------------------------------------------------------------------------- */
+
+export type CashSegment = "b2b" | "b2c";
+export type CashKind = "freight" | "cod";
+export type CashSessionStatus =
+  "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
+export type CashCeilingLevel = "ok" | "warn" | "reached";
+
+/** Contract `MissionCashReason` (PROVISIONAL list). */
+export type MissionCashReason = "paidLess" | "paidMore" | "noChange" | "other";
+export const MISSION_CASH_REASONS: readonly MissionCashReason[] = [
+  "paidLess",
+  "paidMore",
+  "noChange",
+  "other",
+];
+
+export type CashTotals = {
+  total: number;
+  b2b: number;
+  b2c: number;
+  cod: number;
+  freight: number;
+};
+
+export type CashCeiling = {
+  heldMillimes: number;
+  ceilingMillimes: number;
+  state: CashCeilingLevel;
+};
+
+/** Contract `CashEntry`: one collection of a mission, a line of the session. */
+export type CashEntry = {
+  id: string;
+  missionId: string;
+  trackingCode: string;
+  parcelId: string | null;
+  segment: CashSegment;
+  kind: CashKind;
+  expectedMillimes: number;
+  collectedMillimes: number;
+  reason: string | null;
+  collectedAt: string;
+};
+
+export type CashReceipt = { number: string; party: "driver" | "cashier"; issuedAt: string };
+
+/** Contract `CashSession` / `CashSessionDetail` (the detail has the entries; the list has none, `entries` is empty there). */
+export type CashSession = {
+  id: string;
+  status: CashSessionStatus;
+  openedAt: string;
+  /** ISO UTC, or null when nothing was collected. */
+  handoverDueAt: string | null;
+  late: boolean;
+  expected: CashTotals;
+  /** Only for an `open` session. */
+  ceilings: { b2b: CashCeiling; b2c: CashCeiling } | null;
+  declaredMillimes: number | null;
+  declaredAt: string | null;
+  countedMillimes: number | null;
+  countedAt: string | null;
+  countedBy: { id: string; name: string } | null;
+  countReason: string | null;
+  gapMillimes: number | null;
+  driverConfirmedAt: string | null;
+  driverAgreed: boolean | null;
+  driverReason: string | null;
+  receipts: CashReceipt[];
+  entries: CashEntry[];
+};
+
+/** Contract `MissionCash`. */
+export type MissionCashRecord = {
+  missionId: string;
+  sessionId: string;
+  expectedMillimes: number;
+  collectedMillimes: number;
+  reason: MissionCashReason | null;
+  reasonNote: string | null;
+  enteredAt: string;
+};
+
+export type CashRefusal =
+  /** 404: unknown, or another driver's. */
+  | "notFound"
+  /** 409 `notFinished` (enter), `notOpen` (declare, enter), `alreadyEntered`, `notCounted` (confirm). Final. */
+  | "notFinished"
+  | "notOpen"
+  | "alreadyEntered"
+  | "notCounted"
+  /** 422 `noCash`. Final. */
+  | "noCash"
+  /** 422 `reasonRequired` (a gap or a disagreement without a reason) or 400 `required` on `reason_note`. Final. */
+  | "reasonRequired"
+  /** 409 KEY_REUSED, or another 400. Final. */
+  | "invalidRequest"
+  /** The request got no answer (cut, timeout): send again with the same key. */
+  | "offline"
+  /** 401, 5xx or an answer the app cannot read: nothing is known to have changed, send again with the same key. */
+  | "unavailable";
+
+export type CashResult<T> = { ok: true; value: T } | { ok: false; reason: CashRefusal };
+
+/**
+ * The driver's own cash. Reads throw when they fail (never an empty answer instead of an error, RV-28). Writes carry an idempotency
+ * key made once by the caller and reused on every retry: the server replays by key.
+ */
+export interface CashPort {
+  /** The driver's sessions, newest first, with no entries. `statuses` empty: all. */
+  sessions(statuses?: CashSessionStatus[]): Promise<CashSession[]>;
+  /** One session with its entries. Null when it is not this driver's. */
+  session(sessionId: string): Promise<CashSession | null>;
+  /** R702: the driver says how much they hand over. */
+  declare(
+    sessionId: string,
+    declaredMillimes: number,
+    idempotencyKey: string,
+  ): Promise<CashResult<CashSession>>;
+  /** R702: the driver agrees with the count or not; the two receipts come with the answer. */
+  confirm(
+    sessionId: string,
+    answer: { agree: boolean; reason?: string },
+    idempotencyKey: string,
+  ): Promise<CashResult<CashSession>>;
+  /** LIV-08, AL12: `collectedMillimes` null is "received as expected". */
+  enterMissionCash(
+    missionId: string,
+    entry: {
+      collectedMillimes: number | null;
+      reason?: MissionCashReason;
+      reasonNote?: string;
+    },
+    idempotencyKey: string,
+  ): Promise<CashResult<MissionCashRecord>>;
+}
+
 /** LIV-02, R305: one position kept on the phone. `occurredAt` is the sample's own time (phone clock), ISO UTC. */
 export type PositionItem = {
   eventId: string;

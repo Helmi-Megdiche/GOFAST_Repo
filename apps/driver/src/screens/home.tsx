@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { EnableSound } from "@/components/enable-sound";
+import { PendingBanner } from "@/components/pending-banner";
 import { MissionsList } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { usePosition } from "@/components/position-tracker";
@@ -41,6 +42,7 @@ export function HomeScreen() {
           </div>
         ) : onDuty ? (
           <>
+            <PendingBanner />
             {notice === "pickedUp" || notice === "pickupFailed" || notice === "deliveryFailed" ? (
               <Alert tone="success" className="mx-4 mt-4 text-start">
                 {notice === "pickedUp"

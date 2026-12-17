@@ -1,10 +1,12 @@
-import type { DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
+import type { CashPort, DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
+import { createApiCash } from "./api/cash";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
 import { createApiPositions } from "./api/positions";
 import { createMockAuthPort } from "./mock/auth";
+import { createMockCashPort } from "./mock/cash";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
 import { createMockPositionPort } from "./mock/positions";
@@ -33,6 +35,10 @@ const missions: MissionPort = usesApi("missions")
   ? createApiMissions(auth, duty, { onUnauthorized })
   : createMockMissionPort(auth, duty);
 
+const cash: CashPort = usesApi("cash")
+  ? createApiCash(auth, { onUnauthorized })
+  : createMockCashPort(auth);
+
 const positions: PositionPort = usesApi("missions")
   ? createApiPositions(auth, { onUnauthorized })
   : createMockPositionPort(auth);
@@ -49,12 +55,31 @@ export function missionPort(): MissionPort {
   return missions;
 }
 
+export function cashPort(): CashPort {
+  return cash;
+}
+
 export function positionPort(): PositionPort {
   return positions;
 }
 
 export { DutyRefused } from "./ports";
+export { MISSION_CASH_REASONS } from "./ports";
 export type {
+  CashCeiling,
+  CashKind,
+  CashSegment,
+  CashCeilingLevel,
+  CashEntry,
+  CashPort,
+  CashReceipt,
+  CashRefusal,
+  CashResult,
+  CashSession,
+  CashSessionStatus,
+  CashTotals,
+  MissionCashReason,
+  MissionCashRecord,
   DeliveryFailure,
   DeviceStatus,
   DriverAuthPort,

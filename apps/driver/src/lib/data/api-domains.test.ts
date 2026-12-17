@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { API_DOMAINS, apiDomains, usesApi } from "./api-domains";
 
 describe("VITE_FG_DRIVER API domains switch", () => {
-  it("auth and missions are known", () => {
-    expect([...API_DOMAINS]).toEqual(["auth", "missions"]);
+  it("auth, missions and cash are known", () => {
+    expect([...API_DOMAINS]).toEqual(["auth", "missions", "cash"]);
   });
 
   it("empty or unset means everything stays on the mock", () => {

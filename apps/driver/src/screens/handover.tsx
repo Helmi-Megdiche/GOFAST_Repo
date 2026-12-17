@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useParams } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
+import { millimesInputText, parseMillimes } from "@fastgo/domain";
+import { formatDate } from "@fastgo/i18n";
+import { Alert, Button, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
+import { Money } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
+import { StepHeading } from "@/components/pickup-parts";
+import { cashPort, type CashRefusal, type CashSession } from "@/lib/data";
+import { POLL_MS } from "@/lib/poll";
+
+type Read =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "gone" }
+  | { status: "ok"; session: CashSession };
+
+/** One idempotency key per content: made at the first tap and reused on a retry (the server replays by key), new when the content changes. */
+function useKey() {
+  const ref = useRef<{ content: string; key: string } | null>(null);
+  return (content: string) => {
+    if (ref.current === null || ref.current.content !== content)
+      ref.current = { content, key: crypto.randomUUID() };
+    return ref.current.key;
+  };
+}
+
+/**
+ * AL17 (LIV-09, R702, R705, T27): the handover of the driver's cash. `open`: declare the amount (prefilled with the expected total, editable).
+ * `declared`: waiting for the cashier, the session is read again every POLL_MS. `counted`: the counted amount, the gap and the cashier's
+ * reason; the driver agrees or disagrees (a reason is needed). Then both receipts, read from the session. The mockup's QR code is left out:
+ * the contract has no handover token to put in it (the cashier finds the driver's session by name).
+ */
+export function HandoverScreen() {
+  const t = useTranslations("driverApp.handover");
+  const locale = useLocale();
+  const { id = "" } = useParams();
+  const [read, setRead] = useState<Read>({ status: "loading" });
+  const latest = useRef(0);
+
+  async function reload() {
+    const mine = ++latest.current;
+    try {
+      const session = await cashPort().session(id);
+      if (mine === latest.current)
+        setRead(session === null ? { status: "gone" } : { status: "ok", session });
+    } catch {
+      if (mine === latest.current)
+        setRead((was) => (was.status === "ok" ? was : { status: "error" }));
+    }
+  }
+  useEffect(() => {
+    const again = () => void reload();
+    queueMicrotask(again);
+    const timer = window.setInterval(again, POLL_MS);
+    window.addEventListener("focus", again);
+    window.addEventListener("storage", again);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", again);
+      window.removeEventListener("storage", again);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (read.status === "gone") return <Navigate to={`/${locale}/caisse`} replace />;
+  if (read.status !== "ok")
+    return (
+      <div className="flex flex-1 flex-col gap-4 px-4 py-6">
+        <StepHeading>{t("title")}</StepHeading>
+        {read.status === "error" ? (
+          <Alert tone="error" className="text-start">
+            {t("refusal.offline")}
+          </Alert>
+        ) : null}
+      </div>
+    );
+
+  const { session } = read;
+  const update = (next: CashSession) => setRead({ status: "ok", session: next });
+  return (
+    <div className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <StepHeading focusKey={session.status}>{t("title")}</StepHeading>
+      {session.status === "open" ? (
+        <Declare session={session} onDone={update} onStale={() => void reload()} />
+      ) : session.status === "declared" ? (
+        <Waiting session={session} />
+      ) : session.status === "counted" ? (
+        <Counted session={session} onDone={update} onStale={() => void reload()} />
+      ) : (
+        <Done session={session} />
+      )}
+      <Link
+        to={`/${locale}/caisse`}
+        className="mt-auto text-center text-sm font-semibold text-orange-dark underline"
+      >
+        {t("back")}
+      </Link>
+    </div>
+  );
+}
+
+function refusalText(
+  reason: CashRefusal,
+  t: ReturnType<typeof useTranslations<"driverApp.handover">>,
+  tg: (k: "genericError") => string,
+) {
+  return reason === "noCash" ||
+    reason === "notOpen" ||
+    reason === "notCounted" ||
+    reason === "offline"
+    ? t(`refusal.${reason}`)
+    : tg("genericError");
+}
+
+function Declare({
+  session,
+  onDone,
+  onStale,
+}: {
+  session: CashSession;
+  onDone(s: CashSession): void;
+  onStale(): void;
+}) {
+  const t = useTranslations("driverApp.handover");
+  const tApp = useTranslations("driverApp");
+  const locale = useLocale();
+  const keyFor = useKey();
+  const tCash = useTranslations("driverApp.cash");
+  const { delivery } = useMissions();
+  // A cash entry still queued is not in the expected total: the handover waits for it.
+  const queued = delivery.items.some((i) => i.kind === "cash");
+  const [amount, setAmount] = useState(() => millimesInputText(session.expected.total, locale));
+  const [error, setError] = useState<string | null>(null);
+  const [alert, setAlert] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || queued) return;
+    const parsed = parseMillimes(amount, locale);
+    if (!parsed.ok) return setError(t("amountInvalid"));
+    if (parsed.millimes === null) return setError(t("amountMissing"));
+    setError(null);
+    setAlert(null);
+    setBusy(true);
+    try {
+      const out = await cashPort().declare(
+        session.id,
+        parsed.millimes,
+        keyFor(String(parsed.millimes)),
+      );
+      if (out.ok) return onDone(out.value);
+      setAlert(refusalText(out.reason, t, tApp));
+      if (out.reason === "notOpen" || out.reason === "noCash") onStale();
+    } catch {
+      setAlert(tApp("genericError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="flex flex-1 flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
+      <p className="text-sm text-muted">{t("intro")}</p>
+      <p className="text-center text-sm">
+        {t.rich("expected", { amount: () => <Money millimes={session.expected.total} /> })}
+      </p>
+      <Field label={t("amountLabel")} error={error ?? undefined}>
+        <Input
+          dir="ltr"
+          inputMode="decimal"
+          autoComplete="off"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+      </Field>
+      {queued ? (
+        <Alert tone="warning" className="text-start">
+          {tCash("queuedBlock")}
+        </Alert>
+      ) : null}
+      {alert === null ? null : (
+        <Alert tone="error" className="text-start">
+          {alert}
+        </Alert>
+      )}
+      <Button type="submit" size="lg" fullWidth disabled={busy || queued}>
+        {busy ? t("sending") : t("declare")}
+      </Button>
+    </form>
+  );
+}
+
+function Waiting({ session }: { session: CashSession }) {
+  const t = useTranslations("driverApp.handover");
+  return (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <p className="text-lg font-semibold">{t("waitingTitle")}</p>
+      <div>
+        <p className="text-sm text-muted">{t("waitingAmount")}</p>
+        <p className="font-display text-4xl font-bold" data-testid="declared">
+          <Money millimes={session.declaredMillimes ?? 0} />
+        </p>
+      </div>
+      <p className="text-sm" role="status">
+        {t("waitingBody")}
+      </p>
+      <Alert tone="info" className="w-full text-start">
+        {t("waitingReceipt")}
+      </Alert>
+    </div>
+  );
+}
+
+function Counted({
+  session,
+  onDone,
+  onStale,
+}: {
+  session: CashSession;
+  onDone(s: CashSession): void;
+  onStale(): void;
+}) {
+  const t = useTranslations("driverApp.handover");
+  const tApp = useTranslations("driverApp");
+  const keyFor = useKey();
+  const [disagreeing, setDisagreeing] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [alert, setAlert] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const gap = session.gapMillimes ?? 0;
+
+  async function answer(agree: boolean) {
+    if (busy) return;
+    const why = reason.trim();
+    if (!agree && why === "") return setError(t("reasonMissing"));
+    setError(null);
+    setAlert(null);
+    setBusy(true);
+    try {
+      const out = await cashPort().confirm(
+        session.id,
+        agree ? { agree: true } : { agree: false, reason: why },
+        keyFor(JSON.stringify([agree, why])),
+      );
+      if (out.ok) return onDone(out.value);
+      setAlert(refusalText(out.reason, t, tApp));
+      if (out.reason === "notCounted") onStale();
+    } catch {
+      setAlert(tApp("genericError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="font-semibold">{t("countedTitle")}</h2>
+      {session.countedBy === null ? null : (
+        <p className="text-sm text-muted">{t("countedBy", { name: session.countedBy.name })}</p>
+      )}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4 text-sm">
+        <dt className="text-muted">{t("declared")}</dt>
+        <dd className="text-end font-semibold">
+          <Money millimes={session.declaredMillimes ?? 0} />
+        </dd>
+        <dt className="text-muted">{t("counted")}</dt>
+        <dd className="text-end font-semibold" data-testid="counted">
+          <Money millimes={session.countedMillimes ?? 0} />
+        </dd>
+        <dt className="text-muted">{t("gap")}</dt>
+        <dd className="text-end font-semibold" data-testid="gap">
+          {gap === 0
+            ? t("gapNone")
+            : gap < 0
+              ? t.rich("gapShort", { amount: () => <Money millimes={-gap} /> })
+              : t.rich("gapOver", { amount: () => <Money millimes={gap} /> })}
+        </dd>
+      </dl>
+      {session.countReason === null ? null : (
+        <p className="text-sm">{t("cashierReason", { reason: session.countReason })}</p>
+      )}
+      {alert === null ? null : (
+        <Alert tone="error" className="text-start">
+          {alert}
+        </Alert>
+      )}
+      {disagreeing ? (
+        <div className="flex flex-col gap-3">
+          <Field label={t("disagreeLabel")} error={error ?? undefined}>
+            <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+          <Button size="lg" fullWidth disabled={busy} onClick={() => void answer(false)}>
+            {t("disagreeSend")}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Button size="lg" fullWidth disabled={busy} onClick={() => void answer(true)}>
+            {t("agree")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            disabled={busy}
+            onClick={() => setDisagreeing(true)}
+          >
+            {t("disagree")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Done({ session }: { session: CashSession }) {
+  const t = useTranslations("driverApp.handover");
+  const locale = useLocale();
+  const closed = session.status === "closed";
+  // R704: an unjustified gap is in the hands of management (`escalated`); `gapPending` is the accountant's.
+  const escalated = session.status === "escalated";
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
+          <Icon name="check" size="xl" />
+        </span>
+        <h2 className="font-display text-xl font-semibold">
+          {closed ? t("closedTitle") : escalated ? t("escalatedTitle") : t("gapPendingTitle")}
+        </h2>
+        {closed ? null : (
+          <p className="text-sm text-muted">
+            {escalated ? t("escalatedBody") : t("gapPendingBody")}
+          </p>
+        )}
+      </div>
+      {session.receipts.length === 0 ? null : (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-semibold">{t("receiptsTitle")}</h3>
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+            {session.receipts.map((receipt) => (
+              <li key={receipt.party} className="flex items-center gap-3 px-4 py-3">
+                <Icon name="rcpt" />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">{t(`receipt.${receipt.party}`)}</span>
+                  <span className="text-xs text-muted">
+                    {t.rich("receiptLine", {
+                      number: receipt.number,
+                      time: formatDate(receipt.issuedAt, locale, "time"),
+                      ltr: (c) => <Ltr className="font-mono">{c}</Ltr>,
+                    })}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -137,8 +137,14 @@ export function MissionDetailScreen() {
   const { delivery } = useMissions();
   const locale = useLocale();
   // The final check of the last parcel came back and the list no longer holds the mission: AL13, not "this mission no longer exists".
-  if (mission === null && delivery.finished(id) !== null)
-    return <Navigate to={`/${locale}/missions/${id}/termine`} replace />;
+  const finished = delivery.finished(id);
+  if (mission === null && finished !== null)
+    return (
+      <Navigate
+        to={`/${locale}/missions/${id}/${finished.cashMillimes !== null && !finished.cashEntered ? "especes" : "termine"}`}
+        replace
+      />
+    );
   return (
     <MissionGate mission={mission}>
       {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <DeliveryDetail mission={m} />)}

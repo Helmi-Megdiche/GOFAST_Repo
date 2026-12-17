@@ -81,7 +81,7 @@ for (const locale of LOCALES) {
       );
 
       await tabs.getByRole("link", { name: t.tabs.cash }).click();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.notYet.title);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.cash.emptyTitle);
       await expect(tabs.getByRole("link", { name: t.tabs.cash })).toHaveAttribute(
         "aria-current",
         "page",

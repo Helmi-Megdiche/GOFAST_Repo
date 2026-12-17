@@ -32,7 +32,10 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   // The final check of the last parcel came back: the mission is done (AL13).
   useEffect(() => {
     if (finished !== null)
-      void navigate(`/${locale}/missions/${mission.id}/termine`, { replace: true });
+      void navigate(
+        `/${locale}/missions/${mission.id}/${finished.cashMillimes !== null && !finished.cashEntered ? "especes" : "termine"}`,
+        { replace: true },
+      );
   }, [finished, navigate, locale, mission.id]);
 
   async function arrive() {

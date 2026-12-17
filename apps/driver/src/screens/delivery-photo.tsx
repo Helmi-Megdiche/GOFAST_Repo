@@ -211,8 +211,15 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       if (out.ok && out.status === "verified") {
         delivery.settle(parcelId, "handedOver");
         if (out.missionStatus === "finished") {
-          delivery.finish(mission.id, { trackingCode: mission.trackingCode, at: event.occurredAt });
-          void navigate(`${detail}/termine`, { replace: true });
+          delivery.finish(mission.id, {
+            trackingCode: mission.trackingCode,
+            at: event.occurredAt,
+            cashMillimes: mission.cashMillimes,
+          });
+          // LIV-08: a mission with cash goes through AL12 before AL13.
+          void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
+            replace: true,
+          });
         } else void navigate(detail, { replace: true });
         void refresh();
         return;

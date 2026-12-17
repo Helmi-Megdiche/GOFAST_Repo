@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Field, Input } from "@fastgo/ui";
 import { driverAuthPort, dutyPort } from "@/lib/data";
 import { usesApi } from "@/lib/data/api-domains";
 import { setDeviceId } from "@/lib/data/device-id";
+import { createDevCashTool } from "@/lib/data/mock/dev-cash";
 import { createDevOfferTool } from "@/lib/data/mock/dev-offers";
 import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
@@ -29,6 +30,13 @@ export function DevScreen() {
   const [offer, setOffer] = useState<
     "sent" | "sentNoDelay" | "offDuty" | "noSession" | "failed" | null
   >(null);
+
+  // The cashier and the ceiling tools for the e2e (`window.__fgDevCash`): there is nothing to see, so no button and no text.
+  useEffect(() => {
+    if (usesApi("cash")) return;
+    (window as unknown as { __fgDevCash?: unknown }).__fgDevCash =
+      createDevCashTool(driverAuthPort());
+  }, []);
 
   async function sendOffer(kind: "delay" | "noDelay") {
     const session = driverAuthPort().currentSession();

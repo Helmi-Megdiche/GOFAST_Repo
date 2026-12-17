@@ -8,6 +8,7 @@ import path from "node:path";
 const MARKERS = [
   ["the dev enrolment screen", "fg-driver-dev-enrolment-screen"],
   ["the dev offer tool", "fg-driver-dev-offer-tool"],
+  ["the dev cash tool", "fg-driver-dev-cash-tool"],
 ];
 // A build with `auth` in VITE_FG_API_DOMAINS (production) must not hold the fixture PINs either: pass --api-auth. The PINs are the strings of
 // `src/lib/data/fixtures/drivers.ts`; they are fake, and the check looks for the `pin` property with each value.
@@ -50,5 +51,5 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen and no dev offer tool${apiAuth ? ", no fixture PIN" : ""}.`,
+  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN" : ""}.`,
 );
