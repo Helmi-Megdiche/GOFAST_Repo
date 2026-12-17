@@ -123,6 +123,7 @@ function build(
     recipientLinkUpdate: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
+    edit: vi.fn(),
     phoneAccount: vi.fn(async () => ({
       kind: opts.phoneKind ?? "none",
       returnBalanceMillimes: opts.returnBalance ?? 0,
@@ -162,6 +163,7 @@ function build(
   const service = new OrdersService({
     port,
     priceAt,
+    resolveAddress: vi.fn(),
     keys,
     checks: { consume, peek } as never,
     limiter: limiter as never,

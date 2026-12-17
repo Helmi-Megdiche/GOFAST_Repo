@@ -279,6 +279,16 @@ export class PricingService {
     return "addressUnconfirmed";
   }
 
+  /** BO-04: the zone of one address, by the rule of the quote (R201). Shared by `editOrder`; the refusals are the quote's. */
+  async resolveAddress(
+    a: AddressIn,
+  ): Promise<{ zoneId: string; pinned: boolean } | "outOfZone" | "addressUnconfirmed"> {
+    return this.d.store.run(async (tx) => {
+      const r = await this.resolve(tx, a);
+      return typeof r === "string" ? r : { zoneId: r.zone.id, pinned: r.pinned };
+    });
+  }
+
   async createQuote(body: QuoteRequest, ctx: Ctx): Promise<QuoteOut> {
     await this.limit("quote-ip", ctx);
     const quotedAt = this.now();

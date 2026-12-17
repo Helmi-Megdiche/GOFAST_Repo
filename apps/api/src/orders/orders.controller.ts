@@ -28,6 +28,8 @@ import {
   type OrderCreate,
   type OrderListOut,
   type OrderDetailOut,
+  type OrderEditIn,
+  type OrderEditOut,
   type OrderOut,
   OrdersService,
   type RecipientLinkOut,
@@ -143,6 +145,17 @@ export class OrdersController {
     @Req() req: FastifyRequest,
   ): Promise<CancelResultOut> {
     return this.orders.cancel(req.actor!, id, body);
+  }
+
+  @Patch("orders/:id")
+  @HttpCode(200)
+  @Operation("editOrder")
+  editOrder(
+    @Param("id") id: string,
+    @Body() body: OrderEditIn,
+    @Req() req: FastifyRequest,
+  ): Promise<OrderEditOut> {
+    return this.orders.edit(req.actor!, id, body);
   }
 
   @Post("orders/:id/confirm")

@@ -110,6 +110,7 @@ function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: nu
     recipientLinkUpdate: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
+    edit: vi.fn(),
   };
   const consume = vi.fn(async () => true);
   const priceAt = vi.fn(async () => ({
@@ -120,6 +121,7 @@ function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: nu
   const service = new OrdersService({
     port,
     priceAt,
+    resolveAddress: vi.fn(),
     keys,
     checks: { consume } as never,
     limiter: { hit: vi.fn(), peek: vi.fn() } as never,

@@ -36,6 +36,7 @@ export function ordersOptions(deps: {
   const service = new OrdersService({
     port: new OrdersRepo(deps.db),
     priceAt: (spec, at) => pricing.priceAt(spec, at),
+    resolveAddress: (a) => pricing.resolveAddress(a),
     keys,
     checks: new PhoneChecks(deps.redis, keys, deps.now ? () => deps.now!().getTime() : undefined),
     limiter,

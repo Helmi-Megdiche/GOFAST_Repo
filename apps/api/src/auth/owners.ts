@@ -18,7 +18,14 @@ const PRICING = new Set(["listServices", "createZoneCheck", "createQuote", "getQ
  * orders and the service answers 404 for any other (R202, regles.md:153). Cancel and confirm (4b-2b) ask `core.lock_order`, which checks
  * the stored account and the owner or the staff role itself and answers "not found" for any other.
  */
-const ORDERS = new Set(["createOrder", "listOrders", "getOrder", "cancelOrder", "confirmOrder"]);
+const ORDERS = new Set([
+  "createOrder",
+  "listOrders",
+  "getOrder",
+  "cancelOrder",
+  "confirmOrder",
+  "editOrder",
+]);
 
 /**
  * The address book and the saved recipients of GH-122. The check is the RLS (an owner sees only their own rows; the repo answers "not

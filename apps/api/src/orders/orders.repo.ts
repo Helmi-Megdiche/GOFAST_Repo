@@ -19,11 +19,15 @@ import {
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
+  type EditPlan,
+  type EditStored,
+  type EditWrite,
   type GuestPlan,
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
   type OrderDetailOut,
+  type OrderEditOut,
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
@@ -783,6 +787,148 @@ export class OrdersRepo implements OrdersPort {
         );
         return { status: "canceled" as const, fee: decision.fee };
       }),
+    );
+  }
+
+  /** BO-04: the order whole, as `editOrder` merges the body into it. Read after `core.lock_order` took the lock. */
+  private async readEditable(tx: Tx, id: string): Promise<EditStored> {
+    const r = (
+      await tx.execute(sql`
+        select o.status, o.created_at, o.payment_mode, o.owner_company_id is not null as company, o.service, o.total_millimes, o.lines,
+               o.address_unconfirmed, o.sender_name, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
+               o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.recipient_locale,
+               coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
+               pa.line as pa_line, pa.landmark as pa_landmark, public.ST_X(pa.location::public.geometry) as pa_x, public.ST_Y(pa.location::public.geometry) as pa_y,
+               r.name as r_name, r.phone_e164 as r_phone,
+               ra.line as ra_line, ra.landmark as ra_landmark, public.ST_X(ra.location::public.geometry) as ra_x, public.ST_Y(ra.location::public.geometry) as ra_y,
+               exists (select 1 from core.missions m where m.order_id = o.id and m.kind = 'pickup' and ${ACTIVE_MISSION} and m.end_reason is null) as mission_open
+          from core.orders o
+          left join core.addresses pa on pa.id = o.pickup_address_id
+          left join core.recipients r on r.id = o.recipient_id
+          left join core.addresses ra on ra.id = r.address_id
+         where o.id = ${id}::uuid`)
+    ).rows[0] as Raw | undefined;
+    if (!r) throw new ApiError("NOT_FOUND");
+    const parcels = (
+      await tx.execute(
+        sql`select size, weight_declared_g, cod_millimes from core.parcels where order_id = ${id}::uuid order by position nulls last, id`,
+      )
+    ).rows as Raw[];
+    const pin = (x: unknown, y: unknown) =>
+      x == null || y == null ? null : { x: Number(x), y: Number(y) };
+    const slot = (a: unknown, b: unknown) =>
+      a == null || b == null ? null : { start_at: iso(a), end_at: iso(b) };
+    return {
+      status: r.status as EditStored["status"],
+      createdAt: new Date(r.created_at as string | Date),
+      missionOpen: Boolean(r.mission_open),
+      company: Boolean(r.company),
+      paymentMode: r.payment_mode as EditStored["paymentMode"],
+      service: r.service as EditStored["service"],
+      totalMillimes: int(r.total_millimes),
+      lines: (r.lines as EditStored["lines"] | null) ?? [],
+      addressUnconfirmed: Boolean(r.address_unconfirmed),
+      senderName: (r.sender_name as string | null) ?? "",
+      pickupSlot: slot(r.pickup_slot_start, r.pickup_slot_end)!,
+      deliverySlot: slot(r.delivery_slot_start, r.delivery_slot_end),
+      pickup: {
+        text: r.pa_line as string,
+        landmark: (r.pa_landmark as string | null) ?? "",
+        pin: pin(r.pa_x, r.pa_y),
+        zoneId: r.departure_zone_id as string,
+      },
+      recipient: {
+        name: (r.r_name as string | null) ?? "",
+        phone: (r.r_phone as string | null) ?? "",
+        locale: r.recipient_locale as string,
+        instructions: (r.delivery_instructions as string | null) ?? "",
+        address: {
+          text: r.ra_line as string,
+          landmark: (r.ra_landmark as string | null) ?? "",
+          pin: pin(r.ra_x, r.ra_y),
+          zoneId: r.arrival_zone_id as string,
+        },
+      },
+      parcelType: (parcels[0]?.size ?? "small") as EditStored["parcelType"],
+      parcels: parcels.map((p) => ({
+        weight_g: int(p.weight_declared_g),
+        codMillimes: int(p.cod_millimes),
+      })),
+      content: (r.content as string | null) ?? "",
+      declaredValueMillimes:
+        r.declared_value_millimes == null ? null : int(r.declared_value_millimes),
+      fragile: Boolean(r.fragile),
+      packaging: Boolean(r.packaging),
+    };
+  }
+
+  async edit(
+    actor: Actor,
+    id: string,
+    decide: (stored: EditStored) => Promise<EditPlan>,
+  ): Promise<OrderEditOut> {
+    return this.definer(() =>
+      this.runRetry("editOrder", actor, async (tx) => {
+        // Same lock as the cancel: who asks (an active staff account of the four roles), the order, then its pickup missions.
+        await this.lock(tx, id, "cancel");
+        const plan = await decide(await this.readEditable(tx, id));
+        if (plan.write) await this.writeEdit(tx, actor, id, plan.write);
+        return plan.result;
+      }),
+    );
+  }
+
+  /** The writes of one edit, in the transaction that holds the lock: the parties, the order, the parcels, the SMS, the audit entry (R805). */
+  private async writeEdit(tx: Tx, actor: Actor, id: string, w: EditWrite): Promise<void> {
+    const place = (a: EditWrite["pickup"]) =>
+      a
+        ? JSON.stringify({
+            line: a.text,
+            landmark: a.landmark,
+            x: a.pin?.x ?? null,
+            y: a.pin?.y ?? null,
+            zone_id: a.zoneId,
+          })
+        : null;
+    await tx.execute(
+      sql`select core.edit_order_parties(${id}::uuid, ${w.at.toISOString()}::timestamptz, ${place(w.pickup)}::jsonb, ${place(w.delivery)}::jsonb,
+            ${w.recipient ? JSON.stringify(w.recipient) : null}::jsonb)`,
+    );
+    const o = w.order;
+    await tx.execute(
+      sql`update core.orders set service = ${o.service}, sender_name = ${o.senderName},
+            pickup_slot_start = ${o.pickupSlot.start_at}::timestamptz, pickup_slot_end = ${o.pickupSlot.end_at}::timestamptz,
+            delivery_slot_start = ${o.deliverySlot ? sql`${o.deliverySlot.start_at}::timestamptz` : sql`null`},
+            delivery_slot_end = ${o.deliverySlot ? sql`${o.deliverySlot.end_at}::timestamptz` : sql`null`},
+            total_millimes = ${w.totalMillimes}, lines = ${JSON.stringify(o.lines)}::jsonb,
+            null_lines = ${sql.raw("array[")}${sql.join(
+              o.nullLines.map((k) => sql`${k}`),
+              sql`, `,
+            )}${sql.raw("]::text[]")},
+            price_list_valid_from = ${o.priceListValidFrom.toISOString()}::timestamptz,
+            departure_zone_id = ${o.departureZoneId}::uuid, arrival_zone_id = ${o.arrivalZoneId}::uuid,
+            address_unconfirmed = ${o.addressUnconfirmed}, delivery_instructions = ${o.instructions}, content = ${o.content},
+            fragile = ${o.fragile}, packaging = ${o.packaging}, declared_value_millimes = ${o.declaredValueMillimes}
+          where id = ${id}::uuid`,
+    );
+    for (const [i, p] of w.parcels.entries()) {
+      await tx.execute(
+        sql`update core.parcels set size = ${p.size}, weight_declared_g = ${p.weight_g}, proof_level = ${p.proofLevel}
+              where order_id = ${id}::uuid and position = ${i + 1}`,
+      );
+    }
+    if (w.resendSms) {
+      // The creation SMS again: the worker reads the new phone and the language of the order when it sends (R903, R105).
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload)
+              values ('sms.tracking', jsonb_build_object('template', 'tracking', 'order_id', ${id}::text, 'locale', (select recipient_locale from core.orders where id = ${id}::uuid)))`,
+      );
+    }
+    // R805: the names of the fields and both totals, never a value that names a person.
+    await tx.execute(
+      sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+          values (${actor.userId}::uuid, ${actor.role}, 'order.edit', 'order', ${id},
+                  ${JSON.stringify({ changed: w.changed, previous_total_millimes: w.previousTotalMillimes, total_millimes: w.totalMillimes })}::jsonb)`,
     );
   }
 
