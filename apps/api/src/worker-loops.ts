@@ -6,6 +6,8 @@ import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
+import { RECIPIENT_RETURN_EVERY_MS, runRecipientReturns } from "./dispatch/recipient-returns.ts";
+import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
@@ -19,6 +21,7 @@ export type WorkerEvery = {
   cashMs: number;
   positionsMs: number;
   offersMs: number;
+  recipientReturnsMs: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -27,6 +30,7 @@ export const WORKER_EVERY: WorkerEvery = {
   cashMs: CASH_RECONCILE_EVERY_MS,
   positionsMs: POSITION_PURGE_EVERY_MS,
   offersMs: OFFER_TIMEOUT_EVERY_MS,
+  recipientReturnsMs: RECIPIENT_RETURN_EVERY_MS,
 };
 
 export type WorkerLoops = {
@@ -84,7 +88,11 @@ export function startWorkerLoops(
         deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
       )
       // SUI-03 (T12): the sender hears which window the recipient picked
-      .then(() => runSlotSms(db, deps.sender)),
+      .then(() => runSlotSms(db, deps.sender))
+      // SUI-04: the recipient hears the departure, the failure (with a link to pick a window) and the delivery
+      .then(() =>
+        deps.publicWebUrl ? runRecipientSms(db, deps.sender, deps.publicWebUrl) : undefined,
+      ),
   );
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
@@ -103,6 +111,9 @@ export function startWorkerLoops(
     if (skipped)
       logger.warn(JSON.stringify({ event: "worker_rows_skipped", job: "offers", count: skipped }));
   });
+
+  // SUI-04 (R503): a failed parcel the recipient did not answer for within 24 h (no chosen window, a try left) goes back.
+  loop("recipient_returns", every.recipientReturnsMs, () => runRecipientReturns(db));
 
   return {
     async stop() {

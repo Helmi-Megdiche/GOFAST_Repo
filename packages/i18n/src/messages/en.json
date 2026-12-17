@@ -1840,7 +1840,11 @@
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
     "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
-    "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}."
+    "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
+    "departure": "GOFAST: the driver is on the way with your parcel {tracking_number}.",
+    "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
+    "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
+    "delivered": "GOFAST: your parcel {tracking_number} has been delivered."
   },
   "backoffice": {
     "meta": {
@@ -2150,6 +2154,7 @@
         "attempt": "<n>{count}</n> of <n>{max}</n>",
         "noFailure": "No reason recorded",
         "note": "Note: {note}",
+        "noteRecipientNoAnswer": "The recipient did not answer in time",
         "photo": "Photo",
         "photoLabel": "View the photo of parcel {code}",
         "photoTitle": "Photo of the failed delivery of parcel <code></code>",

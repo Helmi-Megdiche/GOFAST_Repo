@@ -122,6 +122,10 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
+| `apiSms.delivered` | GOFAST: تم تسليم الطرد {tracking_number}. | GOFAST : votre colis {tracking_number} a été livré. | [ ] |
+| `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
+| `apiSms.deliveryFailedFinal` | GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link} | [ ] |
+| `apiSms.departure` | GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}. | GOFAST : le livreur est en route avec votre colis {tracking_number}. | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `auth.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
@@ -593,6 +597,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.noFailure` | لا يوجد سبب مسجّل | Aucun motif enregistré | [ ] |
 | `backoffice.incidents.deliveries.noPhoto` | لا توجد صورة | Aucune photo | [ ] |
 | `backoffice.incidents.deliveries.note` | ملاحظة: {note} | Note : {note} | [ ] |
+| `backoffice.incidents.deliveries.noteRecipientNoAnswer` | لم يردّ المستلم في الوقت المناسب | Le destinataire n'a pas répondu à temps | [ ] |
 | `backoffice.incidents.deliveries.openLabel` | عرض طلب الطرد {code} | Voir la commande du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.outcome.attemptsExhausted` | بلغ عدد المحاولات حدّه: لم يبقَ سوى إعادة الطرد إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
 | `backoffice.incidents.deliveries.outcome.forbidden` | ليس لديك صلاحية تنفيذ هذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |

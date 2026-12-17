@@ -352,6 +352,7 @@ describe("definer functions", () => {
       "mission_picked_up",
       "mission_pickup_failed",
       "move_parcel",
+      "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
       "parcel_proof",
@@ -367,6 +368,12 @@ describe("definer functions", () => {
       "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
       "recipient_link_lock", // GH-38 SUI-03 (0057): the order lock of the PATCH, owned by fastgo_order_writer
       "recipient_link_view", // GH-38 (0053): the page of the recipient's link, owned by fastgo_public_reader, called by the app
+      "recipient_retry_left", // GH-38 SUI-04 (0058): the worker's R501 SMS text test
+      "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
+      "recipient_return_due", // GH-38 SUI-04 (0058): the R503 test, internal
+      "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
+      "recipient_return_snapshot", // GH-38 SUI-04 (0058): the worker's R503 locked read
+      "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger of core.status_events, writes the recipient's SMS rows
       "record_order_created",
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
@@ -564,6 +571,13 @@ describe("definer functions", () => {
         "lock_reschedule",
         "loss_json",
         "move_parcel",
+        "move_parcel_apply", // GH-38 SUI-04 (0058)
+        "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
+        "recipient_return_due", // GH-38 SUI-04 (0058)
+        "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
+        "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
+        "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
+        "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger function
         "find_customer", // GH-221 (0039): staff reads, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "phone_order_customer",
@@ -592,6 +606,13 @@ describe("definer functions", () => {
           "dispatch_waiting",
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "run_offer_timeouts", // GH-296: the worker only
+          "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
+          "recipient_return_candidates", // GH-38 SUI-04: the worker only
+          "recipient_return_due", // GH-38 SUI-04: internal
+          "recipient_return_parcel", // GH-38 SUI-04: the worker only
+          "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
+          "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
+          "recipient_sms_enqueue", // GH-38 SUI-04: the trigger function, nobody calls it
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),
@@ -601,7 +622,11 @@ describe("definer functions", () => {
           f.proname === "sms_slot_payload" ||
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||
-          f.proname === "run_offer_timeouts",
+          f.proname === "run_offer_timeouts" ||
+          f.proname === "recipient_return_candidates" || // GH-38 SUI-04
+          f.proname === "recipient_return_parcel" ||
+          f.proname === "recipient_retry_left" ||
+          f.proname === "recipient_return_snapshot",
       });
       expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
     }

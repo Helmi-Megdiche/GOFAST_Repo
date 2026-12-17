@@ -37,7 +37,7 @@ export function trackingText(
 
 /** SUI-02, R406: a token of 16 random bytes in 22 base64url characters; the database keeps only its sha256 hex. */
 export const mintRecipientToken = (): string => randomBytes(16).toString("base64url");
-const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
+export const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
 /** What the job writes: one line per database failure, with the job, the row and the Postgres code only (never a phone or a text). */
 export type WorkerWarn = (line: string) => void;
