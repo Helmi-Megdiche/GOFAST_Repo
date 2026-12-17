@@ -5,6 +5,7 @@ import {
   cashOrderBlocked,
   FINAL_ORDER_STATES,
   isStorableTimestamp,
+  DELIVERY_ATTEMPTS_MAX,
   MISSION_ACTIVE,
 } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
@@ -29,6 +30,7 @@ import {
   type PhoneCustomer,
   ScopeTaken,
   type RecipientLinkRaw,
+  type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
 
@@ -811,13 +813,42 @@ export class OrdersRepo implements OrdersPort {
     }
   }
 
-  /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). */
+  /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). SUI-03: with what the page adds. */
   async recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
+    return this.run(null, (tx) => this.linkFacts(tx, tokenHash, at));
+  }
+
+  private async linkFacts(tx: Tx, tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
+    const r = await tx.execute(
+      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x`,
+    );
+    const row = (r.rows as Raw[])[0];
+    const view = (row?.v as RecipientLinkRaw | null) ?? null;
+    if (!view) return null;
+    return { ...view, extra: (row?.x as RecipientLinkRaw["extra"]) ?? undefined };
+  }
+
+  /** SUI-03: the lock, the read, the decision (a throw rolls back), the one write, the read again: one transaction. */
+  async recipientLinkUpdate(
+    tokenHash: string,
+    at: Date,
+    decide: (current: RecipientLinkRaw) => RecipientLinkWrite,
+  ): Promise<RecipientLinkRaw | null> {
     return this.run(null, async (tx) => {
-      const r = await tx.execute(
-        sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v`,
+      const locked = (
+        await tx.execute(sql`select core.recipient_link_lock(${tokenHash}, ${at}::timestamptz) as ok`)
+      ).rows as Raw[];
+      if (locked[0]?.ok !== true) return null;
+      const current = await this.linkFacts(tx, tokenHash, at);
+      if (!current) return null;
+      const w = decide(current);
+      if (!w.locale && w.landmark === null && !w.position && !w.slot) return current;
+      await tx.execute(
+        sql`select core.recipient_link_apply(${tokenHash}, ${at}::timestamptz, ${w.locale}, ${w.landmark},
+              ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
+              ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
       );
-      return ((r.rows as Raw[])[0]?.v as RecipientLinkRaw | null) ?? null;
+      return this.linkFacts(tx, tokenHash, at);
     });
   }
 
