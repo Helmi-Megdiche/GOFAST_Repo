@@ -1839,7 +1839,8 @@
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
-    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}"
+    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
+    "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}."
   },
   "backoffice": {
     "meta": {
