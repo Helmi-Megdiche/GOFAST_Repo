@@ -4,6 +4,20 @@
  * PR lists them. Nothing here is a business decision.
  */
 export const PROVISIONAL = {
+  /**
+   * SUI-03 (GH-38), R503 and D2 (docs/spec/reponses-gofast.md, 6 Nov 2026, PROVISIONAL, admin-editable): after a failed delivery the recipient
+   * has `recipientAnswerHours` to pick a new window; the windows are those of the day in Tunis time; a parcel stays at the depot
+   * `depotKeepingHours`. The pure rule is `recipientSlotOffer` (packages/domain), it takes these as arguments.
+   */
+  recipientAnswerHours: 24,
+  depotKeepingHours: 48,
+  recipientSlotWindows: [
+    { start: "08:00", end: "10:00" },
+    { start: "10:00", end: "12:00" },
+    { start: "12:00", end: "14:00" },
+    { start: "14:00", end: "16:00" },
+    { start: "16:00", end: "20:00" },
+  ],
   /** Customer session, sliding (days). */
   customerSessionDays: 30,
   /** A customer session never lives longer than this, even when used every hour (days). */

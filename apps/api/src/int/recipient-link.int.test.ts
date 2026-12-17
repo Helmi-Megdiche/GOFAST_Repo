@@ -258,6 +258,11 @@ describe("SUI-02: what the page shows", () => {
         { position: 1, status: "in_transit", delivery_code: "4821" },
         { position: 2, status: "handed_over", delivery_code: null },
       ],
+      // SUI-03: nothing failed, picked or shared
+      last_failure: null,
+      slot_offer: null,
+      chosen_slot: null,
+      position_shared_at: null,
     });
     const text = res.body;
     for (const secret of [

@@ -634,9 +634,7 @@ test("SUI-01 GH-272: the ETA of a promise on another day shows the day too (Stan
   await expect(page.getByText(/00\s*h\s*00/)).toBeVisible();
 });
 
-test("SUI-01 GH-272: the ETA of a promise today shows the time only", async ({
-  page,
-}) => {
+test("SUI-01 GH-272: the ETA of a promise today shows the time only", async ({ page }) => {
   const eta = new Date().toISOString();
   await fakeApi(page, {
     [`GET /v1/tracking/${CODE}`]: () => ({

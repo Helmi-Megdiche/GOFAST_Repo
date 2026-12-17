@@ -6,6 +6,7 @@ import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
+import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
 
@@ -78,16 +79,23 @@ export function startWorkerLoops(
   };
 
   loop("sms", every.smsMs, () =>
-    runSmsOutbox(db, deps.sender).then(() =>
-      deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
-    ),
+    runSmsOutbox(db, deps.sender)
+      .then(() =>
+        deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
+      )
+      // SUI-03 (T12): the sender hears which window the recipient picked
+      .then(() => runSlotSms(db, deps.sender)),
   );
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
   // GH-234 (R304): a handover past its time raises one alert for logistics.
   loop("cash", every.cashMs, () => runCashReconcile(db));
   // D9 (GH-293): a position older than 90 days is deleted (personal data).
-  loop("positions", every.positionsMs, () => purgeOldPositions(db));
+  // SUI-03 (R406): the position a recipient shared is erased when the link stops working (same loop: a minute-level delay is enough, and the
+  // driver's read already hides it).
+  loop("positions", every.positionsMs, () =>
+    purgeOldPositions(db).then(() => runPurgeRecipientPositions(db)),
+  );
   // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
   // #298: the orders skipped by their savepoint are counted in one line (the job and the count, no personal data).
   loop("offers", every.offersMs, async () => {

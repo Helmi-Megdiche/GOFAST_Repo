@@ -3,12 +3,19 @@ import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
 import { useMemoryStorage } from "../storage";
 import { readTable, writeRow } from "./mock-db";
 import { ACCOUNT_ORDERS, PARCELS, RECIPIENT_LINKS, type AccountOrder } from "./order-model";
-import { FIXTURE_RECIPIENT_TOKEN } from "./fixtures/tracking";
+import {
+  FIXTURE_CHOSEN_TOKEN,
+  FIXTURE_ENDED_TOKEN,
+  FIXTURE_FAILED_TOKEN,
+  FIXTURE_RECIPIENT_TOKEN,
+} from "./fixtures/tracking";
 import {
   expireRecipientLink,
   lookupRecipientLink,
   mintRecipientLink,
   mintRecipientToken,
+  updateRecipientLink,
+  type RecipientLinkView,
 } from "./recipient-links";
 
 beforeEach(() => {
@@ -67,11 +74,15 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
         "amountDueMillimes",
         "etaUtc",
         "history",
+        "chosenSlot",
         "instructions",
         "landmark",
+        "lastFailure",
         "locale",
         "parcels",
+        "positionSharedAtUtc",
         "senderName",
+        "slotOffer",
         "status",
         "trackingNumber",
       ].sort(),
@@ -121,5 +132,142 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
       totalMillimes: 8000,
     });
     expect((await open()).amountDueMillimes).toBe(0);
+  });
+});
+
+async function open(token: string, now = Date.now()): Promise<RecipientLinkView> {
+  const r = await lookupRecipientLink(token, now);
+  if (r.status !== "found") throw new Error("not found");
+  return r.link;
+}
+
+describe("SUI-03 the mock scenarios of the link (GET)", () => {
+  it("no failure: nothing to pick, nothing chosen, no position", async () => {
+    const link = await open(FIXTURE_RECIPIENT_TOKEN);
+    expect(link).toMatchObject({
+      lastFailure: null,
+      slotOffer: null,
+      chosenSlot: null,
+      positionSharedAtUtc: null,
+    });
+  });
+
+  it("T12 a failure with an open offer: the reason, the time, the windows to pick", async () => {
+    const now = Date.now();
+    const link = await open(FIXTURE_FAILED_TOKEN, now);
+    expect(link.lastFailure).toEqual({ reason: "phoneUnreachable", atUtc: expect.any(String) });
+    expect(now - Date.parse(link.lastFailure!.atUtc)).toBeGreaterThan(0);
+    expect(link.slotOffer!.windows.length).toBeGreaterThan(0);
+    expect(Date.parse(link.slotOffer!.answerByUtc)).toBeGreaterThan(now);
+    expect(link.chosenSlot).toBeNull();
+  });
+
+  it("T12 a chosen slot shows with its time, and the offer is still open", async () => {
+    const link = await open(FIXTURE_CHOSEN_TOKEN);
+    expect(link.chosenSlot).toEqual({
+      startUtc: expect.any(String),
+      endUtc: expect.any(String),
+      chosenAtUtc: expect.any(String),
+    });
+    expect(link.slotOffer).not.toBeNull();
+  });
+
+  it("an offer closes 24 h after the failure: the page shows the failure and nothing to pick", async () => {
+    const failed = await open(FIXTURE_FAILED_TOKEN);
+    const later = Date.parse(failed.slotOffer!.answerByUtc) + 1;
+    const link = await open(FIXTURE_FAILED_TOKEN, later);
+    expect(link.slotOffer).toBeNull();
+    expect(link.lastFailure).not.toBeNull();
+  });
+});
+
+describe("SUI-03 updateRecipientLink (mock of PATCH /v1/recipient-links/:token)", () => {
+  it("T12 picks one of the offered windows, then a re-pick replaces it", async () => {
+    const now = Date.now();
+    const link = await open(FIXTURE_FAILED_TOKEN, now);
+    const [a, b] = link.slotOffer!.windows;
+    const r = await updateRecipientLink(FIXTURE_FAILED_TOKEN, { slot: a! }, now);
+    expect(r).toMatchObject({ status: "found", link: { chosenSlot: { startUtc: a!.startUtc } } });
+    const again = await updateRecipientLink(FIXTURE_FAILED_TOKEN, { slot: b! }, now + 1000);
+    expect(again).toMatchObject({
+      status: "found",
+      link: { chosenSlot: { startUtc: b!.startUtc } },
+    });
+    // the replay of the stored window changes nothing, even with a later time
+    const replay = await updateRecipientLink(FIXTURE_FAILED_TOKEN, { slot: b! }, now + 5000);
+    if (replay.status !== "found") throw new Error("replay");
+    expect(replay.link.chosenSlot!.chosenAtUtc).toBe(new Date(now + 1000).toISOString());
+  });
+
+  it("T12 refuses a window that is not offered, and one when nothing is offered, writing nothing", async () => {
+    const now = Date.now();
+    const bad = { startUtc: "2026-01-01T08:00:00.000Z", endUtc: "2026-01-01T10:00:00.000Z" };
+    expect(
+      await updateRecipientLink(FIXTURE_FAILED_TOKEN, { locale: "ar", slot: bad }, now),
+    ).toEqual({
+      status: "refused",
+      reason: "slotInvalid",
+    });
+    expect((await open(FIXTURE_FAILED_TOKEN, now)).locale).toBe("fr"); // all or nothing
+    expect(await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, { slot: bad }, now)).toEqual({
+      status: "refused",
+      reason: "slotNotOffered",
+    });
+  });
+
+  it("T50 the language changes the link and keeps the tracking number, the code and the amount", async () => {
+    const before = await open(FIXTURE_RECIPIENT_TOKEN);
+    const r = await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, { locale: "ar" });
+    if (r.status !== "found") throw new Error("not found");
+    expect(r.link.locale).toBe("ar");
+    expect(r.link.trackingNumber).toBe(before.trackingNumber);
+    expect(r.link.parcels).toEqual(before.parcels);
+    expect(r.link.amountDueMillimes).toBe(before.amountDueMillimes);
+  });
+
+  it("D2 shares a position (only its time comes back) and corrects the landmark; both can be cleared or replaced", async () => {
+    const now = Date.now();
+    const r = await updateRecipientLink(
+      FIXTURE_RECIPIENT_TOKEN,
+      { position: { lat: 36.8, lng: 10.18, accuracyM: 12 }, landmark: "Porte verte" },
+      now,
+    );
+    if (r.status !== "found") throw new Error("not found");
+    expect(r.link.landmark).toBe("Porte verte");
+    expect(r.link.positionSharedAtUtc).toBe(new Date(now).toISOString());
+    expect(JSON.stringify(r.link)).not.toContain("36.8");
+    const cleared = await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, { landmark: "" });
+    if (cleared.status !== "found") throw new Error("not found");
+    expect(cleared.link.landmark).toBeNull();
+  });
+
+  it("an ended order refuses landmark, position and slot with orderEnded, but the language still changes", async () => {
+    const position = { lat: 36.8, lng: 10.18, accuracyM: 12 };
+    expect(await updateRecipientLink(FIXTURE_ENDED_TOKEN, { landmark: "x" })).toEqual({
+      status: "refused",
+      reason: "orderEnded",
+    });
+    expect(await updateRecipientLink(FIXTURE_ENDED_TOKEN, { position, locale: "en" })).toEqual({
+      status: "refused",
+      reason: "orderEnded",
+    });
+    expect((await open(FIXTURE_ENDED_TOKEN)).locale).toBe("fr");
+    const ok = await updateRecipientLink(FIXTURE_ENDED_TOKEN, { locale: "en" });
+    expect(ok).toMatchObject({ status: "found", link: { locale: "en" } });
+  });
+
+  it("an empty body, a bad value and an unknown token", async () => {
+    expect(await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, {})).toEqual({
+      status: "refused",
+      reason: "invalid",
+    });
+    expect(
+      await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, {
+        position: { lat: 120, lng: 0, accuracyM: 1 },
+      }),
+    ).toEqual({ status: "refused", reason: "invalid" });
+    expect(await updateRecipientLink("AAAAAAAAAAAAAAAAAAAAAA", { locale: "en" })).toEqual({
+      status: "not-found",
+    });
   });
 });

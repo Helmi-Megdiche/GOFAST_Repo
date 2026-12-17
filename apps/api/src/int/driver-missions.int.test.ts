@@ -518,6 +518,7 @@ describe("GH-205 DA3 LIV-04: the list", () => {
         latitude: null,
         longitude: null,
         window: null,
+        recipient_position: null, // SUI-03: none shared
       },
       parcels: { count: 2, size: "medium", weight_grams: 1000 },
       cash_to_collect_millimes: 12000,
