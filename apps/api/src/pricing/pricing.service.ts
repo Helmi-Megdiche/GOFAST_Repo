@@ -172,6 +172,14 @@ export type PriceSpec = {
   arrivalZoneId: string;
 };
 export type Priced = { lines: LineOut[]; totalMillimes: number; priceListValidFrom: Date };
+/** What `editOrder` asks of the pricing module, bound to its transaction (`PricingService.inTx`). */
+export type EditPricing = {
+  settings: () => Promise<Settings>;
+  priceAt: (spec: PriceSpec, at: Date) => Promise<Priced>;
+  resolveAddress: (
+    a: AddressIn,
+  ) => Promise<{ zoneId: string; pinned: boolean } | "outOfZone" | "addressUnconfirmed">;
+};
 type Grid = Map<string, PriceRow>;
 
 export class PricingService {
@@ -279,14 +287,19 @@ export class PricingService {
     return "addressUnconfirmed";
   }
 
-  /** BO-04: the zone of one address, by the rule of the quote (R201). Shared by `editOrder`; the refusals are the quote's. */
-  async resolveAddress(
-    a: AddressIn,
-  ): Promise<{ zoneId: string; pinned: boolean } | "outOfZone" | "addressUnconfirmed"> {
-    return this.d.store.run(async (tx) => {
-      const r = await this.resolve(tx, a);
-      return typeof r === "string" ? r : { zoneId: r.zone.id, pinned: r.pinned };
-    });
+  /**
+   * BO-04 (editOrder): the price, the zone and the settings on a transaction the CALLER already holds. A call that waits for a second
+   * connection while it holds the first one can block the whole pool (PgBouncer in transaction mode), so the edit never opens one.
+   */
+  inTx(tx: never): EditPricing {
+    return {
+      settings: () => this.d.store.settingsRow(tx),
+      priceAt: async (spec, at) => this.compute(tx, await this.d.store.settingsRow(tx), spec, at),
+      resolveAddress: async (a) => {
+        const r = await this.resolve(tx, a);
+        return typeof r === "string" ? r : { zoneId: r.zone.id, pinned: r.pinned };
+      },
+    };
   }
 
   async createQuote(body: QuoteRequest, ctx: Ctx): Promise<QuoteOut> {

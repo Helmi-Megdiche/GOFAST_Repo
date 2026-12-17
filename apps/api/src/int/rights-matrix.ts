@@ -131,8 +131,7 @@ export const ROWS: Row[] = [
   {
     id: "DR06",
     letters: { Ops: "G", Agt: "G", Log: "A", Adm: "G" },
-    operations: [write("cancelOrder"), write("rescheduleOrder")],
-    missing: { what: "modify an order beyond its slot (no route)", blockedBy: DISPATCH },
+    operations: [write("cancelOrder"), write("rescheduleOrder"), write("editOrder")],
   },
   {
     id: "DR07",

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Keys } from "../auth/crypto.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import type { Settings } from "../pricing/pricing.service.ts";
+import type { EditPricing, Settings } from "../pricing/pricing.service.ts";
 import {
   type EditPlan,
   type EditStored,
@@ -64,26 +64,33 @@ function build(
   } = {},
 ) {
   let written: EditPlan["write"] | undefined;
-  const port = {
-    settings: vi.fn(async () => opts.settings ?? settings),
-    edit: vi.fn(
-      async (_actor: Actor, _id: string, decide: (s: EditStored) => Promise<EditPlan>) => {
-        const plan = await decide(opts.stored ?? stored());
-        written = plan.write;
-        return plan.result;
-      },
-    ),
-  } as unknown as OrdersPort;
   const priceAt = vi.fn(async () => ({
     lines: [{ kind: "base" as const, unit_millimes: 7000, count: 1, millimes: 7000 }],
     totalMillimes: opts.total ?? 7000,
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
   }));
   const resolveAddress = vi.fn(async () => opts.resolve ?? { zoneId: "z9", pinned: true });
-  const service = new OrdersService({
-    port,
+  const pricing: EditPricing = {
+    settings: async () => opts.settings ?? settings,
     priceAt,
     resolveAddress,
+  };
+  const port = {
+    edit: vi.fn(
+      async (
+        _actor: Actor,
+        _id: string,
+        decide: (s: EditStored, p: EditPricing) => Promise<EditPlan>,
+      ) => {
+        const plan = await decide(opts.stored ?? stored(), pricing);
+        written = plan.write;
+        return plan.result;
+      },
+    ),
+  } as unknown as OrdersPort;
+  const service = new OrdersService({
+    port,
+    priceAt: vi.fn(),
     keys: new Keys("k".repeat(40)),
     checks: {} as never,
     limiter: {} as never,
@@ -248,7 +255,7 @@ describe("DR06 editOrder: what changed, preview and replay", () => {
     const r = await service.edit(
       staff,
       "o1",
-      edit({ recipient: { address: { text: "7 rue C", zone_id: "z5" } } }),
+      edit({ recipient: { address: { text: "7 rue C", landmark: "", zone_id: "z5" } } }),
     );
     expect(r).toMatchObject({ changed: ["recipient.address"], address_unconfirmed: true });
     expect(priceAt).toHaveBeenCalledWith(
@@ -338,7 +345,10 @@ describe("DR06 editOrder: apply and refusals", () => {
           service.edit(
             staff,
             "o1",
-            edit({ sender: { address: { text: "x" } }, recipient: { address: { text: "y" } } }),
+            edit({
+              sender: { address: { text: "x", landmark: "" } },
+              recipient: { address: { text: "y", landmark: "" } },
+            }),
           ),
         ),
       ).toEqual([

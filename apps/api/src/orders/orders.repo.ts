@@ -13,7 +13,12 @@ import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
-import type { ReadQuote, Settings } from "../pricing/pricing.service.ts";
+import type {
+  EditPricing,
+  PricingService,
+  ReadQuote,
+  Settings,
+} from "../pricing/pricing.service.ts";
 import { eventActorOf, isStaffRole } from "./staff-search.ts";
 import {
   type AccountRow,
@@ -152,7 +157,11 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
   private readonly pricing: PricingRepo;
-  constructor(private readonly db: Db) {
+  /** `priceService` is only for `editOrder`: its price and zone rules, run on the transaction of the edit. */
+  constructor(
+    private readonly db: Db,
+    private readonly priceService?: Pick<PricingService, "inTx">,
+  ) {
     this.pricing = new PricingRepo(db);
   }
 
@@ -865,13 +874,17 @@ export class OrdersRepo implements OrdersPort {
   async edit(
     actor: Actor,
     id: string,
-    decide: (stored: EditStored) => Promise<EditPlan>,
+    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
   ): Promise<OrderEditOut> {
     return this.definer(() =>
       this.runRetry("editOrder", actor, async (tx) => {
         // Same lock as the cancel: who asks (an active staff account of the four roles), the order, then its pickup missions.
         await this.lock(tx, id, "cancel");
-        const plan = await decide(await this.readEditable(tx, id));
+        if (!this.priceService) throw new Error("OrdersRepo.edit needs the pricing service");
+        const plan = await decide(
+          await this.readEditable(tx, id),
+          this.priceService.inTx(tx as never),
+        );
         if (plan.write) await this.writeEdit(tx, actor, id, plan.write);
         return plan.result;
       }),

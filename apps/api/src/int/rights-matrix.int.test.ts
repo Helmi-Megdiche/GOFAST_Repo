@@ -562,6 +562,31 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  editOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      // BO-04: a written edit (a new sender name at the same price), so an allowed call changes the order and a refused one does not.
+      const order = await newOrder(ownerOf(actor));
+      const total = Number(
+        (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
+          .total_millimes,
+      );
+      return {
+        method: "PATCH",
+        url: `/v1/orders/${order.id}`,
+        body: { accepted_total_millimes: total, sender: { name: "Nom modifié" } },
+        snapshot: async () =>
+          JSON.stringify([
+            (await q("select sender_name from core.orders where id = $1", [order.id])).rows,
+            (
+              await q("select count(*) as n from gestion.audit_events where entity_id = $1::text", [
+                order.id,
+              ])
+            ).rows,
+          ]),
+      };
+    },
+  },
   createOrder: {
     success: 201,
     prepare: async (actor) => {

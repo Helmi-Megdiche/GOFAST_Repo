@@ -121,7 +121,6 @@ function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: nu
   const service = new OrdersService({
     port,
     priceAt,
-    resolveAddress: vi.fn(),
     keys,
     checks: { consume } as never,
     limiter: { hit: vi.fn(), peek: vi.fn() } as never,

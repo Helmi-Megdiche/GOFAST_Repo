@@ -35,7 +35,13 @@ import {
   type Search,
   staffOnlyFields,
 } from "./staff-search.ts";
-import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.service.ts";
+import type {
+  EditPricing,
+  PriceSpec,
+  Priced,
+  ReadQuote,
+  Settings,
+} from "../pricing/pricing.service.ts";
 
 export type OrderCreate = components["schemas"]["OrderCreate"];
 export type OrderOut = components["schemas"]["Order"];
@@ -369,7 +375,7 @@ export interface OrdersPort {
   edit(
     actor: Actor,
     id: string,
-    decide: (stored: EditStored) => Promise<EditPlan>,
+    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
   ): Promise<OrderEditOut>;
   /** Same for the confirmation: `replay` answers the order as it is, `confirm` runs the compare-and-set. */
   confirm(
@@ -384,10 +390,6 @@ export type OrdersDeps = {
   port: OrdersPort;
   /** The price of the quote's inputs on the grid in force at `at` (the pricing module). */
   priceAt: (spec: PriceSpec, at: Date) => Promise<Priced>;
-  /** BO-04: the zone of an address by the rule of the quote (R201), or why it has none. */
-  resolveAddress: (
-    a: AddressIn,
-  ) => Promise<{ zoneId: string; pinned: boolean } | "outOfZone" | "addressUnconfirmed">;
   keys: Keys;
   checks: Pick<PhoneChecks, "consume" | "peek">;
   limiter: RateLimiter;
@@ -956,15 +958,13 @@ export class OrdersService {
       ["parcel.content", body.parcel?.content],
     ]);
     if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
-    // The settings of today (R204), read before the lock: they are reference rows, not the order's.
-    const settings = await this.d.port.settings(actor);
-    return this.d.port.edit(actor, id, (stored) => this.decideEdit(body, stored, settings));
+    return this.d.port.edit(actor, id, (stored, pricing) => this.decideEdit(body, stored, pricing));
   }
 
   private async decideEdit(
     body: OrderEditIn,
     s: EditStored,
-    settings: Settings,
+    pricing: EditPricing,
   ): Promise<EditPlan> {
     const at = this.now();
     // 1. The state (RV-01: read under the lock, whatever the body is).
@@ -1018,7 +1018,7 @@ export class OrdersService {
       const samePlace =
         sent.text === stored.text && landmark === stored.landmark && samePin(pin, stored.pin);
       if (samePlace && (sent.zone_id === undefined || sent.zone_id === stored.zoneId)) return keep;
-      const found = await this.d.resolveAddress({ ...sent, landmark, pin });
+      const found = await pricing.resolveAddress({ ...sent, landmark, pin });
       if (typeof found === "string") {
         wrong.push({ name: `${name}.address`, reason: found });
         return keep;
@@ -1036,6 +1036,7 @@ export class OrdersService {
     const sentParcels = body.parcel?.parcels;
     if (sentParcels && sentParcels.length !== s.parcels.length)
       throw refuse("parcel.parcels", "parcelCountChanged");
+    const settings = await pricing.settings();
     const maxWeight = settings.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G;
     const heavy: FieldError[] = [];
     sentParcels?.forEach((p, i) => {
@@ -1093,7 +1094,7 @@ export class OrdersService {
       };
 
     // 6. The price of the whole order after the change, on the grid in force the day it was created (R206), with today's settings.
-    const priced = await this.d.priceAt(
+    const priced = await pricing.priceAt(
       {
         service: code,
         parcelType,

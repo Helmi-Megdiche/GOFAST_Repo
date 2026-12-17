@@ -163,7 +163,6 @@ function build(
   const service = new OrdersService({
     port,
     priceAt,
-    resolveAddress: vi.fn(),
     keys,
     checks: { consume, peek } as never,
     limiter: limiter as never,
