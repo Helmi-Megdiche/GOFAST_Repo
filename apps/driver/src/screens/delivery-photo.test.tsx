@@ -153,6 +153,31 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     expect(send().disabled).toBe(false);
   });
 
+  it("R502 #322 a second photo chosen while one is prepared is ignored, on each photo screen", async () => {
+    for (const node of [
+      <PhotoStep key="p" mission={mission()} parcelId={PARCEL} />,
+      <FailStep key="f" mission={mission()} />,
+    ]) {
+      preparePhoto.mockClear();
+      let ready: (v: Blob) => void = () => {};
+      preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+      await render(node);
+      const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+      for (const name of ["a.jpg", "b.jpg"]) {
+        await act(async () => {
+          Object.defineProperty(file, "files", {
+            value: [new File(["x"], name, { type: "image/jpeg" })],
+            configurable: true,
+          });
+          file.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
+      expect(preparePhoto).toHaveBeenCalledTimes(1);
+      await act(async () => ready(new Blob(["x"])));
+      expect(host.textContent).not.toContain(t.pickup.photoPreparing);
+    }
+  });
+
   it("T15 agentRequired on a photo proof shows the agent message and blocks any further send", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     port.submitProof.mockResolvedValue(refused("agentRequired"));
