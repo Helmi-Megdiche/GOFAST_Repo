@@ -18,7 +18,8 @@ MissionStop:
     note:
       type: [string, "null"]
       description: >-
-        The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on
+        The landmark of the address (free text, which can hold a phone number); on the `delivery` leg the recipient can correct it
+        through the link (SUI-03). The order's delivery instructions are not part of it. Null while the mission is `proposed`, on
         both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none.
     latitude:
       type: [number, "null"]

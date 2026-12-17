@@ -47,7 +47,8 @@ patch:
     pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the
     offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the
     sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg
-    (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS.
+    (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded`
+    still answers 409 for `landmark`, `position` and `slot` once the order has ended.
   tags: [recipient-links]
   x-roles: [public]
   x-replay: state
