@@ -1455,6 +1455,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
 | `driverApp.pickup.parcelsTitle` | الطرود المطلوب استلامها | Colis à récupérer | [ ] |
 | `driverApp.pickup.pendingLocked` | الإرسال ينتظر الرد. ما أدخلتَه محفوظ ولا يمكن تغييره الآن: أعد المحاولة. | L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez. | [ ] |
+| `driverApp.pickup.photoPreparing` | جارٍ تجهيز الصورة… | Préparation de la photo… | [ ] |
 | `driverApp.pickup.refusal.eventReused` | هذا الإجراء مرتبط بمهمة أخرى. ارجع إلى القائمة. | Cette action est déjà liée à une autre mission. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.illegalMove` | لم تعد هذه المهمة في هذه الخطوة. ارجع إلى القائمة. | Cette mission n'est plus à cette étape. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.invalidRequest` | رفض الخادم هذه البيانات. تحقق منها ثم حاول مرة أخرى. | Le serveur a refusé ces données. Vérifiez-les, puis réessayez. | [ ] |

@@ -2781,7 +2781,8 @@
         "parcelState": "Un colis n'est plus à remettre. Revenez à la mission."
       },
       "retry": "Réessayer",
-      "pendingLocked": "L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez."
+      "pendingLocked": "L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez.",
+      "photoPreparing": "Préparation de la photo…"
     },
     "scan": {
       "title": "Scanner",

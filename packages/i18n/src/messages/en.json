@@ -2781,7 +2781,8 @@
         "parcelState": "A parcel is no longer to be delivered. Go back to the mission."
       },
       "retry": "Try again",
-      "pendingLocked": "The send is waiting for an answer. What you entered is kept and can no longer change: try again."
+      "pendingLocked": "The send is waiting for an answer. What you entered is kept and can no longer change: try again.",
+      "photoPreparing": "Preparing the photo…"
     },
     "scan": {
       "title": "Scan",

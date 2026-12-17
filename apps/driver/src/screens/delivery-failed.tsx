@@ -13,7 +13,7 @@ import {
   type MissionRefusal,
   type ProofPosition,
 } from "@/lib/data";
-import { preparePhoto } from "@/lib/photo";
+import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
 type Problem =
@@ -42,6 +42,7 @@ function FailStep({ mission }: { mission: Mission }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [locked, setLocked] = useState(false);
   // One upload key and one photo id per parcel; kept so a retry of the event does not upload again.
   const keys = useRef<Record<string, string>>({});
@@ -65,7 +66,13 @@ function FailStep({ mission }: { mission: Mission }) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (file === undefined) return;
-    const ready = await preparePhoto(file);
+    setPreparing(true);
+    let ready: Blob | null;
+    try {
+      ready = await preparePhoto(file);
+    } finally {
+      setPreparing(false);
+    }
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
     keys.current = {};
     photoIds.current = {};
@@ -75,7 +82,7 @@ function FailStep({ mission }: { mission: Mission }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || preparing) return;
     if (pending.current !== null) return void sendEvent(pending.current);
     if (chosen.length === 0) return setProblem({ kind: "parcels" });
     if (reason === null) return setProblem({ kind: "reason" });
@@ -221,9 +228,9 @@ function FailStep({ mission }: { mission: Mission }) {
         <input
           id="delivery-fail-photo"
           type="file"
-          accept="image/jpeg,image/png"
+          accept={PHOTO_ACCEPT}
           capture="environment"
-          disabled={off}
+          disabled={off || preparing}
           aria-required
           onChange={(event) => void choosePhoto(event)}
           className="peer sr-only"
@@ -235,6 +242,7 @@ function FailStep({ mission }: { mission: Mission }) {
           <Icon name="scan" />
           {photo === null ? t("photo") : t("photoChange")}
         </label>
+        {preparing ? <p role="status">{tp("photoPreparing")}</p> : null}
         {preview === null || photo === null ? null : (
           <img
             src={preview}
@@ -272,7 +280,7 @@ function FailStep({ mission }: { mission: Mission }) {
         </div>
       )}
 
-      <Button type="submit" size="lg" fullWidth disabled={busy}>
+      <Button type="submit" size="lg" fullWidth disabled={busy || preparing}>
         {busy ? t("sending") : locked ? tp("retry") : t("send")}
       </Button>
     </form>

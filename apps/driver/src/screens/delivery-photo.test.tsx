@@ -26,7 +26,11 @@ const position = vi.fn();
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/lib/position", () => ({ currentPosition: (ms: number) => position(ms) }));
-vi.mock("@/lib/photo", () => ({ preparePhoto: () => Promise.resolve(new Blob(["x"])) }));
+const preparePhoto = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/photo", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  preparePhoto,
+}));
 vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({
     refresh: () => Promise.resolve(),
@@ -99,6 +103,7 @@ async function takePhotoAndSend() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"])));
   lockedIds.clear();
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
@@ -116,6 +121,37 @@ afterEach(() => {
 const refused = (reason: string) => ({ ok: false, reason, serverNow: NOW });
 
 describe("delivery photo screen (R401, R403, T15)", () => {
+  it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
+    let ready: (v: Blob) => void = () => {};
+    preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));
+    await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(file, "files", {
+        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+        configurable: true,
+      });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const status = () =>
+      [...host.querySelectorAll('[role="status"]')].find(
+        (e) => e.textContent === t.pickup.photoPreparing,
+      ) ?? null;
+    const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(status()).not.toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(file.disabled).toBe(true);
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.submitProof).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(t.deliveryProof.photoMissing);
+    await act(async () => ready(new Blob(["x"])));
+    expect(status()).toBeNull();
+    expect(send().disabled).toBe(false);
+  });
+
   it("T15 agentRequired on a photo proof shows the agent message and blocks any further send", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     port.submitProof.mockResolvedValue(refused("agentRequired"));
