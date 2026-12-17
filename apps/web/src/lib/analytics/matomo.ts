@@ -17,7 +17,6 @@ declare global {
 }
 
 let started = false;
-let optedOut = false;
 
 /** Sets the Matomo queue and loads the script once. Only called after consent. */
 function start(): void {
@@ -41,20 +40,26 @@ export function push(command: unknown[]): void {
   window._paq?.push(command);
 }
 
-/** Withdrawal: Matomo is told to stop now, with no reload. Later pushes are refused by `push`. */
+/** The commands `start` queues; they stay when a withdrawal empties the queue. */
+const SETUP = new Set(["disableCookies", "setSiteId", "setTrackerUrl"]);
+
+/**
+ * Withdrawal. Later pushes are refused by `push`. Hits still waiting for matomo.js are dropped (once the
+ * script has loaded, `_paq` is no longer an array and holds nothing). No `optUserOut`: in Matomo it
+ * writes the `mtm_consent_removed` cookie even with `disableCookies`, and that cookie would block a later
+ * acceptance after a reload (review of #331).
+ */
 export function stopMatomo(): void {
-  if (!started || optedOut) return;
-  optedOut = true;
-  window._paq?.push(["optUserOut"]);
+  const paq = typeof window === "undefined" ? undefined : window._paq;
+  if (!Array.isArray(paq)) return;
+  const kept = paq.filter((command) => SETUP.has(String(command[0])));
+  paq.length = 0;
+  paq.push(...kept);
 }
 
 export function setConsent(accepted: boolean): void {
   writeConsent(accepted);
   if (!accepted) stopMatomo();
-  else if (optedOut) {
-    optedOut = false;
-    window._paq?.push(["forgetUserOptOut"]);
-  }
 }
 
 let lastTracked: string | null = null;
@@ -81,7 +86,29 @@ export function resetTracked(): void {
   lastTracked = null;
 }
 
-/** An order was created and its confirmation is shown. No amount, no code, no value. */
-export function trackOrderCreated(): void {
+const CREATED_KEY = "fg.analytics.created";
+
+/** Tab memory of the orders already counted: a reload or the back button does not count them again. */
+function firstTime(code: string): boolean {
+  try {
+    const seen: unknown = JSON.parse(window.sessionStorage.getItem(CREATED_KEY) ?? "[]");
+    const list = Array.isArray(seen) ? seen.filter((item) => typeof item === "string") : [];
+    if (list.includes(code)) return false;
+    window.sessionStorage.setItem(CREATED_KEY, JSON.stringify([...list, code].slice(-20)));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * An order was created and its confirmation is shown: counted once per order in this tab. The code is
+ * only the key of that tab memory; Matomo gets no amount, no code, no value, and the clean URL of the
+ * page (never `location.href`, which carries `?n=`).
+ */
+export function trackOrderCreated(code: string): void {
+  if (!ANALYTICS_ON || readConsent() !== "accepted" || !firstTime(code)) return;
+  const path = analyticsPath(window.location.pathname);
+  if (path) push(["setCustomUrl", `${window.location.origin}${path}`]);
   push(["trackEvent", "commande", "creee"]);
 }

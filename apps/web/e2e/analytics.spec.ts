@@ -37,6 +37,7 @@ async function stubMatomo(page: Page) {
             else if (name === "setReferrerUrl") state.ref = c[1];
             else if (name === "trackPageView") send({ rec: "1" });
             else if (name === "trackEvent") send({ rec: "1", e_c: c[1], e_a: c[2], e_n: c[3] || "" });
+            else if (name === "optUserOut") send({ opt: "out" });
           }
           window._paq = { push: function (c) { run(c); } };
           for (var i = 0; i < q.length; i++) run(q[i]);
@@ -161,6 +162,11 @@ test("FE-09: order steps and the created order are measured, with no amount and 
     expect(seen, step).toContain(`commande/etape/${step}`);
   }
   expect(seen.filter((e) => e === "commande/creee")).toHaveLength(1);
+  // A reload of the confirmation is not a second order.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(events(hits).filter((e) => e === "commande/creee")).toHaveLength(1);
   for (const hit of hits) {
     expect(hit.url).not.toMatch(/FG-[A-Z0-9]{4}-[A-Z0-9]{4}|\?n=|20 000 000|20000000|%2B216/);
     const params = new URL(hit.url).searchParams;
@@ -190,6 +196,16 @@ test("FE-09: Gérer les cookies then Refuser stops new hits, with no reload", as
   await page.goto("/fr/zones");
   await page.waitForTimeout(400);
   expect(hits.length).toBe(before);
+  expect(hits.some((hit) => new URL(hit.url).searchParams.has("opt"))).toBe(false);
+  // The stub writes no cookie; the real tracker's would be named mtm_* or _pk_* (no optUserOut is ever sent, above).
+  const matomoCookies = (await page.context().cookies()).filter((c) => /^(mtm_|_pk_)/.test(c.name));
+  expect(matomoCookies).toEqual([]);
+
+  // Accepting again after a reload measures again (no opt-out left behind).
+  await page.reload();
+  await page.getByRole("button", { name: "Gérer les cookies" }).click();
+  await banner(page).getByRole("button", { name: "Accepter" }).click();
+  await expect.poll(() => hits.length).toBeGreaterThan(before);
 });
 
 test("FE-09: an expired choice (older than 6 months) asks again", async ({ page }) => {

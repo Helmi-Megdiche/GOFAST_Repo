@@ -72,7 +72,7 @@ function Active() {
       role="region"
       aria-label={t("label")}
       tabIndex={-1}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface py-4 shadow-lg outline-none"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface py-4 shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-orange-dark"
     >
       <Container className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink">

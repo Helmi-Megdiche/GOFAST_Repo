@@ -70,13 +70,14 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, session]);
 
-  // FE-09: "order created" once per page view, when an order is really shown (never for "not found").
+  // FE-09: "order created" when an order is really shown (never for "not found"); once per order and tab.
   const created = useRef(false);
   const shown = stored?.result.status === "ready" && stored.result.order !== null;
   useEffect(() => {
     if (!shown || created.current) return;
     created.current = true;
-    trackOrderCreated();
+    trackOrderCreated(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
   // A new read of the same account and number keeps the order it shows until the answer arrives.
