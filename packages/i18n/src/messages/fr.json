@@ -2170,7 +2170,8 @@
           "notFound": "Ce colis n'existe plus.",
           "rejected": "La demande a été refusée par le serveur. Rechargez la page."
         },
-        "photoError": "La photo ne peut pas être chargée."
+        "photoError": "La photo ne peut pas être chargée.",
+        "recipientSlot": "Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end>"
       }
     },
     "dispatch": {

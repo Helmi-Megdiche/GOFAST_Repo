@@ -2170,7 +2170,8 @@
           "notFound": "This parcel no longer exists.",
           "rejected": "The server refused the request. Reload the page."
         },
-        "photoError": "The photo could not be loaded."
+        "photoError": "The photo could not be loaded.",
+        "recipientSlot": "Window chosen by the recipient: <date></date>, <start></start> to <end></end>"
       }
     },
     "dispatch": {

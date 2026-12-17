@@ -525,6 +525,57 @@ test("T18 BO-09 the failed delivery shows its reason, note, attempts and photo",
   expect(api.calls.find((c) => c.path === "/v1/parcels")?.search).toBe("?status=delivery_failed");
 });
 
+// T12 R503 SUI-03: the window the recipient picked shows on the failed delivery row, in Tunis time (UTC+1).
+test("T12 the window chosen by the recipient shows on the failed delivery, in Tunis time", async ({
+  page,
+}) => {
+  const chosen = {
+    ...first,
+    recipient_slot: {
+      start_at: "2026-12-15T07:00:00Z",
+      end_at: "2026-12-15T09:00:00Z",
+      chosen_at: "2026-12-14T10:00:00Z",
+    },
+  };
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    parcels: { status: 200, body: { items: [chosen, last], next_cursor: null } },
+  });
+  await page.goto(TAB);
+  const row = rowOf(page, "FG-7K4M-2QXP-01");
+  await expect(row.getByTestId("recipient-slot")).toContainText(
+    "Créneau choisi par le destinataire : 15 décembre 2026, 08 h 00 à 10 h 00",
+  );
+  // a parcel with no choice shows nothing
+  await expect(rowOf(page, "FG-7K4M-2QXP-02").getByTestId("recipient-slot")).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T12 the chosen window in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const chosen = {
+        ...first,
+        recipient_slot: {
+          start_at: "2026-12-15T07:00:00Z",
+          end_at: "2026-12-15T09:00:00Z",
+          chosen_at: "2026-12-14T10:00:00Z",
+        },
+      };
+      await fakeApi(page, {
+        me: me("agent"),
+        parcels: { status: 200, body: { items: [chosen, last], next_cursor: null } },
+      });
+      await page.goto(`/${locale.code}/incidents?tab=deliveries`);
+      await expect(page.getByTestId("recipient-slot")).toBeVisible();
+      await checkPage(page, locale);
+    });
+  }
+}
+
 test("T18 BO-09 a photo that does not load says so in text", async ({ page }) => {
   await fakeApi(page, { me: me("agent"), parcels, photo: { status: 404, body: {} } });
   await page.goto(TAB);

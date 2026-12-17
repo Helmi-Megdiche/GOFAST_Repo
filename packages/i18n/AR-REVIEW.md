@@ -609,6 +609,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.photoLabel` | عرض صورة الطرد {code} | Voir la photo du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.photoTitle` | صورة التسليم الفاشل للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
 | `backoffice.incidents.deliveries.proposed` | الإعادة مقترحة: بلغت المحاولة الأخيرة | Retour proposé : dernier essai atteint | [ ] |
+| `backoffice.incidents.deliveries.recipientSlot` | الموعد الذي اختاره المستلم: <date></date>، من <start></start> إلى <end></end> | Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end> | [ ] |
 | `backoffice.incidents.deliveries.retry` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.incidents.deliveries.retryDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.incidents.deliveries.retryDialog.keep` | إغلاق | Fermer | [ ] |

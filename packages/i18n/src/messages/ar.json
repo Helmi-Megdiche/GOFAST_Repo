@@ -2170,7 +2170,8 @@
           "notFound": "هذا الطرد لم يعد موجودًا.",
           "rejected": "رفض الخادم الطلب. أعد تحميل الصفحة."
         },
-        "photoError": "تعذّر تحميل الصورة."
+        "photoError": "تعذّر تحميل الصورة.",
+        "recipientSlot": "الموعد الذي اختاره المستلم: <date></date>، من <start></start> إلى <end></end>"
       }
     },
     "dispatch": {
