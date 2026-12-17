@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -18,14 +18,17 @@ import {
   type SelectProps,
 } from "@fastgo/ui";
 import { slotDay, type Slot } from "@fastgo/domain";
+import type { components } from "@fastgo/contract";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   emptyForm,
   fetchCatalog,
   findCustomer,
+  keepsKey,
   nextAttempt,
   orderBody,
+  parseCount,
   placeOrder,
   problems as findProblems,
   quoteKey,
@@ -56,9 +59,17 @@ import { useRead } from "./use-read";
  */
 export function PhoneOrderScreen() {
   const role = useRole();
-  // A role the matrix does not give DR04 (logistics and customer service can open the orders): the same page as a refused screen,
-  // and nothing is asked of the API.
-  return role && !canCreateOrder(role) ? <ForbiddenPage /> : <WithCatalog />;
+  const t = useTranslations("backoffice.orders.phoneOrder");
+  // Until the role is known nothing is drawn and nothing is asked of the API. A role the matrix does not give DR04 (logistics and
+  // customer service can open the orders): the same page as a refused screen, and nothing is asked either.
+  if (role === null)
+    return (
+      <>
+        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <Loading>{t("loading")}</Loading>
+      </>
+    );
+  return canCreateOrder(role) ? <WithCatalog /> : <ForbiddenPage />;
 }
 
 function WithCatalog() {
@@ -83,6 +94,7 @@ function WithCatalog() {
 type Catalog = Extract<Awaited<ReturnType<typeof fetchCatalog>>, { status: "ok" }>["catalog"];
 type Lookup = { status: "idle" } | { status: "busy" } | CustomerAnswer;
 type QuoteState = { key: string; answer: QuoteAnswer };
+type OrderCreate = components["schemas"]["OrderCreate"];
 type Attempted = Exclude<PlaceAnswer, { status: "created" }>;
 
 function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale }) {
@@ -109,19 +121,27 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const [quoting, setQuoting] = useState(false);
   const [sending, setSending] = useState(false);
   const [attempted, setAttempted] = useState<Attempted | null>(null);
-  const attempt = useRef<Attempt | null>(null);
+  // R202: the attempt whose answer is not known. While it is set the form is frozen and only a retry of the same bytes can go.
+  const [pending, setPending] = useState<Attempt | null>(null);
 
   const customer =
     lookup.status === "found" && lookup.customer.phoneVerified ? lookup.customer : null;
   const kind = customer?.kind ?? "customer";
   const slots = useMemo(() => slotOptions(now), [now]);
   const slotLabel = slotLabelOf(now);
-  const zones = useMemo(() => zoneOptions(catalog.zones, locale), [catalog.zones, locale]);
-  const found = findProblems(form, { kind, locale, slots });
+  const zones = useMemo(
+    () =>
+      zoneOptions(catalog.zones, locale, (name, governorate) =>
+        t("zoneLabel", { name, governorate }),
+      ),
+    [catalog.zones, locale, t],
+  );
   const key = quoteKey(form, locale);
   // A quote lives only while the priced fields are the ones it was asked for: any change clears it.
   const current = quoteState !== null && quoteState.key === key ? quoteState.answer : null;
   const quote = current?.status === "ok" ? current.quote : null;
+  const found = findProblems(form, { kind, locale, slots, quote });
+  const frozen = pending !== null;
   const refused = attempted?.status === "refused" ? attempted.problems : {};
 
   const err = (field: string) => {
@@ -154,37 +174,49 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     void requestQuote(client, request).then((answer) => {
       setQuoting(false);
       if (answer.status === "unauthorized") return reloadSession();
+      // R607: a new quote is a new price: the freight box starts unticked.
+      setForm((f) => ({ ...f, freightQuoteId: null }));
       setQuoteState({ key, answer });
     });
   };
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    setShown(true);
+    if (sending) return;
     setAttempted(null);
-    if (sending || !customer || !quote || Object.keys(found).length > 0) return;
-    const body = orderBody(form, quote, customer, locale, slots);
-    if (body === null) return;
-    attempt.current = nextAttempt(attempt.current, JSON.stringify(body), () => crypto.randomUUID());
+    let current: Attempt;
+    if (pending !== null) {
+      // R202: the answer of the last try is not known. The same key and the same bytes go again, nothing is rebuilt from the form.
+      current = pending;
+    } else {
+      setShown(true);
+      if (!customer || !quote || Object.keys(found).length > 0) return;
+      const body = orderBody(form, quote, customer, locale, slots);
+      if (body === null) return;
+      current = nextAttempt(null, JSON.stringify(body), () => crypto.randomUUID());
+    }
+    setPending(current);
     setSending(true);
-    void placeOrder(client, body, attempt.current.key).then((answer) => {
+    void placeOrder(client, JSON.parse(current.body) as OrderCreate, current.key).then((answer) => {
       setSending(false);
-      // Only a cut keeps the key: the same body sent again must not make a second order.
-      if (answer.status !== "unavailable") attempt.current = null;
+      // Only an answer that proves nothing was written lifts the freeze and drops the key.
+      setPending(keepsKey(answer) ? current : null);
       if (answer.status === "created") return router.push(`/commandes/${answer.id}`);
       if (answer.status === "unauthorized") return reloadSession();
       if (
         answer.status === "quoteExpired" ||
         (answer.status === "refused" && answer.problems.quote !== undefined)
-      )
+      ) {
         setQuoteState(null);
+        setForm((f) => ({ ...f, freightQuoteId: null }));
+      }
       setAttempted(answer);
     });
   };
 
   const locked = customer === null;
   const merchant = customer?.kind === "merchant";
-  const n = Math.max(1, Number.parseInt(form.count, 10) || 1);
+  const n = parseCount(form.count) ?? 1;
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -202,13 +234,18 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   autoComplete="off"
                   inputMode="tel"
                   value={phone}
+                  disabled={frozen}
                   onChange={(e) => {
                     setPhone(e.target.value);
                     setLookup({ status: "idle" });
                   }}
                 />
               </Field>
-              <Button type="submit" variant="secondary" disabled={lookup.status === "busy"}>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={lookup.status === "busy" || frozen}
+              >
                 {lookup.status === "busy" ? t("customer.searching") : t("customer.search")}
               </Button>
             </div>
@@ -218,7 +255,10 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
         </Card>
 
         <form id="po-order" onSubmit={create} noValidate className="flex min-w-0 flex-col gap-6">
-          <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
+          <fieldset
+            disabled={locked || frozen}
+            className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
+          >
             <div className="grid gap-6 md:grid-cols-2">
               <Card as="section" aria-labelledby="po-pickup" className="flex flex-col gap-4">
                 <h2 id="po-pickup" className="text-h4">
@@ -363,7 +403,11 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     ))}
                   </Select>
                 </Field>
-                <Field label={parcel("count")} required error={err("count")}>
+                <Field
+                  label={parcel("count")}
+                  required
+                  error={err("count") ?? (refused.parcels ? t("errors.tooManyParcels") : undefined)}
+                >
                   <Input
                     dir="ltr"
                     inputMode="numeric"
@@ -403,7 +447,9 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                         hint={i === 0 ? t("parcels.codHint") : undefined}
                         error={
                           err(`cod:${i}`) ??
-                          (i === 0 && refused.cod ? t("errors.codMerchantOnly") : undefined)
+                          (i === 0 && refused.cod
+                            ? t(`errors.${refused.cod as "codMerchantOnly" | "codAboveCeiling"}`)
+                            : undefined)
                         }
                       >
                         <Input
@@ -469,7 +515,13 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                 {err("service") ? <FieldError>{err("service")}</FieldError> : null}
               </fieldset>
               {form.service === "scheduled" ? (
-                <Field label={service("slot")} required error={err("deliverySlot")}>
+                <Field
+                  label={service("slot")}
+                  required
+                  error={
+                    err("deliverySlot") ?? (refused.deliverySlot ? errors("slotPast") : undefined)
+                  }
+                >
                   <SlotSelect
                     slots={slots}
                     placeholder={sender("slotPlaceholder")}
@@ -496,13 +548,17 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     name="payment"
                     value={mode}
                     checked={form.payment === mode}
-                    onChange={() => patch({ payment: mode, freightPayerAccepted: false })}
+                    onChange={() => patch({ payment: mode, freightQuoteId: null })}
                     title={payments(`${mode}.title`)}
                     description={payments(`${mode}.text`)}
                   />
                 ))}
                 {err("payment") ? <FieldError>{err("payment")}</FieldError> : null}
-                {refused.payment ? <FieldError>{t("errors.contractRequired")}</FieldError> : null}
+                {refused.payment ? (
+                  <FieldError>
+                    {t(`errors.${refused.payment as "contractRequired" | "returnFeeDue"}`)}
+                  </FieldError>
+                ) : null}
               </fieldset>
               {form.payment === "cashDelivery" ? (
                 <Checkbox
@@ -511,9 +567,14 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                       quote ? <Money millimes={quote.total_millimes} /> : <Ltr>[PRIX]</Ltr>,
                     fee: () => <FeeAmount catalog={catalog} />,
                   })}
-                  checked={form.freightPayerAccepted}
-                  onChange={(e) => patch({ freightPayerAccepted: e.target.checked })}
-                  error={err("freight")}
+                  checked={quote !== null && form.freightQuoteId === quote.id}
+                  disabled={quote === null}
+                  onChange={(e) =>
+                    patch({ freightQuoteId: e.target.checked && quote ? quote.id : null })
+                  }
+                  error={
+                    err("freight") ?? (refused.freight ? errors("freightPayerRequired") : undefined)
+                  }
                 />
               ) : null}
             </Card>
@@ -542,12 +603,12 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
           </p>
         ) : null}
         {current && current.status !== "ok" ? (
-          <Alert tone="warning">{quoteMessage(current, t, service, address)}</Alert>
+          <Alert tone="warning">{quoteMessage(current, t, service)}</Alert>
         ) : null}
         <Button
           type="button"
           variant="secondary"
-          disabled={locked || quoting}
+          disabled={locked || frozen || quoting}
           aria-busy={quoting || undefined}
           onClick={calculate}
         >
@@ -557,24 +618,25 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
         <Checkbox
           form="po-order"
           label={t("terms")}
-          disabled={locked}
+          disabled={locked || frozen}
           checked={form.termsAccepted}
           onChange={(e) => patch({ termsAccepted: e.target.checked })}
           error={err("terms")}
         />
         {refused.quote ? <Alert tone="warning">{t("errors.quoteChanged")}</Alert> : null}
         {attempted ? <Alert tone="error">{attemptMessage(attempted, t)}</Alert> : null}
-        {shown && !locked && Object.keys(found).length > 0 ? (
+        {frozen && !sending ? <Alert tone="warning">{t("frozen")}</Alert> : null}
+        {shown && !locked && !frozen && Object.keys(found).length > 0 ? (
           <Alert tone="warning">{t("fixFields")}</Alert>
         ) : null}
-        {shown && !quote && !locked ? (
+        {shown && !quote && !locked && !frozen ? (
           <p className="text-sm text-muted">{t("price.needQuote")}</p>
         ) : null}
         <Button type="submit" form="po-order" size="lg" fullWidth disabled={locked || sending}>
-          {sending ? t("creating") : t("create")}
+          {sending ? t("creating") : frozen ? t("retryCreate") : t("create")}
         </Button>
         <Button as={Link} href="/commandes" variant="ghost" fullWidth>
-          {t("cancel")}
+          {frozen ? t("checkOrders") : t("cancel")}
         </Button>
       </Card>
     </div>
@@ -588,11 +650,15 @@ function quoteMessage(
   answer: Exclude<QuoteAnswer, { status: "ok" }>,
   t: T,
   service: ReturnType<typeof useTranslations<"order.service">>,
-  address: ReturnType<typeof useTranslations<"order.address">>,
 ): string {
   switch (answer.status) {
     case "zoneRefused":
-      return address("outOfZone");
+      return [
+        answer.sides.departure ? t("errors.zoneDeparture") : null,
+        answer.sides.arrival ? t("errors.zoneArrival") : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
     case "priceUnavailable":
       return service("unavailable");
     case "parcelsRefused":

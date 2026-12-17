@@ -2133,7 +2133,7 @@
           "searching": "Searching…",
           "found": "Known customer: <name></name>, {kind}.",
           "notFound": "No customer account with this phone. Accounts created by staff come later.",
-          "notVerified": "This customer's phone is not verified. The customer must verify it first: staff cannot do it for them (R102).",
+          "notVerified": "This customer's phone is not verified. The customer must verify it first: staff cannot do it for them.",
           "limited": "Too many searches. Try again in a moment.",
           "unavailable": "The service does not answer. Try again.",
           "kinds": {
@@ -2144,7 +2144,7 @@
         "pickup": {
           "name": "Sender's name",
           "phone": "Sender's phone",
-          "phoneHint": "It is the customer account's phone (R102): it cannot be changed.",
+          "phoneHint": "It is the customer account's phone: it cannot be changed.",
           "slotsProvisional": "Example windows: GOFAST has not given its hours yet."
         },
         "parcels": {
@@ -2168,18 +2168,27 @@
         "create": "Create and send the SMS",
         "creating": "Creating…",
         "errors": {
-          "unavailable": "The service does not answer. Try again: the order will not be created twice.",
+          "unavailable": "The service did not answer and the order may have been created. Try again with the same details (it will not be created twice) or check the orders list.",
           "forbidden": "You are not allowed to create a phone order.",
           "quoteUnavailable": "The price cannot be calculated right now.",
           "quoteExpired": "The price has expired. Calculate it again and read it to the customer.",
           "quoteChanged": "The price has changed. Calculate it again and read it to the customer.",
           "customerNotFound": "This customer account no longer exists.",
-          "conflict": "This order was already sent with other details. Reload the page.",
+          "conflict": "This request was already sent with other details. Check the orders list to see whether the order exists before starting again.",
           "phoneRequired": "The sender's phone must be the customer account's phone.",
           "contractRequired": "This account has no validated contract: payment on account is refused.",
           "codMerchantOnly": "Cash on delivery is for merchants only.",
-          "invalid": "The server does not accept some of the details. Check the form."
-        }
+          "invalid": "The server does not accept some of the details. Check the form.",
+          "returnFeeDue": "This customer owes a return fee: payment in cash is refused for them.",
+          "codAboveCeiling": "The cash on delivery is above the cash ceiling allowed for this account.",
+          "tooManyParcels": "There are more parcels than an order accepts.",
+          "zoneDeparture": "The pickup address is out of zone.",
+          "zoneArrival": "The delivery address is out of zone."
+        },
+        "zoneLabel": "{name}, {governorate}",
+        "retryCreate": "Try again",
+        "checkOrders": "Open the orders list",
+        "frozen": "The form is locked: the server's answer is not known and the order may exist. Try again with the same details, or check the orders list."
       }
     },
     "incidents": {

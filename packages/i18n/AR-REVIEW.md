@@ -815,6 +815,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
 | `backoffice.orders.phoneOrder.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.orders.phoneOrder.catalogError` | تعذّر تحميل المعتمديات. | Impossible de charger les délégations. | [ ] |
+| `backoffice.orders.phoneOrder.checkOrders` | عرض قائمة الطلبات | Voir la liste des commandes | [ ] |
 | `backoffice.orders.phoneOrder.create` | إنشاء الطلب وإرسال الرسالة | Créer et envoyer le SMS | [ ] |
 | `backoffice.orders.phoneOrder.creating` | جارٍ الإنشاء… | Création… | [ ] |
 | `backoffice.orders.phoneOrder.customer.found` | عميل معروف: <name></name>، {kind}. | Client connu : <name></name>, {kind}. | [ ] |
@@ -822,13 +823,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.kinds.merchant` | تاجر | commerçant | [ ] |
 | `backoffice.orders.phoneOrder.customer.limited` | عمليات بحث كثيرة. أعد المحاولة بعد قليل. | Trop de recherches. Réessayez dans un moment. | [ ] |
 | `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. الحسابات التي ينشئها الموظفون ستأتي لاحقًا. | Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا العميل غير مُتحقَّق منه. يجب على العميل التحقق منه بنفسه أولًا: لا يمكن للموظفين القيام بذلك نيابةً عنه (R102). | Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place (R102). | [ ] |
+| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا الزبون غير مؤكَّد. على الزبون أن يؤكده بنفسه أولًا: لا يمكن للموظفين القيام بذلك نيابةً عنه. | Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place. | [ ] |
 | `backoffice.orders.phoneOrder.customer.phone` | هاتف المتصل | Téléphone de l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.search` | بحث | Rechercher | [ ] |
 | `backoffice.orders.phoneOrder.customer.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `backoffice.orders.phoneOrder.customer.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.orders.phoneOrder.errors.codAboveCeiling` | مبلغ الدفع عند التسليم يتجاوز سقف النقد المسموح به لهذا الحساب. | Le contre-remboursement dépasse le plafond d'espèces autorisé pour ce compte. | [ ] |
 | `backoffice.orders.phoneOrder.errors.codMerchantOnly` | الدفع عند التسليم مخصص للتجار فقط. | Le contre-remboursement est réservé aux commerçants. | [ ] |
-| `backoffice.orders.phoneOrder.errors.conflict` | سبق إرسال هذا الطلب ببيانات أخرى. أعد تحميل الصفحة. | Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page. | [ ] |
+| `backoffice.orders.phoneOrder.errors.conflict` | سبق إرسال هذا الطلب بمعلومات أخرى. تحقق من قائمة الطلبات لمعرفة ما إذا كان الطلب موجودًا قبل إعادة البدء. | Cette demande a déjà été envoyée avec d'autres informations. Vérifiez dans la liste des commandes si la commande existe avant de recommencer. | [ ] |
 | `backoffice.orders.phoneOrder.errors.contractRequired` | هذا الحساب بلا عقد مُصادَق عليه: الدفع على الحساب مرفوض. | Ce compte n'a pas de contrat validé : le règlement sur compte est refusé. | [ ] |
 | `backoffice.orders.phoneOrder.errors.customerNotFound` | حساب العميل هذا لم يعد موجودًا. | Ce compte client n'existe plus. | [ ] |
 | `backoffice.orders.phoneOrder.errors.forbidden` | ليس لديك الحق في إنشاء طلب عبر الهاتف. | Vous n'avez pas le droit de créer une commande par téléphone. | [ ] |
@@ -837,8 +839,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.errors.quoteChanged` | تغيّر السعر. احسبه من جديد واقرأه على العميل. | Le prix a changé. Recalculez-le et relisez-le au client. | [ ] |
 | `backoffice.orders.phoneOrder.errors.quoteExpired` | انتهت صلاحية السعر. احسبه من جديد واقرأه على العميل. | Le prix a expiré. Recalculez-le et relisez-le au client. | [ ] |
 | `backoffice.orders.phoneOrder.errors.quoteUnavailable` | تعذّر حساب السعر حاليًا. | Le prix ne peut pas être calculé pour le moment. | [ ] |
-| `backoffice.orders.phoneOrder.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُنشأ الطلب مرتين. | Le service ne répond pas. Réessayez : la commande ne sera pas créée deux fois. | [ ] |
+| `backoffice.orders.phoneOrder.errors.returnFeeDue` | على هذا الزبون رسوم إرجاع غير مسددة: الدفع نقدًا مرفوض له. | Ce client doit des frais de retour : le règlement en espèces est refusé pour lui. | [ ] |
+| `backoffice.orders.phoneOrder.errors.tooManyParcels` | عدد الطرود أكبر من الحد المسموح به في الطلب الواحد. | Il y a plus de colis que la commande n'en accepte. | [ ] |
+| `backoffice.orders.phoneOrder.errors.unavailable` | لم تصل إجابة من الخدمة وقد يكون الطلب أُنشئ. أعد المحاولة بالمعلومات نفسها (لن يُنشأ الطلب مرتين) أو تحقق من قائمة الطلبات. | Le service n'a pas répondu et la commande a peut-être été créée. Réessayez avec les mêmes informations (elle ne sera pas créée deux fois) ou vérifiez dans la liste des commandes. | [ ] |
+| `backoffice.orders.phoneOrder.errors.zoneArrival` | عنوان التسليم خارج منطقة التغطية. | L'adresse de livraison est hors zone. | [ ] |
+| `backoffice.orders.phoneOrder.errors.zoneDeparture` | عنوان الاستلام خارج منطقة التغطية. | L'adresse de collecte est hors zone. | [ ] |
 | `backoffice.orders.phoneOrder.fixFields` | صحّح الحقول المشار إليها. | Corrigez les champs signalés. | [ ] |
+| `backoffice.orders.phoneOrder.frozen` | النموذج مقفل: لم تصل إجابة الخادم وقد يكون الطلب موجودًا. أعد المحاولة بالمعلومات نفسها، أو تحقق من قائمة الطلبات. | Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes. | [ ] |
 | `backoffice.orders.phoneOrder.loading` | جارٍ تحميل المعتمديات… | Chargement des délégations… | [ ] |
 | `backoffice.orders.phoneOrder.locked` | ابحث عن العميل أولًا: يُفتح بقية النموذج بعد ذلك. | Cherchez d'abord le client : le reste du formulaire s'ouvre ensuite. | [ ] |
 | `backoffice.orders.phoneOrder.newOrder` | طلب جديد | Nouvelle commande | [ ] |
@@ -848,7 +855,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.payment.freightAccept` | يقبل العميل أنه إذا رفض المستلم الطرد، يكون الشحن (<freight></freight>) والإرجاع (<fee></fee>) على عاتقه. | Le client accepte que, si le destinataire refuse le colis, le port (<freight></freight>) et le retour (<fee></fee>) soient à sa charge. | [ ] |
 | `backoffice.orders.phoneOrder.pickup.name` | اسم المرسل | Nom de l'expéditeur | [ ] |
 | `backoffice.orders.phoneOrder.pickup.phone` | هاتف المرسل | Téléphone de l'expéditeur | [ ] |
-| `backoffice.orders.phoneOrder.pickup.phoneHint` | هو هاتف حساب العميل (R102): لا يمكن تغييره. | C'est celui du compte client (R102) : il ne se change pas. | [ ] |
+| `backoffice.orders.phoneOrder.pickup.phoneHint` | هذا هو هاتف حساب الزبون: لا يمكن تغييره. | C'est celui du compte client : il ne se change pas. | [ ] |
 | `backoffice.orders.phoneOrder.pickup.slotsProvisional` | مواعيد تجريبية: لم تحدد GOFAST ساعات عملها بعد. | Créneaux d'exemple : GOFAST n'a pas encore donné ses horaires. | [ ] |
 | `backoffice.orders.phoneOrder.price.calculate` | احسب السعر | Calculer le prix | [ ] |
 | `backoffice.orders.phoneOrder.price.calculating` | جارٍ حساب السعر… | Calcul du prix… | [ ] |
@@ -858,6 +865,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.price.title` | ملخص يُقرأ على العميل | Récapitulatif à lire au client | [ ] |
 | `backoffice.orders.phoneOrder.price.valid` | السعر مضمون حتى <time></time>. | Prix garanti jusqu'à <time></time>. | [ ] |
 | `backoffice.orders.phoneOrder.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.phoneOrder.retryCreate` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.phoneOrder.sections.customer` | العميل | Client | [ ] |
 | `backoffice.orders.phoneOrder.sections.delivery` | التسليم | Livraison | [ ] |
 | `backoffice.orders.phoneOrder.sections.parcels` | الطرود والخدمة | Colis et service | [ ] |
@@ -866,6 +874,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.subtitle` | نموذج سريع للوكيل في صفحة واحدة | Formulaire rapide pour l'agent, sur une seule page | [ ] |
 | `backoffice.orders.phoneOrder.terms` | يقبل العميل شروط البيع | Le client accepte les CGV | [ ] |
 | `backoffice.orders.phoneOrder.title` | طلب عبر الهاتف | Commande par téléphone | [ ] |
+| `backoffice.orders.phoneOrder.zoneLabel` | {name}، {governorate} | {name}, {governorate} | [ ] |
 | `backoffice.orders.toConfirm.actions` | الإجراءات | Actions | [ ] |
 | `backoffice.orders.toConfirm.caption` | الطلبات بانتظار التأكيد | Commandes à confirmer | [ ] |
 | `backoffice.orders.toConfirm.confirmLabel` | تأكيد الطلب {code} | Confirmer la commande {code} | [ ] |

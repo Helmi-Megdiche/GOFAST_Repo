@@ -482,12 +482,19 @@ test("BO-04 DR04 a quote refused for an address out of zone says so, and no orde
   await page.goto("/fr/commandes/nouvelle");
   await fillOrder(page);
   await calculate(page).click();
-  await expect(aside(page).getByText("Cette adresse n'est pas encore desservie.")).toBeVisible();
+  // M2: it says which address is out of zone.
+  await expect(aside(page).getByText("L'adresse de livraison est hors zone.")).toBeVisible();
+  await expect(aside(page).getByText("L'adresse de collecte est hors zone.")).toBeHidden();
   await create(page).click();
   expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
 });
 
-test("BO-04 DR04 R202 a cut keeps the same Idempotency-Key for the same body, a refusal does not", async ({
+const retry = (page: Page) => aside(page).getByRole("button", { name: "Réessayer" });
+const ordersLink = (page: Page) =>
+  aside(page).getByRole("link", { name: "Voir la liste des commandes" });
+const content = (page: Page) => label(region(page, "Colis et service"), "Contenu");
+
+test("BO-04 DR04 R202 a cut freezes the form: only Réessayer (same key, same bytes) and the orders list are left", async ({
   page,
 }) => {
   const api = await setup(page, {
@@ -496,12 +503,15 @@ test("BO-04 DR04 R202 a cut keeps the same Idempotency-Key for the same body, a 
   await page.goto("/fr/commandes/nouvelle");
   await readyToCreate(page);
   await create(page).click();
-  await expect(
-    alertOf(page).getByText(
-      "Le service ne répond pas. Réessayez : la commande ne sera pas créée deux fois.",
-    ),
-  ).toBeVisible();
-  await create(page).click();
+  await expect(alertOf(page).getByText(/la commande a peut-être été créée/)).toBeVisible();
+  // Frozen: no field, no quote, no terms, no new search can change what the retry sends.
+  await expect(content(page)).toBeDisabled();
+  await expect(calculate(page)).toBeDisabled();
+  await expect(terms(page)).toBeDisabled();
+  await expect(label(page, "Téléphone de l'appelant")).toBeDisabled();
+  await expect(ordersLink(page)).toBeVisible();
+  await expect(create(page)).toBeHidden();
+  await retry(page).click();
   await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
   const sent = calls(api, "POST", "/v1/orders");
   expect(sent).toHaveLength(2);
@@ -509,19 +519,111 @@ test("BO-04 DR04 R202 a cut keeps the same Idempotency-Key for the same body, a 
   expect(sent[1]!.body).toEqual(sent[0]!.body);
 });
 
-test("BO-04 DR04 a 5xx and a 403 on the order are said, and the page stays", async ({ page }) => {
-  await setup(page, {
-    create: (n) => (n === 0 ? apiError(500, "INTERNAL_ERROR") : apiError(403, "ACCESS_DENIED")),
+test("BO-04 DR04 R202 a 5xx, then a 403 on the retry: the 403 proves nothing was written, so the freeze lifts and the next try has a new key", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    create: (n) =>
+      n === 0
+        ? apiError(500, "INTERNAL_ERROR")
+        : n === 1
+          ? apiError(403, "ACCESS_DENIED")
+          : { status: 201, body: CREATED },
   });
   await page.goto("/fr/commandes/nouvelle");
   await readyToCreate(page);
   await create(page).click();
-  await expect(alertOf(page).getByText(/Le service ne répond pas/)).toBeVisible();
-  await create(page).click();
+  await expect(content(page)).toBeDisabled();
+  await retry(page).click();
   await expect(
     alertOf(page).getByText("Vous n'avez pas le droit de créer une commande par téléphone."),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
+  await expect(content(page)).toBeEnabled();
+  await content(page).fill("Contrat");
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  const sent = calls(api, "POST", "/v1/orders");
+  expect(sent).toHaveLength(3);
+  expect(sent[1]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
+  expect(sent[2]!.headers["idempotency-key"]).not.toBe(sent[0]!.headers["idempotency-key"]);
+});
+
+test("BO-04 DR04 R202 a refusal (422) lifts the freeze: the next try, with an edit, has a new key", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    create: (n) =>
+      n === 0 ? refused("sender.slot", "slotInvalid") : { status: 201, body: CREATED },
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(content(page)).toBeEnabled();
+  await label(region(page, "Collecte"), "Créneau de collecte").selectOption({ index: 2 });
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  const sent = calls(api, "POST", "/v1/orders");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.headers["idempotency-key"]).not.toBe(sent[0]!.headers["idempotency-key"]);
+});
+
+test("BO-04 DR04 R202 409 KEY_REUSED keeps the form frozen and says to check the orders list", async ({
+  page,
+}) => {
+  const api = await setup(page, { create: apiError(409, "IDEMPOTENCY_KEY_REUSED") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(alertOf(page).getByText(/Vérifiez dans la liste des commandes/)).toBeVisible();
+  await expect(content(page)).toBeDisabled();
+  await expect(retry(page)).toBeVisible();
+  await expect(ordersLink(page)).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(1);
+});
+
+test("BO-04 DR04 R607 the freight box is unticked, and the order refused locally, once the quote changes", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page, { payment: "Espèces à la livraison" });
+  const box = region(page, "Règlement").getByRole("checkbox");
+  // No quote yet: the box cannot be ticked, and the amount is a placeholder.
+  await expect(box).toBeDisabled();
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await expect(box).toBeEnabled();
+  await box.check();
+  await terms(page).check();
+  // Another weight clears the quote, and the tick with it; the new quote starts unticked.
+  await label(region(page, "Colis et service"), "Poids estimé (kg)").fill("3");
+  await expect(box).toBeDisabled();
+  await expect(box).not.toBeChecked();
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await expect(box).not.toBeChecked();
+  await create(page).click();
+  await expect(page.getByText("Acceptez ces conditions pour payer à la livraison.")).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+});
+
+test("BO-04 DR04 a count typed in Arabic-Indic digits shows that many weight fields", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  await label(region(page, "Colis et service"), "Nombre de colis").fill("\u0662");
+  await expect(label(region(page, "Colis et service"), "Poids du colis 2 (kg)")).toBeVisible();
+});
+
+test("BO-04 DR04 422 returnFeeDue is said on the payment", async ({ page }) => {
+  await setup(page, { create: refused("payment_mode", "returnFeeDue") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(region(page, "Règlement").getByText(/doit des frais de retour/)).toBeVisible();
 });
 
 test("BO-04 DR04 Annuler goes back to A02", async ({ page }) => {

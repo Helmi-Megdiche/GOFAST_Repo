@@ -6,7 +6,9 @@ import {
   emptyForm,
   fetchCatalog,
   findCustomer,
+  keepsKey,
   nextAttempt,
+  parseCount,
   orderBody,
   placeOrder,
   problems,
@@ -199,9 +201,24 @@ describe("problems: what is missing before a quote or an order", () => {
     expect(problems(filled({ payment: "cashDelivery" }), ctx)).toMatchObject({
       freight: "freightPayerRequired",
     });
-    expect(problems(filled({ payment: "cashDelivery", freightPayerAccepted: true }), ctx)).toEqual(
-      {},
-    );
+    expect(
+      problems(filled({ payment: "cashDelivery", freightQuoteId: QUOTE_ID }), {
+        ...ctx,
+        quote: QUOTE,
+      }),
+    ).toEqual({});
+  });
+
+  it("R607: the freight terms count only for the quote they were ticked for (RV-05)", () => {
+    const cash = filled({ payment: "cashDelivery", freightQuoteId: QUOTE_ID });
+    const other = { id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a99", total_millimes: 9000 };
+    // No quote shown: the box cannot count. Another quote (recalculated, or another amount): the tick is not for it.
+    expect(problems(cash, ctx)).toMatchObject({ freight: "freightPayerRequired" });
+    expect(problems(cash, { ...ctx, quote: other })).toMatchObject({
+      freight: "freightPayerRequired",
+    });
+    expect(problems(cash, { ...ctx, quote: QUOTE })).toEqual({});
+    expect(orderBody(cash, other, CUSTOMER, "fr", SLOTS)).toBeNull();
   });
 
   it("does not let a customer pay on account", () => {
@@ -311,7 +328,7 @@ describe("orderBody: the contract's OrderCreate for a phone order", () => {
         service: "scheduled",
         deliverySlotId: SLOTS[2]!.id,
         payment: "cashDelivery",
-        freightPayerAccepted: true,
+        freightQuoteId: QUOTE_ID,
       }),
       QUOTE,
       CUSTOMER,
@@ -339,7 +356,7 @@ describe("orderBody: the contract's OrderCreate for a phone order", () => {
 
   it("sends the declared value in millimes, and the freight terms only with cashDelivery", () => {
     const body = orderBody(
-      filled({ declaredValue: "1 450,000", freightPayerAccepted: true }),
+      filled({ declaredValue: "1 450,000", freightQuoteId: QUOTE_ID }),
       QUOTE,
       CUSTOMER,
       "fr",
@@ -356,14 +373,52 @@ describe("orderBody: the contract's OrderCreate for a phone order", () => {
   });
 });
 
-describe("nextAttempt: one Idempotency-Key for each body, kept for the retries of the same body", () => {
-  it("keeps the key for the same body and makes a new one for another", () => {
+describe("nextAttempt: R202 a pending attempt keeps its key and its bytes", () => {
+  it("makes a key for a first attempt and, while one is pending, returns it whatever the body now is", () => {
     let n = 0;
     const make = () => `key-${++n}`;
     const first = nextAttempt(null, '{"a":1}', make);
     expect(first).toEqual({ key: "key-1", body: '{"a":1}' });
     expect(nextAttempt(first, '{"a":1}', make)).toBe(first);
-    expect(nextAttempt(first, '{"a":2}', make)).toEqual({ key: "key-2", body: '{"a":2}' });
+    // The order may exist on the server: a changed body must never get a new key (RV-39).
+    expect(nextAttempt(first, '{"a":2}', make)).toBe(first);
+    expect(n).toBe(1);
+  });
+});
+
+describe("keepsKey: only an answer that proves nothing was written drops the key (R202, RV-39)", () => {
+  it.each([
+    [{ status: "unavailable" }, true],
+    [{ status: "conflict" }, true],
+    [{ status: "created", id: "x" }, false],
+    [{ status: "refused", problems: { form: "invalid" } }, false],
+    [{ status: "quoteExpired" }, false],
+    [{ status: "customerNotFound" }, false],
+    [{ status: "forbidden" }, false],
+    [{ status: "unauthorized" }, false],
+  ] as const)("%j keeps the key: %s", (answer, kept) => {
+    expect(keepsKey(answer)).toBe(kept);
+  });
+
+  it("is what placeOrder answers for a cut, a 5xx, a busy 409 and KEY_REUSED (kept), and for 400, 401, 403, 404, 410, 422 (dropped)", async () => {
+    const body = orderBody(filled(), QUOTE, CUSTOMER, "fr", SLOTS)!;
+    const run = async (status: number, fields: { name: string; reason: string }[] = []) =>
+      keepsKey(await placeOrder(answering(status, refusal("X", fields)).client, body, "k"));
+    expect(await run(500)).toBe(true);
+    expect(await run(503)).toBe(true);
+    expect(await run(409, [{ name: "request", reason: "busy" }])).toBe(true);
+    expect(await run(409)).toBe(true);
+    for (const status of [400, 401, 403, 404, 410, 422]) expect(await run(status)).toBe(false);
+  });
+});
+
+describe("parseCount: Arabic-Indic digits count (S2)", () => {
+  it("reads \u0662 as 2, and rejects 0, 11 and text", () => {
+    expect(parseCount("\u0662")).toBe(2);
+    expect(parseCount(" 3 ")).toBe(3);
+    expect(parseCount("0")).toBeNull();
+    expect(parseCount("11")).toBeNull();
+    expect(parseCount("x")).toBeNull();
   });
 });
 
@@ -534,6 +589,30 @@ describe("placeOrder: POST /v1/orders with the Idempotency-Key", () => {
       status: "refused",
       problems: { senderSlot: "slotPast" },
     });
+    expect(await refuse("service.slot", "slotInvalid")).toEqual({
+      status: "refused",
+      problems: { deliverySlot: "slotPast" },
+    });
+    expect(await refuse("payment_mode", "returnFeeDue")).toEqual({
+      status: "refused",
+      problems: { payment: "returnFeeDue" },
+    });
+    expect(await refuse("parcel.cod_millimes", "codAboveCeiling")).toEqual({
+      status: "refused",
+      problems: { cod: "codAboveCeiling" },
+    });
+    expect(await refuse("parcel.parcels", "tooManyParcels")).toEqual({
+      status: "refused",
+      problems: { parcels: "tooManyParcels" },
+    });
+    expect(await refuse("freight_payer_accepted", "freightPayerRequired")).toEqual({
+      status: "refused",
+      problems: { freight: "freightPayerRequired" },
+    });
+    expect(await refuse("quote_id", "addressMismatch")).toEqual({
+      status: "refused",
+      problems: { quote: "quoteChanged" },
+    });
     expect(await refuse("whatever", "somethingNew")).toEqual({
       status: "refused",
       problems: { form: "invalid" },
@@ -615,11 +694,15 @@ describe("zoneOptions: the délégations in the language of the page", () => {
     },
   ];
   it("sorts by label and names the governorate", () => {
-    expect(zoneOptions(zones, "fr")).toEqual([
+    const join = (name: string, governorate: string) => `${name}, ${governorate}`;
+    expect(zoneOptions(zones, "fr", join)).toEqual([
       { id: ZONE_A, label: "Bardo, Tunis" },
       { id: ZONE_B, label: "Lac 2, Tunis" },
     ]);
-    expect(zoneOptions(zones, "ar").map((option) => option.label)).toContain("باردو, تونس");
+    // The separator comes from the catalog (the Arabic comma in ar), not from the code.
+    expect(zoneOptions(zones, "ar", (n, g) => `${n}\u060c ${g}`).map((o) => o.label)).toContain(
+      "باردو\u060c تونس",
+    );
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  MAX_PARCELS,
   availableSlots,
   hasAccess,
   normalizePhone,
@@ -63,7 +64,8 @@ export type PhoneOrderForm = {
   service: ServiceCode | "";
   deliverySlotId: string;
   payment: PaymentMode | "";
-  freightPayerAccepted: boolean;
+  /** R607: the id of the quote whose total the freight box was ticked for. It counts for that quote only (RV-05). */
+  freightQuoteId: string | null;
   termsAccepted: boolean;
 };
 
@@ -89,14 +91,12 @@ export const emptyForm = (senderName: string): PhoneOrderForm => ({
   service: "",
   deliverySlotId: "",
   payment: "",
-  freightPayerAccepted: false,
+  freightQuoteId: null,
   termsAccepted: false,
 });
 
-const MAX_PARCELS = 10;
-
-/** 1 to 10 parcels (the API's setting is provisional 10 and decides: `tooManyParcels`). */
-function parseCount(input: string): number | null {
+/** 1 to MAX_PARCELS parcels (the API's setting decides: `tooManyParcels`). Latin or Arabic-Indic digits. */
+export function parseCount(input: string): number | null {
   const text = toLatinDigits(input).trim();
   if (!/^\d{1,2}$/.test(text)) return null;
   const value = Number(text);
@@ -136,7 +136,13 @@ export type Code =
 /** Field name to code. Weights are `weight:<i>`, COD amounts `cod:<i>`. */
 export type Problems = Record<string, Code>;
 
-type Context = { kind: CustomerKind; locale: Locale; slots: Slot[] };
+type Context = {
+  kind: CustomerKind;
+  locale: Locale;
+  slots: Slot[];
+  /** The quote on screen, if any: the freight terms are for that one. */
+  quote?: Pick<Quote, "id" | "total_millimes"> | null;
+};
 
 /** What is missing before the order can be sent. The price fields alone decide the quote (`quoteRequest`). */
 export function problems(form: PhoneOrderForm, ctx: Context): Problems {
@@ -173,7 +179,10 @@ export function problems(form: PhoneOrderForm, ctx: Context): Problems {
   }
   if (form.payment === "" || (form.payment === "account" && ctx.kind !== "merchant"))
     found.payment = "paymentRequired";
-  else if (form.payment === "cashDelivery" && !form.freightPayerAccepted)
+  else if (
+    form.payment === "cashDelivery" &&
+    (ctx.quote == null || form.freightQuoteId !== ctx.quote.id)
+  )
     found.freight = "freightPayerRequired";
   if (!form.termsAccepted) found.terms = "termsRequired";
   return found;
@@ -244,6 +253,8 @@ export async function fetchCatalog(client: ApiClient): Promise<CatalogAnswer> {
 export function zoneOptions(
   zones: Catalog["zones"],
   locale: Locale,
+  /** The catalog's `zoneLabel` (RV-13): the separator is the language's own. */
+  join: (name: string, governorate: string) => string,
 ): { id: string; label: string }[] {
   const collator = new Intl.Collator(locale);
   return zones
@@ -254,7 +265,7 @@ export function zoneOptions(
           : locale === "en"
             ? [zone.name_en, zone.governorate_en]
             : [zone.name, zone.governorate];
-      return { id: zone.id, label: `${name}, ${governorate}` };
+      return { id: zone.id, label: join(name, governorate) };
     })
     .sort((a, b) => collator.compare(a.label, b.label));
 }
@@ -277,7 +288,7 @@ export function orderBody(
   locale: Locale,
   slots: Slot[],
 ): OrderCreate | null {
-  const ctx = { kind: customer.kind, locale, slots };
+  const ctx = { kind: customer.kind, locale, slots, quote };
   const request = quoteRequest(form, locale);
   const recipientPhone = normalizePhone(form.recipient.phone);
   const pickup = slotWindow(slots, form.sender.slotId);
@@ -328,23 +339,27 @@ export function orderBody(
     },
     service: { code: request.service, slot: delivery },
     payment_mode: form.payment,
-    freight_payer_accepted: form.payment === "cashDelivery" && form.freightPayerAccepted,
+    freight_payer_accepted: form.payment === "cashDelivery" && form.freightQuoteId === quote.id,
     terms_accepted: true,
   };
 }
 
 /**
- * R202: one Idempotency-Key for each body. A retry of the same body (after a cut, a timeout or a 5xx) sends the same key, so the order
- * cannot be created twice; another body is another attempt.
+ * R202: one Idempotency-Key and one body for each attempt. While an attempt is pending (its answer was lost or busy, so the order may
+ * exist) the same key and the same bytes go again; the screen locks the form, so no other body is ever sent with it.
  */
 export type Attempt = { key: string; body: string };
-export function nextAttempt(
-  previous: Attempt | null,
-  body: string,
-  makeKey: () => string,
-): Attempt {
-  return previous !== null && previous.body === body ? previous : { key: makeKey(), body };
+export function nextAttempt(pending: Attempt | null, body: string, makeKey: () => string): Attempt {
+  return pending ?? { key: makeKey(), body };
 }
+
+/**
+ * True when the answer does not tell whether the order was written: a cut, a timeout, a 5xx, a busy 409 (`unavailable`) or KEY_REUSED
+ * (`conflict`). The key and the bytes are kept and the form stays locked. Every other answer (201, 400, 401, 403, 404, 410, 422) comes
+ * before anything is written, so the key can go.
+ */
+export const keepsKey = (answer: { status: string }): boolean =>
+  answer.status === "unavailable" || answer.status === "conflict";
 
 type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
 const failure = (code: number): Failure["status"] =>
@@ -424,7 +439,16 @@ export async function requestQuote(client: ApiClient, body: QuoteRequest): Promi
 }
 
 /** Where a refusal of the server is shown. `form` is the page-level message. */
-export type RefusalField = "customer" | "payment" | "cod" | "quote" | "senderSlot" | "form";
+export type RefusalField =
+  | "customer"
+  | "payment"
+  | "cod"
+  | "quote"
+  | "senderSlot"
+  | "deliverySlot"
+  | "parcels"
+  | "freight"
+  | "form";
 export type Refusal =
   | "phoneNotVerified"
   | "phoneRequired"
@@ -432,6 +456,10 @@ export type Refusal =
   | "codMerchantOnly"
   | "quoteChanged"
   | "slotPast"
+  | "returnFeeDue"
+  | "codAboveCeiling"
+  | "tooManyParcels"
+  | "freightPayerRequired"
   | "invalid";
 export type PlaceAnswer =
   | { status: "created"; id: string }
@@ -447,7 +475,19 @@ const REFUSALS: Record<string, [RefusalField, Refusal]> = {
   quoteChanged: ["quote", "quoteChanged"],
   slotInvalid: ["senderSlot", "slotPast"],
   slotPast: ["senderSlot", "slotPast"],
+  returnFeeDue: ["payment", "returnFeeDue"],
+  codAboveCeiling: ["cod", "codAboveCeiling"],
+  tooManyParcels: ["parcels", "tooManyParcels"],
+  freightPayerRequired: ["freight", "freightPayerRequired"],
+  // The address is not the quoted one: the price is asked again.
+  addressMismatch: ["quote", "quoteChanged"],
 };
+
+/** The field of a reason: a slot problem is on the pickup or on the delivery slot by the field name the API gives. */
+const refusalOf = (name: string, reason: string): [RefusalField, Refusal] =>
+  (reason === "slotInvalid" || reason === "slotPast") && name.startsWith("service.")
+    ? ["deliverySlot", "slotPast"]
+    : (REFUSALS[reason] ?? ["form", "invalid"]);
 
 /**
  * POST /v1/orders with `customer_id` (x-replay: key). 410 is the price that expired (calculate again), 404 the customer account that is
@@ -472,8 +512,8 @@ export async function placeOrder(
         : { status: "conflict" };
     if (response.status === 400 || response.status === 422) {
       const found: Partial<Record<RefusalField, Refusal>> = {};
-      for (const { reason } of fieldsOf(error)) {
-        const [field, refusal] = REFUSALS[reason] ?? ["form", "invalid"];
+      for (const { name, reason } of fieldsOf(error)) {
+        const [field, refusal] = refusalOf(name, reason);
         found[field] = refusal;
       }
       return {

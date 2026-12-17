@@ -2133,7 +2133,7 @@
           "searching": "Recherche…",
           "found": "Client connu : <name></name>, {kind}.",
           "notFound": "Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard.",
-          "notVerified": "Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place (R102).",
+          "notVerified": "Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place.",
           "limited": "Trop de recherches. Réessayez dans un moment.",
           "unavailable": "Le service ne répond pas. Réessayez.",
           "kinds": {
@@ -2144,7 +2144,7 @@
         "pickup": {
           "name": "Nom de l'expéditeur",
           "phone": "Téléphone de l'expéditeur",
-          "phoneHint": "C'est celui du compte client (R102) : il ne se change pas.",
+          "phoneHint": "C'est celui du compte client : il ne se change pas.",
           "slotsProvisional": "Créneaux d'exemple : GOFAST n'a pas encore donné ses horaires."
         },
         "parcels": {
@@ -2168,18 +2168,27 @@
         "create": "Créer et envoyer le SMS",
         "creating": "Création…",
         "errors": {
-          "unavailable": "Le service ne répond pas. Réessayez : la commande ne sera pas créée deux fois.",
+          "unavailable": "Le service n'a pas répondu et la commande a peut-être été créée. Réessayez avec les mêmes informations (elle ne sera pas créée deux fois) ou vérifiez dans la liste des commandes.",
           "forbidden": "Vous n'avez pas le droit de créer une commande par téléphone.",
           "quoteUnavailable": "Le prix ne peut pas être calculé pour le moment.",
           "quoteExpired": "Le prix a expiré. Recalculez-le et relisez-le au client.",
           "quoteChanged": "Le prix a changé. Recalculez-le et relisez-le au client.",
           "customerNotFound": "Ce compte client n'existe plus.",
-          "conflict": "Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page.",
+          "conflict": "Cette demande a déjà été envoyée avec d'autres informations. Vérifiez dans la liste des commandes si la commande existe avant de recommencer.",
           "phoneRequired": "Le téléphone de l'expéditeur doit être celui du compte client.",
           "contractRequired": "Ce compte n'a pas de contrat validé : le règlement sur compte est refusé.",
           "codMerchantOnly": "Le contre-remboursement est réservé aux commerçants.",
-          "invalid": "Le serveur n'accepte pas certaines informations. Vérifiez le formulaire."
-        }
+          "invalid": "Le serveur n'accepte pas certaines informations. Vérifiez le formulaire.",
+          "returnFeeDue": "Ce client doit des frais de retour : le règlement en espèces est refusé pour lui.",
+          "codAboveCeiling": "Le contre-remboursement dépasse le plafond d'espèces autorisé pour ce compte.",
+          "tooManyParcels": "Il y a plus de colis que la commande n'en accepte.",
+          "zoneDeparture": "L'adresse de collecte est hors zone.",
+          "zoneArrival": "L'adresse de livraison est hors zone."
+        },
+        "zoneLabel": "{name}, {governorate}",
+        "retryCreate": "Réessayer",
+        "checkOrders": "Voir la liste des commandes",
+        "frozen": "Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes."
       }
     },
     "incidents": {
