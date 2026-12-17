@@ -29,7 +29,13 @@ test("FE-08 /sitemap.xml is XML with fr, ar and en urls and no private path", as
     expect(locs).toContain(`/${lang}/legal/cgv`);
   }
   expect(body).toContain('hreflang="x-default"');
-  for (const prefix of PRIVATE) expect(locs.some((p) => p.includes(prefix))).toBe(false);
+  // Robots disallows by prefix of the path after the language: so does this check.
+  const paths = locs.map((p) => p.replace(/^\/(fr|ar|en)/, ""));
+  for (const prefix of PRIVATE) expect(paths.some((p) => p.startsWith(prefix))).toBe(false);
+  for (const lang of ["fr", "ar", "en"]) {
+    expect(locs).toContain(`/${lang}/zones/tunis`);
+    expect(locs).toContain(`/${lang}/services/programmee`);
+  }
 });
 
 test("FE-08 /robots.txt blocks everything when indexing is not switched on (staging)", async ({
@@ -65,3 +71,43 @@ for (const locale of ["fr", "ar"]) {
     expect(data["@graph"][0].logo).toMatch(/^https?:\/\/.+\/brand\/logo-light\.png$/);
   });
 }
+
+for (const locale of ["fr", "ar"]) {
+  test(`FE-08 city page has one valid Service and breadcrumb JSON-LD in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto(`/${locale}/zones/ben-arous`);
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(blocks).toHaveLength(1);
+    const [service, crumbs] = JSON.parse(blocks[0]!)["@graph"];
+    expect(service["@type"]).toBe("Service");
+    expect(service.inLanguage).toBe(locale);
+    expect(service.areaServed).toEqual({ "@type": "City", name: expect.any(String) });
+    expect(service.url).toMatch(new RegExp(`/${locale}/zones/ben-arous$`));
+    expect(crumbs["@type"]).toBe("BreadcrumbList");
+    expect(crumbs.itemListElement).toHaveLength(3);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page).toHaveTitle(/GOFAST/);
+  });
+
+  test(`FE-08 offer page has one valid Service and breadcrumb JSON-LD in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto(`/${locale}/services/programmee`);
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(blocks).toHaveLength(1);
+    const [service, crumbs] = JSON.parse(blocks[0]!)["@graph"];
+    expect(service["@type"]).toBe("Service");
+    expect(service.inLanguage).toBe(locale);
+    expect(service.areaServed).toHaveLength(4);
+    expect(JSON.stringify(service)).not.toContain('"price');
+    expect(crumbs.itemListElement).toHaveLength(3);
+    await expect(page.locator("h1")).toBeVisible();
+  });
+}
+
+test("FE-08 an unknown city or offer slug is a 404", async ({ request }) => {
+  for (const path of ["/fr/zones/sfax", "/fr/services/premium", "/ar/zones/sfax"]) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
+});

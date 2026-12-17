@@ -17,6 +17,9 @@ const PAGES = [
   { path: "/contact", ref: "W07-Contact" },
   { path: "/livreur", ref: "W08-Livreur" },
   { path: "/legal/cgv", ref: "W09-Legal" },
+  // FE-08 landing pages: no mockup of their own.
+  { path: "/zones/tunis", ref: "FE-08-city" },
+  { path: "/services/express", ref: "FE-08-offer" },
   { path: "/page-inconnue", ref: "W10-Introuvable", status: 404 },
   // The order flow, sign-in and account pages are covered by order-flow.spec.ts, auth.spec.ts and account.spec.ts.
 ] as const;

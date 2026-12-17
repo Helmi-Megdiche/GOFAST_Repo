@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Card, Icon, TBody, THead, Table, Td, Th, Tr } from "@fastgo/ui";
-import { FeeValue, PriceValue, TextValue } from "@/components/placeholder-values";
+import { Alert, Card, TBody, THead, Table, Td, Th, Tr } from "@fastgo/ui";
+import { FeeValue, TextValue } from "@/components/placeholder-values";
 import type { PublicCatalog } from "@/lib/data/public-catalog";
+import { Link } from "@/i18n/navigation";
+import { offerSlug } from "@/lib/seo-routes";
+import { OFFER_ROWS, OfferCell } from "./offer-cells";
 
 function RowHeader({ children }: { children: ReactNode }) {
   return (
@@ -17,7 +20,6 @@ export function PriceTables({ catalog, unavailable }: PublicCatalog) {
   const t = useTranslations("services");
   const o = useTranslations("offers");
   const c = useTranslations("common");
-  const s = useTranslations("order.service");
 
   return (
     <>
@@ -30,52 +32,28 @@ export function PriceTables({ catalog, unavailable }: PublicCatalog) {
                 <span className="sr-only">{t("tableLabel")}</span>
               </Th>
               {catalog.offers.map((offer) => (
-                <Th key={offer.code}>{o(`${offer.code}.name`)}</Th>
+                <Th key={offer.code}>
+                  <Link
+                    href={`/services/${offerSlug(offer.code)}`}
+                    className="underline underline-offset-2"
+                  >
+                    {o(`${offer.code}.name`)}
+                  </Link>
+                </Th>
               ))}
             </Tr>
           </THead>
           <TBody>
-            <Tr>
-              <RowHeader>{t("rows.delay")}</RowHeader>
-              {catalog.offers.map((offer) => (
-                <Td key={offer.code}>{o(`${offer.code}.delayCell`)}</Td>
-              ))}
-            </Tr>
-            <Tr>
-              <RowHeader>{t("rows.cutoff")}</RowHeader>
-              {catalog.offers.map((offer) => (
-                <Td key={offer.code}>
-                  <TextValue value={offer.cutoffTime} placeholder="time" />
-                </Td>
-              ))}
-            </Tr>
-            <Tr>
-              <RowHeader>{t("rows.price")}</RowHeader>
-              {catalog.offers.map((offer) => (
-                <Td key={offer.code}>
-                  {offer.listed ? (
-                    <PriceValue millimes={offer.fromPriceMillimes} />
-                  ) : (
-                    s("notAvailable")
-                  )}
-                </Td>
-              ))}
-            </Tr>
-            <Tr>
-              <RowHeader>{t("rows.proof")}</RowHeader>
-              {catalog.offers.map((offer) => (
-                <Td key={offer.code}>
-                  <Icon name="check" className="text-success" />
-                  <span className="sr-only">{t("included")}</span>
-                </Td>
-              ))}
-            </Tr>
-            <Tr>
-              <RowHeader>{t("rows.cod")}</RowHeader>
-              {catalog.offers.map((offer) => (
-                <Td key={offer.code}>{t("merchantsOnly")}</Td>
-              ))}
-            </Tr>
+            {OFFER_ROWS.map((row) => (
+              <Tr key={row}>
+                <RowHeader>{t(`rows.${row}`)}</RowHeader>
+                {catalog.offers.map((offer) => (
+                  <Td key={offer.code}>
+                    <OfferCell row={row} offer={offer} />
+                  </Td>
+                ))}
+              </Tr>
+            ))}
           </TBody>
         </Table>
       </Card>

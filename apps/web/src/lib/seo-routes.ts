@@ -25,6 +25,26 @@ export const LEGAL_DOCS = [
   { slug: "cookies", key: "cookies" },
 ] as const;
 
+/** City landing pages under /zones/[city] (D1). `key` is the `order.address.governorates` catalog key. */
+export const CITY_PAGES = [
+  { slug: "tunis", key: "tunis" },
+  { slug: "ariana", key: "ariana" },
+  { slug: "ben-arous", key: "benArous" },
+  { slug: "manouba", key: "manouba" },
+] as const;
+
+/** Offer landing pages under /services/[offer] (FE-02). `code` is the service code and `offers` catalog key. */
+export const OFFER_PAGES = [
+  { slug: "express", code: "express" },
+  { slug: "standard", code: "standard" },
+  { slug: "programmee", code: "scheduled" },
+] as const;
+
+/** The offer page slug of a service code. */
+export function offerSlug(code: (typeof OFFER_PAGES)[number]["code"]): string {
+  return OFFER_PAGES.find((offer) => offer.code === code)!.slug;
+}
+
 /** Account, order flow, recipient link, sign-in and dev pages: never listed, disallowed in robots. */
 export const PRIVATE_PREFIXES = [
   "/compte",
@@ -48,7 +68,12 @@ function trimSlash(url: string) {
 /** One entry per page and language; each carries every language (hreflang) and x-default = fr. */
 export function buildSitemapEntries(siteUrl: string): MetadataRoute.Sitemap {
   const base = trimSlash(siteUrl);
-  const paths = [...INDEXABLE_PATHS, ...LEGAL_DOCS.map((doc) => `/legal/${doc.slug}`)];
+  const paths = [
+    ...INDEXABLE_PATHS,
+    ...LEGAL_DOCS.map((doc) => `/legal/${doc.slug}`),
+    ...CITY_PAGES.map((city) => `/zones/${city.slug}`),
+    ...OFFER_PAGES.map((offer) => `/services/${offer.slug}`),
+  ];
   return paths.flatMap((path) => {
     const url = (locale: Locale) => `${base}/${locale}${path}`;
     const languages = {

@@ -978,6 +978,7 @@ native-speaker review before release (CLAUDE.md).
 | `comingSoon.pages.signUp` | إنشاء حساب | Créer un compte | [ ] |
 | `comingSoon.text` | هذه الصفحة قريبًا. | Cette page arrive bientôt. | [ ] |
 | `comingSoon.title` | قريبًا | Bientôt disponible | [ ] |
+| `common.breadcrumb` | مسار التنقل | Fil d'Ariane | [ ] |
 | `common.from` | ابتداءً من | À partir de | [ ] |
 | `common.home` | الرئيسية | Accueil | [ ] |
 | `common.loading` | جارٍ التحميل… | Chargement… | [ ] |
@@ -1826,7 +1827,11 @@ native-speaker review before release (CLAUDE.md).
 | `merchants.talk.text` | يعود إليك فريقنا بعرض مناسب. | Notre équipe revient vers vous avec une proposition adaptée. | [ ] |
 | `merchants.talk.title` | لنتحدث عن حجم طلباتك | Parlons de vos volumes | [ ] |
 | `merchants.title` | بع بطمأنينة أكبر. كل طرد وكل دينار يتم تتبعه. | Vendez plus sereinement. Chaque colis et chaque dinar sont suivis. | [ ] |
+| `meta.cityPage.description` | توصيل الوثائق والطرود في {city}: سريع أو عادي أو مجدول. يظهر السعر قبل الطلب. | Livraison de plis et de colis à {city} : Express, Standard ou Programmée. Le prix s'affiche avant de commander. | [ ] |
+| `meta.cityPage.title` | التوصيل في {city} \| GOFAST | Livraison à {city} \| GOFAST | [ ] |
 | `meta.description` | توصيل سريع للوثائق والطرود. | Livraison express de plis et de colis. | [ ] |
+| `meta.offerPage.description` | {offer}: {tagline} يظهر السعر قبل الطلب. | {offer} : {tagline} Le prix s'affiche avant de commander. | [ ] |
+| `meta.offerPage.title` | عرض {offer} \| GOFAST | Offre {offer} \| GOFAST | [ ] |
 | `meta.pages.account.description` | مساحة عميل GOFAST الخاصة بك. | Votre espace client GOFAST. | [ ] |
 | `meta.pages.account.title` | حسابي \| GOFAST | Mon compte \| GOFAST | [ ] |
 | `meta.pages.accountAddresses.description` | عناوينك ومستلموك المحفوظون في GOFAST. | Vos adresses et destinataires enregistrés GOFAST. | [ ] |
@@ -2406,6 +2411,10 @@ native-speaker review before release (CLAUDE.md).
 | `zones.addressLabel` | عنوانك | Votre adresse | [ ] |
 | `zones.addressPlaceholder` | نهج ابن خلدون | Rue Ibn Khaldoun | [ ] |
 | `zones.checking` | جارٍ التحقق… | Vérification… | [ ] |
+| `zones.cities` | المدن المشمولة | Villes desservies | [ ] |
+| `zones.city.offersTitle` | الخدمات والأسعار | Offres et tarifs | [ ] |
+| `zones.city.otherCities` | مدن أخرى | Autres villes | [ ] |
+| `zones.city.title` | توصيل الوثائق والطرود في {city} | Livraison de plis et colis à {city} | [ ] |
 | `zones.inZone.order` | اطلب الآن | Commander | [ ] |
 | `zones.inZone.text` | الخدمات المتاحة: {services}. | Services disponibles : {services}. | [ ] |
 | `zones.inZone.title` | هذا العنوان ضمن مناطق الخدمة. | Cette adresse est desservie. | [ ] |

@@ -163,6 +163,14 @@
         "title": "Install GOFAST on your phone | GOFAST",
         "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
       }
+    },
+    "cityPage": {
+      "title": "Delivery in {city} | GOFAST",
+      "description": "Delivery of documents and parcels in {city}: Express, Standard or Scheduled. You see the price before you order."
+    },
+    "offerPage": {
+      "title": "{offer} offer | GOFAST",
+      "description": "{offer}: {tagline} You see the price before you order."
     }
   },
   "common": {
@@ -171,7 +179,8 @@
     "loading": "Loading…",
     "from": "From",
     "notAvailableYet": "This section is not available yet.",
-    "pricesUnavailable": "Prices cannot be shown right now."
+    "pricesUnavailable": "Prices cannot be shown right now.",
+    "breadcrumb": "Breadcrumb"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -541,6 +550,12 @@
       "title": "Address not recognised.",
       "text": "Add the street and the city, or a landmark. You can also contact us.",
       "contact": "Contact us"
+    },
+    "cities": "Cities served",
+    "city": {
+      "title": "Delivery of documents and parcels in {city}",
+      "offersTitle": "Services and prices",
+      "otherCities": "Other cities"
     }
   },
   "help": {
