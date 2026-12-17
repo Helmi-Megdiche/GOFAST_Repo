@@ -15,7 +15,12 @@ import {
 } from "../data/cancel-option";
 import type { OrdersPort } from "../data/ports";
 import { buildOrdersPage, type OrderRow } from "../data/orders-page";
-import type { RecipientLinkResult } from "../data/recipient-links";
+import type {
+  RecipientLinkResult,
+  RecipientLinkUpdate,
+  RecipientLinkView,
+  RecipientUpdateResult,
+} from "../data/recipient-links";
 import type { TrackingResult } from "../data/tracking";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
@@ -180,7 +185,48 @@ type OrdersRead = Pick<
   | "cancelOrder"
   | "lookupTracking"
   | "lookupRecipientLink"
+  | "updateRecipientLink"
 >;
+
+type ApiRecipientLink = components["schemas"]["RecipientLink"];
+
+/** The API's snake_case answer as the page's view. The four SUI-03 fields are optional in the contract: absent reads as null. */
+function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
+  return {
+    trackingNumber: data.tracking_number,
+    status: data.status,
+    etaUtc: data.eta_at,
+    history: data.history.map((e) => ({ status: e.status, atUtc: e.at })),
+    locale: data.locale,
+    senderName: data.sender_name,
+    amountDueMillimes: data.amount_due_millimes,
+    address: data.address,
+    landmark: data.landmark,
+    instructions: data.instructions,
+    parcels: data.parcels.map((p) => ({
+      position: p.position,
+      status: p.status,
+      deliveryCode: p.delivery_code,
+    })),
+    lastFailure: data.last_failure
+      ? { reason: data.last_failure.reason_code, atUtc: data.last_failure.at }
+      : null,
+    slotOffer: data.slot_offer
+      ? {
+          answerByUtc: data.slot_offer.answer_by,
+          windows: data.slot_offer.windows.map((w) => ({ startUtc: w.start_at, endUtc: w.end_at })),
+        }
+      : null,
+    chosenSlot: data.chosen_slot
+      ? {
+          startUtc: data.chosen_slot.start_at,
+          endUtc: data.chosen_slot.end_at,
+          chosenAtUtc: data.chosen_slot.chosen_at,
+        }
+      : null,
+    positionSharedAtUtc: data.position_shared_at ?? null,
+  };
+}
 
 export function createApiOrdersRead(client: Client): OrdersRead {
   // The full list lives as long as the screen: chips, months, search and pages filter it locally.
@@ -304,29 +350,54 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         });
         if (response.status === 404 || response.status === 400) return { status: "not-found" };
         if (!response.ok || !data) return { status: "unavailable" };
-        return {
-          status: "found",
-          link: {
-            trackingNumber: data.tracking_number,
-            status: data.status,
-            etaUtc: data.eta_at,
-            history: data.history.map((e) => ({ status: e.status, atUtc: e.at })),
-            locale: data.locale,
-            senderName: data.sender_name,
-            amountDueMillimes: data.amount_due_millimes,
-            address: data.address,
-            landmark: data.landmark,
-            instructions: data.instructions,
-            parcels: data.parcels.map((p) => ({
-              position: p.position,
-              status: p.status,
-              deliveryCode: p.delivery_code,
-            })),
+        return { status: "found", link: recipientLinkOf(data) };
+      } catch {
+        return { status: "unavailable" };
+      }
+    },
+
+    async updateRecipientLink(token, update: RecipientLinkUpdate): Promise<RecipientUpdateResult> {
+      if (!/^[A-Za-z0-9_-]{22}$/.test(token)) return { status: "not-found" };
+      try {
+        const { data, error, response } = await client.PATCH("/v1/recipient-links/{token}", {
+          params: { path: { token } },
+          body: {
+            ...(update.locale !== undefined ? { locale: update.locale } : {}),
+            ...(update.landmark !== undefined ? { landmark: update.landmark } : {}),
+            ...(update.position
+              ? {
+                  position: {
+                    lat: update.position.lat,
+                    lng: update.position.lng,
+                    accuracy_m: update.position.accuracyM,
+                  },
+                }
+              : {}),
+            ...(update.slot
+              ? { slot: { start_at: update.slot.startUtc, end_at: update.slot.endUtc } }
+              : {}),
           },
-        };
+        });
+        if (response.status === 404) return { status: "not-found" };
+        if (response.status === 400) return { status: "refused", reason: "invalid" };
+        if (response.status === 409) return { status: "refused", reason: "orderEnded" };
+        if (response.status === 422) {
+          const reason = refusalReason(error);
+          return {
+            status: "refused",
+            reason: reason === "slotNotOffered" ? reason : "slotInvalid",
+          };
+        }
+        if (!response.ok || !data) return { status: "unavailable" };
+        return { status: "found", link: recipientLinkOf(data) };
       } catch {
         return { status: "unavailable" };
       }
     },
   };
+}
+
+/** The `reason` of a RULE_REFUSED error body (contract: `slotNotOffered` or `slotInvalid`). */
+function refusalReason(error: unknown): string | null {
+  return asErrorBody(error)?.error.fields[0]?.reason ?? null;
 }
