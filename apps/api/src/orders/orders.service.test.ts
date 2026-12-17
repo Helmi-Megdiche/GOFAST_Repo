@@ -120,6 +120,7 @@ function build(
     get: vi.fn(),
     tracking: vi.fn(async () => null),
     recipientLink: vi.fn(async () => null),
+    recipientLinkUpdate: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
     phoneAccount: vi.fn(async () => ({

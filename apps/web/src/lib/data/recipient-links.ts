@@ -1,5 +1,6 @@
 import type { Locale } from "@fastgo/i18n";
 import {
+  DELIVERY_ATTEMPTS_MAX,
   FINAL_ORDER_STATES,
   FINAL_PARCEL_STATES,
   RECIPIENT_LINK_AFTER_DELIVERY_MS,
@@ -10,9 +11,13 @@ import {
   ACCOUNT_ORDERS,
   DELIVERY_CODES,
   RECIPIENT_LINKS,
+  STATUS_EVENTS,
   type AccountOrder,
   type DeliveryCode,
+  type FailureReason,
+  type StatusEvent,
 } from "./order-model";
+import { computeSlotOffer, type SlotOffer, type SlotWindow } from "./recipient-slots";
 import type { OrderStatus, ParcelStatus } from "./states";
 
 /** The recipient's view of the delivery (SUI-02, R406): their own data only. Codes, millimes and ISO dates; the page owns every word. */
@@ -31,7 +36,35 @@ export type RecipientLinkView = {
   /** The order's delivery instructions, "" when none. */
   instructions: string;
   parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
+  /** SUI-03 (D4): the latest failed delivery of a parcel still `delivery_failed`, null when none. */
+  lastFailure: { reason: FailureReason; atUtc: string } | null;
+  /** SUI-03, R503 (D3): the windows to pick from now, null when there is nothing to pick. */
+  slotOffer: SlotOffer | null;
+  /** SUI-03, R503: the window already picked, with when. */
+  chosenSlot: (SlotWindow & { chosenAtUtc: string }) | null;
+  /** SUI-03 (D2): when a position was last shared; the position itself never comes back. */
+  positionSharedAtUtc: string | null;
 };
+
+export type { SlotOffer, SlotWindow };
+
+/** What the recipient changes (SUI-03): at least one property. */
+export type RecipientLinkUpdate = {
+  locale?: Locale;
+  landmark?: string;
+  position?: { lat: number; lng: number; accuracyM: number };
+  slot?: SlotWindow;
+};
+
+export type RecipientUpdateResult =
+  | { status: "found"; link: RecipientLinkView }
+  | { status: "not-found" }
+  | { status: "unavailable" }
+  /** 400, 409 `orderEnded` or 422 `slotNotOffered` / `slotInvalid`: nothing was written. */
+  | {
+      status: "refused";
+      reason: "invalid" | "orderEnded" | "slotNotOffered" | "slotInvalid";
+    };
 
 export type RecipientLinkResult =
   | { status: "found"; link: RecipientLinkView }
@@ -41,7 +74,18 @@ export type RecipientLinkResult =
   | { status: "unavailable" };
 
 /** Row of fg.mock.recipientLinks, keyed by the token (ADR-3). */
-type RecipientLinkRow = { orderCode: string; locale: Locale; expiresAt: string | null };
+export type RecipientLinkRow = {
+  orderCode: string;
+  locale: Locale;
+  expiresAt: string | null;
+  /** Corrected landmark; undefined keeps the order's own (none in the mock). */
+  landmark?: string;
+  /** Never read back by the link; the mock keeps it so a test can see it was stored (staff routes are not in the mock). */
+  position?: { lat: number; lng: number; accuracyM: number; sharedAt: string };
+  chosenSlot?: SlotWindow & { chosenAtUtc: string };
+  /** Fixtures only: the failure time of the covered parcels, so a scenario stays "recent" (otherwise the event times). */
+  failureAt?: string;
+};
 
 function systemRandomBytes(n: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(n));
@@ -94,21 +138,40 @@ export function expireRecipientLink(orderCode: string, at: number): void {
   }
 }
 
-/** Mock of GET /v1/recipient-links/:token. The same rules as the API: a link past its expiry is a not-found, a final or expired code is null. */
-export async function lookupRecipientLink(
-  token: string,
-  now: number = Date.now(),
-): Promise<RecipientLinkResult> {
-  await mockDelay();
+async function liveRow(token: string, now: number) {
   // loaded here: the fixtures import this file to mint their links, a static import would be a cycle
   const { seedOrderFixtures } = await import("./fixtures/orders");
-  const { orderHistory, parcelsOf } = await import("./account-orders");
   seedOrderFixtures();
   const row = readTable<RecipientLinkRow>(RECIPIENT_LINKS)[token];
-  if (!row || (row.expiresAt !== null && Date.parse(row.expiresAt) <= now))
-    return { status: "not-found" };
+  if (!row || (row.expiresAt !== null && Date.parse(row.expiresAt) <= now)) return null;
   const order = readTable<AccountOrder>(ACCOUNT_ORDERS)[row.orderCode];
-  if (!order) return { status: "not-found" };
+  return order ? { row, order } : null;
+}
+
+/** The parcels `delivery_failed` of the order with the time of their latest failure (R502). */
+async function failedParcels(row: RecipientLinkRow) {
+  const { parcelsOf } = await import("./account-orders");
+  const events = Object.values(readTable<StatusEvent>(STATUS_EVENTS));
+  return parcelsOf(row.orderCode)
+    .filter((p) => p.status === "delivery_failed")
+    .map((p) => {
+      const times = events
+        .filter(
+          (e) =>
+            e.subjectType === "parcel" && e.subjectId === p.id && e.toStatus === "delivery_failed",
+        )
+        .map((e) => Date.parse(e.occurredAt));
+      const at = row.failureAt ? Date.parse(row.failureAt) : Math.max(0, ...times);
+      return { parcel: p, at };
+    });
+}
+
+async function viewOf(
+  row: RecipientLinkRow,
+  order: AccountOrder,
+  now: number,
+): Promise<RecipientLinkView> {
+  const { orderHistory, parcelsOf } = await import("./account-orders");
   const parcels = parcelsOf(order.code).filter((p) => p.status !== "canceled");
   const codes = readTable<DeliveryCode>(DELIVERY_CODES);
   // What is still to pay at the door (as the API view): the COD of the parcels not over, the freight while the order is not over.
@@ -119,25 +182,118 @@ export async function lookupRecipientLink(
     order.freightPayer === "recipient" && !FINAL_ORDER_STATES.includes(order.status)
       ? order.totalMillimes
       : 0;
+  const failed = await failedParcels(row);
+  // Latest failure; on a tie the parcel with the higher position.
+  const latest = [...failed].sort((a, b) => a.at - b.at || a.parcel.index - b.parcel.index).at(-1);
+  const covered = failed.filter((f) => f.parcel.attempts < DELIVERY_ATTEMPTS_MAX);
   return {
-    status: "found",
-    link: {
-      trackingNumber: order.code,
-      status: order.status,
-      etaUtc: order.etaUtc,
-      history: orderHistory(order.code),
-      locale: row.locale,
-      senderName: null,
-      amountDueMillimes: cod + freight,
-      address: order.recipient.address,
-      landmark: null,
-      instructions: "",
-      parcels: parcels.map((p) => {
-        const code = codes[p.id];
-        const live =
-          code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
-        return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
-      }),
-    },
+    trackingNumber: order.code,
+    status: order.status,
+    etaUtc: order.etaUtc,
+    history: orderHistory(order.code),
+    locale: row.locale,
+    senderName: null,
+    amountDueMillimes: cod + freight,
+    address: order.recipient.address,
+    landmark: row.landmark ? row.landmark : null,
+    instructions: "",
+    parcels: parcels.map((p) => {
+      const code = codes[p.id];
+      const live =
+        code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
+      return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
+    }),
+    lastFailure: latest
+      ? {
+          reason: latest.parcel.failure?.reason ?? "other",
+          atUtc: new Date(latest.at).toISOString(),
+        }
+      : null,
+    slotOffer: computeSlotOffer(
+      covered.map((f) => f.at),
+      now,
+    ),
+    chosenSlot: row.chosenSlot ?? null,
+    positionSharedAtUtc: row.position?.sharedAt ?? null,
   };
+}
+
+/** Mock of GET /v1/recipient-links/:token. The same rules as the API: a link past its expiry is a not-found, a final or expired code is null. */
+export async function lookupRecipientLink(
+  token: string,
+  now: number = Date.now(),
+): Promise<RecipientLinkResult> {
+  await mockDelay();
+  const live = await liveRow(token, now);
+  if (!live) return { status: "not-found" };
+  return { status: "found", link: await viewOf(live.row, live.order, now) };
+}
+
+const LOCALES: readonly string[] = ["fr", "ar", "en"];
+const sameWindow = (a: SlotWindow, b: SlotWindow) =>
+  Date.parse(a.startUtc) === Date.parse(b.startUtc) &&
+  Date.parse(a.endUtc) === Date.parse(b.endUtc);
+
+/**
+ * Mock of PATCH /v1/recipient-links/:token (SUI-03). Same order of checks as the contract: the body, the token, then `landmark`,
+ * `position`, `slot` (409 orderEnded; for the slot the replay first, then 422 slotNotOffered / slotInvalid). Nothing is written
+ * unless every field is accepted. A replay (a value equal to the stored one) writes nothing and answers the link.
+ */
+export async function updateRecipientLink(
+  token: string,
+  update: RecipientLinkUpdate,
+  now: number = Date.now(),
+): Promise<RecipientUpdateResult> {
+  await mockDelay();
+  const keys = Object.keys(update).filter(
+    (k) => (update as Record<string, unknown>)[k] !== undefined,
+  );
+  const { locale, landmark, position, slot } = update;
+  const valid =
+    keys.length > 0 &&
+    keys.every((k) => ["locale", "landmark", "position", "slot"].includes(k)) &&
+    (locale === undefined || LOCALES.includes(locale)) &&
+    (landmark === undefined || landmark.length <= 300) &&
+    (position === undefined ||
+      (Math.abs(position.lat) <= 90 &&
+        Math.abs(position.lng) <= 180 &&
+        position.accuracyM >= 0 &&
+        position.accuracyM <= 100_000)) &&
+    (slot === undefined || (Date.parse(slot.startUtc) > 0 && Date.parse(slot.endUtc) > 0));
+  if (!valid) return { status: "refused", reason: "invalid" };
+  const live = await liveRow(token, now);
+  if (!live) return { status: "not-found" };
+  const { row, order } = live;
+  const ended = FINAL_ORDER_STATES.includes(order.status);
+  if ((landmark !== undefined || position !== undefined || slot !== undefined) && ended)
+    return { status: "refused", reason: "orderEnded" };
+  let next: RecipientLinkRow = { ...row };
+  if (locale !== undefined) next.locale = locale;
+  if (landmark !== undefined) next.landmark = landmark;
+  if (position !== undefined) {
+    const prev = row.position;
+    const same =
+      prev &&
+      prev.lat === position.lat &&
+      prev.lng === position.lng &&
+      prev.accuracyM === position.accuracyM;
+    // Replay by state, like the API: the same position again keeps its time.
+    if (!same) next.position = { ...position, sharedAt: new Date(now).toISOString() };
+  }
+  if (slot !== undefined && !(row.chosenSlot && sameWindow(row.chosenSlot, slot))) {
+    const offer = (await viewOf(row, order, now)).slotOffer;
+    if (!offer) return { status: "refused", reason: "slotNotOffered" };
+    if (!offer.windows.some((w) => sameWindow(w, slot)))
+      return { status: "refused", reason: "slotInvalid" };
+    next = {
+      ...next,
+      chosenSlot: {
+        startUtc: slot.startUtc,
+        endUtc: slot.endUtc,
+        chosenAtUtc: new Date(now).toISOString(),
+      },
+    };
+  }
+  writeRow<RecipientLinkRow>(RECIPIENT_LINKS, token, next);
+  return { status: "found", link: await viewOf(next, order, now) };
 }

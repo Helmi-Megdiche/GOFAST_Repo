@@ -20,6 +20,7 @@ export * from "./order/order-model";
 export * from "./order/payment";
 export * from "./order/pricing";
 export * from "./order/proof";
+export * from "./order/recipient-slot";
 export * from "./order/slots";
 export * from "./order/split";
 export * from "./order/weight";

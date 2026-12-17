@@ -122,6 +122,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
+| `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `auth.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
 | `auth.code.missing.back` | العودة إلى النموذج | Retour au formulaire | [ ] |
@@ -609,6 +610,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.photoLabel` | عرض صورة الطرد {code} | Voir la photo du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.photoTitle` | صورة التسليم الفاشل للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
 | `backoffice.incidents.deliveries.proposed` | الإعادة مقترحة: بلغت المحاولة الأخيرة | Retour proposé : dernier essai atteint | [ ] |
+| `backoffice.incidents.deliveries.recipientSlot` | الموعد الذي اختاره المستلم: <date></date>، من <start></start> إلى <end></end> | Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end> | [ ] |
 | `backoffice.incidents.deliveries.retry` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.incidents.deliveries.retryDialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.incidents.deliveries.retryDialog.keep` | إغلاق | Fermer | [ ] |
@@ -2314,10 +2316,40 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.codeParcel` | رمز الطرد <n></n> | Code du colis <n></n> | [ ] |
 | `recipientLink.dead.text` | هذا الرابط لم يعد صالحًا. تواصل مع GOFAST إن كنت تنتظر طردًا. | Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis. | [ ] |
 | `recipientLink.dead.title` | الرابط غير موجود | Lien introuvable | [ ] |
+| `recipientLink.failure.answerBy` | اختر موعدًا جديدًا قبل <time></time>، وإلا سيعود الطرد إلى المرسل. | Choisissez un nouveau créneau avant <time></time>, sinon le colis repart chez l'expéditeur. | [ ] |
+| `recipientLink.failure.closed` | انتهت مهلة اختيار موعد آخر. تواصل مع GOFAST بخصوص طردك. | Le délai pour choisir un autre créneau est passé. Contactez GOFAST au sujet de votre colis. | [ ] |
+| `recipientLink.failure.question` | ماذا تريد أن تفعل؟ | Que souhaitez-vous faire ? | [ ] |
+| `recipientLink.failure.reason` | السبب: {reason}، <time></time>. | Motif : {reason}, <time></time>. | [ ] |
+| `recipientLink.failure.title` | لم نتمكن من تسليم طردك. | Nous n'avons pas pu livrer votre colis. | [ ] |
 | `recipientLink.instructions` | تعليمات التسليم | Consignes de livraison | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
+| `recipientLink.share.button` | مشاركة موقعي | Partager ma position | [ ] |
+| `recipientLink.share.confirm` | تأكيد موقعي | Confirmer ma position | [ ] |
+| `recipientLink.share.denied` | تعذّر علينا تحديد موقعك. اسمح بالوصول إلى الموقع في المتصفح ثم أعد المحاولة، أو اكتب ملاحظة. | Nous n'avons pas pu obtenir votre position. Autorisez la localisation dans votre navigateur puis réessayez, ou donnez une indication. | [ ] |
+| `recipientLink.share.ended` | انتهى هذا التوصيل: لا يمكن تعديل الموقع والملاحظة بعد الآن. | Cette livraison est terminée : la position et l'indication ne peuvent plus être modifiées. | [ ] |
+| `recipientLink.share.error` | تعذّر الحفظ. أعد المحاولة بعد قليل. | Nous n'avons pas pu enregistrer. Réessayez dans un instant. | [ ] |
+| `recipientLink.share.found` | تم تحديد موقعك بدقة تقارب <m></m> م. | Position trouvée, précision d'environ <m></m> m. | [ ] |
+| `recipientLink.share.hint` | سيرى عامل التوصيل هذه النقطة وملاحظتك. | Le livreur verra ce point et vos indications. | [ ] |
+| `recipientLink.share.landmarkLabel` | ملاحظة (اختياري) | Indication (facultatif) | [ ] |
+| `recipientLink.share.landmarkPlaceholder` | باب أخضر، الطابق الأول | Porte verte, 1er étage | [ ] |
+| `recipientLink.share.landmarkSaved` | تم حفظ الملاحظة. | Indication enregistrée. | [ ] |
+| `recipientLink.share.locating` | جارٍ تحديد موقعك… | Recherche de votre position… | [ ] |
+| `recipientLink.share.saveLandmark` | حفظ الملاحظة | Enregistrer l'indication | [ ] |
+| `recipientLink.share.shared` | تمت مشاركة الموقع في <time></time>. | Position partagée à <time></time>. | [ ] |
+| `recipientLink.share.title` | أين أنت؟ | Où êtes-vous ? | [ ] |
+| `recipientLink.share.unsupported` | لا يستطيع متصفحك مشاركة الموقع. اكتب ملاحظة بدلًا من ذلك. | Votre navigateur ne peut pas partager la position. Donnez une indication à la place. | [ ] |
+| `recipientLink.slot.changeNote` | يمكنك اختيار موعد آخر قبل <time></time>. | Vous pouvez en choisir un autre avant <time></time>. | [ ] |
+| `recipientLink.slot.chosen` | الموعد المختار: <when></when>. | Créneau choisi : <when></when>. | [ ] |
+| `recipientLink.slot.confirm` | تأكيد هذا الموعد | Confirmer ce créneau | [ ] |
+| `recipientLink.slot.ended` | انتهى هذا التوصيل: لا يمكن اختيار موعد بعد الآن. | Cette livraison est terminée : le créneau ne peut plus être choisi. | [ ] |
+| `recipientLink.slot.error` | تعذّر حفظ اختيارك. أعد المحاولة بعد قليل. | Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant. | [ ] |
+| `recipientLink.slot.legend` | المواعيد المتاحة | Créneaux proposés | [ ] |
+| `recipientLink.slot.notOffered` | لم يعد هذا الموعد متاحًا. تم تحديث القائمة. | Ce créneau n'est plus proposé. La liste a été mise à jour. | [ ] |
+| `recipientLink.slot.range` | من <start></start> إلى <end></end> | <start></start> à <end></end> | [ ] |
+| `recipientLink.slot.today` | اليوم | Aujourd'hui | [ ] |
+| `recipientLink.slot.tomorrow` | غدًا | Demain | [ ] |
 | `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |

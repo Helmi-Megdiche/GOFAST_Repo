@@ -8,12 +8,14 @@ import {
   checkOrderSlots,
   codAmountsOf,
   codProblem,
+  DELIVERY_ATTEMPTS_MAX,
   isQuoteValid,
   isStorableTimestamp,
   MAX_PARCELS,
   normalizePhone,
   proofLevelFor,
   randomTrackingCode,
+  recipientSlotOffer,
 } from "@fastgo/domain";
 import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import { createHash } from "node:crypto";
@@ -23,6 +25,7 @@ import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
 import { ApiError, BUSY_FIELDS, type FieldError } from "../http/errors.ts";
 import { canonical } from "../http/idempotency.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import type { Actor } from "../http/session.ts";
 import {
   isEmptySearch,
@@ -47,6 +50,28 @@ export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
     status: RecipientLinkOut["parcels"][number]["status"];
     sealed: string | null;
   }[];
+  /** SUI-03: what `core.recipient_link_extra` adds (the failures, the choices, the position time); the offer is computed here. */
+  extra?: RecipientLinkExtra;
+};
+export type RecipientLinkExtra = {
+  ended: boolean;
+  failed: {
+    parcel_id: string;
+    attempts: number;
+    failure_id: string;
+    reason_code: string;
+    at: string;
+  }[];
+  choices: { parcel_id: string; start_at: string; end_at: string; chosen_at: string }[];
+  position_shared_at: string | null;
+};
+export type RecipientLinkUpdateIn = components["schemas"]["RecipientLinkUpdate"];
+/** What one PATCH writes (all null: nothing). The database re-checks the order and the ranges; the offer was checked here. */
+export type RecipientLinkWrite = {
+  locale: string | null;
+  landmark: string | null;
+  position: { lat: number; lng: number; accuracy_m: number } | null;
+  slot: { start_at: string; end_at: string } | null;
 };
 /** SUI-02: the token of the personal link is 22 base64url characters (128 random bits); the database keeps its sha256 hex only. */
 export const RECIPIENT_TOKEN = /^[A-Za-z0-9_-]{22}$/;
@@ -235,6 +260,15 @@ export interface OrdersPort {
   tracking(number: string, locale: Locale): Promise<TrackingOut | null>;
   /** SUI-02: the view of a live recipient link (by the hash of its token), or null. */
   recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null>;
+  /**
+   * SUI-03: ONE transaction: lock the order of the link, read the link, let `decide` check the body (it throws a refusal, which rolls back; it
+   * answers what to write), write it, read the link again. Null for an unknown, expired or closed link.
+   */
+  recipientLinkUpdate(
+    tokenHash: string,
+    at: Date,
+    decide: (current: RecipientLinkRaw) => RecipientLinkWrite,
+  ): Promise<RecipientLinkRaw | null>;
   /** One transaction: lock the order (then its missions), let `decide` choose, run the compare-and-set. A refusal thrown by `decide` rolls back. */
   cancel(
     actor: Actor,
@@ -848,7 +882,19 @@ export class OrdersService {
       await this.spendMiss(missKey);
       throw new ApiError("NOT_FOUND");
     }
+    return this.recipientView(raw);
+  }
+
+  /** The contract's RecipientLink from the view and its extra: the codes opened, the failure, the offer (the pure R503 rule) and the choice. */
+  private recipientView(rawWithExtra: RecipientLinkRaw): RecipientLinkOut {
+    const { extra, ...raw } = rawWithExtra;
     const key = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
+    const failed = extra?.failed ?? [];
+    const latest = [...failed].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    const offer = this.offerOf(failed);
+    const choice = [...(extra?.choices ?? [])].sort(
+      (a, b) => Date.parse(b.chosen_at) - Date.parse(a.chosen_at),
+    )[0];
     return {
       ...raw,
       parcels: raw.parcels.map((p) => ({
@@ -856,6 +902,101 @@ export class OrdersService {
         status: p.status,
         delivery_code: p.sealed ? openOrNull(key, p.sealed) : null,
       })),
+      last_failure: latest
+        ? {
+            reason_code: latest.reason_code as NonNullable<
+              RecipientLinkOut["last_failure"]
+            >["reason_code"],
+            at: latest.at,
+          }
+        : null,
+      slot_offer: offer
+        ? {
+            answer_by: offer.answerBy,
+            windows: offer.windows.map((w) => ({ start_at: w.startAt, end_at: w.endAt })),
+          }
+        : null,
+      chosen_slot: choice
+        ? { start_at: choice.start_at, end_at: choice.end_at, chosen_at: choice.chosen_at }
+        : null,
+      position_shared_at: extra?.position_shared_at ?? null,
+    };
+  }
+
+  /** R503: the pure rule, with the PROVISIONAL settings (apps/api/src/provisional.ts). */
+  private offerOf(failed: NonNullable<RecipientLinkRaw["extra"]>["failed"]) {
+    return recipientSlotOffer(
+      failed.map((f) => ({ attempts: f.attempts, lastFailureAt: f.at })),
+      this.now().getTime(),
+      {
+        answerDelayHours: PROVISIONAL.recipientAnswerHours,
+        depotKeepingHours: PROVISIONAL.depotKeepingHours,
+        windows: PROVISIONAL.recipientSlotWindows,
+      },
+    );
+  }
+
+  /**
+   * SUI-03, R503, R903, D2, T12, T50. PATCH /v1/recipient-links/{token}: the gate and the misses are the GET's. The order of the checks is the
+   * contract's: per field `landmark`, `position`, `slot`: `orderEnded` (409), then for the slot the replay (200), `slotNotOffered`, `slotInvalid`
+   * (422). All is checked before anything is written, and the writes are one transaction (the refusal rolls back the lock only). The answer is the
+   * link as it is now. Neither the token nor the position is logged.
+   */
+  async updateRecipientLink(
+    token: string,
+    body: RecipientLinkUpdateIn,
+    ctx: { ip: string },
+  ): Promise<RecipientLinkOut> {
+    const { missKey } = await this.trackingGate(ctx.ip, RECIPIENT_MISS_PREFIX);
+    const at = this.now();
+    const raw = await this.d.port.recipientLinkUpdate(recipientTokenHash(token), at, (current) =>
+      this.decideUpdate(body, current),
+    );
+    if (!raw) {
+      await this.spendMiss(missKey);
+      throw new ApiError("NOT_FOUND");
+    }
+    return this.recipientView(raw);
+  }
+
+  private decideUpdate(body: RecipientLinkUpdateIn, current: RecipientLinkRaw): RecipientLinkWrite {
+    const extra = current.extra;
+    const ended = extra?.ended ?? false;
+    for (const field of ["landmark", "position", "slot"] as const) {
+      if (body[field] !== undefined && ended)
+        throw new ApiError("STATE_CONFLICT", [{ name: field, reason: "orderEnded" }]);
+    }
+    let slot: RecipientLinkWrite["slot"] = null;
+    if (body.slot !== undefined) {
+      const start = Date.parse(body.slot.start_at);
+      const end = Date.parse(body.slot.end_at);
+      const failed = extra?.failed ?? [];
+      const covered = failed.filter((f) => f.attempts < DELIVERY_ATTEMPTS_MAX);
+      const stored = new Map((extra?.choices ?? []).map((c) => [c.parcel_id, c]));
+      const replay =
+        covered.length > 0 &&
+        covered.every((f) => {
+          const c = stored.get(f.parcel_id);
+          return (
+            c !== undefined && Date.parse(c.start_at) === start && Date.parse(c.end_at) === end
+          );
+        });
+      if (!replay) {
+        const offer = this.offerOf(failed);
+        if (!offer)
+          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotNotOffered" }]);
+        if (
+          !offer.windows.some((w) => Date.parse(w.startAt) === start && Date.parse(w.endAt) === end)
+        )
+          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
+        slot = { start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString() };
+      }
+    }
+    return {
+      locale: body.locale ?? null,
+      landmark: body.landmark ?? null,
+      position: body.position ?? null,
+      slot,
     };
   }
 

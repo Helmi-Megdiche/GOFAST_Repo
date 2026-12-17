@@ -180,6 +180,15 @@ export class DispatchReads {
                   at: iso(r.failure_at),
                   photo_id: (r.failure_photo as string | null) ?? null,
                 },
+          // SUI-03 (T12): the window the recipient picked after the latest failure; null once the parcel moved on
+          recipient_slot:
+            r.recipient_slot_start == null
+              ? null
+              : {
+                  start_at: iso(r.recipient_slot_start),
+                  end_at: iso(r.recipient_slot_end),
+                  chosen_at: iso(r.recipient_slot_chosen_at),
+                },
         })),
         next_cursor:
           rows.length > q.limit && last

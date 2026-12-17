@@ -135,6 +135,16 @@ function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["
     longitude: num(r[`${p}_longitude`]),
     window: win(r[`${p}_window_start`], r[`${p}_window_end`]),
   });
+  // SUI-03 (D2): the position the recipient shared, on the delivery leg only (the definer reads it from `accepted` on, null otherwise)
+  const recipientPosition =
+    r.delivery_position_lat === null || r.delivery_position_lat === undefined
+      ? null
+      : {
+          lat: Number(r.delivery_position_lat),
+          lng: Number(r.delivery_position_lng),
+          accuracy_m: Number(r.delivery_position_accuracy_m),
+          shared_at: iso(r.delivery_position_shared_at),
+        };
   return {
     id: r.id as string,
     order_id: r.order_id as string,
@@ -147,7 +157,7 @@ function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["
     finished_at: stamp(r.finished_at),
     service: r.service as Schemas["Mission"]["service"],
     pickup: stop("pickup"),
-    delivery: stop("delivery"),
+    delivery: { ...stop("delivery"), recipient_position: recipientPosition },
     parcels: {
       count: Number(r.parcel_count),
       size: r.parcel_size as Schemas["Mission"]["parcels"]["size"],
