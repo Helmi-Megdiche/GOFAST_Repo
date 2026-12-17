@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-17T19:51:18Z",
+    "readAt":  "2026-12-17T20:51:17Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -113,11 +113,11 @@
                   {
                       "name":  "Public site",
                       "state":  "active",
-                      "pct":  88,
-                      "now":  "Pages, contact, tracking and install page on the real API. Left: FE-08 sitemap, robots and structured data (building now), city and offer pages; FE-09 audience after consent (tool not chosen); #163 map pin and #166 hero wait on you; legal text waits on GOFAST.",
+                      "pct":  90,
+                      "now":  "Sitemap, robots and home structured data merged (#327). Left: city and offer pages (FE-08), audience after consent (FE-09, tool not chosen), #163 map pin and #166 hero (your call), legal text (GOFAST).",
                       "due":  "2026-12-31",
                       "links":  [
-                                    248
+                                    327
                                 ],
                       "inferred":  true
                   },
@@ -125,7 +125,7 @@
                       "name":  "Client space",
                       "state":  "active",
                       "pct":  85,
-                      "now":  "Sign-in, Google (#256), profile, addresses, orders, claims on the real API. Left: claims double redirect (#318); e-mail, amount-due and return-balance routes (#125); order slip PDF and e-mail (#213). Invoices hidden until phase 2 (your call).",
+                      "now":  "Sign-in, Google, profile, addresses, orders, claims, return balance on the real API. Left: claims double redirect (#318), add-e-mail route, order slip PDF and e-mail (#213). Invoices hidden until phase 2 (your call).",
                       "due":  "2026-12-31",
                       "links":  [
                                     256,
@@ -136,13 +136,11 @@
                   {
                       "name":  "Back office orders",
                       "state":  "active",
-                      "pct":  65,
-                      "now":  "List, detail with history, to-confirm, confirm and cancel merged (#232, #251). Left: CSV export (building now), A04 phone order screen (API #280 done), edit before pickup with new price (no route yet), BO-05 risk inputs.",
+                      "pct":  70,
+                      "now":  "List, detail, history, to-confirm, confirm, cancel and CSV export merged (#325). Left: A04 phone order screen, edit before pickup with new price (needs a route), BO-05 risk inputs.",
                       "due":  "2026-12-30",
                       "links":  [
-                                    232,
-                                    251,
-                                    280
+                                    325
                                 ],
                       "inferred":  true
                   },
@@ -258,31 +256,41 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  325,
-                    "title":  "BO-03: export the filtered orders of A02 as CSV (draft)",
+                    "n":  328,
+                    "title":  "SUI-03 GH-38: recipient changes language, landmark, position and new window (draft)",
                     "author":  "Helmi-Megdiche",
                     "checks":  "running",
                     "detail":  "5 passed, 9 running",
                     "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  319,
-                    "title":  "CI: pull Docker Hub images through mirror.gcr.io",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "16 of 16 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "14 passed, 2 running on 51e8aeb (Merge pull request #318 from Helmi-Megdiche/web/cleanup-foll)"
+                       "detail":  "4 passed, 9 running on cbd133b (Merge pull request #326 from Helmi-Megdiche/claude/project-t)"
                    },
     "merged":  [
+                   {
+                       "n":  326,
+                       "title":  "SUI-03 GH-38: contract, recipient acts on the link (PATCH)",
+                       "at":  "2026-12-17T20:47:07Z"
+                   },
+                   {
+                       "n":  327,
+                       "title":  "FE-08: sitemap, robots and home JSON-LD",
+                       "at":  "2026-12-17T20:26:54Z"
+                   },
+                   {
+                       "n":  319,
+                       "title":  "CI: pull Docker Hub images through mirror.gcr.io",
+                       "at":  "2026-12-17T20:09:56Z"
+                   },
+                   {
+                       "n":  325,
+                       "title":  "BO-03: export the filtered orders of A02 as CSV",
+                       "at":  "2026-12-17T19:58:48Z"
+                   },
                    {
                        "n":  318,
                        "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error",
@@ -302,26 +310,6 @@
                        "n":  317,
                        "title":  "R303 R305 GH-298 GH-295: offer worker savepoint and log, positions retention and tests",
                        "at":  "2026-12-17T18:50:39Z"
-                   },
-                   {
-                       "n":  315,
-                       "title":  "LIV-08 R703 GH-51: API, driver cash entry on a finished mission (0054)",
-                       "at":  "2026-12-17T18:50:22Z"
-                   },
-                   {
-                       "n":  314,
-                       "title":  "LIV-02 R305 T13: driver app sends positions while on duty (A3)",
-                       "at":  "2026-12-16T20:11:13Z"
-                   },
-                   {
-                       "n":  313,
-                       "title":  "LIV-08 GH-51: contract, driver cash entry POST /v1/missions/{id}/cash",
-                       "at":  "2026-12-16T19:55:41Z"
-                   },
-                   {
-                       "n":  217,
-                       "title":  "GH-183: api-mode fakes checked against the contract (A1 change 2)",
-                       "at":  "2026-12-15T23:04:45Z"
                    }
                ]
 }
