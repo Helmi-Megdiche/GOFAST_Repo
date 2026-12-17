@@ -101,6 +101,8 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 |---|---|
 | `/v1/*` | `api:4000` (Next never forwards `/v1`) |
 | `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
+| `/stats/matomo.js`, `/stats/matomo.php` | `matomo:80`, the `/stats` prefix removed (FE-09, only with `compose.analytics.yaml`; otherwise 502) |
+| everything else under `/stats` | 404 (the Matomo admin is never public) |
 | everything else | `web:3000` |
 
 Web pages carry their own security headers (`apps/web/next.config.ts`): a **report-only** `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; Caddy does not set the CSP (the policy follows the app's scripts, so it lives with the app).
@@ -144,6 +146,24 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 2. `db-setup.sql` once, by the superuser. Laptop: automatic, passwords from `.env.example`. Staging: by hand, from a terminal, 5 hidden prompts (`infra/servers/README.md`)
 3. `migrate` as `fastgo_migrator`, direct. Laptop: waits for db-setup. Staging: the `setup` profile is off, so db-setup is not started and not waited for
 4. api, ws and worker start only after `migrate` exited with 0
+
+## Audience measurement (FE-09)
+
+Matomo, self-hosted, in an opt-in third file. Nothing is deployed by default: `infra/servers/deploy.sh` still starts the two-file stack, and the web image shows the cookie banner only when it is built with `NEXT_PUBLIC_ANALYTICS=matomo` (repo variable `ANALYTICS`, empty by default).
+
+```
+docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml --env-file <staging env file> up -d --wait
+```
+
+- Services `matomo` (5.9.0-apache) and `matomo-db` (MariaDB 11.4 LTS, volume `matomo_db`, no host port). Variables, with fake values in `.env.staging.example`: `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD`, `MATOMO_DATABASE_DBNAME` (no default, the stack stops if one is missing), `MATOMO_DATABASE_HOST` (default `matomo-db`), `MATOMO_PORT` (default 18081).
+- Matomo's admin listens on `127.0.0.1:${MATOMO_PORT}` only. Reach it by tunnel: `ssh -L 18081:127.0.0.1:18081 <login>@<server>`, then `http://127.0.0.1:18081`. Caddy never serves it.
+- First run, through the tunnel: the install wizard (database fields come pre-filled from the variables; table prefix `matomo_`), create the super user (password in the team's password manager), then set:
+  - one website, **site id 1** (the web build uses `NEXT_PUBLIC_MATOMO_SITE_ID`, default 1), with the site's public URL;
+  - Privacy > Anonymize Tracking Data: anonymise visitor IPs, **2 bytes**; do not use the user-ID feature;
+  - Privacy > Delete old raw data after **[À FIXER] months** (GOFAST to decide);
+  - tracking is **cookieless** (the web sets `disableCookies` before any hit);
+  - `config/config.ini.php`, section `[General]`: `proxy_client_headers[] = HTTP_X_FORWARDED_FOR` (Caddy writes the client address there), and `trusted_hosts[] = <STAGING_DOMAIN>`.
+- Not done yet (open items): `deploy.sh` does not pass the third file, and the Matomo and MariaDB images are pulled from Docker Hub on the server, unlike the three app images from ghcr.io (`deploy.yml` builds only api, web and caddy). The WAF (Coraza, CRS) has not been run against `/stats/matomo.php` hits: check `DetectionOnly` logs on staging before relying on the numbers.
 
 ## Pinned images
 
