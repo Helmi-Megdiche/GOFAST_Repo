@@ -12,6 +12,8 @@ import {
 import { usesApi } from "@/lib/api/domains";
 import { readPublicCatalog } from "@/lib/data/public-catalog";
 import { getServiceOffers } from "@/lib/data/services";
+import { buildHomeJsonLd, serializeJsonLd } from "@/lib/json-ld";
+import { SITE_URL } from "@/lib/seo";
 import { localizedMetadata, resolveLocale, type PageParams } from "@/lib/page";
 
 export const generateMetadata = ({ params }: PageParams) => localizedMetadata(params, "", "home");
@@ -31,6 +33,10 @@ export default async function HomePage({ params }: PageParams) {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeJsonLd({ siteUrl: SITE_URL, locale })) }}
+      />
       <HomeHero />
       <PromiseStrip />
       {usesApi("pricing") ? (

@@ -5,16 +5,12 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { resolveLocale } from "@/lib/page";
 import { pageMetadata } from "@/lib/seo";
+import { LEGAL_DOCS } from "@/lib/seo-routes";
 
 // Unknown documents are a 404, not an empty page.
 export const dynamicParams = false;
 
-const DOCS = [
-  { slug: "cgv", key: "cgv" },
-  { slug: "confidentialite", key: "privacy" },
-  { slug: "mentions-legales", key: "notice" },
-  { slug: "cookies", key: "cookies" },
-] as const;
+const DOCS = LEGAL_DOCS;
 
 type Props = { params: Promise<{ locale: string; doc: string }> };
 

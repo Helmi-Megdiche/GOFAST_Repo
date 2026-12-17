@@ -11,9 +11,9 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:30
 export type PageKey = keyof Messages["meta"]["pages"];
 
 /**
- * Basic SEO only (FE-08 is L2): a title and a description per page and language, a canonical
- * link and the hreflang alternates. No sitemap, no structured data, no city pages.
- * `path` starts with "/" ("" for the home page).
+ * Title, description, canonical link and hreflang alternates per page and language. The sitemap,
+ * robots.txt and JSON-LD are in `seo-routes.ts`, `app/sitemap.ts`, `app/robots.ts` and `json-ld.ts`
+ * (FE-08). City and offer landing pages are not built. `path` starts with "/" ("" for the home page).
  */
 export async function pageMetadata({
   locale,
