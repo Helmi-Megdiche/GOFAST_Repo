@@ -31,3 +31,45 @@ get:
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
     "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateRecipientLink
+  summary: Act on the recipient's personal link
+  description: >-
+    Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`,
+    R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a
+    failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400,
+    404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`.
+    `landmark`, `position` and `slot` need an order that has not ended: otherwise 409 STATE_CONFLICT, reason `orderEnded` on
+    that field (the language can still change while the link lives). `slot` must be one of `slot_offer.windows` of the link at the
+    time of the call: 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer`, `slotInvalid` when the
+    window is not one of the list. A chosen window is shown to dispatch on the parcel queue (`ParcelQueueItem.recipient_slot`)
+    and the sender gets an SMS (T12). A shared position reaches the driver of the delivery leg (`MissionStop.recipient_position`).
+    Replay by state: sending the values already stored answers 200 with no new event and no new SMS.
+  tags: [recipient-links]
+  x-roles: [public]
+  x-replay: state
+  x-cahier: cahier
+  security: []
+  parameters:
+    - $ref: "../parameters.yaml#/RecipientLinkTokenPath"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/RecipientLinkUpdate" }
+  responses:
+    "200":
+      description: Applied; the link as it is now.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/RecipientLink" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

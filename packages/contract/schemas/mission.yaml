@@ -33,6 +33,23 @@ MissionStop:
     window:
       description: The time window of this stop (the pickup slot, R503). Null when there is none.
       oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
+    recipient_position:
+      description: >-
+        SUI-03 (D2). The position the recipient shared through the link, on the `delivery` leg only, sent from `accepted` on like
+        `name`; null on the `pickup` leg, while `proposed`, and when the recipient shared none. It does not replace `latitude` and
+        `longitude` (the address pin, which R403 compares with the proof). Optional in this version of the contract; the API sends
+        it from SUI-03 on.
+      oneOf: [{ $ref: "#/RecipientPosition" }, { type: "null" }]
+RecipientPosition:
+  type: object
+  description: A position the recipient shared (SUI-03), with when.
+  required: [lat, lng, accuracy_m, shared_at]
+  additionalProperties: false
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90 }
+    lng: { type: number, minimum: -180, maximum: 180 }
+    accuracy_m: { type: number, minimum: 0 }
+    shared_at: { $ref: "common.yaml#/UtcTimestamp" }
 MissionParcels:
   type: object
   description: What the driver carries on this mission, in total.
@@ -561,6 +578,21 @@ ParcelQueueItem:
     last_failure:
       description: Null when the parcel never failed.
       oneOf: [{ $ref: "#/ParcelFailure" }, { type: "null" }]
+    recipient_slot:
+      description: >-
+        SUI-03, R503, T12. The window the recipient picked through the link after the latest failure of this parcel, with when;
+        null when none or once dispatch moved the parcel on (a new try or a return). Optional in this version of the contract; the
+        API sends it from SUI-03 on.
+      oneOf: [{ $ref: "#/RecipientSlotChoice" }, { type: "null" }]
+RecipientSlotChoice:
+  type: object
+  description: A window the recipient picked (R503).
+  required: [start_at, end_at, chosen_at]
+  additionalProperties: false
+  properties:
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    end_at: { $ref: "common.yaml#/UtcTimestamp" }
+    chosen_at: { $ref: "common.yaml#/UtcTimestamp" }
 ParcelQueueList:
   type: object
   required: [items, next_cursor]

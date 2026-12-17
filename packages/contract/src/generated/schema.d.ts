@@ -1172,7 +1172,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Act on the recipient's personal link
+         * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. `landmark`, `position` and `slot` need an order that has not ended: otherwise 409 STATE_CONFLICT, reason `orderEnded` on that field (the language can still change while the link lives). `slot` must be one of `slot_offer.windows` of the link at the time of the call: 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer`, `slotInvalid` when the window is not one of the list. A chosen window is shown to dispatch on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: sending the values already stored answers 200 with no new event and no new SMS.
+         */
+        patch: operations["updateRecipientLink"];
         trace?: never;
     };
     "/v1/services": {
@@ -2395,6 +2399,8 @@ export interface components {
             name: string | null;
             /** @description The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
             note: string | null;
+            /** @description SUI-03 (D2). The position the recipient shared through the link, on the `delivery` leg only, sent from `accepted` on like `name`; null on the `pickup` leg, while `proposed`, and when the recipient shared none. It does not replace `latitude` and `longitude` (the address pin, which R403 compares with the proof). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            recipient_position?: components["schemas"]["RecipientPosition"] | null;
             street: string;
             /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
             window: components["schemas"]["TimeWindow"] | null;
@@ -2706,6 +2712,8 @@ export interface components {
             last_failure: components["schemas"]["ParcelFailure"] | null;
             order_id: components["schemas"]["ResourceId"];
             parcel_id: components["schemas"]["ResourceId"];
+            /** @description SUI-03, R503, T12. The window the recipient picked through the link after the latest failure of this parcel, with when; null when none or once dispatch moved the parcel on (a new try or a return). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            recipient_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             status: components["schemas"]["ParcelStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
@@ -2912,12 +2920,19 @@ export interface components {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
         };
+        /** @description A failed delivery as the recipient sees it (SUI-03, D4). */
+        RecipientFailure: {
+            at: components["schemas"]["UtcTimestamp"];
+            reason_code: components["schemas"]["FailureReasonCode"];
+        };
         /** @description SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only. No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here. */
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
             /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
+            /** @description SUI-03, R503. The window the recipient picked after the latest failure, until dispatch acts on the parcel (a new try or a return). Null when none. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            chosen_slot?: components["schemas"]["TimeWindow"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The order's own events, oldest first (same items as `PublicTracking`). */
@@ -2928,6 +2943,8 @@ export interface components {
             /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
             instructions: string;
             landmark: string | null;
+            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            last_failure?: components["schemas"]["RecipientFailure"] | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
             /** @description The parcels of the order in position order; canceled parcels are left out. */
@@ -2937,10 +2954,52 @@ export interface components {
                 position: number;
                 status: components["schemas"]["ParcelStatus"];
             }[];
+            /** @description SUI-03 (D2). When the recipient last shared a position through the link; null when never. The position itself is not sent back. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            position_shared_at?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The company name for a merchant sender, null otherwise. */
             sender_name: string | null;
+            /** @description SUI-03, R503 (D3). The windows the recipient may pick now, or null when there is nothing to pick. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            slot_offer?: components["schemas"]["RecipientSlotOffer"] | null;
             status: components["schemas"]["OrderStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description SUI-03. What the recipient changes through the link. At least one property. The values are checked before anything is written; see `updateRecipientLink` for the refusals. */
+        RecipientLinkUpdate: {
+            /** @description The corrected landmark of the delivery address ("" clears it). It replaces the landmark of this order's delivery address only (not the sender's address book) and reaches the driver as `MissionStop.note` of the delivery leg. */
+            landmark?: string;
+            /** @description R903. The language of the link and of the next SMS to the recipient (R904). */
+            locale?: components["schemas"]["Locale"];
+            position?: components["schemas"]["RecipientPositionInput"];
+            /** @description R503. One of `slot_offer.windows`, as sent by the API. */
+            slot?: components["schemas"]["TimeWindow"];
+        };
+        /** @description A position the recipient shared (SUI-03), with when. */
+        RecipientPosition: {
+            accuracy_m: number;
+            lat: number;
+            lng: number;
+            shared_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description SUI-03 (D2). Where the recipient is, as the phone gave it, after a tap on "Partager ma position". */
+        RecipientPositionInput: {
+            /** @description The phone's estimate of the error, in metres. */
+            accuracy_m: number;
+            /** @description WGS84 */
+            lat: number;
+            /** @description WGS84 */
+            lng: number;
+        };
+        /** @description A window the recipient picked (R503). */
+        RecipientSlotChoice: {
+            chosen_at: components["schemas"]["UtcTimestamp"];
+            end_at: components["schemas"]["UtcTimestamp"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description R503 (D3). Open while a parcel of the order is `delivery_failed` with fewer failed attempts than the R501 limit (one new try remains) and its latest failure is less than the answer delay old (reponses-gofast.md R503: 24 h, PROVISIONAL setting). `windows` are the R503 windows of the day in Tunis time (reponses-gofast.md: 08 h-10 h, 10 h-12 h, 12 h-14 h, 14 h-16 h, 16 h-20 h, PROVISIONAL setting) that start after the server's now and end before the parcel leaves the depot (the latest failure + the D2 keeping time, 48 h, PROVISIONAL setting), oldest first. Windows that do not fit are left out; an offer with no window left is null. */
+        RecipientSlotOffer: {
+            /** @description The latest failure + the answer delay. After it, the return starts (R503) and the offer is null. */
+            answer_by: components["schemas"]["UtcTimestamp"];
+            windows: components["schemas"]["TimeWindow"][];
         };
         /** Format: uuid */
         ResourceId: string;
@@ -5341,6 +5400,41 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRecipientLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
+                token: components["parameters"]["RecipientLinkTokenPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipientLinkUpdate"];
+            };
+        };
+        responses: {
+            /** @description Applied; the link as it is now. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
