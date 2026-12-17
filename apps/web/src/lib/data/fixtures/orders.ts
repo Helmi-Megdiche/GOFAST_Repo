@@ -19,7 +19,16 @@ import {
   type OrderStatus,
   type ParcelStatus,
 } from "../states";
-import { FIXTURE_RECIPIENT_TOKEN, FOUND_TRACKING_CODE } from "./tracking";
+import {
+  FIXTURE_CHOSEN_TOKEN,
+  FIXTURE_ENDED_TOKEN,
+  FIXTURE_FAILED_TOKEN,
+  FIXTURE_RECIPIENT_TOKEN,
+  FOUND_TRACKING_CODE,
+} from "./tracking";
+import { RECIPIENT_LINKS } from "../order-model";
+import { computeSlotOffer } from "../recipient-slots";
+import type { RecipientLinkRow } from "../recipient-links";
 
 /**
  * Fake orders for the mock (ESP-00). Every state is reached through `createMission` and
@@ -442,10 +451,43 @@ export const FIXTURE_ORDER_CODES: readonly string[] = BUILDERS.map(([code]) => c
  * reader in account-orders.ts and tracking.ts calls it first.
  */
 export function seedOrderFixtures(): void {
-  if (readJson(SEED_KEY) === SEED_VERSION) return;
+  if (readJson(SEED_KEY) !== SEED_VERSION) buildFixtureOrders();
+  seedRecipientScenarios();
+}
+
+function buildFixtureOrders(): void {
   // A device seeded by an older version keeps its orders (they may have been changed since): only
   // the missing fixture orders are built.
   const existing = readTable<AccountOrder>(ACCOUNT_ORDERS);
   for (const [code, build] of BUILDERS) if (!existing[code]) build(code);
   writeJson(SEED_KEY, SEED_VERSION);
+}
+
+/**
+ * SUI-03: three extra recipient links on existing fixture orders (see tracking.ts). Written once per device, after the orders
+ * exist; the failure time is "2 h ago" at that moment, so the offer is open when a test opens the page.
+ */
+function seedRecipientScenarios(now: number = Date.now()): void {
+  const links = readTable<RecipientLinkRow>(RECIPIENT_LINKS);
+  if (links[FIXTURE_FAILED_TOKEN]) return;
+  const failureAt = iso(now - 120 * MINUTE);
+  const window = computeSlotOffer([now - 120 * MINUTE], now)!.windows[3]!;
+  writeRow<RecipientLinkRow>(RECIPIENT_LINKS, FIXTURE_FAILED_TOKEN, {
+    orderCode: "FG-5A1Z-0012",
+    locale: "fr",
+    expiresAt: null,
+    failureAt,
+  });
+  writeRow<RecipientLinkRow>(RECIPIENT_LINKS, FIXTURE_CHOSEN_TOKEN, {
+    orderCode: "FG-5A1Z-0012",
+    locale: "fr",
+    expiresAt: null,
+    failureAt,
+    chosenSlot: { ...window, chosenAtUtc: iso(now - 60 * MINUTE) },
+  });
+  writeRow<RecipientLinkRow>(RECIPIENT_LINKS, FIXTURE_ENDED_TOKEN, {
+    orderCode: "FG-5A1D-0008",
+    locale: "fr",
+    expiresAt: null,
+  });
 }
