@@ -17,7 +17,7 @@ describe("R503 mock of the slot offer (the API owns the rule; same provisional v
     expect(offer.windows).toHaveLength(2 + 5 + 2); // today 2, tomorrow 5, 6 Nov 08-10 and 10-12 (ends at the limit); 12-14 is left out
     const starts = offer.windows.map((w) => Date.parse(w.startUtc));
     expect([...starts].sort((a, b) => a - b)).toEqual(starts);
-    const limit = failure + MOCK_R503.depotKeepMs;
+    const limit = failure + MOCK_R503.depotKeepingHours * 3_600_000;
     for (const w of offer.windows) expect(Date.parse(w.endUtc)).toBeLessThanOrEqual(limit);
   });
 
