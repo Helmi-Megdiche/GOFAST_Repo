@@ -2168,7 +2168,7 @@
         "create": "Créer et envoyer le SMS",
         "creating": "Création…",
         "errors": {
-          "unavailable": "Le service n'a pas répondu et la commande a peut-être été créée. Réessayez avec les mêmes informations (elle ne sera pas créée deux fois) ou vérifiez dans la liste des commandes.",
+          "unavailable": "Le service n'a pas répondu et la commande a peut-être été créée. Réessayez : la même demande est renvoyée. En cas de doute, vérifiez dans la liste des commandes.",
           "forbidden": "Vous n'avez pas le droit de créer une commande par téléphone.",
           "quoteUnavailable": "Le prix ne peut pas être calculé pour le moment.",
           "quoteExpired": "Le prix a expiré. Recalculez-le et relisez-le au client.",

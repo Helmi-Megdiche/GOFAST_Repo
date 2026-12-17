@@ -519,7 +519,7 @@ test("BO-04 DR04 R202 a cut freezes the form: only Réessayer (same key, same by
   expect(sent[1]!.body).toEqual(sent[0]!.body);
 });
 
-test("BO-04 DR04 R202 a 5xx, then a 403 on the retry: the 403 proves nothing was written, so the freeze lifts and the next try has a new key", async ({
+test("BO-04 DR04 R202 a 5xx, then a 403 on the retry: the 403 proves nothing about the lost request, so the form stays frozen with the same key", async ({
   page,
 }) => {
   const api = await setup(page, {
@@ -539,14 +539,17 @@ test("BO-04 DR04 R202 a 5xx, then a 403 on the retry: the 403 proves nothing was
     alertOf(page).getByText("Vous n'avez pas le droit de créer une commande par téléphone."),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
-  await expect(content(page)).toBeEnabled();
-  await content(page).fill("Contrat");
-  await create(page).click();
+  // Still frozen: no edit, no new key, no new body; only the same retry is offered.
+  await expect(content(page)).toBeDisabled();
+  await expect(retry(page)).toBeVisible();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(2);
+  await retry(page).click();
   await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
   const sent = calls(api, "POST", "/v1/orders");
   expect(sent).toHaveLength(3);
   expect(sent[1]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
-  expect(sent[2]!.headers["idempotency-key"]).not.toBe(sent[0]!.headers["idempotency-key"]);
+  expect(sent[2]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
+  expect(sent[2]!.body).toEqual(sent[0]!.body);
 });
 
 test("BO-04 DR04 R202 a refusal (422) lifts the freeze: the next try, with an edit, has a new key", async ({

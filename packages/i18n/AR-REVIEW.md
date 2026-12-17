@@ -841,7 +841,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.errors.quoteUnavailable` | تعذّر حساب السعر حاليًا. | Le prix ne peut pas être calculé pour le moment. | [ ] |
 | `backoffice.orders.phoneOrder.errors.returnFeeDue` | على هذا الزبون رسوم إرجاع غير مسددة: الدفع نقدًا مرفوض له. | Ce client doit des frais de retour : le règlement en espèces est refusé pour lui. | [ ] |
 | `backoffice.orders.phoneOrder.errors.tooManyParcels` | عدد الطرود أكبر من الحد المسموح به في الطلب الواحد. | Il y a plus de colis que la commande n'en accepte. | [ ] |
-| `backoffice.orders.phoneOrder.errors.unavailable` | لم تصل إجابة من الخدمة وقد يكون الطلب أُنشئ. أعد المحاولة بالمعلومات نفسها (لن يُنشأ الطلب مرتين) أو تحقق من قائمة الطلبات. | Le service n'a pas répondu et la commande a peut-être été créée. Réessayez avec les mêmes informations (elle ne sera pas créée deux fois) ou vérifiez dans la liste des commandes. | [ ] |
+| `backoffice.orders.phoneOrder.errors.unavailable` | لم تصل إجابة من الخدمة وقد يكون الطلب أُنشئ. أعد المحاولة: يُرسَل الطلب نفسه مرة أخرى. إن كنت في شك، تحقق من قائمة الطلبات. | Le service n'a pas répondu et la commande a peut-être été créée. Réessayez : la même demande est renvoyée. En cas de doute, vérifiez dans la liste des commandes. | [ ] |
 | `backoffice.orders.phoneOrder.errors.zoneArrival` | عنوان التسليم خارج منطقة التغطية. | L'adresse de livraison est hors zone. | [ ] |
 | `backoffice.orders.phoneOrder.errors.zoneDeparture` | عنوان الاستلام خارج منطقة التغطية. | L'adresse de collecte est hors zone. | [ ] |
 | `backoffice.orders.phoneOrder.fixFields` | صحّح الحقول المشار إليها. | Corrigez les champs signalés. | [ ] |

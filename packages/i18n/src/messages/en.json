@@ -2168,7 +2168,7 @@
         "create": "Create and send the SMS",
         "creating": "Creating…",
         "errors": {
-          "unavailable": "The service did not answer and the order may have been created. Try again with the same details (it will not be created twice) or check the orders list.",
+          "unavailable": "The service did not answer and the order may have been created. Try again: the same request is sent again. If in doubt, check the orders list.",
           "forbidden": "You are not allowed to create a phone order.",
           "quoteUnavailable": "The price cannot be calculated right now.",
           "quoteExpired": "The price has expired. Calculate it again and read it to the customer.",

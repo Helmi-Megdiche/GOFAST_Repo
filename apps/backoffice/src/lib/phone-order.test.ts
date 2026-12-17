@@ -396,14 +396,22 @@ describe("keepsKey: only an answer that proves nothing was written drops the key
     [{ status: "customerNotFound" }, false],
     [{ status: "forbidden" }, false],
     [{ status: "unauthorized" }, false],
-  ] as const)("%j keeps the key: %s", (answer, kept) => {
-    expect(keepsKey(answer)).toBe(kept);
+  ] as const)("%j keeps the key on a first send: %s", (answer, kept) => {
+    expect(keepsKey(answer, false)).toBe(kept);
   });
 
-  it("is what placeOrder answers for a cut, a 5xx, a busy 409 and KEY_REUSED (kept), and for 400, 401, 403, 404, 410, 422 (dropped)", async () => {
+  it.each(["forbidden", "unauthorized"] as const)(
+    "B1': a %s answering a RETRY of a lost attempt keeps the key and the freeze",
+    (status) => {
+      expect(keepsKey({ status }, true)).toBe(true);
+      expect(keepsKey({ status }, false)).toBe(false);
+    },
+  );
+
+  it("is what placeOrder answers for a cut, a 5xx, a busy 409 and KEY_REUSED (kept), and for 400, 401, 403, 404, 410, 422 on a first send (dropped)", async () => {
     const body = orderBody(filled(), QUOTE, CUSTOMER, "fr", SLOTS)!;
     const run = async (status: number, fields: { name: string; reason: string }[] = []) =>
-      keepsKey(await placeOrder(answering(status, refusal("X", fields)).client, body, "k"));
+      keepsKey(await placeOrder(answering(status, refusal("X", fields)).client, body, "k"), false);
     expect(await run(500)).toBe(true);
     expect(await run(503)).toBe(true);
     expect(await run(409, [{ name: "request", reason: "busy" }])).toBe(true);

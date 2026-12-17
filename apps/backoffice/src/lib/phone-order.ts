@@ -355,11 +355,15 @@ export function nextAttempt(pending: Attempt | null, body: string, makeKey: () =
 
 /**
  * True when the answer does not tell whether the order was written: a cut, a timeout, a 5xx, a busy 409 (`unavailable`) or KEY_REUSED
- * (`conflict`). The key and the bytes are kept and the form stays locked. Every other answer (201, 400, 401, 403, 404, 410, 422) comes
- * before anything is written, so the key can go.
+ * (`conflict`). The key and the bytes are kept and the form stays locked. On a FIRST send every other answer (201, 400, 401, 403, 404,
+ * 410, 422) comes before anything is written, so the key can go. On a RETRY of a lost attempt a 401 or 403 is answered by the guard
+ * before the key is looked up: it says nothing about the first request, which may have written the order, so the key and the freeze stay
+ * (same approach as `dropsKey` in dispatch.ts).
  */
-export const keepsKey = (answer: { status: string }): boolean =>
-  answer.status === "unavailable" || answer.status === "conflict";
+export const keepsKey = (answer: { status: string }, retry: boolean): boolean =>
+  answer.status === "unavailable" ||
+  answer.status === "conflict" ||
+  (retry && (answer.status === "unauthorized" || answer.status === "forbidden"));
 
 type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
 const failure = (code: number): Failure["status"] =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -142,6 +142,11 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const quote = current?.status === "ok" ? current.quote : null;
   const found = findProblems(form, { kind, locale, slots, quote });
   const frozen = pending !== null;
+  // A quote answer that lands while frozen must not touch the quote or the freight tick: the pending bytes are fixed.
+  const frozenRef = useRef(false);
+  useEffect(() => {
+    frozenRef.current = frozen;
+  }, [frozen]);
   const refused = attempted?.status === "refused" ? attempted.problems : {};
 
   const err = (field: string) => {
@@ -173,6 +178,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     setQuoting(true);
     void requestQuote(client, request).then((answer) => {
       setQuoting(false);
+      if (frozenRef.current) return;
       if (answer.status === "unauthorized") return reloadSession();
       // R607: a new quote is a new price: the freight box starts unticked.
       setForm((f) => ({ ...f, freightQuoteId: null }));
@@ -185,6 +191,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     if (sending) return;
     setAttempted(null);
     let current: Attempt;
+    const retrying = pending !== null;
     if (pending !== null) {
       // R202: the answer of the last try is not known. The same key and the same bytes go again, nothing is rebuilt from the form.
       current = pending;
@@ -199,8 +206,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     setSending(true);
     void placeOrder(client, JSON.parse(current.body) as OrderCreate, current.key).then((answer) => {
       setSending(false);
-      // Only an answer that proves nothing was written lifts the freeze and drops the key.
-      setPending(keepsKey(answer) ? current : null);
+      // Only an answer that proves nothing was written lifts the freeze and drops the key (a 401/403 on a retry proves nothing).
+      setPending(keepsKey(answer, retrying) ? current : null);
       if (answer.status === "created") return router.push(`/commandes/${answer.id}`);
       if (answer.status === "unauthorized") return reloadSession();
       if (
