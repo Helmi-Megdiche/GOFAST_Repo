@@ -779,6 +779,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.columns.total` | المجموع بعد الضريبة | Total TTC | [ ] |
 | `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
 | `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
+| `backoffice.orders.list.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
+| `backoffice.orders.list.export.button` | تصدير (CSV) | Exporter (CSV) | [ ] |
+| `backoffice.orders.list.export.columns.cod` | الدفع عند التسليم (دينار) | Contre-remboursement (TND) | [ ] |
+| `backoffice.orders.list.export.columns.codMillimes` | الدفع عند التسليم (مليم) | Contre-remboursement (millimes) | [ ] |
+| `backoffice.orders.list.export.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
+| `backoffice.orders.list.export.columns.from` | الانطلاق | Départ | [ ] |
+| `backoffice.orders.list.export.columns.payment` | الدفع | Règlement | [ ] |
+| `backoffice.orders.list.export.columns.sender` | المرسل | Expéditeur | [ ] |
+| `backoffice.orders.list.export.columns.service` | العرض | Offre | [ ] |
+| `backoffice.orders.list.export.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.export.columns.to` | الوصول | Arrivée | [ ] |
+| `backoffice.orders.list.export.columns.total` | الإجمالي شامل الضريبة (دينار) | Total TTC (TND) | [ ] |
+| `backoffice.orders.list.export.columns.totalMillimes` | الإجمالي شامل الضريبة (مليم) | Total TTC (millimes) | [ ] |
+| `backoffice.orders.list.export.columns.tracking` | الرقم | Numéro | [ ] |
+| `backoffice.orders.list.export.error` | تعذّر تصدير الطلبات. | Impossible d'exporter les commandes. | [ ] |
+| `backoffice.orders.list.export.truncated` | تم اقتطاع التصدير عند <n>{max}</n> سطر. ضيّق المعايير للحصول على بقية الطلبات. | L'export est coupé à <n>{max}</n> lignes. Affinez les filtres pour obtenir les autres commandes. | [ ] |
 | `backoffice.orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
 | `backoffice.orders.list.from` | أُنشئت من | Créée à partir du | [ ] |
 | `backoffice.orders.list.late` | متأخرة | En retard | [ ] |
