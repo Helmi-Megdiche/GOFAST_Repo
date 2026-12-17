@@ -2169,7 +2169,8 @@
           "forbidden": "You are not allowed to do this.",
           "notFound": "This parcel no longer exists.",
           "rejected": "The server refused the request. Reload the page."
-        }
+        },
+        "photoError": "The photo could not be loaded."
       }
     },
     "dispatch": {

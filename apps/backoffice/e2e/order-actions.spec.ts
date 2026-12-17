@@ -304,6 +304,24 @@ test("DR06 cancel with the fee of the order: the amount comes from cancel_option
   });
 });
 
+test("DR06 a fee picked then dismissed is not kept: the dialog reopens on 'Sans frais'", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("operations"), order: { status: 200, body: ORDER_WITH_FEE } });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  const open = page.getByRole("button", { name: "Annuler la commande", exact: true });
+  await open.click();
+  await dialog(page)
+    .getByRole("radio", { name: /Avec frais d'annulation/ })
+    .check();
+  await dialog(page)
+    .getByRole("button", { name: /Garder/ })
+    .click();
+  await expect(dialog(page)).toBeHidden();
+  await open.click();
+  await expect(dialog(page).getByRole("radio", { name: /Sans frais/ })).toBeChecked();
+});
+
 test("DR05 DR06 refusals are said as text, then the order is read again", async ({ page }) => {
   const cases = [
     {

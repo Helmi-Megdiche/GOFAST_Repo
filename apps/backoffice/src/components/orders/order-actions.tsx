@@ -178,6 +178,11 @@ export function CancelDialog({
   const choices = cancelChoices(order.cancel_option);
   // `none` (free) is the default and is always first.
   const [picked, setPicked] = useState<CancelChoice["fee"]>("none");
+  // The dialog stays mounted: a fee picked then dismissed must not come back checked on reopen.
+  const close = () => {
+    setPicked("none");
+    onClose();
+  };
   const choice = choices.find((c) => c.fee === picked) ?? choices[0];
   const run = useRun(
     () =>
@@ -186,14 +191,14 @@ export function CancelDialog({
         : Promise.resolve({ status: "notFound" as const }),
     "canceled",
     (o) => {
-      onClose();
+      close();
       onOutcome(o);
     },
   );
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       locked={run.busy}
       title={t.rich("cancelDialog.title", { code: () => <Ltr mono>{order.tracking_number}</Ltr> })}
       actions={

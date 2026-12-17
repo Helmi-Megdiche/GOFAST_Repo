@@ -678,9 +678,9 @@ test("M1 C07 detail: a reopen answered 200 for a claim that is not open says it 
 });
 
 /**
- * A 401 write leaves for sign-in twice: the account guard replaces the route (soft) and the writer
- * assigns the same URL (hard load, lands later). A goto fired between the two is interrupted, so the
- * helper runs the click and returns once both navigations to `next` happened and the page is loaded.
+ * A 401 write leaves for sign-in once: the account guard replaces the route (soft) and the writer
+ * does not navigate again. The helper runs the click, waits for the sign-in URL, then checks that no
+ * second navigation to it follows.
  */
 async function clickToSignIn(page: Page, click: () => Promise<void>, next: RegExp) {
   let arrivals = 0;
@@ -690,10 +690,12 @@ async function clickToSignIn(page: Page, click: () => Promise<void>, next: RegEx
   page.on("framenavigated", seen);
   try {
     await click();
-    await expect.poll(() => arrivals).toBeGreaterThanOrEqual(2);
+    await page.waitForURL(next);
     await page.waitForLoadState("load");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect(arrivals).toBe(1);
   } finally {
     page.off("framenavigated", seen);
   }

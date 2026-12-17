@@ -525,6 +525,16 @@ test("T18 BO-09 the failed delivery shows its reason, note, attempts and photo",
   expect(api.calls.find((c) => c.path === "/v1/parcels")?.search).toBe("?status=delivery_failed");
 });
 
+test("T18 BO-09 a photo that does not load says so in text", async ({ page }) => {
+  await fakeApi(page, { me: me("agent"), parcels, photo: { status: 404, body: {} } });
+  await page.goto(TAB);
+  await rowOf(page, "FG-7K4M-2QXP-01")
+    .getByRole("button", { name: "Voir la photo du colis FG-7K4M-2QXP-01" })
+    .click();
+  await expect(dialog(page).getByText("La photo ne peut pas être chargée.")).toBeVisible();
+  await expect(dialog(page).getByRole("img")).toHaveCount(0);
+});
+
 test("T18 the tab is in the address and the links switch it", async ({ page }) => {
   await fakeApi(page, { me: me("agent"), orders: queue, parcels });
   await page.goto(TAB);

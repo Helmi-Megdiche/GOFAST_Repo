@@ -9,7 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { claimsPort } from "@/lib/data";
 import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
 import {
   AttachmentsField,
@@ -256,7 +256,7 @@ function ReplyForm({
     } catch (error) {
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
       setProblem(e("network"));
@@ -314,7 +314,7 @@ function ReopenBlock({
       else onStale("notClosed");
     } catch (error) {
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
       setProblem(e("network"));

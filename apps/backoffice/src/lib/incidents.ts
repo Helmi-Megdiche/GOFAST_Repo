@@ -3,11 +3,15 @@ import {
   hasAccess,
   tunisTimeToUtc,
   type BackofficeRole,
+  type ParcelStatus,
 } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
 
 // 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups and the failed deliveries. The tab is in the address (`?tab=`).
+
+/** The `from` of a retry or a return: the state the screen saw (the API answers 409 staleFrom when it moved). */
+const FAILED_DELIVERY: ParcelStatus = "delivery_failed";
 
 export type IncidentTab = "pickups" | "deliveries";
 
@@ -152,7 +156,7 @@ export async function retryParcel(client: ApiClient, id: string): Promise<Parcel
   try {
     const { response, error } = await client.POST("/v1/parcels/{id}/retry", {
       params: { path: { id } },
-      body: { from: "delivery_failed" },
+      body: { from: FAILED_DELIVERY },
     });
     return moveAnswer(response, error, "notRetryable");
   } catch {
@@ -172,7 +176,7 @@ export async function returnParcel(
   try {
     const { response, error } = await client.POST("/v1/parcels/{id}/return", {
       params: { path: { id } },
-      body: { from: "delivery_failed", reason: text },
+      body: { from: FAILED_DELIVERY, reason: text },
     });
     return moveAnswer(response, error, "notReturnable");
   } catch {

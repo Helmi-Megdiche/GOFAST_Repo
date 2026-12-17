@@ -1,5 +1,6 @@
 import { isAuthEntryPath, safeNext } from "@fastgo/domain";
 import { locales } from "@fastgo/i18n/locales";
+import { hasSessionCopy } from "../data/session";
 
 // Placeholder origin: only used to read a path and its query.
 const SELF = "https://fastgo.invalid";
@@ -33,4 +34,21 @@ export function signInUrl(locale: string, currentPath: string): string {
   }
   const next = safeNext(target);
   return `/${locale}/connexion?next=${encodeURIComponent(next)}`;
+}
+
+/**
+ * A write answered 401: leave for sign-in exactly once. The client ends the stored session on a 401,
+ * and the account guard then replaces the route itself (with the query kept), so the writer only
+ * navigates when the stored session is still there (the guard has nothing to react to).
+ */
+export function leaveForSignInOnce(
+  locale: string,
+  currentPath: string,
+  assign: (url: string) => void = (url) => window.location.assign(url),
+  copyRemains: () => boolean = hasSessionCopy,
+): boolean {
+  // Copy gone: the guard is already redirecting (once). Copy kept: nothing else will, so go.
+  if (!copyRemains()) return false;
+  assign(signInUrl(locale, currentPath));
+  return true;
 }
