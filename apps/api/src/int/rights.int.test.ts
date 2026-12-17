@@ -136,7 +136,29 @@ const EXPECTED: Record<string, Expect> = {
         "total_millimes",
         "tracking_number",
       ],
-      UPDATE: ["pickup_address_id", "recipient_id"], // GH-22 RV-21: no `status`, the definers move it
+      // GH-22 RV-21: no `status`, the definers move it. BO-04 DR06 (0059): the columns of an edit; the policy limits an order update to staff.
+      UPDATE: [
+        "address_unconfirmed",
+        "arrival_zone_id",
+        "content",
+        "declared_value_millimes",
+        "delivery_instructions",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "fragile",
+        "lines",
+        "null_lines",
+        "packaging",
+        "pickup_address_id",
+        "pickup_slot_end",
+        "pickup_slot_start",
+        "price_list_valid_from",
+        "recipient_id",
+        "sender_name",
+        "service",
+        "total_millimes",
+      ],
     },
     ro: "no-hash",
     rls: true,
@@ -766,6 +788,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "cancel_fee_millimes",
         "canceled_at",
         "canceled_by",
+        "pickup_address_id", // BO-04 DR06 (0059): an edit points the order at a new pickup address row
         "pickup_slot_end",
         "pickup_slot_start",
         "recipient_id", // GH-38 SUI-03 (0057): copy on write of a shared recipient row
