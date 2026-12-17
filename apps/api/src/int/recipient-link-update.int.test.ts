@@ -122,7 +122,11 @@ async function seed(o: Spec = {}) {
     `insert into core.accounts (id, kind, role, full_name, phone_e164, locale) values ($1, 'customer', 'individual', 'Client Lien', $2, $3)`,
     [owner, `+2162088${String(1000 + seq)}`, o.senderLocale ?? "en"],
   );
-  zoneId ??= (await one(`insert into core.zones (name, name_ar, name_en, governorate) values ('Alpha', 'ألفا', 'Alpha', 'Tunis') returning id`)).id as string;
+  zoneId ??= (
+    await one(
+      `insert into core.zones (name, name_ar, name_en, governorate) values ('Alpha', 'ألفا', 'Alpha', 'Tunis') returning id`,
+    )
+  ).id as string;
   const pickup = randomUUID();
   const dropAddr = randomUUID();
   const recipient = randomUUID();
@@ -198,12 +202,14 @@ async function seed(o: Spec = {}) {
       [order, mission, id, driverId, randomUUID(), photo, p.failedMinAgo],
     );
   }
-  if (o.endedHoursAgo !== undefined)
-    {
-      // the trigger stamps ended_at with the time of the status change: move it back in a second update
-      await q(`update core.orders set status = 'delivered' where id = $1`, [order]);
-      await q(`update core.orders set ended_at = now() - make_interval(hours => $2) where id = $1`, [order, o.endedHoursAgo]);
-    }
+  if (o.endedHoursAgo !== undefined) {
+    // the trigger stamps ended_at with the time of the status change: move it back in a second update
+    await q(`update core.orders set status = 'delivered' where id = $1`, [order]);
+    await q(`update core.orders set ended_at = now() - make_interval(hours => $2) where id = $1`, [
+      order,
+      o.endedHoursAgo,
+    ]);
+  }
   const tok = token();
   await q(
     `insert into core.recipient_links (order_id, token_hash, locale, expires_at) values ($1, $2, $3, now() + make_interval(hours => $4))`,
@@ -213,7 +219,8 @@ async function seed(o: Spec = {}) {
 }
 
 /** How many sender-SMS rows the outbox holds (a sent row is emptied, so they are counted, not read). */
-const slotRows = async () => (await one(`select count(*)::int as n from core.outbox where topic = 'sms.slot'`)).n as number;
+const slotRows = async () =>
+  (await one(`select count(*)::int as n from core.outbox where topic = 'sms.slot'`)).n as number;
 const slotSms = async () => {
   const sender = new CaptureSms();
   await runSlotSms(workerDb, sender);
@@ -264,12 +271,18 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
 
   it("T12 SUI-03 GET: nothing failed, or a parcel with no try left (R501), or an answer delay gone: last_failure and slot_offer as the rules say", async () => {
     ip = "10.40.1.2";
-    const none = (await get((await seed({ parcels: [{ attempts: 0, failedMinAgo: null }] })).tok)).json();
+    const none = (
+      await get((await seed({ parcels: [{ attempts: 0, failedMinAgo: null }] })).tok)
+    ).json();
     expect([none.last_failure, none.slot_offer, none.chosen_slot]).toEqual([null, null, null]);
-    const noTry = (await get((await seed({ parcels: [{ attempts: 2, failedMinAgo: 60 }] })).tok)).json();
+    const noTry = (
+      await get((await seed({ parcels: [{ attempts: 2, failedMinAgo: 60 }] })).tok)
+    ).json();
     expect(noTry.last_failure).not.toBeNull();
     expect(noTry.slot_offer).toBeNull();
-    const late = (await get((await seed({ parcels: [{ attempts: 1, failedMinAgo: 25 * 60 }] })).tok)).json();
+    const late = (
+      await get((await seed({ parcels: [{ attempts: 1, failedMinAgo: 25 * 60 }] })).tok)
+    ).json();
     expect(late.last_failure).not.toBeNull();
     expect(late.slot_offer).toBeNull();
   });
@@ -294,14 +307,22 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     expect(Date.parse(item!.recipient_slot_end)).toBe(Date.parse(w1.end_at));
     // one outbox row: the template key and the order, no phone and no text
     expect(await slotRows()).toBe(base + 1);
-    const row = await one(`select payload from core.outbox where topic = 'sms.slot' and payload->>'order_id' = $1`, [s.order]);
+    const row = await one(
+      `select payload from core.outbox where topic = 'sms.slot' and payload->>'order_id' = $1`,
+      [s.order],
+    );
     expect(Object.keys(row.payload).sort()).toEqual(["end_at", "order_id", "start_at"]); // no phone, no text
     const sent = await slotSms();
     const mine = sent.filter((m) => m.text.includes(s.tracking));
     expect(mine).toHaveLength(1);
     expect(mine[0]!.phone).toBe("+21620555111");
     expect(mine[0]!.text).toMatch(/^GOFAST: the recipient of parcel /); // en: the sender account's language
-    const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(w1.start_at));
+    const hour = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Tunis",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(w1.start_at));
     expect(mine[0]!.text).toContain(hour);
     expect(mine[0]!.text).not.toContain("Destinataire Test");
     // replay: the same window, no new SMS, chosen_at unchanged
@@ -341,18 +362,26 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     });
     const offer = (await get(s.tok)).json().slot_offer;
     // the clock is the LATEST covered failure (30 min ago) + 24 h
-    expect(Math.abs(Date.parse(offer.answer_by) - (Date.now() - 30 * 60_000 + 24 * 3_600_000))).toBeLessThan(120_000);
+    expect(
+      Math.abs(Date.parse(offer.answer_by) - (Date.now() - 30 * 60_000 + 24 * 3_600_000)),
+    ).toBeLessThan(120_000);
     // the windows end before the EARLIEST covered failure (90 min ago) + 48 h
     for (const w of offer.windows)
-      expect(Date.parse(w.end_at)).toBeLessThanOrEqual(Date.now() - 90 * 60_000 + 48 * 3_600_000 + 120_000);
+      expect(Date.parse(w.end_at)).toBeLessThanOrEqual(
+        Date.now() - 90 * 60_000 + 48 * 3_600_000 + 120_000,
+      );
     expect((await patch(s.tok, { slot: offer.windows[0] })).statusCode).toBe(200);
     const items = await queue();
     expect(items.find((r) => r.parcel_id === s.parcels[0])!.recipient_slot_start).not.toBeNull();
     expect(items.find((r) => r.parcel_id === s.parcels[1])!.recipient_slot_start).not.toBeNull();
     expect(items.find((r) => r.parcel_id === s.parcels[2])!.recipient_slot_start).toBeNull();
     // dispatch moves the two parcels on (a new try): the choice is gone from the queue and from the link
-    await q(`update core.parcels set status = 'at_depot' where id = any($1::uuid[])`, [[s.parcels[0], s.parcels[1]]]);
-    const after = (await queue(["at_depot"])).filter((r) => [s.parcels[0], s.parcels[1]].includes(r.parcel_id));
+    await q(`update core.parcels set status = 'at_depot' where id = any($1::uuid[])`, [
+      [s.parcels[0], s.parcels[1]],
+    ]);
+    const after = (await queue(["at_depot"])).filter((r) =>
+      [s.parcels[0], s.parcels[1]].includes(r.parcel_id),
+    );
     expect(after.map((r) => r.recipient_slot_start)).toEqual([null, null]);
     expect((await get(s.tok)).json().chosen_slot).toBeNull();
   });
@@ -364,10 +393,22 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     await patch(s.tok, { slot: w });
     await q(`update core.parcels set status = 'in_transit' where id = $1`, [s.parcels[0]]);
     await q(`update core.parcels set status = 'delivery_failed' where id = $1`, [s.parcels[0]]);
-    const photo = (await one(`select id from core.mission_photos where mission_id = $1`, [s.mission])).id as string;
+    const photo = (
+      await one(`select id from core.mission_photos where mission_id = $1`, [s.mission])
+    ).id as string;
     expect(photo).toBeTruthy();
-    const file = (await one(`insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at) values ($1, 'image/jpeg', 2000, $2, now()) returning id`, [`photo/${randomUUID()}`, "b".repeat(64)])).id as string;
-    const ph2 = (await one(`insert into core.mission_photos (mission_id, file_id, driver_id) values ($1, $2, $3) returning id`, [s.mission, file, driverId])).id as string;
+    const file = (
+      await one(
+        `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at) values ($1, 'image/jpeg', 2000, $2, now()) returning id`,
+        [`photo/${randomUUID()}`, "b".repeat(64)],
+      )
+    ).id as string;
+    const ph2 = (
+      await one(
+        `insert into core.mission_photos (mission_id, file_id, driver_id) values ($1, $2, $3) returning id`,
+        [s.mission, file, driverId],
+      )
+    ).id as string;
     await q(
       `insert into core.mission_failures (order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, photo_id, occurred_at, received_at)
        values ($1, $2, $3, $4, $5, 'phoneUnreachable', $6, now(), now())`,
@@ -390,17 +431,36 @@ describe("SUI-03 R503 R903: the refusals write nothing", () => {
     expect(invalid.statusCode).toBe(422);
     expect(invalid.json().error.code).toBe("RULE_REFUSED");
     expect(invalid.json().error.fields).toEqual([{ name: "slot", reason: "slotInvalid" }]);
-    const half = await patch(s.tok, { slot: { start_at: offer.windows[0].start_at, end_at: offer.windows[1].end_at } });
+    const half = await patch(s.tok, {
+      slot: { start_at: offer.windows[0].start_at, end_at: offer.windows[1].end_at },
+    });
     expect(half.json().error.fields).toEqual([{ name: "slot", reason: "slotInvalid" }]);
     expect((await get(s.tok)).json().locale).toBe("fr");
-    expect((await one(`select recipient_locale from core.orders where id = $1`, [s.order])).recipient_locale).toBe("fr");
+    expect(
+      (await one(`select recipient_locale from core.orders where id = $1`, [s.order]))
+        .recipient_locale,
+    ).toBe("fr");
     expect(await slotRows()).toBe(base);
     const none = await seed({ parcels: [{ attempts: 0, failedMinAgo: null }] });
     const no = await patch(none.tok, { slot: bad });
     expect(no.statusCode).toBe(422);
     expect(no.json().error.fields).toEqual([{ name: "slot", reason: "slotNotOffered" }]);
-    expect((await one(`select count(*)::int as n from core.recipient_slot_choices where parcel_id = any($1::uuid[])`, [none.parcels])).n).toBe(0);
-    expect((await one(`select count(*)::int as n from core.recipient_slot_choices where parcel_id = any($1::uuid[])`, [s.parcels])).n).toBe(0);
+    expect(
+      (
+        await one(
+          `select count(*)::int as n from core.recipient_slot_choices where parcel_id = any($1::uuid[])`,
+          [none.parcels],
+        )
+      ).n,
+    ).toBe(0);
+    expect(
+      (
+        await one(
+          `select count(*)::int as n from core.recipient_slot_choices where parcel_id = any($1::uuid[])`,
+          [s.parcels],
+        )
+      ).n,
+    ).toBe(0);
   });
 
   it("T12 SUI-03 the answer delay gone: slotNotOffered; a window equal to the stored choice is still a 200 with nothing written", async () => {
@@ -410,14 +470,19 @@ describe("SUI-03 R503 R903: the refusals write nothing", () => {
     const w = (await get(s.tok)).json().slot_offer.windows[0];
     expect((await patch(s.tok, { slot: w })).statusCode).toBe(200);
     // the offer closes (the failure is now 25 h old)
-    await q(`update core.mission_failures set occurred_at = now() - interval '25 hours' where order_id = $1`, [s.order]);
+    await q(
+      `update core.mission_failures set occurred_at = now() - interval '25 hours' where order_id = $1`,
+      [s.order],
+    );
     const body = (await get(s.tok)).json();
     expect(body.slot_offer).toBeNull();
     expect(body.chosen_slot).toMatchObject(w);
     expect((await patch(s.tok, { slot: w })).statusCode).toBe(200);
     expect(await slotRows()).toBe(base + 1);
     const other = { start_at: "2030-01-01T08:00:00.000Z", end_at: "2030-01-01T10:00:00.000Z" };
-    expect((await patch(s.tok, { slot: other })).json().error.fields).toEqual([{ name: "slot", reason: "slotNotOffered" }]);
+    expect((await patch(s.tok, { slot: other })).json().error.fields).toEqual([
+      { name: "slot", reason: "slotNotOffered" },
+    ]);
   });
 
   it("T12 SUI-03 an ended order: landmark, position and slot are 409 orderEnded on that field (also for a replay), the language still changes", async () => {
@@ -484,7 +549,10 @@ describe("T50 R903 R904: the language of the link", () => {
   it("T50 SUI-03 the sender chose en, the recipient switches to ar: the link answers ar with the same number, codes and amount, and the next SMS to the recipient is ar", async () => {
     ip = "10.40.4.1";
     const s = await seed({ orderLocale: "en", senderLocale: "en" });
-    await q(`insert into core.delivery_codes (parcel_id, code_hash, code_sealed, expires_at) values ($1, 'h', 'x', now() + interval '1 day')`, [s.parcels[0]]);
+    await q(
+      `insert into core.delivery_codes (parcel_id, code_hash, code_sealed, expires_at) values ($1, 'h', 'x', now() + interval '1 day')`,
+      [s.parcels[0]],
+    );
     const before = (await get(s.tok)).json();
     expect(before.locale).toBe("en");
     const res = await patch(s.tok, { locale: "ar" });
@@ -493,11 +561,26 @@ describe("T50 R903 R904: the language of the link", () => {
     expect(matchesContract("patch", 200, after)).toBe(true);
     expect(after.locale).toBe("ar");
     expect((await get(s.tok)).json().locale).toBe("ar");
-    for (const k of ["tracking_number", "amount_due_millimes", "address", "sender_name", "parcels"] as const)
+    for (const k of [
+      "tracking_number",
+      "amount_due_millimes",
+      "address",
+      "sender_name",
+      "parcels",
+    ] as const)
       expect(after[k]).toEqual(before[k]);
     expect(after.tracking_number).toBe(s.tracking);
-    expect((await one(`select recipient_locale from core.orders where id = $1`, [s.order])).recipient_locale).toBe("ar");
-    const [payload] = await asApp(testDb, null, `select core.sms_tracking_payload($1::uuid) as p`, [s.order], "fastgo_worker");
+    expect(
+      (await one(`select recipient_locale from core.orders where id = $1`, [s.order]))
+        .recipient_locale,
+    ).toBe("ar");
+    const [payload] = await asApp(
+      testDb,
+      null,
+      `select core.sms_tracking_payload($1::uuid) as p`,
+      [s.order],
+      "fastgo_worker",
+    );
     expect(payload!.p.locale).toBe("ar");
     // the same language again is a replay: 200
     expect((await patch(s.tok, { locale: "ar" })).statusCode).toBe(200);
@@ -505,23 +588,34 @@ describe("T50 R903 R904: the language of the link", () => {
 });
 
 describe("SUI-03 D2: the landmark and the position", () => {
-  it("SUI-03 landmark replaces the landmark of this order's delivery address only; \"\" clears it; a saved address of the address book is copied, not edited", async () => {
+  it('SUI-03 landmark replaces the landmark of this order\'s delivery address only; "" clears it; a saved address of the address book is copied, not edited', async () => {
     ip = "10.40.5.1";
     const s = await seed();
     expect((await get(s.tok)).json().landmark).toBe("Près de la mosquée");
     const res = await patch(s.tok, { landmark: "En face de la pharmacie" });
     expect(res.statusCode).toBe(200);
     expect(res.json().landmark).toBe("En face de la pharmacie");
-    expect((await one(`select landmark from core.addresses where id = $1`, [s.dropAddr])).landmark).toBe("En face de la pharmacie");
+    expect(
+      (await one(`select landmark from core.addresses where id = $1`, [s.dropAddr])).landmark,
+    ).toBe("En face de la pharmacie");
     expect((await patch(s.tok, { landmark: "" })).json().landmark).toBeNull();
     // the address book's own row
     const b = await seed({ saved: true });
     const res2 = await patch(b.tok, { landmark: "Chez le boulanger" });
     expect(res2.statusCode).toBe(200);
     expect(res2.json().landmark).toBe("Chez le boulanger");
-    expect((await one(`select landmark, archived_at from core.addresses where id = $1`, [b.dropAddr])).landmark).toBe("Près de la mosquée");
-    expect((await one(`select archived_at from core.recipients where id = $1`, [b.recipient])).archived_at).toBeNull();
-    const now = await one(`select r.id as rid, a.id as aid, a.archived_at, r.archived_at as rarch from core.orders o join core.recipients r on r.id = o.recipient_id join core.addresses a on a.id = r.address_id where o.id = $1`, [b.order]);
+    expect(
+      (await one(`select landmark, archived_at from core.addresses where id = $1`, [b.dropAddr]))
+        .landmark,
+    ).toBe("Près de la mosquée");
+    expect(
+      (await one(`select archived_at from core.recipients where id = $1`, [b.recipient]))
+        .archived_at,
+    ).toBeNull();
+    const now = await one(
+      `select r.id as rid, a.id as aid, a.archived_at, r.archived_at as rarch from core.orders o join core.recipients r on r.id = o.recipient_id join core.addresses a on a.id = r.address_id where o.id = $1`,
+      [b.order],
+    );
     expect(now.rid).not.toBe(b.recipient);
     expect(now.aid).not.toBe(b.dropAddr);
     expect(now.archived_at).not.toBeNull();
@@ -537,13 +631,20 @@ describe("SUI-03 D2: the landmark and the position", () => {
     const body = res.json();
     expect(body.position_shared_at).not.toBeNull();
     expect(JSON.stringify(body)).not.toContain("36.8065");
-    const first = (await one(`select shared_at, lat, lng, accuracy_m from core.recipient_positions where order_id = $1`, [s.order]));
+    const first = await one(
+      `select shared_at, lat, lng, accuracy_m from core.recipient_positions where order_id = $1`,
+      [s.order],
+    );
     expect([first.lat, first.lng, first.accuracy_m]).toEqual([36.8065, 10.1815, 18.5]);
     const again = await patch(s.tok, { position: pos });
     expect(again.json().position_shared_at).toBe(body.position_shared_at);
     const moved = await patch(s.tok, { position: { ...pos, lat: 36.81 } });
-    expect(Date.parse(moved.json().position_shared_at)).toBeGreaterThanOrEqual(Date.parse(body.position_shared_at));
-    expect((await one(`select lat from core.recipient_positions where order_id = $1`, [s.order])).lat).toBe(36.81);
+    expect(Date.parse(moved.json().position_shared_at)).toBeGreaterThanOrEqual(
+      Date.parse(body.position_shared_at),
+    );
+    expect(
+      (await one(`select lat from core.recipient_positions where order_id = $1`, [s.order])).lat,
+    ).toBe(36.81);
     // the staff queue and the order detail columns carry no position
     expect(JSON.stringify(await queue())).not.toContain("36.81");
   });
@@ -551,15 +652,25 @@ describe("SUI-03 D2: the landmark and the position", () => {
   it("SUI-03 the driver of the delivery leg gets recipient_position from accepted on, never while proposed, on the pickup leg, finished, or after the order ended", async () => {
     ip = "10.40.5.3";
     const s = await seed();
-    await patch(s.tok, { landmark: "Près de l'école", position: { lat: 36.8, lng: 10.2, accuracy_m: 12 } });
+    await patch(s.tok, {
+      landmark: "Près de l'école",
+      position: { lat: 36.8, lng: 10.2, accuracy_m: 12 },
+    });
     const set = (status: string) =>
-      q(`update core.missions set status = $2, finished_at = case when $2 = 'finished' then now() end where id = $1`, [s.mission, status]);
+      q(
+        `update core.missions set status = $2, finished_at = case when $2 = 'finished' then now() end where id = $1`,
+        [s.mission, status],
+      );
     await set("proposed");
     expect((await driverView(s.mission))!.delivery_position_lat).toBeNull();
     expect((await driverView(s.mission))!.delivery_note).toBeNull();
     await set("accepted");
     const v = (await driverView(s.mission))!;
-    expect([v.delivery_position_lat, v.delivery_position_lng, v.delivery_position_accuracy_m]).toEqual([36.8, 10.2, 12]);
+    expect([
+      v.delivery_position_lat,
+      v.delivery_position_lng,
+      v.delivery_position_accuracy_m,
+    ]).toEqual([36.8, 10.2, 12]);
     expect(Date.parse(v.delivery_position_shared_at)).toBeLessThanOrEqual(Date.now());
     expect(v.delivery_note).toBe("Près de l'école");
     await set("arrived");
@@ -570,7 +681,9 @@ describe("SUI-03 D2: the landmark and the position", () => {
     await q(`update core.missions set kind = 'pickup' where id = $1`, [s.mission]);
     expect((await driverView(s.mission))!.delivery_position_lat).toBeNull();
     await q(`update core.missions set kind = 'delivery' where id = $1`, [s.mission]);
-    await q(`update core.orders set status = 'delivered', ended_at = now() where id = $1`, [s.order]);
+    await q(`update core.orders set status = 'delivered', ended_at = now() where id = $1`, [
+      s.order,
+    ]);
     expect((await driverView(s.mission))!.delivery_position_lat).toBeNull();
   });
 
@@ -579,12 +692,22 @@ describe("SUI-03 D2: the landmark and the position", () => {
     const live = await seed();
     const expired = await seed();
     const ended = await seed();
-    for (const s of [live, expired, ended]) await patch(s.tok, { position: { lat: 36.8, lng: 10.2, accuracy_m: 12 } });
-    await q(`update core.recipient_links set expires_at = now() - interval '1 minute' where order_id = $1`, [expired.order]);
+    for (const s of [live, expired, ended])
+      await patch(s.tok, { position: { lat: 36.8, lng: 10.2, accuracy_m: 12 } });
+    await q(
+      `update core.recipient_links set expires_at = now() - interval '1 minute' where order_id = $1`,
+      [expired.order],
+    );
     await q(`update core.orders set status = 'delivered' where id = $1`, [ended.order]);
-    await q(`update core.orders set ended_at = now() - interval '25 hours' where id = $1`, [ended.order]);
+    await q(`update core.orders set ended_at = now() - interval '25 hours' where id = $1`, [
+      ended.order,
+    ]);
     expect(await runPurgeRecipientPositions(workerDb)).toBeGreaterThanOrEqual(2);
-    const left = (await q(`select order_id from core.recipient_positions where order_id = any($1::uuid[])`, [[live.order, expired.order, ended.order]])).rows.map((r) => r.order_id);
+    const left = (
+      await q(`select order_id from core.recipient_positions where order_id = any($1::uuid[])`, [
+        [live.order, expired.order, ended.order],
+      ])
+    ).rows.map((r) => r.order_id);
     expect(left).toEqual([live.order]);
   });
 
@@ -593,8 +716,14 @@ describe("SUI-03 D2: the landmark and the position", () => {
     const lines: string[] = [];
     const orig = process.stdout.write.bind(process.stdout);
     const origErr = process.stderr.write.bind(process.stderr);
-    process.stdout.write = ((c: string | Uint8Array) => (lines.push(String(c)), true)) as typeof process.stdout.write;
-    process.stderr.write = ((c: string | Uint8Array) => (lines.push(String(c)), true)) as typeof process.stderr.write;
+    process.stdout.write = ((c: string | Uint8Array) => (
+      lines.push(String(c)),
+      true
+    )) as typeof process.stdout.write;
+    process.stderr.write = ((c: string | Uint8Array) => (
+      lines.push(String(c)),
+      true
+    )) as typeof process.stderr.write;
     const s = await seed();
     try {
       await patch(s.tok, { position: { lat: 36.123456, lng: 10.654321, accuracy_m: 9 } });

@@ -11,13 +11,22 @@ import type { WorkerWarn } from "./tracking-sms.ts";
 /** T12: the outbox topic of the sender's SMS "the recipient picked a window". The row holds the order and the window only. */
 export const SLOT_SMS_TOPIC = "sms.slot";
 const MAX_ATTEMPTS = 3;
-const templates = { fr: fr.apiSms.slotChosen, ar: ar.apiSms.slotChosen, en: en.apiSms.slotChosen } as const;
+const templates = {
+  fr: fr.apiSms.slotChosen,
+  ar: ar.apiSms.slotChosen,
+  en: en.apiSms.slotChosen,
+} as const;
 type Locale = keyof typeof templates;
 const logger = new Logger("worker");
 const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
 
 /** The text: the tracking number and the window in Tunis time (R903 languages), nothing else about the recipient. */
-export function slotText(locale: string, trackingNumber: string, startAt: string, endAt: string): string {
+export function slotText(
+  locale: string,
+  trackingNumber: string,
+  startAt: string,
+  endAt: string,
+): string {
   const l: Locale = locale in templates ? (locale as Locale) : "fr";
   return templates[l]
     .replace("{tracking_number}", trackingNumber)
@@ -26,7 +35,11 @@ export function slotText(locale: string, trackingNumber: string, startAt: string
     .replace("{to}", formatDate(endAt, l, "time"));
 }
 
-type Row = { id: string; attempts: number; payload: { order_id?: string; start_at?: string; end_at?: string } };
+type Row = {
+  id: string;
+  attempts: number;
+  payload: { order_id?: string; start_at?: string; end_at?: string };
+};
 
 /**
  * One pass over the sender's slot SMS of the outbox, as the tracking SMS: each row in its own savepoint; the phone, the number and the language
@@ -47,12 +60,16 @@ export async function runSlotSms(
     ).rows as Row[];
     let closed = 0;
     for (const row of rows) {
-      let found: { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
+      let found:
+        { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
       try {
         found = await tx.transaction(
           async (sp) =>
-            (await sp.execute(sql`select core.sms_slot_payload(${row.payload.order_id ?? null}::uuid) as p`))
-              .rows[0] as typeof found,
+            (
+              await sp.execute(
+                sql`select core.sms_slot_payload(${row.payload.order_id ?? null}::uuid) as p`,
+              )
+            ).rows[0] as typeof found,
         );
       } catch (error) {
         const code = pgCode(error) ?? "unknown";
@@ -69,7 +86,12 @@ export async function runSlotSms(
           try {
             await sender.send(
               found.p.phone,
-              slotText(found.p.locale, found.p.tracking_number, row.payload.start_at, row.payload.end_at),
+              slotText(
+                found.p.locale,
+                found.p.tracking_number,
+                row.payload.start_at,
+                row.payload.end_at,
+              ),
             );
             done = true;
           } catch {
@@ -93,9 +115,14 @@ export async function runSlotSms(
 
 /** R406: the recipient's shared position is erased once no link of the order works. Returns how many were erased. */
 export const POSITION_ERASE_EVERY_MS = 5 * 60_000;
-export async function runPurgeRecipientPositions(db: Db, now: () => Date = () => new Date()): Promise<number> {
+export async function runPurgeRecipientPositions(
+  db: Db,
+  now: () => Date = () => new Date(),
+): Promise<number> {
   return db.withWorker(async (tx) => {
-    const r = await tx.execute(sql`select core.purge_recipient_positions(${now()}::timestamptz) as n`);
+    const r = await tx.execute(
+      sql`select core.purge_recipient_positions(${now()}::timestamptz) as n`,
+    );
     return Number((r.rows[0] as { n: number }).n);
   });
 }

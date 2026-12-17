@@ -836,7 +836,9 @@ export class OrdersRepo implements OrdersPort {
   ): Promise<RecipientLinkRaw | null> {
     return this.run(null, async (tx) => {
       const locked = (
-        await tx.execute(sql`select core.recipient_link_lock(${tokenHash}, ${at}::timestamptz) as ok`)
+        await tx.execute(
+          sql`select core.recipient_link_lock(${tokenHash}, ${at}::timestamptz) as ok`,
+        )
       ).rows as Raw[];
       if (locked[0]?.ok !== true) return null;
       const current = await this.linkFacts(tx, tokenHash, at);

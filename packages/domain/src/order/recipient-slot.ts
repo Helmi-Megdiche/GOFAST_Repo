@@ -46,7 +46,10 @@ export function recipientSlotOffer(
       const start = tunisTimeToUtc(at, d, w.start);
       const end = tunisTimeToUtc(at, d, w.end);
       if (start > at && end <= leaves)
-        windows.push({ startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() });
+        windows.push({
+          startAt: new Date(start).toISOString(),
+          endAt: new Date(end).toISOString(),
+        });
     }
   }
   windows.sort((a, b) => a.startAt.localeCompare(b.startAt));

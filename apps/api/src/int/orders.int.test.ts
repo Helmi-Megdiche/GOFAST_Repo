@@ -361,7 +361,11 @@ describe("definer functions", () => {
       "photo_file",
       "pickup_arrivals",
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
+      "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
+      "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
+      "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
+      "recipient_link_lock", // GH-38 SUI-03 (0057): the order lock of the PATCH, owned by fastgo_order_writer
       "recipient_link_view", // GH-38 (0053): the page of the recipient's link, owned by fastgo_public_reader, called by the app
       "record_order_created",
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
@@ -375,6 +379,7 @@ describe("definer functions", () => {
       "session_account",
       "set_driver_duty",
       "set_password",
+      "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
       "staff_totp_enrol",
       "staff_totp_failed",
@@ -529,6 +534,10 @@ describe("definer functions", () => {
       const orderWriter = [
         "record_order_created",
         "sms_tracking_payload",
+        "sms_slot_payload", // GH-38 SUI-03 (0057)
+        "purge_recipient_positions", // GH-38 SUI-03 (0057)
+        "recipient_link_apply", // GH-38 SUI-03 (0057)
+        "recipient_link_lock", // GH-38 SUI-03 (0057)
         "mint_recipient_link", // GH-38 (0053)
         "assert_order_actor",
         "auto_confirm_order",
@@ -573,6 +582,8 @@ describe("definer functions", () => {
         app: ![
           "account_for_login",
           "sms_tracking_payload",
+          "sms_slot_payload", // GH-38 SUI-03: the worker only
+          "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
           "assert_order_actor",
           "loss_json", // GH-26: internal, called by the other definers only
@@ -587,6 +598,8 @@ describe("definer functions", () => {
         ro: false,
         worker:
           f.proname === "sms_tracking_payload" ||
+          f.proname === "sms_slot_payload" ||
+          f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||
           f.proname === "run_offer_timeouts",
       });

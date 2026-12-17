@@ -80,7 +80,9 @@ export function startWorkerLoops(
 
   loop("sms", every.smsMs, () =>
     runSmsOutbox(db, deps.sender)
-      .then(() => (deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined))
+      .then(() =>
+        deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
+      )
       // SUI-03 (T12): the sender hears which window the recipient picked
       .then(() => runSlotSms(db, deps.sender)),
   );

@@ -55,7 +55,13 @@ export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
 };
 export type RecipientLinkExtra = {
   ended: boolean;
-  failed: { parcel_id: string; attempts: number; failure_id: string; reason_code: string; at: string }[];
+  failed: {
+    parcel_id: string;
+    attempts: number;
+    failure_id: string;
+    reason_code: string;
+    at: string;
+  }[];
   choices: { parcel_id: string; start_at: string; end_at: string; chosen_at: string }[];
   position_shared_at: string | null;
 };
@@ -898,7 +904,9 @@ export class OrdersService {
       })),
       last_failure: latest
         ? {
-            reason_code: latest.reason_code as NonNullable<RecipientLinkOut["last_failure"]>["reason_code"],
+            reason_code: latest.reason_code as NonNullable<
+              RecipientLinkOut["last_failure"]
+            >["reason_code"],
             at: latest.at,
           }
         : null,
@@ -969,12 +977,17 @@ export class OrdersService {
         covered.length > 0 &&
         covered.every((f) => {
           const c = stored.get(f.parcel_id);
-          return c !== undefined && Date.parse(c.start_at) === start && Date.parse(c.end_at) === end;
+          return (
+            c !== undefined && Date.parse(c.start_at) === start && Date.parse(c.end_at) === end
+          );
         });
       if (!replay) {
         const offer = this.offerOf(failed);
-        if (!offer) throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotNotOffered" }]);
-        if (!offer.windows.some((w) => Date.parse(w.startAt) === start && Date.parse(w.endAt) === end))
+        if (!offer)
+          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotNotOffered" }]);
+        if (
+          !offer.windows.some((w) => Date.parse(w.startAt) === start && Date.parse(w.endAt) === end)
+        )
           throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
         slot = { start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString() };
       }
