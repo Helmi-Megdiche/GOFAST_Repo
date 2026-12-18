@@ -1957,7 +1957,6 @@
       "user": "الحساب",
       "alerts": {
         "label": "التنبيهات",
-        "dismiss": "إغلاق التنبيه",
         "openOrder": "عرض الطلب",
         "openDriver": "عرض السائق",
         "kind": {
@@ -1974,7 +1973,10 @@
           "proofTampered": "يبدو أن إثبات تسليم قد تم تعديله",
           "proofStateChanged": "الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم",
           "driverAlertsRepeated": "أحد السائقين يطلق تنبيهات متكررة"
-        }
+        },
+        "dismissFor": "إغلاق التنبيه: {text}",
+        "openOrderFor": "عرض الطلب: {text}",
+        "openDriverFor": "عرض السائق: {text}"
       }
     },
     "orders": {

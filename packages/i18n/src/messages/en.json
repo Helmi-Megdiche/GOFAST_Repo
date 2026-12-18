@@ -1957,7 +1957,6 @@
       "user": "Account",
       "alerts": {
         "label": "Alerts",
-        "dismiss": "Dismiss the alert",
         "openOrder": "Open the order",
         "openDriver": "Open the driver",
         "kind": {
@@ -1974,7 +1973,10 @@
           "proofTampered": "A proof of delivery looks altered",
           "proofStateChanged": "Order <n></n>: state changed after the proof of delivery",
           "driverAlertsRepeated": "A driver keeps raising alerts"
-        }
+        },
+        "dismissFor": "Dismiss the alert: {text}",
+        "openOrderFor": "Open the order: {text}",
+        "openDriverFor": "Open the driver: {text}"
       }
     },
     "orders": {

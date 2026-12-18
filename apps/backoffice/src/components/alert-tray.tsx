@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon, Ltr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
@@ -13,42 +14,54 @@ import { useLiveAlerts } from "./live";
 export function AlertTray() {
   const t = useTranslations("backoffice.shell.alerts");
   const { alerts, dismiss } = useLiveAlerts();
+  // The live region is always in the page (and visible, just empty) so a screen reader hears what is added; the named list exists only
+  // when there is something in it.
   return (
-    <div role="status" aria-label={t("label")} className="flex flex-col gap-2 empty:hidden">
-      {alerts.map((alert) => {
-        const target = alertTarget(alert);
-        return (
-          <div
-            key={alert.alert_id}
-            className="flex items-start gap-2.5 rounded-lg bg-warning-light px-3.5 py-3 text-sm text-alert-warning"
-          >
-            <Icon name="warn" className="mt-px" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p>
-                {t.rich(`kind.${alert.kind}`, {
-                  n: () => <Ltr mono>{alert.tracking_number ?? "–"}</Ltr>,
-                })}
-              </p>
-              {target ? (
-                <Link
-                  href={target as never}
-                  className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
+    <div role="status" className="flex flex-col gap-2">
+      {alerts.length ? (
+        <ul aria-label={t("label")} className="flex flex-col gap-2">
+          {alerts.map((alert) => {
+            const target = alertTarget(alert);
+            const ref = alert.tracking_number ?? "–";
+            // The kind sentence as plain text: it makes the name of each button and link unique among the alerts.
+            const text = ([] as ReactNode[])
+              .concat(t.rich(`kind.${alert.kind}`, { n: () => ref }))
+              .join("");
+            return (
+              <li
+                key={alert.alert_id}
+                className="flex items-start gap-2.5 rounded-lg bg-warning-light px-3.5 py-3 text-sm text-alert-warning"
+              >
+                <Icon name="warn" className="mt-px" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p>
+                    {t.rich(`kind.${alert.kind}`, {
+                      n: () => <Ltr mono>{alert.tracking_number ?? "–"}</Ltr>,
+                    })}
+                  </p>
+                  {target ? (
+                    <Link
+                      href={target as never}
+                      aria-label={t(alert.order_id ? "openOrderFor" : "openDriverFor", { text })}
+                      className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {alert.order_id ? t("openOrder") : t("openDriver")}
+                    </Link>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  aria-label={t("dismissFor", { text })}
+                  onClick={() => dismiss(alert.alert_id)}
+                  className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  {alert.order_id ? t("openOrder") : t("openDriver")}
-                </Link>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              aria-label={t("dismiss")}
-              onClick={() => dismiss(alert.alert_id)}
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <Icon name="x" />
-            </button>
-          </div>
-        );
-      })}
+                  <Icon name="x" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </div>
   );
 }

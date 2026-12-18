@@ -1957,7 +1957,6 @@
       "user": "Compte",
       "alerts": {
         "label": "Alertes",
-        "dismiss": "Fermer l'alerte",
         "openOrder": "Voir la commande",
         "openDriver": "Voir le livreur",
         "kind": {
@@ -1974,7 +1973,10 @@
           "proofTampered": "Une preuve de remise semble modifiée",
           "proofStateChanged": "Commande <n></n> : l'état a changé après la preuve de remise",
           "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition"
-        }
+        },
+        "dismissFor": "Fermer l'alerte : {text}",
+        "openOrderFor": "Voir la commande : {text}",
+        "openDriverFor": "Voir le livreur : {text}"
       }
     },
     "orders": {

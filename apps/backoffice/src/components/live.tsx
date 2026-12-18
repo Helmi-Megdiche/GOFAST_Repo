@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -22,6 +23,9 @@ import {
   type LiveAlert,
 } from "@/lib/live";
 import { useSession } from "./session";
+
+/** The contract's provisional heartbeat (packages/contract/live.md), used until `ready` says the real one. */
+const DEFAULT_HEARTBEAT_SECONDS = 25;
 
 type Listener = { names: readonly string[]; onChange: () => void };
 
@@ -62,28 +66,42 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       for (const l of [...listeners.current])
         if (name === null || l.names.includes(name)) l.onChange();
     };
-    const armSilence = (seconds: number) => {
+    // Before `ready` the heartbeat is not known: the default of the contract (25 s) applies until the first frame says otherwise.
+    const armSilence = (seconds: number, ws: WebSocket) => {
       clearTimeout(silence);
-      silence = setTimeout(() => socket?.close(), 2 * seconds * 1000);
+      silence = setTimeout(() => dropSilent(ws), 2 * seconds * 1000);
+    };
+    // A half-open link may never answer a close: drop its handlers, close it and reconnect at once.
+    const dropSilent = (ws: WebSocket) => {
+      if (stopped || socket !== ws) return;
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      socket = null;
+      try {
+        ws.close();
+      } catch {
+        // already closed
+      }
+      retry = setTimeout(connect, backoffDelay(attempt++));
     };
 
     const connect = () => {
       if (stopped) return;
       let opened = false;
-      let beat = 0;
+      let beat = DEFAULT_HEARTBEAT_SECONDS;
       const ws = new WebSocket(liveUrl(window.location));
       socket = ws;
       ws.onopen = () => {
         opened = true;
+        armSilence(beat, ws);
       };
       ws.onmessage = (e) => {
         if (stopped || socket !== ws) return;
         const frame = parseFrame(e.data);
         if (!frame) return;
-        if (beat > 0) armSilence(beat);
+        armSilence(beat, ws);
         if (frame.type === "ready") {
           beat = frame.heartbeatSeconds;
-          armSilence(beat);
+          armSilence(beat, ws);
           attempt = 0;
           if (wasReady) notify(null);
           wasReady = true;
@@ -134,19 +152,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
   }, [client]);
 
-  const value = useMemo<Value>(
-    () => ({
-      subscribe: (listener) => {
-        listeners.current.add(listener);
-        return () => {
-          listeners.current.delete(listener);
-        };
-      },
-      alerts,
-      dismiss: (id) => setAlerts((list) => list.filter((a) => a.alert_id !== id)),
-    }),
-    [alerts],
+  // `subscribe` and `dismiss` never change, so a screen does not subscribe again on every alert.
+  const subscribe = useCallback<Value["subscribe"]>((listener) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+  const dismiss = useCallback<Value["dismiss"]>(
+    (id) => setAlerts((list) => list.filter((a) => a.alert_id !== id)),
+    [],
   );
+  const value = useMemo<Value>(() => ({ subscribe, alerts, dismiss }), [subscribe, alerts, dismiss]);
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }
 

@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@/lib/api";
+import { createDebounce } from "@/lib/debounce";
 import { useLive } from "../live";
 import { useSession } from "../session";
 
 /** After a live event the read waits this long, so a burst of events asks the API once. */
 export const LIVE_DEBOUNCE_MS = 300;
+/** Provisional: while events keep coming less than 300 ms apart, the read still runs about every 2 s. */
+export const LIVE_MAX_WAIT_MS = 2000;
 
 // The screen is unmounted while the session reads again, so "already asked" lives here. A 401 while GET /v1/me still says signed in would
 // otherwise loop: the session is asked once per read, then the screen shows the failure.
@@ -17,7 +20,8 @@ let askedFor: string | null = null;
  * read GET /v1/me again, which sends the person to sign-in (the guard decides, not the screen).
  *
  * `live` names the events (LIVE2) that make the answer stale. One of them, a reconnect or a resync reads again quietly: after a short
- * debounce, and the answer on screen stays until the new one arrives (no loading flash).
+ * debounce (with a maximum wait), and the answer on screen stays until the new one arrives (no loading flash). A quiet read that does not
+ * end in `ok` keeps the good answer on screen instead of the error.
  */
 export function useRead<T extends { status: string }>(
   load: (client: ApiClient) => Promise<T>,
@@ -29,16 +33,31 @@ export function useRead<T extends { status: string }>(
   const [round, setRound] = useState(0);
   // A quiet read: `tick` re-runs the effect without changing what the answer is keyed on, so the previous answer stays shown.
   const [tick, setTick] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const quiet = useRef(false);
+  const debounce = useRef<ReturnType<typeof createDebounce> | null>(null);
+  useEffect(() => {
+    const d = createDebounce(
+      () => {
+        quiet.current = true;
+        setTick((n) => n + 1);
+      },
+      LIVE_DEBOUNCE_MS,
+      LIVE_MAX_WAIT_MS,
+    );
+    debounce.current = d;
+    return () => {
+      d.cancel();
+      debounce.current = null;
+    };
+  }, []);
   useLive(live ?? [], () => {
-    if (!live?.length) return;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setTick((n) => n + 1), LIVE_DEBOUNCE_MS);
+    if (live?.length) debounce.current?.call();
   });
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => {
     let live = true;
+    const isQuiet = quiet.current;
+    quiet.current = false;
     void load(client).then((answer) => {
       if (!live) return;
       let shown = answer;
@@ -50,7 +69,12 @@ export function useRead<T extends { status: string }>(
         }
         shown = { status: "unavailable" } as T;
       } else askedFor = null;
-      setDone({ key: `${key}#${round}`, answer: shown });
+      const at = `${key}#${round}`;
+      setDone((prev) =>
+        isQuiet && shown.status !== "ok" && prev?.key === at && prev.answer.status === "ok"
+          ? prev
+          : { key: at, answer: shown },
+      );
     });
     return () => {
       live = false;

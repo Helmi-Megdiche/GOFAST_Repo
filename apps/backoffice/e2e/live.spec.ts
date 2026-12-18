@@ -73,7 +73,7 @@ test("T42 R303 logistics sees a missionRefusals alert live on A06 and the queue 
   const before = reads(api, "/v1/dispatch/queue");
 
   live.send(alertFrame("missionRefusals"));
-  const tray = page.getByRole("status", { name: "Alertes" });
+  const tray = page.getByRole("list", { name: "Alertes" });
   await expect(tray).toContainText("Commande FG-7K4M-2QXP : refusée plusieurs fois, à réaffecter");
   await expect(tray.locator("bdi[dir=ltr]")).toHaveText("FG-7K4M-2QXP");
   await expect(tray.getByRole("link", { name: "Voir la commande" })).toHaveAttribute(
@@ -87,7 +87,7 @@ test("T42 R303 logistics sees a missionRefusals alert live on A06 and the queue 
   await expect(page.getByText("FG-7K4M-2QXP").first()).toBeVisible();
 
   await tray.getByRole("button", { name: "Fermer l'alerte" }).click();
-  await expect(tray.getByRole("link")).toHaveCount(0);
+  await expect(tray).toHaveCount(0);
   expect(api.unexpected).toEqual([]);
 });
 
@@ -113,7 +113,7 @@ test("T45 R701 logistics sees a ceilingWarn alert live on A22 and the list reads
       driver_id: DRIVER,
     }),
   );
-  const tray = page.getByRole("status", { name: "Alertes" });
+  const tray = page.getByRole("list", { name: "Alertes" });
   await expect(tray).toContainText("Un livreur approche de son plafond d'espèces");
   await expect(tray.getByRole("link", { name: "Voir le livreur" })).toHaveAttribute(
     "href",
@@ -133,8 +133,10 @@ test("T42 R303 an event id seen twice reads once, and at most five notices stay,
   const again = missionStatus();
   const before = reads(api, "/v1/dispatch/queue");
   live.send(again);
-  live.send(again);
   await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBe(before + 1);
+  // The repeat comes after the debounce (300 ms) has run: only the seen-ids set can stop it from reading again.
+  await page.waitForTimeout(700);
+  live.send(again);
   await page.waitForTimeout(700);
   expect(reads(api, "/v1/dispatch/queue")).toBe(before + 1);
 
@@ -147,7 +149,7 @@ test("T42 R303 an event id seen twice reads once, and at most five notices stay,
     "FG-AAAA-0006",
   ])
     live.send(alertFrame("missionRefusals", { tracking_number: t }));
-  const items = page.getByRole("status", { name: "Alertes" }).locator("bdi");
+  const items = page.getByRole("list", { name: "Alertes" }).locator("bdi");
   await expect(items).toHaveCount(5);
   await expect(items.first()).toHaveText("FG-AAAA-0006");
   await expect(items.last()).toHaveText("FG-AAAA-0002");
