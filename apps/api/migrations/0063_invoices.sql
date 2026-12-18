@@ -109,8 +109,13 @@ end $$;
 create trigger invoice_lines_guard before update or delete on gestion.invoice_lines
   for each row execute function gestion.invoice_lines_guard();
 -- TRUNCATE is not a row event: a statement trigger closes it too.
+create function gestion.invoices_no_truncate() returns trigger
+  language plpgsql set search_path = pg_catalog as $$
+begin
+  raise exception 'R602: an issued invoice is never deleted' using errcode = 'restrict_violation';
+end $$;
 create trigger invoices_no_truncate before truncate on gestion.invoices
-  for each statement execute function gestion.invoice_lines_guard();
+  for each statement execute function gestion.invoices_no_truncate();
 create trigger invoice_lines_no_truncate before truncate on gestion.invoice_lines
   for each statement execute function gestion.invoice_lines_guard();
 
@@ -149,19 +154,28 @@ begin
   -- R601 "canceled with a fee": only `applies`. PROVISIONAL (INV1): a fee of 0 gives no invoice; `backOfficeDecides` waits for the decision.
   if o.status = 'canceled' and (o.cancel_fee is distinct from 'applies' or coalesce(o.cancel_fee_millimes, 0) = 0) then return null; end if;
 
-  -- PROVISIONAL (INV1): the customer is the account that owns the order, else the one that created it (a merchant order has no owner account),
-  -- else the company's oldest member (`created_by` is emptied when its account is erased). With none of them the order has NO invoice: ending an
-  -- order must never fail on billing (the case is reported in the open questions of INV1).
-  v_customer := coalesce(o.owner_account_id, o.created_by,
-                         (select m.account_id from core.company_members m where m.company_id = o.owner_company_id order by m.created_at, m.account_id limit 1));
+  -- PROVISIONAL (INV1): the customer is the account that owns the order. A company order has no owner account: its customer is the account
+  -- that created it ONLY when that account is a current member of the company (a phone order, BO-04, is created by staff: review of #348),
+  -- else the company's oldest member (`created_by` is also emptied when its account is erased). With none of them the order has NO invoice:
+  -- ending an order must never fail on billing (the case is reported in the open questions of INV1).
+  if o.owner_company_id is null then
+    v_customer := o.owner_account_id;
+  else
+    select m.account_id into v_customer from core.company_members m
+      where m.company_id = o.owner_company_id and m.account_id = o.created_by;
+    if v_customer is null then
+      select m.account_id into v_customer from core.company_members m
+        where m.company_id = o.owner_company_id order by m.created_at, m.account_id limit 1;
+    end if;
+  end if;
   if v_customer is null then return null; end if;
 
   if o.owner_company_id is not null then
     select c.legal_name, c.tax_number, a.line into v_name, v_tax, v_address
       from core.companies c left join core.addresses a on a.id = c.billing_address_id where c.id = o.owner_company_id;
   else
-    -- PROVISIONAL (INV1): an account with no name is billed under its phone number.
-    select coalesce(nullif(btrim(full_name), ''), phone_e164) into v_name from core.accounts where id = v_customer;
+    -- PROVISIONAL (INV1): an account with no name is billed as '-' (never its phone: the snapshot outlives a closed account, R105).
+    select nullif(btrim(full_name), '') into v_name from core.accounts where id = v_customer;
     v_address := null;
     v_tax := null;
   end if;
@@ -255,7 +269,7 @@ grant select (id, order_id, position) on core.parcels to fastgo_invoice_writer;
 create policy invoice_writer_select on core.parcels for select to fastgo_invoice_writer using (true);
 grant select (parcel_id, order_id, amount_millimes) on core.return_charges to fastgo_invoice_writer;
 create policy invoice_writer_select on core.return_charges for select to fastgo_invoice_writer using (true);
-grant select (id, full_name, phone_e164) on core.accounts to fastgo_invoice_writer;
+grant select (id, full_name) on core.accounts to fastgo_invoice_writer;
 create policy invoice_writer_select on core.accounts for select to fastgo_invoice_writer using (true);
 grant select (id, legal_name, tax_number, billing_address_id) on core.companies to fastgo_invoice_writer;
 create policy invoice_writer_select on core.companies for select to fastgo_invoice_writer using (true);

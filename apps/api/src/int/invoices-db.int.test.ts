@@ -167,6 +167,22 @@ describe("T22 R601 R603: the invoice of a delivered order", () => {
     });
   });
 
+  it("R601 BO-04 (review of #348): a company order created by someone who is not a member (a phone order by staff) is billed to the company's member, never to its creator", async () => {
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner') on conflict do nothing",
+      [merchants.companyA, merchants.userA],
+    );
+    const o = await seedOrder(db, merchants, priv, { segment: "b2b", total: 4000 });
+    // userB is no member of company A: it stands for the agent who took the order by phone (created_by = the agent, 0041).
+    await q("alter table core.orders disable trigger orders_freeze");
+    await q("update core.orders set created_by = $2 where id = $1", [o.id, merchants.userB]);
+    await q("alter table core.orders enable trigger orders_freeze");
+    await end(o.id, "delivered");
+    const [inv] = await invoicesOf(o.id);
+    expect(inv).toMatchObject({ customer_id: merchants.userA, company_id: merchants.companyA });
+    expect(inv!.customer_id).not.toBe(merchants.userB);
+  });
+
   it("T22: the VAT and the stamp are copied from the order when it has them, and counted in the total", async () => {
     const o = await order();
     await q(
