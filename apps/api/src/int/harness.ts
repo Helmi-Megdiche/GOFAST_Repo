@@ -94,6 +94,11 @@ export async function startTestDb(opts: { migrationsDir?: string } = {}): Promis
   await superClient.query(
     "grant fastgo_cash_writer to fastgo_migrator with inherit false, set true",
   );
+  // Migration 0063 (INV1, FIN-01) hands the invoice issuer to this role; the same lines are in infra/servers/db-setup.sql.
+  await superClient.query("create role fastgo_invoice_writer nologin");
+  await superClient.query(
+    "grant fastgo_invoice_writer to fastgo_migrator with inherit false, set true",
+  );
   // The postgis image already creates the extension in POSTGRES_DB; a real host does it in the infra script.
   await superClient.query("create extension if not exists postgis");
   // Migration 0039 (GH-221): trigram indexes for the staff search by name; the same line is in infra/servers/db-setup.sql.

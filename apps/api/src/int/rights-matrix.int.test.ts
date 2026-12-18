@@ -9,6 +9,7 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { invoicesOptions } from "../invoices/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
@@ -110,6 +111,7 @@ beforeAll(async () => {
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
+    invoicesOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -292,6 +294,13 @@ async function newOrder(owner: Actor, pending = false) {
   const res = await call("POST", "/v1/orders", { body, cookie: owner.cookie, key: randomUUID() });
   expect(res.statusCode).toBe(201);
   return res.json() as { id: string; status: string; tracking_number: string };
+}
+/** INV1: a delivered order of `owner`; the trigger of 0063 makes its invoice in the same commit. */
+async function newInvoice(owner: Actor): Promise<string> {
+  const order = await newOrder(owner);
+  await q("update core.orders set status = 'delivered' where id = $1", [order.id]);
+  return (await q("select id from gestion.invoices where source_order_id = $1", [order.id])).rows[0]
+    .id as string;
 }
 const orderRows = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
 const orderState = async (id: string) =>
@@ -496,6 +505,9 @@ let shared: {
   quote: { id: string };
   individualTicket: string;
   merchantTicket: string;
+  /** INV1: the invoice of a delivered order of each customer (made by the database when the order ended). */
+  individualInvoice: string;
+  merchantInvoice: string;
 };
 async function seedShared() {
   for (const role of SIGNED_IN_ROLES) {
@@ -507,6 +519,8 @@ async function seedShared() {
     quote: await newQuote(),
     individualTicket: await newTicket(actors.individual!),
     merchantTicket: await newTicket(actors.merchant!),
+    individualInvoice: await newInvoice(actors.individual!),
+    merchantInvoice: await newInvoice(actors.merchant!),
   };
 }
 
@@ -708,6 +722,14 @@ const DEFS: Record<string, Def> = {
         snapshot: async () => String((await q("select count(*) as n from core.tickets")).rows[0].n),
       };
     },
+  },
+  listInvoices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/invoices" }) },
+  getInvoice: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
+    }),
   },
   listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
   getTicket: {
@@ -1280,6 +1302,59 @@ describe("EX06 EX07: an owner sees and cancels their own orders, another's is a 
     expect((await cancel(stranger.cookie)).statusCode).toBe(404);
     expect(await orderState(order.id)).toContain("confirmed");
     expect((await cancel(colleague.cookie)).statusCode).toBe(200);
+  });
+});
+
+describe("EX09: a customer sees their own invoices, another's is a 404 like an unknown id", () => {
+  for (const role of ["individual", "merchant"] as const) {
+    it(`EX09 ${role}: B reads A's invoice (404, same body as an unknown id) and it is not in B's list; A reads it and lists it`, async () => {
+      const a = await account(role);
+      const b = await account(role);
+      const invoice = await newInvoice(a);
+      const own = await call("GET", `/v1/invoices/${invoice}`, { cookie: a.cookie });
+      expect(own.statusCode).toBe(200);
+      expect(own.json().id).toBe(invoice);
+      const [x, y] = sameError(
+        await call("GET", `/v1/invoices/${invoice}`, { cookie: b.cookie }),
+        await call("GET", `/v1/invoices/${randomUUID()}`, { cookie: b.cookie }),
+      );
+      expect(x.status).toBe(404);
+      expect(x).toEqual(y);
+      const ids = async (cookie: string) =>
+        (
+          (await call("GET", "/v1/invoices?limit=100", { cookie })).json().items as { id: string }[]
+        ).map((i) => i.id);
+      expect(await ids(b.cookie)).not.toContain(invoice);
+      expect(await ids(a.cookie)).toContain(invoice);
+    });
+  }
+  it("EX09: an individual cannot reach a merchant's invoice, nor a merchant an individual's (404)", async () => {
+    for (const [who, invoice] of [
+      [actors.individual!, shared.merchantInvoice],
+      [actors.merchant!, shared.individualInvoice],
+    ] as const) {
+      const [x, y] = sameError(
+        await call("GET", `/v1/invoices/${invoice}`, { cookie: who.cookie }),
+        await call("GET", `/v1/invoices/${randomUUID()}`, { cookie: who.cookie }),
+      );
+      expect(x.status).toBe(404);
+      expect(x).toEqual(y);
+    }
+  });
+  it("EX09: a member of the company reads the company's invoice whoever ordered; another company's member gets 404", async () => {
+    const owner = await account("merchant");
+    const colleague = await account("merchant", owner.company);
+    const stranger = await account("merchant");
+    const invoice = await newInvoice(colleague);
+    expect(
+      (await call("GET", `/v1/invoices/${invoice}`, { cookie: owner.cookie })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call("GET", `/v1/invoices/${invoice}`, { cookie: colleague.cookie })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call("GET", `/v1/invoices/${invoice}`, { cookie: stranger.cookie })).statusCode,
+    ).toBe(404);
   });
 });
 
