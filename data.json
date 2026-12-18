@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-18T21:51:18Z",
+    "readAt":  "2026-12-18T22:51:13Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -255,32 +255,23 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-                {
-                    "n":  348,
-                    "title":  "INV1 FIN-01 R601 R602 R603 T22 T19: invoices made when an order ends, GET /v1/invoices (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "7 passed, 5 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                },
-                {
-                    "n":  340,
-                    "title":  "LIVE2 BO-05 BO-06 R303 R701 T42 T45: push live events to the back office (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "17 of 17 passed",
-                    "group":  "approval",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                }
+
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "14 passed, 1 running on 6cc27a1 (Merge PR #347: INV1 contract for the invoices)"
+                       "detail":  "13 passed, 1 running on e872cf8 (Merge PR #340: LIVE2 push live events to the back office)"
                    },
     "merged":  [
+                   {
+                       "n":  340,
+                       "title":  "LIVE2 BO-05 BO-06 R303 R701 T42 T45: push live events to the back office",
+                       "at":  "2026-12-18T22:38:55Z"
+                   },
+                   {
+                       "n":  348,
+                       "title":  "INV1 FIN-01 R601 R602 R603 T22 T19: invoices made when an order ends, GET /v1/invoices",
+                       "at":  "2026-12-18T22:06:52Z"
+                   },
                    {
                        "n":  347,
                        "title":  "INV1 FIN-01 R601 R603: contract for the invoices",
@@ -310,16 +301,6 @@
                        "n":  337,
                        "title":  "BO-04 DR06: back-office edit order screen with price preview",
                        "at":  "2026-12-18T20:02:44Z"
-                   },
-                   {
-                       "n":  338,
-                       "title":  "LIVE1: /v1/live WebSocket in the ws process",
-                       "at":  "2026-12-18T19:46:54Z"
-                   },
-                   {
-                       "n":  336,
-                       "title":  "LIVE1: contract for the /v1/live WebSocket",
-                       "at":  "2026-12-18T19:32:21Z"
                    }
                ]
 }
