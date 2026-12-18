@@ -774,6 +774,64 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
 | `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
 | `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
+| `backoffice.orders.edit.addressHint` | العنوان المعدَّل يفقد موضعه على الخريطة وقد يحتاج إلى تحقق. | Une adresse modifiée perd son repère sur la carte et peut demander une vérification. | [ ] |
+| `backoffice.orders.edit.back` | العودة إلى الطلب | Retour à la commande | [ ] |
+| `backoffice.orders.edit.countFixed` | لا يمكن تغيير عدد الطرود. | Le nombre de colis ne peut pas changer. | [ ] |
+| `backoffice.orders.edit.currentSlot` | الموعد الحالي: <start></start> إلى <end></end> | Créneau actuel : <start></start> à <end></end> | [ ] |
+| `backoffice.orders.edit.error` | تعذّر تحميل الطلب أو المعتمديات. | La commande ou les délégations n'ont pas pu être chargées. | [ ] |
+| `backoffice.orders.edit.errors.addressUnconfirmed` | يجب التحقق من هذا العنوان: صحّحه أو غيّر المعتمدية. | Cette adresse doit être vérifiée : corrigez-la ou changez la délégation. | [ ] |
+| `backoffice.orders.edit.errors.codAboveCeiling` | بهذا السعر الجديد يتجاوز مبلغ النقد في الطلب السقف المسموح به. | Avec ce nouveau prix, les espèces de la commande dépassent le plafond autorisé. | [ ] |
+| `backoffice.orders.edit.errors.invalid` | رُفض التعديل. تحقق من الحقول. | La modification est refusée. Vérifiez les champs. | [ ] |
+| `backoffice.orders.edit.errors.missionOpen` | لدى سائق مهمة الاستلام بالفعل. أزل السائق من المهمة أولًا ثم عدّل الطلب. | Un livreur a déjà la mission d'enlèvement. Retirez d'abord le livreur de la mission, puis modifiez la commande. | [ ] |
+| `backoffice.orders.edit.errors.notEditable` | لم يعد بالإمكان تعديل هذا الطلب: تغيّرت حالته. | Cette commande ne peut plus être modifiée : son état a changé. | [ ] |
+| `backoffice.orders.edit.errors.parcelCountChanged` | لا يمكن تغيير عدد الطرود. | Le nombre de colis ne peut pas changer. | [ ] |
+| `backoffice.orders.edit.errors.quoteChanged` | تغيّر السعر. اعرض السعر الجديد من جديد. | Le prix a changé. Voyez le nouveau prix de nouveau. | [ ] |
+| `backoffice.orders.edit.errors.rejected` | رُفض الطلب. أعد تحميل الصفحة. | La demande est refusée. Rechargez la page. | [ ] |
+| `backoffice.orders.edit.errors.tooHeavy` | هذا الطرد يتجاوز الوزن الأقصى. | Ce colis dépasse le poids maximal. | [ ] |
+| `backoffice.orders.edit.errors.unavailable` | لا تستجيب الخدمة. أعد المحاولة: لن يُطبَّق التعديل مرتين. | Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois. | [ ] |
+| `backoffice.orders.edit.fields.parcel_content` | المحتوى | Contenu | [ ] |
+| `backoffice.orders.edit.fields.parcel_declared_value_millimes` | القيمة المصرّح بها | Valeur déclarée | [ ] |
+| `backoffice.orders.edit.fields.parcel_fragile` | طرد هش | Colis fragile | [ ] |
+| `backoffice.orders.edit.fields.parcel_packaging` | تغليف GOFAST | Emballage GOFAST | [ ] |
+| `backoffice.orders.edit.fields.parcel_parcels` | وزن الطرود | Poids des colis | [ ] |
+| `backoffice.orders.edit.fields.parcel_type` | نوع الشحنة | Type d'envoi | [ ] |
+| `backoffice.orders.edit.fields.recipient_address` | عنوان التسليم | Adresse de livraison | [ ] |
+| `backoffice.orders.edit.fields.recipient_instructions` | التعليمات | Instructions | [ ] |
+| `backoffice.orders.edit.fields.recipient_name` | اسم المستلم | Nom du destinataire | [ ] |
+| `backoffice.orders.edit.fields.recipient_phone` | هاتف المستلم | Téléphone du destinataire | [ ] |
+| `backoffice.orders.edit.fields.recipient_sms_locale` | لغة الرسالة النصية | Langue du SMS | [ ] |
+| `backoffice.orders.edit.fields.sender_address` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `backoffice.orders.edit.fields.sender_name` | اسم المرسل | Nom de l'expéditeur | [ ] |
+| `backoffice.orders.edit.fields.sender_slot` | موعد الاستلام | Créneau d'enlèvement | [ ] |
+| `backoffice.orders.edit.fields.service_code` | الخدمة | Service | [ ] |
+| `backoffice.orders.edit.fields.service_slot` | موعد التسليم | Créneau de livraison | [ ] |
+| `backoffice.orders.edit.forOrder` | الطلب <code></code>: يُعاد حساب السعر قبل أي تعديل. | Commande <code></code> : le prix est recalculé avant toute modification. | [ ] |
+| `backoffice.orders.edit.landmarkHint` | اتركه فارغًا للإبقاء على المعلم الحالي. إذا تغيّر العنوان أو المعتمدية، يُستبدل العنوان كاملًا: أعد كتابة المعلم. | Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère. | [ ] |
+| `backoffice.orders.edit.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
+| `backoffice.orders.edit.no` | لا | Non | [ ] |
+| `backoffice.orders.edit.notEditable.text` | لا يمكن تعديل الطلب إلا ما دام مستلَمًا أو مؤكَّدًا، قبل الاستلام من المرسل. | Une commande ne se modifie que tant qu'elle est reçue ou confirmée, avant l'enlèvement. | [ ] |
+| `backoffice.orders.edit.notEditable.title` | لم يعد بالإمكان تعديل هذا الطلب | Cette commande ne peut plus être modifiée | [ ] |
+| `backoffice.orders.edit.open` | تعديل | Modifier | [ ] |
+| `backoffice.orders.edit.phoneHint` | الرقم الجديد يُبطل روابط التتبع القديمة ويرسل رسالة نصية جديدة إلى المستلم. | Un nouveau numéro met fin aux anciens liens de suivi et envoie un nouveau SMS au destinataire. | [ ] |
+| `backoffice.orders.edit.price.changes` | ما سيتغيّر | Ce qui change | [ ] |
+| `backoffice.orders.edit.price.confirm` | تأكيد التعديل (<total></total>) | Confirmer la modification (<total></total>) | [ ] |
+| `backoffice.orders.edit.price.confirming` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.orders.edit.price.empty` | عدّل ما يلزم ثم اطلب السعر الجديد. | Modifiez ce qu'il faut, puis demandez le nouveau prix. | [ ] |
+| `backoffice.orders.edit.price.hint` | لا يُحفظ شيء قبل التأكيد. | Rien n'est enregistré avant la confirmation. | [ ] |
+| `backoffice.orders.edit.price.new` | المجموع الجديد | Nouveau total | [ ] |
+| `backoffice.orders.edit.price.noChanges` | لا يتغيّر أي حقل. | Aucun champ ne change. | [ ] |
+| `backoffice.orders.edit.price.nothing` | لا شيء للتعديل. | Rien à modifier. | [ ] |
+| `backoffice.orders.edit.price.preview` | عرض السعر الجديد | Voir le nouveau prix | [ ] |
+| `backoffice.orders.edit.price.previewing` | جارٍ حساب السعر… | Calcul du prix… | [ ] |
+| `backoffice.orders.edit.price.previous` | المجموع السابق | Total précédent | [ ] |
+| `backoffice.orders.edit.price.title` | السعر الجديد | Nouveau prix | [ ] |
+| `backoffice.orders.edit.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.edit.success.text` | المجموع الجديد: <total></total>. | Nouveau total : <total></total>. | [ ] |
+| `backoffice.orders.edit.success.title` | تم تعديل الطلب | Commande modifiée | [ ] |
+| `backoffice.orders.edit.title` | تعديل الطلب | Modifier la commande | [ ] |
+| `backoffice.orders.edit.unchanged` | اتركه فارغًا للإبقاء على القيمة الحالية. | Laissez vide pour garder la valeur actuelle. | [ ] |
+| `backoffice.orders.edit.unchangedOption` | بدون تغيير | Inchangé | [ ] |
+| `backoffice.orders.edit.yes` | نعم | Oui | [ ] |
 | `backoffice.orders.list.apply` | تصفية | Filtrer | [ ] |
 | `backoffice.orders.list.caption` | قائمة الطلبات | Liste des commandes | [ ] |
 | `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |

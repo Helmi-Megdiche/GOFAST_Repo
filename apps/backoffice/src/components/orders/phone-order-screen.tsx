@@ -15,11 +15,9 @@ import {
   RadioCard,
   Select,
   Textarea,
-  type SelectProps,
 } from "@fastgo/ui";
-import { slotDay, type Slot } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
-import { formatDate, type Locale } from "@fastgo/i18n";
+import type { Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   emptyForm,
@@ -48,6 +46,7 @@ import {
 import { DateTime, Money, Name } from "../format";
 import { useSession } from "../session";
 import { useRole } from "./order-actions";
+import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
@@ -731,81 +730,11 @@ function CustomerNote({ lookup, refusal }: { lookup: Lookup; refusal?: string })
   }
 }
 
-function FieldError({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="alert" className="text-2xs font-medium text-danger">
-      {children}
-    </p>
-  );
-}
-
 /** The return fee of the catalog, or its placeholder while GOFAST has not set it. */
 function FeeAmount({ catalog }: { catalog: Catalog }) {
   const p = useTranslations("placeholders");
   const fee = catalog.extras.find((extra) => extra.code === "return")?.fee_millimes ?? null;
   return fee === null ? <Ltr>{p("fee")}</Ltr> : <Money millimes={fee} />;
-}
-
-/** Inside a Field: the id, the required mark and the error links of the Field go to the select (`rest`). */
-type PickerProps = Omit<SelectProps, "value" | "onChange" | "children"> & {
-  placeholder: string;
-  value: string;
-  onChange: (id: string) => void;
-};
-
-function ZoneSelect({
-  zones,
-  placeholder,
-  value,
-  onChange,
-  ...rest
-}: PickerProps & { zones: { id: string; label: string }[] }) {
-  return (
-    <Select {...rest} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{placeholder}</option>
-      {zones.map((zone) => (
-        <option key={zone.id} value={zone.id}>
-          {zone.label}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-function SlotSelect({
-  slots,
-  placeholder,
-  label,
-  value,
-  onChange,
-  ...rest
-}: PickerProps & { slots: Slot[]; label: (slot: Slot) => string }) {
-  return (
-    <Select {...rest} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{placeholder}</option>
-      {slots.map((slot) => (
-        <option key={slot.id} value={slot.id}>
-          {label(slot)}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-/** "Aujourd'hui, de 11 h à 13 h": the day is worked out from the start instant at display time (as the web). Times in Africa/Tunis. */
-function useSlotLabel() {
-  const t = useTranslations("order.slot");
-  const locale = useLocale() as Locale;
-  return (now: number) => (slot: Slot) => {
-    const times = {
-      start: formatDate(slot.startUtc, locale, "time"),
-      end: formatDate(slot.endUtc, locale, "time"),
-    };
-    const day = slotDay(slot, now);
-    return day === "other"
-      ? t("onDate", { ...times, date: formatDate(slot.startUtc, locale, "date") })
-      : t(day, times);
-  };
 }
 
 /** R204: every line of the quote in the order the API gives, then the total. A line with no amount yet shows its placeholder, never 0. */

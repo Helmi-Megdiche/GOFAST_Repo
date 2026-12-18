@@ -22,6 +22,7 @@ import {
 import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
+import { canEdit } from "@/lib/edit-order";
 import { canCancel, canConfirm } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { DateTime, Money } from "../format";
@@ -88,6 +89,7 @@ function Found({
 }) {
   const t = useTranslations("backoffice.orders.detail");
   const actions = useTranslations("backoffice.orders.actions");
+  const edit = useTranslations("backoffice.orders.edit");
   const role = useRole();
   const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   const offers = useTranslations("offers");
@@ -109,6 +111,16 @@ function Found({
             {role && canConfirm(role, order.status) ? (
               <Button size="sm" onClick={() => setDialog("confirm")}>
                 {actions("confirm")}
+              </Button>
+            ) : null}
+            {role && canEdit(role, order.status) ? (
+              <Button
+                as={Link}
+                href={`/commandes/${order.id}/modifier`}
+                size="sm"
+                variant="secondary"
+              >
+                {edit("open")}
               </Button>
             ) : null}
             {role && canCancel(role, order.cancel_option.option) ? (

@@ -2209,6 +2209,76 @@
         "retryCreate": "Réessayer",
         "checkOrders": "Voir la liste des commandes",
         "frozen": "Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes."
+      },
+      "edit": {
+        "title": "Modifier la commande",
+        "forOrder": "Commande <code></code> : le prix est recalculé avant toute modification.",
+        "open": "Modifier",
+        "back": "Retour à la commande",
+        "loading": "Chargement de la commande…",
+        "error": "La commande ou les délégations n'ont pas pu être chargées.",
+        "retry": "Réessayer",
+        "notEditable": {
+          "title": "Cette commande ne peut plus être modifiée",
+          "text": "Une commande ne se modifie que tant qu'elle est reçue ou confirmée, avant l'enlèvement."
+        },
+        "unchanged": "Laissez vide pour garder la valeur actuelle.",
+        "unchangedOption": "Inchangé",
+        "yes": "Oui",
+        "no": "Non",
+        "currentSlot": "Créneau actuel : <start></start> à <end></end>",
+        "countFixed": "Le nombre de colis ne peut pas changer.",
+        "addressHint": "Une adresse modifiée perd son repère sur la carte et peut demander une vérification.",
+        "phoneHint": "Un nouveau numéro met fin aux anciens liens de suivi et envoie un nouveau SMS au destinataire.",
+        "price": {
+          "title": "Nouveau prix",
+          "empty": "Modifiez ce qu'il faut, puis demandez le nouveau prix.",
+          "hint": "Rien n'est enregistré avant la confirmation.",
+          "preview": "Voir le nouveau prix",
+          "previewing": "Calcul du prix…",
+          "confirm": "Confirmer la modification (<total></total>)",
+          "confirming": "Enregistrement…",
+          "nothing": "Rien à modifier.",
+          "changes": "Ce qui change",
+          "noChanges": "Aucun champ ne change.",
+          "previous": "Total précédent",
+          "new": "Nouveau total"
+        },
+        "fields": {
+          "sender_name": "Nom de l'expéditeur",
+          "sender_address": "Adresse d'enlèvement",
+          "sender_slot": "Créneau d'enlèvement",
+          "recipient_name": "Nom du destinataire",
+          "recipient_phone": "Téléphone du destinataire",
+          "recipient_address": "Adresse de livraison",
+          "recipient_instructions": "Instructions",
+          "recipient_sms_locale": "Langue du SMS",
+          "parcel_type": "Type d'envoi",
+          "parcel_parcels": "Poids des colis",
+          "parcel_content": "Contenu",
+          "parcel_declared_value_millimes": "Valeur déclarée",
+          "parcel_fragile": "Colis fragile",
+          "parcel_packaging": "Emballage GOFAST",
+          "service_code": "Service",
+          "service_slot": "Créneau de livraison"
+        },
+        "success": {
+          "title": "Commande modifiée",
+          "text": "Nouveau total : <total></total>."
+        },
+        "errors": {
+          "notEditable": "Cette commande ne peut plus être modifiée : son état a changé.",
+          "missionOpen": "Un livreur a déjà la mission d'enlèvement. Retirez d'abord le livreur de la mission, puis modifiez la commande.",
+          "quoteChanged": "Le prix a changé. Voyez le nouveau prix de nouveau.",
+          "codAboveCeiling": "Avec ce nouveau prix, les espèces de la commande dépassent le plafond autorisé.",
+          "addressUnconfirmed": "Cette adresse doit être vérifiée : corrigez-la ou changez la délégation.",
+          "parcelCountChanged": "Le nombre de colis ne peut pas changer.",
+          "tooHeavy": "Ce colis dépasse le poids maximal.",
+          "invalid": "La modification est refusée. Vérifiez les champs.",
+          "rejected": "La demande est refusée. Rechargez la page.",
+          "unavailable": "Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois."
+        },
+        "landmarkHint": "Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère."
       }
     },
     "incidents": {

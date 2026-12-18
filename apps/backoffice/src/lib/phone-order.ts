@@ -104,7 +104,7 @@ export function parseCount(input: string): number | null {
 }
 
 /** "2" or "2,5" kg (one decimal at most, as the web) to whole grams, without a float. */
-function parseWeightG(input: string): number | null {
+export function parseWeightG(input: string): number | null {
   const match = /^(\d{1,3})(?:\.(\d))?$/.exec(toLatinDigits(input).trim().replace(",", "."));
   if (!match) return null;
   const grams = Number(match[1]) * 1000 + Number(match[2] ?? "0") * 100;
