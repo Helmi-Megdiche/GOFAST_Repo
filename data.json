@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-18T20:51:37Z",
+    "readAt":  "2026-12-18T21:51:18Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -256,12 +256,12 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  344,
-                    "title":  "LIVE3 LIV-03 R303 R305 T42: live offers to the driver app, callOnly from the live channel (draft)",
+                    "n":  348,
+                    "title":  "INV1 FIN-01 R601 R602 R603 T22 T19: invoices made when an order ends, GET /v1/invoices (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "green",
-                    "detail":  "15 of 15 passed",
-                    "group":  "approval",
+                    "checks":  "running",
+                    "detail":  "7 passed, 5 running",
+                    "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
@@ -269,18 +269,33 @@
                     "n":  340,
                     "title":  "LIVE2 BO-05 BO-06 R303 R701 T42 T45: push live events to the back office (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "6 passed, 8 running",
-                    "group":  "running",
+                    "checks":  "green",
+                    "detail":  "17 of 17 passed",
+                    "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "14 passed, 1 running on ad0f2fa (Merge PR #341: LIVE3 contract for the driver\u0027s live missions)"
+                       "detail":  "14 passed, 1 running on 6cc27a1 (Merge PR #347: INV1 contract for the invoices)"
                    },
     "merged":  [
+                   {
+                       "n":  347,
+                       "title":  "INV1 FIN-01 R601 R603: contract for the invoices",
+                       "at":  "2026-12-18T21:37:17Z"
+                   },
+                   {
+                       "n":  346,
+                       "title":  "SUI-03 LIV-04: driver app shows the recipient\u0027s shared position and corrected landmark (APPRP)",
+                       "at":  "2026-12-18T21:13:54Z"
+                   },
+                   {
+                       "n":  344,
+                       "title":  "LIVE3 LIV-03 R303 R305 T42: live offers to the driver app, callOnly from the live channel",
+                       "at":  "2026-12-18T20:51:23Z"
+                   },
                    {
                        "n":  341,
                        "title":  "LIVE3 LIV-03 R303 R305: contract for the driver\u0027s live missions and callOnly",
@@ -305,21 +320,6 @@
                        "n":  336,
                        "title":  "LIVE1: contract for the /v1/live WebSocket",
                        "at":  "2026-12-18T19:32:21Z"
-                   },
-                   {
-                       "n":  329,
-                       "title":  "BO-04 DR04: back-office phone order screen (A04)",
-                       "at":  "2026-12-18T01:25:00Z"
-                   },
-                   {
-                       "n":  334,
-                       "title":  "BO-04 DR06: edit an order before pickup with a new price (API, migration 0059)",
-                       "at":  "2026-12-18T00:50:39Z"
-                   },
-                   {
-                       "n":  333,
-                       "title":  "BO-04 DR06: contract, edit an order before pickup (PATCH /v1/orders/{id})",
-                       "at":  "2026-12-18T00:05:05Z"
                    }
                ]
 }
