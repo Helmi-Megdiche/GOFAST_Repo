@@ -11,7 +11,7 @@ import type { ApiClient } from "./api";
 import type { Order, OrderDetail } from "./orders";
 import { parseWeightG, type Code, type Problems } from "./phone-order";
 
-// BO-04 DR06 (A05): change an order before pickup. PATCH /v1/orders/{id} twice, as the API defines it: with `accepted_total_millimes: null`
+// BO-04 DR06 (the edit screen): change an order before pickup. PATCH /v1/orders/{id} twice, as the API defines it: with `accepted_total_millimes: null`
 // it answers the new price and the fields that would change and writes nothing; sent again with that total it writes. Only the fields
 // that changed are sent (an address whole, as the API replaces it whole). No price is computed here.
 // PROVISIONAL (the order read by A03 does not carry them): landmarks, instructions, SMS language, content, declared value, packaging and

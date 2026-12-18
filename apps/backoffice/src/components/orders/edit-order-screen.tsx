@@ -40,7 +40,7 @@ import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
 /**
- * A05 (BO-04, DR06): change an order before pickup. The form starts as the order is stored; "See the new price" asks PATCH /v1/orders/{id}
+ * The edit screen (BO-04, DR06): change an order before pickup. The form starts as the order is stored; "See the new price" asks PATCH /v1/orders/{id}
  * with a null total (nothing is written), the panel shows what changes and both totals, "Confirm" sends the same fields with the total
  * of that answer. Any edit of the form clears the preview. Not on the form: the customer, the sender's phone, the payment, the COD and
  * the number of parcels (the API does not change them). Fields the order does not return start empty, and empty means "unchanged".
@@ -262,18 +262,19 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
     return (
       <>
         <PageHeader title={t("title")} />
-        <div ref={doneRef} tabIndex={-1} role="status" className="outline-none">
-          <Alert tone="success">
-            <div className="flex flex-col items-start gap-2">
-              <b>{t("success.title")}</b>
-              <span>
-                {t.rich("success.text", { total: () => <Money millimes={done.total_millimes} /> })}
-              </span>
-              <Button as={Link} href={`/commandes/${order.id}`} size="sm" variant="secondary">
-                {t("back")}
-              </Button>
-            </div>
-          </Alert>
+        <div
+          ref={doneRef}
+          tabIndex={-1}
+          role="status"
+          className="flex flex-col items-start gap-2 rounded-lg bg-success-light px-3.5 py-3 text-sm text-alert-success outline-none"
+        >
+          <b>{t("success.title")}</b>
+          <span>
+            {t.rich("success.text", { total: () => <Money millimes={done.total_millimes} /> })}
+          </span>
+          <Button as={Link} href={`/commandes/${order.id}`} size="sm" variant="secondary">
+            {t("back")}
+          </Button>
         </div>
       </>
     );
@@ -290,12 +291,8 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
         title={t("title")}
         subtitle={t.rich("forOrder", { code: () => <Ltr>{order.tracking_number}</Ltr> })}
       />
-      {alerted ? (
-        <Alert tone={alerted === "quoteChanged" ? "warning" : "error"}>
-          {t(`errors.${alerted}`)}
-        </Alert>
-      ) : null}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {alerted ? <Alert tone="error">{t(`errors.${alerted}`)}</Alert> : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <form id="eo-form" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6">
           <fieldset
             disabled={busy !== null}
@@ -643,6 +640,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
               type="button"
               size="lg"
               fullWidth
+              className="h-auto min-h-12 py-2 text-center whitespace-normal"
               disabled={busy !== null}
               aria-busy={busy === "confirm" || undefined}
               onClick={() => send("confirm")}

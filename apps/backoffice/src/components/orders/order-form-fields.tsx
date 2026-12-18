@@ -5,7 +5,7 @@ import { Select, type SelectProps } from "@fastgo/ui";
 import { slotDay, type Slot } from "@fastgo/domain";
 import { formatDate, type Locale } from "@fastgo/i18n";
 
-// The pickers and the field error that the two order forms share: A04 (the order by phone) and A05 (the edit screen).
+// The pickers and the field error that the two order forms share: A04 (the order by phone) and the edit screen (BO-04 DR06).
 
 export function FieldError({ children }: { children: React.ReactNode }) {
   return (

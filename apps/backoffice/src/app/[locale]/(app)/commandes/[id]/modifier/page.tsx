@@ -1,7 +1,7 @@
 import { EditOrderScreen } from "@/components/orders/edit-order-screen";
 import { resolveLocale } from "@/lib/page";
 
-/** A05 (BO-04, DR06): change an order before pickup. The id is read in the browser by the screen; an id that is not a uuid is "not found". */
+/** The edit screen (BO-04, DR06): change an order before pickup. The id is read in the browser by the screen; an id that is not a uuid is "not found". */
 export default async function EditOrderPage({
   params,
 }: {
