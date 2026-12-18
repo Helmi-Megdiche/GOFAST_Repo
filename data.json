@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-18T19:51:25Z",
+    "readAt":  "2026-12-18T20:51:37Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -256,31 +256,46 @@
     "autoEveryMin":  60,
     "prs":  [
                 {
-                    "n":  339,
-                    "title":  "LIVE2 BO-05 BO-06 R303 R701: contract for the back-office live events (draft)",
+                    "n":  344,
+                    "title":  "LIVE3 LIV-03 R303 R305 T42: live offers to the driver app, callOnly from the live channel (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "0 passed, 5 running",
-                    "group":  "running",
+                    "checks":  "green",
+                    "detail":  "15 of 15 passed",
+                    "group":  "approval",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 },
                 {
-                    "n":  337,
-                    "title":  "BO-04 DR06: back-office edit order screen with price preview (draft)",
+                    "n":  340,
+                    "title":  "LIVE2 BO-05 BO-06 R303 R701 T42 T45: push live events to the back office (draft)",
                     "author":  "Helmi-Megdiche",
-                    "checks":  "red",
-                    "detail":  "3 failed, 12 passed",
-                    "group":  "red",
+                    "checks":  "running",
+                    "detail":  "6 passed, 8 running",
+                    "group":  "running",
                     "gate":  "Review",
                     "login":  "Helmi-Megdiche"
                 }
             ],
     "mainChecks":  {
                        "state":  "running",
-                       "detail":  "10 passed, 3 running on 83096cc (Merge PR #338: LIVE1 /v1/live WebSocket in the ws process)"
+                       "detail":  "14 passed, 1 running on ad0f2fa (Merge PR #341: LIVE3 contract for the driver\u0027s live missions)"
                    },
     "merged":  [
+                   {
+                       "n":  341,
+                       "title":  "LIVE3 LIV-03 R303 R305: contract for the driver\u0027s live missions and callOnly",
+                       "at":  "2026-12-18T20:37:20Z"
+                   },
+                   {
+                       "n":  339,
+                       "title":  "LIVE2 BO-05 BO-06 R303 R701: contract for the back-office live events",
+                       "at":  "2026-12-18T20:18:18Z"
+                   },
+                   {
+                       "n":  337,
+                       "title":  "BO-04 DR06: back-office edit order screen with price preview",
+                       "at":  "2026-12-18T20:02:44Z"
+                   },
                    {
                        "n":  338,
                        "title":  "LIVE1: /v1/live WebSocket in the ws process",
@@ -305,21 +320,6 @@
                        "n":  333,
                        "title":  "BO-04 DR06: contract, edit an order before pickup (PATCH /v1/orders/{id})",
                        "at":  "2026-12-18T00:05:05Z"
-                   },
-                   {
-                       "n":  332,
-                       "title":  "FE-08: city and offer pages, sitemap and structured data",
-                       "at":  "2026-12-17T22:52:27Z"
-                   },
-                   {
-                       "n":  331,
-                       "title":  "FE-09: audience measurement after consent (Matomo, self-hosted)",
-                       "at":  "2026-12-17T22:25:12Z"
-                   },
-                   {
-                       "n":  330,
-                       "title":  "SUI-04 R503 GH-38: recipient SMS at departure, failure, delivery; return after 24 h",
-                       "at":  "2026-12-17T21:44:26Z"
                    }
                ]
 }
