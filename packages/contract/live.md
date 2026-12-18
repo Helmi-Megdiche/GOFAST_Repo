@@ -67,3 +67,16 @@ the transaction of the change, so every writer emits it:
 | `alert.created`  | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
 
 A screen that shows the state reads it again by REST on the event (and after `ready` and `resync`); the event says only what changed.
+
+## Events of the driver app (LIVE3)
+
+| Name             | Written when                                                       | Received by                             |
+| ---------------- | ------------------------------------------------------------------ | --------------------------------------- |
+| `driver.mission` | a mission is created or its `status` changes (trigger on missions) | the mission's driver (his account) only |
+
+The data is `LiveDriverMission` (`schemas/live.yaml`). The app reads `GET /v1/missions` again on it, so an offer and its countdown (LIV-03,
+R303) show at once instead of at the next poll; it keeps a slow poll as a safety net.
+
+The driver's phone being on the channel also feeds the dispatch (R305, `callOnly`, provisional): the `ws` process stamps the phone each time
+the session is checked (on open and at each heartbeat). A phone whose channel was not open within `driver_presence_seconds` cannot receive an
+offer in the app: the dispatcher calls the driver (`via: phone`, BO-07).
