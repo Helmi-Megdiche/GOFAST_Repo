@@ -322,7 +322,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
                     onChange={(e) => setSender({ address: e.target.value })}
                   />
                 </Field>
-                <Field label={sender("landmark")} hint={t("unchanged")}>
+                <Field label={sender("landmark")} hint={t("landmarkHint")}>
                   <Input
                     autoComplete="off"
                     value={form.sender.landmark}
@@ -397,7 +397,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
                     onChange={(e) => setRecipient({ address: e.target.value })}
                   />
                 </Field>
-                <Field label={recipient("landmark")} hint={t("unchanged")}>
+                <Field label={recipient("landmark")} hint={t("landmarkHint")}>
                   <Input
                     autoComplete="off"
                     value={form.recipient.landmark}

@@ -190,7 +190,8 @@ export function editBody(
   if (form.recipient.smsLocale !== "") recipient.sms_locale = form.recipient.smsLocale;
 
   if (form.parcelType !== initial.parcelType) parcel.type = form.parcelType;
-  if (form.weights.some((text, i) => text !== initial.weights[i]))
+  const stored = sortedParcels(order);
+  if (form.weights.some((text, i) => weightOf(text, i, order) !== stored[i]?.weight_declared_g))
     parcel.parcels = form.weights.map((text, i) => ({ weight_g: weightOf(text, i, order)! }));
   if (form.content.trim() !== "") parcel.content = form.content.trim();
   const declared = parseMillimes(form.declaredValue, locale);

@@ -2277,7 +2277,8 @@
           "invalid": "La modification est refusée. Vérifiez les champs.",
           "rejected": "La demande est refusée. Rechargez la page.",
           "unavailable": "Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois."
-        }
+        },
+        "landmarkHint": "Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère."
       }
     },
     "incidents": {

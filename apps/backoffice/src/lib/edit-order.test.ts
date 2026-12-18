@@ -184,6 +184,10 @@ describe("editBody", () => {
     });
   });
 
+  it("sends no weight when one is typed again with a comma for the same value", () => {
+    expect(body(form({ weights: ["2,5", "0.5"] }))).toEqual({});
+  });
+
   it("keeps an unchanged weight that has more than one decimal as stored", () => {
     const odd = { ...ORDER, parcels: [parcel(1, "small", 550)] } as unknown as OrderDetail;
     const f = initialForm(odd);

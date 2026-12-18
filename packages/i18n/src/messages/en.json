@@ -2277,7 +2277,8 @@
           "invalid": "The change was refused. Check the fields.",
           "rejected": "The request was refused. Reload the page.",
           "unavailable": "The service did not answer. Try again: the change is not applied twice."
-        }
+        },
+        "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again."
       }
     },
     "incidents": {

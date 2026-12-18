@@ -806,6 +806,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.fields.service_code` | الخدمة | Service | [ ] |
 | `backoffice.orders.edit.fields.service_slot` | موعد التسليم | Créneau de livraison | [ ] |
 | `backoffice.orders.edit.forOrder` | الطلب <code></code>: يُعاد حساب السعر قبل أي تعديل. | Commande <code></code> : le prix est recalculé avant toute modification. | [ ] |
+| `backoffice.orders.edit.landmarkHint` | اتركه فارغًا للإبقاء على المعلم الحالي. إذا تغيّر العنوان أو المعتمدية، يُستبدل العنوان كاملًا: أعد كتابة المعلم. | Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère. | [ ] |
 | `backoffice.orders.edit.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.edit.no` | لا | Non | [ ] |
 | `backoffice.orders.edit.notEditable.text` | لا يمكن تعديل الطلب إلا ما دام مستلَمًا أو مؤكَّدًا، قبل الاستلام من المرسل. | Une commande ne se modifie que tant qu'elle est reçue ou confirmée, avant l'enlèvement. | [ ] |
