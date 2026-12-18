@@ -89,9 +89,20 @@ describe("parseAlert and alertTarget", () => {
     expect(parseAlert({ ...alert(), order_id: undefined } as never)).toBeNull();
   });
   it("leads to the order, else the driver, else nowhere", () => {
-    expect(alertTarget(alert({ driver_id: ID }))).toBe(`/commandes/${ID}`);
-    expect(alertTarget(alert({ order_id: null, driver_id: ID }))).toBe(`/livreurs/${ID}`);
-    expect(alertTarget(alert({ order_id: null }))).toBeNull();
+    expect(alertTarget(alert({ driver_id: ID }), "logistics")).toEqual({
+      kind: "order",
+      path: `/commandes/${ID}`,
+    });
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "logistics")).toEqual({
+      kind: "driver",
+      path: `/livreurs/${ID}`,
+    });
+    expect(alertTarget(alert({ order_id: null }), "logistics")).toBeNull();
+    // DR19: the accountant (cashGap) gets no link to the driver page it cannot open; management (cashEscalated) may open it
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "accountant")).toBeNull();
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "management")?.kind).toBe(
+      "driver",
+    );
   });
 });
 

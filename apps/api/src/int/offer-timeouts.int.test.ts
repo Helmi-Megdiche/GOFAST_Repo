@@ -547,11 +547,14 @@ describe("T42 R303 G-32: the end of an offer", () => {
     // and the dispatch queue hears each end and each new offer of the order's missions
     const missionEvents = (
       await q(
-        `select payload->'data'->>'status' as status from core.outbox where topic = 'live' and payload->>'name' = 'mission.status' and payload->'data'->>'order_id' = $1`,
+        `select payload->'data'->>'status' as status, payload->'data'->>'kind' as kind from core.outbox where topic = 'live' and payload->>'name' = 'mission.status' and payload->'data'->>'order_id' = $1`,
         [o],
       )
-    ).rows.map((r) => r.status);
-    expect(missionEvents).toEqual(expect.arrayContaining(["proposed", "expired", "refused"]));
+    ).rows;
+    expect(missionEvents.map((r) => r.status)).toEqual(
+      expect.arrayContaining(["proposed", "expired", "refused"]),
+    );
+    expect(new Set(missionEvents.map((r) => r.kind))).toEqual(new Set(["pickup"]));
 
     // NULL: no alert, however many refusals
     await q("update core.pricing_settings set mission_refusals_alert = null");

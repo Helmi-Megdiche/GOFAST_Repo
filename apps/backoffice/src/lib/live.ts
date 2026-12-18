@@ -1,4 +1,6 @@
 import type { components } from "@fastgo/contract";
+import type { BackofficeRole } from "@fastgo/domain";
+import { canOpen } from "./nav";
 
 /**
  * The client side of /v1/live (packages/contract/live.md), the parts that need no browser: the address, the reconnect delay, what a frame
@@ -107,10 +109,18 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   return data as unknown as LiveAlert;
 }
 
-/** Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). */
-export function alertTarget(alert: Pick<LiveAlert, "order_id" | "driver_id">): string | null {
-  if (alert.order_id) return `/commandes/${alert.order_id}`;
-  if (alert.driver_id) return `/livreurs/${alert.driver_id}`;
+/**
+ * Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). Only a page the role may
+ * open (nav rows): an accountant's cash alert names a driver, but the accountant has no driver page (DR19), so it gets no link.
+ */
+export function alertTarget(
+  alert: Pick<LiveAlert, "order_id" | "driver_id">,
+  role: BackofficeRole,
+): { kind: "order" | "driver"; path: string } | null {
+  if (alert.order_id && canOpen(role, "commandes"))
+    return { kind: "order", path: `/commandes/${alert.order_id}` };
+  if (alert.driver_id && canOpen(role, "livreurs"))
+    return { kind: "driver", path: `/livreurs/${alert.driver_id}` };
   return null;
 }
 

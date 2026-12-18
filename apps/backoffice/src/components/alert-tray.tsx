@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon, Ltr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { isBackofficeRole } from "@fastgo/domain";
 import { alertTarget } from "@/lib/live";
 import { useLiveAlerts } from "./live";
+import { useSession } from "./session";
 
 /**
  * The alerts that arrive while the person works (`alert.created`, R303, R701...): newest first, at most five, each dismissable, in a
@@ -14,6 +16,9 @@ import { useLiveAlerts } from "./live";
 export function AlertTray() {
   const t = useTranslations("backoffice.shell.alerts");
   const { alerts, dismiss } = useLiveAlerts();
+  const { state } = useSession();
+  const role =
+    state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
   // The live region is always in the page (and visible, just empty) so a screen reader hears what is added; the named list exists only
   // when there is something in it.
   return (
@@ -21,7 +26,7 @@ export function AlertTray() {
       {alerts.length ? (
         <ul aria-label={t("label")} className="flex flex-col gap-2">
           {alerts.map((alert) => {
-            const target = alertTarget(alert);
+            const target = role ? alertTarget(alert, role) : null;
             const ref = alert.tracking_number ?? "–";
             // The kind sentence as plain text: it makes the name of each button and link unique among the alerts.
             const text = ([] as ReactNode[])
@@ -41,11 +46,13 @@ export function AlertTray() {
                   </p>
                   {target ? (
                     <Link
-                      href={target as never}
-                      aria-label={t(alert.order_id ? "openOrderFor" : "openDriverFor", { text })}
+                      href={target.path as never}
+                      aria-label={t(target.kind === "order" ? "openOrderFor" : "openDriverFor", {
+                        text,
+                      })}
                       className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      {alert.order_id ? t("openOrder") : t("openDriver")}
+                      {target.kind === "order" ? t("openOrder") : t("openDriver")}
                     </Link>
                   ) : null}
                 </div>
