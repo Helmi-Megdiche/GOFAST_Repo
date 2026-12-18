@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-// LIVE2: the alert kinds and roles of `alert.created` (packages/contract/schemas/live.yaml) are the ones the migrations write, and 0062 sends
+// LIVE2: the alert kinds and roles of `alert.created` (packages/contract/schemas/live.yaml) are the ones the migrations write, and 0064 sends
 // each event to the roles the contract names. A new alert kind or role in a migration fails here until the contract lists it.
 
 const dir = fileURLToPath(new URL("../../migrations/", import.meta.url));
@@ -45,8 +45,8 @@ describe("LIVE2 alert.created matches the migrations", () => {
     );
   });
 
-  it("0062 sends order and parcel events to the roles of the order read, mission events to those of the queue", () => {
-    const m = readFileSync(dir + "0062_live_backoffice.sql", "utf8");
+  it("0064 sends order and parcel events to the roles of the order read, mission events to those of the queue", () => {
+    const m = readFileSync(dir + "0064_live_backoffice.sql", "utf8");
     const roles = [...m.matchAll(/v_roles := '(\[[^\]]*\])'/g)].map(
       (x) => JSON.parse(x[1]!) as string[],
     );

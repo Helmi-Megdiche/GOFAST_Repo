@@ -1,5 +1,5 @@
 -- LIVE2 BO-05 BO-06 R303 R403 R404 R701 T42 T45: the back-office events of /v1/live (contract: packages/contract/schemas/live.yaml, live.md).
--- Numbered 0062: 0059 is the order edit, 0061 is LIVE3 (driver offers; a trigger on core.missions, none on these two tables).
+-- Numbered 0064: 0061 is LIVE3 (a trigger on core.missions, none on these two tables), 0063 is the invoices.
 --
 -- * Two TRIGGERS write the events into `core.outbox` (topic `live`) in the transaction of the change, as LIVE1's `enqueueLive` does: every
 --   writer emits them (the definers of the driver, staff and worker, any later one), and a change that rolls back emits nothing.

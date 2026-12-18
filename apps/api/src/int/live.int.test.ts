@@ -619,7 +619,7 @@ describe("LIVE1 gateway start and stop", () => {
   });
 });
 
-describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by the database triggers of 0062", () => {
+describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by the database triggers of 0064", () => {
   beforeAll(async () => {
     workerDb = new Db(testDb.url("fastgo_worker"), 2);
     await listen(5000);
