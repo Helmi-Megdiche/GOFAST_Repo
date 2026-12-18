@@ -30,6 +30,7 @@ export function ToConfirmScreen() {
   const { answer, reload } = useRead(
     (client) => fetchOrders(client, { status: ["received"], ...(cursor ? { cursor } : {}) }),
     cursors.join(">"),
+    ["order.status", "parcel.status"],
   );
   const acted = (next: Outcome) => {
     setOutcome(next);

@@ -72,6 +72,7 @@ export function OrdersScreen() {
         ? Promise.resolve<OrdersAnswer>({ status: "ok", items: [], nextCursor: null })
         : fetchOrders(client, query),
     search,
+    ["order.status", "parcel.status"],
   );
   // A refused page (stale or bad cursor) retries from the first page; any other failure retries as it is.
   const retry = () =>

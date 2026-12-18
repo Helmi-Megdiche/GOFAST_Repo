@@ -1,0 +1,74 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { Icon, Ltr } from "@fastgo/ui";
+import { Link } from "@/i18n/navigation";
+import { isBackofficeRole } from "@fastgo/domain";
+import { alertTarget } from "@/lib/live";
+import { useLiveAlerts } from "./live";
+import { useSession } from "./session";
+
+/**
+ * The alerts that arrive while the person works (`alert.created`, R303, R701...): newest first, at most five, each dismissable, in a
+ * polite live region that is always in the page so a screen reader hears the new one. The text is one catalog key per kind.
+ */
+export function AlertTray() {
+  const t = useTranslations("backoffice.shell.alerts");
+  const { alerts, dismiss } = useLiveAlerts();
+  const { state } = useSession();
+  const role =
+    state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
+  // The live region is always in the page (and visible, just empty) so a screen reader hears what is added; the named list exists only
+  // when there is something in it.
+  return (
+    <div role="status" className="flex flex-col gap-2">
+      {alerts.length ? (
+        <ul aria-label={t("label")} className="flex flex-col gap-2">
+          {alerts.map((alert) => {
+            const target = role ? alertTarget(alert, role) : null;
+            const ref = alert.tracking_number ?? "–";
+            // The kind sentence as plain text: it makes the name of each button and link unique among the alerts.
+            const text = ([] as ReactNode[])
+              .concat(t.rich(`kind.${alert.kind}`, { n: () => ref }))
+              .join("");
+            return (
+              <li
+                key={alert.alert_id}
+                className="flex items-start gap-2.5 rounded-lg bg-warning-light px-3.5 py-3 text-sm text-alert-warning"
+              >
+                <Icon name="warn" className="mt-px" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p>
+                    {t.rich(`kind.${alert.kind}`, {
+                      n: () => <Ltr mono>{alert.tracking_number ?? "–"}</Ltr>,
+                    })}
+                  </p>
+                  {target ? (
+                    <Link
+                      href={target.path as never}
+                      aria-label={t(target.kind === "order" ? "openOrderFor" : "openDriverFor", {
+                        text,
+                      })}
+                      className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {target.kind === "order" ? t("openOrder") : t("openDriver")}
+                    </Link>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  aria-label={t("dismissFor", { text })}
+                  onClick={() => dismiss(alert.alert_id)}
+                  className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <Icon name="x" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

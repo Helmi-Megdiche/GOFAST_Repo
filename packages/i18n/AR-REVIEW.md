@@ -960,6 +960,25 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.logistics` | مسؤول اللوجستيك | Responsable logistique | [ ] |
 | `backoffice.roles.management` | الإدارة العليا | Direction | [ ] |
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
+| `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
+| `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |
+| `backoffice.shell.alerts.kind.cashCollectionGap` | فارق في التحصيل يجب التحقق منه | Écart d'encaissement à vérifier | [ ] |
+| `backoffice.shell.alerts.kind.cashEscalated` | تمت إحالة فارق في الصندوق إلى الإدارة | Un écart de caisse est remonté à la direction | [ ] |
+| `backoffice.shell.alerts.kind.cashGap` | فارق في الصندوق يجب التحقق منه | Écart de caisse à vérifier | [ ] |
+| `backoffice.shell.alerts.kind.cashNotRemitted` | لم يتم تسليم مبلغ نقدي | Des espèces n'ont pas été reversées | [ ] |
+| `backoffice.shell.alerts.kind.ceilingWarn` | أحد السائقين يقترب من سقف النقد | Un livreur approche de son plafond d'espèces | [ ] |
+| `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
+| `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
+| `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
+| `backoffice.shell.alerts.kind.proofFar` | الطلب <n></n>: تم التسليم بعيداً عن العنوان | Commande <n></n> : remise loin de l'adresse | [ ] |
+| `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
+| `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
+| `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
+| `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
+| `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
+| `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
+| `backoffice.shell.alerts.openOrder` | عرض الطلب | Voir la commande | [ ] |
+| `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
 | `backoffice.shell.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
 | `backoffice.shell.menu` | القائمة | Menu | [ ] |

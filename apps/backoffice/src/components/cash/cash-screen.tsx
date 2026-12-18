@@ -72,7 +72,10 @@ export function CashScreen() {
   // The panel is not part of the read: opening a session does not ask the API again.
   const listKey = filtersToSearch({ ...filters, selected: null });
   const query = filtersToApiQuery(filters);
-  const { answer, reload } = useRead((client) => fetchCashSessions(client, query), listKey);
+  const { answer, reload } = useRead((client) => fetchCashSessions(client, query), listKey, [
+    "alert.created",
+    "parcel.status",
+  ]);
   const retry = () =>
     answer?.status === "rejected" && filters.cursors.length > 0
       ? go({ ...filters, cursors: [] })

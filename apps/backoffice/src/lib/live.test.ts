@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  addAlert,
+  alertTarget,
+  backoffDelay,
+  createSeen,
+  liveUrl,
+  parseAlert,
+  parseFrame,
+  type LiveAlert,
+} from "./live";
+
+const ID = "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e09";
+const alert = (over: Partial<LiveAlert> = {}): LiveAlert => ({
+  alert_id: "a1",
+  kind: "missionRefusals",
+  rule: "R303",
+  recipient_role: "logistics",
+  driver_id: null,
+  order_id: ID,
+  tracking_number: "FG-AB12-CD34",
+  created_at: "2026-12-18T10:00:00Z",
+  ...over,
+});
+
+describe("liveUrl", () => {
+  it("is ws on http and wss on https, on the same host", () => {
+    expect(liveUrl({ protocol: "http:", host: "127.0.0.1:3300" })).toBe(
+      "ws://127.0.0.1:3300/v1/live",
+    );
+    expect(liveUrl({ protocol: "https:", host: "bo.example.tn" })).toBe(
+      "wss://bo.example.tn/v1/live",
+    );
+  });
+});
+
+describe("backoffDelay", () => {
+  it("doubles from 1 s and stops at 30 s (no jitter at random=1)", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 20].map((n) => backoffDelay(n, () => 1))).toEqual([
+      1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000,
+    ]);
+  });
+  it("jitters between half and all of the base, never above 30 s", () => {
+    expect(backoffDelay(2, () => 0)).toBe(2000);
+    expect(backoffDelay(9, () => 0)).toBe(15000);
+    for (let n = 0; n < 12; n++) expect(backoffDelay(n)).toBeLessThanOrEqual(30000);
+  });
+});
+
+describe("parseFrame", () => {
+  const at = "2026-12-18T10:00:00Z";
+  it("reads the four kinds", () => {
+    expect(parseFrame(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }))).toEqual({
+      type: "ready",
+      heartbeatSeconds: 25,
+    });
+    expect(parseFrame(JSON.stringify({ type: "heartbeat", at }))).toEqual({ type: "heartbeat" });
+    expect(parseFrame(JSON.stringify({ type: "resync", at }))).toEqual({ type: "resync" });
+    expect(
+      parseFrame(
+        JSON.stringify({ type: "event", id: "e1", name: "order.status", at, data: { a: 1 } }),
+      ),
+    ).toEqual({ type: "event", id: "e1", name: "order.status", data: { a: 1 } });
+  });
+  it.each([
+    ["binary", new ArrayBuffer(2)],
+    ["not json", "{"],
+    ["an array", "[]"],
+    ["no type", JSON.stringify({ at: "x" })],
+    ["unknown type", JSON.stringify({ type: "boom", at: "x" })],
+    ["no at", JSON.stringify({ type: "heartbeat" })],
+    ["ready without a beat", JSON.stringify({ type: "ready", at: "x" })],
+    ["ready with 0 s", JSON.stringify({ type: "ready", at: "x", heartbeat_seconds: 0 })],
+    ["event without id", JSON.stringify({ type: "event", name: "a.b", at: "x", data: {} })],
+    [
+      "event with data null",
+      JSON.stringify({ type: "event", id: "1", name: "a.b", at: "x", data: null }),
+    ],
+  ])("rejects %s", (_n, raw) => {
+    expect(parseFrame(raw)).toBeNull();
+  });
+});
+
+describe("parseAlert and alertTarget", () => {
+  it("accepts a whole alert and refuses an unknown kind or a bad id", () => {
+    expect(parseAlert({ ...alert() })).not.toBeNull();
+    expect(parseAlert({ ...alert(), kind: "nope" })).toBeNull();
+    expect(parseAlert({ ...alert(), order_id: "x" })).toBeNull();
+    expect(parseAlert({ ...alert(), order_id: undefined } as never)).toBeNull();
+  });
+  it("leads to the order, else the driver, else nowhere", () => {
+    expect(alertTarget(alert({ driver_id: ID }), "logistics")).toEqual({
+      kind: "order",
+      path: `/commandes/${ID}`,
+    });
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "logistics")).toEqual({
+      kind: "driver",
+      path: `/livreurs/${ID}`,
+    });
+    expect(alertTarget(alert({ order_id: null }), "logistics")).toBeNull();
+    // DR19: the accountant (cashGap) gets no link to the driver page it cannot open; management (cashEscalated) may open it
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "accountant")).toBeNull();
+    expect(alertTarget(alert({ order_id: null, driver_id: ID }), "management")?.kind).toBe(
+      "driver",
+    );
+  });
+});
+
+describe("createSeen", () => {
+  it("says false for a repeat and forgets the oldest past the cap", () => {
+    const seen = createSeen(2);
+    expect(seen.add("a")).toBe(true);
+    expect(seen.add("a")).toBe(false);
+    seen.add("b");
+    seen.add("c");
+    expect(seen.size).toBe(2);
+    expect(seen.add("a")).toBe(true);
+  });
+});
+
+describe("addAlert", () => {
+  it("puts the newest first, keeps 5, and ignores the same id", () => {
+    let list: LiveAlert[] = [];
+    for (let i = 1; i <= 7; i++) list = addAlert(list, alert({ alert_id: `a${i}` }));
+    expect(list.map((a) => a.alert_id)).toEqual(["a7", "a6", "a5", "a4", "a3"]);
+    expect(addAlert(list, alert({ alert_id: "a5" })).map((a) => a.alert_id)).toEqual(
+      list.map((a) => a.alert_id),
+    );
+  });
+});

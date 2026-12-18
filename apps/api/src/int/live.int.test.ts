@@ -14,7 +14,8 @@ import { startLiveGateway, type LiveGateway } from "../live/gateway.ts";
 import { runLiveOutbox } from "../live/outbox-live.ts";
 import { stampLivePresence } from "../live/presence.ts";
 import { enqueueLive } from "../live/publish.ts";
-import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { individual, seedOrder } from "./cash-seed.ts";
+import { seedMerchants, stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // LIVE1: the /v1/live gateway (handshake, rights, end of session, reconnect) with a real Postgres and Redis.
 
@@ -615,6 +616,84 @@ describe("LIVE1 gateway start and stop", () => {
     } finally {
       await stop();
     }
+  });
+});
+
+describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by the database triggers of 0064", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    await listen(5000);
+  });
+  afterAll(async () => {
+    await stop();
+    await workerDb.close();
+  });
+
+  it("LIVE2 an order state change reaches the staff who read orders, not a customer; ids and states only", async () => {
+    const merchants = await seedMerchants(testDb);
+    const o = await seedOrder(testDb, merchants, await individual(testDb));
+    const sc = await account("customer_service");
+    const cust = await account("individual");
+    const a = await open({ cookie: sc.session, origin: ORIGIN });
+    const b = await open({ cookie: cust.session, origin: ORIGIN });
+    await Promise.all([a.next("ready"), b.next("ready")]);
+    await q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status) values ($1, 'order', $1, 'received', 'confirmed')`,
+      [o.id],
+    );
+    await runLiveOutbox(workerDb, redis);
+    const ev = await a.next("event");
+    expect(ev).toMatchObject({
+      name: "order.status",
+      data: {
+        order_id: o.id,
+        tracking_number: o.tracking,
+        status: "confirmed",
+        from_status: "received",
+      },
+    });
+    expect(Object.keys(ev.data as object).sort()).toEqual([
+      "from_status",
+      "order_id",
+      "status",
+      "tracking_number",
+    ]);
+    await b.silence(300);
+    a.ws.close();
+    b.ws.close();
+  });
+
+  it("LIVE2 T45 an alert reaches its recipient role only (logistics), not admin nor agent, without its details", async () => {
+    const d = await driver();
+    const log = await account("logistics");
+    const adm = await account("admin");
+    const agt = await account("agent");
+    const cs = [log, adm, agt].map((x) => open({ cookie: x.session, origin: ORIGIN }));
+    const [cl, ca, cg] = await Promise.all(cs);
+    await Promise.all([cl!.next("ready"), ca!.next("ready"), cg!.next("ready")]);
+    await q(
+      `insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
+       values ('ceilingWarn', 'R701', 'logistics', $1, 'cash_session', gen_random_uuid()::text, '{"held_millimes": 400000}', $2, '2026-12-18T19:00:00Z')`,
+      [d.id, `live2:${d.id}`],
+    );
+    await runLiveOutbox(workerDb, redis);
+    const ev = await cl!.next("event");
+    expect(ev).toMatchObject({
+      name: "alert.created",
+      data: {
+        kind: "ceilingWarn",
+        rule: "R701",
+        recipient_role: "logistics",
+        driver_id: d.id,
+        order_id: null,
+        tracking_number: null,
+        created_at: "2026-12-18T19:00:00.000000Z",
+      },
+    });
+    expect(JSON.stringify(ev)).not.toContain("400000");
+    await ca!.silence(300);
+    await cg!.silence(0);
+    for (const c of [cl, ca, cg]) c!.ws.close();
   });
 });
 

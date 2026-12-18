@@ -267,6 +267,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
   const { answer, reload } = useRead(
     (client) => fetchFailedDeliveries(client, cursor),
     `deliveries:${cursors.join(">")}`,
+    ["parcel.status", "mission.status"],
   );
   const done = (next: Outcome) => {
     setOutcome(next);

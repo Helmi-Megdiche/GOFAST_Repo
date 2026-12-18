@@ -1954,7 +1954,30 @@
       "signOut": "تسجيل الخروج",
       "language": "اللغة",
       "navLabel": "لوحة الإدارة",
-      "user": "الحساب"
+      "user": "الحساب",
+      "alerts": {
+        "label": "التنبيهات",
+        "openOrder": "عرض الطلب",
+        "openDriver": "عرض السائق",
+        "kind": {
+          "missionRefusals": "الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه",
+          "ceilingWarn": "أحد السائقين يقترب من سقف النقد",
+          "cashCeiling": "وصل أحد السائقين إلى سقف النقد",
+          "cashNotRemitted": "لم يتم تسليم مبلغ نقدي",
+          "cashGap": "فارق في الصندوق يجب التحقق منه",
+          "cashCollectionGap": "فارق في التحصيل يجب التحقق منه",
+          "cashEscalated": "تمت إحالة فارق في الصندوق إلى الإدارة",
+          "proofFar": "الطلب <n></n>: تم التسليم بعيداً عن العنوان",
+          "proofCodeRepeated": "الطلب <n></n>: تم إدخال رمز التسليم عدة مرات",
+          "proofRejected": "الطلب <n></n>: تم رفض إثبات التسليم",
+          "proofTampered": "يبدو أن إثبات تسليم قد تم تعديله",
+          "proofStateChanged": "الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم",
+          "driverAlertsRepeated": "أحد السائقين يطلق تنبيهات متكررة"
+        },
+        "dismissFor": "إغلاق التنبيه: {text}",
+        "openOrderFor": "عرض الطلب: {text}",
+        "openDriverFor": "عرض السائق: {text}"
+      }
     },
     "orders": {
       "list": {

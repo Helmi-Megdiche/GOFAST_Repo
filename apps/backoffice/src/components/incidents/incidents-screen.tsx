@@ -68,6 +68,7 @@ function PickupsTab({ tabs }: { tabs: ReactNode }) {
   const { answer, reload } = useRead(
     (client) => fetchOrders(client, { status: ["pickup_failed"], ...(cursor ? { cursor } : {}) }),
     `${tab}:${cursors.join(">")}`,
+    ["parcel.status", "mission.status"],
   );
   const acted = (next: Outcome) => {
     setOutcome(next);

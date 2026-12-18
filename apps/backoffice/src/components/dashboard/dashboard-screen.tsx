@@ -41,7 +41,7 @@ import { HoursChart } from "./hours-chart";
 const n = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
 
 /**
- * A01 (BO-01, DR01, DR02): the dashboard, read only, as of one moment (refresh button, no live updates). The period is in the address.
+ * A01 (BO-01, DR01, DR02): the dashboard, read only, as of one moment (refresh button; it reads again on an order, parcel or mission event). The period is in the address.
  * The API sends counts; the percentages are worked out here. A value the API cannot compute yet is null and says "not available yet",
  * never 0. The money block is drawn only when the API sends `money`. No target is shown (none is in the spec).
  */
@@ -49,7 +49,11 @@ export function DashboardScreen() {
   const t = useTranslations("backoffice.dashboard");
   const nav = useTranslations("backoffice.nav.items");
   const period = parsePeriod(useSearchParams().get("period"));
-  const { answer, reload } = useRead((client) => fetchDashboard(client, period), period);
+  const { answer, reload } = useRead((client) => fetchDashboard(client, period), period, [
+    "order.status",
+    "parcel.status",
+    "mission.status",
+  ]);
 
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const data = answer?.status === "ok" ? answer.dashboard : null;
