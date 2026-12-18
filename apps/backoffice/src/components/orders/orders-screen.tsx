@@ -35,7 +35,9 @@ import {
 } from "@/lib/order-filters";
 import { splitMinutes } from "@/lib/dashboard";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
+import { canCreateOrder } from "@/lib/phone-order";
 import { DateTime, Money } from "../format";
+import { useRole } from "./order-actions";
 import { OrderStatusBadge } from "./order-status";
 import { ExportButton } from "./export-button";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
@@ -49,6 +51,8 @@ import { useRead } from "./use-read";
 export function OrdersScreen() {
   const t = useTranslations("backoffice.orders.list");
   const nav = useTranslations("backoffice.nav.items");
+  const phoneOrder = useTranslations("backoffice.orders.phoneOrder");
+  const role = useRole();
   const params = useSearchParams();
   const search = params.toString();
   const filters = parseOrderFilters(new URLSearchParams(search));
@@ -81,7 +85,16 @@ export function OrdersScreen() {
     <>
       <PageHeader
         title={nav("commandes")}
-        actions={<ExportButton query={query} disabled={filters.errors.tracking} />}
+        actions={
+          <>
+            {role && canCreateOrder(role) ? (
+              <Button as={Link} href="/commandes/nouvelle" size="sm">
+                {phoneOrder("newOrder")}
+              </Button>
+            ) : null}
+            <ExportButton query={query} disabled={filters.errors.tracking} />
+          </>
+        }
       />
       <FilterBar key={search} filters={filters} onChange={go} />
       {answer === null ? (
