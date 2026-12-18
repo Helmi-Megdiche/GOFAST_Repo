@@ -123,6 +123,7 @@ function build(
     recipientLinkUpdate: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
+    edit: vi.fn(),
     phoneAccount: vi.fn(async () => ({
       kind: opts.phoneKind ?? "none",
       returnBalanceMillimes: opts.returnBalance ?? 0,

@@ -34,7 +34,7 @@ export function ordersOptions(deps: {
     now: deps.now,
   });
   const service = new OrdersService({
-    port: new OrdersRepo(deps.db),
+    port: new OrdersRepo(deps.db, pricing),
     priceAt: (spec, at) => pricing.priceAt(spec, at),
     keys,
     checks: new PhoneChecks(deps.redis, keys, deps.now ? () => deps.now!().getTime() : undefined),

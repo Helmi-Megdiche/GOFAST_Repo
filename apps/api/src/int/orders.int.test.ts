@@ -330,6 +330,7 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_sign_in_row",
+      "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "find_customer",
       "google_account",
       "guest_order_owner",
@@ -557,6 +558,7 @@ describe("definer functions", () => {
         "declare_loss",
         "driver_account_exists",
         "driver_block_reasons",
+        "edit_order", // BO-04 DR06 (0059)
         "dispatch_actor",
         "dispatch_counts",
         "dispatch_drivers",

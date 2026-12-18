@@ -10,6 +10,7 @@ import {
   codProblem,
   DELIVERY_ATTEMPTS_MAX,
   isQuoteValid,
+  MAX_PARCEL_WEIGHT_G,
   isStorableTimestamp,
   MAX_PARCELS,
   normalizePhone,
@@ -34,7 +35,13 @@ import {
   type Search,
   staffOnlyFields,
 } from "./staff-search.ts";
-import type { PriceSpec, Priced, ReadQuote, Settings } from "../pricing/pricing.service.ts";
+import type {
+  EditPricing,
+  PriceSpec,
+  Priced,
+  ReadQuote,
+  Settings,
+} from "../pricing/pricing.service.ts";
 
 export type OrderCreate = components["schemas"]["OrderCreate"];
 export type OrderOut = components["schemas"]["Order"];
@@ -97,6 +104,86 @@ export type LockedOrder = {
 export type CancelDecision =
   | { kind: "replay"; fee: CancelFee }
   | { kind: "cancel"; expectedStatus: OrderStatus; fee: CancelFee; feeMillimes: number | null };
+
+export type OrderEditIn = components["schemas"]["OrderEdit"];
+export type OrderEditOut = components["schemas"]["OrderEditResult"];
+type AddressIn = components["schemas"]["AddressInput"];
+type Window = { start_at: string; end_at: string };
+
+/** BO-04 (editOrder): an address as the order stores it (its own archived row, 0011). `pin` is x = longitude, y = latitude. */
+export type EditAddress = {
+  text: string;
+  landmark: string;
+  pin: { x: number; y: number } | null;
+  zoneId: string;
+};
+/** What `editOrder` reads under the order lock: the stored order as it is, whole, so the API can merge the body into it. */
+export type EditStored = {
+  status: OrderStatus;
+  createdAt: Date;
+  /** A pickup mission is proposed, accepted or arrived (not ended). */
+  missionOpen: boolean;
+  /** The order belongs to a company (a merchant): the COD rule needs it. */
+  company: boolean;
+  paymentMode: OrderOut["payment_mode"];
+  service: OrderOut["service"];
+  totalMillimes: number;
+  lines: OrderOut["lines"];
+  addressUnconfirmed: boolean;
+  senderName: string;
+  pickupSlot: Window;
+  deliverySlot: Window | null;
+  pickup: EditAddress;
+  recipient: {
+    name: string;
+    phone: string;
+    locale: string;
+    instructions: string;
+    address: EditAddress;
+  };
+  parcelType: OrderCreate["parcel"]["type"];
+  /** In the stored order of the parcels, with the COD frozen at creation. */
+  parcels: { weight_g: number; codMillimes: number }[];
+  content: string;
+  declaredValueMillimes: number | null;
+  fragile: boolean;
+  packaging: boolean;
+};
+/** What a written edit puts in the database, all decided (the order columns hold the merged values; the parties only what changed). */
+export type EditWrite = {
+  at: Date;
+  changed: string[];
+  previousTotalMillimes: number;
+  totalMillimes: number;
+  order: {
+    service: OrderOut["service"];
+    senderName: string;
+    pickupSlot: Window;
+    deliverySlot: Window | null;
+    /** The new price lines, or null when no price input changed (the stored lines, total and grid date stay as they are). */
+    price: { lines: OrderOut["lines"]; nullLines: string[]; priceListValidFrom: Date } | null;
+    departureZoneId: string;
+    arrivalZoneId: string;
+    addressUnconfirmed: boolean;
+    instructions: string;
+    content: string;
+    fragile: boolean;
+    packaging: boolean;
+    declaredValueMillimes: number | null;
+  };
+  parcels: { weight_g: number; size: EditStored["parcelType"]; proofLevel: ProofLevel }[];
+  pickup: EditAddress | null;
+  delivery: EditAddress | null;
+  recipient: { name?: string; phone?: string; locale?: string } | null;
+  /** The recipient phone is new: the creation SMS goes again (R903). */
+  resendSms: boolean;
+};
+export type EditPlan = { result: OrderEditOut; write: EditWrite | null };
+
+/** BO-04 DR06 (PROVISIONAL, the lead's ruling): an order is editable while it waits for its pickup (a pickup_failed one is rescheduled first). */
+export const EDITABLE_ORDER_STATUSES: readonly OrderStatus[] = ["received", "confirmed"];
+/** DR06 (cahier rights matrix): who may edit an order. The route's roles guard answers 403 first; this is the net. */
+export const EDIT_ROLES: readonly string[] = ["agent", "operations", "logistics", "admin"];
 type Locale = "fr" | "ar" | "en";
 
 const RECIPIENT_MISS_PREFIX = "recipient-link-miss";
@@ -276,6 +363,15 @@ export interface OrdersPort {
     decide: (f: LockedOrder) => CancelDecision,
     now: () => Date,
   ): Promise<CancelResultOut>;
+  /**
+   * BO-04 editOrder: ONE transaction: lock the order (then its missions), read it whole, let `decide` merge the body, price it and refuse
+   * (a refusal thrown by `decide` rolls back); a plan with a `write` is written, with its audit entry (R805) and the SMS.
+   */
+  edit(
+    actor: Actor,
+    id: string,
+    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
+  ): Promise<OrderEditOut>;
   /** Same for the confirmation: `replay` answers the order as it is, `confirm` runs the compare-and-set. */
   confirm(
     actor: Actor,
@@ -301,7 +397,7 @@ export type OrdersDeps = {
  * The text fields an order writes, with their path in the body, that contain one.
  */
 export function fieldsWithNul(body: OrderCreate): FieldError[] {
-  const texts: Array<[string, string | undefined]> = [
+  return withNul([
     ["sender.name", body.sender.name],
     ["sender.address.text", body.sender.address.text],
     ["sender.address.landmark", body.sender.address.landmark],
@@ -310,16 +406,20 @@ export function fieldsWithNul(body: OrderCreate): FieldError[] {
     ["recipient.address.landmark", body.recipient.address.landmark],
     ["recipient.instructions", body.recipient.instructions],
     ["parcel.content", body.parcel.content],
-  ];
-  return texts
+  ]);
+}
+const withNul = (texts: Array<[string, string | undefined]>): FieldError[] =>
+  texts
     .filter(([, value]) => value?.includes("\u0000"))
     .map(([name]) => ({ name, reason: "invalid" }));
-}
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const refuse = (name: string, reason: string) => new ApiError("RULE_REFUSED", [{ name, reason }]);
 /** The actor of a light account (#181): an individual, the account is its own user. */
 const lightActor = (id: string): Actor => ({ userId: id, accountId: id, role: "individual" });
+/** Two pins are the same place (the database keeps doubles: a difference below 1e-9 degree is noise, not a move). */
+const samePin = (a: { x: number; y: number } | null, b: { x: number; y: number } | null) =>
+  a === null || b === null ? a === b : Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
 const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The orders of GH-22 (PR 4b-2a): create, list, get and the public tracking. Cancel and confirm come in 4b-2b. */
@@ -831,6 +931,274 @@ export class OrdersService {
       },
       this.now,
     );
+  }
+
+  // ---- PATCH /v1/orders/{id} ---------------------------------------------------------------------------------
+
+  /**
+   * BO-04, DR06, R201, R204, R206, RV-05. Everything is read and decided under the order lock; every refusal comes before the first write.
+   * With `accepted_total_millimes: null` nothing is written. A body that changes nothing is answered as applied (replay by state).
+   */
+  async edit(actor: Actor, id: string, body: OrderEditIn): Promise<OrderEditOut> {
+    if (!EDIT_ROLES.includes(actor.role)) throw new ApiError("ACCESS_DENIED");
+    // RV-22: text the database cannot hold is refused before anything is read.
+    const nul = withNul([
+      ["sender.name", body.sender?.name],
+      ["sender.address.text", body.sender?.address?.text],
+      ["sender.address.landmark", body.sender?.address?.landmark],
+      ["recipient.name", body.recipient?.name],
+      ["recipient.address.text", body.recipient?.address?.text],
+      ["recipient.address.landmark", body.recipient?.address?.landmark],
+      ["recipient.instructions", body.recipient?.instructions],
+      ["parcel.content", body.parcel?.content],
+    ]);
+    if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
+    return this.d.port.edit(actor, id, (stored, pricing) => this.decideEdit(body, stored, pricing));
+  }
+
+  private async decideEdit(
+    body: OrderEditIn,
+    s: EditStored,
+    pricing: EditPricing,
+  ): Promise<EditPlan> {
+    const at = this.now();
+    // 1. The state (RV-01: read under the lock, whatever the body is).
+    if (!EDITABLE_ORDER_STATUSES.includes(s.status))
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notEditable" }]);
+    if (s.missionOpen)
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "missionOpen" }]);
+
+    const changed: string[] = [];
+    const sameWindow = (a: Window, b: Window) =>
+      Date.parse(a.start_at) === Date.parse(b.start_at) &&
+      Date.parse(a.end_at) === Date.parse(b.end_at);
+    const diff = <T>(name: string, now: T | undefined, before: T): T => {
+      if (now === undefined) return before;
+      if (now !== before) changed.push(name);
+      return now;
+    };
+
+    // 2. The slots (R503), by the rule of the create, when one of the three fields moves.
+    const code = diff("service.code", body.service?.code, s.service);
+    const pickupSlot = body.sender?.slot ?? s.pickupSlot;
+    if (body.sender?.slot && !sameWindow(body.sender.slot, s.pickupSlot))
+      changed.push("sender.slot");
+    // Away from `scheduled`, the stored slot goes with it (a slot only exists for that service).
+    const deliverySlot =
+      body.service?.slot === undefined
+        ? code === "scheduled"
+          ? s.deliverySlot
+          : null
+        : body.service.slot;
+    if (
+      body.service?.slot !== undefined &&
+      !(body.service.slot === null || s.deliverySlot === null
+        ? body.service.slot === s.deliverySlot
+        : sameWindow(body.service.slot, s.deliverySlot))
+    )
+      changed.push("service.slot");
+    if (["sender.slot", "service.code", "service.slot"].some((n) => changed.includes(n))) {
+      const slots = checkOrderSlots(
+        { serviceCode: code, serviceSlot: deliverySlot, pickupSlot },
+        at.getTime(),
+      );
+      if (slots.length > 0) throw new ApiError("RULE_REFUSED", slots);
+    }
+
+    // 3. The addresses (R201): an address is replaced whole; it counts as changed when its text, landmark, pin or zone differs.
+    const wrong: FieldError[] = [];
+    const place = async (
+      name: "sender" | "recipient",
+      sent: AddressIn | undefined,
+      stored: EditAddress,
+    ): Promise<{ address: EditAddress; pinned: boolean; moved: boolean; zoneMoved: boolean }> => {
+      const keep = { address: stored, pinned: stored.pin !== null, moved: false, zoneMoved: false };
+      if (!sent) return keep;
+      const landmark = sent.landmark ?? "";
+      const pin = sent.pin ?? null;
+      const samePlace =
+        sent.text === stored.text && landmark === stored.landmark && samePin(pin, stored.pin);
+      if (samePlace && (sent.zone_id === undefined || sent.zone_id === stored.zoneId)) return keep;
+      const found = await pricing.resolveAddress({ ...sent, landmark, pin });
+      if (typeof found === "string") {
+        wrong.push({ name: `${name}.address`, reason: found });
+        return keep;
+      }
+      const address = { text: sent.text, landmark, pin, zoneId: found.zoneId };
+      const moved = !(samePlace && found.zoneId === stored.zoneId);
+      if (moved) changed.push(`${name}.address`);
+      return { address, pinned: found.pinned, moved, zoneMoved: found.zoneId !== stored.zoneId };
+    };
+    const pickup = await place("sender", body.sender?.address, s.pickup);
+    const delivery = await place("recipient", body.recipient?.address, s.recipient.address);
+    if (wrong.length > 0) throw new ApiError("RULE_REFUSED", wrong);
+
+    // 4. The parcels: the count never changes; the weights are the ones of the quote (R204).
+    const sentParcels = body.parcel?.parcels;
+    if (sentParcels && sentParcels.length !== s.parcels.length)
+      throw refuse("parcel.parcels", "parcelCountChanged");
+    const settings = await pricing.settings();
+    const maxWeight = settings.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G;
+    const heavy: FieldError[] = [];
+    sentParcels?.forEach((p, i) => {
+      if (p.weight_g > maxWeight)
+        heavy.push({ name: `parcel.parcels.${i}.weight_g`, reason: "tooHeavy" });
+    });
+    if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
+    const weights = sentParcels
+      ? sentParcels.map((p) => p.weight_g)
+      : s.parcels.map((p) => p.weight_g);
+    if (
+      !same(
+        weights,
+        s.parcels.map((p) => p.weight_g),
+      )
+    )
+      changed.push("parcel.parcels");
+    const parcelType = diff("parcel.type", body.parcel?.type, s.parcelType);
+    const content = diff("parcel.content", body.parcel?.content, s.content);
+    const fragile = diff("parcel.fragile", body.parcel?.fragile, s.fragile);
+    const packaging = diff("parcel.packaging", body.parcel?.packaging, s.packaging);
+    const declared = diff(
+      "parcel.declared_value_millimes",
+      body.parcel?.declared_value_millimes,
+      s.declaredValueMillimes,
+    );
+
+    // 5. The parties.
+    const senderName = diff("sender.name", body.sender?.name, s.senderName);
+    const recipientName = diff("recipient.name", body.recipient?.name, s.recipient.name);
+    const instructions = diff(
+      "recipient.instructions",
+      body.recipient?.instructions,
+      s.recipient.instructions,
+    );
+    const phoneNow = body.recipient?.phone;
+    const phoneChanged =
+      phoneNow !== undefined && normalizePhone(phoneNow) !== normalizePhone(s.recipient.phone);
+    if (phoneChanged) changed.push("recipient.phone");
+    const locale = diff("recipient.sms_locale", body.recipient?.sms_locale, s.recipient.locale);
+
+    changed.sort();
+    // Replay by state: nothing differs, nothing is priced or written, and the answer is the order as it is.
+    if (changed.length === 0)
+      return {
+        result: {
+          applied: body.accepted_total_millimes !== null,
+          changed,
+          previous_total_millimes: s.totalMillimes,
+          total_millimes: s.totalMillimes,
+          lines: s.lines,
+          address_unconfirmed: s.addressUnconfirmed,
+        },
+        write: null,
+      };
+
+    // 6. Only a price input re-prices (service, type, parcels, fragile, packaging, declared value, a zone); otherwise the stored lines and
+    // total stay. Re-priced: the whole order after the change, on the grid in force the day it was created (R206), with today's settings.
+    const priceInputs = [
+      "service.code",
+      "parcel.type",
+      "parcel.parcels",
+      "parcel.fragile",
+      "parcel.packaging",
+      "parcel.declared_value_millimes",
+    ];
+    const repriced =
+      priceInputs.some((n) => changed.includes(n)) || pickup.zoneMoved || delivery.zoneMoved;
+    const priced = repriced
+      ? await pricing.priceAt(
+          {
+            service: code,
+            parcelType,
+            parcels: weights.map((weight_g) => ({ weight_g })),
+            fragile,
+            packaging,
+            departureZoneId: pickup.address.zoneId,
+            arrivalZoneId: delivery.address.zoneId,
+          },
+          s.createdAt,
+        )
+      : null;
+    const totalMillimes = priced ? priced.totalMillimes : s.totalMillimes;
+    // The COD is frozen; the cash of the order (COD + the freight when due in cash) must still fit under the ceiling.
+    const codRefusal = priced
+      ? codProblem(
+          {
+            codMillimes: s.parcels.map((p) => p.codMillimes),
+            parcelCount: s.parcels.length,
+            merchant: s.company,
+            paymentMode: s.paymentMode,
+            orderTotalMillimes: totalMillimes,
+          },
+          settings.cashCeilingB2bMillimes,
+        )
+      : null;
+    if (codRefusal) throw refuse("accepted_total_millimes", codRefusal);
+    const addressUnconfirmed = !(pickup.pinned && delivery.pinned);
+    const result = (applied: boolean): OrderEditOut => ({
+      applied,
+      changed,
+      previous_total_millimes: s.totalMillimes,
+      total_millimes: totalMillimes,
+      lines: priced ? priced.lines : s.lines,
+      address_unconfirmed: addressUnconfirmed,
+    });
+    // RV-05: an acceptance carries the total that was shown; it is compared with the one of now.
+    if (body.accepted_total_millimes === null) return { result: result(false), write: null };
+    if (body.accepted_total_millimes !== totalMillimes)
+      throw refuse("accepted_total_millimes", "quoteChanged");
+
+    const partyChange = {
+      ...(body.recipient?.name !== undefined && recipientName !== s.recipient.name
+        ? { name: recipientName }
+        : {}),
+      ...(phoneChanged ? { phone: phoneNow } : {}),
+      ...(locale !== s.recipient.locale ? { locale } : {}),
+    };
+    return {
+      result: result(true),
+      write: {
+        at,
+        changed,
+        previousTotalMillimes: s.totalMillimes,
+        totalMillimes,
+        order: {
+          service: code,
+          senderName,
+          pickupSlot,
+          deliverySlot,
+          price: priced && {
+            lines: priced.lines,
+            nullLines: priced.lines.filter((l) => l.millimes === null).map((l) => l.kind),
+            priceListValidFrom: priced.priceListValidFrom,
+          },
+          departureZoneId: pickup.address.zoneId,
+          arrivalZoneId: delivery.address.zoneId,
+          addressUnconfirmed,
+          instructions,
+          content,
+          fragile,
+          packaging,
+          declaredValueMillimes: declared,
+        },
+        parcels: weights.map((weight_g, i) => ({
+          weight_g,
+          size: parcelType,
+          proofLevel: proofLevelFor(
+            {
+              fragile,
+              codMillimes: s.parcels[i]!.codMillimes > 0 ? s.parcels[i]!.codMillimes : null,
+            },
+            { totalDeclaredValueMillimes: declared, strongerProofRequested: false },
+          ),
+        })),
+        pickup: pickup.moved ? pickup.address : null,
+        delivery: delivery.moved ? delivery.address : null,
+        recipient: Object.keys(partyChange).length > 0 ? partyChange : null,
+        resendSms: phoneChanged,
+      },
+    };
   }
 
   // ---- GET /v1/tracking/{number} ----------------------------------------------------------------------------

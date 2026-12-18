@@ -106,6 +106,15 @@ describe("GH-22 RV-01: what the definers raise becomes the API's own answer", ()
       [{ name: "status", reason: "notCancellable" }],
     ]);
   });
+  it("BO-04 core.edit_order: ED001 and ED002 are the 409 notEditable and missionOpen the service answers first", () => {
+    for (const [code, reason] of [
+      ["ED001", "notEditable"],
+      ["ED002", "missionOpen"],
+    ] as const) {
+      const e = definerErrorOf(raised(code));
+      expect([e?.status, e?.fields]).toEqual([409, [{ name: "status", reason }]]);
+    }
+  });
   it("no data found is 404, insufficient privilege is 403, and anything else is not mapped", () => {
     expect(definerErrorOf(raised("P0002"))?.status).toBe(404);
     expect(definerErrorOf(raised("42501"))?.status).toBe(403);

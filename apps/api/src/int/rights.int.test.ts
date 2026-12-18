@@ -762,15 +762,33 @@ const ORDER_WRITER: Record<string, Rights> = {
         "updated_at", // GH-293 (0046): the time of an order that has no `confirmed` event
       ],
       UPDATE: [
+        // BO-04 DR06 (0059): core.edit_order writes the whole edit as this role; the app login has none of these
+        "address_unconfirmed",
+        "arrival_zone_id",
         "cancel_fee",
         "cancel_fee_millimes",
         "canceled_at",
         "canceled_by",
+        "content",
+        "declared_value_millimes",
+        "delivery_instructions",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "fragile",
+        "lines",
+        "null_lines",
+        "packaging",
+        "pickup_address_id",
         "pickup_slot_end",
         "pickup_slot_start",
+        "price_list_valid_from",
         "recipient_id", // GH-38 SUI-03 (0057): copy on write of a shared recipient row
         "recipient_locale", // R904: the next SMS to the recipient uses the language the recipient chose
+        "sender_name",
+        "service",
         "status",
+        "total_millimes",
       ],
     },
   },
@@ -778,8 +796,17 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-293 (0046): `size` and `cod_millimes` for the dispatch queue (bulky, COD total).
   "core.parcels": {
     c: {
-      SELECT: ["attempts", "barcode", "cod_millimes", "id", "order_id", "size", "status"], // barcode: GH-230 (0049), the parcel queue
-      UPDATE: ["status"],
+      SELECT: [
+        "attempts",
+        "barcode",
+        "cod_millimes",
+        "id",
+        "order_id",
+        "position",
+        "size",
+        "status",
+      ], // barcode: GH-230 (0049), the parcel queue; position: BO-04 (0059)
+      UPDATE: ["proof_level", "size", "status", "weight_declared_g"], // BO-04 DR06 (0059): core.edit_order
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
@@ -801,7 +828,7 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: {
       INSERT: ["expires_at", "locale", "order_id", "token_hash"],
       SELECT: ["expires_at", "id", "locale", "order_id", "token_hash"],
-      UPDATE: ["locale"],
+      UPDATE: ["expires_at", "locale"], // BO-04 DR06 (0059): edit_order ends the links sent to the old recipient phone
     },
   },
   "core.missions": {
