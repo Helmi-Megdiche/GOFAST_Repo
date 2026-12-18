@@ -26,6 +26,9 @@ services:
     environment:
       PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
   ws:
+    environment:
+      # LIVE1: the live channel takes the session cookie only from these origins (cross-site WebSocket hijacking). Same list as the api.
+      ALLOWED_ORIGINS: https://${STAGING_DOMAIN}${BACKOFFICE_DOMAIN:+,https://${BACKOFFICE_DOMAIN}}
     ports: !reset []
   web:
     ports: !reset []

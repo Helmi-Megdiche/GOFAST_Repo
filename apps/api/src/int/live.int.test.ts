@@ -133,7 +133,7 @@ async function driver() {
     deviceId: device,
     bearer: false,
   });
-  return { id: done.driverId, bearer, cookie };
+  return { id: done.driverId, device, bearer, cookie };
 }
 
 type Frame = Record<string, unknown>;
@@ -456,7 +456,27 @@ describe("LIVE1 end of session", () => {
       );
       await runLiveOutbox(workerDb, redis);
       await c.silence(300);
+      // positive control: events still flow, now for the new role
+      await db.withNoActor((tx) =>
+        enqueueLive(tx, { name: NAME, data: {}, audience: { roles: ["accountant"] } }),
+      );
+      await runLiveOutbox(workerDb, redis);
+      expect((await c.next("event")).name).toBe(NAME);
       c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 a driver's phone removed closes the bearer socket with 4401 at the next beat", async () => {
+    await listen(200);
+    try {
+      const d = await driver();
+      const c = await open({ protocols: ["fastgo.live.v1", `fastgo.bearer.${d.bearer}`] });
+      await c.next("ready");
+      await c.next("heartbeat");
+      await q("update core.driver_devices set removed_at = now() where id = $1", [d.device]);
+      expect(await c.closed).toBe(4401);
     } finally {
       await stop();
     }

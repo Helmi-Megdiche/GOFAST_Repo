@@ -16,6 +16,8 @@ type LiveMessage = components["schemas"]["LiveMessage"];
 
 export const CLOSE_SESSION_ENDED = 4401;
 export const LIVE_PATH = "/v1/live";
+/** How long the sockets get to answer the close of a shutdown before they are cut. */
+export const CLOSE_GRACE_MS = 2_000;
 
 export type LiveGateway = { close(): Promise<void> };
 
@@ -150,6 +152,7 @@ export function startLiveGateway(opts: {
     } catch {
       return;
     }
+    if (!m || typeof m !== "object") return;
     for (const [ws, c] of conns)
       if (covers(c.actor, m.audience ?? {}))
         send(ws, { type: "event", id: m.id, name: m.name, at: m.at, data: m.data });
@@ -160,13 +163,32 @@ export function startLiveGateway(opts: {
       for (const ws of conns.keys()) send(ws, { type: "resync", at: now().toISOString() });
     readyOnce = true;
   });
-  void redisSub.subscribe(LIVE_CHANNEL, LIVE_ENDED_CHANNEL).catch(() => undefined);
+  // ioredis re-subscribes after a reconnect only the channels it holds, so a subscribe refused at start (Redis still booting) is
+  // tried again until it works: a ws process that never subscribed would accept sockets and deliver nothing.
+  let stopped = false;
+  let retry: NodeJS.Timeout | undefined;
+  const subscribe = (delayMs: number) => {
+    redisSub.subscribe(LIVE_CHANNEL, LIVE_ENDED_CHANNEL).catch(() => {
+      if (stopped) return;
+      retry = setTimeout(() => subscribe(Math.min(delayMs * 2, 30_000)), delayMs);
+      retry.unref();
+    });
+  };
+  subscribe(500);
 
   return {
     async close() {
+      stopped = true;
       clearInterval(timer);
+      if (retry) clearTimeout(retry);
       for (const ws of conns.keys()) ws.close(1001, "server stopping");
+      // A client that never answers the close would hold wss.close() for ws's 30 s; the shutdown limit is 8 s (shutdown.ts).
+      const cut = setTimeout(() => {
+        for (const ws of conns.keys()) ws.terminate();
+      }, CLOSE_GRACE_MS);
+      cut.unref();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
+      clearTimeout(cut);
     },
   };
 }
