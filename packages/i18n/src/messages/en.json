@@ -1954,7 +1954,28 @@
       "signOut": "Sign out",
       "language": "Language",
       "navLabel": "Back-office",
-      "user": "Account"
+      "user": "Account",
+      "alerts": {
+        "label": "Alerts",
+        "dismiss": "Dismiss the alert",
+        "openOrder": "Open the order",
+        "openDriver": "Open the driver",
+        "kind": {
+          "missionRefusals": "Order <n></n>: refused several times, reassign it",
+          "ceilingWarn": "A driver is close to their cash ceiling",
+          "cashCeiling": "A driver has reached their cash ceiling",
+          "cashNotRemitted": "Cash has not been handed in",
+          "cashGap": "Cash gap to check",
+          "cashCollectionGap": "Collection gap to check",
+          "cashEscalated": "A cash gap has been escalated to management",
+          "proofFar": "Order <n></n>: handed over far from the address",
+          "proofCodeRepeated": "Order <n></n>: hand-over code entered several times",
+          "proofRejected": "Order <n></n>: proof of delivery rejected",
+          "proofTampered": "A proof of delivery looks altered",
+          "proofStateChanged": "Order <n></n>: state changed after the proof of delivery",
+          "driverAlertsRepeated": "A driver keeps raising alerts"
+        }
+      }
     },
     "orders": {
       "list": {

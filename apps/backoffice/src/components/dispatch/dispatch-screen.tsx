@@ -89,18 +89,22 @@ export function DispatchScreen() {
   const queueKey = filtersToSearch({ ...filters, order: null });
   // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
   const [zones, setZones] = useState<Record<string, string>>({});
-  const { answer, reload } = useRead(async (client) => {
-    const read = await fetchQueue(client, filtersToQueueQuery(filters));
-    if (read.status === "ok")
-      setZones((known) => {
-        const next = { ...known };
-        for (const item of read.queue.items)
-          next[item.departure.zone_id] = item.departure.zone_name;
-        return Object.keys(next).length === Object.keys(known).length ? known : next;
-      });
-    // `at` is when the queue was read: the waiting times are counted from here, not from each render.
-    return { ...read, at: Date.now() };
-  }, queueKey);
+  const { answer, reload } = useRead(
+    async (client) => {
+      const read = await fetchQueue(client, filtersToQueueQuery(filters));
+      if (read.status === "ok")
+        setZones((known) => {
+          const next = { ...known };
+          for (const item of read.queue.items)
+            next[item.departure.zone_id] = item.departure.zone_name;
+          return Object.keys(next).length === Object.keys(known).length ? known : next;
+        });
+      // `at` is when the queue was read: the waiting times are counted from here, not from each render.
+      return { ...read, at: Date.now() };
+    },
+    queueKey,
+    ["order.status", "mission.status"],
+  );
   const now = answer?.at ?? 0;
   const { client, reload: reloadSession } = useSession();
 

@@ -6,6 +6,8 @@ import { Button, Logo, NavGroup, NavItem, Sidebar, UserMenu } from "@fastgo/ui";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { groupsFor, pathOf } from "@/lib/nav";
 import type { BackofficeRole } from "@fastgo/domain";
+import { AlertTray } from "./alert-tray";
+import { LiveProvider } from "./live";
 import { LocaleSwitcher } from "./locale-switcher";
 import { SignOutFailed } from "./guard-pages";
 import { useSession } from "./session";
@@ -29,51 +31,54 @@ export function AppShell({
   const { signOut, signOutFailed } = useSession();
 
   return (
-    <div className="min-h-screen bg-page md:flex">
-      <Sidebar
-        label={t("shell.navLabel")}
-        logo={<Logo variant="on-dark" className="h-8 w-auto" />}
-        menuLabel={t("shell.menu")}
-        closeLabel={t("shell.closeMenu")}
-        footer={
-          <UserMenu name={name} roleLabel={t(`roles.${role}`)} label={t("shell.user")}>
-            <LocaleSwitcher />
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                void signOut().then((done) => {
-                  if (done) router.replace("/connexion");
-                });
-              }}
-            >
-              {t("shell.signOut")}
-            </Button>
-          </UserMenu>
-        }
-      >
-        {groupsFor(role).map((group) => (
-          <NavGroup key={group.key} label={t(`nav.groups.${group.key}`)}>
-            {group.items.map((item) => (
-              <NavItem
-                key={item.id}
-                as={Link}
-                href={pathOf(item.slug)}
-                icon={item.icon}
-                current={
-                  pathname === pathOf(item.slug) || pathname.startsWith(`${pathOf(item.slug)}/`)
-                }
+    <LiveProvider>
+      <div className="min-h-screen bg-page md:flex">
+        <Sidebar
+          label={t("shell.navLabel")}
+          logo={<Logo variant="on-dark" className="h-8 w-auto" />}
+          menuLabel={t("shell.menu")}
+          closeLabel={t("shell.closeMenu")}
+          footer={
+            <UserMenu name={name} roleLabel={t(`roles.${role}`)} label={t("shell.user")}>
+              <LocaleSwitcher />
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void signOut().then((done) => {
+                    if (done) router.replace("/connexion");
+                  });
+                }}
               >
-                {t(`nav.items.${item.label}`)}
-              </NavItem>
-            ))}
-          </NavGroup>
-        ))}
-      </Sidebar>
-      <main id="main" className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
-        {signOutFailed ? <SignOutFailed /> : null}
-        {children}
-      </main>
-    </div>
+                {t("shell.signOut")}
+              </Button>
+            </UserMenu>
+          }
+        >
+          {groupsFor(role).map((group) => (
+            <NavGroup key={group.key} label={t(`nav.groups.${group.key}`)}>
+              {group.items.map((item) => (
+                <NavItem
+                  key={item.id}
+                  as={Link}
+                  href={pathOf(item.slug)}
+                  icon={item.icon}
+                  current={
+                    pathname === pathOf(item.slug) || pathname.startsWith(`${pathOf(item.slug)}/`)
+                  }
+                >
+                  {t(`nav.items.${item.label}`)}
+                </NavItem>
+              ))}
+            </NavGroup>
+          ))}
+        </Sidebar>
+        <main id="main" className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+          <AlertTray />
+          {signOutFailed ? <SignOutFailed /> : null}
+          {children}
+        </main>
+      </div>
+    </LiveProvider>
   );
 }

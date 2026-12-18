@@ -1954,7 +1954,28 @@
       "signOut": "Se déconnecter",
       "language": "Langue",
       "navLabel": "Back-office",
-      "user": "Compte"
+      "user": "Compte",
+      "alerts": {
+        "label": "Alertes",
+        "dismiss": "Fermer l'alerte",
+        "openOrder": "Voir la commande",
+        "openDriver": "Voir le livreur",
+        "kind": {
+          "missionRefusals": "Commande <n></n> : refusée plusieurs fois, à réaffecter",
+          "ceilingWarn": "Un livreur approche de son plafond d'espèces",
+          "cashCeiling": "Un livreur a atteint son plafond d'espèces",
+          "cashNotRemitted": "Des espèces n'ont pas été reversées",
+          "cashGap": "Écart de caisse à vérifier",
+          "cashCollectionGap": "Écart d'encaissement à vérifier",
+          "cashEscalated": "Un écart de caisse est remonté à la direction",
+          "proofFar": "Commande <n></n> : remise loin de l'adresse",
+          "proofCodeRepeated": "Commande <n></n> : code de remise saisi plusieurs fois",
+          "proofRejected": "Commande <n></n> : preuve de remise refusée",
+          "proofTampered": "Une preuve de remise semble modifiée",
+          "proofStateChanged": "Commande <n></n> : l'état a changé après la preuve de remise",
+          "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition"
+        }
+      }
     },
     "orders": {
       "list": {

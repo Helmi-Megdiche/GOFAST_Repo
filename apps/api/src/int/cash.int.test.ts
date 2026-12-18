@@ -770,6 +770,23 @@ describe("T45 R701: the warning at 80 % of the ceiling (HTTP)", () => {
         [driver.id],
       ),
     ).toEqual([{ kind: "ceilingWarn", rule: "R701", recipient_role: "logistics" }]);
+    // LIVE2: pushed live to logistics only, with the driver and no amount
+    expect(
+      await rows(
+        `select payload->'audience' as audience, payload->'data'->>'kind' as kind, payload->'data'->>'driver_id' as driver_id,
+                payload->'data'->'order_id' as order_id, payload->'data' ? 'details' as details
+           from core.outbox where topic = 'live' and payload->>'name' = 'alert.created' and payload->'data'->>'driver_id' = $1`,
+        [driver.id],
+      ),
+    ).toEqual([
+      {
+        audience: { roles: ["logistics"] },
+        kind: "ceilingWarn",
+        driver_id: driver.id,
+        order_id: null,
+        details: false,
+      },
+    ]);
   });
 });
 

@@ -1,0 +1,138 @@
+import type { components } from "@fastgo/contract";
+
+/**
+ * The client side of /v1/live (packages/contract/live.md), the parts that need no browser: the address, the reconnect delay, what a frame
+ * must look like, and the ids already seen. The socket itself is in components/live.tsx.
+ */
+
+type Schemas = components["schemas"];
+export type StaffAlertKind = Schemas["StaffAlertKind"];
+export type LiveAlert = Schemas["LiveAlertCreated"];
+
+/** The events this app reads (LIVE2). A name it does not know is ignored (LIVE3 adds the driver's). */
+export const LIVE_EVENTS = [
+  "order.status",
+  "parcel.status",
+  "mission.status",
+  "alert.created",
+] as const;
+export type LiveEventName = (typeof LIVE_EVENTS)[number];
+
+export const ALERT_KINDS: readonly StaffAlertKind[] = [
+  "missionRefusals",
+  "ceilingWarn",
+  "cashCeiling",
+  "cashNotRemitted",
+  "cashGap",
+  "cashCollectionGap",
+  "cashEscalated",
+  "proofFar",
+  "proofCodeRepeated",
+  "proofRejected",
+  "proofTampered",
+  "proofStateChanged",
+  "driverAlertsRepeated",
+];
+
+/** The close code of an ended session: sign in again, never retry with the same session. */
+export const SESSION_ENDED = 4401;
+export const BACKOFF_FIRST_MS = 1_000;
+export const BACKOFF_MAX_MS = 30_000;
+export const SEEN_CAP = 500;
+export const ALERTS_SHOWN = 5;
+
+/** `ws://` or `wss://`, the same host as the page, `/v1/live`. The session cookie goes with it; nothing is put in the address. */
+export function liveUrl(location: { protocol: string; host: string }): string {
+  return `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/v1/live`;
+}
+
+/**
+ * The wait before reconnect number `attempt` (0 is the first): 1 s doubling, never above 30 s, with jitter (half to all of it, so a crowd
+ * does not come back at the same instant). `random` is injectable for the test.
+ */
+export function backoffDelay(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(BACKOFF_FIRST_MS * 2 ** Math.max(0, Math.floor(attempt)), BACKOFF_MAX_MS);
+  return Math.round(base * (0.5 + 0.5 * random()));
+}
+
+export type LiveFrame =
+  | { type: "ready"; heartbeatSeconds: number }
+  | { type: "heartbeat" }
+  | { type: "resync" }
+  | { type: "event"; id: string; name: string; data: Record<string, unknown> };
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+/** One text frame, or null when it is not a frame of the protocol (not JSON, wrong shape, binary): the caller drops it. */
+export function parseFrame(raw: unknown): LiveFrame | null {
+  if (typeof raw !== "string") return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isObject(value) || !isText(value.at)) return null;
+  switch (value.type) {
+    case "ready":
+      return typeof value.heartbeat_seconds === "number" &&
+        Number.isInteger(value.heartbeat_seconds) &&
+        value.heartbeat_seconds >= 1
+        ? { type: "ready", heartbeatSeconds: value.heartbeat_seconds }
+        : null;
+    case "heartbeat":
+      return { type: "heartbeat" };
+    case "resync":
+      return { type: "resync" };
+    case "event":
+      return isText(value.id) && isText(value.name) && isObject(value.data)
+        ? { type: "event", id: value.id, name: value.name, data: value.data }
+        : null;
+    default:
+      return null;
+  }
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const idOrNull = (v: unknown) => v === null || (typeof v === "string" && uuid.test(v));
+
+/** The `data` of `alert.created`, or null when a field is missing or of the wrong kind (the notice is then not shown). */
+export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
+  if (!isText(data.alert_id) || !ALERT_KINDS.includes(data.kind as StaffAlertKind)) return null;
+  if (!idOrNull(data.order_id) || !idOrNull(data.driver_id)) return null;
+  if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
+  if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
+  return data as unknown as LiveAlert;
+}
+
+/** Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). */
+export function alertTarget(alert: Pick<LiveAlert, "order_id" | "driver_id">): string | null {
+  if (alert.order_id) return `/commandes/${alert.order_id}`;
+  if (alert.driver_id) return `/livreurs/${alert.driver_id}`;
+  return null;
+}
+
+/** The ids of events already handled (events are at least once). Oldest forgotten first once `cap` is reached. */
+export function createSeen(cap: number = SEEN_CAP) {
+  const ids = new Set<string>();
+  return {
+    /** True the first time an id is given, false for a repeat. */
+    add(id: string): boolean {
+      if (ids.has(id)) return false;
+      ids.add(id);
+      if (ids.size > cap) ids.delete(ids.values().next().value as string);
+      return true;
+    },
+    get size() {
+      return ids.size;
+    },
+  };
+}
+
+/** The tray: newest first, at most `ALERTS_SHOWN`; an alert already in it (same id) is not added twice. */
+export function addAlert(list: readonly LiveAlert[], alert: LiveAlert): LiveAlert[] {
+  if (list.some((a) => a.alert_id === alert.alert_id)) return [...list];
+  return [alert, ...list].slice(0, ALERTS_SHOWN);
+}

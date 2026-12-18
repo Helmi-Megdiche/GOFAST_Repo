@@ -521,6 +521,38 @@ describe("T42 R303 G-32: the end of an offer", () => {
     );
     expect((seen.rows as Json[]).map((r) => r.entity_id)).toContain(o);
 
+    // LIVE2: the same alert is pushed live to logistics (an `alert.created` row of the outbox, written in the pass's transaction)
+    const pushed = (
+      await q(
+        `select payload from core.outbox where topic = 'live' and payload->>'name' = 'alert.created' and payload->'data'->>'order_id' = $1`,
+        [o],
+      )
+    ).rows.map((r) => r.payload);
+    expect(pushed).toEqual([
+      {
+        name: "alert.created",
+        audience: { roles: ["logistics"] },
+        data: {
+          alert_id: alerts[0]!.id,
+          kind: "missionRefusals",
+          rule: "R303",
+          recipient_role: "logistics",
+          driver_id: null,
+          order_id: o,
+          tracking_number: expect.stringMatching(/^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$/),
+          created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/),
+        },
+      },
+    ]);
+    // and the dispatch queue hears each end and each new offer of the order's missions
+    const missionEvents = (
+      await q(
+        `select payload->'data'->>'status' as status from core.outbox where topic = 'live' and payload->>'name' = 'mission.status' and payload->'data'->>'order_id' = $1`,
+        [o],
+      )
+    ).rows.map((r) => r.status);
+    expect(missionEvents).toEqual(expect.arrayContaining(["proposed", "expired", "refused"]));
+
     // NULL: no alert, however many refusals
     await q("update core.pricing_settings set mission_refusals_alert = null");
     const o2 = await order();
