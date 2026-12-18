@@ -16,7 +16,7 @@ VatRate:
   minimum: 0
   maximum: 10000
   description: >-
-    The VAT rate in hundredths of a percent (1900 = 19 %). Null while the rate is not given: VAT and stamp are not coded before the
+    The VAT rate in hundredths of a percent (1250 = 12.5 %, an example only). Null while the rate is not given: VAT and stamp are not coded before the
     accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`.
 InvoiceFields:
   type: object

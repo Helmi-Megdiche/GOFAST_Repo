@@ -5,8 +5,8 @@ get:
     INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever
     ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages).
     Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never
-    changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet) and have no
-    invoice here. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+    changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet); those invoices
+    join this route when FIN-02 is built. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
   tags: [invoices]
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none

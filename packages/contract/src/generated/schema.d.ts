@@ -506,7 +506,7 @@ export interface paths {
         };
         /**
          * List invoices
-         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet) and have no invoice here. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet); those invoices join this route when FIN-02 is built. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
          */
         get: operations["listInvoices"];
         put?: never;
@@ -3505,7 +3505,7 @@ export interface components {
                 code?: "VALIDATION_FAILED";
             };
         };
-        /** @description The VAT rate in hundredths of a percent (1900 = 19 %). Null while the rate is not given: VAT and stamp are not coded before the accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`. */
+        /** @description The VAT rate in hundredths of a percent (1250 = 12.5 %, an example only). Null while the rate is not given: VAT and stamp are not coded before the accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`. */
         VatRate: number | null;
         /**
          * @description The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger. The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-41, Partie B of gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
