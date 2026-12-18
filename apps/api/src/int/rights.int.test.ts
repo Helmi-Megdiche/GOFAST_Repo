@@ -1017,7 +1017,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const INVOICE_WRITER: Record<string, Rights> = {
-  "core.accounts": { c: { SELECT: ["full_name", "id", "phone_e164"] } },
+  "core.accounts": { c: { SELECT: ["full_name", "id"] } },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "tax_number"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
