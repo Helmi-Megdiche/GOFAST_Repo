@@ -14,7 +14,7 @@ with the rest of the contract). This file is the protocol around them. Values ma
     subprotocol list, `Sec-WebSocket-Protocol: fastgo.live.v1, fastgo.bearer.<session id>`. The server answers with
     `fastgo.live.v1` only. As for REST, a bearer session is never accepted as a cookie, nor the reverse. Never in the URL.
 - Every account role may connect; what each session receives is decided per event by its rights.
-- Refused before the upgrade, with the usual `ErrorBody` JSON: 401 `UNAUTHENTICATED` (no session, ended session), 403
+- Refused before the upgrade, with the usual `ErrorBody` JSON: 401 `AUTH_REQUIRED` (no session, ended session), 403
   `ACCESS_DENIED` (cookie without an allowed `Origin`). Any other path answers 404.
 
 ## Frames
