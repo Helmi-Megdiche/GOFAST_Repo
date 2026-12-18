@@ -274,10 +274,17 @@ for (const locale of LOCALES) {
     }) => {
       await context.grantPermissions(["geolocation"]);
       await context.setGeolocation({ latitude: 36.8065, longitude: 10.1815, accuracy: 20 });
+      // The test browser answers the screen's one reading only when the position changes, and a move while it asks can leave
+      // every later reading "position unavailable" (seen 1 run in 5 under load). The phone here answers that one reading at once.
+      await page.addInitScript(() => {
+        navigator.geolocation.getCurrentPosition = (ok) =>
+          ok({
+            coords: { latitude: 36.8066, longitude: 10.1816, accuracy: 20 },
+            timestamp: Date.now(),
+          } as GeolocationPosition);
+      });
       await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
       await page.getByRole("link", { name: t.code.noCode }).click();
-      // The position tracker (A3) already watches on duty, and the test browser only answers a new reading when the position changes: move the phone.
-      await context.setGeolocation({ latitude: 36.8066, longitude: 10.1816, accuracy: 20 });
       await expect(page.getByText(t.deliveryProof.positionOk)).toBeVisible();
       await expect(page.getByLabel(t.deliveryProof.sigLabel)).toHaveCount(0);
       await page.locator("#delivery-photo").setInputFiles(PHOTO);
