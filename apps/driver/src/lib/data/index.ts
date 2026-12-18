@@ -109,6 +109,7 @@ export type {
   ProofRequest,
   RefuseResult,
   MissionStop,
+  RecipientPosition,
   SignInResult,
   SignOutResult,
 } from "./ports";

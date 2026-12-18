@@ -99,6 +99,33 @@ const conflict = (name: string, reason: string) => errorBody("STATE_CONFLICT", [
 beforeEach(() => vi.clearAllMocks());
 
 describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Mission)", () => {
+  it("SUI-03 LIV-04 maps the position the recipient shared and the corrected landmark on the delivery stop", () => {
+    const base = wire() as { delivery: object };
+    const m = toMission({
+      ...base,
+      status: "accepted",
+      delivery: {
+        ...base.delivery,
+        note: "Porte verte, 1er étage",
+        recipient_position: {
+          lat: 36.81,
+          lng: 10.19,
+          accuracy_m: 12,
+          shared_at: "2026-12-15T10:20:00.000Z",
+        },
+      },
+    } as never);
+    expect(m.delivery.note).toBe("Porte verte, 1er étage");
+    expect(m.delivery.recipientPosition).toEqual({
+      latitude: 36.81,
+      longitude: 10.19,
+      accuracyM: 12,
+      sharedAt: "2026-12-15T10:20:00.000Z",
+    });
+    // An API before SUI-03 omits the field (optional in the contract): no position.
+    expect(m.pickup.recipientPosition).toBeNull();
+  });
+
   it("LIV-04 maps every field, the stop window to its end, the weight to grams", () => {
     expect(toMission(wire() as never)).toEqual({
       id: MISSION,
@@ -114,6 +141,7 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
         latitude: 36.8,
         longitude: 10.18,
         window: "2026-12-15T12:00:00.000Z",
+        recipientPosition: null,
       },
       delivery: {
         name: null,
@@ -123,6 +151,7 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
         latitude: 36.8,
         longitude: 10.18,
         window: null,
+        recipientPosition: null,
       },
       parcels: { count: 2, size: "small", weightGrams: 2000 },
       items: [

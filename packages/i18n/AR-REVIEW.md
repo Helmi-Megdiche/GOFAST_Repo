@@ -1437,6 +1437,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
 | `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
 | `driverApp.delivery.problem.timeOutOfWindow` | وصل التحقق النهائي متأخرًا: لم يتم تسليم الطرد. أدخل الرمز عند توفر الشبكة. | Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.sharedPosition` | الموقع الذي شاركه المستلم على الساعة <time></time>. | Position partagée par le destinataire à <time></time>. | [ ] |
+| `driverApp.delivery.sharedRoute` | المسار نحو الموقع المشارك | Itinéraire vers la position partagée | [ ] |
+| `driverApp.delivery.sharedRouteGoogle` | مسار Google Maps نحو الموقع الذي شاركه المستلم | Itinéraire Google Maps vers la position partagée par le destinataire | [ ] |
+| `driverApp.delivery.sharedRouteWaze` | مسار Waze نحو الموقع الذي شاركه المستلم | Itinéraire Waze vers la position partagée par le destinataire | [ ] |
 | `driverApp.delivery.step` | الخطوة 2 من 2: التسليم | Étape 2 sur 2 : livraison | [ ] |
 | `driverApp.delivery.stop` | عنوان التسليم | Lieu de livraison | [ ] |
 | `driverApp.delivery.title` | التسليم | Livraison | [ ] |

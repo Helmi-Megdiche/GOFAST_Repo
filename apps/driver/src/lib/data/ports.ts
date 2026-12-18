@@ -98,6 +98,19 @@ export type MissionStop = {
   longitude: number | null;
   /** Latest time for this stop, ISO UTC, or null. */
   window: string | null;
+  /**
+   * SUI-03 (D2): the position the recipient shared through the link. Delivery stop only, from `accepted` on; null otherwise and when
+   * none was shared. It does not replace `latitude`/`longitude` (the address pin, which R403 compares with the proof).
+   */
+  recipientPosition: RecipientPosition | null;
+};
+
+/** A position the recipient shared (SUI-03), with when (ISO UTC). */
+export type RecipientPosition = {
+  latitude: number;
+  longitude: number;
+  accuracyM: number;
+  sharedAt: string;
 };
 
 /**

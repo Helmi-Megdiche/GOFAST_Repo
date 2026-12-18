@@ -422,7 +422,10 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       // The one documented exception (GH-24 B3, G-26 PROVISIONAL, lead's ruling 7589640587): the text of a claim message is business data
       // and is kept after the close. Nothing else holds the name.
       expect(await hits(NAME)).toEqual(["core.ticket_messages.body"]);
-      expect(await hits(SIGNUP_NAME)).toEqual([]);
+      // The second documented exception (INV1): the cahier's own test T37 (regles.md:257, "son identité disparaît et ses factures restent")
+      // with R602 (an issued invoice never changes) keeps the buyer as written at issue, as the web layer already does (recette T37, mock
+      // `buyerSnapshot` kept byte for byte). The name is the one the order's invoice was issued with; the phone is never written there.
+      expect(await hits(SIGNUP_NAME)).toEqual(["gestion.invoices.buyer_name"]);
       expect(await hits(who.email)).toEqual([]);
       expect(await hits(SAVED.text)).toEqual([]);
       expect(await hits(SAVED_RECIPIENT.name)).toEqual([]);

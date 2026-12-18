@@ -229,8 +229,8 @@ export const ROWS: Row[] = [
   {
     id: "DR25",
     letters: { Dir: "V", Ops: "V", SC: "V", Cpt: "G", Adm: "V" },
-    operations: [],
-    blockedBy: `invoices: ${BO}`,
+    // INV1: the invoices are made by the database; the routes read them (Cpt "G" will manage payments, INV3).
+    operations: [read("listInvoices"), read("getInvoice")],
   },
   { id: "DR26", letters: { Cpt: "G" }, operations: [], blockedBy: `payments: ${BO}` },
   {
@@ -322,8 +322,7 @@ export const ROWS: Row[] = [
   {
     id: "EX09",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [],
-    blockedBy: "invoice routes (no issue yet)",
+    operations: [read("listInvoices"), read("getInvoice")],
   },
   {
     id: "EX10",

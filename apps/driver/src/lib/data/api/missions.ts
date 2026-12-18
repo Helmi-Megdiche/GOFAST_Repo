@@ -39,6 +39,16 @@ const toStop = (stop: ContractStop): MissionStop => ({
   latitude: stop.latitude,
   longitude: stop.longitude,
   window: stop.window === null ? null : stop.window.end_at,
+  // SUI-03: optional in the contract (an API before it omits the field).
+  recipientPosition:
+    stop.recipient_position === null || stop.recipient_position === undefined
+      ? null
+      : {
+          latitude: stop.recipient_position.lat,
+          longitude: stop.recipient_position.lng,
+          accuracyM: stop.recipient_position.accuracy_m,
+          sharedAt: stop.recipient_position.shared_at,
+        },
 });
 
 /** Contract `Mission` to the screens' `Mission`. The order id, `arrived_at` and `finished_at` are not shown by any screen yet. */

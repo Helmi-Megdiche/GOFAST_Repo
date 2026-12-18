@@ -10,19 +10,42 @@ import { googleMapsUrl, wazeUrl } from "@/lib/navigation";
 export function Directions({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const stop = stepStop(mission);
-  const google = googleMapsUrl(stop);
-  const waze = wazeUrl(stop);
+  return (
+    <PointDirections
+      point={stop}
+      label={t("route")}
+      googleLabel={t("routeGoogleLabel", { street: stop.street })}
+      wazeLabel={t("routeWazeLabel", { street: stop.street })}
+    />
+  );
+}
+
+/** Google Maps and Waze to one point (LIV-04): the stop's pin, or the position the recipient shared (SUI-03). */
+export function PointDirections({
+  point,
+  label,
+  googleLabel,
+  wazeLabel,
+}: {
+  point: { latitude: number | null; longitude: number | null };
+  label: string;
+  googleLabel: string;
+  wazeLabel: string;
+}) {
+  const t = useTranslations("driverApp.missions");
+  const google = googleMapsUrl(point);
+  const waze = wazeUrl(point);
   if (google === null || waze === null)
     return <p className="text-sm text-muted">{t("noCoords")}</p>;
   const link =
     "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink";
   return (
-    <div role="group" aria-label={t("route")} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       <a
         href={google}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={t("routeGoogleLabel", { street: stop.street })}
+        aria-label={googleLabel}
         className={link}
       >
         <Icon name="nav" size="sm" />
@@ -32,7 +55,7 @@ export function Directions({ mission }: { mission: Mission }) {
         href={waze}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={t("routeWazeLabel", { street: stop.street })}
+        aria-label={wazeLabel}
         className={link}
       >
         <Icon name="nav" size="sm" />
