@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -11,6 +12,8 @@ import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { asApp, codeOf } from "./cash-seed.ts";
+import { readyDriver } from "./driver-ready.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // BO-04 DR06: editOrder (PATCH /v1/orders/{id}) over HTTP, against a real database and Redis: the preview and the apply, the grid of the day the
@@ -168,9 +171,9 @@ const quoteOf = async (
 };
 
 /** A confirmed order of a customer, placed by staff (BO-04): two parcels, pickup in Alpha, delivery in Bravo. */
-async function newOrder() {
+async function newOrder(opts: { merchant?: boolean; cod?: number[] } = {}) {
   const staff = await person("agent");
-  const client = await person("individual");
+  const client = await person(opts.merchant ? "merchant" : "individual");
   const quote = await quoteOf();
   const res = await call("POST", "/v1/orders", {
     cookie: staff.cookie,
@@ -198,13 +201,14 @@ async function newOrder() {
         content: "Documents",
         fragile: false,
         packaging: false,
+        ...(opts.cod ? { cod_millimes: opts.cod } : {}),
       },
       service: { code: "standard" },
       payment_mode: "cashPickup",
       terms_accepted: true,
     },
   });
-  expect(res.statusCode).toBe(201);
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
   return { id: res.json().id as string, total: quote.total_millimes, staff, client };
 }
 
@@ -565,21 +569,28 @@ describe("BO-04 DR06 editOrder: round 1 (contract of #333)", () => {
 });
 
 describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
-  it.each(["pickup_failed", "picked_up", "in_transit", "delivered", "canceled", "lost"])(
-    "DR06 editOrder: notEditable when the order is %s (409 on status)",
-    async (status) => {
-      const { id, staff } = await newOrder();
-      if (status === "canceled")
-        await call("POST", `/v1/orders/${id}/cancel`, {
-          body: { accepted_fee: "none" },
-          cookie: staff.cookie,
-        });
-      else await q("update core.orders set status = $2 where id = $1", [id, status]);
-      await refused(staff, id, { accepted_total_millimes: null, sender: { name: "X" } }, 409, [
-        { name: "status", reason: "notEditable" },
-      ]);
-    },
-  );
+  it.each([
+    "assigned",
+    "pickup_failed",
+    "picked_up",
+    "in_transit",
+    "delivered",
+    "partially_delivered",
+    "returned",
+    "canceled",
+    "lost",
+  ])("DR06 editOrder: notEditable when the order is %s (409 on status)", async (status) => {
+    const { id, staff } = await newOrder();
+    if (status === "canceled")
+      await call("POST", `/v1/orders/${id}/cancel`, {
+        body: { accepted_fee: "none" },
+        cookie: staff.cookie,
+      });
+    else await q("update core.orders set status = $2 where id = $1", [id, status]);
+    await refused(staff, id, { accepted_total_millimes: null, sender: { name: "X" } }, 409, [
+      { name: "status", reason: "notEditable" },
+    ]);
+  });
 
   it.each(["received", "confirmed"])(
     "DR06 editOrder: an order that is %s can be edited (RV-01: the editable states)",
@@ -638,6 +649,33 @@ describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
       422,
       [{ name: "accepted_total_millimes", reason: "quoteChanged" }],
     );
+  });
+
+  it("DR06 editOrder: codAboveCeiling on accepted_total_millimes when the COD plus the price of now passes the ceiling; nothing written", async () => {
+    const { id, total, staff } = await newOrder({ merchant: true, cod: [0, 500_000] });
+    const body = { parcel: { fragile: true } };
+    try {
+      // the price of now with the fragile fee, read with a ceiling that lets it through
+      const shown = (await edit(staff, id, { accepted_total_millimes: null, ...body })).json();
+      expect(shown.total_millimes).toBeGreaterThan(total);
+      // the cash of the order (COD + price) is exactly the ceiling: allowed; one millime less of ceiling: refused, in the preview and with the total sent
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = $1", [
+        shown.total_millimes + 500_000 - 1,
+      ]);
+      await refused(staff, id, { accepted_total_millimes: null, ...body }, 422, [
+        { name: "accepted_total_millimes", reason: "codAboveCeiling" },
+      ]);
+      await refused(staff, id, { accepted_total_millimes: shown.total_millimes, ...body }, 422, [
+        { name: "accepted_total_millimes", reason: "codAboveCeiling" },
+      ]);
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = $1", [
+        shown.total_millimes + 500_000,
+      ]);
+      const ok = await edit(staff, id, { accepted_total_millimes: shown.total_millimes, ...body });
+      expect([ok.statusCode, ok.json().applied]).toEqual([200, true]);
+    } finally {
+      await q("update core.pricing_settings set cash_ceiling_b2b_millimes = 1000000");
+    }
   });
 
   it("DR06 editOrder: outOfZone on recipient.address and addressUnconfirmed on sender.address (R201)", async () => {
@@ -880,5 +918,236 @@ describe("BO-04 DR06 editOrder: the audit trail (R805) and the SMS (R903)", () =
     expect(newToken).not.toBe(oldToken);
     expect((await call("GET", `/v1/recipient-links/${newToken}`)).statusCode).toBe(200);
     expect((await call("GET", `/v1/recipient-links/${oldToken}`)).statusCode).toBe(404);
+  });
+});
+
+// ---- round 1 of #334: the database holds the guard itself (RV-01, RV-04, RV-21) ----------------------------------------------------------
+
+/** The arguments of core.edit_order that change nothing but the sender name: read from the stored order, as the API merges them. */
+async function directArgs(id: string, name = "Direct Edit") {
+  const f = (
+    await q(
+      `select jsonb_build_object('service', o.service, 'sender_name', $2::text, 'pickup_slot_start', o.pickup_slot_start,
+                'pickup_slot_end', o.pickup_slot_end, 'delivery_slot_start', o.delivery_slot_start, 'delivery_slot_end', o.delivery_slot_end,
+                'departure_zone_id', o.departure_zone_id, 'arrival_zone_id', o.arrival_zone_id, 'address_unconfirmed', o.address_unconfirmed,
+                'delivery_instructions', o.delivery_instructions, 'content', o.content, 'fragile', o.fragile, 'packaging', o.packaging,
+                'declared_value_millimes', o.declared_value_millimes) as f
+         from core.orders o where o.id = $1`,
+      [id, name],
+    )
+  ).rows[0].f as unknown;
+  const parcels = (
+    await q(
+      `select coalesce(jsonb_agg(jsonb_build_object('size', size, 'weight_g', weight_declared_g, 'proof_level', proof_level) order by position), '[]') as p
+         from core.parcels where order_id = $1`,
+      [id],
+    )
+  ).rows[0].p as unknown;
+  return [JSON.stringify(f), JSON.stringify(parcels)] as const;
+}
+const callEdit = async (who: { id: string; role: string }, id: string, name?: string) => {
+  const [fields, parcels] = await directArgs(id, name);
+  return asApp(
+    testDb,
+    { user: who.id, role: who.role },
+    "select core.edit_order($1::uuid, now(), $2::jsonb, null, $3::jsonb, null, null, null)",
+    [id, fields, parcels],
+  );
+};
+const codeOfEdit = (who: { id: string; role: string }, id: string) => codeOf(callEdit(who, id));
+
+describe("BO-04 DR06 editOrder: the definer re-checks the state and the missions under its own lock (RV-01, RV-04)", () => {
+  it("DR06 editOrder: core.edit_order on a received or confirmed order with no open mission writes the order", async () => {
+    for (const status of ["received", "confirmed"]) {
+      const { id, staff } = await newOrder();
+      await q("update core.orders set status = $2 where id = $1", [id, status]);
+      expect(await codeOfEdit({ id: staff.id, role: "agent" }, id)).toBe("ok");
+      expect(
+        (await q("select sender_name from core.orders where id = $1", [id])).rows[0].sender_name,
+      ).toBe("Direct Edit");
+    }
+  });
+
+  it.each([
+    "assigned",
+    "pickup_failed",
+    "picked_up",
+    "in_transit",
+    "delivered",
+    "partially_delivered",
+    "returned",
+    "canceled",
+    "lost",
+  ])(
+    "DR06 editOrder: core.edit_order called directly on a %s order raises and writes nothing",
+    async (status) => {
+      const { id, staff } = await newOrder();
+      if (status === "canceled")
+        await call("POST", `/v1/orders/${id}/cancel`, {
+          body: { accepted_fee: "none" },
+          cookie: staff.cookie,
+        });
+      else await q("update core.orders set status = $2 where id = $1", [id, status]);
+      const before = await snapshot(id);
+      expect(await codeOfEdit({ id: staff.id, role: "agent" }, id)).toBe("ED001");
+      expect(await snapshot(id)).toBe(before);
+    },
+  );
+
+  it.each(["proposed", "accepted", "arrived"])(
+    "DR06 editOrder: core.edit_order called directly on an order with a %s pickup mission raises and writes nothing",
+    async (status) => {
+      const { id, staff } = await newOrder();
+      await q(
+        `insert into core.missions (order_id, kind, status, accepted_at, arrived_at) values ($1, 'pickup', $2, '2000-01-01T00:00:00Z', ${status === "arrived" ? "now()" : "null"})`,
+        [id, status],
+      );
+      const before = await snapshot(id);
+      expect(await codeOfEdit({ id: staff.id, role: "agent" }, id)).toBe("ED002");
+      expect(await snapshot(id)).toBe(before);
+    },
+  );
+
+  it("DR06 editOrder: core.edit_order refuses a customer, a driver, an unknown order and a role outside the four, writing nothing", async () => {
+    const { id, client } = await newOrder();
+    const before = await snapshot(id);
+    for (const [who, role] of [
+      [client, "individual"],
+      [await person("driver"), "driver"],
+      [await person("accountant"), "accountant"],
+      [await person("customer_service"), "customer_service"],
+    ] as const)
+      expect(await codeOfEdit({ id: who.id, role }, id), role).toBe("42501");
+    expect(await snapshot(id)).toBe(before);
+    const staff = await person("agent");
+    const [fields, parcels] = await directArgs(id);
+    expect(
+      await codeOf(
+        asApp(
+          testDb,
+          { user: staff.id, role: "agent" },
+          "select core.edit_order($1::uuid, now(), $2::jsonb, null, $3::jsonb, null, null, null)",
+          [randomUUID(), fields, parcels],
+        ),
+      ),
+    ).toBe("P0002");
+  });
+
+  it("DR06 editOrder: the app login has no UPDATE on the money, the service, the slots or the zones of an order (RV-21), even for staff", async () => {
+    const { id, staff } = await newOrder();
+    const before = await snapshot(id);
+    for (const set of [
+      "total_millimes = 1",
+      "lines = '[]'::jsonb",
+      "service = 'express'",
+      "pickup_slot_start = now()",
+      "delivery_slot_start = now()",
+      "departure_zone_id = null",
+      "arrival_zone_id = null",
+      "sender_name = 'X'",
+      "content = 'X'",
+      "fragile = true",
+      "status = 'delivered'",
+    ])
+      expect(
+        await codeOf(
+          asApp(
+            testDb,
+            { user: staff.id, role: "agent" },
+            `update core.orders set ${set} where id = $1`,
+            [id],
+          ),
+        ),
+        set,
+      ).toBe("42501");
+    expect(await snapshot(id)).toBe(before);
+  });
+});
+
+describe("BO-04 DR06 editOrder: races (R406, RV-01)", () => {
+  it("DR06 editOrder: an edit and an assignment of the same order at once: one wins, the other gets its refusal, nothing is half written", async () => {
+    const driver = await person("driver");
+    await readyDriver(q, driver.id);
+    for (const edit_first of [true, false]) {
+      const { id, total, staff } = await newOrder();
+      const ops = await person("operations");
+      const before = await snapshot(id);
+      const assign = () =>
+        codeOf(
+          asApp(
+            testDb,
+            { user: ops.id, role: "operations" },
+            "select core.assign_mission($1::uuid, $2::uuid, 'confirmed', 'app', null, now())",
+            [id, driver.id],
+          ),
+        );
+      const patch = () =>
+        edit(staff, id, { accepted_total_millimes: total, sender: { name: "Course" } });
+      const [res, code] = edit_first
+        ? await Promise.all([patch(), assign()]).then(([r, c]) => [r, c] as const)
+        : await Promise.all([assign(), patch()]).then(([c, r]) => [r, c] as const);
+      const missions = Number(
+        (await q("select count(*) as n from core.missions where order_id = $1", [id])).rows[0].n,
+      );
+      const name = (await q("select sender_name from core.orders where id = $1", [id])).rows[0]
+        .sender_name;
+      const audits = Number(
+        (
+          await q(
+            "select count(*) as n from gestion.audit_events where entity_id = $1 and action = 'order.edit'",
+            [id],
+          )
+        ).rows[0].n,
+      );
+      // the assignment never fails: the edit changes no state, so it either runs first (then the mission opens) or is refused after it
+      expect(code).toBe("ok");
+      expect(missions).toBe(1);
+      if (res.statusCode === 200) {
+        expect([name, audits]).toEqual(["Course", 1]);
+      } else {
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error.fields).toEqual([{ name: "status", reason: "missionOpen" }]);
+        expect(audits).toBe(0);
+        expect(name).not.toBe("Course");
+        // the order is as it was, apart from the mission rows the assignment wrote
+        const after = JSON.parse(await snapshot(id));
+        expect(after.order).toEqual(JSON.parse(before).order);
+      }
+    }
+  });
+
+  it("DR06 editOrder: the creation SMS in flight during an edit of the phone cannot leave a working link for the old phone (R406)", async () => {
+    const { id, staff } = await newOrder();
+    const next = { recipient: { phone: "+21620888777" } };
+    const shown = (await edit(staff, id, { accepted_total_millimes: null, ...next })).json();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let readPhone!: (phone: string) => void;
+    const read = new Promise<string>((resolve) => (readPhone = resolve));
+    const hash = `race${randomUUID().replace(/-/g, "")}`;
+    // the worker of the SMS: reads the payload (the old phone), then mints, in the same transaction as the real one
+    const worker = workerDb.withWorker(async (tx) => {
+      const p = (await tx.execute(sql`select core.sms_tracking_payload(${id}::uuid) as p`))
+        .rows[0] as { p: { phone: string } };
+      readPhone(p.p.phone);
+      await held;
+      await tx.execute(
+        sql`select core.mint_recipient_link(${id}::uuid, ${hash}, now() + interval '30 days')`,
+      );
+    });
+    expect(await read).toBe("+21620888001");
+    const applying = edit(staff, id, { accepted_total_millimes: shown.total_millimes, ...next });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    release();
+    await worker;
+    expect((await applying).statusCode).toBe(200);
+    // whichever came first, the link made for the old phone does not work any more
+    const links = (
+      await q(
+        "select (expires_at > now()) as alive from core.recipient_links where order_id = $1 and token_hash = $2",
+        [id, hash],
+      )
+    ).rows;
+    expect(links.every((l) => l.alive === false)).toBe(true);
   });
 });

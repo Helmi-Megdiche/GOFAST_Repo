@@ -85,6 +85,11 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
   if (code === "55000")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
+  // BO-04 core.edit_order: the state or the pickup missions moved after the API's own check (the same 409 as that check)
+  if (code === "ED001")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notEditable" }]);
+  if (code === "ED002")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "missionOpen" }]);
   return undefined;
 };
 
@@ -903,39 +908,44 @@ export class OrdersRepo implements OrdersPort {
             zone_id: a.zoneId,
           })
         : null;
+    const o = w.order;
+    const fields = {
+      service: o.service,
+      sender_name: o.senderName,
+      pickup_slot_start: o.pickupSlot.start_at,
+      pickup_slot_end: o.pickupSlot.end_at,
+      delivery_slot_start: o.deliverySlot?.start_at ?? null,
+      delivery_slot_end: o.deliverySlot?.end_at ?? null,
+      departure_zone_id: o.departureZoneId,
+      arrival_zone_id: o.arrivalZoneId,
+      address_unconfirmed: o.addressUnconfirmed,
+      delivery_instructions: o.instructions,
+      content: o.content,
+      fragile: o.fragile,
+      packaging: o.packaging,
+      declared_value_millimes: o.declaredValueMillimes,
+    };
+    // A price input changed: the new lines and total, on the grid of the creation day (R206). Otherwise they stay as stored.
+    const price = o.price
+      ? {
+          total_millimes: w.totalMillimes,
+          lines: o.price.lines,
+          null_lines: o.price.nullLines,
+          price_list_valid_from: o.price.priceListValidFrom.toISOString(),
+        }
+      : null;
+    const parcels = w.parcels.map((p) => ({
+      size: p.size,
+      weight_g: p.weight_g,
+      proof_level: p.proofLevel,
+    }));
+    // One definer writes all of it, and re-checks the role, the state and the pickup missions under its own lock (RV-01, RV-04, RV-21):
+    // the app login has no right on these columns.
     await tx.execute(
-      sql`select core.edit_order_parties(${id}::uuid, ${w.at.toISOString()}::timestamptz, ${place(w.pickup)}::jsonb, ${place(w.delivery)}::jsonb,
+      sql`select core.edit_order(${id}::uuid, ${w.at.toISOString()}::timestamptz, ${JSON.stringify(fields)}::jsonb,
+            ${price ? JSON.stringify(price) : null}::jsonb, ${JSON.stringify(parcels)}::jsonb, ${place(w.pickup)}::jsonb, ${place(w.delivery)}::jsonb,
             ${w.recipient ? JSON.stringify(w.recipient) : null}::jsonb)`,
     );
-    const o = w.order;
-    await tx.execute(
-      sql`update core.orders set service = ${o.service}, sender_name = ${o.senderName},
-            pickup_slot_start = ${o.pickupSlot.start_at}::timestamptz, pickup_slot_end = ${o.pickupSlot.end_at}::timestamptz,
-            delivery_slot_start = ${o.deliverySlot ? sql`${o.deliverySlot.start_at}::timestamptz` : sql`null`},
-            delivery_slot_end = ${o.deliverySlot ? sql`${o.deliverySlot.end_at}::timestamptz` : sql`null`},
-            departure_zone_id = ${o.departureZoneId}::uuid, arrival_zone_id = ${o.arrivalZoneId}::uuid,
-            address_unconfirmed = ${o.addressUnconfirmed}, delivery_instructions = ${o.instructions}, content = ${o.content},
-            fragile = ${o.fragile}, packaging = ${o.packaging}, declared_value_millimes = ${o.declaredValueMillimes}
-          where id = ${id}::uuid`,
-    );
-    if (o.price) {
-      // A price input changed: the new lines and total, on the grid of the creation day (R206). Otherwise they stay as stored.
-      await tx.execute(
-        sql`update core.orders set total_millimes = ${w.totalMillimes}, lines = ${JSON.stringify(o.price.lines)}::jsonb,
-              null_lines = ${sql.raw("array[")}${sql.join(
-                o.price.nullLines.map((k) => sql`${k}`),
-                sql`, `,
-              )}${sql.raw("]::text[]")},
-              price_list_valid_from = ${o.price.priceListValidFrom.toISOString()}::timestamptz
-            where id = ${id}::uuid`,
-      );
-    }
-    for (const [i, p] of w.parcels.entries()) {
-      await tx.execute(
-        sql`update core.parcels set size = ${p.size}, weight_declared_g = ${p.weight_g}, proof_level = ${p.proofLevel}
-              where order_id = ${id}::uuid and position = ${i + 1}`,
-      );
-    }
     if (w.resendSms) {
       // The creation SMS again: the worker reads the new phone and the language of the order when it sends (R903, R105).
       await tx.execute(
