@@ -1,10 +1,36 @@
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
+import { createRedis } from "./auth/redis.ts";
+import { cookieNameFor, RedisSessions, SessionStore } from "./auth/sessions.ts";
 import { loadConfig } from "./config.ts";
+import { Db } from "./db/index.ts";
 import { serveHealth } from "./health-server.ts";
+import { startLiveGateway } from "./live/gateway.ts";
 import { onShutdown } from "./shutdown.ts";
 
-// The `ws` process (tracking and driver events) has no gateway and no database yet: it arrives with its lot.
-// On SIGTERM it closes its health port and exits.
+// The `ws` process (LIVE1): the live channel at /v1/live (packages/contract/live.md) on the same port as its health check.
+// Same sessions as the API (Redis and the account table), one more Redis connection to hear the events. On SIGTERM it closes the
+// sockets with 1001, then the health port, then Redis and the database.
 const config = loadConfig();
+if (!config.databaseUrl) throw new Error("Missing environment: DATABASE_URL");
+if (!config.redisUrl) throw new Error("Missing environment: REDIS_URL");
+const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
+const redis = createRedis(config.redisUrl);
+// A subscribed connection can do nothing else; it keeps retrying (the gateway sends `resync` when it is back).
+const redisSub = createRedis(config.redisUrl);
 const health = serveHealth("ws", config.wsPort, config.host);
-onShutdown("ws", [{ name: "health", run: () => health.close() }]);
+const gateway = startLiveGateway({
+  server: health.server,
+  sessions: new RedisSessions(new SessionStore(redis), db, cookieNameFor(config.nodeEnv)),
+  redisSub,
+  allowedOrigins: config.allowedOrigins,
+  cookieName: cookieNameFor(config.nodeEnv),
+});
+new Logger("ws").log("live channel on /v1/live");
+onShutdown("ws", [
+  { name: "gateway", run: () => gateway.close() },
+  { name: "health", run: () => health.close() },
+  { name: "redis", run: async () => void (await redis.quit()) },
+  { name: "redis_sub", run: async () => void (await redisSub.quit()) },
+  { name: "db", run: () => db.close() },
+]);

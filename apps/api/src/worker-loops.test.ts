@@ -27,6 +27,7 @@ describe("#139: worker passes and the database limits", () => {
         positionsMs: 1_000_000,
         offersMs: job === "offers" ? 5 : 1_000_000,
         recipientReturnsMs: 600_000,
+        liveMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -86,6 +87,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         positionsMs: 1_000_000,
         offersMs: 5,
         recipientReturnsMs: 600_000,
+        liveMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -107,5 +109,42 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
 
   it("T42 R303: skipped = 0 leaves no line", async () => {
     expect(await passReturning({ expired: 1, reoffered: 1, alerts: 1, skipped: 0 })).toEqual([]);
+  });
+});
+
+// LIVE1: the live outbox loop runs only when a Redis is given.
+describe("LIVE1: the live loop of the worker", () => {
+  const run = async (redis?: { publish: ReturnType<typeof vi.fn> }) => {
+    const withWorker = vi.fn((fn: (tx: unknown) => unknown) =>
+      fn({
+        execute: () =>
+          Promise.resolve({
+            rows: [{ id: "i", created_at: new Date(), payload: { name: "a.b" } }],
+          }),
+      }),
+    );
+    const loops = startWorkerLoops(
+      { withWorker } as unknown as Db,
+      { sender: { send: vi.fn() } as never, redis: redis as never },
+      {
+        smsMs: 1_000_000,
+        quotesMs: 1_000_000,
+        idempotencyMs: 1_000_000,
+        cashMs: 1_000_000,
+        positionsMs: 1_000_000,
+        offersMs: 1_000_000,
+        recipientReturnsMs: 600_000,
+        liveMs: 5,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    return withWorker.mock.calls.length;
+  };
+  it("LIVE1 with a Redis the loop publishes; without one it does not run", async () => {
+    const publish = vi.fn().mockResolvedValue(1);
+    expect(await run({ publish })).toBeGreaterThan(0);
+    expect(publish).toHaveBeenCalled();
+    expect(await run(undefined)).toBe(0);
   });
 });

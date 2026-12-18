@@ -42,10 +42,12 @@ export function apiShutdownSteps(p: {
 export function workerShutdownSteps(p: {
   loops: { stop(): Promise<void> };
   health?: { close(): Promise<void> };
+  redis?: { quit(): Promise<unknown> };
   db: { close(): Promise<void> };
 }): ShutdownStep[] {
   const steps: ShutdownStep[] = [{ name: "jobs", run: () => p.loops.stop() }];
   if (p.health) steps.push({ name: "health", run: () => p.health!.close() });
+  if (p.redis) steps.push({ name: "redis", run: async () => void (await p.redis!.quit()) });
   steps.push({ name: "db", run: () => p.db.close() });
   return steps;
 }

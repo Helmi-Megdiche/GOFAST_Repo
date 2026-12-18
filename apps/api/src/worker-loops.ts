@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { runSmsOutbox } from "./auth/outbox-worker.ts";
+import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
 import { type Db, pgCode } from "./db/index.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
@@ -7,6 +8,7 @@ import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idem
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
 import { RECIPIENT_RETURN_EVERY_MS, runRecipientReturns } from "./dispatch/recipient-returns.ts";
+import { runLiveOutbox } from "./live/outbox-live.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
@@ -22,6 +24,7 @@ export type WorkerEvery = {
   positionsMs: number;
   offersMs: number;
   recipientReturnsMs: number;
+  liveMs: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -31,6 +34,7 @@ export const WORKER_EVERY: WorkerEvery = {
   positionsMs: POSITION_PURGE_EVERY_MS,
   offersMs: OFFER_TIMEOUT_EVERY_MS,
   recipientReturnsMs: RECIPIENT_RETURN_EVERY_MS,
+  liveMs: 250,
 };
 
 export type WorkerLoops = {
@@ -50,7 +54,7 @@ export type WorkerLoops = {
  */
 export function startWorkerLoops(
   db: Db,
-  deps: { sender: SmsSender; publicWebUrl?: string },
+  deps: { sender: SmsSender; publicWebUrl?: string; redis?: Redis },
   every: WorkerEvery = WORKER_EVERY,
 ): WorkerLoops {
   const handles: NodeJS.Timeout[] = [];
@@ -114,6 +118,12 @@ export function startWorkerLoops(
 
   // SUI-04 (R503): a failed parcel the recipient did not answer for within 24 h (no chosen window, a try left) goes back.
   loop("recipient_returns", every.recipientReturnsMs, () => runRecipientReturns(db));
+
+  // LIVE1: the live events of the outbox go to Redis for the `ws` process (no Redis: no loop, the worker logs one line at start).
+  if (deps.redis) {
+    const redis = deps.redis;
+    loop("live", every.liveMs, () => runLiveOutbox(db, redis));
+  }
 
   return {
     async stop() {

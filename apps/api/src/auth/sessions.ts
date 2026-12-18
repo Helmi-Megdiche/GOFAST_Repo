@@ -110,7 +110,8 @@ export class SessionStore {
   async destroy(id: string): Promise<void> {
     const key = sessionKeyOf(id);
     const raw = await this.redis.get(key);
-    await this.redis.del(key);
+    const deleted = await this.redis.del(key);
+    if (deleted > 0) await this.announceEnded([key]);
     if (raw) {
       try {
         await this.redis.srem(indexKey((JSON.parse(raw) as Stored).accountId), key);
@@ -126,7 +127,19 @@ export class SessionStore {
     const keys = await this.redis.smembers(index);
     if (keys.length > 0) await this.redis.del(...keys);
     await this.redis.del(index);
+    await this.announceEnded(keys);
     return keys.length;
+  }
+
+  /** LIVE1: tells the `ws` process which sessions are gone, so it closes their sockets at once. Best effort: the heartbeat check is the net. */
+  private async announceEnded(keys: string[]): Promise<void> {
+    for (const key of keys) {
+      try {
+        await this.redis.publish("fastgo:live:ended", key);
+      } catch {
+        /* best effort */
+      }
+    }
   }
 }
 

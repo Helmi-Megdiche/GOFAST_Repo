@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
+import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
 import { loadConfig } from "./config.ts";
 import { Db } from "./db/index.ts";
@@ -13,9 +15,13 @@ import { startWorkerLoops } from "./worker-loops.ts";
 const config = loadConfig();
 if (!config.databaseUrl) throw new Error("Missing environment: DATABASE_URL");
 const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.dbWorkerTimeouts);
+// LIVE1: with a Redis, the live events of the outbox are published to it for the `ws` process.
+const redis = config.redisUrl ? createRedis(config.redisUrl) : undefined;
+if (!redis) new Logger("worker").warn("REDIS_URL not set: the live loop is off");
 const health = serveHealth("worker", config.workerPort, config.host);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
   publicWebUrl: config.publicWebUrl,
+  redis,
 });
-onShutdown("worker", workerShutdownSteps({ loops, health, db }));
+onShutdown("worker", workerShutdownSteps({ loops, health, db, ...(redis ? { redis } : {}) }));
