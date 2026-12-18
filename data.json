@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-17T20:51:17Z",
+    "readAt":  "2026-12-18T01:51:13Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -255,61 +255,52 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-                {
-                    "n":  328,
-                    "title":  "SUI-03 GH-38: recipient changes language, landmark, position and new window (draft)",
-                    "author":  "Helmi-Megdiche",
-                    "checks":  "running",
-                    "detail":  "5 passed, 9 running",
-                    "group":  "running",
-                    "gate":  "Review",
-                    "login":  "Helmi-Megdiche"
-                }
+
             ],
     "mainChecks":  {
-                       "state":  "running",
-                       "detail":  "4 passed, 9 running on cbd133b (Merge pull request #326 from Helmi-Megdiche/claude/project-t)"
+                       "state":  "green",
+                       "detail":  "17 passed, 0 running on bf2aefa (Merge PR #329: BO-04 DR04 back-office phone order screen (A0)"
                    },
     "merged":  [
+                   {
+                       "n":  329,
+                       "title":  "BO-04 DR04: back-office phone order screen (A04)",
+                       "at":  "2026-12-18T01:25:00Z"
+                   },
+                   {
+                       "n":  334,
+                       "title":  "BO-04 DR06: edit an order before pickup with a new price (API, migration 0059)",
+                       "at":  "2026-12-18T00:50:39Z"
+                   },
+                   {
+                       "n":  333,
+                       "title":  "BO-04 DR06: contract, edit an order before pickup (PATCH /v1/orders/{id})",
+                       "at":  "2026-12-18T00:05:05Z"
+                   },
+                   {
+                       "n":  332,
+                       "title":  "FE-08: city and offer pages, sitemap and structured data",
+                       "at":  "2026-12-17T22:52:27Z"
+                   },
+                   {
+                       "n":  331,
+                       "title":  "FE-09: audience measurement after consent (Matomo, self-hosted)",
+                       "at":  "2026-12-17T22:25:12Z"
+                   },
+                   {
+                       "n":  330,
+                       "title":  "SUI-04 R503 GH-38: recipient SMS at departure, failure, delivery; return after 24 h",
+                       "at":  "2026-12-17T21:44:26Z"
+                   },
+                   {
+                       "n":  328,
+                       "title":  "SUI-03 GH-38: recipient changes language, landmark, position and new window",
+                       "at":  "2026-12-17T21:09:17Z"
+                   },
                    {
                        "n":  326,
                        "title":  "SUI-03 GH-38: contract, recipient acts on the link (PATCH)",
                        "at":  "2026-12-17T20:47:07Z"
-                   },
-                   {
-                       "n":  327,
-                       "title":  "FE-08: sitemap, robots and home JSON-LD",
-                       "at":  "2026-12-17T20:26:54Z"
-                   },
-                   {
-                       "n":  319,
-                       "title":  "CI: pull Docker Hub images through mirror.gcr.io",
-                       "at":  "2026-12-17T20:09:56Z"
-                   },
-                   {
-                       "n":  325,
-                       "title":  "BO-03: export the filtered orders of A02 as CSV",
-                       "at":  "2026-12-17T19:58:48Z"
-                   },
-                   {
-                       "n":  318,
-                       "title":  "ESP-05 BO-04 BO-09: claims single sign-in redirect, cancel fee reset, incident photo error",
-                       "at":  "2026-12-17T19:42:40Z"
-                   },
-                   {
-                       "n":  323,
-                       "title":  "R502 LIV-07: driver photo button opens the camera, waits while preparing (#321, #322)",
-                       "at":  "2026-12-17T19:28:27Z"
-                   },
-                   {
-                       "n":  316,
-                       "title":  "LIV-08 LIV-09 LIV-10 GH-51: driver app cash entry, caisse, handover, offline queue",
-                       "at":  "2026-12-17T19:07:26Z"
-                   },
-                   {
-                       "n":  317,
-                       "title":  "R303 R305 GH-298 GH-295: offer worker savepoint and log, positions retention and tests",
-                       "at":  "2026-12-17T18:50:39Z"
                    }
                ]
 }
