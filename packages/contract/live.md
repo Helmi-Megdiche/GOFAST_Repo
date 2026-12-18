@@ -15,7 +15,11 @@ with the rest of the contract). This file is the protocol around them. Values ma
     `fastgo.live.v1` only. As for REST, a bearer session is never accepted as a cookie, nor the reverse. Never in the URL.
 - Every account role may connect; what each session receives is decided per event by its rights.
 - Refused before the upgrade, with the usual `ErrorBody` JSON: 401 `AUTH_REQUIRED` (no session, ended session), 403
-  `ACCESS_DENIED` (cookie without an allowed `Origin`). Any other path answers 404.
+  `ACCESS_DENIED` (cookie without an allowed `Origin`). Any other path answers 404. A browser cannot read that answer (it
+  only sees a close 1006), so after a failed handshake the client makes one REST read of its own session (`GET /v1/me`, or
+  `GET /v1/driver/session` in the driver app): a 401 there means sign in again, anything else means retry with the backoff.
+- A cookie and a `fastgo.bearer.` subprotocol together: the bearer is read and the cookie is not, as on a REST route that
+  takes `driverBearer`.
 
 ## Frames
 
@@ -27,8 +31,11 @@ with the rest of the contract). This file is the protocol around them. Values ma
 
 - Each event carries, on the server only, who may receive it: staff roles and/or account ids (a merchant's company id covers
   everyone of that company). Never sent to the client.
-- The session is checked again at each heartbeat (as a REST request would be): signed out, password reset, account closed, phone
-  removed or role changed to one that is not covered ends with close code 4401. The role read at that check applies from then on.
+- Sign-out, a password reset or change, and anything else that deletes the session in Redis close its sockets at once with
+  4401 (the session store announces the deleted session on Redis; the `ws` process closes the sockets of that session).
+- The session is also checked again at each heartbeat, as a REST request would be: an account closed or suspended, or a
+  driver's phone removed, closes with 4401 within one beat (provisional 25 s). A role changed in the meantime applies from
+  that check on: the events received follow the new role.
 
 ## Reconnect
 
@@ -40,6 +47,9 @@ with the rest of the contract). This file is the protocol around them. Values ma
 
 ## Server side (for the API code)
 
-- A change writes its event into `core.outbox` (topic `live`) in the same transaction as the change. The `worker` process
-  publishes pending `live` rows to Redis pub/sub (channel `fastgo:live`) in order, then marks them processed and empties the
-  payload. The `ws` process subscribes and fans out to the sockets the event's rights cover.
+- A change writes its event into `core.outbox` (topic `live`) in the same transaction as the change: the outbox is the
+  durable queue of the cahier. The `worker` process publishes pending `live` rows to Redis pub/sub (channel `fastgo:live`)
+  by `created_at`, then marks them processed and empties the payload (0006 grants it `update (payload)`). `created_at` is
+  the start of the writing transaction, so two events of different transactions can arrive in either order; a client keys
+  on the REST state, not on the order of events. The `ws` process subscribes and fans out to the sockets the event's
+  rights cover. Pub/sub for the fan-out (no Redis stream, no replay) is provisional.

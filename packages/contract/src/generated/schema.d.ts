@@ -2154,7 +2154,9 @@ export interface components {
              */
             at: string;
             /** @description The fields of the change, snake_case. Never a phone, a name or an address unless the REST read of the same session shows it. */
-            data: Record<string, never>;
+            data: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description The id of the change (its outbox row). Unique per event.
