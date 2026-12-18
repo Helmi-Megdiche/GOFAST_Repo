@@ -23,6 +23,7 @@ const stop = (
   latitude,
   longitude,
   window: null,
+  recipientPosition: null,
   ...extra,
 });
 
@@ -35,6 +36,20 @@ const YASMINE = stop("Boutique Yasmine", "Avenue Habib Bourguiba", "Tunis Ville"
 const AMEL = stop("Amel B.", "Rue Ibn Khaldoun", "Bab Bhar", 36.8065, 10.1815, {
   note: "Près de la pharmacie",
 });
+/**
+ * SUI-03: the same delivery stop after the recipient used the link: a corrected landmark and a shared position (fake, near the pin),
+ * shared at 11:20 in Tunis.
+ */
+const AMEL_SHARED: MissionStop = {
+  ...AMEL,
+  note: "Près de la pharmacie, porte verte, 1er étage",
+  recipientPosition: {
+    latitude: 36.8071,
+    longitude: 10.1822,
+    accuracyM: 15,
+    sharedAt: "2026-12-09T10:20:00.000Z",
+  },
+};
 const KARIM = stop("Karim S.", "Lac 1", "Les Berges du Lac", 36.832, 10.24);
 const DEPOT_FAKE = stop("Dépôt fictif", "Rue du Test", "Tunis Ville", 36.8, 10.17);
 
@@ -80,7 +95,7 @@ export const FIXTURE_MISSIONS: readonly FixtureMission[] = [
     trackingCode: "FG-3H9D-8WLN",
     offer: "standard",
     pickup: KARIM,
-    delivery: AMEL,
+    delivery: AMEL_SHARED,
     parcels: { count: 2, size: "medium", weightGrams: 4500 },
     items: [
       { parcelId: DELIVERY_PARCEL_A, barcode: "FG-3H9D-8WLN-1", offlineCheck: null },

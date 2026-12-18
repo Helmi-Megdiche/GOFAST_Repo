@@ -3054,7 +3054,11 @@
         "missionEnded": "انتهت المهمة: لم يعد بالإمكان تأكيد هذا الطرد.",
         "stateChanged": "تغيرت حالة الطرد: حدّث المهمة."
       },
-      "instructionLine": "تعليمات: {note}"
+      "instructionLine": "تعليمات: {note}",
+      "sharedPosition": "الموقع الذي شاركه المستلم على الساعة <time></time>.",
+      "sharedRoute": "المسار نحو الموقع المشارك",
+      "sharedRouteGoogle": "مسار Google Maps نحو الموقع الذي شاركه المستلم",
+      "sharedRouteWaze": "مسار Waze نحو الموقع الذي شاركه المستلم"
     },
     "code": {
       "title": "رمز التسليم",

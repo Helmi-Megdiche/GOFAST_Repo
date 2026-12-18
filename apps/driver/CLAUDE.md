@@ -251,6 +251,7 @@ D2 pickup and scan, D3 proof and location, D4 cash, D5 offline queue, service wo
 - The signature pad (`components/signature-pad.tsx`) is a labelled canvas with a visible instruction and "Effacer la signature"; keyboard users use the code. Photos need the network (offline photos, the iPhone reopen and the full queue are LIV-10).
 - Mockup gaps (cahier wins): AL14's reason list and "Tentative 1 sur 3" are not used (R502 list, R501 is 2 tries and the mission carries no count); AL13's "Gain", "Ma caisse" and "Prochaine mission" are left out (LIV-11 is L2, caisse is LIV-08/09); AL09 "Appeler" is left out (no phone in the contract); AL11 "Appeler l'agent" is a message only.
 - Tests: `screens/delivery.test.tsx`, `lib/delivery-proof.test.ts`, the data tests, and `e2e/delivery.spec.ts` (T15, T16, T18, fr and ar, 360 and 412, axe).
+- SUI-03 on AL09 (APPRP): `MissionStop.recipientPosition` (contract `recipient_position`, delivery leg from `accepted` on). The stop shows "Position partagée par le destinataire à <time>" (Africa/Tunis) and a second Google Maps / Waze pair to that point; the address pin keeps its own pair (R403 compares the proof with the pin). The corrected landmark is the stop's `note`, already shown. Provisional (cahier and AL09 mockup say only "Position confirmée par la destinataire"): two route pairs, no map, no accuracy shown.
 
 ## What GH-51 covers (slice 15: LIV-08, LIV-09, LIV-10, T16, T27, T45)
 

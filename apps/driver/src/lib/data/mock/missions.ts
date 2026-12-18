@@ -99,7 +99,7 @@ const isRow = (value: unknown): value is Row =>
   isObject(value.parcels);
 
 /**
- * What the mock "server" answers for a row: no driver id, no refusal reason, and no delivery name while the mission is `proposed`
+ * What the mock "server" answers for a row: no driver id, no refusal reason, and no delivery name or shared position (SUI-03) while the mission is `proposed`
  * (the contract sends it from `accepted` on; AL05 shows no recipient name).
  */
 export function toMission(row: Row): Mission {
@@ -114,7 +114,11 @@ export function toMission(row: Row): Mission {
   delete mission.deliveryEvents;
   // An offer shows the totals only: the contract sends `items` from `accepted` on.
   if (row.status === "proposed")
-    return { ...(mission as Mission), items: [], delivery: { ...row.delivery, name: null } };
+    return {
+      ...(mission as Mission),
+      items: [],
+      delivery: { ...row.delivery, name: null, recipientPosition: null },
+    };
   return {
     ...(mission as Mission),
     items: row.items.map((i) => ({ ...i, offlineCheck: offlineCheckOf(row, i.parcelId) })),

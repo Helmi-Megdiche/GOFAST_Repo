@@ -3054,7 +3054,11 @@
         "missionEnded": "The mission is over: this parcel can no longer be validated.",
         "stateChanged": "The parcel's state has changed: refresh the mission."
       },
-      "instructionLine": "Instruction: {note}"
+      "instructionLine": "Instruction: {note}",
+      "sharedPosition": "Position shared by the recipient at <time></time>.",
+      "sharedRoute": "Route to the shared position",
+      "sharedRouteGoogle": "Google Maps route to the position shared by the recipient",
+      "sharedRouteWaze": "Waze route to the position shared by the recipient"
     },
     "code": {
       "title": "Delivery code",
