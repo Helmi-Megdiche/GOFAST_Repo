@@ -1,0 +1,172 @@
+import { randomUUID } from "node:crypto";
+import type { IncomingMessage, Server } from "node:http";
+import type { Duplex } from "node:stream";
+import type { components } from "@fastgo/contract";
+import { WebSocket, WebSocketServer } from "ws";
+import { sessionKeyOf } from "../auth/crypto.ts";
+import type { Redis } from "../auth/redis.ts";
+import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
+import { errorMessage } from "../http/messages.ts";
+import type { Actor, Credentials, SessionResolver } from "../http/session.ts";
+import { LIVE_PROTOCOL, readCredentials } from "./credentials.ts";
+import { LIVE_CHANNEL, LIVE_ENDED_CHANNEL } from "./outbox-live.ts";
+import type { Audience } from "./publish.ts";
+
+type LiveMessage = components["schemas"]["LiveMessage"];
+
+export const CLOSE_SESSION_ENDED = 4401;
+export const LIVE_PATH = "/v1/live";
+
+export type LiveGateway = { close(): Promise<void> };
+
+type Conn = { actor: Actor; credentials: Credentials; key: string; alive: boolean };
+
+export function startLiveGateway(opts: {
+  server: Server;
+  sessions: SessionResolver;
+  /** A dedicated connection: a subscribed ioredis connection can do nothing else. */
+  redisSub: Redis;
+  allowedOrigins: string[];
+  cookieName: string;
+  heartbeatMs?: number;
+  now?: () => Date;
+}): LiveGateway {
+  const { server, sessions, redisSub, allowedOrigins, cookieName } = opts;
+  const heartbeatMs = opts.heartbeatMs ?? 25_000;
+  const now = opts.now ?? (() => new Date());
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 1024,
+    handleProtocols: (protocols) => (protocols.has(LIVE_PROTOCOL) ? LIVE_PROTOCOL : false),
+  });
+  const conns = new Map<WebSocket, Conn>();
+  const send = (ws: WebSocket, frame: LiveMessage) => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame));
+  };
+
+  const refuse = (socket: Duplex, code: ErrorCode, acceptLanguage: string | undefined) => {
+    const status = STATUS_OF[code];
+    const body = JSON.stringify({
+      error: {
+        code,
+        message: errorMessage(code, acceptLanguage),
+        fields: [],
+        trace_id: randomUUID(),
+      },
+    });
+    socket.end(
+      `HTTP/1.1 ${status} ${code}\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
+    );
+    socket.destroy();
+  };
+
+  const onUpgrade = async (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    socket.on("error", () => undefined);
+    try {
+      const path = (req.url ?? "").split("?")[0];
+      if (path !== LIVE_PATH) {
+        socket.end("HTTP/1.1 404 Not Found\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+      const lang = req.headers["accept-language"];
+      const hs = readCredentials(req.headers);
+      if (hs.kind === "bad") return refuse(socket, "AUTH_REQUIRED", lang);
+      if (hs.kind === "cookie") {
+        const origin = req.headers.origin;
+        if (!origin || !allowedOrigins.includes(origin))
+          return refuse(socket, "ACCESS_DENIED", lang);
+      }
+      const credentials: Credentials = { cookies: hs.cookies, bearer: hs.bearer };
+      const actor = await sessions.resolve(credentials);
+      const id = hs.kind === "bearer" ? hs.bearer : hs.cookies[cookieName];
+      if (!actor || !id) return refuse(socket, "AUTH_REQUIRED", lang);
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        conns.set(ws, { actor, credentials, key: sessionKeyOf(id), alive: true });
+        ws.on("pong", () => {
+          const c = conns.get(ws);
+          if (c) c.alive = true;
+        });
+        ws.on("message", () => undefined); // the client sends nothing: ignored
+        ws.on("error", () => ws.terminate());
+        ws.on("close", () => conns.delete(ws));
+        send(ws, {
+          type: "ready",
+          at: now().toISOString(),
+          heartbeat_seconds: Math.max(1, Math.round(heartbeatMs / 1000)),
+        });
+      });
+    } catch {
+      if (!socket.destroyed) refuse(socket, "INTERNAL_ERROR", undefined);
+    }
+  };
+  server.on("upgrade", (req, socket, head) => void onUpgrade(req, socket, head));
+
+  const beat = async () => {
+    await Promise.all(
+      [...conns].map(async ([ws, conn]) => {
+        if (!conn.alive) return ws.terminate();
+        conn.alive = false;
+        ws.ping();
+        try {
+          const actor = await sessions.resolve(conn.credentials);
+          if (!actor) return ws.close(CLOSE_SESSION_ENDED, "session ended");
+          conn.actor = actor;
+          send(ws, { type: "heartbeat", at: now().toISOString() });
+        } catch {
+          // the check could not run (database down): keep the socket, the next beat tries again
+        }
+      }),
+    );
+  };
+  let beating = false;
+  const timer = setInterval(() => {
+    if (beating) return;
+    beating = true;
+    void beat().finally(() => (beating = false));
+  }, heartbeatMs);
+  timer.unref();
+
+  const covers = (actor: Actor, audience: Audience) =>
+    !!audience.roles?.includes(actor.role) ||
+    !!audience.accounts?.some((a) => a === actor.accountId || a === actor.userId);
+
+  redisSub.on("message", (channel: string, raw: string) => {
+    if (channel === LIVE_ENDED_CHANNEL) {
+      for (const [ws, c] of conns)
+        if (c.key === raw) ws.close(CLOSE_SESSION_ENDED, "session ended");
+      return;
+    }
+    if (channel !== LIVE_CHANNEL) return;
+    let m: {
+      id: string;
+      name: string;
+      at: string;
+      data: Record<string, unknown>;
+      audience: Audience;
+    };
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    for (const [ws, c] of conns)
+      if (covers(c.actor, m.audience ?? {}))
+        send(ws, { type: "event", id: m.id, name: m.name, at: m.at, data: m.data });
+  });
+  let readyOnce = redisSub.status === "ready";
+  redisSub.on("ready", () => {
+    if (readyOnce)
+      for (const ws of conns.keys()) send(ws, { type: "resync", at: now().toISOString() });
+    readyOnce = true;
+  });
+  void redisSub.subscribe(LIVE_CHANNEL, LIVE_ENDED_CHANNEL).catch(() => undefined);
+
+  return {
+    async close() {
+      clearInterval(timer);
+      for (const ws of conns.keys()) ws.close(1001, "server stopping");
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    },
+  };
+}

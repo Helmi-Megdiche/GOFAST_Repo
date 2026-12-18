@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { Logger } from "@nestjs/common";
 
 /**
@@ -7,7 +7,11 @@ import { Logger } from "@nestjs/common";
  * contract). It does not watch signals: the process owns them (`shutdown.ts`) and calls `close()`
  * as one of its steps.
  */
-export function serveHealth(name: string, port: number, host: string): { close(): Promise<void> } {
+export function serveHealth(
+  name: string,
+  port: number,
+  host: string,
+): { close(): Promise<void>; server: Server } {
   const log = new Logger(name);
   const server = createServer((req, res) => {
     const ok = req.method === "GET" && req.url === "/health";
@@ -16,6 +20,7 @@ export function serveHealth(name: string, port: number, host: string): { close()
   });
   server.listen(port, host, () => log.log(`up on ${host}:${port}, no job yet`));
   return {
+    server,
     /** Stops listening and resolves when the connections still open have ended. */
     close: () =>
       new Promise<void>((resolve, reject) => {

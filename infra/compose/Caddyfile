@@ -4,7 +4,7 @@
 #   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
-# Routes: /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
+# Routes: /v1/live -> ws:4001 (the live WebSocket, LIVE1), /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
 # FE-09: /stats/matomo.js and /stats/matomo.php -> matomo:80 (/stats removed; the container exists only with compose.analytics.yaml,
 # without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
 # Next never sees /v1.
@@ -110,6 +110,11 @@ Disallow: /
 	import {$CADDY_MODE:open}
 	import waf
 
+	handle /v1/live {
+		reverse_proxy ws:4001 {
+			import upstream
+		}
+	}
 	handle /v1/* {
 		# GH-27 (review): the largest body the api takes is the contact form (one 5 MB file and its text fields). Anything
 		# bigger stops here, before it reaches the api's memory.

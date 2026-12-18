@@ -1,0 +1,539 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { sql } from "drizzle-orm";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import { Keys } from "../auth/crypto.ts";
+import { Passwords } from "../auth/password.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { RedisSessions, SessionStore } from "../auth/sessions.ts";
+import { Db } from "../db/index.ts";
+import { enrol } from "../driver/enrol-cli.ts";
+import { startLiveGateway, type LiveGateway } from "../live/gateway.ts";
+import { runLiveOutbox } from "../live/outbox-live.ts";
+import { enqueueLive } from "../live/publish.ts";
+import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// LIVE1: the /v1/live gateway (handshake, rights, end of session, reconnect) with a real Postgres and Redis.
+
+const ORIGIN = "https://gofast.example";
+const COOKIE = "session";
+const SECRET = "s".repeat(40);
+const PIN = "4821";
+const NAME = "order.status";
+
+let testDb: TestDb;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let redisSub: Redis;
+let db: Db;
+let migrator: pg.Client;
+let server: Server;
+let gateway: LiveGateway;
+let port = 0;
+let store: SessionStore;
+const passwords = new Passwords();
+
+const listen = async (heartbeatMs: number) => {
+  server = createServer();
+  redisSub = createRedis(redisUrl);
+  gateway = startLiveGateway({
+    server,
+    sessions: new RedisSessions(store, db, COOKIE),
+    redisSub,
+    allowedOrigins: [ORIGIN],
+    cookieName: COOKIE,
+    heartbeatMs,
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  port = (server.address() as AddressInfo).port;
+};
+const stop = async () => {
+  await gateway.close();
+  await new Promise<void>((r) => {
+    server.close(() => r());
+    server.closeAllConnections();
+  });
+  redisSub.disconnect();
+};
+let redisUrl = "";
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redisUrl = r.url;
+  redis = createRedis(r.url);
+  db = new Db(testDb.url("fastgo_app"), 4);
+  migrator = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
+  await migrator.connect();
+  await stagingEnrol(testDb.superClient);
+  store = new SessionStore(redis);
+}, 240_000);
+
+afterAll(async () => {
+  await migrator?.end().catch(() => undefined);
+  redis?.disconnect();
+  await db?.close().catch(() => undefined);
+  await stopRedis?.();
+  await testDb?.stop();
+});
+
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+const validFromOf = async (id: string) =>
+  (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+async function account(role: string) {
+  const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ($1, $2, 'Compte Test') returning id`,
+      [kind, role],
+    )
+  ).rows[0].id as string;
+  let company: string | null = null;
+  if (role === "merchant") {
+    company = (
+      await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
+    ).rows[0].id as string;
+    await q(
+      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')`,
+      [company, id],
+    );
+  }
+  const fixed = role !== "individual" && role !== "merchant";
+  const session = await store.create(id, fixed, await validFromOf(id));
+  return { id, company, session };
+}
+let seq = 0;
+async function driver() {
+  seq += 1;
+  const done = await enrol(
+    migrator,
+    new Keys(SECRET),
+    passwords,
+    { name: "Mohamed Ben Ali", phone: `+2165${String(3000000 + seq)}`, label: "Samsung A14" },
+    PIN,
+  );
+  const device = (
+    await q("select id from core.driver_devices where driver_id = $1 and removed_at is null", [
+      done.driverId,
+    ])
+  ).rows[0].id as string;
+  const bearer = await store.create(done.driverId, true, await validFromOf(done.driverId), {
+    deviceId: device,
+    bearer: true,
+  });
+  const cookie = await store.create(done.driverId, true, await validFromOf(done.driverId), {
+    deviceId: device,
+    bearer: false,
+  });
+  return { id: done.driverId, bearer, cookie };
+}
+
+type Frame = Record<string, unknown>;
+type Client = {
+  ws: WebSocket;
+  frames: Frame[];
+  closed: Promise<number>;
+  next: (type: string, ms?: number) => Promise<Frame>;
+  silence: (ms: number) => Promise<void>;
+};
+type Opts = {
+  cookie?: string;
+  origin?: string | null;
+  protocols?: string[];
+  path?: string;
+  autoPong?: boolean;
+};
+function open(o: Opts = {}): Promise<Client> {
+  const headers: Record<string, string> = {};
+  if (o.cookie) headers.cookie = `${COOKIE}=${o.cookie}`;
+  if (o.origin !== null && o.origin !== undefined) headers.origin = o.origin;
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${o.path ?? "/v1/live"}`, o.protocols, {
+    headers,
+    autoPong: o.autoPong ?? true,
+  });
+  const frames: Frame[] = [];
+  const waiters: (() => void)[] = [];
+  ws.on("message", (raw) => {
+    frames.push(JSON.parse(String(raw)) as Frame);
+    for (const w of waiters.splice(0)) w();
+  });
+  const closed = new Promise<number>((r) => ws.on("close", (code) => r(code)));
+  const next = async (type: string, ms = 3000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const i = frames.findIndex((f) => f.type === type);
+      if (i >= 0) return frames.splice(i, 1)[0]!;
+      const left = end - Date.now();
+      if (left <= 0) throw new Error(`no ${type} frame; got ${JSON.stringify(frames)}`);
+      await new Promise<void>((r) => {
+        waiters.push(r);
+        setTimeout(r, left);
+      });
+    }
+  };
+  const silence = async (ms: number) => {
+    await new Promise((r) => setTimeout(r, ms));
+    const events = frames.filter((f) => f.type === "event");
+    if (events.length) throw new Error(`unexpected events ${JSON.stringify(events)}`);
+  };
+  return new Promise((resolve, reject) => {
+    ws.once("open", () => resolve({ ws, frames, closed, next, silence }));
+    ws.once("unexpected-response", (_req, res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () =>
+        reject(Object.assign(new Error("refused"), { status: res.statusCode, body })),
+      );
+    });
+    ws.once("error", () => undefined);
+  });
+}
+const refused = async (o: Opts) => {
+  try {
+    (await open(o)).ws.close();
+  } catch (e) {
+    const x = e as { status?: number; body: string };
+    return { status: x.status, error: x.body ? (JSON.parse(x.body).error as Frame) : undefined };
+  }
+  throw new Error("was accepted");
+};
+
+/** Writes one event in a transaction of the app login, then runs the worker pass. */
+async function emit(audience: { roles?: never[] | string[]; accounts?: string[] }, name = NAME) {
+  await db.withNoActor((tx) =>
+    enqueueLive(tx, { name, data: { order_id: "o1" }, audience: audience as never }),
+  );
+  await runLiveOutbox(workerDb, redis);
+}
+let workerDb: Db;
+
+describe("LIVE1 handshake", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    await listen(5000);
+  });
+  afterAll(async () => {
+    await stop();
+    await workerDb.close();
+  });
+
+  it("LIVE1 no session: 401 AUTH_REQUIRED with the error body", async () => {
+    const r = await refused({ origin: ORIGIN });
+    expect(r.status).toBe(401);
+    expect(r.error).toMatchObject({ code: "AUTH_REQUIRED" });
+    expect(typeof r.error?.trace_id).toBe("string");
+  });
+
+  it("LIVE1 a bad cookie: 401", async () => {
+    expect((await refused({ cookie: "nope", origin: ORIGIN })).status).toBe(401);
+  });
+
+  it("LIVE1 a cookie without Origin or with a foreign one: 403 ACCESS_DENIED", async () => {
+    const a = await account("individual");
+    for (const origin of [null, "https://evil.example"]) {
+      const r = await refused({ cookie: a.session, origin });
+      expect([r.status, r.error?.code]).toEqual([403, "ACCESS_DENIED"]);
+    }
+  });
+
+  it("LIVE1 a cookie with an allowed Origin: ready first", async () => {
+    const a = await account("individual");
+    const c = await open({ cookie: a.session, origin: ORIGIN });
+    expect(await c.next("ready")).toMatchObject({ type: "ready", heartbeat_seconds: 5 });
+    c.ws.close();
+  });
+
+  it("LIVE1 a driver bearer through the subprotocol: ready, and only fastgo.live.v1 is answered", async () => {
+    const d = await driver();
+    const c = await open({ protocols: ["fastgo.live.v1", `fastgo.bearer.${d.bearer}`] });
+    expect(c.ws.protocol).toBe("fastgo.live.v1");
+    expect((await c.next("ready")).type).toBe("ready");
+    c.ws.close();
+  });
+
+  it("LIVE1 a bearer session sent as a cookie, and a cookie session sent as a bearer: 401", async () => {
+    const d = await driver();
+    expect((await refused({ cookie: d.bearer, origin: ORIGIN })).status).toBe(401);
+    expect(
+      (await refused({ protocols: ["fastgo.live.v1", `fastgo.bearer.${d.cookie}`] })).status,
+    ).toBe(401);
+  });
+
+  it("LIVE1 a bearer with a cookie beside it: the bearer is read, the cookie is not", async () => {
+    const d = await driver();
+    const c = await open({
+      cookie: "garbage",
+      protocols: ["fastgo.live.v1", `fastgo.bearer.${d.bearer}`],
+    });
+    expect((await c.next("ready")).type).toBe("ready");
+    c.ws.close();
+  });
+
+  it("LIVE1 any other path: 404", async () => {
+    const a = await account("individual");
+    expect((await refused({ cookie: a.session, origin: ORIGIN, path: "/v1/other" })).status).toBe(
+      404,
+    );
+  });
+
+  it("LIVE1 a client frame over 1 KiB closes with 1009; a small one is ignored", async () => {
+    const a = await account("individual");
+    const c = await open({ cookie: a.session, origin: ORIGIN });
+    await c.next("ready");
+    c.ws.send("hello");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(c.ws.readyState).toBe(WebSocket.OPEN);
+    c.ws.send("x".repeat(2000));
+    expect(await c.closed).toBe(1009);
+  });
+});
+
+describe("LIVE1 rights", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    await listen(5000);
+  });
+  afterAll(async () => {
+    await stop();
+    await workerDb.close();
+  });
+
+  it("LIVE1 roles audience: operations gets it, a customer does not; the audience is never in the frame", async () => {
+    const ops = await account("operations");
+    const cust = await account("individual");
+    const a = await open({ cookie: ops.session, origin: ORIGIN });
+    const b = await open({ cookie: cust.session, origin: ORIGIN });
+    await a.next("ready");
+    await b.next("ready");
+    await emit({ roles: ["operations"] });
+    const ev = await a.next("event");
+    expect(ev).toMatchObject({ type: "event", name: NAME, data: { order_id: "o1" } });
+    expect(Object.keys(ev).sort()).toEqual(["at", "data", "id", "name", "type"]);
+    await b.silence(300);
+    a.ws.close();
+    b.ws.close();
+  });
+
+  it("LIVE1 accounts audience: customer A gets it, B does not; a merchant company id covers its members", async () => {
+    const a = await account("individual");
+    const b = await account("individual");
+    const m = await account("merchant");
+    const ca = await open({ cookie: a.session, origin: ORIGIN });
+    const cb = await open({ cookie: b.session, origin: ORIGIN });
+    const cm = await open({ cookie: m.session, origin: ORIGIN });
+    await Promise.all([ca.next("ready"), cb.next("ready"), cm.next("ready")]);
+    await emit({ accounts: [a.id, m.company!] });
+    await ca.next("event");
+    await cm.next("event");
+    await cb.silence(300);
+    for (const c of [ca, cb, cm]) c.ws.close();
+  });
+
+  it("LIVE1 a rolled-back transaction publishes nothing; a committed one is processed with payload {}", async () => {
+    const ops = await account("operations");
+    const c = await open({ cookie: ops.session, origin: ORIGIN });
+    await c.next("ready");
+    await db
+      .withNoActor(async (tx) => {
+        await enqueueLive(tx, { name: NAME, data: { x: 1 }, audience: { roles: ["operations"] } });
+        throw new Error("rollback");
+      })
+      .catch(() => undefined);
+    await runLiveOutbox(workerDb, redis);
+    await c.silence(300);
+    await emit({ roles: ["operations"] });
+    const ev = await c.next("event");
+    const row = (await q("select processed_at, payload from core.outbox where id = $1", [ev.id]))
+      .rows[0];
+    expect(row.processed_at).not.toBeNull();
+    expect(row.payload).toEqual({});
+    c.ws.close();
+  });
+
+  it("LIVE1 enqueueLive refuses a name outside the contract pattern", async () => {
+    await expect(
+      db.withNoActor((tx) => enqueueLive(tx, { name: "Bad Name", data: {}, audience: {} })),
+    ).rejects.toThrow();
+  });
+
+  it("LIVE1 a failed publish leaves the rows pending (at least once)", async () => {
+    await db.withNoActor((tx) =>
+      enqueueLive(tx, { name: "retry.me", data: {}, audience: { roles: ["admin"] } }),
+    );
+    const broken = { publish: () => Promise.reject(new Error("down")) } as unknown as Redis;
+    await expect(runLiveOutbox(workerDb, broken)).rejects.toThrow();
+    const pending = await q(
+      "select count(*)::int as n from core.outbox where topic = 'live' and processed_at is null",
+    );
+    expect(pending.rows[0].n).toBeGreaterThan(0);
+    await runLiveOutbox(workerDb, redis);
+    const after = await q(
+      "select count(*)::int as n from core.outbox where topic = 'live' and processed_at is null",
+    );
+    expect(after.rows[0].n).toBe(0);
+  });
+});
+
+describe("LIVE1 end of session", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+  });
+  afterAll(async () => {
+    await workerDb.close();
+  });
+
+  it("LIVE1 sign-out closes the socket with 4401 at once, well before a heartbeat", async () => {
+    await listen(5000);
+    try {
+      const a = await account("individual");
+      const c = await open({ cookie: a.session, origin: ORIGIN });
+      await c.next("ready");
+      const t = Date.now();
+      await store.destroy(a.session);
+      expect(await c.closed).toBe(4401);
+      expect(Date.now() - t).toBeLessThan(2000);
+      // a destroyed session cannot reconnect
+      expect((await refused({ cookie: a.session, origin: ORIGIN })).status).toBe(401);
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 destroyAll (password reset) closes every socket of the account", async () => {
+    await listen(5000);
+    try {
+      const a = await account("individual");
+      const second = await store.create(a.id, false, await validFromOf(a.id));
+      const c1 = await open({ cookie: a.session, origin: ORIGIN });
+      const c2 = await open({ cookie: second, origin: ORIGIN });
+      expect(await store.destroyAll(a.id)).toBe(2);
+      expect([await c1.closed, await c2.closed]).toEqual([4401, 4401]);
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 an account closed in the database closes with 4401 at the next beat; a heartbeat frame comes before", async () => {
+    await listen(200);
+    try {
+      const a = await account("individual");
+      const b = await account("individual");
+      const c = await open({ cookie: a.session, origin: ORIGIN });
+      const other = await open({ cookie: b.session, origin: ORIGIN });
+      await c.next("ready");
+      expect((await c.next("heartbeat")).type).toBe("heartbeat");
+      await q(
+        "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null where id = $1",
+        [a.id],
+      );
+      expect(await c.closed).toBe(4401);
+      expect(other.ws.readyState).toBe(WebSocket.OPEN);
+      other.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 a role changed in the meantime applies from the next beat", async () => {
+    await listen(200);
+    try {
+      const a = await account("operations");
+      const c = await open({ cookie: a.session, origin: ORIGIN });
+      await c.next("ready");
+      await q("update core.accounts set role = 'accountant' where id = $1", [a.id]);
+      await c.next("heartbeat");
+      await c.next("heartbeat");
+      await db.withNoActor((tx) =>
+        enqueueLive(tx, { name: NAME, data: {}, audience: { roles: ["operations"] } }),
+      );
+      await runLiveOutbox(workerDb, redis);
+      await c.silence(300);
+      c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 a socket that stops answering pings is terminated", async () => {
+    await listen(200);
+    try {
+      const a = await account("individual");
+      const c = await open({ cookie: a.session, origin: ORIGIN, autoPong: false });
+      await c.next("ready");
+      expect(await c.closed).toBe(1006);
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 a client that answers pings stays connected over several beats", async () => {
+    await listen(150);
+    try {
+      const a = await account("individual");
+      const c = await open({ cookie: a.session, origin: ORIGIN });
+      await c.next("ready");
+      await c.next("heartbeat");
+      await c.next("heartbeat");
+      await c.next("heartbeat");
+      expect(c.ws.readyState).toBe(WebSocket.OPEN);
+      c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+});
+
+describe("LIVE1 reconnect", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    await listen(5000);
+  });
+  afterAll(async () => {
+    await stop();
+    await workerDb.close();
+  });
+
+  it("LIVE1 after a close the same session reconnects, gets ready and the next events", async () => {
+    const ops = await account("operations");
+    const c1 = await open({ cookie: ops.session, origin: ORIGIN });
+    await c1.next("ready");
+    c1.ws.close();
+    await c1.closed;
+    const c2 = await open({ cookie: ops.session, origin: ORIGIN });
+    await c2.next("ready");
+    await emit({ roles: ["operations"] });
+    await c2.next("event");
+    c2.ws.close();
+  });
+
+  it("LIVE1 when the event bus reconnects, sockets get resync and events flow again", async () => {
+    const ops = await account("operations");
+    const c = await open({ cookie: ops.session, origin: ORIGIN });
+    await c.next("ready");
+    redisSub.disconnect(true);
+    expect((await c.next("resync", 8000)).type).toBe("resync");
+    // resubscribed by ioredis: give it a moment, then events flow
+    await new Promise((r) => setTimeout(r, 300));
+    await emit({ roles: ["operations"] });
+    await c.next("event");
+    c.ws.close();
+  });
+
+  it("LIVE1 closing the gateway closes the sockets with 1001", async () => {
+    const ops = await account("operations");
+    const c = await open({ cookie: ops.session, origin: ORIGIN });
+    await c.next("ready");
+    await gateway.close();
+    expect(await c.closed).toBe(1001);
+  });
+});
+
+void sql;
