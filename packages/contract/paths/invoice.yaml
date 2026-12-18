@@ -1,0 +1,26 @@
+get:
+  operationId: getInvoice
+  summary: Read one invoice with its buyer and lines
+  description: >-
+    Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another
+    account's invoice answers 404 like an unknown one (EX09).
+  tags: [invoices]
+  x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "200":
+      description: The invoice.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/invoice.yaml#/InvoiceDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
