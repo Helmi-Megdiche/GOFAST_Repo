@@ -32,10 +32,13 @@ export function startLiveGateway(opts: {
   cookieName: string;
   heartbeatMs?: number;
   now?: () => Date;
+  /** LIVE3: called with the actor when the socket opens and at each heartbeat (a driver's phone is stamped present). A failure is ignored. */
+  onPresent?: (actor: Actor) => Promise<void>;
 }): LiveGateway {
   const { server, sessions, redisSub, allowedOrigins, cookieName } = opts;
   const heartbeatMs = opts.heartbeatMs ?? 25_000;
   const now = opts.now ?? (() => new Date());
+  const present = (actor: Actor) => void opts.onPresent?.(actor).catch(() => undefined);
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 1024,
@@ -92,6 +95,7 @@ export function startLiveGateway(opts: {
         ws.on("message", () => undefined); // the client sends nothing: ignored
         ws.on("error", () => ws.terminate());
         ws.on("close", () => conns.delete(ws));
+        present(actor);
         send(ws, {
           type: "ready",
           at: now().toISOString(),
@@ -114,6 +118,7 @@ export function startLiveGateway(opts: {
           const actor = await sessions.resolve(conn.credentials);
           if (!actor) return ws.close(CLOSE_SESSION_ENDED, "session ended");
           conn.actor = actor;
+          present(actor);
           send(ws, { type: "heartbeat", at: now().toISOString() });
         } catch {
           // the check could not run (database down): keep the socket, the next beat tries again

@@ -507,6 +507,8 @@ export const driverDevices = core.table("driver_devices", {
   label: text("label"),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** LIVE3 (0061): the last time the phone had /v1/live open (R305 `callOnly`). */
+  liveSeenAt: timestamp("live_seen_at", { withTimezone: true }),
   removedAt: timestamp("removed_at", { withTimezone: true }),
   /** GH-293 (0046, R305): `android` or `ios`; NULL when not known. */
   platform: text("platform"),

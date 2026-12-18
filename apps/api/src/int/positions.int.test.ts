@@ -108,7 +108,12 @@ let seq = 0;
 type Driver = { id: string; device: string; cookie: string; bearer: string };
 /** A driver with a phone and both kinds of session. `since` null: no duty row (never on duty). */
 async function driver(
-  o: { platform?: "android" | "ios"; since?: string | null; seen?: string | null } = {},
+  o: {
+    platform?: "android" | "ios";
+    since?: string | null;
+    seen?: string | null;
+    live?: string | null;
+  } = {},
 ): Promise<Driver> {
   seq += 1;
   const done = await enrol(
@@ -144,7 +149,13 @@ async function driver(
       since,
     ]);
   const seen = o.seen === undefined ? at(0) : o.seen;
-  await q(`update core.driver_devices set last_seen_at = $2 where id = $1`, [device, seen]);
+  // LIVE3 (0061): the live channel open as recently as the last request, unless the test says otherwise (`callOnly`).
+  const live = o.live === undefined ? seen : o.live;
+  await q(`update core.driver_devices set last_seen_at = $2, live_seen_at = $3 where id = $1`, [
+    device,
+    seen,
+    live,
+  ]);
   return { id: done.driverId, device, cookie, bearer };
 }
 
