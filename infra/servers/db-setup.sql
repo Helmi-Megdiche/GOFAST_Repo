@@ -57,6 +57,8 @@ select 'create role fastgo_driver_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_driver_writer') \gexec
 select 'create role fastgo_cash_writer nologin'
  where not exists (select 1 from pg_roles where rolname = 'fastgo_cash_writer') \gexec
+select 'create role fastgo_invoice_writer nologin'
+ where not exists (select 1 from pg_roles where rolname = 'fastgo_invoice_writer') \gexec
 
 \if :from_vars
   alter role fastgo_migrator password :'pw_migrator';
@@ -97,6 +99,9 @@ grant fastgo_account_writer to fastgo_migrator with inherit false, set true;
 -- Migration 0035 (GH-234, FIN-06) hands the cash definers (record_cash_collection, the handover, count, confirm and resolve steps, reconcile_cash)
 -- to fastgo_cash_writer, with the same SET-only grant. 0035 stops if this line is missing.
 grant fastgo_cash_writer to fastgo_migrator with inherit false, set true;
+-- Migration 0063 (INV1, FIN-01) hands the invoice issuer (issue_invoice and its trigger on core.orders) to fastgo_invoice_writer, with the same
+-- SET-only grant. 0063 stops if this line is missing.
+grant fastgo_invoice_writer to fastgo_migrator with inherit false, set true;
 
 create extension if not exists postgis;
 -- Migration 0039 (GH-221) builds trigram indexes for the staff search by name; the migrator cannot create the extension, so it is made here.

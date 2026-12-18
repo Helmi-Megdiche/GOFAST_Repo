@@ -10,6 +10,7 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
+import { invoicesOptions } from "../invoices/wiring.ts";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
@@ -165,6 +166,7 @@ beforeAll(async () => {
       photos: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),
     cashOptions(deps),
+    invoicesOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -641,6 +643,17 @@ describe("Schemathesis against the contract", () => {
   it("finds no difference on the cash routes, signed in as the accountant", async () => {
     await schemathesis(
       ["listCashSessions", "getCashSession", "resolveCashGap"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${accountantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // INV1: the invoice routes, signed in as the accountant (who reads all). An id made by Schemathesis is 404 (documented, EX09), a cursor or a
+  // date that is schema-valid but unreadable is 400, so `positive_data_acceptance` is off like for the cash routes; `negative_data_rejection`
+  // is off (the Cookie header is fixed). The amounts, the scopes and the pages are in invoices.int.test.ts.
+  it("finds no difference on the invoice routes, signed in as the accountant", async () => {
+    await schemathesis(
+      ["listInvoices", "getInvoice"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${accountantCookie}`, `Origin: ${ORIGIN}`],
     );

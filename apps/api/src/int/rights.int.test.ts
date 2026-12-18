@@ -236,6 +236,11 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.cash_receipts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.staff_alerts": { app: ["SELECT"], ro: "none", rls: true },
+  // INV1 (0063) RV-21: the invoices. The app reads them under RLS and writes none: `issue_invoice` of fastgo_invoice_writer does. The counter is the
+  // writer's alone. Nothing for the read-only login (a buyer's name and address).
+  "gestion.invoices": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
   "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
@@ -1009,6 +1014,39 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "gestion.audit_events": { t: ["INSERT"] },
 };
 
+// INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
+// invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
+const INVOICE_WRITER: Record<string, Rights> = {
+  "core.accounts": { c: { SELECT: ["full_name", "id"] } },
+  "core.addresses": { c: { SELECT: ["id", "line"] } },
+  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "tax_number"] } },
+  "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  "core.orders": {
+    c: {
+      SELECT: [
+        "cancel_fee",
+        "cancel_fee_millimes",
+        "created_by",
+        "ended_at",
+        "id",
+        "lines",
+        "owner_account_id",
+        "owner_company_id",
+        "payment_mode",
+        "service",
+        "status",
+        "total_millimes",
+        "tracking_number",
+      ],
+    },
+  },
+  "core.parcels": { c: { SELECT: ["id", "order_id", "position"] } },
+  "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
+  "gestion.invoices": { t: ["INSERT", "SELECT"] },
+};
+
 // GH-234 (0035): the owner of the cash definers. It locks the account, order, missions and parcels it reads with UPDATE on ONE harmless column
 // whose UPDATE policy has WITH CHECK (false), so it can lock them FOR SHARE but never change them (as the claim writer does on accounts).
 // The four cash tables are its own; it audits (insert only) and reads the cash settings.
@@ -1309,6 +1347,18 @@ describe("grant test: every table, as it is in the database", () => {
     expect(Object.keys(CASH_WRITER).filter((t) => !(t in got))).toEqual([]);
   });
 
+  it("INV1: fastgo_invoice_writer (owner of the invoice issuer) has exactly the rights of the map", async () => {
+    const got = await rightsOf("fastgo_invoice_writer");
+    for (const [table, r] of Object.entries(got)) {
+      const want = INVOICE_WRITER[table] ?? {};
+      expect({ t: r.t, c: r.c }, `${table} for fastgo_invoice_writer`).toEqual({
+        t: want.t ?? [],
+        c: want.c ?? {},
+      });
+    }
+    expect(Object.keys(INVOICE_WRITER).filter((t) => !(t in got))).toEqual([]);
+  });
+
   it("GH-234: the migrator may SET ROLE to the cash writer but does not inherit its rights", async () => {
     const r = await db.superClient.query(
       `select pg_has_role('fastgo_migrator', 'fastgo_cash_writer', 'SET') as can_set,
@@ -1402,6 +1452,7 @@ describe("grant test: every table, as it is in the database", () => {
       { rolname: "fastgo_cash_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_claim_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_driver_writer", rolcanlogin: false, ...safe },
+      { rolname: "fastgo_invoice_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_migrator", rolcanlogin: true, ...safe },
       { rolname: "fastgo_order_writer", rolcanlogin: false, ...safe },
       { rolname: "fastgo_public_reader", rolcanlogin: false, ...safe },
