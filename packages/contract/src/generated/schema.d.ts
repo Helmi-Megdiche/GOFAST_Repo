@@ -1922,7 +1922,7 @@ export interface components {
             items: components["schemas"]["DispatchDriver"][];
         };
         /**
-         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
+         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
          * @enum {string}
          */
         DispatchDriverReason: "onDuty" | "free" | "busy" | "offDuty" | "notAvailable" | "positionLost" | "callOnly" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted";
@@ -2173,6 +2173,18 @@ export interface components {
             /** @description The number of that order, to show without a read. */
             tracking_number: string | null;
         };
+        /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him). Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
+        LiveDriverMission: {
+            /**
+             * Format: date-time
+             * @description The end of the offer (R303, offered + `mission_offer_seconds`); null when no delay is set or the mission was assigned by phone.
+             */
+            expires_at: string | null;
+            kind: components["schemas"]["MissionKind"];
+            /** Format: uuid */
+            mission_id: string;
+            status: components["schemas"]["MissionStatus"];
+        };
         /** @description One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once: the same `id` can arrive twice, the client ignores a repeat. Order is not promised (live.md): the client keys on what it reads by REST. */
         LiveEvent: {
             /**
@@ -2201,10 +2213,10 @@ export interface components {
             type: "event";
         };
         /**
-         * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know (LIVE3 adds the driver's).
+         * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "driver.mission";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */

@@ -229,6 +229,9 @@ components:
       $ref: schemas/live.yaml#/LiveAlertCreated
     StaffAlertKind:
       $ref: schemas/live.yaml#/StaffAlertKind
+    # LIVE3: the `data` of `driver.mission`, sent to the driver app.
+    LiveDriverMission:
+      $ref: schemas/live.yaml#/LiveDriverMission
   securitySchemes:
     sessionCookie:
       type: apiKey
