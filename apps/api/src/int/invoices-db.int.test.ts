@@ -48,6 +48,16 @@ async function order(
 }
 const end = (id: string, status: string) =>
   q("update core.orders set status = $2 where id = $1", [id, status]);
+/** Company A's members, oldest first (each one a second older than the next); none for an empty list. */
+async function membersOfA(...accounts: string[]): Promise<void> {
+  await q("delete from core.company_members where company_id = $1", [merchants.companyA]);
+  for (const [i, account] of accounts.entries())
+    await q(
+      `insert into core.company_members (company_id, account_id, role, created_at)
+       values ($1, $2, 'owner', now() - make_interval(secs => $3))`,
+      [merchants.companyA, account, accounts.length - i],
+    );
+}
 const invoicesOf = (id: string) =>
   rows("select * from gestion.invoices where source_order_id = $1", [id]);
 const linesOf = (invoice: string) =>
@@ -116,6 +126,8 @@ describe("T22 R601 R603: the invoice of a delivered order", () => {
       "update core.companies set tax_number = 'TN-FAKE-001', billing_address_id = $2 where id = $1",
       [merchants.companyA, merchants.addressA],
     );
+    // The creator (userA) is a member but not the oldest one (review of #348, round 2): the creator is billed.
+    await membersOfA(merchants.userB, merchants.userA);
     const o = await seedOrder(db, merchants, priv, { segment: "b2b", total: 7000 });
     await end(o.id, "delivered");
     const [inv] = await invoicesOf(o.id);
@@ -149,16 +161,14 @@ describe("T22 R601 R603: the invoice of a delivered order", () => {
       await q("alter table core.orders enable trigger orders_freeze");
       return o;
     };
+    await membersOfA();
     const none = await orphan();
     await end(none.id, "delivered");
     expect(await invoicesOf(none.id)).toEqual([]);
     expect((await rows("select status from core.orders where id = $1", [none.id]))[0]!.status).toBe(
       "delivered",
     );
-    await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
-      [merchants.companyA, merchants.userA],
-    );
+    await membersOfA(merchants.userA);
     const billed = await orphan();
     await end(billed.id, "delivered");
     expect((await invoicesOf(billed.id))[0]).toMatchObject({
@@ -168,10 +178,7 @@ describe("T22 R601 R603: the invoice of a delivered order", () => {
   });
 
   it("R601 BO-04 (review of #348): a company order created by someone who is not a member (a phone order by staff) is billed to the company's member, never to its creator", async () => {
-    await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner') on conflict do nothing",
-      [merchants.companyA, merchants.userA],
-    );
+    await membersOfA(merchants.userA);
     const o = await seedOrder(db, merchants, priv, { segment: "b2b", total: 4000 });
     // userB is no member of company A: it stands for the agent who took the order by phone (created_by = the agent, 0041).
     await q("alter table core.orders disable trigger orders_freeze");
