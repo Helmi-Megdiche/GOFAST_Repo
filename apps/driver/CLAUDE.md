@@ -270,3 +270,9 @@ D2 pickup and scan, D3 proof and location, D4 cash, D5 offline queue, service wo
 - Known limits: iPadOS Safari reports a Mac user agent, so the iPhone and iPad detection (IP04, IP05) misses it outside the installed app; an iPhone app killed in the background comes back as a reload with no IP05 warning (the hidden time is only in memory).
 - Not done: the native Android source that keeps sending with the screen locked (after the phone test; no manifest or Gradle change here). The web source stops with the screen off.
 - The e2e config grants the geolocation permission to every test (a phone that already allowed it); `e2e/positions.spec.ts` clears it to test a refusal.
+
+## What LIVE3 covers (LIV-03, R303 on the live channel)
+
+- `lib/live.ts`: the app on `/v1/live` (packages/contract/live.md), same origin, session cookie, subprotocol `fastgo.live.v1`. `ready` and `resync` read the missions again; `driver.mission` (one of the driver's missions changed) reads them again at once; an event id already seen is ignored; close 4401 asks the auth port for its session and stops; any other close, or nothing heard for two heartbeats, reconnects after 1 s doubling to 30 s with jitter.
+- `lib/live-missions.ts` (`useLiveMissions`, inside `MissionsProvider`): only when `missions` is on the API (the mock has no server). While the channel is up the poll slows from `POLL_MS` (5 s) to `LIVE_POLL_MS` (30 s, provisional). The offer and its countdown still come from the REST read (`expires_at`), never from the frame.
+- Tests on recorded frames: `lib/data/fixtures/live-frames.ts`, `lib/live.test.ts`, `lib/live-missions.test.tsx` (T42 app side). Not checked on a real phone yet. Bearer on Android (A1b) is not built; the socket uses the cookie like REST.

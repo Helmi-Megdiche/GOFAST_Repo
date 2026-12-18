@@ -80,8 +80,8 @@ LiveEvent:
 # The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
 LiveEventName:
   type: string
-  description: The names of `LiveEvent.name` sent today. A client ignores a name it does not know (LIVE3 adds the driver's).
-  enum: [order.status, parcel.status, mission.status, alert.created]
+  description: The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
+  enum: [order.status, parcel.status, mission.status, alert.created, driver.mission]
 LiveOrderStatus:
   type: object
   description: "`order.status`: an order changed state (a row of its history). `from_status` is null for a first state."
@@ -178,3 +178,24 @@ LiveAlertCreated:
       pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
       description: The number of that order, to show without a read.
     created_at: { type: string, format: date-time }
+
+# ---- LIVE3: the driver's own missions (LIV-03, R303) ----------------------------------------------------------------------------------------
+# Written by the database in the transaction of the change (a trigger on core.missions), for the mission's driver only (his account id), so
+# every writer emits it: the dispatcher's offer, the R303 re-offer of the worker, the driver's own answers, staff removing him.
+LiveDriverMission:
+  type: object
+  description: >-
+    `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired,
+    the driver arrived, the mission finished or staff removed him). Sent to that driver only. The app reads `GET /v1/missions` again at once:
+    the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is
+    here so a client can tell an offer with a delay from one without (null, R303 setting off).
+  required: [mission_id, kind, status, expires_at]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status: { $ref: "common.yaml#/MissionStatus" }
+    expires_at:
+      type: [string, "null"]
+      format: date-time
+      description: The end of the offer (R303, offered + `mission_offer_seconds`); null when no delay is set or the mission was assigned by phone.

@@ -67,3 +67,18 @@ the transaction of the change, so every writer emits it:
 | `alert.created`  | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
 
 A screen that shows the state reads it again by REST on the event (and after `ready` and `resync`); the event says only what changed.
+
+## Events of the driver app (LIVE3)
+
+| Name             | Written when                                                       | Received by                             |
+| ---------------- | ------------------------------------------------------------------ | --------------------------------------- |
+| `driver.mission` | a mission is created or its `status` changes (trigger on missions) | the mission's driver (his account) only |
+
+The data is `LiveDriverMission` (`schemas/live.yaml`). The app reads `GET /v1/missions` again on it, so an offer and its countdown (LIV-03,
+R303) show at once instead of at the next poll; it keeps a slow poll as a safety net.
+
+The driver's phone being on the channel also feeds the dispatch (R305, `callOnly`, provisional): the `ws` process stamps the phone's own
+field `driver_devices.live_seen_at` each time the session is checked (on open and at each heartbeat). It never touches `last_seen_at` (requests
+and positions only), so `notAvailable` and `DispatchDriver.last_seen_at` keep their meaning. When the driver's phone (the enrolled one most
+recently seen, as for the other reasons) has not had the channel open within `driver_presence_seconds`, an offer would not reach the app in
+time: the dispatcher calls the driver (`via: phone`, BO-07).

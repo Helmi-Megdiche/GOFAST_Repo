@@ -113,7 +113,12 @@ let seq = 0;
 type Driver = { id: string; device: string; cookie: string; bearer: string };
 /** A driver with a phone and both kinds of session. `since` null: no duty row (never on duty). */
 async function driver(
-  o: { platform?: "android" | "ios"; since?: string | null; seen?: string | null } = {},
+  o: {
+    platform?: "android" | "ios";
+    since?: string | null;
+    seen?: string | null;
+    live?: string | null;
+  } = {},
 ): Promise<Driver> {
   seq += 1;
   const done = await enrol(
@@ -149,7 +154,13 @@ async function driver(
       since,
     ]);
   const seen = o.seen === undefined ? at(0) : o.seen;
-  await q(`update core.driver_devices set last_seen_at = $2 where id = $1`, [device, seen]);
+  // LIVE3 (0061): the live channel open as recently as the last request, unless the test says otherwise (`callOnly`).
+  const live = o.live === undefined ? seen : o.live;
+  await q(`update core.driver_devices set last_seen_at = $2, live_seen_at = $3 where id = $1`, [
+    device,
+    seen,
+    live,
+  ]);
   return { id: done.driverId, device, cookie, bearer };
 }
 
@@ -472,6 +483,46 @@ describe("T42 R303 G-32: the end of an offer", () => {
     expect((await accept(b, second!.id)).statusCode).toBe(200);
     expect(await pass(500)).toEqual({ expired: 0, reoffered: 0, alerts: 0 });
     expect(await orderStatus(o)).toBe("assigned");
+  });
+
+  it("T42 LIVE3 LIV-03: each offer, refusal, expiry and re-offer writes `driver.mission` for the mission's driver only, with the countdown's expires_at", async () => {
+    const a = await ready({ name: "A9" });
+    const b = await ready({ name: "B9" });
+    const o = await order();
+    const liveOf = async (driverId: string) =>
+      (
+        await q(
+          `select payload from core.outbox
+            where topic = 'live' and payload->>'name' = 'driver.mission' and payload->'audience'->'accounts' ? $1
+            order by created_at, id`,
+          [driverId],
+        )
+      ).rows.map((r) => r.payload as { data: Record<string, unknown>; audience: unknown });
+    const offer = await assign(logistics.cookie, o, a);
+    const [first] = await missions(o);
+    const offered = await liveOf(a.id);
+    expect(offered).toEqual([
+      {
+        name: "driver.mission",
+        data: {
+          mission_id: offer.json().mission_id,
+          kind: "pickup",
+          status: "proposed",
+          expires_at: first!.expires_at.toISOString(),
+        },
+        audience: { accounts: [a.id] },
+      },
+    ]);
+    expect((await refuse(a, offer.json().mission_id)).statusCode).toBe(200);
+    expect((await liveOf(a.id)).map((p) => p.data.status)).toEqual(["proposed", "refused"]);
+    expect(await liveOf(b.id)).toEqual([]);
+    // the worker's re-offer goes to the next driver, then expires
+    expect(await pass(1)).toEqual({ expired: 0, reoffered: 1, alerts: 0 });
+    expect((await liveOf(b.id)).map((p) => p.data.status)).toEqual(["proposed"]);
+    expect(await pass(1 + 121)).toMatchObject({ expired: 1 });
+    expect((await liveOf(b.id)).map((p) => p.data.status)).toEqual(["proposed", "expired"]);
+    // A heard nothing about B's mission
+    expect((await liveOf(a.id)).map((p) => p.data.status)).toEqual(["proposed", "refused"]);
   });
 
   it("T42 R303 G-39: after 3 refused/expired missions on one order, one alert for logistics; a second pass writes none; setting null = no alert", async () => {

@@ -5,6 +5,8 @@ type Query = (text: string, values?: unknown[]) => Promise<unknown>;
 export type Ready = {
   /** The time the phone was last seen (R302 presence). `null`: never. Default: now. */
   seen?: Date | string | null;
+  /** LIVE3: the last time the phone had the live channel open (`callOnly` when stale). Default: the same as `seen`. */
+  live?: Date | string | null;
   onDuty?: boolean;
   /** `all`: every active zone (default); or the zone ids to cover. */
   zones?: "all" | string[];
@@ -20,6 +22,7 @@ export type Ready = {
  */
 export async function readyDriver(q: Query, driverId: string, o: Ready = {}): Promise<void> {
   const seen = o.seen === undefined ? new Date() : o.seen;
+  const live = o.live === undefined ? seen : o.live;
   await q(
     `insert into core.driver_duty (driver_id, on_duty, since) values ($1, $2, case when $2 then '2020-01-01T00:00:00Z'::timestamptz end)
      on conflict (driver_id) do update set on_duty = excluded.on_duty, since = excluded.since`,
@@ -32,8 +35,13 @@ export async function readyDriver(q: Query, driverId: string, o: Ready = {}): Pr
     [driverId, randomUUID().replace(/-/g, "").padEnd(43, "A")],
   );
   await q(
-    `update core.driver_devices set enrolled_at = '2020-01-01T00:00:00Z', last_seen_at = $2 where driver_id = $1 and removed_at is null`,
-    [driverId, seen === null ? null : new Date(seen).toISOString()],
+    `update core.driver_devices set enrolled_at = '2020-01-01T00:00:00Z', last_seen_at = $2, live_seen_at = $3
+      where driver_id = $1 and removed_at is null`,
+    [
+      driverId,
+      seen === null ? null : new Date(seen).toISOString(),
+      live === null ? null : new Date(live).toISOString(),
+    ],
   );
   await q(
     `insert into core.driver_profiles (driver_id, vehicle_kind, insurance_until, inspection_until) values ($1, $2, $3, $4)

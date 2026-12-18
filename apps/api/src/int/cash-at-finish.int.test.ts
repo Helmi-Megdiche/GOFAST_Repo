@@ -346,6 +346,11 @@ describe("T14 R304 with real session data: a driver at the ceiling takes no more
         [order],
       );
 
+    // LIVE3 (0061): the phone's live channel open at the API clock (moved ahead by the deliveries), so only the cash rule refuses the app offer
+    await env.q(
+      "update core.driver_devices set live_seen_at = $2 where driver_id = $1 and removed_at is null",
+      [d.id, new Date(env.clock.now).toISOString()],
+    );
     const cashOrder = await confirmed("cashPickup");
     const refused = await assign(cashOrder);
     expect([refused.statusCode, refused.json().error.code, refused.json().error.fields]).toEqual([

@@ -3154,12 +3154,13 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     created_at: "2026-12-18T19:00:00Z",
   };
 
-  it("the names sent today are the four of LIVE2, and each matches the name pattern of LiveEvent", () => {
+  it("the names sent today are the four of LIVE2 and the driver's of LIVE3, and each matches the name pattern of LiveEvent", () => {
     expect(schemas.LiveEventName?.enum).toEqual([
       "order.status",
       "parcel.status",
       "mission.status",
       "alert.created",
+      "driver.mission",
     ]);
     for (const n of schemas.LiveEventName?.enum as string[])
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
@@ -3266,6 +3267,30 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
         from_status: "proposed",
         driver_name: "Sami",
       }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("T42 LIVE3 driver.mission carries the mission's id, kind, state and offer end only (closed object)", () => {
+    const offer = {
+      mission_id: ID,
+      kind: "pickup",
+      status: "proposed",
+      expires_at: "2026-12-18T20:32:05.120Z",
+    };
+    expect(check("LiveDriverMission", offer)).toEqual([]);
+    expect(check("LiveDriverMission", { ...offer, status: "expired" })).toEqual([]);
+    expect(
+      check("LiveDriverMission", {
+        ...offer,
+        kind: "delivery",
+        status: "accepted",
+        expires_at: null,
+      }),
+    ).toEqual([]);
+    expect(check("LiveDriverMission", { ...offer, order_id: ID }).length).toBeGreaterThan(0);
+    expect(check("LiveDriverMission", { ...offer, status: "offered" }).length).toBeGreaterThan(0);
+    expect(
+      check("LiveDriverMission", { mission_id: ID, kind: "pickup", status: "proposed" }).length,
     ).toBeGreaterThan(0);
   });
 });
