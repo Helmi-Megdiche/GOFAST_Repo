@@ -212,6 +212,10 @@ paths:
   /v1/contact-requests:
     $ref: paths/contact-requests.yaml
 components:
+  schemas:
+    # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
+    LiveMessage:
+      $ref: schemas/live.yaml#/LiveMessage
   securitySchemes:
     sessionCookie:
       type: apiKey
