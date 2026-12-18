@@ -1,5 +1,5 @@
 {
-    "readAt":  "2026-12-18T19:04:44Z",
+    "readAt":  "2026-12-18T19:51:25Z",
     "repo":  "https://github.com/Helmi-Megdiche/GOFAST_Repo",
     "planUrl":  "https://claude.ai/artifact/5zkzRQaxuPbcVm5qLAtsJ6",
     "delivery":  "2027-01-15",
@@ -255,13 +255,42 @@
                     ],
     "autoEveryMin":  60,
     "prs":  [
-
+                {
+                    "n":  339,
+                    "title":  "LIVE2 BO-05 BO-06 R303 R701: contract for the back-office live events (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "running",
+                    "detail":  "0 passed, 5 running",
+                    "group":  "running",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                },
+                {
+                    "n":  337,
+                    "title":  "BO-04 DR06: back-office edit order screen with price preview (draft)",
+                    "author":  "Helmi-Megdiche",
+                    "checks":  "red",
+                    "detail":  "3 failed, 12 passed",
+                    "group":  "red",
+                    "gate":  "Review",
+                    "login":  "Helmi-Megdiche"
+                }
             ],
     "mainChecks":  {
-                       "state":  "green",
-                       "detail":  "17 passed, 0 running on bf2aefa (Merge PR #329: BO-04 DR04 back-office phone order screen (A0)"
+                       "state":  "running",
+                       "detail":  "10 passed, 3 running on 83096cc (Merge PR #338: LIVE1 /v1/live WebSocket in the ws process)"
                    },
     "merged":  [
+                   {
+                       "n":  338,
+                       "title":  "LIVE1: /v1/live WebSocket in the ws process",
+                       "at":  "2026-12-18T19:46:54Z"
+                   },
+                   {
+                       "n":  336,
+                       "title":  "LIVE1: contract for the /v1/live WebSocket",
+                       "at":  "2026-12-18T19:32:21Z"
+                   },
                    {
                        "n":  329,
                        "title":  "BO-04 DR04: back-office phone order screen (A04)",
@@ -291,16 +320,6 @@
                        "n":  330,
                        "title":  "SUI-04 R503 GH-38: recipient SMS at departure, failure, delivery; return after 24 h",
                        "at":  "2026-12-17T21:44:26Z"
-                   },
-                   {
-                       "n":  328,
-                       "title":  "SUI-03 GH-38: recipient changes language, landmark, position and new window",
-                       "at":  "2026-12-17T21:09:17Z"
-                   },
-                   {
-                       "n":  326,
-                       "title":  "SUI-03 GH-38: contract, recipient acts on the link (PATCH)",
-                       "at":  "2026-12-17T20:47:07Z"
                    }
                ]
 }
