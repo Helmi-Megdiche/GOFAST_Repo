@@ -61,10 +61,13 @@ create function core.live_alert_enqueue() returns trigger
 declare
   v_order uuid;
 begin
-  if new.entity = 'order' then
-    v_order := new.entity_id::uuid;
-  elsif new.entity = 'parcel' then
-    select p.order_id into v_order from core.parcels p where p.id = new.entity_id::uuid;
+  -- The id is cast only when it reads as a uuid: the event must never make the alert's own insert fail.
+  if new.entity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    if new.entity = 'order' then
+      v_order := new.entity_id::uuid;
+    elsif new.entity = 'parcel' then
+      select p.order_id into v_order from core.parcels p where p.id = new.entity_id::uuid;
+    end if;
   end if;
   insert into core.outbox (topic, payload)
     values ('live', jsonb_build_object(

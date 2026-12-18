@@ -337,6 +337,8 @@ describe("definer functions", () => {
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
+      "live_alert_enqueue", // LIVE2 (0060): the trigger of gestion.staff_alerts, writes alert.created
+      "live_status_enqueue", // LIVE2 (0060): the trigger of core.status_events, writes the live state events
       "lock_assign",
       "lock_loss",
       "lock_mission",
@@ -580,6 +582,8 @@ describe("definer functions", () => {
         "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
         "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
         "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger function
+        "live_alert_enqueue", // LIVE2 (0060): the trigger functions
+        "live_status_enqueue",
         "find_customer", // GH-221 (0039): staff reads, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "phone_order_customer",
@@ -615,6 +619,8 @@ describe("definer functions", () => {
           "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
           "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
           "recipient_sms_enqueue", // GH-38 SUI-04: the trigger function, nobody calls it
+          "live_alert_enqueue", // LIVE2: the trigger functions, nobody calls them
+          "live_status_enqueue",
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),
