@@ -53,3 +53,17 @@ with the rest of the contract). This file is the protocol around them. Values ma
   the start of the writing transaction, so two events of different transactions can arrive in either order; a client keys
   on the REST state, not on the order of events. The `ws` process subscribes and fans out to the sockets the event's
   rights cover. Pub/sub for the fan-out (no Redis stream, no replay) is provisional.
+
+## Events of the back office (LIVE2)
+
+The names and their `data` are in `schemas/live.yaml` (`LiveEventName` and one schema per name). Each is written by a database trigger in
+the transaction of the change, so every writer emits it:
+
+| Name             | Written when                                | Received by (provisional, the rights of the REST read)  |
+| ---------------- | ------------------------------------------- | ------------------------------------------------------- |
+| `order.status`   | a row for the order in `core.status_events` | agent, operations, logistics, customer_service, admin   |
+| `parcel.status`  | a row for a parcel in `core.status_events`  | agent, operations, logistics, customer_service, admin   |
+| `mission.status` | a row for a mission in `core.status_events` | agent, operations, logistics, admin                     |
+| `alert.created`  | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
+
+A screen that shows the state reads it again by REST on the event (and after `ready` and `resync`); the event says only what changed.

@@ -76,7 +76,7 @@ LiveEvent:
 # Who receives them (provisional, LIVE2, the rights of the matching REST read):
 #   order.status, parcel.status : agent, operations, logistics, customer_service, admin (GET /v1/orders/{id}, DR09)
 #   mission.status              : agent, operations, logistics, admin (the dispatch queue, DR07)
-#   alert.created               : the role the alert is for (`recipient_role`), and admin
+#   alert.created               : the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
 # The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
 LiveEventName:
   type: string
@@ -130,7 +130,7 @@ StaffAlertKind:
     What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order),
     `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
     far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated`
-    and `proofTampered` (R404). Cash: `cashGap`, `cashCollectionGap`, `cashEscalated` (R703 to R705).
+    and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703). Management: `cashEscalated` (R704).
   enum:
     - missionRefusals
     - ceilingWarn
@@ -161,8 +161,8 @@ LiveAlertCreated:
       description: The rule of regles.md that raised it, for example `R303`.
     recipient_role:
       type: string
-      enum: [agent, operations, logistics, admin]
-      description: The role the alert is for. Admin receives every alert too.
+      enum: [agent, operations, logistics, accountant, management]
+      description: The role the alert is for, the only role that receives it (the roles the migrations write).
     driver_id:
       type: [string, "null"]
       format: uuid
@@ -170,7 +170,9 @@ LiveAlertCreated:
     order_id:
       type: [string, "null"]
       format: uuid
-      description: The order concerned, if any (for a parcel, its order).
+      description: >-
+        The order concerned, if any. The alert stores `entity` and `entity_id`: an `order` gives it, a `parcel` gives the parcel's order, a
+        cash session or a driver gives null.
     tracking_number:
       type: [string, "null"]
       pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"

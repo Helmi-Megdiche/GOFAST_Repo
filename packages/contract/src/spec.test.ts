@@ -3186,6 +3186,35 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     expect(check("LiveAlertCreated", { ...alert, kind: "unknown" }).length).toBeGreaterThan(0);
   });
 
+  it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated). The API checks the same list.
+    const pairs: [string, string, string][] = [
+      ["missionRefusals", "R303", "logistics"],
+      ["ceilingWarn", "R701", "logistics"],
+      ["cashCeiling", "R304", "logistics"],
+      ["cashNotRemitted", "R304", "logistics"],
+      ["cashGap", "R703", "accountant"],
+      ["cashCollectionGap", "R703", "accountant"],
+      ["cashEscalated", "R704", "management"],
+      ["proofFar", "R403", "agent"],
+      ["proofCodeRepeated", "R401", "agent"],
+      ["proofRejected", "R402", "agent"],
+      ["proofStateChanged", "R407", "agent"],
+      ["proofTampered", "R404", "operations"],
+      ["driverAlertsRepeated", "R404", "operations"],
+    ];
+    expect(pairs.map((p) => p[0]).sort()).toEqual(
+      [...(schemas.StaffAlertKind?.enum as string[])].sort(),
+    );
+    for (const [kind, rule, recipient_role] of pairs)
+      expect(check("LiveAlertCreated", { ...alert, kind, rule, recipient_role }), kind).toEqual([]);
+    for (const role of ["admin", "customer_service", "driver", "cashier"])
+      expect(
+        check("LiveAlertCreated", { ...alert, recipient_role: role }).length,
+        role,
+      ).toBeGreaterThan(0);
+  });
+
   it("order, parcel and mission status events carry ids and states only", () => {
     expect(
       check("LiveOrderStatus", {

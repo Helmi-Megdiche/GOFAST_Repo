@@ -2160,14 +2160,14 @@ export interface components {
             kind: components["schemas"]["StaffAlertKind"];
             /**
              * Format: uuid
-             * @description The order concerned, if any (for a parcel, its order).
+             * @description The order concerned, if any. The alert stores `entity` and `entity_id`: an `order` gives it, a `parcel` gives the parcel's order, a cash session or a driver gives null.
              */
             order_id: string | null;
             /**
-             * @description The role the alert is for. Admin receives every alert too.
+             * @description The role the alert is for, the only role that receives it (the roles the migrations write).
              * @enum {string}
              */
-            recipient_role: "agent" | "operations" | "logistics" | "admin";
+            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
             /** @description The rule of regles.md that raised it, for example `R303`. */
             rule: string;
             /** @description The number of that order, to show without a read. */
@@ -3281,7 +3281,7 @@ export interface components {
             terms_accepted: true;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Cash: `cashGap`, `cashCollectionGap`, `cashEscalated` (R703 to R705).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703). Management: `cashEscalated` (R704).
          * @enum {string}
          */
         StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated";
