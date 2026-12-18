@@ -2146,7 +2146,34 @@ export interface components {
                 code?: "KEY_REUSED";
             };
         };
-        /** @description One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once: the same `id` can arrive twice, the client ignores a repeat. Order is kept for the events of one server process, not promised across a reconnect. */
+        /** @description `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). There is no REST list of alerts yet: the screen that the alert is about shows its effect (A06 the refusals, A22 the ceiling mark, A09 the proofs). */
+        LiveAlertCreated: {
+            /** Format: uuid */
+            alert_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The driver concerned, if any (back-office A13 `/livreurs/{id}`).
+             */
+            driver_id: string | null;
+            kind: components["schemas"]["StaffAlertKind"];
+            /**
+             * Format: uuid
+             * @description The order concerned, if any (for a parcel, its order).
+             */
+            order_id: string | null;
+            /**
+             * @description The role the alert is for. Admin receives every alert too.
+             * @enum {string}
+             */
+            recipient_role: "agent" | "operations" | "logistics" | "admin";
+            /** @description The rule of regles.md that raised it, for example `R303`. */
+            rule: string;
+            /** @description The number of that order, to show without a read. */
+            tracking_number: string | null;
+        };
+        /** @description One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once: the same `id` can arrive twice, the client ignores a repeat. Order is not promised (live.md): the client keys on what it reads by REST. */
         LiveEvent: {
             /**
              * Format: date-time
@@ -2173,6 +2200,11 @@ export interface components {
              */
             type: "event";
         };
+        /**
+         * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know (LIVE3 adds the driver's).
+         * @enum {string}
+         */
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */
@@ -2185,6 +2217,33 @@ export interface components {
         };
         /** @description Every frame the server sends on /v1/live. `type` tells which one. */
         LiveMessage: components["schemas"]["LiveReady"] | components["schemas"]["LiveHeartbeat"] | components["schemas"]["LiveResync"] | components["schemas"]["LiveEvent"];
+        /** @description `mission.status`: a mission was proposed, accepted, refused, expired, arrived or finished, staff removing a driver included (R303: a refusal or an expiry is followed by the offer to the next driver, a second event). The dispatch queue (A06) reads `GET /v1/dispatch/queue` again. */
+        LiveMissionStatus: {
+            from_status: components["schemas"]["MissionStatus"] | null;
+            kind: components["schemas"]["MissionKind"];
+            /** Format: uuid */
+            mission_id: string;
+            /** Format: uuid */
+            order_id: string;
+            status: components["schemas"]["MissionStatus"];
+        };
+        /** @description `order.status`: an order changed state (a row of its history). `from_status` is null for a first state. */
+        LiveOrderStatus: {
+            from_status: components["schemas"]["OrderStatus"] | null;
+            /** Format: uuid */
+            order_id: string;
+            status: components["schemas"]["OrderStatus"];
+            tracking_number: string;
+        };
+        /** @description `parcel.status`: one parcel changed state. */
+        LiveParcelStatus: {
+            from_status: components["schemas"]["ParcelStatus"] | null;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            parcel_id: string;
+            status: components["schemas"]["ParcelStatus"];
+        };
         /** @description The first frame, once the session is accepted. After it (and after every reconnect) the client reads the state it shows again by REST, then applies events. */
         LiveReady: {
             /** Format: date-time */
@@ -3221,6 +3280,11 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /**
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Cash: `cashGap`, `cashCollectionGap`, `cashEscalated` (R703 to R705).
+         * @enum {string}
+         */
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated";
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */

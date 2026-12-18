@@ -216,6 +216,19 @@ components:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
     LiveMessage:
       $ref: schemas/live.yaml#/LiveMessage
+    # LIVE2: the `data` of each `LiveEvent.name` sent to the back office.
+    LiveEventName:
+      $ref: schemas/live.yaml#/LiveEventName
+    LiveOrderStatus:
+      $ref: schemas/live.yaml#/LiveOrderStatus
+    LiveParcelStatus:
+      $ref: schemas/live.yaml#/LiveParcelStatus
+    LiveMissionStatus:
+      $ref: schemas/live.yaml#/LiveMissionStatus
+    LiveAlertCreated:
+      $ref: schemas/live.yaml#/LiveAlertCreated
+    StaffAlertKind:
+      $ref: schemas/live.yaml#/StaffAlertKind
   securitySchemes:
     sessionCookie:
       type: apiKey

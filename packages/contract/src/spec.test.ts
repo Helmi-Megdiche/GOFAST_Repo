@@ -3130,3 +3130,113 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     }
   });
 });
+
+describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, R403, R404, R701)", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const alert = {
+    alert_id: ID,
+    kind: "missionRefusals",
+    rule: "R303",
+    recipient_role: "logistics",
+    driver_id: null,
+    order_id: ID,
+    tracking_number: "FG-7K4M-2QXP",
+    created_at: "2026-12-18T19:00:00Z",
+  };
+
+  it("the names sent today are the four of LIVE2, and each matches the name pattern of LiveEvent", () => {
+    expect(schemas.LiveEventName?.enum).toEqual([
+      "order.status",
+      "parcel.status",
+      "mission.status",
+      "alert.created",
+    ]);
+    for (const n of schemas.LiveEventName?.enum as string[])
+      expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
+  });
+
+  it("T42 T45 alert.created carries the kind, the rule and links, never a name, a phone, an address or an amount (closed object)", () => {
+    expect(check("LiveAlertCreated", alert)).toEqual([]);
+    expect(
+      check("LiveAlertCreated", {
+        ...alert,
+        kind: "ceilingWarn",
+        rule: "R701",
+        driver_id: ID,
+        order_id: null,
+        tracking_number: null,
+      }),
+    ).toEqual([]);
+    expect(
+      check("LiveAlertCreated", { ...alert, details: { held_millimes: 400000 } }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      check("LiveAlertCreated", { ...alert, recipient_role: "driver" }).length,
+    ).toBeGreaterThan(0);
+    expect(check("LiveAlertCreated", { ...alert, kind: "unknown" }).length).toBeGreaterThan(0);
+  });
+
+  it("order, parcel and mission status events carry ids and states only", () => {
+    expect(
+      check("LiveOrderStatus", {
+        order_id: ID,
+        tracking_number: "FG-7K4M-2QXP",
+        status: "confirmed",
+        from_status: "received",
+      }),
+    ).toEqual([]);
+    expect(
+      check("LiveOrderStatus", {
+        order_id: ID,
+        tracking_number: "FG-7K4M-2QXP",
+        status: "received",
+        from_status: null,
+      }),
+    ).toEqual([]);
+    expect(
+      check("LiveParcelStatus", {
+        parcel_id: ID,
+        order_id: ID,
+        status: "handed_over",
+        from_status: "in_transit",
+      }),
+    ).toEqual([]);
+    expect(
+      check("LiveParcelStatus", {
+        parcel_id: ID,
+        order_id: ID,
+        status: "out_for_delivery",
+        from_status: null,
+      }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      check("LiveMissionStatus", {
+        mission_id: ID,
+        order_id: ID,
+        kind: "pickup",
+        status: "refused",
+        from_status: "proposed",
+      }),
+    ).toEqual([]);
+    expect(
+      check("LiveMissionStatus", {
+        mission_id: ID,
+        order_id: ID,
+        kind: "pickup",
+        status: "refused",
+        from_status: "proposed",
+        driver_name: "Sami",
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+});
