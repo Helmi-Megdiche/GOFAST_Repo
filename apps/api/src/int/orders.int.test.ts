@@ -350,6 +350,7 @@ describe("definer functions", () => {
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
       "mission_delivery_failed", // GH-230 (0049)
+      "mission_live_driver", // LIVE3 (0061): the trigger of core.missions, writes the driver's live event
       "mission_picked_up",
       "mission_pickup_failed",
       "move_parcel",
@@ -396,6 +397,7 @@ describe("definer functions", () => {
       "staff_totp_use",
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "touch_driver_device",
+      "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
       "validate_loss",
@@ -484,6 +486,7 @@ describe("definer functions", () => {
       const driverWriter = [
         "remove_driver_device",
         "touch_driver_device",
+        "touch_driver_live", // LIVE3 (0061)
         "driver_enrol",
         "driver_create_account",
         "driver_devices_driver_check",
@@ -515,6 +518,7 @@ describe("definer functions", () => {
           app: [
             "remove_driver_device",
             "touch_driver_device",
+            "touch_driver_live", // LIVE3: the ws process (app login)
             "set_driver_duty",
             "driver_missions",
             "accept_mission",
@@ -580,6 +584,7 @@ describe("definer functions", () => {
         "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
         "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
         "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger function
+        "mission_live_driver", // LIVE3 (0061): the trigger function
         "find_customer", // GH-221 (0039): staff reads, owned by fastgo_order_writer, called by the app
         "order_event_actors",
         "phone_order_customer",
@@ -615,6 +620,7 @@ describe("definer functions", () => {
           "recipient_retry_left", // GH-38 SUI-04: the worker's R501 SMS text test
           "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
           "recipient_sms_enqueue", // GH-38 SUI-04: the trigger function, nobody calls it
+          "mission_live_driver", // LIVE3: the trigger function, nobody calls it
           "staff_totp_enrol",
           "staff_totp_reset",
         ].includes(f.proname),

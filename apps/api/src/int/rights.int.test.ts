@@ -703,9 +703,9 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   "core.driver_devices": {
     c: {
-      SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "removed_at"],
+      SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "live_seen_at", "removed_at"], // LIVE3 (0061): live_seen_at
       INSERT: ["device_hash", "driver_id", "enrolled_at", "label", "pin_hash"],
-      UPDATE: ["last_seen_at", "platform", "removed_at"], // GH-293 (0046): the enrolment sets the platform right after the insert
+      UPDATE: ["last_seen_at", "live_seen_at", "platform", "removed_at"], // GH-293 (0046): the enrolment sets the platform right after the insert
     },
   },
   "gestion.audit_events": { t: ["INSERT"] },
@@ -954,8 +954,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
   "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty", "position_at"], UPDATE: ["since"] } }, // GH-293: position_at, the presence rule. GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
   "core.driver_devices": {
-    c: { SELECT: ["driver_id", "id", "last_seen_at", "platform", "removed_at"] },
-  }, // GH-293: the phone most recently seen and its platform
+    c: { SELECT: ["driver_id", "id", "last_seen_at", "live_seen_at", "platform", "removed_at"] },
+  }, // GH-293: the phone most recently seen and its platform; LIVE3 (0061): live_seen_at, the callOnly rule
   "core.driver_profiles": { t: ["SELECT"] },
   "core.driver_zones": { t: ["SELECT"] },
   // GH-293: the alert threshold of the queue; GH-296 (0048): the delay of an offer (G-32)

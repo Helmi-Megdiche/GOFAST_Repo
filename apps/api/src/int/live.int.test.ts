@@ -12,6 +12,7 @@ import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { startLiveGateway, type LiveGateway } from "../live/gateway.ts";
 import { runLiveOutbox } from "../live/outbox-live.ts";
+import { stampLivePresence } from "../live/presence.ts";
 import { enqueueLive } from "../live/publish.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -35,7 +36,11 @@ let port = 0;
 let store: SessionStore;
 const passwords = new Passwords();
 
-const listen = async (heartbeatMs: number, sub?: Redis) => {
+const listen = async (
+  heartbeatMs: number,
+  sub?: Redis,
+  onPresent?: Parameters<typeof startLiveGateway>[0]["onPresent"],
+) => {
   server = createServer();
   redisSub = sub ?? createRedis(redisUrl);
   gateway = startLiveGateway({
@@ -45,6 +50,7 @@ const listen = async (heartbeatMs: number, sub?: Redis) => {
     allowedOrigins: [ORIGIN],
     cookieName: COOKIE,
     heartbeatMs,
+    onPresent,
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   port = (server.address() as AddressInfo).port;
@@ -613,3 +619,58 @@ describe("LIVE1 gateway start and stop", () => {
 });
 
 void sql;
+
+describe("LIVE3 R305 presence on the live channel (callOnly)", () => {
+  beforeAll(async () => {
+    await listen(400, undefined, stampLivePresence(db));
+  });
+  afterAll(async () => {
+    await stop();
+  });
+  const liveSeen = async (device: string) =>
+    (await q("select live_seen_at from core.driver_devices where id = $1", [device])).rows[0]
+      .live_seen_at as Date | null;
+  const until = async (check: () => Promise<boolean>) => {
+    const end = Date.now() + 3000;
+    while (!(await check())) {
+      if (Date.now() > end) throw new Error("timed out");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+
+  it("LIVE3 R305: a driver's open socket stamps live_seen_at at once and again at a heartbeat (at most every 20 s)", async () => {
+    const d = await driver();
+    expect(await liveSeen(d.device)).toBeNull();
+    const c = await open({ protocols: ["fastgo.live.v1", `fastgo.bearer.${d.bearer}`] });
+    await c.next("ready");
+    await until(async () => (await liveSeen(d.device)) !== null);
+    // a stamp older than 20 s is renewed by the next heartbeat
+    await q(
+      "update core.driver_devices set enrolled_at = now() - interval '1 hour', live_seen_at = now() - interval '1 hour' where id = $1",
+      [d.device],
+    );
+    const old = (await liveSeen(d.device))!.getTime();
+    await c.next("heartbeat");
+    await until(async () => (await liveSeen(d.device))!.getTime() > old);
+    c.ws.close();
+  });
+
+  it("LIVE3 R305: a removed phone is not stamped; a customer's socket writes nothing", async () => {
+    const d = await driver();
+    const a = await account("individual");
+    const c = await open({ cookie: a.session, origin: ORIGIN });
+    await c.next("ready");
+    await c.next("heartbeat");
+    c.ws.close();
+    // the stamp is bound to the phone and its driver: another driver's id or a removed phone change nothing
+    await db.withNoActor((tx) =>
+      tx.execute(sql`select core.touch_driver_live(${d.device}::uuid, ${a.id}::uuid, now())`),
+    );
+    expect(await liveSeen(d.device)).toBeNull();
+    await q("update core.driver_devices set removed_at = now() where id = $1", [d.device]);
+    await db.withNoActor((tx) =>
+      tx.execute(sql`select core.touch_driver_live(${d.device}::uuid, ${d.id}::uuid, now())`),
+    );
+    expect(await liveSeen(d.device)).toBeNull();
+  });
+});

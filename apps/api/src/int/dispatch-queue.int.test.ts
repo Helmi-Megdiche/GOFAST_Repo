@@ -110,7 +110,12 @@ let seq = 0;
 type Driver = { id: string; device: string; cookie: string; bearer: string };
 /** A driver with a phone and both kinds of session. `since` null: no duty row (never on duty). */
 async function driver(
-  o: { platform?: "android" | "ios"; since?: string | null; seen?: string | null } = {},
+  o: {
+    platform?: "android" | "ios";
+    since?: string | null;
+    seen?: string | null;
+    live?: string | null;
+  } = {},
 ): Promise<Driver> {
   seq += 1;
   const done = await enrol(
@@ -146,7 +151,13 @@ async function driver(
       since,
     ]);
   const seen = o.seen === undefined ? at(0) : o.seen;
-  await q(`update core.driver_devices set last_seen_at = $2 where id = $1`, [device, seen]);
+  // LIVE3 (0061): the live channel open as recently as the last request, unless the test says otherwise (`callOnly`).
+  const live = o.live === undefined ? seen : o.live;
+  await q(`update core.driver_devices set last_seen_at = $2, live_seen_at = $3 where id = $1`, [
+    device,
+    seen,
+    live,
+  ]);
   return { id: done.driverId, device, cookie, bearer };
 }
 
@@ -302,6 +313,8 @@ async function ready(
   o: {
     platform?: "android" | "ios";
     seen?: number | null;
+    /** LIVE3: minutes since the live channel was open; default the same as `seen`. */
+    live?: number | null;
     onDuty?: boolean;
     name?: string;
     insuranceUntil?: string | null;
@@ -311,6 +324,7 @@ async function ready(
   const d = await driver({ platform: o.platform, since: null });
   await readyDriver(q, d.id, {
     seen: o.seen === null ? null : at(-(o.seen ?? 0)),
+    ...(o.live === undefined ? {} : { live: o.live === null ? null : at(-o.live) }),
     onDuty: o.onDuty ?? true,
     insuranceUntil: o.insuranceUntil,
     zones: o.zones,
@@ -601,9 +615,10 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
     });
     expect(entry(res, papers).reasons).toEqual(["onDuty", "free", "insuranceExpired"]);
     expect(entry(res, elsewhere).reasons).toEqual(["onDuty", "free", "zoneNotCovered"]);
+    // LIVE3 (0061): its live channel is as old as its last request, so the app cannot receive an offer either
     expect(entry(res, stale)).toMatchObject({
       eligible: false,
-      reasons: ["onDuty", "free", "notAvailable"],
+      reasons: ["onDuty", "free", "notAvailable", "callOnly"],
     });
     expect(entry(res, stale).last_seen_at).toBe(at(-30));
   });
@@ -683,7 +698,7 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
     }
   });
 
-  it("R302 presence is a recent request OR a recent position: an Android driver whose requests stopped but whose positions continue is available; with neither, notAvailable", async () => {
+  it("R302 presence is a recent request OR a recent position: an Android driver whose requests stopped but whose positions continue is available; with neither, notAvailable. LIVE3: with its live channel closed, call only", async () => {
     const who = await staff("logistics");
     const o = await order({ slotHours: 87 });
     const android = await ready({ platform: "android", seen: 60 });
@@ -691,6 +706,7 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
       "onDuty",
       "free",
       "notAvailable",
+      "callOnly",
     ]);
     await send(android, [sample(-1)]);
     // the positions request itself is a request: put the last request back before reading
@@ -698,13 +714,24 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
       android.device,
       at(-60),
     ]);
+    // present by its positions, but the app is not listening (#295 item 1): the dispatcher calls (BO-07)
     const e = entry(await drivers(who.cookie, o), android);
-    expect([e.eligible, e.reasons]).toEqual([true, ["onDuty", "free"]]);
+    expect([e.eligible, e.reasons]).toEqual([false, ["onDuty", "free", "callOnly"]]);
+    expect((await assign(who.cookie, o, android)).statusCode).toBe(422);
+    // the live channel open again: the app can receive the offer
+    await q(`update core.driver_devices set live_seen_at = $2 where id = $1`, [
+      android.device,
+      at(-1),
+    ]);
+    expect(entry(await drivers(who.cookie, o), android)).toMatchObject({
+      eligible: true,
+      reasons: ["onDuty", "free"],
+    });
     const app = await assign(who.cookie, o, android);
     expect(app.statusCode).toBe(201);
   });
 
-  it("R305 callOnly: no phone, or a phone never seen, can only be reached by phone; every other blocking reason refuses both ways", async () => {
+  it("R305 LIVE3 callOnly: no phone, or a phone whose live channel is not open, can only be reached by phone; every other blocking reason refuses both ways", async () => {
     const who = await staff("logistics");
     const o = await order({ slotHours: 88 });
     const never = await ready({ seen: null });
@@ -727,12 +754,16 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
       last_seen_at: null,
     });
     expect(entry(res, noPhone).reasons).toContain("callOnly");
-    const callOnly = await ready({ seen: 1 });
-    await q(`update core.driver_devices set last_seen_at = null where id = $1`, [callOnly.device]);
-    await send(callOnly, [sample(-1)]); // a position within the window: present, but the phone never made a request... the request just now counts
-    await q(`update core.driver_devices set last_seen_at = null where id = $1`, [callOnly.device]);
+    // #295 item 1: a phone present by its requests, live channel last open 6 minutes ago (window 5): available, but call only
+    const callOnly = await ready({ seen: 0, live: 6 });
     const e = entry(await drivers(who.cookie, o), callOnly);
-    expect(e.reasons).toEqual(["onDuty", "free", "callOnly"]);
+    expect([e.eligible, e.reasons]).toEqual([false, ["onDuty", "free", "callOnly"]]);
+    // the live channel open 4 minutes ago: within the window, the app can receive the offer
+    const listening = await ready({ seen: 0, live: 4 });
+    expect(entry(await drivers(who.cookie, o), listening)).toMatchObject({
+      eligible: true,
+      reasons: ["onDuty", "free"],
+    });
     const app = await assign(who.cookie, o, callOnly);
     expect([app.statusCode, app.json().error.fields]).toEqual([
       422,

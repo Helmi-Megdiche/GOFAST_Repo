@@ -11,9 +11,17 @@ import {
 import { useDeliveryMemory, type DeliveryMemory } from "@/components/delivery-memory";
 import { useSession } from "@/components/require-session";
 import { createServerClock } from "@/lib/server-clock";
-import { DutyRefused, dutyPort, missionPort, type DutyState, type Mission } from "@/lib/data";
-
-import { POLL_MS } from "@/lib/poll";
+import {
+  DutyRefused,
+  driverAuthPort,
+  dutyPort,
+  missionPort,
+  type DutyState,
+  type Mission,
+} from "@/lib/data";
+import { usesApi } from "@/lib/data/api-domains";
+import { useLiveMissions } from "@/lib/live-missions";
+import { LIVE_POLL_MS, POLL_MS } from "@/lib/poll";
 
 type MissionsState = {
   /** null until the first read. */
@@ -47,7 +55,8 @@ export function useMissions(): MissionsState {
 
 /**
  * The duty state and the missions of the signed-in driver, read again every POLL_MS, on focus, when the tab shows again and
- * when another tab writes the storage. One place for them, so every screen (and the alert) sees the same duty state (RV-33).
+ * when another tab writes the storage. LIVE3: on the API, also at once when the live channel says a mission changed (an offer comes
+ * in, expires or is taken back), and after each (re)connect; while the channel is up the poll slows to LIVE_POLL_MS. One place for them, so every screen (and the alert) sees the same duty state (RV-33).
  * It sits under RequireSession, which remounts it for another driver (RV-17).
  */
 export function MissionsProvider({ children }: { children: ReactNode }) {
@@ -97,6 +106,12 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     }
   }, [driverId, clock]);
 
+  const live = useLiveMissions({
+    enabled: usesApi("missions"),
+    refresh,
+    onSessionEnded: () => void driverAuthPort().restore(),
+  });
+
   useEffect(() => {
     const again = () => void refresh();
     // First read: a microtask, so no state is set inside the effect body itself.
@@ -104,7 +119,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === "visible") again();
     };
-    const timer = window.setInterval(again, POLL_MS);
+    const timer = window.setInterval(again, live ? LIVE_POLL_MS : POLL_MS);
     window.addEventListener("focus", again);
     window.addEventListener("storage", again);
     document.addEventListener("visibilitychange", onVisible);
@@ -114,7 +129,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", again);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, [refresh, live]);
 
   const setOnDuty = useCallback(
     async (onDuty: boolean) => {

@@ -6,6 +6,7 @@ import { loadConfig } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { serveHealth } from "./health-server.ts";
 import { startLiveGateway } from "./live/gateway.ts";
+import { stampLivePresence } from "./live/presence.ts";
 import { onShutdown } from "./shutdown.ts";
 
 // The `ws` process (LIVE1): the live channel at /v1/live (packages/contract/live.md) on the same port as its health check.
@@ -25,6 +26,7 @@ const gateway = startLiveGateway({
   redisSub,
   allowedOrigins: config.allowedOrigins,
   cookieName: cookieNameFor(config.nodeEnv),
+  onPresent: stampLivePresence(db),
 });
 new Logger("ws").log("live channel on /v1/live");
 onShutdown("ws", [
