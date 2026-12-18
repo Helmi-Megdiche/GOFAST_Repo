@@ -2209,6 +2209,75 @@
         "retryCreate": "Try again",
         "checkOrders": "Open the orders list",
         "frozen": "The form is locked: the server's answer is not known and the order may exist. Try again with the same details, or check the orders list."
+      },
+      "edit": {
+        "title": "Edit order",
+        "forOrder": "Order <code></code>: the price is calculated again before anything changes.",
+        "open": "Edit",
+        "back": "Back to the order",
+        "loading": "Loading the order…",
+        "error": "The order or the delegations could not be loaded.",
+        "retry": "Try again",
+        "notEditable": {
+          "title": "This order can no longer be changed",
+          "text": "An order can be changed only while it is received or confirmed, before pickup."
+        },
+        "unchanged": "Leave empty to keep the current value.",
+        "unchangedOption": "Unchanged",
+        "yes": "Yes",
+        "no": "No",
+        "currentSlot": "Current window: <start></start> to <end></end>",
+        "countFixed": "The number of parcels cannot change.",
+        "addressHint": "A changed address loses its pin on the map and may need a check.",
+        "phoneHint": "A new phone ends the old tracking links and sends the recipient a new SMS.",
+        "price": {
+          "title": "New price",
+          "empty": "Change what is needed, then ask for the new price.",
+          "hint": "Nothing is saved before you confirm.",
+          "preview": "See the new price",
+          "previewing": "Calculating the price…",
+          "confirm": "Confirm the change (<total></total>)",
+          "confirming": "Saving…",
+          "nothing": "Nothing to change.",
+          "changes": "What changes",
+          "noChanges": "No field changes.",
+          "previous": "Previous total",
+          "new": "New total"
+        },
+        "fields": {
+          "sender_name": "Sender's name",
+          "sender_address": "Pickup address",
+          "sender_slot": "Pickup time slot",
+          "recipient_name": "Recipient's name",
+          "recipient_phone": "Recipient's phone",
+          "recipient_address": "Delivery address",
+          "recipient_instructions": "Instructions",
+          "recipient_sms_locale": "SMS language",
+          "parcel_type": "Shipment type",
+          "parcel_parcels": "Weight of the parcels",
+          "parcel_content": "Contents",
+          "parcel_declared_value_millimes": "Declared value",
+          "parcel_fragile": "Fragile parcel",
+          "parcel_packaging": "GOFAST packaging",
+          "service_code": "Service",
+          "service_slot": "Delivery time slot"
+        },
+        "success": {
+          "title": "Order changed",
+          "text": "New total: <total></total>."
+        },
+        "errors": {
+          "notEditable": "This order can no longer be changed: its state has changed.",
+          "missionOpen": "A driver already has the pickup mission. Remove the driver from the mission first, then change the order.",
+          "quoteChanged": "The price changed. See the new price again.",
+          "codAboveCeiling": "With this new price, the cash of the order is over the allowed ceiling.",
+          "addressUnconfirmed": "This address must be checked: correct it or change the delegation.",
+          "parcelCountChanged": "The number of parcels cannot change.",
+          "tooHeavy": "This parcel is over the maximum weight.",
+          "invalid": "The change was refused. Check the fields.",
+          "rejected": "The request was refused. Reload the page.",
+          "unavailable": "The service did not answer. Try again: the change is not applied twice."
+        }
       }
     },
     "incidents": {
