@@ -35,9 +35,9 @@ let port = 0;
 let store: SessionStore;
 const passwords = new Passwords();
 
-const listen = async (heartbeatMs: number) => {
+const listen = async (heartbeatMs: number, sub?: Redis) => {
   server = createServer();
-  redisSub = createRedis(redisUrl);
+  redisSub = sub ?? createRedis(redisUrl);
   gateway = startLiveGateway({
     server,
     sessions: new RedisSessions(store, db, COOKIE),
@@ -553,6 +553,62 @@ describe("LIVE1 reconnect", () => {
     await c.next("ready");
     await gateway.close();
     expect(await c.closed).toBe(1001);
+  });
+});
+
+describe("LIVE1 gateway start and stop", () => {
+  beforeAll(() => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+  });
+  afterAll(async () => {
+    await workerDb.close();
+  });
+
+  it("LIVE1 a subscribe refused at start is tried again: events still reach the sockets", async () => {
+    const sub = createRedis(redisUrl);
+    const real = sub.subscribe.bind(sub);
+    let refusals = 0;
+    // the first call is refused, as when Redis is still booting
+    (sub as unknown as { subscribe: (...a: string[]) => Promise<unknown> }).subscribe = (
+      ...channels: string[]
+    ) => {
+      if (refusals === 0) {
+        refusals += 1;
+        return Promise.reject(new Error("not ready"));
+      }
+      return real(...channels);
+    };
+    await listen(5000, sub);
+    try {
+      const ops = await account("operations");
+      const c = await open({ cookie: ops.session, origin: ORIGIN });
+      await c.next("ready");
+      expect(refusals).toBe(1);
+      // the retry comes after 500 ms
+      await new Promise((r) => setTimeout(r, 1200));
+      await emit({ roles: ["operations"] });
+      expect((await c.next("event")).name).toBe(NAME);
+      c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 closing the gateway cuts a client that never answers the close, within the grace", async () => {
+    await listen(5000);
+    try {
+      const ops = await account("operations");
+      const c = await open({ cookie: ops.session, origin: ORIGIN });
+      await c.next("ready");
+      // the client stops reading: it never sees the close frame, so it never answers it
+      (c.ws as unknown as { _socket: { pause(): void } })._socket.pause();
+      const t0 = Date.now();
+      await gateway.close();
+      // without the cut, ws waits 30 s for the closing handshake
+      expect(Date.now() - t0).toBeLessThan(3500);
+    } finally {
+      await stop();
+    }
   });
 });
 
