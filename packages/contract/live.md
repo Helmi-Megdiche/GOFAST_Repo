@@ -77,6 +77,8 @@ A screen that shows the state reads it again by REST on the event (and after `re
 The data is `LiveDriverMission` (`schemas/live.yaml`). The app reads `GET /v1/missions` again on it, so an offer and its countdown (LIV-03,
 R303) show at once instead of at the next poll; it keeps a slow poll as a safety net.
 
-The driver's phone being on the channel also feeds the dispatch (R305, `callOnly`, provisional): the `ws` process stamps the phone each time
-the session is checked (on open and at each heartbeat). A phone whose channel was not open within `driver_presence_seconds` cannot receive an
-offer in the app: the dispatcher calls the driver (`via: phone`, BO-07).
+The driver's phone being on the channel also feeds the dispatch (R305, `callOnly`, provisional): the `ws` process stamps the phone's own
+field `driver_devices.live_seen_at` each time the session is checked (on open and at each heartbeat). It never touches `last_seen_at` (requests
+and positions only), so `notAvailable` and `DispatchDriver.last_seen_at` keep their meaning. When the driver's phone (the enrolled one most
+recently seen, as for the other reasons) has not had the channel open within `driver_presence_seconds`, an offer would not reach the app in
+time: the dispatcher calls the driver (`via: phone`, BO-07).
