@@ -164,6 +164,86 @@ OrderParcel:
     cod_millimes:
       description: The cash on delivery of this parcel (PRO-04), set at order time and never changed. 0 when the parcel has none.
       $ref: "common.yaml#/Money"
+OrderEdit:
+  type: object
+  description: >-
+    BO-04, `editOrder`. Every group and field is optional except `accepted_total_millimes`: what is not sent keeps its stored value.
+    An address replaces the stored one whole (text, landmark, pin, zone).
+  x-cahier: addition
+  required: [accepted_total_millimes]
+  additionalProperties: false
+  properties:
+    accepted_total_millimes:
+      description: Null asks for the new price only (nothing written). The total of that answer, sent back, writes the change.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    sender:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+        address: { $ref: "common.yaml#/AddressInput" }
+        slot: { $ref: "common.yaml#/TimeWindow" }
+    recipient:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+        phone: { $ref: "common.yaml#/PhoneE164" }
+        address: { $ref: "common.yaml#/AddressInput" }
+        instructions: { type: string }
+        sms_locale: { $ref: "common.yaml#/Locale" }
+    parcel:
+      type: object
+      additionalProperties: false
+      properties:
+        type: { $ref: "common.yaml#/ParcelTypeCode" }
+        parcels:
+          description: The weight of each parcel, in the stored order of the parcels. The number of parcels cannot change.
+          $ref: "quote.yaml#/QuoteParcels"
+        content: { type: string, minLength: 1 }
+        declared_value_millimes:
+          oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+        fragile: { type: boolean }
+        packaging: { type: boolean }
+    service:
+      type: object
+      additionalProperties: false
+      properties:
+        code: { $ref: "common.yaml#/ServiceCode" }
+        slot:
+          description: Delivery window of a scheduled order; null when the new service is not `scheduled`.
+          oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
+OrderEditResult:
+  type: object
+  description: The answer of `editOrder`.
+  x-cahier: addition
+  required: [applied, changed, previous_total_millimes, total_millimes, lines, address_unconfirmed]
+  additionalProperties: false
+  properties:
+    applied:
+      type: boolean
+      description: >-
+        True when the change is written, or when a body with a total changes nothing; false when `accepted_total_millimes` is null
+        (the price only).
+    changed:
+      description: >-
+        The fields whose value differs from the stored one, as dotted names of the body (`recipient.phone`, `parcel.parcels`),
+        sorted. Empty when nothing changes.
+      type: array
+      items: { type: string }
+    previous_total_millimes:
+      description: The total before the change.
+      $ref: "common.yaml#/Money"
+    total_millimes:
+      description: The total after the change (equal to the previous one when the price does not move).
+      $ref: "common.yaml#/Money"
+    lines:
+      description: Every line of the new price (R204).
+      type: array
+      items: { $ref: "quote.yaml#/PriceLine" }
+    address_unconfirmed:
+      description: As on the order, after the change (R201).
+      type: boolean
 OrderCancelRecord:
   type: object
   required: [at, fee, fee_millimes]
@@ -447,7 +527,20 @@ RecipientLink:
   description: >-
     SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only.
     No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here.
-  required: [tracking_number, status, eta_at, history, locale, sender_name, amount_due_millimes, address, landmark, instructions, parcels]
+  required:
+    [
+      tracking_number,
+      status,
+      eta_at,
+      history,
+      locale,
+      sender_name,
+      amount_due_millimes,
+      address,
+      landmark,
+      instructions,
+      parcels,
+    ]
   additionalProperties: false
   properties:
     tracking_number: { $ref: "common.yaml#/TrackingNumber" }
@@ -496,7 +589,7 @@ RecipientLink:
           status: { $ref: "common.yaml#/ParcelStatus" }
           delivery_code:
             type: [string, "null"]
-            pattern: '^[0-9]{4}$'
+            pattern: "^[0-9]{4}$"
             description: The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state.
     last_failure:
       description: >-
