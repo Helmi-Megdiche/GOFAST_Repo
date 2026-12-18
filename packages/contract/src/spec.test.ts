@@ -88,6 +88,8 @@ function cahierRoutes(): Set<string> {
 const CAHIER_ROLES: Record<string, string[]> = {
   particulier: ["individual"],
   commerçant: ["merchant"],
+  // INV1: the /v1/invoices row says "Client (own)": both kinds of customer account.
+  client: ["individual", "merchant"],
   agent: ["agent"],
   opérations: ["operations"],
   logistique: ["logistics"],

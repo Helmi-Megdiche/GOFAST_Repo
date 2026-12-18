@@ -1,0 +1,115 @@
+# INV1 (FIN-01, R601-R603, ESP-05): invoices as read by the client and by staff. Names are unique across all schema files.
+InvoiceStatus:
+  type: string
+  enum: [unpaid, partial, paid]
+  description: >-
+    ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a
+    change of the invoice itself (R602).
+InvoiceLineKind:
+  type: string
+  enum: [freight, returnFee, cancelFee]
+  description: >-
+    What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), or the cancellation
+    fee (R212). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
+VatRate:
+  type: [integer, "null"]
+  minimum: 0
+  maximum: 10000
+  description: >-
+    The VAT rate in hundredths of a percent (1900 = 19 %). Null while the rate is not given: VAT and stamp are not coded before the
+    accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`.
+InvoiceFields:
+  type: object
+  required:
+    [
+      id,
+      number,
+      issued_at,
+      customer_id,
+      net_millimes,
+      vat_millimes,
+      stamp_millimes,
+      total_millimes,
+      due_millimes,
+      status,
+    ]
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    number:
+      type: string
+      pattern: "^FAC-[0-9]{4}-[0-9]{7}$"
+      description: R603. Continuous per year with no gap; the year is the year of `issued_at` in Africa/Tunis.
+      examples: ["FAC-2026-0000001"]
+    issued_at: { $ref: "common.yaml#/UtcTimestamp" }
+    customer_id:
+      $ref: "common.yaml#/ResourceId"
+      description: The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail.
+    net_millimes: { $ref: "common.yaml#/Money" }
+    vat_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: Null while VAT is not given (see VatRate). Copied from the order's price, never computed here.
+    stamp_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: Null while the stamp is not given (reponses-gofast.md:30). Copied from the order's price.
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      description: net + vat + stamp, a null amount counting for 0.
+    due_millimes:
+      $ref: "common.yaml#/Money"
+      description: What is still to pay. Equal to the total while no payment is recorded (INV3).
+    status: { $ref: "#/InvoiceStatus" }
+InvoiceLine:
+  type: object
+  required: [order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate]
+  additionalProperties: false
+  properties:
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    kind: { $ref: "#/InvoiceLineKind" }
+    parcel_index:
+      type: [integer, "null"]
+      minimum: 1
+      description: The parcel a `returnFee` line is about (1 = first parcel of the order); null for a line of the whole order.
+    service: { $ref: "common.yaml#/ServiceCode" }
+    net_millimes: { $ref: "common.yaml#/Money" }
+    vat_rate: { $ref: "#/VatRate" }
+InvoiceBuyer:
+  type: object
+  required: [name, address, tax_number]
+  additionalProperties: false
+  description: >-
+    The buyer as written when the invoice was issued (R602): never read again from the account, so it survives a closed account
+    (R105, T37). A merchant's invoice carries the company's legal name and tax number.
+  properties:
+    name: { type: string }
+    address: { type: [string, "null"] }
+    tax_number: { type: [string, "null"] }
+InvoiceSummary:
+  description: An invoice as the list returns it. No extra field is allowed.
+  allOf:
+    - $ref: "#/InvoiceFields"
+  unevaluatedProperties: false
+InvoiceDetail:
+  description: An invoice with its buyer and lines (`GET /v1/invoices/{id}`).
+  allOf:
+    - $ref: "#/InvoiceFields"
+    - type: object
+      required: [buyer, lines]
+      properties:
+        buyer: { $ref: "#/InvoiceBuyer" }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/InvoiceLine" }
+  unevaluatedProperties: false
+InvoiceList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/InvoiceSummary" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.

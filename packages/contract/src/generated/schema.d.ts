@@ -497,6 +497,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invoices
+         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet) and have no invoice here. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one invoice with its buyer and lines
+         * @description Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another account's invoice answers 404 like an unknown one (EX09).
+         */
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/loss-declarations/{id}/validate": {
         parameters: {
             query?: never;
@@ -2139,6 +2179,65 @@ export interface components {
                 code?: "INTERNAL_ERROR";
             };
         };
+        /** @description The buyer as written when the invoice was issued (R602): never read again from the account, so it survives a closed account (R105, T37). A merchant's invoice carries the company's legal name and tax number. */
+        InvoiceBuyer: {
+            address: string | null;
+            name: string;
+            tax_number: string | null;
+        };
+        /** @description An invoice with its buyer and lines (`GET /v1/invoices/{id}`). */
+        InvoiceDetail: components["schemas"]["InvoiceFields"] & {
+            buyer: components["schemas"]["InvoiceBuyer"];
+            lines: components["schemas"]["InvoiceLine"][];
+        };
+        InvoiceFields: {
+            /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. */
+            customer_id: components["schemas"]["ResourceId"];
+            /** @description What is still to pay. Equal to the total while no payment is recorded (INV3). */
+            due_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            issued_at: components["schemas"]["UtcTimestamp"];
+            net_millimes: components["schemas"]["Money"];
+            /**
+             * @description R603. Continuous per year with no gap; the year is the year of `issued_at` in Africa/Tunis.
+             * @example FAC-2026-0000001
+             */
+            number: string;
+            /** @description Null while the stamp is not given (reponses-gofast.md:30). Copied from the order's price. */
+            stamp_millimes: components["schemas"]["Money"] | null;
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description net + vat + stamp, a null amount counting for 0. */
+            total_millimes: components["schemas"]["Money"];
+            /** @description Null while VAT is not given (see VatRate). Copied from the order's price, never computed here. */
+            vat_millimes: components["schemas"]["Money"] | null;
+        };
+        InvoiceLine: {
+            kind: components["schemas"]["InvoiceLineKind"];
+            net_millimes: components["schemas"]["Money"];
+            order_id: components["schemas"]["ResourceId"];
+            /** @description The parcel a `returnFee` line is about (1 = first parcel of the order); null for a line of the whole order. */
+            parcel_index: number | null;
+            service: components["schemas"]["ServiceCode"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+            vat_rate: components["schemas"]["VatRate"];
+        };
+        /**
+         * @description What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), or the cancellation fee (R212). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
+         * @enum {string}
+         */
+        InvoiceLineKind: "freight" | "returnFee" | "cancelFee";
+        InvoiceList: {
+            items: components["schemas"]["InvoiceSummary"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
+         * @enum {string}
+         */
+        InvoiceStatus: "unpaid" | "partial" | "paid";
+        /** @description An invoice as the list returns it. No extra field is allowed. */
+        InvoiceSummary: components["schemas"]["InvoiceFields"];
         /** @description The body of a KEY_REUSED answer. The code is fixed by the status. */
         KeyReusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -3406,6 +3505,8 @@ export interface components {
                 code?: "VALIDATION_FAILED";
             };
         };
+        /** @description The VAT rate in hundredths of a percent (1900 = 19 %). Null while the rate is not given: VAT and stamp are not coded before the accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`. */
+        VatRate: number | null;
         /**
          * @description The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger. The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-41, Partie B of gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
          * @enum {string}
@@ -4407,6 +4508,72 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
+                customer_id?: components["schemas"]["ResourceId"];
+                /** @description First issue date to keep, a date in Africa/Tunis. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Exact invoice number. */
+                number?: string;
+                /** @description Repeatable. Keeps the invoices in any of these settlement states. */
+                status?: components["schemas"]["InvoiceStatus"][];
+                /** @description Last issue date to keep, a date in Africa/Tunis. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
