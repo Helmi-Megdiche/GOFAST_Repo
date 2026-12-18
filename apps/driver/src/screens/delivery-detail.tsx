@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
-import { Money } from "@/components/format";
-import { Directions } from "@/components/missions-list";
+import { Money, Time } from "@/components/format";
+import { Directions, PointDirections } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
 import { rejectedKey } from "@/lib/delivery-proof";
@@ -23,6 +23,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
   const pending = useRef<Pending | null>(null);
   const stop = mission.delivery;
+  const shared = stop.recipientPosition;
   const arrived = mission.status === "arrived";
   const finished = delivery.finished(mission.id);
   const waiting = delivery.pendingFor(mission.id);
@@ -91,6 +92,21 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         )}
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
+        {shared === null ? null : (
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <p id="recipient-position" className="text-sm font-semibold">
+              {t.rich("sharedPosition", {
+                time: () => <Time value={shared.sharedAt} />,
+              })}
+            </p>
+            <PointDirections
+              point={shared}
+              label={t("sharedRoute")}
+              googleLabel={t("sharedRouteGoogle")}
+              wazeLabel={t("sharedRouteWaze")}
+            />
+          </div>
+        )}
       </section>
 
       {mission.cashMillimes === null ? null : (

@@ -3054,7 +3054,11 @@
         "missionEnded": "La mission est terminée : ce colis ne peut plus être validé.",
         "stateChanged": "L'état du colis a changé : actualisez la mission."
       },
-      "instructionLine": "Instruction : {note}"
+      "instructionLine": "Instruction : {note}",
+      "sharedPosition": "Position partagée par le destinataire à <time></time>.",
+      "sharedRoute": "Itinéraire vers la position partagée",
+      "sharedRouteGoogle": "Itinéraire Google Maps vers la position partagée par le destinataire",
+      "sharedRouteWaze": "Itinéraire Waze vers la position partagée par le destinataire"
     },
     "code": {
       "title": "Code de remise",

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { offlineFingerprint } from "@fastgo/domain";
+import { formatDate } from "@fastgo/i18n/format";
 import {
   DELIVERY_ITERATIONS,
   DELIVERY_PARCEL_A,
@@ -119,6 +120,37 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al13");
       await page.getByRole("link", { name: t.deliveryDone.next }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+    });
+
+    test("SUI-03 LIV-04 the delivery stop shows the landmark the recipient corrected and the position they shared, with a route to it", async ({
+      page,
+    }) => {
+      const shared = MIS2.delivery.recipientPosition;
+      if (shared === null) throw new Error("fixture has no shared position");
+      await open(page, locale, { "mis-2": MIS2 }, "/missions/mis-2");
+      const stop = page.getByRole("region", { name: t.delivery.stop });
+      await expect(
+        stop.getByText(fill(t.delivery.instructionLine, { note: MIS2.delivery.note ?? "" })),
+      ).toBeVisible();
+      await expect(stop.locator("#recipient-position")).toHaveText(
+        t.delivery.sharedPosition.replace(
+          "<time></time>",
+          formatDate(shared.sharedAt, locale.code, "time"),
+        ),
+      );
+      const at = `${shared.latitude.toFixed(6)},${shared.longitude.toFixed(6)}`;
+      const route = stop.getByRole("group", { name: t.delivery.sharedRoute });
+      await expect(route.getByRole("link", { name: t.delivery.sharedRouteGoogle })).toHaveAttribute(
+        "href",
+        `https://www.google.com/maps/dir/?api=1&destination=${at}`,
+      );
+      await expect(route.getByRole("link", { name: t.delivery.sharedRouteWaze })).toHaveAttribute(
+        "href",
+        `https://waze.com/ul?ll=${at}&navigate=yes`,
+      );
+      // The address pin keeps its own route (R403 compares the proof with it, not with the shared point).
+      await expect(stop.getByRole("group", { name: t.missions.route, exact: true })).toBeVisible();
+      await checkScreen(page, locale, "al09-shared");
     });
 
     test("T16 offline: the right code passes pending, the mission is not finished until the server answers (retry button)", async ({
