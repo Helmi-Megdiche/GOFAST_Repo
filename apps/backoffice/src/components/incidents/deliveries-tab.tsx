@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDate, type Locale } from "@fastgo/i18n";
 import {
   Alert,
   Badge,
@@ -235,6 +236,21 @@ function PhotoDialog({ parcel, onClose }: { parcel: FailedParcel; onClose: () =>
   );
 }
 
+/** SUI-03, R503, T12: the window the recipient picked through the link, in Tunis time (the shared date helper), numbers left-to-right. */
+function RecipientSlot({ slot }: { slot: NonNullable<FailedParcel["recipient_slot"]> }) {
+  const t = useTranslations("backoffice.incidents.deliveries");
+  const locale = useLocale() as Locale;
+  return (
+    <span className="mt-1 block text-xs font-semibold" data-testid="recipient-slot">
+      {t.rich("recipientSlot", {
+        date: () => formatDate(slot.start_at, locale, "date"),
+        start: () => <Ltr>{formatDate(slot.start_at, locale, "time")}</Ltr>,
+        end: () => <Ltr>{formatDate(slot.end_at, locale, "time")}</Ltr>,
+      })}
+    </span>
+  );
+}
+
 /** The failed deliveries: reason, photo and tries of each parcel, then a new try or the return (R501). Pages seen are a stack of cursors. */
 export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
   const t = useTranslations("backoffice.incidents.deliveries");
@@ -307,13 +323,18 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                             {reasons(failure.reason_code)}
                             {failure.reason_note ? (
                               <span className="block text-xs text-muted">
-                                {t("note", { note: failure.reason_note })}
+                                {failure.reason_note === "recipientNoAnswer"
+                                  ? t("noteRecipientNoAnswer")
+                                  : t("note", { note: failure.reason_note })}
                               </span>
                             ) : null}
                           </>
                         ) : (
                           t("noFailure")
                         )}
+                        {parcel.recipient_slot ? (
+                          <RecipientSlot slot={parcel.recipient_slot} />
+                        ) : null}
                       </Td>
                       <Td label={t("columns.declared")}>
                         {failure ? <DateTime value={failure.at} /> : "–"}

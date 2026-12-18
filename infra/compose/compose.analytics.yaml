@@ -1,0 +1,55 @@
+# Audience measurement (FE-09): Matomo, self-hosted. Opt-in third file, not part of the default stack:
+#   docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml --env-file <staging env file> up -d --wait
+# Nothing is deployed by this file alone: infra/servers/deploy.sh still starts the two-file stack.
+# Caddy routes only /stats/matomo.js and /stats/matomo.php to `matomo` (Caddyfile); the Matomo admin is never public,
+# it is reached through an SSH tunnel to 127.0.0.1:${MATOMO_PORT} (infra/servers/README.md). Without this file those two
+# paths answer 502, which is fine: the web calls them only when built with NEXT_PUBLIC_ANALYTICS=matomo.
+# Images are pinned by digest, the tag is in the comment. Secrets come from the env file, never from this file.
+services:
+  matomo-db:
+    image: mariadb@sha256:54ac814d243128263e18cf818f7abb611bf43a7a95ce8aa102d18f527b1516d1 # 11.4.9 (LTS)
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MATOMO_DB_ROOT_PASSWORD:?set it in the env file}
+      MARIADB_DATABASE: ${MATOMO_DATABASE_DBNAME:?set it in the env file}
+      MARIADB_USER: ${MATOMO_DATABASE_USERNAME:?set it in the env file}
+      MARIADB_PASSWORD: ${MATOMO_DATABASE_PASSWORD:?set it in the env file}
+    volumes:
+      - matomo_db:/var/lib/mysql
+    # No host port: only `matomo` reaches it, on the compose network.
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  matomo:
+    image: matomo@sha256:21b8bae018cd51a05f36bc6beac3861bb314d131df690c47bba1648aad2b8d7e # 5.9.0-apache
+    depends_on:
+      matomo-db:
+        condition: service_healthy
+    environment:
+      MATOMO_DATABASE_HOST: ${MATOMO_DATABASE_HOST:-matomo-db}
+      MATOMO_DATABASE_ADAPTER: mysql
+      MATOMO_DATABASE_USERNAME: ${MATOMO_DATABASE_USERNAME:?set it in the env file}
+      MATOMO_DATABASE_PASSWORD: ${MATOMO_DATABASE_PASSWORD:?set it in the env file}
+      MATOMO_DATABASE_DBNAME: ${MATOMO_DATABASE_DBNAME:?set it in the env file}
+    volumes:
+      - matomo_html:/var/www/html
+    ports:
+      # The admin, for an SSH tunnel only. Never 0.0.0.0, never behind Caddy.
+      - "127.0.0.1:${MATOMO_PORT:-18081}:80"
+    # Apache starts as root and drops to www-data, so the image keeps its capabilities and a writable /var/www/html;
+    # it still cannot gain new privileges.
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/matomo.js || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  matomo_db:
+  matomo_html:

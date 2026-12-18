@@ -131,8 +131,7 @@ export const ROWS: Row[] = [
   {
     id: "DR06",
     letters: { Ops: "G", Agt: "G", Log: "A", Adm: "G" },
-    operations: [write("cancelOrder"), write("rescheduleOrder")],
-    missing: { what: "modify an order beyond its slot (no route)", blockedBy: DISPATCH },
+    operations: [write("cancelOrder"), write("rescheduleOrder"), write("editOrder")],
   },
   {
     id: "DR07",
@@ -301,7 +300,8 @@ export const ROWS: Row[] = [
     operations: [read("getTracking")],
   },
   { id: "EX03", letters: { Destinataire: "M" }, operations: [read("getRecipientLink")] },
-  { id: "EX04", letters: { Destinataire: "M" }, operations: [], blockedBy: "recipient link (#38)" },
+  // SUI-03 (#38): the same token proof as EX03, public (no session of any role is needed or looked at)
+  { id: "EX04", letters: { Destinataire: "M" }, operations: [write("updateRecipientLink")] },
   {
     id: "EX05",
     letters: { Visiteur: "V", Particulier: "V", Commerçant: "V" },

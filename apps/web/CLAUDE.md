@@ -122,8 +122,18 @@ apps/web/
 ## Security headers (GH-162)
 
 - `next.config.ts` `headers()` sets on every page (not `/v1`, `/_next`, files with an extension): `Content-Security-Policy-Report-Only`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is report-only on purpose: nothing is blocked, the browser logs violations. Enforcing it later means replacing `'unsafe-inline'` in `script-src` by a nonce (through `proxy.ts`).
+- Audience measurement (FE-09) needs no new origin: Matomo is served from this origin under `/stats/`, so the policy string is unchanged.
 - `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the test shows the violation.
 - Import `z` from `@/lib/zod`, never from `"zod"` (ESLint `no-restricted-imports` fails otherwise): it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
+
+## Audience measurement (FE-09)
+
+- Matomo self-hosted, same origin: the tracker is `/stats/matomo.js` and `/stats/matomo.php` (Caddy routes them to the `matomo` container, `infra/compose/compose.analytics.yaml`). No new origin, so **the CSP does not change**.
+- Build flag `NEXT_PUBLIC_ANALYTICS=matomo` (repo variable `ANALYTICS`, `deploy.yml` and `web.Dockerfile` build args; `NEXT_PUBLIC_MATOMO_SITE_ID`, default 1). Anything else: no banner, no footer link, no script. The e2e build has it on (`playwright.config.ts`, `serve.sh`).
+- `lib/analytics/`: `consent.ts` (choice in `fg.consent.v1` = `{analytics, at}`, valid `CONSENT_VALIDITY_MS` from `@fastgo/domain`, provisional; broken storage = no choice), `path.ts` (`analyticsPath` whitelist: public pages and `/commander/*`; account, pro, sign-in, `/d/*` are never measured and `/suivi/<code>` is reported as `/suivi`), `matomo.ts` (`push` is the only door: a no-op without consent; cookieless; `trackPage`, `trackOrderCreated`).
+- `components/analytics/consent-banner.tsx` is mounted in the `(site)` and `(cmd)` layouts only; the footer button `manage-cookies.tsx` reopens it. Withdrawing stops every later push at once and drops hits still queued before matomo.js loads; no `optUserOut` (it writes a cookie even cookieless). "commande/creee" counts once per order and tab (sessionStorage `fg.analytics.created`).
+- Nothing personal leaves the page: no query, hash, tracking code, token, amount or phone (URL, title and referrer are cleaned). Events: `commande/etape/<step>` per order step page, `commande/creee` once when the confirmation shows an order.
+- e2e: every spec starts with a stored refusal (`use.storageState` in `playwright.config.ts`, per `E2E_PORT`); `e2e/analytics.spec.ts` starts from an empty storage and stubs `/stats/*`.
 
 ## Google sign-in on the API (ESP-09, #222)
 

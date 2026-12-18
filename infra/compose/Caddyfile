@@ -5,6 +5,8 @@
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
 # Routes: /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
+# FE-09: /stats/matomo.js and /stats/matomo.php -> matomo:80 (/stats removed; the container exists only with compose.analytics.yaml,
+# without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
 # Next never sees /v1.
 {
 	# Admin API stays inside the container (the healthcheck uses it); it is never published.
@@ -122,6 +124,22 @@ Disallow: /
 		reverse_proxy ws:4001 {
 			import upstream
 		}
+	}
+	handle /stats/matomo.js {
+		uri strip_prefix /stats
+		reverse_proxy matomo:80 {
+			import upstream
+		}
+	}
+	handle /stats/matomo.php {
+		uri strip_prefix /stats
+		reverse_proxy matomo:80 {
+			import upstream
+		}
+	}
+	@stats path /stats /stats/*
+	handle @stats {
+		respond "Not Found" 404
 	}
 	handle {
 		reverse_proxy web:3000 {

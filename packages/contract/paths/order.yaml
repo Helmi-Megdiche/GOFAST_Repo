@@ -19,3 +19,58 @@ get:
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: editOrder
+  summary: Change an order before pickup, with a new price
+  description: >-
+    BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the
+    others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order
+    goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case).
+    The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`,
+    `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after
+    the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204).
+    When no price input changes, the stored lines and total stay as they are.
+    Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows
+    the new price and the fields that would change; sent again with that total, the change is written (`applied: true`).
+    Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with
+    `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty).
+    What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the
+    payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on
+    labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and
+    shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared.
+    A written change goes in the audit log (R805) with the names of the fields and both totals, never their values.
+    A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link),
+    the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link.
+    `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient
+    picked on the link, and is listed in `changed` when it differs.
+    Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen`
+    (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with
+    `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now),
+    `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or
+    `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on
+    `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when
+    the new price takes the cash of the order over the ceiling (`codAboveCeiling`).
+  tags: [orders]
+  x-roles: [agent, operations, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/OrderEdit" }
+  responses:
+    "200":
+      description: The new price, and the order changed (`applied`) or not yet.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/OrderEditResult" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

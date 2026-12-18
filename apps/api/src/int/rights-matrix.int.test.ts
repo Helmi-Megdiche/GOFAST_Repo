@@ -562,6 +562,31 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  editOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      // BO-04: a written edit (a new sender name at the same price), so an allowed call changes the order and a refused one does not.
+      const order = await newOrder(ownerOf(actor));
+      const total = Number(
+        (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
+          .total_millimes,
+      );
+      return {
+        method: "PATCH",
+        url: `/v1/orders/${order.id}`,
+        body: { accepted_total_millimes: total, sender: { name: "Nom modifié" } },
+        snapshot: async () =>
+          JSON.stringify([
+            (await q("select sender_name from core.orders where id = $1", [order.id])).rows,
+            (
+              await q("select count(*) as n from gestion.audit_events where entity_id = $1::text", [
+                order.id,
+              ])
+            ).rows,
+          ]),
+      };
+    },
+  },
   createOrder: {
     success: 201,
     prepare: async (actor) => {
@@ -600,6 +625,15 @@ const DEFS: Record<string, Def> = {
   getRecipientLink: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/recipient-links/${await recipientToken()}` }),
+  },
+  // SUI-03 (#38): the language of the link; the token is the proof, the route is public.
+  updateRecipientLink: {
+    success: 200,
+    prepare: async () => ({
+      method: "PATCH",
+      url: `/v1/recipient-links/${await recipientToken()}`,
+      body: { locale: "en" },
+    }),
   },
   createQuote: {
     success: 201,
@@ -1275,6 +1309,34 @@ describe("EX03: the recipient opens only their own link", () => {
       [shared.individualOrder.id, createHash("sha256").update(expired).digest("hex")],
     );
     expect((await call("GET", `/v1/recipient-links/${expired}`)).statusCode).toBe(404);
+  });
+});
+
+describe("EX04: the recipient acts only on their own link", () => {
+  it("EX04: a live token takes a change with no session, an unknown or expired one is 404 and changes nothing", async () => {
+    const own = await call("PATCH", `/v1/recipient-links/${await recipientToken()}`, {
+      body: { locale: "ar" },
+    });
+    expect(own.statusCode).toBe(200);
+    expect(own.json().tracking_number).toBe(shared.individualOrder.tracking_number);
+    expect(own.json().locale).toBe("ar");
+    const unknown = await call(
+      "PATCH",
+      `/v1/recipient-links/${randomBytes(16).toString("base64url")}`,
+      {
+        body: { locale: "en" },
+      },
+    );
+    expect(unknown.statusCode).toBe(404);
+    const expired = randomBytes(16).toString("base64url");
+    await q(
+      "insert into core.recipient_links (order_id, token_hash, expires_at) values ($1, $2, now() - interval '1 minute')",
+      [shared.individualOrder.id, createHash("sha256").update(expired).digest("hex")],
+    );
+    expect(
+      (await call("PATCH", `/v1/recipient-links/${expired}`, { body: { locale: "en" } }))
+        .statusCode,
+    ).toBe(404);
   });
 });
 

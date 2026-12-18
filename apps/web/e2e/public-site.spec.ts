@@ -17,6 +17,9 @@ const PAGES = [
   { path: "/contact", ref: "W07-Contact" },
   { path: "/livreur", ref: "W08-Livreur" },
   { path: "/legal/cgv", ref: "W09-Legal" },
+  // FE-08 landing pages: no mockup of their own.
+  { path: "/zones/tunis", ref: "FE-08-city" },
+  { path: "/services/express", ref: "FE-08-offer" },
   { path: "/page-inconnue", ref: "W10-Introuvable", status: 404 },
   // The order flow, sign-in and account pages are covered by order-flow.spec.ts, auth.spec.ts and account.spec.ts.
 ] as const;
@@ -626,11 +629,23 @@ test("GH-92 public pages are not noindex", async ({ page }) => {
 });
 
 // FE-08 added the sitemap and the home JSON-LD (e2e/seo.spec.ts).
-test("no structured data off the home page, no analytics, no cookie banner", async ({ page }) => {
+// FE-09 added the cookie banner and the measurement after consent (e2e/analytics.spec.ts). Here a refusal is
+// already stored (playwright.config.ts): no banner, no tracker, the footer link is the only cookie text.
+test("no structured data off the home page; with a refusal stored, no banner and no analytics", async ({
+  page,
+}) => {
+  const stats: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/stats/")) stats.push(request.url());
+  });
   await page.goto("/fr/services");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText(/cookies?/i)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Mesure d'audience" })).toHaveCount(0);
+  await expect(page.getByText(/cookies?/i)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Gérer les cookies" })).toBeVisible();
+  expect(stats).toEqual([]);
+  expect(await page.evaluate(() => "_paq" in window)).toBe(false);
 });
 
 // ── Fixes after the review of PR #4 ───────────────────────────────────────────────────────────

@@ -26,6 +26,7 @@ describe("#139: worker passes and the database limits", () => {
         cashMs: job === "cash" ? 5 : 1_000_000,
         positionsMs: 1_000_000,
         offersMs: job === "offers" ? 5 : 1_000_000,
+        recipientReturnsMs: 600_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -84,6 +85,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         cashMs: 1_000_000,
         positionsMs: 1_000_000,
         offersMs: 5,
+        recipientReturnsMs: 600_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));

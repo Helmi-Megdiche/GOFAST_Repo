@@ -163,6 +163,14 @@
         "title": "Install GOFAST on your phone | GOFAST",
         "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
       }
+    },
+    "cityPage": {
+      "title": "Delivery in {city} | GOFAST",
+      "description": "Delivery of documents and parcels in {city}: Express, Standard or Scheduled. You see the price before you order."
+    },
+    "offerPage": {
+      "title": "{offer} offer | GOFAST",
+      "description": "{offer}: {tagline} You see the price before you order."
     }
   },
   "common": {
@@ -171,7 +179,8 @@
     "loading": "Loading…",
     "from": "From",
     "notAvailableYet": "This section is not available yet.",
-    "pricesUnavailable": "Prices cannot be shown right now."
+    "pricesUnavailable": "Prices cannot be shown right now.",
+    "breadcrumb": "Breadcrumb"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -541,6 +550,12 @@
       "title": "Address not recognised.",
       "text": "Add the street and the city, or a landmark. You can also contact us.",
       "contact": "Contact us"
+    },
+    "cities": "Cities served",
+    "city": {
+      "title": "Delivery of documents and parcels in {city}",
+      "offersTitle": "Services and prices",
+      "otherCities": "Other cities"
     }
   },
   "help": {
@@ -1839,7 +1854,12 @@
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
-    "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}"
+    "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
+    "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
+    "departure": "GOFAST: the driver is on the way with your parcel {tracking_number}.",
+    "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
+    "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
+    "delivered": "GOFAST: your parcel {tracking_number} has been delivered."
   },
   "backoffice": {
     "meta": {
@@ -2229,6 +2249,7 @@
         "attempt": "<n>{count}</n> of <n>{max}</n>",
         "noFailure": "No reason recorded",
         "note": "Note: {note}",
+        "noteRecipientNoAnswer": "The recipient did not answer in time",
         "photo": "Photo",
         "photoLabel": "View the photo of parcel {code}",
         "photoTitle": "Photo of the failed delivery of parcel <code></code>",
@@ -2270,7 +2291,8 @@
           "notFound": "This parcel no longer exists.",
           "rejected": "The server refused the request. Reload the page."
         },
-        "photoError": "The photo could not be loaded."
+        "photoError": "The photo could not be loaded.",
+        "recipientSlot": "Window chosen by the recipient: <date></date>, <start></start> to <end></end>"
       }
     },
     "dispatch": {
@@ -3222,6 +3244,50 @@
       "text": "This link is no longer valid. Contact GOFAST if you are waiting for a parcel."
     },
     "instructions": "Delivery instructions",
-    "title": "Your delivery"
+    "title": "Your delivery",
+    "share": {
+      "title": "Where are you?",
+      "hint": "The driver will see this point and your note.",
+      "button": "Share my location",
+      "locating": "Finding your location…",
+      "found": "Location found, accurate to about <m></m> m.",
+      "confirm": "Confirm my location",
+      "landmarkLabel": "Note (optional)",
+      "landmarkPlaceholder": "Green door, first floor",
+      "saveLandmark": "Save the note",
+      "shared": "Location shared at <time></time>.",
+      "landmarkSaved": "Note saved.",
+      "denied": "We could not get your location. Allow location in your browser and try again, or leave a note.",
+      "unsupported": "Your browser cannot share your location. Leave a note instead.",
+      "ended": "This delivery is over: the location and the note can no longer be changed.",
+      "error": "We could not save. Try again in a moment."
+    },
+    "failure": {
+      "title": "We could not deliver your parcel.",
+      "reason": "Reason: {reason}, <time></time>.",
+      "question": "What would you like to do?",
+      "answerBy": "Pick a new window before <time></time>, otherwise the parcel goes back to the sender.",
+      "closed": "The time to pick another window has passed. Contact GOFAST about your parcel."
+    },
+    "slot": {
+      "legend": "Available windows",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "range": "<start></start> to <end></end>",
+      "confirm": "Confirm this window",
+      "chosen": "Window chosen: <when></when>.",
+      "changeNote": "You can pick another one before <time></time>.",
+      "notOffered": "This window is no longer offered. The list has been updated.",
+      "ended": "This delivery is over: a window can no longer be chosen.",
+      "error": "We could not save your choice. Try again in a moment."
+    }
+  },
+  "cookies": {
+    "label": "Audience measurement",
+    "text": "With your consent, we measure visits to the site to improve it. You can change your mind at any time.",
+    "accept": "Accept",
+    "refuse": "Decline",
+    "more": "Learn more",
+    "manage": "Manage cookies"
   }
 }

@@ -177,6 +177,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
         cashMs: 600_000,
         positionsMs: 600_000,
         offersMs: 600_000,
+        recipientReturnsMs: 600_000,
       },
     );
     await q("begin");
@@ -228,6 +229,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
         cashMs: 600_000,
         positionsMs: 600_000,
         offersMs: 600_000,
+        recipientReturnsMs: 600_000,
       },
     );
     const proc = fakeProcess();

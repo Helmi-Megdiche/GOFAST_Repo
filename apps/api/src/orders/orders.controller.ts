@@ -7,6 +7,7 @@ import {
   Logger,
   Optional,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -27,9 +28,12 @@ import {
   type OrderCreate,
   type OrderListOut,
   type OrderDetailOut,
+  type OrderEditIn,
+  type OrderEditOut,
   type OrderOut,
   OrdersService,
   type RecipientLinkOut,
+  type RecipientLinkUpdateIn,
   type TrackingOut,
 } from "./orders.service.ts";
 
@@ -143,6 +147,17 @@ export class OrdersController {
     return this.orders.cancel(req.actor!, id, body);
   }
 
+  @Patch("orders/:id")
+  @HttpCode(200)
+  @Operation("editOrder")
+  editOrder(
+    @Param("id") id: string,
+    @Body() body: OrderEditIn,
+    @Req() req: FastifyRequest,
+  ): Promise<OrderEditOut> {
+    return this.orders.edit(req.actor!, id, body);
+  }
+
   @Post("orders/:id/confirm")
   @HttpCode(200)
   @Operation("confirmOrder")
@@ -168,5 +183,19 @@ export class OrdersController {
     // SUI-02: the answer holds the delivery codes: never kept by a cache (also set on the refusals, which hold nothing).
     void reply.header("Cache-Control", "no-store");
     return this.orders.recipientLink(token, { ip: req.ip });
+  }
+
+  @Patch("recipient-links/:token")
+  @HttpCode(200)
+  @Operation("updateRecipientLink")
+  updateRecipientLink(
+    @Param("token") token: string,
+    @Body() body: RecipientLinkUpdateIn,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RecipientLinkOut> {
+    // SUI-03: the answer is the link with its codes: never kept by a cache (also set on the refusals).
+    void reply.header("Cache-Control", "no-store");
+    return this.orders.updateRecipientLink(token, body, { ip: req.ip });
   }
 }

@@ -256,6 +256,10 @@ const EXPECTED: Record<string, Expect> = {
   "core.mission_failures": { app: [], ro: "none", rls: true },
   // GH-230 (0047): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
   "core.proof_attempts": { app: [], ro: "none", rls: true },
+  // GH-38 SUI-03 (0057): the position a recipient shared and the window a recipient picked. No right for the app, the worker or the read-only
+  // login: the definers of the recipient link write and read (the recipient has no account).
+  "core.recipient_positions": { app: [], ro: "none", rls: true },
+  "core.recipient_slot_choices": { app: [], ro: "none", rls: true },
 };
 
 // What the worker and the public reader (owner of the definer functions) may do. A table that is not
@@ -362,8 +366,14 @@ const PUBLIC_READER: Record<string, Rights> = {
     c: { SELECT: ["occurred_at", "order_id", "seq", "subject_type", "to_status"] },
   },
   // GH-22: the tracking counts and lists the states of the parcels (never a weight, a value or a barcode).
-  "core.parcels": { c: { SELECT: ["cod_millimes", "id", "order_id", "position", "status"] } }, // GH-38 0053: the amount due
+  "core.parcels": {
+    c: { SELECT: ["attempts", "cod_millimes", "id", "order_id", "position", "status"] },
+  }, // GH-38 0053: the amount due; SUI-03: the failed attempts (the offer)
   "core.recipient_links": { t: ["SELECT"] },
+  // GH-38 SUI-03 (0057): recipient_link_extra reads the latest failure of a parcel (never its note or photo), the choices and the time of a shared position.
+  "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
+  "core.recipient_positions": { c: { SELECT: ["order_id", "shared_at"] } },
+  "core.recipient_slot_choices": { t: ["SELECT"] },
   // GH-38 0053: the recipient link shows the company name of a merchant sender and the sealed code (the API opens the seal).
   "core.delivery_codes": { c: { SELECT: ["code_sealed", "expires_at", "parcel_id"] } },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
@@ -429,6 +439,9 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
 // GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
+  // GH-38 SUI-03 (0057): driver_missions shows the position the recipient shared (own missions), only while the link lives (no hash read).
+  "core.recipient_positions": { t: ["SELECT"] },
+  "core.recipient_links": { c: { SELECT: ["expires_at", "order_id"] } },
   "core.accounts": {
     c: {
       SELECT: ["id", "role", "status"],
@@ -711,6 +724,11 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // GH-38 SUI-03 (0057): the PATCH of the recipient link (lock, apply), the sender's SMS and the erasure of the positions.
+  "core.recipient_positions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id"] } },
   "core.orders": {
     c: {
       SELECT: [
@@ -724,6 +742,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
         "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
+        "ended_at", // GH-38 SUI-03 (0057): the PATCH of the recipient link refuses a changed address once the order ended
         "fragile", // GH-293 (0046): the dispatch queue
         "id",
         "lines",
@@ -735,6 +754,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "pickup_slot_start",
         "recipient_id",
         "recipient_locale",
+        "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
         "status",
         "total_millimes",
@@ -742,13 +762,33 @@ const ORDER_WRITER: Record<string, Rights> = {
         "updated_at", // GH-293 (0046): the time of an order that has no `confirmed` event
       ],
       UPDATE: [
+        // BO-04 DR06 (0059): core.edit_order writes the whole edit as this role; the app login has none of these
+        "address_unconfirmed",
+        "arrival_zone_id",
         "cancel_fee",
         "cancel_fee_millimes",
         "canceled_at",
         "canceled_by",
+        "content",
+        "declared_value_millimes",
+        "delivery_instructions",
+        "delivery_slot_end",
+        "delivery_slot_start",
+        "departure_zone_id",
+        "fragile",
+        "lines",
+        "null_lines",
+        "packaging",
+        "pickup_address_id",
         "pickup_slot_end",
         "pickup_slot_start",
+        "price_list_valid_from",
+        "recipient_id", // GH-38 SUI-03 (0057): copy on write of a shared recipient row
+        "recipient_locale", // R904: the next SMS to the recipient uses the language the recipient chose
+        "sender_name",
+        "service",
         "status",
+        "total_millimes",
       ],
     },
   },
@@ -756,8 +796,17 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-293 (0046): `size` and `cod_millimes` for the dispatch queue (bulky, COD total).
   "core.parcels": {
     c: {
-      SELECT: ["attempts", "barcode", "cod_millimes", "id", "order_id", "size", "status"], // barcode: GH-230 (0049), the parcel queue
-      UPDATE: ["status"],
+      SELECT: [
+        "attempts",
+        "barcode",
+        "cod_millimes",
+        "id",
+        "order_id",
+        "position",
+        "size",
+        "status",
+      ], // barcode: GH-230 (0049), the parcel queue; position: BO-04 (0059)
+      UPDATE: ["proof_level", "size", "status", "weight_declared_g"], // BO-04 DR06 (0059): core.edit_order
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
@@ -774,7 +823,14 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },
   // GH-38 (0053): mint_recipient_link writes the link of an order (the hash of the token, never the token).
-  "core.recipient_links": { c: { INSERT: ["expires_at", "locale", "order_id", "token_hash"] } },
+  // SUI-03 (0057): recipient_link_lock and recipient_link_apply read the link by its hash and set its language.
+  "core.recipient_links": {
+    c: {
+      INSERT: ["expires_at", "locale", "order_id", "token_hash"],
+      SELECT: ["expires_at", "id", "locale", "order_id", "token_hash"],
+      UPDATE: ["expires_at", "locale"], // BO-04 DR06 (0059): edit_order ends the links sent to the old recipient phone
+    },
+  },
   "core.missions": {
     c: {
       SELECT: [
@@ -807,11 +863,44 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-221 (0039): find_customer reads the lookup columns (never the hashes, the e-mail or the Google id). GH-26 (0038_dashboard): `full_name` is the driver's name in the dashboard's orders at risk.
   "core.accounts": {
     c: {
-      SELECT: ["full_name", "id", "kind", "phone_e164", "phone_verified_at", "role", "status"],
+      // SUI-03 (0057): sms_slot_payload reads the language of the sender's account
+      SELECT: [
+        "full_name",
+        "id",
+        "kind",
+        "locale",
+        "phone_e164",
+        "phone_verified_at",
+        "role",
+        "status",
+      ],
       UPDATE: ["updated_at"],
     },
   },
-  "core.recipients": { c: { SELECT: ["id", "phone_e164"] } },
+  // SUI-03 (0057): recipient_link_apply copies a shared recipient row when the landmark changes (copy on write).
+  "core.recipients": {
+    c: {
+      SELECT: [
+        "address_id",
+        "archived_at",
+        "id",
+        "locale",
+        "name",
+        "owner_account_id",
+        "owner_company_id",
+        "phone_e164",
+      ],
+      INSERT: [
+        "address_id",
+        "archived_at",
+        "locale",
+        "name",
+        "owner_account_id",
+        "owner_company_id",
+        "phone_e164",
+      ],
+    },
+  },
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
   "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
@@ -835,7 +924,34 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-290 (0044, R302): what driver_block_reasons reads, and the zone of the pickup address. Never a phone, a hash or a position.
-  "core.addresses": { c: { SELECT: ["id", "zone_id"] } },
+  // SUI-03 (0057): the landmark of the order's delivery address (copied first when it is shared with the address book)
+  "core.addresses": {
+    c: {
+      SELECT: [
+        "archived_at",
+        "id",
+        "label",
+        "landmark",
+        "line",
+        "location",
+        "owner_account_id",
+        "owner_company_id",
+        "zone_id",
+      ],
+      INSERT: [
+        "archived_at",
+        "landmark",
+        "line",
+        "location",
+        "owner_account_id",
+        "owner_company_id",
+        "zone_id",
+      ],
+      UPDATE: ["landmark"],
+    },
+  },
+  // SUI-03 (0057): the sender's SMS row of a chosen window (template key and order only)
+  "core.outbox": { c: { INSERT: ["payload", "topic"] } },
   "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty", "position_at"], UPDATE: ["since"] } }, // GH-293: position_at, the presence rule. GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
   "core.driver_devices": {
     c: { SELECT: ["driver_id", "id", "last_seen_at", "platform", "removed_at"] },

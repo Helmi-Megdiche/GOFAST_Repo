@@ -107,8 +107,10 @@ function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: nu
     get: vi.fn(),
     tracking: vi.fn(async () => null),
     recipientLink: vi.fn(async () => null),
+    recipientLinkUpdate: vi.fn(async () => null),
     cancel: vi.fn(),
     confirm: vi.fn(),
+    edit: vi.fn(),
   };
   const consume = vi.fn(async () => true);
   const priceAt = vi.fn(async () => ({

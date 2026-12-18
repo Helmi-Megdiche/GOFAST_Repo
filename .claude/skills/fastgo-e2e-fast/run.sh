@@ -13,7 +13,7 @@ export default { ...base, testDir: "$ROOT/apps/web/e2e", outputDir: "$ROOT/apps/
 CFGEOF
 if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d /root/.cache/ms-playwright ]; then export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright; fi
 cd "$ROOT/apps/web"
-pnpm exec playwright test -c "$CFG" --reporter=line "$@" 2>&1 \
+E2E_PORT=$PORT pnpm exec playwright test -c "$CFG" --reporter=line "$@" 2>&1 \
   | grep -E "^\s+[0-9]+\) |Error:|Expected|Received|> [0-9]+ \||\"id\"|  [0-9]+ (passed|failed|flaky|skipped)"
 STATUS=${PIPESTATUS[0]}
 rm -f "$CFG"

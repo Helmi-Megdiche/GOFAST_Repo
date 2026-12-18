@@ -827,7 +827,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change an order before pickup, with a new price
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`).
+         */
+        patch: operations["editOrder"];
         trace?: never;
     };
     "/v1/orders/{id}/cancel": {
@@ -1172,7 +1176,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Act on the recipient's personal link
+         * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended.
+         */
+        patch: operations["updateRecipientLink"];
         trace?: never;
     };
     "/v1/services": {
@@ -2393,8 +2401,10 @@ export interface components {
             longitude: number | null;
             /** @description Who to ask for at this stop. On the `delivery` leg it is null while the mission is `proposed` and sent only from `accepted` on (AL05 shows no recipient name in an offer). */
             name: string | null;
-            /** @description The landmark or instruction of the address (free text, which can hold a phone number). Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
+            /** @description The landmark of the address (free text, which can hold a phone number); on the `delivery` leg the recipient can correct it through the link (SUI-03). The order's delivery instructions are not part of it. Null while the mission is `proposed`, on both legs, like `name` on the `delivery` leg; sent from `accepted` on. Null when there is none. */
             note: string | null;
+            /** @description SUI-03 (D2). The position the recipient shared through the link, on the `delivery` leg only, sent from `accepted` on like `name`; null on the `pickup` leg, while `proposed`, once the mission is finished, once the order has ended, and when the recipient shared none. It does not replace `latitude` and `longitude` (the address pin, which R403 compares with the proof). No staff route sends it, and the stored value is erased when the link stops working (R406). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            recipient_position?: components["schemas"]["RecipientPosition"] | null;
             street: string;
             /** @description The time window of this stop (the pickup slot, R503). Null when there is none. */
             window: components["schemas"]["TimeWindow"] | null;
@@ -2510,6 +2520,52 @@ export interface components {
                 at: components["schemas"]["UtcTimestamp"];
                 status: components["schemas"]["OrderStatus"];
             }[];
+        };
+        /** @description BO-04, `editOrder`. Every group and field is optional except `accepted_total_millimes`: what is not sent keeps its stored value. An address replaces the stored one whole (text, landmark, pin, zone). */
+        OrderEdit: {
+            /** @description Null asks for the new price only (nothing written). The total of that answer, sent back, writes the change. */
+            accepted_total_millimes: components["schemas"]["Money"] | null;
+            parcel?: {
+                content?: string;
+                declared_value_millimes?: components["schemas"]["Money"] | null;
+                fragile?: boolean;
+                packaging?: boolean;
+                /** @description The weight of each parcel, in the stored order of the parcels. The number of parcels cannot change. */
+                parcels?: components["schemas"]["QuoteParcels"];
+                type?: components["schemas"]["ParcelTypeCode"];
+            };
+            recipient?: {
+                address?: components["schemas"]["AddressInput"];
+                instructions?: string;
+                name?: string;
+                phone?: components["schemas"]["PhoneE164"];
+                sms_locale?: components["schemas"]["Locale"];
+            };
+            sender?: {
+                address?: components["schemas"]["AddressInput"];
+                name?: string;
+                slot?: components["schemas"]["TimeWindow"];
+            };
+            service?: {
+                code?: components["schemas"]["ServiceCode"];
+                /** @description Delivery window of a scheduled order; null when the new service is not `scheduled`. */
+                slot?: components["schemas"]["TimeWindow"] | null;
+            };
+        };
+        /** @description The answer of `editOrder`. */
+        OrderEditResult: {
+            /** @description As on the order, after the change (R201). */
+            address_unconfirmed: boolean;
+            /** @description True when the change is written, or when a body with a total changes nothing; false when `accepted_total_millimes` is null (the price only). */
+            applied: boolean;
+            /** @description The fields whose value differs from the stored one, as dotted names of the body (`recipient.phone`, `parcel.parcels`), sorted. Empty when nothing changes. */
+            changed: string[];
+            /** @description Every line of the new price (R204). */
+            lines: components["schemas"]["PriceLine"][];
+            /** @description The total before the change. */
+            previous_total_millimes: components["schemas"]["Money"];
+            /** @description The total after the change (equal to the previous one when the price does not move). */
+            total_millimes: components["schemas"]["Money"];
         };
         /** @description Who made a change, for staff (A03 history, "13 h 40, Mehdi"). */
         OrderEventActor: {
@@ -2706,6 +2762,8 @@ export interface components {
             last_failure: components["schemas"]["ParcelFailure"] | null;
             order_id: components["schemas"]["ResourceId"];
             parcel_id: components["schemas"]["ResourceId"];
+            /** @description SUI-03, R503, T12. The window the recipient picked through the link after the latest failure of this parcel, with when; null when none or once dispatch moved the parcel on (a new try or a return). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            recipient_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             status: components["schemas"]["ParcelStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
@@ -2912,12 +2970,19 @@ export interface components {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
         };
+        /** @description A failed delivery as the recipient sees it (SUI-03, D4). */
+        RecipientFailure: {
+            at: components["schemas"]["UtcTimestamp"];
+            reason_code: components["schemas"]["FailureReasonCode"];
+        };
         /** @description SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only. No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here. */
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
             /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
+            /** @description SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The order's own events, oldest first (same items as `PublicTracking`). */
@@ -2928,6 +2993,8 @@ export interface components {
             /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
             instructions: string;
             landmark: string | null;
+            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            last_failure?: components["schemas"]["RecipientFailure"] | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
             /** @description The parcels of the order in position order; canceled parcels are left out. */
@@ -2937,10 +3004,52 @@ export interface components {
                 position: number;
                 status: components["schemas"]["ParcelStatus"];
             }[];
+            /** @description SUI-03 (D2). When the recipient last shared a position through the link; null when never. The position itself is not sent back. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            position_shared_at?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The company name for a merchant sender, null otherwise. */
             sender_name: string | null;
+            /** @description SUI-03, R503 (D3). The windows the recipient may pick now, or null when there is nothing to pick. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            slot_offer?: components["schemas"]["RecipientSlotOffer"] | null;
             status: components["schemas"]["OrderStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description SUI-03. What the recipient changes through the link. At least one property. The values are checked before anything is written; see `updateRecipientLink` for the refusals. */
+        RecipientLinkUpdate: {
+            /** @description The corrected landmark of the delivery address ("" clears it). It replaces the landmark of this order's delivery address only (not the sender's address book, not the delivery instructions) and reaches the driver as `MissionStop.note` of the delivery leg, which is that landmark alone. */
+            landmark?: string;
+            /** @description R903. The language of the link and of the next SMS to the recipient (R904). */
+            locale?: components["schemas"]["Locale"];
+            position?: components["schemas"]["RecipientPositionInput"];
+            /** @description R503. One of `slot_offer.windows`, as sent by the API. */
+            slot?: components["schemas"]["TimeWindow"];
+        };
+        /** @description A position the recipient shared (SUI-03), with when. */
+        RecipientPosition: {
+            accuracy_m: number;
+            lat: number;
+            lng: number;
+            shared_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description SUI-03 (D2). Where the recipient is, as the phone gave it, after a tap on "Partager ma position". */
+        RecipientPositionInput: {
+            /** @description The phone's estimate of the error, in metres (the maximum is a technical guard). */
+            accuracy_m: number;
+            /** @description WGS84 */
+            lat: number;
+            /** @description WGS84 */
+            lng: number;
+        };
+        /** @description A window the recipient picked through the link (R503), the same value on `RecipientLink.chosen_slot`. */
+        RecipientSlotChoice: {
+            chosen_at: components["schemas"]["UtcTimestamp"];
+            end_at: components["schemas"]["UtcTimestamp"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description R503 (D3). The offer covers every parcel of the order that is `delivery_failed` with fewer failed attempts than the R501 limit (one new try remains). Each of those parcels has a latest failure. The offer is open while the LATEST of them + the answer delay (reponses-gofast.md R503: 24 h after the failure, PROVISIONAL setting) is ahead of the server's now, also after a window was chosen, so every covered parcel gets at least the full delay. `windows` are the R503 windows of each day in Tunis time (reponses-gofast.md: 08 h-10 h, 10 h-12 h, 12 h-14 h, 14 h-16 h, 16 h-20 h, PROVISIONAL setting) that start after the server's now and end before the first covered parcel leaves the depot (the EARLIEST of those failures + the D2 keeping time, 48 h, PROVISIONAL setting), earliest first. Windows that do not fit are left out; an offer with no window left is null. */
+        RecipientSlotOffer: {
+            /** @description The latest failure of the covered parcels + the answer delay. After it, the return starts (R503) and the offer is null. */
+            answer_by: components["schemas"]["UtcTimestamp"];
+            windows: components["schemas"]["TimeWindow"][];
         };
         /** Format: uuid */
         ResourceId: string;
@@ -4824,6 +4933,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    editOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderEdit"];
+            };
+        };
+        responses: {
+            /** @description The new price, and the order changed (`applied`) or not yet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEditResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     cancelOrder: {
         parameters: {
             query?: never;
@@ -5341,6 +5483,41 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRecipientLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
+                token: components["parameters"]["RecipientLinkTokenPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipientLinkUpdate"];
+            };
+        };
+        responses: {
+            /** @description Applied; the link as it is now. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

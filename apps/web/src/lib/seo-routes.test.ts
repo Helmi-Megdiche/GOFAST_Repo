@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { locales } from "@fastgo/i18n";
 import {
+  CITY_PAGES,
   INDEXABLE_PATHS,
   LEGAL_DOCS,
+  OFFER_PAGES,
   PRIVATE_PREFIXES,
   buildSitemapEntries,
   buildRobotsRules,
@@ -36,15 +38,18 @@ describe("FE-08 route list", () => {
 
   it("FE-08 never lists a private path", () => {
     const urls = buildSitemapEntries(SITE).map((e) => e.url);
+    // Robots disallows by prefix of the path after the language: so does this check.
+    const paths = urls.map((u) => new URL(u).pathname.replace(/^\/(fr|ar|en)/, ""));
     for (const prefix of PRIVATE_PREFIXES) {
-      expect(urls.some((u) => u.includes(prefix))).toBe(false);
+      expect(paths.some((p) => p.startsWith(prefix))).toBe(false);
     }
     expect(urls.some((u) => u.endsWith("/legal"))).toBe(false);
   });
 
   it("FE-08 gives each page a url per locale with hreflang and x-default = fr", () => {
     const entries = buildSitemapEntries(SITE);
-    const count = INDEXABLE_PATHS.length + LEGAL_DOCS.length;
+    const count =
+      INDEXABLE_PATHS.length + LEGAL_DOCS.length + CITY_PAGES.length + OFFER_PAGES.length;
     expect(entries).toHaveLength(count * locales.length);
     const ar = entries.find((e) => e.url === `${SITE}/ar/services`)!;
     expect(ar.alternates?.languages).toEqual({
@@ -55,6 +60,25 @@ describe("FE-08 route list", () => {
     });
     expect(entries.some((e) => e.url === `${SITE}/fr`)).toBe(true);
     expect(entries.some((e) => e.url === `${SITE}/en/legal/cookies`)).toBe(true);
+  });
+
+  it("FE-08 lists the city and offer landing pages in every locale", () => {
+    expect(CITY_PAGES.map((c) => c.slug)).toEqual(["tunis", "ariana", "ben-arous", "manouba"]);
+    expect(CITY_PAGES.map((c) => c.key)).toEqual(["tunis", "ariana", "benArous", "manouba"]);
+    expect(OFFER_PAGES.map((o) => [o.slug, o.code])).toEqual([
+      ["express", "express"],
+      ["standard", "standard"],
+      ["programmee", "scheduled"],
+    ]);
+    const entries = buildSitemapEntries(SITE);
+    const ar = entries.find((e) => e.url === `${SITE}/ar/zones/ben-arous`)!;
+    expect(ar.alternates?.languages).toEqual({
+      fr: `${SITE}/fr/zones/ben-arous`,
+      ar: `${SITE}/ar/zones/ben-arous`,
+      en: `${SITE}/en/zones/ben-arous`,
+      "x-default": `${SITE}/fr/zones/ben-arous`,
+    });
+    expect(entries.some((e) => e.url === `${SITE}/en/services/programmee`)).toBe(true);
   });
 
   it("FE-08 strips a trailing slash of the site url", () => {

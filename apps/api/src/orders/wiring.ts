@@ -10,7 +10,7 @@ import { PricingService } from "../pricing/pricing.service.ts";
 import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
 import { OrdersController } from "./orders.controller.ts";
 import { OrdersRepo } from "./orders.repo.ts";
-import { OrdersService } from "./orders.service.ts";
+import { OrdersService, RECIPIENT_TOKEN } from "./orders.service.ts";
 
 /** What GH-22 adds to the HTTP app: the order controller and its service. */
 export function ordersOptions(deps: {
@@ -34,7 +34,7 @@ export function ordersOptions(deps: {
     now: deps.now,
   });
   const service = new OrdersService({
-    port: new OrdersRepo(deps.db),
+    port: new OrdersRepo(deps.db, pricing),
     priceAt: (spec, at) => pricing.priceAt(spec, at),
     keys,
     checks: new PhoneChecks(deps.redis, keys, deps.now ? () => deps.now!().getTime() : undefined),
@@ -47,6 +47,12 @@ export function ordersOptions(deps: {
     getTracking: (req) => service.malformedTracking({ ip: req.ip }),
     // SUI-02: a token of the wrong shape is a miss too
     getRecipientLink: (req) => service.malformedRecipientLink({ ip: req.ip }),
+    // SUI-03: only a token of the wrong shape is a miss; a body the guard refuses on a well-formed token is not
+    updateRecipientLink: async (req) => {
+      const token = (req.params as { token?: unknown } | undefined)?.token;
+      if (typeof token !== "string" || !RECIPIENT_TOKEN.test(token))
+        await service.malformedRecipientLink({ ip: req.ip });
+    },
   };
   return {
     controllers: [OrdersController],

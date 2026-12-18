@@ -163,6 +163,14 @@
         "title": "Installer GOFAST sur votre téléphone | GOFAST",
         "description": "Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches."
       }
+    },
+    "cityPage": {
+      "title": "Livraison à {city} | GOFAST",
+      "description": "Livraison de plis et de colis à {city} : Express, Standard ou Programmée. Le prix s'affiche avant de commander."
+    },
+    "offerPage": {
+      "title": "Offre {offer} | GOFAST",
+      "description": "{offer} : {tagline} Le prix s'affiche avant de commander."
     }
   },
   "common": {
@@ -171,7 +179,8 @@
     "loading": "Chargement…",
     "from": "À partir de",
     "notAvailableYet": "Cette section n’est pas encore disponible.",
-    "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment."
+    "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
+    "breadcrumb": "Fil d'Ariane"
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -541,6 +550,12 @@
       "title": "Adresse non reconnue.",
       "text": "Ajoutez la rue et la ville, ou un point de repère. Vous pouvez aussi nous contacter.",
       "contact": "Nous contacter"
+    },
+    "cities": "Villes desservies",
+    "city": {
+      "title": "Livraison de plis et colis à {city}",
+      "offersTitle": "Offres et tarifs",
+      "otherCities": "Autres villes"
     }
   },
   "help": {
@@ -1839,7 +1854,12 @@
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
-    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}"
+    "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
+    "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
+    "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
+    "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
+    "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
+    "delivered": "GOFAST : votre colis {tracking_number} a été livré."
   },
   "backoffice": {
     "meta": {
@@ -2229,6 +2249,7 @@
         "attempt": "<n>{count}</n> sur <n>{max}</n>",
         "noFailure": "Aucun motif enregistré",
         "note": "Note : {note}",
+        "noteRecipientNoAnswer": "Le destinataire n'a pas répondu à temps",
         "photo": "Photo",
         "photoLabel": "Voir la photo du colis {code}",
         "photoTitle": "Photo de la remise ratée du colis <code></code>",
@@ -2270,7 +2291,8 @@
           "notFound": "Ce colis n'existe plus.",
           "rejected": "La demande a été refusée par le serveur. Rechargez la page."
         },
-        "photoError": "La photo ne peut pas être chargée."
+        "photoError": "La photo ne peut pas être chargée.",
+        "recipientSlot": "Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end>"
       }
     },
     "dispatch": {
@@ -3222,6 +3244,50 @@
       "text": "Ce lien n'est plus valable. Contactez GOFAST si vous attendez un colis."
     },
     "instructions": "Consignes de livraison",
-    "title": "Votre livraison"
+    "title": "Votre livraison",
+    "share": {
+      "title": "Où êtes-vous ?",
+      "hint": "Le livreur verra ce point et vos indications.",
+      "button": "Partager ma position",
+      "locating": "Recherche de votre position…",
+      "found": "Position trouvée, précision d'environ <m></m> m.",
+      "confirm": "Confirmer ma position",
+      "landmarkLabel": "Indication (facultatif)",
+      "landmarkPlaceholder": "Porte verte, 1er étage",
+      "saveLandmark": "Enregistrer l'indication",
+      "shared": "Position partagée à <time></time>.",
+      "landmarkSaved": "Indication enregistrée.",
+      "denied": "Nous n'avons pas pu obtenir votre position. Autorisez la localisation dans votre navigateur puis réessayez, ou donnez une indication.",
+      "unsupported": "Votre navigateur ne peut pas partager la position. Donnez une indication à la place.",
+      "ended": "Cette livraison est terminée : la position et l'indication ne peuvent plus être modifiées.",
+      "error": "Nous n'avons pas pu enregistrer. Réessayez dans un instant."
+    },
+    "failure": {
+      "title": "Nous n'avons pas pu livrer votre colis.",
+      "reason": "Motif : {reason}, <time></time>.",
+      "question": "Que souhaitez-vous faire ?",
+      "answerBy": "Choisissez un nouveau créneau avant <time></time>, sinon le colis repart chez l'expéditeur.",
+      "closed": "Le délai pour choisir un autre créneau est passé. Contactez GOFAST au sujet de votre colis."
+    },
+    "slot": {
+      "legend": "Créneaux proposés",
+      "today": "Aujourd'hui",
+      "tomorrow": "Demain",
+      "range": "<start></start> à <end></end>",
+      "confirm": "Confirmer ce créneau",
+      "chosen": "Créneau choisi : <when></when>.",
+      "changeNote": "Vous pouvez en choisir un autre avant <time></time>.",
+      "notOffered": "Ce créneau n'est plus proposé. La liste a été mise à jour.",
+      "ended": "Cette livraison est terminée : le créneau ne peut plus être choisi.",
+      "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
+    }
+  },
+  "cookies": {
+    "label": "Mesure d'audience",
+    "text": "Avec votre accord, nous mesurons les visites du site pour l'améliorer. Vous pouvez changer d'avis à tout moment.",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "more": "En savoir plus",
+    "manage": "Gérer les cookies"
   }
 }

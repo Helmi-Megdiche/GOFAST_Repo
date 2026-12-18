@@ -5,6 +5,7 @@ import {
   cashOrderBlocked,
   FINAL_ORDER_STATES,
   isStorableTimestamp,
+  DELIVERY_ATTEMPTS_MAX,
   MISSION_ACTIVE,
 } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
@@ -12,23 +13,33 @@ import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
-import type { ReadQuote, Settings } from "../pricing/pricing.service.ts";
+import type {
+  EditPricing,
+  PricingService,
+  ReadQuote,
+  Settings,
+} from "../pricing/pricing.service.ts";
 import { eventActorOf, isStaffRole } from "./staff-search.ts";
 import {
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
+  type EditPlan,
+  type EditStored,
+  type EditWrite,
   type GuestPlan,
   type ListQuery,
   type LockedOrder,
   type OrderListOut,
   type OrderDetailOut,
+  type OrderEditOut,
   type OrderOut,
   type OrderPlan,
   type OrdersPort,
   type PhoneCustomer,
   ScopeTaken,
   type RecipientLinkRaw,
+  type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
 
@@ -74,6 +85,11 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
   // cancel_order refuses a final state (a second cancel never overwrites the first): the same answer as the service's own check
   if (code === "55000")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notCancellable" }]);
+  // BO-04 core.edit_order: the state or the pickup missions moved after the API's own check (the same 409 as that check)
+  if (code === "ED001")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notEditable" }]);
+  if (code === "ED002")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "missionOpen" }]);
   return undefined;
 };
 
@@ -146,7 +162,11 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
   private readonly pricing: PricingRepo;
-  constructor(private readonly db: Db) {
+  /** `priceService` is only for `editOrder`: its price and zone rules, run on the transaction of the edit. */
+  constructor(
+    private readonly db: Db,
+    private readonly priceService?: Pick<PricingService, "inTx">,
+  ) {
     this.pricing = new PricingRepo(db);
   }
 
@@ -784,6 +804,163 @@ export class OrdersRepo implements OrdersPort {
     );
   }
 
+  /** BO-04: the order whole, as `editOrder` merges the body into it. Read after `core.lock_order` took the lock. */
+  private async readEditable(tx: Tx, id: string): Promise<EditStored> {
+    const r = (
+      await tx.execute(sql`
+        select o.status, o.created_at, o.payment_mode, o.owner_company_id is not null as company, o.service, o.total_millimes, o.lines,
+               o.address_unconfirmed, o.sender_name, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
+               o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.recipient_locale,
+               coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
+               pa.line as pa_line, pa.landmark as pa_landmark, public.ST_X(pa.location::public.geometry) as pa_x, public.ST_Y(pa.location::public.geometry) as pa_y,
+               r.name as r_name, r.phone_e164 as r_phone,
+               ra.line as ra_line, ra.landmark as ra_landmark, public.ST_X(ra.location::public.geometry) as ra_x, public.ST_Y(ra.location::public.geometry) as ra_y,
+               exists (select 1 from core.missions m where m.order_id = o.id and m.kind = 'pickup' and ${ACTIVE_MISSION} and m.end_reason is null) as mission_open
+          from core.orders o
+          left join core.addresses pa on pa.id = o.pickup_address_id
+          left join core.recipients r on r.id = o.recipient_id
+          left join core.addresses ra on ra.id = r.address_id
+         where o.id = ${id}::uuid`)
+    ).rows[0] as Raw | undefined;
+    if (!r) throw new ApiError("NOT_FOUND");
+    const parcels = (
+      await tx.execute(
+        sql`select size, weight_declared_g, cod_millimes from core.parcels where order_id = ${id}::uuid order by position nulls last, id`,
+      )
+    ).rows as Raw[];
+    const pin = (x: unknown, y: unknown) =>
+      x == null || y == null ? null : { x: Number(x), y: Number(y) };
+    const slot = (a: unknown, b: unknown) =>
+      a == null || b == null ? null : { start_at: iso(a), end_at: iso(b) };
+    return {
+      status: r.status as EditStored["status"],
+      createdAt: new Date(r.created_at as string | Date),
+      missionOpen: Boolean(r.mission_open),
+      company: Boolean(r.company),
+      paymentMode: r.payment_mode as EditStored["paymentMode"],
+      service: r.service as EditStored["service"],
+      totalMillimes: int(r.total_millimes),
+      lines: (r.lines as EditStored["lines"] | null) ?? [],
+      addressUnconfirmed: Boolean(r.address_unconfirmed),
+      senderName: (r.sender_name as string | null) ?? "",
+      pickupSlot: slot(r.pickup_slot_start, r.pickup_slot_end)!,
+      deliverySlot: slot(r.delivery_slot_start, r.delivery_slot_end),
+      pickup: {
+        text: r.pa_line as string,
+        landmark: (r.pa_landmark as string | null) ?? "",
+        pin: pin(r.pa_x, r.pa_y),
+        zoneId: r.departure_zone_id as string,
+      },
+      recipient: {
+        name: (r.r_name as string | null) ?? "",
+        phone: (r.r_phone as string | null) ?? "",
+        locale: r.recipient_locale as string,
+        instructions: (r.delivery_instructions as string | null) ?? "",
+        address: {
+          text: r.ra_line as string,
+          landmark: (r.ra_landmark as string | null) ?? "",
+          pin: pin(r.ra_x, r.ra_y),
+          zoneId: r.arrival_zone_id as string,
+        },
+      },
+      parcelType: (parcels[0]?.size ?? "small") as EditStored["parcelType"],
+      parcels: parcels.map((p) => ({
+        weight_g: int(p.weight_declared_g),
+        codMillimes: int(p.cod_millimes),
+      })),
+      content: (r.content as string | null) ?? "",
+      declaredValueMillimes:
+        r.declared_value_millimes == null ? null : int(r.declared_value_millimes),
+      fragile: Boolean(r.fragile),
+      packaging: Boolean(r.packaging),
+    };
+  }
+
+  async edit(
+    actor: Actor,
+    id: string,
+    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
+  ): Promise<OrderEditOut> {
+    return this.definer(() =>
+      this.runRetry("editOrder", actor, async (tx) => {
+        // Same lock as the cancel: who asks (an active staff account of the four roles), the order, then its pickup missions.
+        await this.lock(tx, id, "cancel");
+        if (!this.priceService) throw new Error("OrdersRepo.edit needs the pricing service");
+        const plan = await decide(
+          await this.readEditable(tx, id),
+          this.priceService.inTx(tx as never),
+        );
+        if (plan.write) await this.writeEdit(tx, actor, id, plan.write);
+        return plan.result;
+      }),
+    );
+  }
+
+  /** The writes of one edit, in the transaction that holds the lock: the parties, the order, the parcels, the SMS, the audit entry (R805). */
+  private async writeEdit(tx: Tx, actor: Actor, id: string, w: EditWrite): Promise<void> {
+    const place = (a: EditWrite["pickup"]) =>
+      a
+        ? JSON.stringify({
+            line: a.text,
+            landmark: a.landmark,
+            x: a.pin?.x ?? null,
+            y: a.pin?.y ?? null,
+            zone_id: a.zoneId,
+          })
+        : null;
+    const o = w.order;
+    const fields = {
+      service: o.service,
+      sender_name: o.senderName,
+      pickup_slot_start: o.pickupSlot.start_at,
+      pickup_slot_end: o.pickupSlot.end_at,
+      delivery_slot_start: o.deliverySlot?.start_at ?? null,
+      delivery_slot_end: o.deliverySlot?.end_at ?? null,
+      departure_zone_id: o.departureZoneId,
+      arrival_zone_id: o.arrivalZoneId,
+      address_unconfirmed: o.addressUnconfirmed,
+      delivery_instructions: o.instructions,
+      content: o.content,
+      fragile: o.fragile,
+      packaging: o.packaging,
+      declared_value_millimes: o.declaredValueMillimes,
+    };
+    // A price input changed: the new lines and total, on the grid of the creation day (R206). Otherwise they stay as stored.
+    const price = o.price
+      ? {
+          total_millimes: w.totalMillimes,
+          lines: o.price.lines,
+          null_lines: o.price.nullLines,
+          price_list_valid_from: o.price.priceListValidFrom.toISOString(),
+        }
+      : null;
+    const parcels = w.parcels.map((p) => ({
+      size: p.size,
+      weight_g: p.weight_g,
+      proof_level: p.proofLevel,
+    }));
+    // One definer writes all of it, and re-checks the role, the state and the pickup missions under its own lock (RV-01, RV-04, RV-21):
+    // the app login has no right on these columns.
+    await tx.execute(
+      sql`select core.edit_order(${id}::uuid, ${w.at.toISOString()}::timestamptz, ${JSON.stringify(fields)}::jsonb,
+            ${price ? JSON.stringify(price) : null}::jsonb, ${JSON.stringify(parcels)}::jsonb, ${place(w.pickup)}::jsonb, ${place(w.delivery)}::jsonb,
+            ${w.recipient ? JSON.stringify(w.recipient) : null}::jsonb)`,
+    );
+    if (w.resendSms) {
+      // The creation SMS again: the worker reads the new phone and the language of the order when it sends (R903, R105).
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload)
+              values ('sms.tracking', jsonb_build_object('template', 'tracking', 'order_id', ${id}::text, 'locale', (select recipient_locale from core.orders where id = ${id}::uuid)))`,
+      );
+    }
+    // R805: the names of the fields and both totals, never a value that names a person.
+    await tx.execute(
+      sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+          values (${actor.userId}::uuid, ${actor.role}, 'order.edit', 'order', ${id},
+                  ${JSON.stringify({ changed: w.changed, previous_total_millimes: w.previousTotalMillimes, total_millimes: w.totalMillimes })}::jsonb)`,
+    );
+  }
+
   async confirm(
     actor: Actor,
     id: string,
@@ -811,13 +988,44 @@ export class OrdersRepo implements OrdersPort {
     }
   }
 
-  /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). */
+  /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). SUI-03: with what the page adds. */
   async recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
+    return this.run(null, (tx) => this.linkFacts(tx, tokenHash, at));
+  }
+
+  private async linkFacts(tx: Tx, tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
+    const r = await tx.execute(
+      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x`,
+    );
+    const row = (r.rows as Raw[])[0];
+    const view = (row?.v as RecipientLinkRaw | null) ?? null;
+    if (!view) return null;
+    return { ...view, extra: (row?.x as RecipientLinkRaw["extra"]) ?? undefined };
+  }
+
+  /** SUI-03: the lock, the read, the decision (a throw rolls back), the one write, the read again: one transaction. */
+  async recipientLinkUpdate(
+    tokenHash: string,
+    at: Date,
+    decide: (current: RecipientLinkRaw) => RecipientLinkWrite,
+  ): Promise<RecipientLinkRaw | null> {
     return this.run(null, async (tx) => {
-      const r = await tx.execute(
-        sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v`,
+      const locked = (
+        await tx.execute(
+          sql`select core.recipient_link_lock(${tokenHash}, ${at}::timestamptz) as ok`,
+        )
+      ).rows as Raw[];
+      if (locked[0]?.ok !== true) return null;
+      const current = await this.linkFacts(tx, tokenHash, at);
+      if (!current) return null;
+      const w = decide(current);
+      if (!w.locale && w.landmark === null && !w.position && !w.slot) return current;
+      await tx.execute(
+        sql`select core.recipient_link_apply(${tokenHash}, ${at}::timestamptz, ${w.locale}, ${w.landmark},
+              ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
+              ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
       );
-      return ((r.rows as Raw[])[0]?.v as RecipientLinkRaw | null) ?? null;
+      return this.linkFacts(tx, tokenHash, at);
     });
   }
 
