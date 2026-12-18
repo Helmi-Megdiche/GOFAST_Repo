@@ -1,0 +1,72 @@
+# LIVE1: the messages of the WebSocket at /v1/live (technique-api.md "WebSocket at /v1/live, same sessions and rights").
+# The protocol (handshake, sign-in, close codes, heartbeat, reconnect) is in ../live.md. JSON text frames, snake_case, times UTC.
+# The server only sends; the client sends nothing. Event names and their `data` are added by the slices that emit them (LIVE2, LIVE3).
+LiveMessage:
+  description: Every frame the server sends on /v1/live. `type` tells which one.
+  oneOf:
+    - $ref: "#/LiveReady"
+    - $ref: "#/LiveHeartbeat"
+    - $ref: "#/LiveResync"
+    - $ref: "#/LiveEvent"
+  discriminator:
+    propertyName: type
+    mapping:
+      ready: "#/LiveReady"
+      heartbeat: "#/LiveHeartbeat"
+      resync: "#/LiveResync"
+      event: "#/LiveEvent"
+LiveReady:
+  type: object
+  description: The first frame, once the session is accepted. After it (and after every reconnect) the client reads the state it shows again by REST, then applies events.
+  required: [type, at, heartbeat_seconds]
+  additionalProperties: false
+  properties:
+    type: { type: string, const: ready }
+    at: { type: string, format: date-time }
+    heartbeat_seconds:
+      type: integer
+      minimum: 1
+      description: The server sends a `heartbeat` this often (provisional 25 s). A client that hears nothing for twice this long closes and reconnects.
+LiveHeartbeat:
+  type: object
+  description: Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401.
+  required: [type, at]
+  additionalProperties: false
+  properties:
+    type: { type: string, const: heartbeat }
+    at: { type: string, format: date-time }
+LiveResync:
+  type: object
+  description: Events may have been lost on the server side (the event bus reconnected). The client reads its state again by REST, as after `ready`.
+  required: [type, at]
+  additionalProperties: false
+  properties:
+    type: { type: string, const: resync }
+    at: { type: string, format: date-time }
+LiveEvent:
+  type: object
+  description: >-
+    One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once:
+    the same `id` can arrive twice, the client ignores a repeat. Order is kept for the events of one server process, not promised
+    across a reconnect.
+  required: [type, id, name, at, data]
+  additionalProperties: false
+  properties:
+    type: { type: string, const: event }
+    id:
+      type: string
+      format: uuid
+      description: The id of the change (its outbox row). Unique per event.
+    name:
+      type: string
+      pattern: "^[a-z][a-z_]*(\\.[a-z][a-z_]*)+$"
+      description: What changed, dotted (for example `order.status`). The list and each `data` come with the slices that emit them.
+      examples: [order.status]
+    at:
+      type: string
+      format: date-time
+      description: When the change was written (UTC).
+    data:
+      type: object
+      additionalProperties: true
+      description: The fields of the change, snake_case. Never a phone, a name or an address unless the REST read of the same session shows it.

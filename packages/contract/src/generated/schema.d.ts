@@ -2146,6 +2146,67 @@ export interface components {
                 code?: "KEY_REUSED";
             };
         };
+        /** @description One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once: the same `id` can arrive twice, the client ignores a repeat. Order is kept for the events of one server process, not promised across a reconnect. */
+        LiveEvent: {
+            /**
+             * Format: date-time
+             * @description When the change was written (UTC).
+             */
+            at: string;
+            /** @description The fields of the change, snake_case. Never a phone, a name or an address unless the REST read of the same session shows it. */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description The id of the change (its outbox row). Unique per event.
+             */
+            id: string;
+            /**
+             * @description What changed, dotted (for example `order.status`). The list and each `data` come with the slices that emit them.
+             * @example order.status
+             */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "event";
+        };
+        /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
+        LiveHeartbeat: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heartbeat";
+        };
+        /** @description Every frame the server sends on /v1/live. `type` tells which one. */
+        LiveMessage: components["schemas"]["LiveReady"] | components["schemas"]["LiveHeartbeat"] | components["schemas"]["LiveResync"] | components["schemas"]["LiveEvent"];
+        /** @description The first frame, once the session is accepted. After it (and after every reconnect) the client reads the state it shows again by REST, then applies events. */
+        LiveReady: {
+            /** Format: date-time */
+            at: string;
+            /** @description The server sends a `heartbeat` this often (provisional 25 s). A client that hears nothing for twice this long closes and reconnects. */
+            heartbeat_seconds: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ready";
+        };
+        /** @description Events may have been lost on the server side (the event bus reconnected). The client reads its state again by REST, as after `ready`. */
+        LiveResync: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "resync";
+        };
         /**
          * @description R901. French is the default.
          * @enum {string}
