@@ -47,8 +47,7 @@ LiveEvent:
   type: object
   description: >-
     One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once:
-    the same `id` can arrive twice, the client ignores a repeat. Order is kept for the events of one server process, not promised
-    across a reconnect.
+    the same `id` can arrive twice, the client ignores a repeat. Order is not promised (live.md): the client keys on what it reads by REST.
   required: [type, id, name, at, data]
   additionalProperties: false
   properties:
@@ -70,3 +69,112 @@ LiveEvent:
       type: object
       additionalProperties: true
       description: The fields of the change, snake_case. Never a phone, a name or an address unless the REST read of the same session shows it.
+
+# ---- LIVE2: the events of the back office (BO-05, BO-06, R303, R403, R404, R701) ----------------------------------------------------------
+# `LiveEvent.name` tells which `data` it carries. Each is written by the database in the transaction of the change (a trigger on the history
+# `core.status_events` and on `gestion.staff_alerts`), so every writer emits it, and a change that rolls back emits nothing.
+# Who receives them (provisional, LIVE2, the rights of the matching REST read):
+#   order.status, parcel.status : agent, operations, logistics, customer_service, admin (GET /v1/orders/{id}, DR09)
+#   mission.status              : agent, operations, logistics, admin (the dispatch queue, DR07)
+#   alert.created               : the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
+# The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
+LiveEventName:
+  type: string
+  description: The names of `LiveEvent.name` sent today. A client ignores a name it does not know (LIVE3 adds the driver's).
+  enum: [order.status, parcel.status, mission.status, alert.created]
+LiveOrderStatus:
+  type: object
+  description: "`order.status`: an order changed state (a row of its history). `from_status` is null for a first state."
+  required: [order_id, tracking_number, status, from_status]
+  additionalProperties: false
+  properties:
+    order_id: { type: string, format: uuid }
+    tracking_number: { type: string, pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$" }
+    status: { $ref: "common.yaml#/OrderStatus" }
+    from_status:
+      oneOf:
+        - $ref: "common.yaml#/OrderStatus"
+        - type: "null"
+LiveParcelStatus:
+  type: object
+  description: "`parcel.status`: one parcel changed state."
+  required: [parcel_id, order_id, status, from_status]
+  additionalProperties: false
+  properties:
+    parcel_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    status: { $ref: "common.yaml#/ParcelStatus" }
+    from_status:
+      oneOf:
+        - $ref: "common.yaml#/ParcelStatus"
+        - type: "null"
+LiveMissionStatus:
+  type: object
+  description: >-
+    `mission.status`: a mission was proposed, accepted, refused, expired, arrived or finished, staff removing a driver included (R303: a refusal or an expiry is followed by the
+    offer to the next driver, a second event). The dispatch queue (A06) reads `GET /v1/dispatch/queue` again.
+  required: [mission_id, order_id, kind, status, from_status]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    order_id: { type: string, format: uuid }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status: { $ref: "common.yaml#/MissionStatus" }
+    from_status:
+      oneOf:
+        - $ref: "common.yaml#/MissionStatus"
+        - type: "null"
+StaffAlertKind:
+  type: string
+  description: >-
+    What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order),
+    `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
+    far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated`
+    and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703). Management: `cashEscalated` (R704).
+  enum:
+    - missionRefusals
+    - ceilingWarn
+    - cashCeiling
+    - cashNotRemitted
+    - cashGap
+    - cashCollectionGap
+    - cashEscalated
+    - proofFar
+    - proofCodeRepeated
+    - proofRejected
+    - proofTampered
+    - proofStateChanged
+    - driverAlertsRepeated
+LiveAlertCreated:
+  type: object
+  description: >-
+    `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). There is no REST list
+    of alerts yet: the screen that the alert is about shows its effect (A06 the refusals, A22 the ceiling mark, A09 the proofs).
+  required: [alert_id, kind, rule, recipient_role, driver_id, order_id, tracking_number, created_at]
+  additionalProperties: false
+  properties:
+    alert_id: { type: string, format: uuid }
+    kind: { $ref: "#/StaffAlertKind" }
+    rule:
+      type: string
+      pattern: "^R[0-9]{3}$"
+      description: The rule of regles.md that raised it, for example `R303`.
+    recipient_role:
+      type: string
+      enum: [agent, operations, logistics, accountant, management]
+      description: The role the alert is for, the only role that receives it (the roles the migrations write).
+    driver_id:
+      type: [string, "null"]
+      format: uuid
+      description: The driver concerned, if any (back-office A13 `/livreurs/{id}`).
+    order_id:
+      type: [string, "null"]
+      format: uuid
+      description: >-
+        The order concerned, if any. The alert stores `entity` and `entity_id`: an `order` gives it, a `parcel` gives the parcel's order, a
+        cash session or a driver gives null.
+    tracking_number:
+      type: [string, "null"]
+      pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+      description: The number of that order, to show without a read.
+    created_at: { type: string, format: date-time }
