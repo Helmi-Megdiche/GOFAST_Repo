@@ -21,10 +21,15 @@ grant update (service, total_millimes, lines, null_lines, price_list_valid_from,
 
 grant update (pickup_address_id) on core.orders to fastgo_order_writer;
 
+-- A new recipient phone ends the links sent before (R406): the definer sets their expiry to the edit time (core.recipient_link, 0005, only reads
+-- links that expire after the time asked, so the link view answers null, the 404 of an unknown token). The app has no UPDATE or DELETE on the table.
+-- The position the recipient shared (0057) is erased; the writer already has delete on it.
+grant update (expires_at) on core.recipient_links to fastgo_order_writer;
+
 grant create on schema core to fastgo_order_writer;
 
 -- p_pickup, p_delivery: null (keep the row) or {line, landmark, x, y, zone_id} (x and y null: no pin). p_recipient: null or {name, phone, locale}
--- (every key set: the API merged them with the stored values). A new recipient row is made when the recipient, its address or its language change.
+-- (every key set: the API merged them with the stored values; `phone` only when it is new: then the old links stop and the position is erased). A new recipient row is made when the recipient, its address or its language change.
 create function core.edit_order_parties(p_order uuid, p_at timestamptz, p_pickup jsonb, p_delivery jsonb, p_recipient jsonb) returns void
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -68,6 +73,10 @@ begin
               coalesce(p_recipient ->> 'locale', v_locale), p_at)
       returning id into v_new;
     update core.orders set recipient_id = v_new, recipient_locale = coalesce(p_recipient ->> 'locale', recipient_locale) where id = p_order;
+    if p_recipient ->> 'phone' is not null then
+      update core.recipient_links set expires_at = p_at where order_id = p_order and expires_at > p_at;
+      delete from core.recipient_positions where order_id = p_order;
+    end if;
   end if;
 end $$;
 

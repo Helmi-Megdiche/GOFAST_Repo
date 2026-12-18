@@ -824,7 +824,7 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: {
       INSERT: ["expires_at", "locale", "order_id", "token_hash"],
       SELECT: ["expires_at", "id", "locale", "order_id", "token_hash"],
-      UPDATE: ["locale"],
+      UPDATE: ["expires_at", "locale"], // BO-04 DR06 (0059): edit_order_parties ends the links sent to the old recipient phone
     },
   },
   "core.missions": {

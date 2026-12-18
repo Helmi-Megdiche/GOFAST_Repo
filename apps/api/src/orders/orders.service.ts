@@ -160,9 +160,8 @@ export type EditWrite = {
     senderName: string;
     pickupSlot: Window;
     deliverySlot: Window | null;
-    lines: OrderOut["lines"];
-    nullLines: string[];
-    priceListValidFrom: Date;
+    /** The new price lines, or null when no price input changed (the stored lines, total and grid date stay as they are). */
+    price: { lines: OrderOut["lines"]; nullLines: string[]; priceListValidFrom: Date } | null;
     departureZoneId: string;
     arrivalZoneId: string;
     addressUnconfirmed: boolean;
@@ -181,12 +180,8 @@ export type EditWrite = {
 };
 export type EditPlan = { result: OrderEditOut; write: EditWrite | null };
 
-/** BO-04 DR06 (PROVISIONAL, the lead's ruling): an order is editable while it waits for its pickup. */
-export const EDITABLE_ORDER_STATUSES: readonly OrderStatus[] = [
-  "received",
-  "confirmed",
-  "pickup_failed",
-];
+/** BO-04 DR06 (PROVISIONAL, the lead's ruling): an order is editable while it waits for its pickup (a pickup_failed one is rescheduled first). */
+export const EDITABLE_ORDER_STATUSES: readonly OrderStatus[] = ["received", "confirmed"];
 /** DR06 (cahier rights matrix): who may edit an order. The route's roles guard answers 403 first; this is the net. */
 export const EDIT_ROLES: readonly string[] = ["agent", "operations", "logistics", "admin"];
 type Locale = "fr" | "ar" | "en";
@@ -988,7 +983,13 @@ export class OrdersService {
     const pickupSlot = body.sender?.slot ?? s.pickupSlot;
     if (body.sender?.slot && !sameWindow(body.sender.slot, s.pickupSlot))
       changed.push("sender.slot");
-    const deliverySlot = body.service?.slot === undefined ? s.deliverySlot : body.service.slot;
+    // Away from `scheduled`, the stored slot goes with it (a slot only exists for that service).
+    const deliverySlot =
+      body.service?.slot === undefined
+        ? code === "scheduled"
+          ? s.deliverySlot
+          : null
+        : body.service.slot;
     if (
       body.service?.slot !== undefined &&
       !(body.service.slot === null || s.deliverySlot === null
@@ -1010,8 +1011,8 @@ export class OrdersService {
       name: "sender" | "recipient",
       sent: AddressIn | undefined,
       stored: EditAddress,
-    ): Promise<{ address: EditAddress; pinned: boolean; moved: boolean }> => {
-      const keep = { address: stored, pinned: stored.pin !== null, moved: false };
+    ): Promise<{ address: EditAddress; pinned: boolean; moved: boolean; zoneMoved: boolean }> => {
+      const keep = { address: stored, pinned: stored.pin !== null, moved: false, zoneMoved: false };
       if (!sent) return keep;
       const landmark = sent.landmark ?? "";
       const pin = sent.pin ?? null;
@@ -1026,7 +1027,7 @@ export class OrdersService {
       const address = { text: sent.text, landmark, pin, zoneId: found.zoneId };
       const moved = !(samePlace && found.zoneId === stored.zoneId);
       if (moved) changed.push(`${name}.address`);
-      return { address, pinned: found.pinned, moved };
+      return { address, pinned: found.pinned, moved, zoneMoved: found.zoneId !== stored.zoneId };
     };
     const pickup = await place("sender", body.sender?.address, s.pickup);
     const delivery = await place("recipient", body.recipient?.address, s.recipient.address);
@@ -1083,7 +1084,7 @@ export class OrdersService {
     if (changed.length === 0)
       return {
         result: {
-          applied: true,
+          applied: body.accepted_total_millimes !== null,
           changed,
           previous_total_millimes: s.totalMillimes,
           total_millimes: s.totalMillimes,
@@ -1093,43 +1094,59 @@ export class OrdersService {
         write: null,
       };
 
-    // 6. The price of the whole order after the change, on the grid in force the day it was created (R206), with today's settings.
-    const priced = await pricing.priceAt(
-      {
-        service: code,
-        parcelType,
-        parcels: weights.map((weight_g) => ({ weight_g })),
-        fragile,
-        packaging,
-        departureZoneId: pickup.address.zoneId,
-        arrivalZoneId: delivery.address.zoneId,
-      },
-      s.createdAt,
-    );
+    // 6. Only a price input re-prices (service, type, parcels, fragile, packaging, declared value, a zone); otherwise the stored lines and
+    // total stay. Re-priced: the whole order after the change, on the grid in force the day it was created (R206), with today's settings.
+    const priceInputs = [
+      "service.code",
+      "parcel.type",
+      "parcel.parcels",
+      "parcel.fragile",
+      "parcel.packaging",
+      "parcel.declared_value_millimes",
+    ];
+    const repriced =
+      priceInputs.some((n) => changed.includes(n)) || pickup.zoneMoved || delivery.zoneMoved;
+    const priced = repriced
+      ? await pricing.priceAt(
+          {
+            service: code,
+            parcelType,
+            parcels: weights.map((weight_g) => ({ weight_g })),
+            fragile,
+            packaging,
+            departureZoneId: pickup.address.zoneId,
+            arrivalZoneId: delivery.address.zoneId,
+          },
+          s.createdAt,
+        )
+      : null;
+    const totalMillimes = priced ? priced.totalMillimes : s.totalMillimes;
     // The COD is frozen; the cash of the order (COD + the freight when due in cash) must still fit under the ceiling.
-    const codRefusal = codProblem(
-      {
-        codMillimes: s.parcels.map((p) => p.codMillimes),
-        parcelCount: s.parcels.length,
-        merchant: s.company,
-        paymentMode: s.paymentMode,
-        orderTotalMillimes: priced.totalMillimes,
-      },
-      settings.cashCeilingB2bMillimes,
-    );
-    if (codRefusal) throw refuse("parcel.cod_millimes", codRefusal);
+    const codRefusal = priced
+      ? codProblem(
+          {
+            codMillimes: s.parcels.map((p) => p.codMillimes),
+            parcelCount: s.parcels.length,
+            merchant: s.company,
+            paymentMode: s.paymentMode,
+            orderTotalMillimes: totalMillimes,
+          },
+          settings.cashCeilingB2bMillimes,
+        )
+      : null;
+    if (codRefusal) throw refuse("accepted_total_millimes", codRefusal);
     const addressUnconfirmed = !(pickup.pinned && delivery.pinned);
     const result = (applied: boolean): OrderEditOut => ({
       applied,
       changed,
       previous_total_millimes: s.totalMillimes,
-      total_millimes: priced.totalMillimes,
-      lines: priced.lines,
+      total_millimes: totalMillimes,
+      lines: priced ? priced.lines : s.lines,
       address_unconfirmed: addressUnconfirmed,
     });
     // RV-05: an acceptance carries the total that was shown; it is compared with the one of now.
     if (body.accepted_total_millimes === null) return { result: result(false), write: null };
-    if (body.accepted_total_millimes !== priced.totalMillimes)
+    if (body.accepted_total_millimes !== totalMillimes)
       throw refuse("accepted_total_millimes", "quoteChanged");
 
     const partyChange = {
@@ -1145,15 +1162,17 @@ export class OrdersService {
         at,
         changed,
         previousTotalMillimes: s.totalMillimes,
-        totalMillimes: priced.totalMillimes,
+        totalMillimes,
         order: {
           service: code,
           senderName,
           pickupSlot,
           deliverySlot,
-          lines: priced.lines,
-          nullLines: priced.lines.filter((l) => l.millimes === null).map((l) => l.kind),
-          priceListValidFrom: priced.priceListValidFrom,
+          price: priced && {
+            lines: priced.lines,
+            nullLines: priced.lines.filter((l) => l.millimes === null).map((l) => l.kind),
+            priceListValidFrom: priced.priceListValidFrom,
+          },
           departureZoneId: pickup.address.zoneId,
           arrivalZoneId: delivery.address.zoneId,
           addressUnconfirmed,

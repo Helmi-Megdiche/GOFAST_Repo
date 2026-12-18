@@ -913,17 +913,23 @@ export class OrdersRepo implements OrdersPort {
             pickup_slot_start = ${o.pickupSlot.start_at}::timestamptz, pickup_slot_end = ${o.pickupSlot.end_at}::timestamptz,
             delivery_slot_start = ${o.deliverySlot ? sql`${o.deliverySlot.start_at}::timestamptz` : sql`null`},
             delivery_slot_end = ${o.deliverySlot ? sql`${o.deliverySlot.end_at}::timestamptz` : sql`null`},
-            total_millimes = ${w.totalMillimes}, lines = ${JSON.stringify(o.lines)}::jsonb,
-            null_lines = ${sql.raw("array[")}${sql.join(
-              o.nullLines.map((k) => sql`${k}`),
-              sql`, `,
-            )}${sql.raw("]::text[]")},
-            price_list_valid_from = ${o.priceListValidFrom.toISOString()}::timestamptz,
             departure_zone_id = ${o.departureZoneId}::uuid, arrival_zone_id = ${o.arrivalZoneId}::uuid,
             address_unconfirmed = ${o.addressUnconfirmed}, delivery_instructions = ${o.instructions}, content = ${o.content},
             fragile = ${o.fragile}, packaging = ${o.packaging}, declared_value_millimes = ${o.declaredValueMillimes}
           where id = ${id}::uuid`,
     );
+    if (o.price) {
+      // A price input changed: the new lines and total, on the grid of the creation day (R206). Otherwise they stay as stored.
+      await tx.execute(
+        sql`update core.orders set total_millimes = ${w.totalMillimes}, lines = ${JSON.stringify(o.price.lines)}::jsonb,
+              null_lines = ${sql.raw("array[")}${sql.join(
+                o.price.nullLines.map((k) => sql`${k}`),
+                sql`, `,
+              )}${sql.raw("]::text[]")},
+              price_list_valid_from = ${o.price.priceListValidFrom.toISOString()}::timestamptz
+            where id = ${id}::uuid`,
+      );
+    }
     for (const [i, p] of w.parcels.entries()) {
       await tx.execute(
         sql`update core.parcels set size = ${p.size}, weight_declared_g = ${p.weight_g}, proof_level = ${p.proofLevel}

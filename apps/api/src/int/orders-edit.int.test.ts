@@ -414,7 +414,7 @@ describe("BO-04 DR06 editOrder: preview, apply and replay", () => {
       const again = await edit(staff, id, { accepted_total_millimes: accepted, ...body });
       expect(again.statusCode).toBe(200);
       expect(again.json()).toMatchObject({
-        applied: true,
+        applied: accepted !== null,
         changed: [],
         previous_total_millimes: shown.total_millimes,
         total_millimes: shown.total_millimes,
@@ -454,8 +454,118 @@ describe("BO-04 DR06 editOrder: preview, apply and replay", () => {
   });
 });
 
+describe("BO-04 DR06 editOrder: round 1 (contract of #333)", () => {
+  it("DR06 editOrder: no price input changes: the stored lines, total and grid date stay, even when the grid moved since", async () => {
+    const { id, total, staff } = await newOrder();
+    const stored = async () =>
+      (
+        await q(
+          "select total_millimes, lines, price_list_valid_from from core.orders where id = $1",
+          [id],
+        )
+      ).rows[0];
+    const before = await stored();
+    await q(
+      `insert into core.prices (service_code, with_packaging, zone_id, millimes, valid_from) values ('standard', false, null, 99000, now())`,
+    );
+    try {
+      const body = {
+        sender: { name: "Autre Nom" },
+        parcel: { content: "Livres" },
+        recipient: {
+          address: { text: "34 Avenue Test Edit", landmark: "autre repere", pin: PIN.to },
+        },
+      };
+      const shown = (await edit(staff, id, { accepted_total_millimes: null, ...body })).json();
+      expect(shown).toMatchObject({
+        applied: false,
+        changed: ["parcel.content", "recipient.address", "sender.name"],
+        previous_total_millimes: total,
+        total_millimes: total,
+      });
+      expect(shown.lines).toEqual(before.lines);
+      // the total of a re-pricing is not accepted: the total to accept is the stored one
+      await refused(staff, id, { accepted_total_millimes: total + 1000, ...body }, 422, [
+        { name: "accepted_total_millimes", reason: "quoteChanged" },
+      ]);
+      const done = await edit(staff, id, { accepted_total_millimes: total, ...body });
+      expect(done.json()).toMatchObject({ applied: true, total_millimes: total });
+      expect(await stored()).toEqual(before);
+    } finally {
+      await q(
+        "delete from core.prices where millimes = 99000 and service_code = 'standard' and zone_id is null",
+      );
+    }
+  });
+
+  it("DR06 editOrder: a service that leaves scheduled clears the stored delivery slot", async () => {
+    const { id, staff } = await newOrder();
+    await q(
+      "update core.orders set service = 'scheduled', delivery_slot_start = $2, delivery_slot_end = $3 where id = $1",
+      [id, hours(30), hours(32)],
+    );
+    const body = { service: { code: "standard" } };
+    const shown = (await edit(staff, id, { accepted_total_millimes: null, ...body })).json();
+    expect(shown.changed).toEqual(["service.code"]);
+    const res = await edit(staff, id, { accepted_total_millimes: shown.total_millimes, ...body });
+    expect(res.statusCode).toBe(200);
+    expect(
+      (
+        await q(
+          "select service, delivery_slot_start, delivery_slot_end from core.orders where id = $1",
+          [id],
+        )
+      ).rows[0],
+    ).toEqual({ service: "standard", delivery_slot_start: null, delivery_slot_end: null });
+  });
+
+  it("DR06 editOrder: recipient.sms_locale replaces the stored language, also one the recipient picked, and is listed in changed", async () => {
+    const { id, total, staff } = await newOrder();
+    await q("update core.orders set recipient_locale = 'ar' where id = $1", [id]);
+    const body = { recipient: { sms_locale: "fr" } };
+    const shown = (await edit(staff, id, { accepted_total_millimes: null, ...body })).json();
+    expect(shown).toMatchObject({ applied: false, changed: ["recipient.sms_locale"] });
+    await edit(staff, id, { accepted_total_millimes: total, ...body });
+    expect(
+      (await q("select recipient_locale from core.orders where id = $1", [id])).rows[0]
+        .recipient_locale,
+    ).toBe("fr");
+  });
+
+  it("DR06 editOrder: a body that changes nothing with a null total answers applied false and changed empty", async () => {
+    const { id, total, staff } = await newOrder();
+    const before = await snapshot(id);
+    const res = await edit(staff, id, {
+      accepted_total_millimes: null,
+      sender: { name: "Expediteur Test Edit" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      applied: false,
+      changed: [],
+      previous_total_millimes: total,
+      total_millimes: total,
+    });
+    expect(await snapshot(id)).toBe(before);
+  });
+
+  it("DR06 editOrder: tooHeavy on parcel.parcels.<i>.weight_g, as the quote", async () => {
+    const { id, staff } = await newOrder();
+    await refused(
+      staff,
+      id,
+      {
+        accepted_total_millimes: null,
+        parcel: { parcels: [{ weight_g: 1000 }, { weight_g: 9_000_000 }] },
+      },
+      422,
+      [{ name: "parcel.parcels.1.weight_g", reason: "tooHeavy" }],
+    );
+  });
+});
+
 describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
-  it.each(["picked_up", "in_transit", "delivered", "canceled", "lost"])(
+  it.each(["pickup_failed", "picked_up", "in_transit", "delivered", "canceled", "lost"])(
     "DR06 editOrder: notEditable when the order is %s (409 on status)",
     async (status) => {
       const { id, staff } = await newOrder();
@@ -471,7 +581,7 @@ describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
     },
   );
 
-  it.each(["received", "pickup_failed"])(
+  it.each(["received", "confirmed"])(
     "DR06 editOrder: an order that is %s can be edited (RV-01: the editable states)",
     async (status) => {
       const { id, staff } = await newOrder();
@@ -726,5 +836,49 @@ describe("BO-04 DR06 editOrder: the audit trail (R805) and the SMS (R903)", () =
     await edit(staff, id, { accepted_total_millimes: null, recipient: { phone: "+21620888666" } });
     await drain();
     expect(sms.sent).toEqual([]);
+  });
+
+  it("DR06 editOrder: a new recipient phone stops the old link (404 as an unknown one), erases the shared position and sends a new link", async () => {
+    const { id, staff } = await newOrder();
+    const sms = new CaptureSms();
+    const drain = async () => {
+      for (let i = 0; i < 20 && (await runTrackingSms(workerDb, sms, WEB)) > 0; i += 1);
+    };
+    await drain();
+    const oldToken = /\/d\/([A-Za-z0-9_-]{22})/.exec(sms.sent[0]!.text)![1]!;
+    expect((await call("GET", `/v1/recipient-links/${oldToken}`)).statusCode).toBe(200);
+    await q(
+      "insert into core.recipient_positions (order_id, lat, lng, accuracy_m, shared_at) values ($1, 36.05, 10.15, 20, now())",
+      [id],
+    );
+    // a change that is not the phone leaves the link and the position alone
+    const calm = { recipient: { name: "Autre Nom" } };
+    const c = (await edit(staff, id, { accepted_total_millimes: null, ...calm })).json();
+    await edit(staff, id, { accepted_total_millimes: c.total_millimes, ...calm });
+    expect((await call("GET", `/v1/recipient-links/${oldToken}`)).statusCode).toBe(200);
+    expect(
+      Number(
+        (await q("select count(*) as n from core.recipient_positions where order_id = $1", [id]))
+          .rows[0].n,
+      ),
+    ).toBe(1);
+    sms.sent.length = 0;
+    const next = { recipient: { phone: "+21620888444" } };
+    const s = (await edit(staff, id, { accepted_total_millimes: null, ...next })).json();
+    await edit(staff, id, { accepted_total_millimes: s.total_millimes, ...next });
+    expect((await call("GET", `/v1/recipient-links/${oldToken}`)).statusCode).toBe(404);
+    expect(
+      Number(
+        (await q("select count(*) as n from core.recipient_positions where order_id = $1", [id]))
+          .rows[0].n,
+      ),
+    ).toBe(0);
+    await drain();
+    expect(sms.sent).toHaveLength(1);
+    expect(sms.sent[0]!.phone).toBe("+21620888444");
+    const newToken = /\/d\/([A-Za-z0-9_-]{22})/.exec(sms.sent[0]!.text)![1]!;
+    expect(newToken).not.toBe(oldToken);
+    expect((await call("GET", `/v1/recipient-links/${newToken}`)).statusCode).toBe(200);
+    expect((await call("GET", `/v1/recipient-links/${oldToken}`)).statusCode).toBe(404);
   });
 });

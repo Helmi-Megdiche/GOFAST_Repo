@@ -121,10 +121,10 @@ describe("DR06 editOrder: the state (RV-01)", () => {
     "lost",
     "canceled",
   ] as const;
-  it.each(ALL)("%s: only received, confirmed and pickup_failed can be edited", async (status) => {
+  it.each(ALL)("%s: only received and confirmed can be edited", async (status) => {
     const { service } = build({ stored: stored({ status }) });
     const run = service.edit(staff, "o1", edit({ sender: { name: "New" } }));
-    if (["received", "confirmed", "pickup_failed"].includes(status)) {
+    if (["received", "confirmed"].includes(status)) {
       await expect(run).resolves.toMatchObject({ applied: false });
     } else {
       expect(await refusal(run)).toMatchObject({ code: "STATE_CONFLICT" });
@@ -314,7 +314,7 @@ describe("DR06 editOrder: apply and refusals", () => {
       staff,
       "o1",
       edit({
-        accepted_total_millimes: 6000 + 1000,
+        accepted_total_millimes: 6000,
         recipient: { phone: "+21620000055", sms_locale: "ar" },
       }),
     );
@@ -372,9 +372,9 @@ describe("DR06 editOrder: apply and refusals", () => {
     ).toEqual([{ name: "service.slot", reason: "slotInvalid" }]);
   });
 
-  it("an unchanged pickup window that is already over does not stop another edit (pickup_failed)", async () => {
+  it("an unchanged pickup window that is already over does not stop another edit (confirmed)", async () => {
     const { service } = build({
-      stored: stored({ status: "pickup_failed", pickupSlot: win(-5, -3) }),
+      stored: stored({ status: "confirmed", pickupSlot: win(-5, -3) }),
     });
     await expect(service.edit(staff, "o1", edit({ sender: { name: "N" } }))).resolves.toMatchObject(
       { applied: false },
@@ -393,7 +393,7 @@ describe("DR06 editOrder: apply and refusals", () => {
     expect(priceAt).not.toHaveBeenCalled();
   });
 
-  it("the cash of the order over the ceiling: the COD reason on parcel.cod_millimes (RV-02: with the price of now)", async () => {
+  it("the cash of the order over the ceiling: the COD reason on accepted_total_millimes (RV-02: with the price of now)", async () => {
     const s = stored({
       company: true,
       paymentMode: "cashDelivery",
@@ -404,12 +404,120 @@ describe("DR06 editOrder: apply and refusals", () => {
     });
     const ok = build({ stored: s, total: 7000 });
     await expect(
-      ok.service.edit(staff, "o1", edit({ sender: { name: "N" } })),
+      ok.service.edit(staff, "o1", edit({ parcel: { fragile: true } })),
     ).resolves.toMatchObject({ applied: false });
     const over = build({ stored: s, total: 20_000 });
-    expect(await fields(over.service.edit(staff, "o1", edit({ sender: { name: "N" } })))).toEqual([
-      { name: "parcel.cod_millimes", reason: "codAboveCeiling" },
+    expect(
+      await fields(over.service.edit(staff, "o1", edit({ parcel: { fragile: true } }))),
+    ).toEqual([{ name: "accepted_total_millimes", reason: "codAboveCeiling" }]);
+  });
+
+  it("tooHeavy on parcel.parcels.<i>.weight_g, as the quote", async () => {
+    const { service, priceAt } = build({
+      settings: { ...settings, maxParcelWeightG: 5000 } as Settings,
+    });
+    expect(
+      await fields(
+        service.edit(
+          staff,
+          "o1",
+          edit({ parcel: { parcels: [{ weight_g: 1000 }, { weight_g: 5001 }] } }),
+        ),
+      ),
+    ).toEqual([{ name: "parcel.parcels.1.weight_g", reason: "tooHeavy" }]);
+    expect(priceAt).not.toHaveBeenCalled();
+  });
+
+  it("pickup_failed is not editable: notEditable (reschedule it first)", async () => {
+    const { service, priceAt } = build({ stored: stored({ status: "pickup_failed" }) });
+    expect(await fields(service.edit(staff, "o1", edit({ parcel: { fragile: true } })))).toEqual([
+      { name: "status", reason: "notEditable" },
     ]);
+    expect(priceAt).not.toHaveBeenCalled();
+  });
+
+  it("no price input changes: the stored lines and total stay, nothing is priced, the write keeps them", async () => {
+    const s = stored();
+    const { service, priceAt, written } = build({ total: 9999 });
+    const r = await service.edit(
+      staff,
+      "o1",
+      edit({
+        accepted_total_millimes: 6000,
+        sender: { name: "New" },
+        parcel: { content: "Books" },
+      }),
+    );
+    expect(r).toEqual({
+      applied: true,
+      changed: ["parcel.content", "sender.name"],
+      previous_total_millimes: 6000,
+      total_millimes: 6000,
+      lines: s.lines,
+      address_unconfirmed: false,
+    });
+    expect(priceAt).not.toHaveBeenCalled();
+    expect(written()).toMatchObject({ totalMillimes: 6000, order: { price: null } });
+    // the total to accept is the stored one
+    const other = build();
+    expect(
+      await fields(
+        other.service.edit(
+          staff,
+          "o1",
+          edit({ accepted_total_millimes: 7000, sender: { name: "N" } }),
+        ),
+      ),
+    ).toEqual([{ name: "accepted_total_millimes", reason: "quoteChanged" }]);
+  });
+
+  it("a landmark or pin moved inside the same zone is not a price input", async () => {
+    const { service, priceAt } = build({ resolve: { zoneId: "z1", pinned: true } });
+    const r = await service.edit(
+      staff,
+      "o1",
+      edit({
+        sender: {
+          address: { text: "12 rue A", landmark: "near the bank", pin: { x: 10.05, y: 36.05 } },
+        },
+      }),
+    );
+    expect(r).toMatchObject({ changed: ["sender.address"], total_millimes: 6000 });
+    expect(priceAt).not.toHaveBeenCalled();
+  });
+
+  it("service changing away from scheduled clears the stored delivery slot (no slotInvalid)", async () => {
+    const { service, written } = build({
+      stored: stored({ service: "scheduled", deliverySlot: win(30, 31) }),
+    });
+    const r = await service.edit(
+      staff,
+      "o1",
+      edit({ accepted_total_millimes: 7000, service: { code: "standard" } }),
+    );
+    expect(r).toMatchObject({ applied: true, changed: ["service.code"] });
+    expect(written()!.order).toMatchObject({ service: "standard", deliverySlot: null });
+  });
+
+  it("recipient.sms_locale replaces the stored language and is listed when it differs", async () => {
+    const { service, written } = build();
+    const same = await service.edit(staff, "o1", edit({ recipient: { sms_locale: "fr" } }));
+    expect(same.changed).toEqual([]);
+    const r = await service.edit(
+      staff,
+      "o1",
+      edit({ accepted_total_millimes: 6000, recipient: { sms_locale: "ar" } }),
+    );
+    expect(r.changed).toEqual(["recipient.sms_locale"]);
+    expect(written()).toMatchObject({ recipient: { locale: "ar" }, resendSms: false });
+  });
+
+  it("a body that changes nothing with a null total: applied false, changed empty, nothing written", async () => {
+    const { service, written, priceAt } = build();
+    const r = await service.edit(staff, "o1", edit({ sender: { name: "Sender" } }));
+    expect(r).toMatchObject({ applied: false, changed: [], total_millimes: 6000 });
+    expect(written()).toBeNull();
+    expect(priceAt).not.toHaveBeenCalled();
   });
 
   it("text the database cannot hold is refused before the order is read", async () => {
