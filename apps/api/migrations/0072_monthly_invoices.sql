@@ -94,12 +94,31 @@ create trigger invoice_drafts_no_truncate before truncate on gestion.invoice_dra
 create function gestion.invoice_draft_lines_guard() returns trigger
   language plpgsql set search_path = pg_catalog as $$
 begin
+  if tg_op = 'INSERT' then
+    -- The draft is open and stays so until the commit: an issue of it waits for this line.
+    perform 1 from gestion.invoice_drafts k where k.id = new.draft_id and k.status = 'open' for share;
+    if not found then
+      raise exception 'R602: a line is only added to an open draft' using errcode = 'restrict_violation';
+    end if;
+    return new;
+  end if;
   raise exception 'R602: the lines of an invoice draft never change' using errcode = 'restrict_violation';
 end $$;
-create trigger invoice_draft_lines_guard before update or delete on gestion.invoice_draft_lines
+create trigger invoice_draft_lines_guard before insert or update or delete on gestion.invoice_draft_lines
   for each row execute function gestion.invoice_draft_lines_guard();
 create trigger invoice_draft_lines_no_truncate before truncate on gestion.invoice_draft_lines
   for each statement execute function gestion.invoice_draft_lines_guard();
+
+-- The totals of a draft, for the reads of the API and for its issue: ONE source. The VAT is the sum of the freight lines' copied VAT, kept only when
+-- every freight line has one (null with no freight line or one without): a return or cancel fee never carries VAT (0063). Never computed.
+-- Invoker's rights: the caller's RLS applies.
+create function gestion.invoice_draft_totals(p_draft uuid, out order_count bigint, out net bigint, out vat bigint)
+  language sql stable set search_path = pg_catalog as $$
+  select count(distinct l.order_id), sum(l.net_millimes)::bigint,
+         case when count(l.vat_millimes) filter (where l.kind = 'freight') = count(*) filter (where l.kind = 'freight')
+              then (sum(l.vat_millimes) filter (where l.kind = 'freight'))::bigint end
+    from gestion.invoice_draft_lines l where l.draft_id = p_draft
+$$;
 
 -- ---- the invoice of a month -----------------------------------------------------------------------------------------------------------
 -- A monthly invoice has no order: it names its month and its due date. A per-order invoice has neither.
@@ -210,7 +229,8 @@ create constraint trigger orders_invoice after update of status on core.orders
 
 -- ---- FIN-02: the accountant issues a month -----------------------------------------------------------------------------------------------
 -- Errors the API maps (apps/api/src/invoices/invoice-drafts.repo.ts): 42501 wrong role, P0002 unknown, 55000 + hint alreadyIssued / periodOpen /
--- noContract / noBuyer. The draft row is locked first, then the counter: an order that ends only takes the draft.
+-- noContract / noBuyer. Lock order: the draft row first, then the counter. An ending account order takes only its draft, a cash order only the counter.
+-- One transaction ending both kinds could take them in the other order and deadlock with an issue: the API ends one order per call.
 create function gestion.issue_invoice_draft(p_draft uuid, p_at timestamptz) returns uuid
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
@@ -249,11 +269,8 @@ begin
     from core.companies c left join core.addresses a on a.id = c.billing_address_id where c.id = d.company_id;
   if v_name is null or btrim(v_name) = '' then v_name := '-'; end if;
 
-  -- The VAT is the sum of the orders' copied VAT only when every order has one; never computed. The stamp is not given (reponses-gofast.md:30):
-  -- PROVISIONAL (MER2): null.
-  select sum(l.net_millimes),
-         case when count(l.vat_millimes) = count(distinct l.order_id) then sum(l.vat_millimes) end
-    into v_net, v_vat from gestion.invoice_draft_lines l where l.draft_id = p_draft;
+  -- The stamp is not given (reponses-gofast.md:30): PROVISIONAL (MER2): null.
+  select t.net, t.vat into v_net, v_vat from gestion.invoice_draft_totals(p_draft) t;
 
   v_year := extract(year from p_at at time zone 'Africa/Tunis')::integer;
   insert into gestion.invoice_counters (kind, year, last_number) values ('invoice', v_year, 1)
@@ -287,6 +304,8 @@ grant update (status, invoice_id, issued_by, issued_at, updated_at) on gestion.i
 create policy invoice_writer_all on gestion.invoice_drafts for all to fastgo_invoice_writer using (true) with check (true);
 create policy invoice_writer_all on gestion.invoice_draft_lines for all to fastgo_invoice_writer using (true) with check (true);
 
+revoke execute on function gestion.invoice_draft_totals(uuid) from public;
+grant execute on function gestion.invoice_draft_totals(uuid) to fastgo_app, fastgo_invoice_writer;
 revoke execute on function gestion.add_to_invoice_draft(uuid, timestamptz) from public;
 revoke execute on function gestion.orders_invoice() from public;
 revoke execute on function gestion.issue_invoice_draft(uuid, timestamptz) from public;

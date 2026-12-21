@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -342,7 +344,7 @@ describe("T22 FIN-02 R602 R603: the accountant issues the month", () => {
     draft = (await draftsOf(c.company))[0]!.id;
   });
 
-  it("T22 FIN-02: finance staff list and read the drafts with their totals (VAT only when every order has it, stamp null); a merchant gets 403", async () => {
+  it("T22 FIN-02: finance staff list and read the drafts with their totals (VAT of the freight lines only when every one has it, stamp null); a merchant gets 403", async () => {
     const list = await get(`/v1/invoice-drafts?company_id=${c.company}`, ops.cookie);
     expect(list.statusCode).toBe(200);
     const summary = {
@@ -421,11 +423,7 @@ describe("T22 FIN-02 R602 R603: the accountant issues the month", () => {
     await expectDbError(
       appDb.withActor(
         { userId: ops.id, accountId: ops.id, role: "operations" } as never,
-        async (tx) =>
-          tx.execute(
-            (await import("drizzle-orm"))
-              .sql`select gestion.issue_invoice_draft(${draft}::uuid, now())`,
-          ),
+        async (tx) => tx.execute(sql`select gestion.issue_invoice_draft(${draft}::uuid, now())`),
       ),
       /forbidden/,
     );
@@ -539,6 +537,14 @@ describe("T22 FIN-02 R602 R603: the accountant issues the month", () => {
       q("delete from gestion.invoice_draft_lines where draft_id = $1", [id]),
       /never change/,
     );
+    await expectDbError(
+      q(
+        `insert into gestion.invoice_draft_lines (draft_id, order_id, tracking_number, kind, service, net_millimes)
+         values ($1, $2, 'FG-LATE-0000', 'freight', 'standard', 1)`,
+        [id, (await order(x)).id],
+      ),
+      /R602/,
+    );
     await expectDbError(q("truncate gestion.invoice_draft_lines"), /never change/);
     await expectDbError(q("truncate gestion.invoice_drafts cascade"), /R602|never change/);
     await expectDbError(
@@ -549,5 +555,153 @@ describe("T22 FIN-02 R602 R603: the accountant issues the month", () => {
       q("update gestion.invoices set period = '2026-06' where id = $1", [issued.json().id]),
       /R602/,
     );
+  });
+});
+
+describe("T22 FIN-02: the totals of a month", () => {
+  const totals = (d: any) => [d.net_millimes, d.vat_millimes, d.stamp_millimes, d.total_millimes];
+  async function issueMonth(c: Company) {
+    clock = new Date("2026-12-21T10:00:00Z");
+    const id = (await draftsOf(c.company))[0]!.id;
+    const before = (await get(`/v1/invoice-drafts/${id}`, ops.cookie)).json();
+    const issued = await post(`/v1/invoice-drafts/${id}/issue`, accountant.cookie);
+    expect(issued.statusCode).toBe(200);
+    return { before, invoice: issued.json() };
+  }
+
+  it("T22 FIN-02: a canceled order with a fee (no VAT) keeps the VAT of the freight: 11 500 net + 1 900 VAT = 13 400", async () => {
+    const c = await company("Societe Eta");
+    await end((await order(c, { base: 10000, vat: 1900 })).id, "2026-06-10T10:00:00Z");
+    await end((await order(c)).id, "2026-06-11T10:00:00Z", "canceled", { cancelFee: 1500 });
+    const { before, invoice } = await issueMonth(c);
+    expect(totals(before)).toEqual([11500, 1900, null, 13400]);
+    expect(totals(invoice)).toEqual([11500, 1900, null, 13400]);
+  });
+
+  it("T22 FIN-02 R605: a mixed draft (freight with VAT, return fee, cancel fee) shows the totals of the invoice it becomes", async () => {
+    const c = await company("Societe Theta");
+    const back = await order(c, { base: 9000, vat: 1710 });
+    await end(back.id, "2026-05-05T10:00:00Z", "returned", {
+      company: c.company,
+      returnFees: [[back.parcels[0]!, 2000]],
+    });
+    await end((await order(c)).id, "2026-05-06T10:00:00Z", "canceled", { cancelFee: 1500 });
+    const { before, invoice } = await issueMonth(c);
+    expect(totals(before)).toEqual([12500, 1710, null, 14210]);
+    expect(totals(invoice)).toEqual(totals(before));
+  });
+
+  it("T22 FIN-02: no VAT when one freight line lacks it, or when there is no freight line", async () => {
+    const some = await company("Societe Iota");
+    await end((await order(some, { base: 10000, vat: 1900 })).id, "2026-04-10T10:00:00Z");
+    await end((await order(some, { base: 5000 })).id, "2026-04-11T10:00:00Z");
+    const none = await company("Societe Kappa");
+    await end((await order(none)).id, "2026-04-11T10:00:00Z", "canceled", { cancelFee: 1500 });
+    expect(totals((await issueMonth(some)).invoice)).toEqual([15000, null, null, 15000]);
+    expect(totals((await issueMonth(none)).invoice)).toEqual([1500, null, null, 1500]);
+  });
+});
+
+describe("T22 FIN-02: an order ending while its month is issued", () => {
+  /** Waits until a session of this database waits for a lock while running a statement like `like`. */
+  async function waitingOnLock(like: string): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      const r = await q(
+        "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike $1",
+        [like],
+      );
+      if (r.rowCount) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`nothing waits on a lock: ${like}`);
+  }
+  /** A company with one line in the draft of `month`, and a second order that ends at `at` on its own connection. */
+  async function race(name: string, month: string, run: (x: Race) => Promise<void>) {
+    const c = await company(name);
+    await end((await order(c)).id, `${month}-10T10:00:00Z`);
+    const late = await order(c);
+    const draft = (await draftsOf(c.company))[0]!.id as string;
+    const other = new pg.Client({ connectionString: testDb.url("postgres") });
+    await other.connect();
+    await q("alter table core.orders disable trigger orders_touch");
+    try {
+      await other.query("begin");
+      await run({
+        c,
+        draft,
+        late: late.id,
+        other,
+        deliver: (at) =>
+          other.query("update core.orders set status = 'delivered', ended_at = $2 where id = $1", [
+            late.id,
+            at,
+          ]),
+      });
+    } finally {
+      await other.end();
+      await q("alter table core.orders enable trigger orders_touch");
+    }
+  }
+  type Race = {
+    c: Company;
+    draft: string;
+    late: string;
+    other: pg.Client;
+    deliver: (at: string) => Promise<unknown>;
+  };
+
+  it("T22 FIN-02: the order holds the draft at 23:59 Tunis on the last day: the issue after midnight waits and bills both lines", async () => {
+    await race("Societe Lambda", "2026-03", async ({ draft, other, deliver }) => {
+      await deliver("2026-03-31T22:59:00Z");
+      await other.query("set constraints all immediate"); // the line is written, the draft locked, nothing committed
+      clock = new Date("2026-03-31T23:00:30Z"); // 00:00:30 on 1 April in Tunis
+      let answered = false;
+      const issuing = post(`/v1/invoice-drafts/${draft}/issue`, accountant.cookie).then((r) => {
+        answered = true;
+        return r;
+      });
+      await waitingOnLock("%issue_invoice_draft%");
+      expect(answered).toBe(false);
+      await other.query("commit");
+      const issued = await issuing;
+      expect(issued.statusCode).toBe(200);
+      expect(issued.json().lines).toHaveLength(2);
+      expect(issued.json().net_millimes).toBe(20000);
+    });
+  });
+
+  it("T22 FIN-02: the issue commits first: the late line goes to the next month's draft, open, and the order stays ended", async () => {
+    await race("Societe Mu", "2026-02", async ({ c, draft, late, other, deliver }) => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let held!: () => void;
+      const issuedNotCommitted = new Promise<void>((resolve) => (held = resolve));
+      const issuing = appDb.withActor(
+        { userId: accountant.id, accountId: accountant.id, role: "accountant" } as never,
+        async (tx) => {
+          await tx.execute(
+            sql`select gestion.issue_invoice_draft(${draft}::uuid, '2026-02-28T23:00:30Z')`,
+          );
+          held();
+          await gate;
+        },
+      );
+      await issuedNotCommitted;
+      await deliver("2026-02-28T22:59:00Z");
+      const ending = other.query("commit");
+      await waitingOnLock("commit");
+      release();
+      await Promise.all([issuing, ending]);
+      const drafts = await draftsOf(c.company);
+      expect(drafts.map((d) => [d.period, d.status])).toEqual([
+        ["2026-02", "issued"],
+        ["2026-03", "open"],
+      ]);
+      expect((await linesOf(drafts[0]!.id)).map((l) => l.order_id)).not.toContain(late);
+      expect((await linesOf(drafts[1]!.id)).map((l) => l.order_id)).toEqual([late]);
+      expect((await rows("select status from core.orders where id = $1", [late]))[0]!.status).toBe(
+        "delivered",
+      );
+    });
   });
 });

@@ -41,17 +41,13 @@ const readCursor = (cursor: string): [string, string, string] | null => {
   }
 };
 
-// The amounts are those the invoice would carry (gestion.issue_invoice_draft): VAT only when every order has one, no stamp.
+// The totals are those the invoice will carry: gestion.invoice_draft_totals, which the issue reads too.
 const SELECT = sql`
   select d.id, d.company_id, c.legal_name as company_name, d.period, d.status, d.invoice_id, d.updated_at,
          t.order_count, t.net, t.vat
     from gestion.invoice_drafts d
     join core.companies c on c.id = d.company_id
-    join lateral (
-      select count(distinct l.order_id) as order_count, sum(l.net_millimes) as net,
-             case when count(l.vat_millimes) = count(distinct l.order_id) then sum(l.vat_millimes) end as vat
-        from gestion.invoice_draft_lines l where l.draft_id = d.id
-    ) t on true`;
+    cross join lateral gestion.invoice_draft_totals(d.id) t`;
 
 const summary = (r: Raw): InvoiceDraftSummaryOut => {
   const net = Number(r.net);
