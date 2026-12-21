@@ -40,12 +40,15 @@ revoke execute on function core.orders_return_fee() from public;
 create trigger orders_return_fee before insert on core.orders
   for each row execute function core.orders_return_fee();
 grant select (return_fee_millimes) on core.pricing_settings to fastgo_order_writer;
+-- The read-only login reads every column of the orders but the hashes (R__access.sql): the new column too.
+grant select (return_fee_millimes) on core.orders to fastgo_readonly;
 
 -- ---- R606: who caused the return -------------------------------------------------------------------------------------------------------
 alter table core.parcels add column return_fault text
   constraint parcels_return_fault check (return_fault is null or return_fault in ('none', 'gofast')),
   add constraint parcels_return_fault_returned check (return_fault is null or status = 'returned');
 grant update (return_fault) on core.parcels to fastgo_order_writer;
+grant select (return_fault) on core.parcels to fastgo_readonly;
 
 -- ---- R605: a return charge of a company's order --------------------------------------------------------------------------------------
 alter table core.return_charges alter column account_id drop not null;

@@ -334,6 +334,7 @@ describe("definer functions", () => {
       "find_customer",
       "google_account",
       "guest_order_owner",
+      "hand_back_parcel", // INV4 (0068): the hand-back of a returning parcel, owned by fastgo_order_writer
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
@@ -359,6 +360,7 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
+      "orders_return_fee", // INV4 (0068): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
@@ -580,6 +582,8 @@ describe("definer functions", () => {
         "loss_json",
         "move_parcel",
         "move_parcel_apply", // GH-38 SUI-04 (0058)
+        "hand_back_parcel", // INV4 (0068): the hand-back, owned by fastgo_order_writer, called by the app
+        "orders_return_fee", // INV4 (0068): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
         "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
@@ -618,6 +622,7 @@ describe("definer functions", () => {
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "run_offer_timeouts", // GH-296: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
+          "orders_return_fee", // INV4 (0068): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only
@@ -885,6 +890,7 @@ describe("RV-21: protected columns", () => {
       ["payment_mode", "'cashPickup'", false],
       ["freight_payer", "'recipient'", false],
       ["recipient_locale", "'ar'", false],
+      ["return_fee_millimes", "1", false], // INV4 (0068): the fee the order announced, filled by the database
       ["total_millimes", "1", false],
       ["created_at", "now()", false],
       ["updated_at", "now() + interval '1 day'", false],
@@ -1108,6 +1114,7 @@ describe("RV-21: protected columns", () => {
       ["updated_at", "now() + interval '1 day'", false],
       ["status", "'delivered'", false], // GH-22 RV-01: no longer granted: the definers move it
       ["position", "9", false], // GH-22: set once, at creation
+      ["return_fault", "'none'", false], // INV4 (0068): set by hand_back_parcel only
     ];
     it("lists every column of the table", async () => {
       const r = await q(
