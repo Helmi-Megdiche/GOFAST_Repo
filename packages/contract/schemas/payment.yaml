@@ -63,6 +63,7 @@ Payment:
       paid_on,
       source,
       cash_session_id,
+      collected_by,
       entered_by,
       entered_at,
       status,
@@ -92,6 +93,9 @@ Payment:
     source: { $ref: "#/PaymentSource" }
     cash_session_id:
       oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    collected_by:
+      oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
+      description: The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment.
     entered_by:
       oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
       description: Null when the platform wrote it (`cashSession`).
@@ -109,6 +113,7 @@ Payment:
     invoice_status: { $ref: "invoice.yaml#/InvoiceStatus" }
 PaymentActor:
   type: object
+  description: A person named on a payment. `name` is null when the account was closed (R105 erases the name, the id stays).
   required: [id, name]
   additionalProperties: false
   properties:

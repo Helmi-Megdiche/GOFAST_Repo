@@ -1114,7 +1114,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a payment, with a trace
-         * @description INV3 (FIN-05, R608, DR26). The accountant cancels a payment (a bounced cheque, an entry error) with a reason. The payment is never deleted: it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments). The invoice's `due_millimes` goes back up. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`; 409 KEY_REUSED when the key was used with other content.
+         * @description INV3 (FIN-05, R608, DR26). The accountant cancels a payment (a bounced cheque, an entry error) with a reason. The payment is never deleted: it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments). The invoice's `due_millimes` goes back up. A `cashSession` payment may be canceled too (PROVISIONAL, INV3: the cahier does not say; for an entry error): it comes back only if the driver's amount is corrected (FIN-06), and the cash session itself is not changed. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`; 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["cancelPayment"];
         delete?: never;
@@ -3074,6 +3074,8 @@ export interface components {
             /** @description Null while valid, and when the platform canceled it (a driver's corrected cash amount replaces its payment). */
             canceled_by: components["schemas"]["PaymentActor"] | null;
             cash_session_id: components["schemas"]["ResourceId"] | null;
+            /** @description The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment. */
+            collected_by: components["schemas"]["PaymentActor"] | null;
             customer_id: components["schemas"]["ResourceId"];
             entered_at: components["schemas"]["UtcTimestamp"];
             /** @description Null when the platform wrote it (`cashSession`). */
@@ -3092,6 +3094,7 @@ export interface components {
             source: components["schemas"]["PaymentSource"];
             status: components["schemas"]["PaymentStatus"];
         };
+        /** @description A person named on a payment. `name` is null when the account was closed (R105 erases the name, the id stays). */
         PaymentActor: {
             id: components["schemas"]["ResourceId"];
             name: string | null;
@@ -5719,6 +5722,8 @@ export interface operations {
                 invoice_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description Keeps the payments of one mode (A21 "Mode"). */
+                method?: components["schemas"]["PaymentMethod"];
                 /** @description Keeps valid or canceled payments. */
                 status?: components["schemas"]["PaymentStatus"];
                 /** @description Last `paid_on` day to keep. */

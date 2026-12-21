@@ -53,6 +53,11 @@ get:
       description: Keeps the payments of one customer account's invoices.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: method
+      in: query
+      description: Keeps the payments of one mode (A21 "Mode").
+      x-cahier: addition
+      schema: { $ref: "../schemas/payment.yaml#/PaymentMethod" }
     - name: status
       in: query
       description: Keeps valid or canceled payments.
