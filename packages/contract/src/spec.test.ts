@@ -3619,7 +3619,7 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     expect(schemas.TeamRole?.enum).toEqual(["admin", "user"]);
     for (const id of ids.filter((i) => !i.startsWith("list")))
       expect(String(op(id).description), id).toContain("ACCESS_DENIED");
-    for (const id of ["updateTeamMember", "removeTeamMember"])
+    for (const id of ["updateTeamMember", "removeTeamMember", "closeMe"])
       expect(String(op(id).description), id).toContain("lastAdmin");
     for (const reason of ["phoneTaken", "emailTaken"])
       expect(String(op("inviteTeamMember").description)).toContain(reason);

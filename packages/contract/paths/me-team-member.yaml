@@ -33,7 +33,10 @@ delete:
   summary: Remove a person from the company
   description: >-
     MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no
-    physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the company's.
+    physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an
+    unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the
+    company's. An invited person who never used the account (no password, phone not verified) also has their identity erased as in R105, so
+    their phone and e-mail are free again (R101).
     Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of
     another company answers 404; removing a removed member again answers 204.
   tags: [merchants]
