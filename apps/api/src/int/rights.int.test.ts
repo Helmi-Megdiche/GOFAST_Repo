@@ -243,6 +243,8 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
+  // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
+  "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
   "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
@@ -1052,6 +1054,22 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
   "gestion.invoices": { t: ["INSERT", "SELECT"] },
+  // INV8 (0066): the TTN outbox (the guard trigger allows only its moves) and the two R604 alerts for the accountant (insert only).
+  "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "gestion.staff_alerts": {
+    c: {
+      INSERT: [
+        "created_at",
+        "dedupe_key",
+        "details",
+        "entity",
+        "entity_id",
+        "kind",
+        "recipient_role",
+        "rule",
+      ],
+    },
+  },
 };
 
 // GH-234 (0035): the owner of the cash definers. It locks the account, order, missions and parcels it reads with UPDATE on ONE harmless column
