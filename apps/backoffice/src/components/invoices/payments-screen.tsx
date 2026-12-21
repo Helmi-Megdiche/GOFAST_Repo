@@ -55,7 +55,14 @@ import {
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { MoreFooter, PaymentStatusBadge, useRefusalText, usePagedList, useStep } from "./shared";
+import {
+  MoreFooter,
+  PaymentStatusBadge,
+  ReceiptLink,
+  useRefusalText,
+  usePagedList,
+  useStep,
+} from "./shared";
 
 type Notice = "saved" | "savedNoProof" | "proofAdded" | "canceled";
 
@@ -248,7 +255,8 @@ function PaymentRow({
       </Td>
       <Td label={t("columns.action")}>
         {payment.status === "valid" ? (
-          <>
+          <div className="flex flex-wrap items-center gap-3">
+            <ReceiptLink invoiceId={payment.invoice_id} number={payment.invoice_number} />
             <Button
               size="sm"
               variant="secondary"
@@ -267,7 +275,7 @@ function PaymentRow({
                 onChanged("canceled");
               }}
             />
-          </>
+          </div>
         ) : null}
       </Td>
     </Tr>

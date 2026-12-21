@@ -32,6 +32,7 @@ import {
   fetchCreditNotes,
   fetchInvoice,
   fetchPayments,
+  invoicePdfHref,
   parseAmount,
   proofHref,
   proposeCreditNote,
@@ -46,10 +47,12 @@ import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import {
+  CreditNotePdfLink,
   CreditStatusBadge,
   InvoiceStatusBadge,
   MoreFooter,
   PaymentStatusBadge,
+  ReceiptLink,
   usePagedList,
   useStep,
 } from "./shared";
@@ -64,6 +67,8 @@ const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 export function InvoiceDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.invoices.detail");
   const retry = useTranslations("backoffice.invoices")("retry");
+  const pdf = useTranslations("backoffice.invoices.pdf");
+  const locale = useLocale() as Locale;
   const { state } = useSession();
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;
@@ -107,6 +112,17 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
           <Ltr mono>{invoice.number}</Ltr>
         </h1>
         <InvoiceStatusBadge status={invoice.status} />
+        <Button
+          as="a"
+          variant="secondary"
+          size="sm"
+          className="ms-auto"
+          href={invoicePdfHref(invoice.id, locale)}
+          download
+          aria-label={pdf("of", { number: invoice.number })}
+        >
+          {pdf("label")}
+        </Button>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -394,6 +410,7 @@ function NoteRow({
         <Money millimes={note.total_millimes} />
       </p>
       <p className="text-sm text-muted">{t.rich("reason", { reason: note.reason, b: bold })}</p>
+      <CreditNotePdfLink note={note} />
       {step ? (
         <Button
           size="sm"
@@ -512,7 +529,7 @@ function PaymentsCard({ invoice }: { invoice: InvoiceDetail }) {
       ) : answer.items.length === 0 ? (
         <p className="text-sm text-muted">{t("emptyInvoice")}</p>
       ) : (
-        <PaymentList answer={answer} invoiceId={invoice.id} />
+        <PaymentList answer={answer} invoiceId={invoice.id} invoiceNumber={invoice.number} />
       )}
     </Card>
   );
@@ -521,7 +538,9 @@ function PaymentsCard({ invoice }: { invoice: InvoiceDetail }) {
 function PaymentList({
   answer,
   invoiceId,
+  invoiceNumber,
 }: {
+  invoiceNumber: string;
   answer: { status: "ok"; items: Payment[]; nextCursor: string | null };
   invoiceId: string;
 }) {
@@ -532,6 +551,9 @@ function PaymentList({
   );
   return (
     <>
+      {paged.items.some((p) => p.status === "valid") ? (
+        <ReceiptLink invoiceId={invoiceId} number={invoiceNumber} className="self-start text-sm" />
+      ) : null}
       <ul className="flex flex-col gap-3">
         {paged.items.map((p) => (
           <li

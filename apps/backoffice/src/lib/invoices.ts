@@ -277,6 +277,16 @@ export async function uploadPaymentProof(
 /** The address a proof is read from (same origin, the session cookie goes with it). */
 export const proofHref = (paymentId: string): string => `/v1/payments/${paymentId}/proof`;
 
+// ESP-05 (INV7): the PDFs, plain same-origin addresses like the proof, with the labels in the reader's language (R902).
+export const invoicePdfHref = (invoiceId: string, lang: Locale): string =>
+  `/v1/invoices/${invoiceId}/pdf?lang=${lang}`;
+/** An issued credit note only: the API refuses one without a number. */
+export const creditNotePdfHref = (noteId: string, lang: Locale): string =>
+  `/v1/credit-notes/${noteId}/pdf?lang=${lang}`;
+/** The receipt of the valid payments of one invoice (409 `noPayment` when there is none). */
+export const receiptHref = (invoiceId: string, lang: Locale): string =>
+  `/v1/invoices/${invoiceId}/receipt?lang=${lang}`;
+
 // ---- Who sees what ----------------------------------------------------------------------------------------------------------------
 
 /** DR25: Dir V, Ops V, SC V, Cpt G, Adm V. */

@@ -7,8 +7,10 @@ import {
   INV_UNPAID,
   NOTES,
   NOTE_APPROVED,
+  NOTE_ISSUED,
   NOTE_PROPOSED,
   PAYMENTS,
+  PAY_CANCELED,
   PAY_CASH,
   PAY_PROOF,
   PAY_VALID,
@@ -644,4 +646,117 @@ test("A20: the accountant sees the payments of the invoice and the link to enter
   await expect(page.getByLabel("Numéro de facture")).toHaveValue("FAC-2026-0000011");
   expect(INVOICES.length).toBeGreaterThan(0);
   expect(NOTES.length).toBeGreaterThan(0);
+});
+
+// ---- ESP-05: the PDFs (INV7) --------------------------------------------------------------------------------------------------------
+
+for (const role of [
+  "management",
+  "operations",
+  "customer_service",
+  "accountant",
+  "admin",
+] as const) {
+  test(`ESP-05 DR25 the ${role} has the PDF of an invoice, on A20 and on A19`, async ({ page }) => {
+    const api = invoiceApi();
+    await signIn(page, api, role);
+    for (const locale of LOCALES) {
+      await page.goto(`/${locale.code}/factures/${INV_UNPAID}`);
+      const link = page.getByRole("link", { name: "PDF FAC-2026-0000012" });
+      await expect(link).toHaveAttribute(
+        "href",
+        `/v1/invoices/${INV_UNPAID}/pdf?lang=${locale.code}`,
+      );
+      await expect(link).toHaveAttribute("download", "");
+    }
+    await page.goto("/fr/factures");
+    await expect(page.getByRole("link", { name: "PDF FAC-2026-0000011" })).toHaveAttribute(
+      "href",
+      `/v1/invoices/${INV_PARTIAL}/pdf?lang=fr`,
+    );
+    await expect(page.getByRole("link", { name: /^PDF FAC-/ })).toHaveCount(INVOICES.length);
+  });
+}
+
+test("ESP-05 DR25: only an issued credit note has a PDF, on A20 and in the credit-note view", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "management");
+  const href = `/v1/credit-notes/${NOTE_ISSUED}/pdf?lang=fr`;
+  await page.goto(`/fr/factures/${INV_PAID}`);
+  await expect(
+    page.locator("[data-credit-note]").getByRole("link", { name: "PDF AV-2026-0000001" }),
+  ).toHaveAttribute("href", href);
+  // Proposed (first invoice) and approved (second): listed, without a PDF.
+  for (const id of [INV_UNPAID, INV_PARTIAL]) {
+    await page.goto(`/fr/factures/${id}`);
+    await expect(page.locator("[data-credit-note]")).toHaveCount(1);
+    await expect(page.locator("[data-credit-note]").getByRole("link")).toHaveCount(0);
+  }
+  await page.goto("/fr/factures?vue=credit");
+  await expect(page.getByRole("row").filter({ hasText: "FAC-2026-" })).toHaveCount(3);
+  await expect(page.getByRole("link", { name: /^PDF / })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "PDF AV-2026-0000001" })).toHaveAttribute(
+    "href",
+    href,
+  );
+});
+
+test("ESP-05 DR26: the receipt is the accountant's, on the payments of A20 and on the valid rows of A21", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  const href = `/v1/invoices/${INV_PARTIAL}/receipt?lang=fr`;
+  await page.goto(`/fr/factures/${INV_PARTIAL}`);
+  await expect(page.getByRole("link", { name: "Reçu FAC-2026-0000011" })).toHaveAttribute(
+    "href",
+    href,
+  );
+  await page.goto("/fr/reglements");
+  await expect(
+    page.locator(`tr[data-payment="${PAY_VALID}"]`).getByRole("link", { name: /^Reçu / }),
+  ).toHaveAttribute("href", href);
+  await expect(page.locator(`tr[data-payment="${PAY_CANCELED}"]`)).toBeVisible();
+  await expect(
+    page.locator(`tr[data-payment="${PAY_CANCELED}"]`).getByRole("link", { name: /^Reçu / }),
+  ).toHaveCount(0);
+});
+
+test("ESP-05 DR26: no receipt without a valid payment, and none for another role", async ({
+  page,
+}) => {
+  const canceled = PAYMENTS.filter((p) => p.status === "canceled");
+  await signIn(page, invoiceApi({ payments: canceled }), "accountant");
+  await page.goto(`/fr/factures/${INV_PARTIAL}`);
+  await expect(page.getByText("CH-004512")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Reçu / })).toHaveCount(0);
+  await page.goto("/fr/reglements");
+  await expect(page.locator("tr[data-payment]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Reçu / })).toHaveCount(0);
+
+  for (const role of ["management", "operations", "customer_service", "admin"] as const) {
+    await page.unroute("**/v1/**");
+    await signIn(page, invoiceApi(), role);
+    await page.goto(`/fr/factures/${INV_PARTIAL}`);
+    await expect(page.getByRole("link", { name: "PDF FAC-2026-0000011" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Reçu / })).toHaveCount(0);
+  }
+});
+
+test("ESP-05 DR25: a click on the A20 PDF link starts a download of that address", async ({
+  page,
+}) => {
+  await signIn(page, invoiceApi(), "management");
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  // Chromium does not pass the request of an `<a download>` to page.route, so the fake cannot answer the file: the test stops at the
+  // download being started, on the right address, with the page left in place. The bytes and the file name are the API's (INV7 tests).
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "PDF FAC-2026-0000012" }).click(),
+  ]);
+  const url = new URL(download.url());
+  expect(url.pathname + url.search).toBe(`/v1/invoices/${INV_UNPAID}/pdf?lang=fr`);
+  await expect(page.locator("main h1")).toContainText("FAC-2026-0000012");
 });

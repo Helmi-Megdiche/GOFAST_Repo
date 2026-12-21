@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  creditNotePdfHref,
+  invoicePdfHref,
+  receiptHref,
   canPropose,
   canSeeInvoices,
   canSeePayments,
@@ -140,5 +143,15 @@ describe("forms", () => {
         },
       }),
     ).toBe(false);
+  });
+});
+
+describe("ESP-05 the PDF addresses (INV7), same origin, in the person's language", () => {
+  it("ESP-05 DR25 an invoice and a credit note", () => {
+    expect(invoicePdfHref("i1", "fr")).toBe("/v1/invoices/i1/pdf?lang=fr");
+    expect(creditNotePdfHref("n1", "ar")).toBe("/v1/credit-notes/n1/pdf?lang=ar");
+  });
+  it("ESP-05 DR26 the receipt of an invoice's payments", () => {
+    expect(receiptHref("i1", "en")).toBe("/v1/invoices/i1/receipt?lang=en");
   });
 });
