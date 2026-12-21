@@ -1077,7 +1077,17 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   // the freight the driver collected (read only), and the audit trail (insert only)
   "gestion.cash_entries": {
-    c: { SELECT: ["collected_at", "collected_millimes", "id", "kind", "order_id", "session_id"] },
+    c: {
+      SELECT: [
+        "collected_at",
+        "collected_millimes",
+        "driver_id",
+        "id",
+        "kind",
+        "order_id",
+        "session_id",
+      ],
+    },
   },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
