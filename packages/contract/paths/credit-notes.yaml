@@ -1,0 +1,33 @@
+post:
+  operationId: proposeCreditNote
+  summary: Propose a credit note on an invoice (first step)
+  description: >-
+    INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes.
+    The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different
+    people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason
+    `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every
+    other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content.
+  tags: [invoices]
+  x-roles: [customer_service]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/credit-note.yaml#/CreditNoteCreate" }
+  responses:
+    "201":
+      description: The credit note is `proposed`. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/credit-note.yaml#/CreditNote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

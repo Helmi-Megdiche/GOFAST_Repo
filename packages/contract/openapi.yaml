@@ -217,6 +217,12 @@ paths:
     $ref: paths/invoices.yaml
   /v1/invoices/{id}:
     $ref: paths/invoice.yaml
+  /v1/credit-notes:
+    $ref: paths/credit-notes.yaml
+  /v1/credit-notes/{id}/approve:
+    $ref: paths/credit-note-approve.yaml
+  /v1/credit-notes/{id}/issue:
+    $ref: paths/credit-note-issue.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.

@@ -1,0 +1,27 @@
+post:
+  operationId: approveCreditNote
+  summary: Approve a proposed credit note (second step)
+  description: >-
+    INV2 (R803, DR23, CC1). Operations approves a `proposed` credit note; it becomes `approved` and still has no number. Never the person
+    who proposed it: 403 SAME_ACTOR, reason `proposedBySelf`, before the state and before anything is written (CC1). Idempotent by key
+    (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notProposed` (the credit note is already approved or issued). 409
+    KEY_REUSED when the key was used with other content.
+  tags: [invoices]
+  x-roles: [operations]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/CreditNoteId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The credit note is `approved`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/credit-note.yaml#/CreditNote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDeniedOrSameActor" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
