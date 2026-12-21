@@ -1972,9 +1972,7 @@
           "proofRejected": "Commande <n></n> : preuve de remise refusée",
           "proofTampered": "Une preuve de remise semble modifiée",
           "proofStateChanged": "Commande <n></n> : l'état a changé après la preuve de remise",
-          "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition",
-          "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
-          "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir"
+          "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
