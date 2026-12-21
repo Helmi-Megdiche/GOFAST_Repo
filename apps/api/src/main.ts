@@ -11,6 +11,7 @@ import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
+import { refundsOptions } from "./refunds/wiring.ts";
 import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
@@ -66,6 +67,8 @@ const cash = cashOptions({ db });
 const invoices = invoicesOptions({ db });
 // INV3: the offline payments of the accountant (FIN-05, R608).
 const payments = paymentsOptions({ db });
+// INV4: the traced refund of an issued credit note (R606, R608).
+const refunds = refundsOptions({ db });
 // MER1: the contracts of the merchants (R104).
 const merchants = merchantsOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
@@ -86,6 +89,7 @@ const merged = mergeOptions(
   cash,
   invoices,
   payments,
+  refunds,
   merchants,
   drivers,
   contact,

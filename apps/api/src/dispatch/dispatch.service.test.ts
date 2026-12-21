@@ -60,7 +60,12 @@ function port(facts: LockedParcel | LockedLoss) {
       const d = decide(facts);
       if (d.kind === "replay") return d.parcel;
       writes.push(d);
-      return { id, order_id: "o1", status: d.to, attempts: 1 };
+      return {
+        id,
+        order_id: "o1",
+        status: d.kind === "handBack" ? "returned" : d.to,
+        attempts: 1,
+      };
     },
     async assignMission() {
       throw new Error("not under test");
@@ -361,6 +366,95 @@ describe("GH-26 R3 R501 (DR10): return, with a reason, at any attempt count", ()
     ).toMatchObject({
       status: "returning",
     });
+    expect(done.writes).toEqual([]);
+  });
+});
+
+describe("INV4 R501 R606 DR10: the hand-back decision", () => {
+  const back = (over: Partial<LockedParcel> = {}) =>
+    locked({
+      parcelStatus: "returning",
+      parcels: [
+        { id: "p1", status: "returning" },
+        { id: "p2", status: "in_transit" },
+      ],
+      ...over,
+    });
+
+  it("R606: a returning parcel goes to returned with the fault and the note; the order stays in_transit while a sibling is open", async () => {
+    const { service, writes } = port(back());
+    await service.handBackParcel(ops("u1"), "p1", { from: "returning", fault: "none" });
+    expect(writes).toEqual([
+      {
+        kind: "handBack",
+        from: "returning",
+        orderFrom: "in_transit",
+        orderTo: "in_transit",
+        fault: "none",
+        reasonNote: null,
+      },
+    ]);
+  });
+
+  it("R501: the last open parcel ends the order: returned, or partially_delivered next to a delivered one", async () => {
+    const alone = port(back({ parcels: [{ id: "p1", status: "returning" }] }));
+    await alone.service.handBackParcel(ops("u1"), "p1", { from: "returning", fault: "none" });
+    expect(alone.writes).toMatchObject([{ orderFrom: "in_transit", orderTo: "returned" }]);
+    const mixed = port(
+      back({
+        parcels: [
+          { id: "p1", status: "returning" },
+          { id: "p2", status: "handed_over" },
+        ],
+      }),
+    );
+    await mixed.service.handBackParcel(ops("u1"), "p1", {
+      from: "returning",
+      fault: "gofast",
+      reason: "colis abîmé",
+    });
+    expect(mixed.writes).toMatchObject([
+      { orderTo: "partially_delivered", fault: "gofast", reasonNote: "colis abîmé" },
+    ]);
+  });
+
+  it("R606: fault gofast without a reason (absent or blank) is 400 required on `reason`, before anything is read", async () => {
+    for (const reason of [undefined, "", "   "]) {
+      const p = port(back());
+      const err = await p.service
+        .handBackParcel(ops("u1"), "p1", { from: "returning", fault: "gofast", reason })
+        .catch((e) => e as ApiError);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).code).toBe("VALIDATION_FAILED");
+      expect((err as ApiError).fields).toEqual([{ name: "reason", reason: "required" }]);
+      expect(p.writes).toEqual([]);
+    }
+  });
+
+  it("another state is 409 notReturning, a stale `from` 409 staleFrom, an already returned parcel is a replay; nothing written", async () => {
+    for (const status of [
+      "in_transit",
+      "at_depot",
+      "delivery_failed",
+      "lost",
+      "handed_over",
+    ] as const) {
+      const p = port(locked({ parcelStatus: status }));
+      expect(
+        await reasonOf(p.service.handBackParcel(ops("u1"), "p1", { from: status, fault: "none" })),
+      ).toEqual(["STATE_CONFLICT", "from", "notReturning"]);
+      expect(p.writes).toEqual([]);
+    }
+    const stale = port(back());
+    expect(
+      await reasonOf(
+        stale.service.handBackParcel(ops("u1"), "p1", { from: "at_depot", fault: "none" }),
+      ),
+    ).toEqual(["STATE_CONFLICT", "from", "staleFrom"]);
+    const done = port(locked({ parcelStatus: "returned" }));
+    expect(
+      await done.service.handBackParcel(ops("u1"), "p1", { from: "returning", fault: "none" }),
+    ).toMatchObject({ status: "returned" });
     expect(done.writes).toEqual([]);
   });
 });

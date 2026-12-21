@@ -158,7 +158,12 @@ export const ROWS: Row[] = [
   {
     id: "DR10",
     letters: { Ops: "G", Agt: "G", Log: "G", Adm: "G" },
-    operations: [write("retryParcel"), write("foundParcel"), write("returnParcel")],
+    operations: [
+      write("retryParcel"),
+      write("foundParcel"),
+      write("returnParcel"),
+      write("handBackParcel"),
+    ],
   },
   {
     id: "DR11",
@@ -234,7 +239,12 @@ export const ROWS: Row[] = [
     id: "DR26",
     letters: { Cpt: "G" },
     // INV3: the accountant enters, lists and cancels payments (the stored role is checked again by the definers of 0067).
-    operations: [write("createPayment"), read("listPayments"), write("cancelPayment")],
+    operations: [
+      write("createPayment"),
+      read("listPayments"),
+      write("cancelPayment"),
+      write("createRefund"),
+    ],
   },
   {
     id: "DR27",

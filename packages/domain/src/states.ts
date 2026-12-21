@@ -134,6 +134,7 @@ export const SCAN_ALLOWED: readonly OrderStatus[] = Object.freeze([
 
 export type Refusal =
   | "attemptsExhausted"
+  | "notReturning"
   | "illegalTransition"
   | "derivedState"
   | "orderNotAssigned"
@@ -215,6 +216,11 @@ export const STAFF_PARCEL_MOVES = Object.freeze({
     to: "returning" as const,
   }),
   found: Object.freeze({ from: Object.freeze(["lost"] as const), to: "at_depot" as const }),
+  // INV4 (R501, R606): the parcel on its way back is given back to the sender.
+  handBack: Object.freeze({
+    from: Object.freeze(["returning"] as const),
+    to: "returned" as const,
+  }),
 });
 export type StaffParcelMove = keyof typeof STAFF_PARCEL_MOVES;
 
@@ -228,7 +234,7 @@ export function checkStaffParcelMove(
 ): MoveResult {
   const move = STAFF_PARCEL_MOVES[kind];
   if (!(move.from as readonly ParcelStatus[]).includes(parcel.status))
-    return illegal(parcel.status, move.to);
+    return kind === "handBack" ? { refused: "notReturning" } : illegal(parcel.status, move.to);
   if (kind === "retry" && parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
     return { refused: "attemptsExhausted" };
   return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);

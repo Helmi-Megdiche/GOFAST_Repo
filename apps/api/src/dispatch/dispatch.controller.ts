@@ -32,6 +32,7 @@ import {
   type LossValidateIn,
   type ParcelMoveIn,
   type ParcelMoveOut,
+  type ParcelHandBackIn,
   type ParcelReturnIn,
   type RescheduleIn,
   type RescheduleOut,
@@ -142,6 +143,17 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<ParcelMoveOut> {
     return this.dispatch.returnParcel(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/hand-back")
+  @HttpCode(200)
+  @Operation("handBackParcel")
+  handBackParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelHandBackIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.handBackParcel(req.actor!, id, body);
   }
 
   @Post("dispatch/assignments")

@@ -30,6 +30,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "retryParcel",
     "foundParcel",
     "returnParcel",
+    "handBackParcel",
     "assignMission",
     "unassignMission",
   ])(
@@ -148,6 +149,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createPositions",
       "createQuote",
       "createRecipient",
+      "createRefund",
       "createTicket",
       "createTicketMessage",
       "createZoneCheck",
@@ -175,6 +177,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getQuote",
       "getTicket",
+      "handBackParcel",
       "issueCreditNote",
       "listAddresses",
       "listCashSessions",
