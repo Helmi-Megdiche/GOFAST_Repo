@@ -10,7 +10,7 @@ import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { account } from "./cash-seed.ts";
+import { account, asApp } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // INV7 (ESP-05): the PDF routes over HTTP, against a real database and Redis. What the documents say is in invoices/documents/*.test.ts.
@@ -314,7 +314,7 @@ describe("ESP-05 R608: the receipt", () => {
 });
 
 describe("ESP-05 R603: the credit note PDF", () => {
-  it("R603 EX09: proposed and approved are 404 for everyone; issued is 200 for its customer and the staff, 404 for another customer", async () => {
+  it("R603 EX09: proposed and approved are 404 for everyone (and invisible to the customer in the table, 0070); issued is 200 for its customer and the staff, 404 for another customer", async () => {
     const a = await customer();
     const b = await customer();
     const inv = await invoice(a, "2026-12-04T09:00:00Z");
@@ -326,8 +326,20 @@ describe("ESP-05 R603: the credit note PDF", () => {
     expect(proposed.statusCode, proposed.body).toBe(201);
     const id = proposed.json().id as string;
     const status = async (w: Who) => (await get(`/v1/credit-notes/${id}/pdf`, w.cookie)).statusCode;
+    // 0070 itself (the repo filters on status too): the customer's own row is visible once issued only, never another customer's.
+    const rows = async (w: Who) =>
+      (
+        await asApp(
+          testDb,
+          { user: w.id, role: "individual" },
+          "select id from gestion.credit_notes where id = $1",
+          [id],
+        )
+      ).length;
     const notYet = async () => {
       for (const w of [a, b, sc, cpt]) expect(await status(w)).toBe(404);
+      expect(await rows(a)).toBe(0);
+      expect(await rows(b)).toBe(0);
     };
     await notYet();
     expect((await post(`/v1/credit-notes/${id}/approve`, undefined, ops.cookie)).statusCode).toBe(
@@ -337,6 +349,8 @@ describe("ESP-05 R603: the credit note PDF", () => {
     expect((await post(`/v1/credit-notes/${id}/issue`, undefined, cpt.cookie)).statusCode).toBe(
       200,
     );
+    expect(await rows(a)).toBe(1);
+    expect(await rows(b)).toBe(0);
     const name = /^attachment; filename="AV-\d{4}-\d{7}\.pdf"$/;
     for (const w of [a, sc, ops, cpt])
       expectPdf(await get(`/v1/credit-notes/${id}/pdf`, w.cookie), name);

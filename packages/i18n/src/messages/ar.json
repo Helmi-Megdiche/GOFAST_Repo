@@ -3450,6 +3450,7 @@
     "creditNote": {
       "invoice": "الفاتورة المصحَّحة",
       "invoiceDate": "تاريخ الفاتورة"
-    }
+    },
+    "noReference": "بدون مرجع"
   }
 }

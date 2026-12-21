@@ -154,7 +154,8 @@ export function receiptModel(
     documentDate: last ? noon(last) : new Date(invoice.issued_at),
     title: p.title.receipt,
     number: { label: p.title.invoice, value: code(invoice.number) },
-    date: { label: p.date, value: { text: formatDate(invoice.issued_at, lang) } },
+    // The day of the invoice, named as such: the receipt has no date of its own (contract, PROVISIONAL INV7).
+    date: { label: p.creditNote.invoiceDate, value: { text: formatDate(invoice.issued_at, lang) } },
     seller: seller(lang),
     buyer: buyer(invoice, lang),
     extra: [],
@@ -164,7 +165,7 @@ export function receiptModel(
         [{ text: formatDate(noon(x.paid_on), lang) }],
         [{ text: p.method[x.method] }],
         // The cash a driver collected has no reference.
-        [x.reference === null ? { text: "—" } : code(x.reference)],
+        [x.reference === null ? { text: p.noReference } : code(x.reference)],
         [money(x.amount_millimes, lang)],
       ]),
     },

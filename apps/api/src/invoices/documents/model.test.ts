@@ -143,7 +143,7 @@ describe("ESP-05 R608: the receipt", () => {
     );
     expect(m.table.rows.map((r) => r.map((c) => c.map((t) => t.text)))).toEqual([
       [["2 novembre 2026"], ["Espèces"], ["REC-1"], [nb("3,000 TND")]],
-      [["5 novembre 2026"], ["Chèque"], ["—"], [nb("2,000 TND")]],
+      [["5 novembre 2026"], ["Chèque"], ["Sans référence"], [nb("2,000 TND")]],
     ]);
     expect(all(m)).not.toContain("CANCELED-REF");
     expect(values(m.totals)).toEqual([
@@ -152,6 +152,8 @@ describe("ESP-05 R608: the receipt", () => {
     ]);
     expect(values(m.settlement)).toEqual([["Statut de règlement", "Partielle"]]);
     expect(m.fileName).toBe("receipt-FAC-2026-0000001.pdf");
+    // The receipt has no date of its own: the day shown is named as the invoice's.
+    expect(m.date.label).toBe("Date de la facture");
     expect(m.documentDate.toISOString().slice(0, 10)).toBe("2026-11-05");
   });
 });

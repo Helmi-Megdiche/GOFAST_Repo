@@ -3450,6 +3450,7 @@
     "creditNote": {
       "invoice": "Facture corrigée",
       "invoiceDate": "Date de la facture"
-    }
+    },
+    "noReference": "Sans référence"
   }
 }

@@ -3450,6 +3450,7 @@
     "creditNote": {
       "invoice": "Corrected invoice",
       "invoiceDate": "Invoice date"
-    }
+    },
+    "noReference": "No reference"
   }
 }

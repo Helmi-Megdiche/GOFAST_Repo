@@ -1,6 +1,6 @@
 /**
  * Colors of printed documents (INV7, ESP-05: the invoice, receipt and credit-note PDFs of apps/api). A PDF reads no CSS variable, so it needs
- * literal values, and `packages/ui` is the only place allowed to hold hex. `print-colors.test.ts` fails if they drift from `styles/tokens.css`.
+ * literal values, and `packages/ui` is the only place allowed to hold hex. `pwa-colors.test.ts` fails if they drift from `styles/tokens.css`.
  * No React here: the API imports this file alone (`@fastgo/ui/print-colors`).
  */
 export const PRINT_COLORS = {

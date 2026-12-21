@@ -136,6 +136,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
 | `apiPdf.method.check` | صك | Chèque | [ ] |
 | `apiPdf.method.transfer` | تحويل بنكي | Virement | [ ] |
+| `apiPdf.noReference` | بدون مرجع | Sans référence | [ ] |
 | `apiPdf.number` | الرقم | Numéro | [ ] |
 | `apiPdf.seller` | صادرة عن | Émise par | [ ] |
 | `apiPdf.sellerName` | GOFAST | GOFAST | [ ] |

@@ -112,8 +112,8 @@ const INVOICES = new Set([
  * again (42501) and answer "not found" for an unknown payment.
  */
 // INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
-// INV6 (FIN-09): `exportAccounting` reads under the actor; the contract lets only the accountant in (the RLS of refunds too; since 0070 the
-// payments of an invoice are readable by whoever reads the invoice).
+// INV6 (FIN-09): `exportAccounting` reads under the actor; the contract lets only the accountant in (the RLS of refunds too; since 0070 a customer
+// also reads the payments of their own invoice, for the receipt; no other staff role reads any).
 const PAYMENTS = new Set([
   "createPayment",
   "listPayments",
