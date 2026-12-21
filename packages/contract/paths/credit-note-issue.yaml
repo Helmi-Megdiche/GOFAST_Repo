@@ -5,7 +5,7 @@ post:
     INV2 (R602, R603, R803, DR24, CC1). The accountant issues an `approved` credit note: it takes the next number AV-AAAA-NNNNNNN of the year
     of `issued_at` in Africa/Tunis, with no gap (R603), and becomes `issued`; an issued credit note never changes. Never the person who
     approved or proposed it: 403 SAME_ACTOR, reason `approvedBySelf` or `proposedBySelf`, before the state and before anything is written
-    (CC1). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still
+    (CC1; refusing the proposer too goes beyond CC1, after R803's three people). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still
     proposed, or already issued). 409 KEY_REUSED when the key was used with other content. TTN (R604) is not sent here.
   tags: [invoices]
   x-roles: [accountant]

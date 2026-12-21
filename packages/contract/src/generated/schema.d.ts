@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a credit note on an invoice (first step)
-         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content.
+         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key).
          */
         post: operations["proposeCreditNote"];
         delete?: never;
@@ -235,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Issue an approved credit note (third step)
-         * @description INV2 (R602, R603, R803, DR24, CC1). The accountant issues an `approved` credit note: it takes the next number AV-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, with no gap (R603), and becomes `issued`; an issued credit note never changes. Never the person who approved or proposed it: 403 SAME_ACTOR, reason `approvedBySelf` or `proposedBySelf`, before the state and before anything is written (CC1). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still proposed, or already issued). 409 KEY_REUSED when the key was used with other content. TTN (R604) is not sent here.
+         * @description INV2 (R602, R603, R803, DR24, CC1). The accountant issues an `approved` credit note: it takes the next number AV-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, with no gap (R603), and becomes `issued`; an issued credit note never changes. Never the person who approved or proposed it: 403 SAME_ACTOR, reason `approvedBySelf` or `proposedBySelf`, before the state and before anything is written (CC1; refusing the proposer too goes beyond CC1, after R803's three people). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still proposed, or already issued). 409 KEY_REUSED when the key was used with other content. TTN (R604) is not sent here.
          */
         post: operations["issueCreditNote"];
         delete?: never;

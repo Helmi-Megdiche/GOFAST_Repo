@@ -13,6 +13,7 @@ CreditNoteCreate:
     invoice_id: { $ref: "common.yaml#/ResourceId" }
     total_millimes:
       $ref: "common.yaml#/Money"
+      minimum: 1
       description: >-
         The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice
         (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before
