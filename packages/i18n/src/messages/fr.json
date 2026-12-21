@@ -3092,6 +3092,28 @@
         "label": "Reçu",
         "of": "Reçu {number}"
       }
+    },
+    "accounting": {
+      "title": "Comptabilité",
+      "journalLater": "Le journal comptable viendra plus tard.",
+      "export": {
+        "title": "Export expert-comptable",
+        "from": "Du",
+        "to": "Au",
+        "kindsLabel": "Fichiers CSV à télécharger",
+        "kinds": {
+          "invoices": "Factures",
+          "creditNotes": "Avoirs",
+          "payments": "Règlements",
+          "refunds": "Remboursements"
+        },
+        "errors": {
+          "badDate": "Choisissez deux dates valides.",
+          "order": "La date de fin doit être égale ou postérieure à la date de début.",
+          "tooLong": "La période ne peut pas dépasser {max} jours."
+        },
+        "error": "L'export a échoué. Réessayez."
+      }
     }
   },
   "driverApp": {

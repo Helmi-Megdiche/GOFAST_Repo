@@ -254,6 +254,20 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.accounting.export.error` | تعذّر التصدير. أعد المحاولة. | L'export a échoué. Réessayez. | [ ] |
+| `backoffice.accounting.export.errors.badDate` | اختر تاريخين صحيحين. | Choisissez deux dates valides. | [ ] |
+| `backoffice.accounting.export.errors.order` | يجب أن يكون تاريخ النهاية مساويًا لتاريخ البداية أو بعده. | La date de fin doit être égale ou postérieure à la date de début. | [ ] |
+| `backoffice.accounting.export.errors.tooLong` | لا يمكن أن تتجاوز الفترة {max} يومًا. | La période ne peut pas dépasser {max} jours. | [ ] |
+| `backoffice.accounting.export.from` | من | Du | [ ] |
+| `backoffice.accounting.export.kinds.creditNotes` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.accounting.export.kinds.invoices` | الفواتير | Factures | [ ] |
+| `backoffice.accounting.export.kinds.payments` | التسويات | Règlements | [ ] |
+| `backoffice.accounting.export.kinds.refunds` | المبالغ المستردة | Remboursements | [ ] |
+| `backoffice.accounting.export.kindsLabel` | ملفات CSV للتنزيل | Fichiers CSV à télécharger | [ ] |
+| `backoffice.accounting.export.title` | تصدير للخبير المحاسب | Export expert-comptable | [ ] |
+| `backoffice.accounting.export.to` | إلى | Au | [ ] |
+| `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
+| `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.columns.driver` | السائق | Livreur | [ ] |
@@ -1184,8 +1198,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.proof.missing` | تم تسجيل الدفعة لكن لم تُرسل وثيقة الإثبات. أضفها من جديد. | Le règlement est enregistré, mais son justificatif n'a pas été envoyé. Ajoutez-le de nouveau. | [ ] |
 | `backoffice.payments.proof.none` | لا شيء | Aucun | [ ] |
 | `backoffice.payments.proof.sending` | جارٍ إرسال وثيقة الإثبات… | Envoi du justificatif… | [ ] |
-| `backoffice.payments.receipt.label` | وصل | Reçu | [ ] |
-| `backoffice.payments.receipt.of` | وصل {number} | Reçu {number} | [ ] |
+| `backoffice.payments.receipt.label` | إيصال | Reçu | [ ] |
+| `backoffice.payments.receipt.of` | إيصال {number} | Reçu {number} | [ ] |
 | `backoffice.payments.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.payments.status.canceled` | ملغاة | Annulé | [ ] |
 | `backoffice.payments.status.valid` | صالحة | Valide | [ ] |

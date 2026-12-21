@@ -3092,6 +3092,28 @@
         "label": "Receipt",
         "of": "Receipt {number}"
       }
+    },
+    "accounting": {
+      "title": "Accounting",
+      "journalLater": "The accounting journal will come later.",
+      "export": {
+        "title": "Export for the chartered accountant",
+        "from": "From",
+        "to": "To",
+        "kindsLabel": "CSV files to download",
+        "kinds": {
+          "invoices": "Invoices",
+          "creditNotes": "Credit notes",
+          "payments": "Payments",
+          "refunds": "Refunds"
+        },
+        "errors": {
+          "badDate": "Choose two valid dates.",
+          "order": "The end date must be on or after the start date.",
+          "tooLong": "The period cannot be longer than {max} days."
+        },
+        "error": "The export failed. Try again."
+      }
     }
   },
   "driverApp": {
