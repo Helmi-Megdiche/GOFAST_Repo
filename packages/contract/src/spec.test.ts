@@ -3373,3 +3373,61 @@ describe("INV8 FIN-03 R604: El Fatoora on the invoice detail", () => {
     expect(check("ElFatoora", { ...accepted, teif: "<TEIF/>" }).length).toBeGreaterThan(0);
   });
 });
+
+describe("MER1 PRO-01 R104 T36: merchant contracts", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const op = (id: string) => operations.find((o) => o.op.operationId === id)?.op as Json;
+  const draft = {
+    id: ID,
+    company_id: ID,
+    company_name: "Boutique Test",
+    status: "draft",
+    credit_limit_millimes: 1000000,
+    payment_terms_days: 30,
+    cod_cycle: "weekly",
+    created_by: ID,
+    created_at: "2026-12-21T10:00:00Z",
+    approved_by: null,
+    approved_at: null,
+    ended_at: null,
+  };
+
+  it("R104: only operations approves; operations and admin prepare; the merchant reads its own", () => {
+    expect(op("approveContract")["x-roles"]).toEqual(["operations"]);
+    expect(op("createContract")["x-roles"]).toEqual(["operations", "admin"]);
+    expect(op("listContracts")["x-roles"]).toContain("merchant");
+    for (const id of ["listContracts", "createContract", "approveContract"])
+      expect(op(id)["x-cahier"], id).toBe("addition");
+  });
+
+  it("the states are draft, approved, ended and the approve route names its 409 reasons", () => {
+    expect(schemas.ContractStatus?.enum).toEqual(["draft", "approved", "ended"]);
+    for (const reason of ["notDraft", "companyClosed"])
+      expect(String(op("approveContract").description)).toContain(reason);
+    expect(String(op("listContracts").description)).toContain("staffOnly");
+  });
+
+  it("money is integer millimes, a draft is valid, extra fields and floats are refused", () => {
+    expect(check("Contract", draft)).toEqual([]);
+    expect(check("Contract", { ...draft, credit_limit_millimes: 10.5 }).length).toBeGreaterThan(0);
+    expect(check("Contract", { ...draft, discount: 1 }).length).toBeGreaterThan(0);
+    expect(
+      check("ContractCreate", {
+        company_id: ID,
+        credit_limit_millimes: 0,
+        payment_terms_days: 366,
+        cod_cycle: "weekly",
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+});
