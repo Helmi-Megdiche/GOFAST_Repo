@@ -1972,7 +1972,9 @@
           "proofRejected": "Order <n></n>: proof of delivery rejected",
           "proofTampered": "A proof of delivery looks altered",
           "proofStateChanged": "Order <n></n>: state changed after the proof of delivery",
-          "driverAlertsRepeated": "A driver keeps raising alerts"
+          "driverAlertsRepeated": "A driver keeps raising alerts",
+          "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
+          "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
