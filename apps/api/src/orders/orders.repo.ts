@@ -366,6 +366,15 @@ export class OrdersRepo implements OrdersPort {
           throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
       }
     }
+    // R104 (MER1): the approved contract asked again inside the write transaction, before anything is written. The service's answer came
+    // before the proof was spent; this one sees a company closed or a contract ended since then.
+    if (body.payment_mode === "account") {
+      const r = await tx.execute(
+        sql`select core.company_has_approved_contract(${owner.company}::uuid) as ok`,
+      );
+      if ((r.rows[0] as Raw).ok !== true)
+        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "contractRequired" }]);
+    }
     const address = async (
       a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
       zoneId: string,

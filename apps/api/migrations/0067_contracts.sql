@@ -42,7 +42,7 @@ create table core.contracts (
 -- R104: one approved contract per company.
 create unique index contracts_one_approved on core.contracts (company_id) where status = 'approved';
 create index contracts_company on core.contracts (company_id, created_at desc, id desc);
-create index contracts_status_created on core.contracts (created_at desc, id desc);
+create index contracts_created on core.contracts (created_at desc, id desc);
 
 -- The guard. A row is born draft; only draft -> approved (sets approved_*) and approved -> ended (sets ended_at) may happen; the company and the terms
 -- never change; an ended contract never changes; DELETE and TRUNCATE never.
@@ -156,10 +156,11 @@ end $$;
 -- staff who place a phone order for it (agent, operations, admin: BO-04); false for anyone else, so the table is not probed through it.
 create function core.company_has_approved_contract(p_company uuid) returns boolean
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select p_company is not null
+  -- coalesce: a NULL (no company in the session) answers false, never NULL (RV-23).
+  select coalesce(p_company is not null
      and (core.app_role() in ('agent', 'operations', 'admin') or (core.app_role() = 'merchant' and core.app_company_id() = p_company))
      and exists (select 1 from core.contracts k join core.companies co on co.id = k.company_id
-                  where k.company_id = p_company and k.status = 'approved' and co.status = 'active')
+                  where k.company_id = p_company and k.status = 'approved' and co.status = 'active'), false)
 $$;
 
 -- ---- RV-21: the app reads under RLS, writes nothing ----------------------------------------------------------------------------------
