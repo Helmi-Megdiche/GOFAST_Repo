@@ -497,6 +497,8 @@ describe("GH-49 driver routes", () => {
       "addition",
     ],
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
+    // INV6 (FIN-09): the accountant export, one CSV per kind and period.
+    ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
   ] as const;
 
   it.each(ROUTES)(

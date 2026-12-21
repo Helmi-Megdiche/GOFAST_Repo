@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/accounting-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export one kind of accounting record for a period, as CSV
+         * @description INV6 (FIN-09, D5 of reponses-gofast.md "export comptable"). The file the accountant hands to the expert-comptable's software: one kind of record per file, every record of the period in one consistent read (no pages). The days are days in Africa/Tunis, both included. `invoices` by issue day (all invoices); `creditNotes` by issue day (issued ones only: a proposal or an approval is not an accounting document, R603, R803); `payments` by `paid_on` (valid and canceled, a canceled one with its day and reason, R608); `refunds` by `refunded_on`. Oldest first, then by number or id. The file is RFC 4180: UTF-8 with a byte order mark, comma separated, CRLF line ends, one header row of the column names below, a field quoted when it holds a comma, a quote or a line break, and a cell that starts with = + - @ tab or CR prefixed with an apostrophe (formula guard). Amounts are integer millimes (R: money is never a float), an empty cell is a value not known yet (VAT and stamp are copied from the invoice, never computed, and stay empty until the accountant's answer, reponses-gofast.md:30). Days are YYYY-MM-DD in Africa/Tunis. Columns, in this order. `invoices`: number, issued_on, buyer_name, buyer_tax_number, net_millimes, vat_millimes, stamp_millimes, total_millimes, due_millimes, status, el_fatoora_status, ttn_reference. `creditNotes`: number, issued_on, invoice_number, buyer_name, total_millimes, reason. `payments`: paid_on, invoice_number, buyer_name, method, reference, source, amount_millimes, status, canceled_on, cancel_reason. `refunds`: refunded_on, credit_note_number, invoice_number, buyer_name, method, reference, amount_millimes. PROVISIONAL (INV6, the cahier names no software, no chart of accounts (A24: "Plan comptable à valider avec l'expert-comptable", the journal screen is L2) and no format): generic CSV per kind, column names in English as stable identifiers, millimes only; accountant only (payments and refunds are the accountant's alone, DR26); a period of at most 366 days. Refusals: 400 VALIDATION_FAILED on a missing or bad `kind`, `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+         */
+        get: operations["exportAccounting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts": {
         parameters: {
             query?: never;
@@ -1667,6 +1687,11 @@ export interface components {
                 code?: "ACCESS_DENIED";
             };
         };
+        /**
+         * @description One kind of record per file.
+         * @enum {string}
+         */
+        AccountingExportKind: "invoices" | "creditNotes" | "payments" | "refunds";
         /** @description An address as the customer typed or picked it. The server resolves the zone itself (R201). The client may send the délégation it picked from the list (`zone_id`); if a pin is sent too, the pin decides the zone. */
         AddressInput: {
             /** @default  */
@@ -4100,6 +4125,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    exportAccounting: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description The kind of record in the file. */
+                kind: components["schemas"]["AccountingExportKind"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. `Content-Disposition: attachment; filename="gofast-<kind>-<from>-<to>.csv"`. A period with no record gives the header row only. */
+            200: {
+                headers: {
+                    /** @description The file name, `gofast-<kind>-<from>-<to>.csv`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createAccount: {
         parameters: {
             query?: never;
