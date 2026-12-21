@@ -696,7 +696,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a monthly invoice draft (accountant's check)
-         * @description MER2 (FIN-02 "avec contrôle du comptable", R602, R603, D10). The accountant issues an `open` draft once its month is over in Africa/Tunis: it becomes an invoice with the next number FAC-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, from the same counter as the per-order invoices, with no gap (R603). The invoice carries the draft's lines, the company's legal name, address and tax number of that day (R602) and `due_on`, the issue date in Africa/Tunis plus the `payment_terms_days` of the company's approved contract (or of its last approved one). From then on it is an invoice like any other: payments, credit notes, export, PDF and El Fatoora (R604). Idempotent by key (R202). Refusals, with nothing written: 404 when the draft is unknown; 409 STATE_CONFLICT, reason `alreadyIssued`, or reason `periodOpen` (the month is not over yet), or reason `noContract` (the company never had an approved contract), or reason `noBuyer` (the company has no member to name as the customer); 409 KEY_REUSED when the key was used with other content.
+         * @description MER2 (FIN-02 "avec contrôle du comptable", R602, R603, D10). The accountant issues an `open` draft once its month is over in Africa/Tunis: it becomes an invoice with the next number FAC-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, from the same counter as the per-order invoices, with no gap (R603). The invoice carries the draft's lines, the company's legal name, address and tax number of that day (R602), as `customer_id` the company's oldest member (PROVISIONAL, MER2), and `due_on`, the issue date in Africa/Tunis plus the `payment_terms_days` of the company's approved contract (or of its last approved one). From then on it is an invoice like any other: payments, credit notes, export, PDF and El Fatoora (R604). Idempotent by key (R202). Refusals, with nothing written: 404 when the draft is unknown; 409 STATE_CONFLICT, reason `alreadyIssued`, or reason `periodOpen` (the month is not over yet), or reason `noContract` (the company never had an approved contract), or reason `noBuyer` (the company has no member to name as `customer_id`); 409 KEY_REUSED when the key was used with other content. One draft per call: the back office loops over the drafts to issue a month (A19).
          */
         post: operations["issueInvoiceDraft"];
         delete?: never;
@@ -2691,7 +2691,7 @@ export interface components {
         /** @description A draft as the list returns it. No extra field is allowed. */
         InvoiceDraftSummary: components["schemas"]["InvoiceDraftFields"];
         InvoiceFields: {
-            /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. */
+            /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. A monthly invoice (MER2, `period` given) bills orders of several members: its customer is the company's oldest member when it is issued (PROVISIONAL, MER2, as INV1 does for a company order whose creator is no longer a member). */
             customer_id: components["schemas"]["ResourceId"];
             /** @description What is still to pay. Equal to the total while no payment is recorded (INV3). */
             due_millimes: components["schemas"]["Money"];

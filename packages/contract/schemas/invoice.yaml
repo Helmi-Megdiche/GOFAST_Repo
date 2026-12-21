@@ -43,7 +43,10 @@ InvoiceFields:
     issued_at: { $ref: "common.yaml#/UtcTimestamp" }
     customer_id:
       $ref: "common.yaml#/ResourceId"
-      description: The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail.
+      description: >-
+        The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. A monthly invoice
+        (MER2, `period` given) bills orders of several members: its customer is the company's oldest member when it is issued
+        (PROVISIONAL, MER2, as INV1 does for a company order whose creator is no longer a member).
     net_millimes: { $ref: "common.yaml#/Money" }
     vat_millimes:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
