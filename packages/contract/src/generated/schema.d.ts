@@ -193,13 +193,13 @@ export interface paths {
         };
         /**
          * List merchant contracts
-         * @description MER1 (PRO-01, PRO-05, R104, R211). A merchant sees the contracts of its own company; staff see every company's (Opérations and Admin prepare, Direction and Comptable read). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The cahier names the `contracts` table and R104 but no route: the route is an addition, and its roles are a team choice (provisional, MER1).
+         * @description MER1 (PRO-01, PRO-05, R104, R211). A merchant sees the contracts of its own company (beyond DR14, which lists staff only: it backs the merchant's authorized outstanding, PRO-05); staff see every company's (DR14 read: Direction, Opérations, Comptable, Admin). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The cahier names the `contracts` table and R104 but no route: the route is an addition; its roles follow DR14 (read), DR15 (prepare) and DR16 (approve).
          */
         get: operations["listContracts"];
         put?: never;
         /**
          * Prepare a merchant contract (draft)
-         * @description MER1 (R104). Operations or Admin prepares a contract for a company; it is `draft` and changes nothing until operations approves it (`approveContract`). A company may hold several drafts. Idempotent by key (R202). Refusals, with nothing written: 404 when the company is unknown or closed. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key). The price grid of a contract (R206) is GES-01, not this route.
+         * @description MER1 (R104, DR15). Operations or Admin prepares a contract for a company; it is `draft` and changes nothing until operations approves it (`approveContract`). A company may hold several drafts. Idempotent by key (R202). Refusals, with nothing written: 404 when the company is unknown or closed. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key). The price grid of a contract (R206) is GES-01, not this route.
          */
         post: operations["createContract"];
         delete?: never;
@@ -219,7 +219,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a draft contract (R104)
-         * @description MER1 (R104, CMD-05). Operations approves a `draft` contract; it becomes `approved` and the company's previous `approved` contract, if any, becomes `ended` in the same transaction. From then on the company's members may pay on account (`createOrder`, payment `account`). R104 names the head of operations only: Admin cannot approve. The cahier asks no second person, so the one who prepared it may approve it (provisional, MER1). Idempotent by key (R202). Refusals, with nothing written: 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notDraft` (already approved or ended), or reason `companyClosed` (the company was closed after the draft); 409 KEY_REUSED when the key was used with other content.
+         * @description MER1 (R104, CMD-05). Operations approves a `draft` contract; it becomes `approved` and the company's previous `approved` contract, if any, becomes `ended` in the same transaction. The contract takes effect at approval (provisional, MER1): the versions with an effective date and the contract's price grid (GES-01, R206) come with the price lists, not this route. From then on the company's members may pay on account (`createOrder`, payment `account`). R104 names the head of operations only: Admin cannot approve. DR16 and CC1 to CC4 ask no second person for a contract, so the one who prepared it may approve it (provisional, MER1, to confirm). Idempotent by key (R202). Refusals, with nothing written: 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notDraft` (already approved or ended), or reason `companyClosed` (the company was closed after the draft); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveContract"];
         delete?: never;
@@ -1904,10 +1904,10 @@ export interface components {
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
         /**
-         * @description How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. `monthly` is a team addition (provisional, MER1) for a contract that says so.
+         * @description How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. The cahier names no other cycle; a new value is added only when GOFAST gives one.
          * @enum {string}
          */
-        CodCycle: "weekly" | "monthly";
+        CodCycle: "weekly";
         ContactRequestCreated: {
             /** Format: date-time */
             received_at: string;
@@ -1971,7 +1971,7 @@ export interface components {
         ContractCreate: {
             cod_cycle: components["schemas"]["CodCycle"];
             company_id: components["schemas"]["ResourceId"];
-            /** @description The authorized outstanding amount (PRO-05, R211), tax included. 0 is allowed. The stop above it is MER3, not this route. */
+            /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. The stop above it is MER3, not this route. */
             credit_limit_millimes: components["schemas"]["Money"];
             /** @description Days after an invoice is issued before it is late (R211). The bound 365 is technical. */
             payment_terms_days: number;

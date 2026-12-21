@@ -2,10 +2,10 @@ get:
   operationId: listContracts
   summary: List merchant contracts
   description: >-
-    MER1 (PRO-01, PRO-05, R104, R211). A merchant sees the contracts of its own company; staff see every company's (Opérations and Admin
-    prepare, Direction and Comptable read). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: a merchant who
+    MER1 (PRO-01, PRO-05, R104, R211). A merchant sees the contracts of its own company (beyond DR14, which lists staff only: it backs the
+    merchant's authorized outstanding, PRO-05); staff see every company's (DR14 read: Direction, Opérations, Comptable, Admin). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: a merchant who
     sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The cahier names the `contracts` table and R104 but no route: the route is
-    an addition, and its roles are a team choice (provisional, MER1).
+    an addition; its roles follow DR14 (read), DR15 (prepare) and DR16 (approve).
   tags: [merchants]
   x-roles: [merchant, management, operations, accountant, admin]
   x-replay: none
@@ -39,7 +39,7 @@ post:
   operationId: createContract
   summary: Prepare a merchant contract (draft)
   description: >-
-    MER1 (R104). Operations or Admin prepares a contract for a company; it is `draft` and changes nothing until operations approves it
+    MER1 (R104, DR15). Operations or Admin prepares a contract for a company; it is `draft` and changes nothing until operations approves it
     (`approveContract`). A company may hold several drafts. Idempotent by key (R202). Refusals, with nothing written: 404 when the
     company is unknown or closed. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the
     same key is still running (see Idempotency-Key). The price grid of a contract (R206) is GES-01, not this route.

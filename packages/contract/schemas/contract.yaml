@@ -8,10 +8,10 @@ ContractStatus:
     `approved` contract. An `ended` contract never comes back.
 CodCycle:
   type: string
-  enum: [weekly, monthly]
+  enum: [weekly]
   description: >-
-    How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. `monthly` is a team addition
-    (provisional, MER1) for a contract that says so.
+    How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. The cahier names no other cycle;
+    a new value is added only when GOFAST gives one.
 ContractCreate:
   type: object
   required: [company_id, credit_limit_millimes, payment_terms_days, cod_cycle]
@@ -21,7 +21,7 @@ ContractCreate:
     credit_limit_millimes:
       $ref: "common.yaml#/Money"
       description: >-
-        The authorized outstanding amount (PRO-05, R211), tax included. 0 is allowed. The stop above it is MER3, not this route.
+        The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. The stop above it is MER3, not this route.
     payment_terms_days:
       type: integer
       minimum: 0
