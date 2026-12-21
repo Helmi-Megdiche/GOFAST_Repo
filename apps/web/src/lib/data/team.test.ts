@@ -68,6 +68,21 @@ describe("mock team", () => {
     expect(removeTeamMember(admin, admin.userId)).toEqual({ status: "lastAdmin" });
   });
 
+  it("EX12 PRO-01: inviting the phone of a removed person brings them back with the role given", () => {
+    const admin = sessionOf(ADMIN);
+    removeTeamMember(admin, "usr-walid-user");
+    const back = inviteMember(admin, { ...INVITE, name: "Autre Nom", phone: USER, role: "admin" });
+    expect(back).toMatchObject({
+      status: "ok",
+      value: { accountId: "usr-walid-user", name: "Walid H.", role: "admin", passwordSet: true },
+    });
+    expect(listTeam(admin)).toHaveLength(3);
+    expect(inviteMember(admin, { ...INVITE, phone: USER })).toEqual({
+      status: "taken",
+      fields: ["phone"],
+    });
+  });
+
   it("EX12: a removed person can no longer sign in, by phone or e-mail", async () => {
     const admin = sessionOf(ADMIN);
     removeTeamMember(admin, "acc-merchant-validated");

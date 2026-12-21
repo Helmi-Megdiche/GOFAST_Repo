@@ -28,6 +28,7 @@ function refusal(status: number, error: unknown): MerchantResult<never> {
   if (status === 404) return { status: "notFound" };
   if (status === 409 && body?.code === "KEY_REUSED") return { status: "keyReused" };
   if (status === 409 && reasons.includes("lastAdmin")) return { status: "lastAdmin" };
+  if (status === 429) return { status: "tooMany" };
   if (status === 422) {
     const fields = fieldNamesOf(error).filter(
       (name): name is "phone" | "email" => name === "phone" || name === "email",

@@ -97,6 +97,11 @@ describe("team", () => {
     expect(await reused.port.inviteMember(SESSION, INVITE, ID)).toEqual({ status: "keyReused" });
   });
 
+  it("PRO-01: 429 on an invite is tooMany", async () => {
+    const { port } = setup(() => json(429, err("TOO_MANY_ATTEMPTS")));
+    expect(await port.inviteMember(SESSION, INVITE, ID)).toEqual({ status: "tooMany" });
+  });
+
   it("EX12: PATCH and DELETE map lastAdmin, 403, 404 and 204", async () => {
     const last = json.bind(
       null,

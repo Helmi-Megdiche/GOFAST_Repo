@@ -112,7 +112,7 @@ export function InviteForm({
       if (!server.name && !server.phone && !server.email) setFailure(tErrors("VALIDATION_FAILED"));
     } else {
       if (result.status === "keyReused") sent.current = null;
-      setFailure(t("failed"));
+      setFailure(result.status === "tooMany" ? t("invite.tooMany") : t("failed"));
     }
   }
 

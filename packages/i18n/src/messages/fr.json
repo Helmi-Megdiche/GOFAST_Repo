@@ -3816,7 +3816,8 @@
       "submit": "Ajouter à l'équipe",
       "done": "Personne ajoutée à l'équipe.",
       "phoneTaken": "Un compte existe déjà avec ce numéro.",
-      "emailTaken": "Un compte existe déjà avec cette adresse e-mail."
+      "emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
+      "tooMany": "Trop d'invitations en peu de temps. Réessayez plus tard."
     },
     "role": {
       "title": "Rôle de <name></name>",

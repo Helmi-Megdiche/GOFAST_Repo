@@ -47,6 +47,8 @@ export type MerchantResult<T> =
   | { status: "lastAdmin" }
   /** 422: the phone or the e-mail already has an account (R101). */
   | { status: "taken"; fields: ("phone" | "email")[] }
+  /** 429: the company sent too many invites in the last hour. */
+  | { status: "tooMany" }
   /** 409: the idempotency key was used with another content. */
   | { status: "keyReused" };
 
@@ -84,6 +86,15 @@ export function inviteMember(session: Session, input: TeamInvite): MerchantResul
   if (!name) return { status: "invalid", fields: ["name"] };
   if (!phone) return { status: "invalid", fields: ["phone"] };
   const rows = allTeamRows();
+  // A person removed from this company comes back: their row is kept, the name and e-mail sent are ignored.
+  const removed = rows.find(
+    (row) => row.accountId === session.accountId && row.phone === phone && row.removed,
+  );
+  if (removed) {
+    const back = { ...removed, role: input.role, removed: false };
+    saveTeamRow(back);
+    return { status: "ok", value: toMember(back) };
+  }
   const taken: ("phone" | "email")[] = [];
   if (findByPhone(phone) || rows.some((row) => row.phone === phone)) taken.push("phone");
   if (email && (findByEmail(email) || rows.some((row) => row.email?.toLowerCase() === email))) {

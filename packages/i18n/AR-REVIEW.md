@@ -2845,6 +2845,7 @@ native-speaker review before release (CLAUDE.md).
 | `team.invite.phoneTaken` | يوجد حساب بهذا الرقم من قبل. | Un compte existe déjà avec ce numéro. | [ ] |
 | `team.invite.submit` | إضافة إلى الفريق | Ajouter à l'équipe | [ ] |
 | `team.invite.title` | دعوة شخص | Inviter une personne | [ ] |
+| `team.invite.tooMany` | عدد كبير من الدعوات في وقت قصير. أعد المحاولة لاحقًا. | Trop d'invitations en peu de temps. Réessayez plus tard. | [ ] |
 | `team.lastAdmin` | يجب أن يبقى للمؤسسة مسؤول واحد على الأقل. عيّن مسؤولاً آخر أولاً. | L'entreprise doit garder au moins un administrateur. Nommez d'abord un autre administrateur. | [ ] |
 | `team.loading` | جارٍ تحميل فريقك… | Chargement de votre équipe… | [ ] |
 | `team.manage` | إدارة | Gérer | [ ] |
