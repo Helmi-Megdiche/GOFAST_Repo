@@ -511,6 +511,23 @@ let shared: {
   individualInvoice: string;
   merchantInvoice: string;
 };
+/** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
+async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
+  // Born proposed (the guard of 0065 refuses anything else), then approved the way the definer does.
+  const id = (
+    await q(
+      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at)
+       values ($1, 1, 'erreur de tarif', $2, now()) returning id`,
+      [shared.individualInvoice, actors.customer_service!.id],
+    )
+  ).rows[0].id as string;
+  if (status === "approved")
+    await q(
+      "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+      [id, actors.operations!.id],
+    );
+  return id;
+}
 async function seedShared() {
   for (const role of SIGNED_IN_ROLES) {
     actors[role] = role === "driver" ? await driverActor() : await account(role);
@@ -779,6 +796,47 @@ const DEFS: Record<string, Def> = {
               ])
             ).rows,
           ),
+  // INV2: a credit note made by other people each time (the three steps are three different persons, CC1), inserted by the owner.
+  proposeCreditNote: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/credit-notes",
+      key: randomUUID(),
+      body: { invoice_id: shared.individualInvoice, total_millimes: 1, reason: "erreur de tarif" },
+      snapshot: async () =>
+        String(
+          (
+            await q("select count(*) as n from gestion.credit_notes where invoice_id = $1", [
+              shared.individualInvoice,
+            ])
+          ).rows[0].n,
+        ),
+    }),
+  },
+  approveCreditNote: {
+    success: 200,
+    prepare: async () => {
+      const id = await newCreditNote("proposed");
+      return {
+        method: "POST",
+        url: `/v1/credit-notes/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.credit_notes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
+  issueCreditNote: {
+    success: 200,
+    prepare: async () => {
+      const id = await newCreditNote("approved");
+      return {
+        method: "POST",
+        url: `/v1/credit-notes/${id}/issue`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.credit_notes where id = $1", [id])).rows[0].status,
       };
     },
   },

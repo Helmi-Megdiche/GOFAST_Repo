@@ -92,7 +92,14 @@ const DASHBOARD = new Set(["getDashboard"]);
  * INV1 (FIN-01, DR25, EX09): the invoices. The contract roles say who may call; the check is the RLS of `gestion.invoices` (a customer sees
  * their own account's or their company's, the finance staff see all), and the repo answers "not found" for any other.
  */
-const INVOICES = new Set(["listInvoices", "getInvoice"]);
+const INVOICES = new Set([
+  "listInvoices",
+  "getInvoice",
+  // INV2 (R803): the credit notes; the definers of 0065 read the stored role and the RLS view (finance staff), and answer "not found" otherwise.
+  "proposeCreditNote",
+  "approveCreditNote",
+  "issueCreditNote",
+]);
 
 /**
  * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0065 check the STORED role

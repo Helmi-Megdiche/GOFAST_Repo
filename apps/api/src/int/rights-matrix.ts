@@ -223,9 +223,10 @@ export const ROWS: Row[] = [
     blockedBy:
       "the staff side of /v1/tickets (#275): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
   },
-  { id: "DR22", letters: { SC: "A" }, operations: [], blockedBy: `propose a credit note: ${BO}` },
-  { id: "DR23", letters: { Ops: "D" }, operations: [], blockedBy: `validate a credit note: ${BO}` },
-  { id: "DR24", letters: { Cpt: "A" }, operations: [], blockedBy: `issue a credit note: ${BO}` },
+  // INV2: customer service proposes, operations approves, the accountant issues (R803).
+  { id: "DR22", letters: { SC: "A" }, operations: [write("proposeCreditNote")] },
+  { id: "DR23", letters: { Ops: "D" }, operations: [write("approveCreditNote", ["D"])] },
+  { id: "DR24", letters: { Cpt: "A" }, operations: [write("issueCreditNote")] },
   {
     id: "DR25",
     letters: { Dir: "V", Ops: "V", SC: "V", Cpt: "G", Adm: "V" },

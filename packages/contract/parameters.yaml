@@ -169,3 +169,10 @@ CashSessionId:
   schema:
     type: string
     format: uuid
+CreditNoteId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

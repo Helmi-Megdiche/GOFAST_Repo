@@ -239,6 +239,8 @@ const EXPECTED: Record<string, Expect> = {
   // INV1 (0063) RV-21: the invoices. The app reads them under RLS and writes none: `issue_invoice` of fastgo_invoice_writer does. The counter is the
   // writer's alone. Nothing for the read-only login (a buyer's name and address).
   "gestion.invoices": { app: ["SELECT"], ro: "none", rls: true },
+  // INV2 (0065): the credit notes, the same: read under RLS, written by the definers of fastgo_invoice_writer.
+  "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // INV3 (0065) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
@@ -1060,6 +1062,11 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "core.parcels": { c: { SELECT: ["id", "order_id", "position"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
+  "gestion.credit_notes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "issued_at", "issued_by", "number", "status"] },
+  },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
   // INV3: the settle moves the status and the amount due (the guard of 0063 lets exactly these two change)

@@ -126,7 +126,7 @@ function cahierRows(): Map<string, CahierRow> {
         n
           .trim()
           .toLowerCase()
-          .replace(/\s+(read|counts|decides)$/, ""),
+          .replace(/\s+(read|counts|decides|proposes|approves|issues)$/, ""),
       )
       .filter((n) => n && n !== "limited attempts")
       .flatMap((n) => CAHIER_ROLES[n] ?? (n.startsWith("public") ? ["public"] : [`?${n}`]));
@@ -221,7 +221,7 @@ describe("operations", () => {
     },
   );
 
-  it("GH-26 R1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by validateLoss and resolveCashGap only", () => {
+  it("GH-26 R1 CC1: the two-body 403 (ACCESS_DENIED or SAME_ACTOR) is used by the four-eyes steps only", () => {
     const users = operations
       .filter(({ op }) =>
         Object.values(op.responses as Record<string, Json>).some(
@@ -229,7 +229,12 @@ describe("operations", () => {
         ),
       )
       .map(({ op }) => op.operationId);
-    expect(users).toEqual(["validateLoss", "resolveCashGap"]);
+    expect(users).toEqual([
+      "validateLoss",
+      "resolveCashGap",
+      "approveCreditNote",
+      "issueCreditNote",
+    ]);
   });
 
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
@@ -1008,6 +1013,10 @@ describe("the cahier", () => {
     "POST /v1/cash-sessions/{}/count": "only the cashier counts (DR28)",
     "POST /v1/cash-sessions/{}/resolve": "the accountant or management decides (DR29)",
     "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
+    // INV2 (R803, DR22-DR24): the row names one role per step; each route keeps the role of its step, never wider than the row.
+    "POST /v1/credit-notes": "customer service proposes (DR22)",
+    "POST /v1/credit-notes/{}/approve": "operations approves (DR23)",
+    "POST /v1/credit-notes/{}/issue": "the accountant issues (DR24)",
   };
 
   // DR27: the row gives no staff read list, so the list is wider than the row; its roles are pinned exactly, nothing else is exempt.

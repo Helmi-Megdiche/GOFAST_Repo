@@ -127,6 +127,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "acceptMission",
+      "approveCreditNote",
       "assignMission",
       "cancelOrder",
       "cancelPayment",
@@ -172,6 +173,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getQuote",
       "getTicket",
+      "issueCreditNote",
       "listAddresses",
       "listCashSessions",
       "listDevices",
@@ -185,6 +187,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listRecipients",
       "listServices",
       "listTickets",
+      "proposeCreditNote",
       "refuseMission",
       "reopenTicket",
       "rescheduleOrder",
