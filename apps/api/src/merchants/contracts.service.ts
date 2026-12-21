@@ -4,7 +4,7 @@ import type { Actor } from "../http/session.ts";
 
 // MER1 (PRO-01, CMD-05, R104): the contracts of the merchants. Operations or admin prepares one, operations approves it (admin cannot), the previous
 // approved contract of the company ends in the same transaction. The rules that need the rows (the company, the state, the end of the previous
-// one) are the definers' of migration 0067, under their locks (RV-22: this class refuses what the input alone decides; the definers stay the net).
+// one) are the definers' of migration 0068, under their locks (RV-22: this class refuses what the input alone decides; the definers stay the net).
 
 export type ContractOut = components["schemas"]["Contract"];
 export type ContractCreateIn = components["schemas"]["ContractCreate"];

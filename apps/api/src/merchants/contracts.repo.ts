@@ -19,7 +19,7 @@ type Raw = Record<string, unknown>;
 const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 /**
- * What the definers of 0067 raise, as the API's own error: P0002 unknown company or contract, 55000 a state that does not allow the step
+ * What the definers of 0068 raise, as the API's own error: P0002 unknown company or contract, 55000 a state that does not allow the step
  * (hint notDraft / companyClosed, 409), 22023 an input the service let through.
  */
 export const contractErrorOf = (error: unknown): ApiError | undefined => {
@@ -61,7 +61,7 @@ const read = async (tx: Tx, id: string): Promise<ContractOut> =>
     (await tx.execute(sql`select ${COLUMNS} from ${FROM} where k.id = ${id}::uuid`)).rows[0] as Raw,
   );
 
-/** MER1: reads under the actor (RLS, and the company written in the query too); every step runs with its definer (0067) and the read of its result in one transaction. */
+/** MER1: reads under the actor (RLS, and the company written in the query too); every step runs with its definer (0068) and the read of its result in one transaction. */
 export class ContractsRepo implements ContractsPort {
   constructor(private readonly db: Db) {}
 

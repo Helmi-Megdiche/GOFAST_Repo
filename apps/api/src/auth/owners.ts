@@ -108,7 +108,7 @@ const INVOICES = new Set([
 const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment"]);
 /**
  * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
- * its own company's, the commercial staff see all) and the definers of 0067, which read the stored role and answer "not found" otherwise.
+ * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
  */
 const CONTRACTS = new Set(["listContracts", "createContract", "approveContract"]);
 

@@ -241,7 +241,7 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.invoices": { app: ["SELECT"], ro: "none", rls: true },
   // INV2 (0065): the credit notes, the same: read under RLS, written by the definers of fastgo_invoice_writer.
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
-  // MER1 (0067): the merchant contracts, the same: read under RLS (a merchant its company's), written by the definers of fastgo_invoice_writer.
+  // MER1 (0068): the merchant contracts, the same: read under RLS (a merchant its company's), written by the definers of fastgo_invoice_writer.
   "core.contracts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
@@ -1047,7 +1047,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "tax_number"] },
   },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
-  // MER1 (0067): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
+  // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
   "core.contracts": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["approved_at", "approved_by", "ended_at", "status"] },

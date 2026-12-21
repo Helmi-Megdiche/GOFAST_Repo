@@ -1,4 +1,4 @@
--- MER1 (PRO-01, CMD-05, R104, T36; numbered 0067: main's highest is 0066): the contracts of the merchants.
+-- MER1 (PRO-01, CMD-05, R104, T36; numbered 0068: main's highest is 0067, INV3's payments): the contracts of the merchants.
 --
 -- * R104: a merchant pays on account once a contract of its company is approved by operations. A contract is born `draft` (prepared by operations
 --   or admin), moves to `approved` (operations only) and ends (`ended`) when a newer one of the same company is approved. A company holds at most
