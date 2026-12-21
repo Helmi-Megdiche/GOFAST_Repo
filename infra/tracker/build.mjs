@@ -106,6 +106,7 @@ const titleNames = (title, id) =>
  */
 export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   const problems = [];
+  const unrecorded = [];
 
   // --- Whole cahier, L1: the lot comes from the cahier, the state from the records.
   const features = parseFeatures(featuresMd).map((f) => ({
@@ -171,7 +172,10 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   const mergedNumbers = new Set(merged.map((p) => p.number));
   const slices = tracker.slices.map((s) => {
     const openPrs = open.filter((p) => titleNames(p.title, s.id)).map((p) => p.number);
-    const running = s.state !== "done" && openPrs.length > 0;
+    const named = merged.filter((p) => titleNames(p.title, s.id));
+    // Started: an open PR names it, or a part of it (often the contract) is already merged.
+    const running =
+      s.state === "todo" && (openPrs.length > 0 || named.length > 0 || s.prs.length > 0);
     if (github && s.state === "done") {
       const notMerged = s.prs.filter((n) => !mergedNumbers.has(n));
       if (notMerged.length > 0)
@@ -179,17 +183,15 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
           `${s.id} is recorded as merged, but #${notMerged.join(", #")} is not a merged pull request.`,
         );
     }
-    if (github && s.state !== "done" && !running) {
-      const named = merged.filter((p) => titleNames(p.title, s.id));
-      const last = named
-        .map((p) => p.mergedAt)
-        .sort()
-        .pop();
-      if (last && hoursBetween(last, meta.builtAt) > RECORD_GRACE_HOURS)
-        problems.push(
-          `${s.id}: #${named.map((p) => p.number).join(", #")} merged, and the record still says "${s.state}".`,
-        );
-    }
+    // The age is checked in the browser: builds only happen at merges, so it cannot be judged here.
+    if (github && s.state !== "done" && openPrs.length === 0 && named.length > 0)
+      unrecorded.push({
+        text: `${s.id}: ${named.map((p) => `#${p.number}`).join(", ")} merged, nothing open, and the record still says "${s.state}".`,
+        mergedAt: named
+          .map((p) => p.mergedAt)
+          .sort()
+          .pop(),
+      });
     return { ...s, note: s.note ?? "", shown: running ? "running" : s.state, openPrs };
   });
   const groups = tracker.groups.map((g) => {
@@ -262,7 +264,7 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
       mergedSinceRecords:
         meta.trackerUpdatedAt === null
           ? 0
-          : merged.filter((p) => hoursBetween(meta.trackerUpdatedAt, p.mergedAt) > 0).length,
+          : merged.filter((p) => hoursBetween(meta.trackerUpdatedAt, p.mergedAt) > 1 / 60).length,
       github: github !== null,
     },
     dates: { freeze: tracker.freeze, delivery: tracker.delivery },
@@ -277,6 +279,8 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
     merged: [...merged].sort((a, b) => b.mergedAt.localeCompare(a.mergedAt)).slice(0, 10),
     waiting: tracker.waiting,
     problems,
+    unrecorded,
+    graceHours: RECORD_GRACE_HOURS,
   };
 }
 
@@ -285,6 +289,9 @@ export function render(template, model) {
   if (!template.includes("__MODEL__")) throw new Error("template.html: __MODEL__ marker missing");
   return template.replace("__MODEL__", () => JSON.stringify(model).replace(/</g, "\\u003c"));
 }
+
+/** Only branches of this repository: a stranger's fork PR must not put text or a state on the page. */
+export const fromRepo = (p, repo) => p.head?.repo?.full_name?.toLowerCase() === repo.toLowerCase();
 
 /** Open pull requests and the merged ones, read from the GitHub REST API. */
 export async function readGithub(repo, token, pages = 10) {
@@ -303,7 +310,9 @@ export async function readGithub(repo, token, pages = 10) {
     updatedAt: p.updated_at,
     mergedAt: p.merged_at,
   });
-  const open = (await get("pulls?state=open&per_page=100")).map(slim);
+  const open = (await get("pulls?state=open&per_page=100"))
+    .filter((p) => fromRepo(p, repo))
+    .map(slim);
   const merged = [];
   for (let page = 1; page <= pages; page += 1) {
     const list = await get(`pulls?state=closed&per_page=100&page=${page}`);
@@ -343,7 +352,14 @@ async function main(argv) {
       repo,
       builtAt: arg("--now") ?? new Date().toISOString(),
       sha: git(["rev-parse", "HEAD"]),
-      trackerUpdatedAt: git(["log", "-1", "--format=%cI", "--", "docs/tracker.json"]),
+      trackerUpdatedAt: git([
+        "log",
+        "-1",
+        "--first-parent",
+        "--format=%cI",
+        "--",
+        "docs/tracker.json",
+      ]),
     },
   });
   mkdirSync(out, { recursive: true });

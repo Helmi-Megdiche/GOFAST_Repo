@@ -361,7 +361,17 @@
           ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
         }).format(new Date(iso));
       const pct = (n, d) => (d === 0 ? 0 : Math.round((100 * n) / d));
-      const daysTo = (day) => Math.ceil((Date.parse(day + "T23:59:59+01:00") - Date.now()) / 864e5);
+      // Whole days between two calendar dates in Tunis: 0 on the day itself.
+      function daysTo(day, now = Date.now()) {
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Africa/Tunis",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(now);
+        return Math.round((Date.parse(day) - Date.parse(today)) / 864e5);
+      }
+      // end daysTo
 
       const LABEL = {
         done: "Built",
@@ -397,7 +407,10 @@
       }
 
       function banner() {
-        const lines = [...M.problems];
+        const late = M.unrecorded.filter(
+          (u) => Date.now() - Date.parse(u.mergedAt) > M.graceHours * 36e5,
+        );
+        const lines = [...M.problems, ...late.map((u) => u.text)];
         if (M.meta.behind)
           lines.unshift(
             `${M.meta.mergedSinceRecords} pull requests merged since the records were last updated (${tunis(M.meta.trackerUpdatedAt)}). The feature and slice counts may be behind.`,
@@ -597,7 +610,7 @@
         return `<section class="card" style="margin-bottom:12px">
           <h2>Acceptance matrix (rows covered by a test)</h2>
           <div class="rows">${rows}</div>
-          <p class="sub">Counted from <a href="${repoUrl}/blob/main/docs/spec/recette.md">docs/spec/recette.md</a>. Blocked rows need a real server, real phones or GOFAST.</p>
+          <p class="sub">Counted from <a href="${repoUrl}/blob/main/docs/spec/recette.md">docs/spec/recette.md</a>. The matrix gives the reason for each blocked row.</p>
         </section>`;
       }
 
@@ -607,11 +620,11 @@
           <h2>How these figures are made</h2>
           <ul class="sub">
             <li><b>Counted, never typed.</b> No percentage is written by hand. GitHub rebuilds this page from the repository at every merge to main. The list of open pull requests is read again when you open the page.</li>
-            <li><b>Build for 15 Jan</b> = merged slices of the 15 Jan list, each slice counting the same. A slice is "running" when an open pull request names it.</li>
+            <li><b>Build for 15 Jan</b> = merged slices of the 15 Jan list, each slice counting the same. A slice is "running" when an open pull request names it or a first part of it is merged.</li>
             <li><b>Whole cahier</b> = the L1 features of <a href="${repoUrl}/blob/main/docs/spec/fonctionnalites.md">the cahier</a>, with the moves to L2 of 4 Nov 2026. The state of each feature (built, partly, not started) is a judgment, recorded in <a href="${repoUrl}/blob/main/docs/tracker.json">docs/tracker.json</a> by the pull request that changes it. "Built" means merged with tests, not yet proven on a server or a phone.</li>
             <li><b>Acceptance rows</b> are counted from the test matrix, which each pull request updates.</li>
             <li><b>Waits on</b> is a hand-kept list in the same records file.</li>
-            <li>Records last updated ${m.trackerUpdatedAt ? tunis(m.trackerUpdatedAt) : "unknown"}${m.github ? `; ${m.mergedSinceRecords} pull request${m.mergedSinceRecords === 1 ? "" : "s"} merged since` : ""}. The page flags a merged pull request whose slice is not recorded as merged.</li>
+            <li>Records last updated ${m.trackerUpdatedAt ? tunis(m.trackerUpdatedAt) : "unknown"}${m.github ? `; ${m.mergedSinceRecords} pull request${m.mergedSinceRecords === 1 ? "" : "s"} merged since` : ""}. The page flags merged work not yet recorded, for slices whose id is letters and digits (MER3); the others rely on the records.</li>
           </ul>
         </section>`;
       }
@@ -633,13 +646,15 @@
         fetch(`https://api.github.com/repos/${M.meta.repo}/pulls?state=open&per_page=100`)
           .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
           .then((list) => {
-            M.running = list.map((p) => ({
-              number: p.number,
-              title: p.title,
-              draft: p.draft === true,
-              url: p.html_url,
-              updatedAt: p.updated_at,
-            }));
+            M.running = list
+              .filter((p) => p.head?.repo?.full_name?.toLowerCase() === M.meta.repo.toLowerCase())
+              .map((p) => ({
+                number: p.number,
+                title: p.title,
+                draft: p.draft === true,
+                url: p.html_url,
+                updatedAt: p.updated_at,
+              }));
             document.getElementById("running").outerHTML = running();
           })
           .catch(() => {});

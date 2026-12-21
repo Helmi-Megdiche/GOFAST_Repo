@@ -8,6 +8,7 @@ import {
   parseRecette,
   render,
   RECORD_GRACE_HOURS,
+  fromRepo,
   BEHIND_HOURS,
 } from "./build.mjs";
 
@@ -184,28 +185,41 @@ test("a slice is running when an open PR title names it; a one-letter id (S13) a
   assert.equal(m.groups.find((g) => g.id === "later").total, 0);
 });
 
-test("records to check: a merged slice with an unmerged PR, and a merged PR whose slice is not recorded", () => {
+test("records to check: a slice recorded with an unmerged PR; merged work not recorded", () => {
   assert.deepEqual(run().problems, []);
-  const unmerged = run({ github: { open: [], merged: [] } });
-  assert.match(unmerged.problems[0], /S1 is recorded as merged, but #10/);
-  const old = new Date(Date.parse(meta.builtAt) - (RECORD_GRACE_HOURS + 1) * 36e5).toISOString();
-  const fresh = new Date(Date.parse(meta.builtAt) - (RECORD_GRACE_HOURS - 1) * 36e5).toISOString();
-  const late = run({ github: { open: [], merged: [pr(10, "S1", old), pr(30, "MER4 code", old)] } });
-  assert.match(late.problems[0], /MER4: #30 merged, and the record still says "todo"/);
-  assert.deepEqual(
-    run({ github: { open: [], merged: [pr(10, "S1", old), pr(30, "MER4 code", fresh)] } }).problems,
-    [],
+  assert.match(
+    run({ github: { open: [], merged: [] } }).problems[0],
+    /S1 is recorded as merged, but #10/,
   );
-  // A next PR of the same slice is open: not a problem, the slice is running.
-  assert.deepEqual(
-    run({
-      github: {
-        open: [pr(31, "MER4 screens")],
-        merged: [pr(10, "S1", old), pr(30, "MER4 contract", old)],
-      },
-    }).problems,
-    [],
+  const merged = [pr(10, "S1", meta.builtAt), pr(30, "MER4 code", meta.builtAt)];
+  const m = run({ github: { open: [], merged } });
+  assert.match(
+    m.unrecorded[0].text,
+    /MER4: #30 merged, nothing open, and the record still says "todo"/,
   );
+  assert.equal(m.unrecorded[0].mergedAt, meta.builtAt);
+  assert.equal(m.graceHours, RECORD_GRACE_HOURS);
+  // A part is merged: the slice has started. With its next PR open, nothing is flagged.
+  assert.equal(m.groups.find((g) => g.id === "mer").slices[1].shown, "running");
+  assert.deepEqual(run({ github: { open: [pr(31, "MER4 screens")], merged } }).unrecorded, []);
+});
+
+test("a pull request from a fork is not from this repository", () => {
+  assert.equal(fromRepo({ head: { repo: { full_name: "O/R" } } }, "o/r"), true);
+  assert.equal(fromRepo({ head: { repo: { full_name: "x/r" } } }, "o/r"), false);
+  assert.equal(fromRepo({ head: { repo: null } }, "o/r"), false);
+});
+
+test("the countdown counts calendar days in Tunis", () => {
+  const src = /function daysTo[\s\S]*?(?=\s*\/\/ end daysTo)/.exec(
+    read("infra/tracker/template.html"),
+  )[0];
+  const daysTo = new Function(`${src}; return daysTo;`)();
+  const at = (iso) => daysTo("2027-01-08", Date.parse(iso));
+  assert.equal(at("2026-12-22T00:51:00+01:00"), 17);
+  assert.equal(at("2027-01-07T23:59:00+01:00"), 1);
+  assert.equal(at("2027-01-08T00:01:00+01:00"), 0);
+  assert.equal(at("2027-01-09T09:00:00+01:00"), -1);
 });
 
 test("behind: merges kept coming for more than a day after the last record change", () => {

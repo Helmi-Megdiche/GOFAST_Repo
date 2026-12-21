@@ -71,7 +71,7 @@
   "CMD-06": {
    "state": "partial",
    "name": "Tracking number, order slip PDF, SMS and e-mail",
-   "note": "Slip PDF and e-mail not built (#213)"
+   "note": "Slip PDF and confirmation e-mail not built"
   },
   "CMD-07": {
    "state": "done",
@@ -115,7 +115,7 @@
   "ESP-03": {
    "state": "partial",
    "name": "Client dashboard with amount due",
-   "note": "Amount due shows the return balance only"
+   "note": "Amount due not shown on the real API yet"
   },
   "ESP-04": {
    "state": "done",
@@ -127,8 +127,9 @@
    "note": "PDFs exist on the API and in the back office; client pages hidden until phase 2"
   },
   "ESP-06": {
-   "state": "done",
-   "name": "Claims with attachments"
+   "state": "partial",
+   "name": "Claims with attachments",
+   "note": "Claims work on the real API; attachments not yet"
   },
   "ESP-09": {
    "state": "done",
@@ -223,7 +224,7 @@
   },
   "BO-17": {
    "state": "todo",
-   "name": "Reports (first three) and CSV"
+   "name": "One report and CSV export"
   },
   "LIV-01": {
    "state": "done",
@@ -264,8 +265,9 @@
    "name": "Cash of the day, ceiling, handover"
   },
   "LIV-10": {
-   "state": "done",
-   "name": "Offline queue"
+   "state": "partial",
+   "name": "Offline queue",
+   "note": "Proofs and cash entries are kept offline; photos still need the network"
   },
   "FIN-01": {
    "state": "done",
@@ -282,9 +284,9 @@
    "note": "Works against a fake TTN; signature and real connection need GOFAST's certificate (#355)"
   },
   "FIN-04": {
-   "state": "done",
+   "state": "partial",
    "name": "Credit notes, VAT and stamp settings",
-   "note": "VAT and stamp values wait on the accountant"
+   "note": "Credit notes done; no screen or route to set VAT and stamp, and their values wait on the accountant"
   },
   "FIN-05": {
    "state": "done",
