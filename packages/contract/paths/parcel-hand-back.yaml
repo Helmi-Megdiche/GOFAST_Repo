@@ -2,15 +2,17 @@ post:
   operationId: handBackParcel
   summary: Record that a returning parcel is back with the sender
   description: >-
-    INV4 (R501, R605, R606, R607, DR10). Staff record that a parcel on its way back (`returning`) was handed back to the sender, at the depot or by
-    a driver. The parcel goes to `returned`; when it was the order's last open parcel, the order ends (`returned` or `partially_delivered`) and
-    its invoice is issued at commit (R601). `fault` says who caused the return (R606). `none`: the freight stays due and the return fee the
+    INV4 (R501, R605, R606, R607, DR10). Staff record that a parcel on its way back (`returning`) is back with the sender. The parcel goes to
+    `returned`; when it was the order's last open parcel, the order ends (`returned` or `partially_delivered`) and its invoice is issued at
+    commit (R601). PROVISIONAL (INV4): the cahier's trigger for Rendu is the scan at the sender (regles.md "États d'un colis"); until the driver
+    app has that scan, staff record it here. `fault` says who caused the return (R606). `none`: the freight stays due and the return fee the
     order announced (R504) is charged to the sender, also when the recipient refused a parcel whose freight they were to pay (R607); for an
-    individual the fee counts in the return balance at once (R605). `gofast`: no return fee is charged; the freight is corrected by a credit
-    note through the usual three people (R803) and money already received is paid back with a traced refund (`POST /v1/refunds`). PROVISIONAL
-    (INV4): the fee is the one in the price settings when the order was created; a fee of 0 charges nothing. Replay by state: a parcel already
-    `returned` answers 200 again with nothing written. Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` when `fault`
-    is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturning`.
+    individual the fee counts in the return balance at once (R605). `gofast`: no return fee is charged. This route writes nothing for the
+    credit note: customer service proposes it with `POST /v1/credit-notes` and the usual three people follow (R803); money already received is
+    paid back with a traced refund (`POST /v1/refunds`). PROVISIONAL (INV4): the fee is the one in the price settings when the order was
+    created; a fee of 0 charges nothing. Replay by state: a parcel already `returned` answers 200 again with nothing written; the first `fault`
+    and `reason` stand, a replay with others changes nothing. Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` when
+    `fault` is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturning`.
   tags: [dispatch]
   x-roles: [operations, agent, logistics, admin]
   x-replay: state
