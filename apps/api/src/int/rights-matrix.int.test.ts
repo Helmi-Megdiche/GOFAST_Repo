@@ -1105,6 +1105,17 @@ const DEFS: Record<string, Def> = {
   },
   // MER1 (DR14-DR16, R104): a fresh company each time; the draft to approve is inserted by the owner.
   listContracts: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/contracts" }) },
+  // MER3 (DR14, R211): a merchant reads its own, staff name a company (merchant A's).
+  getCreditBalance: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url:
+        actor.role === "merchant"
+          ? "/v1/credit-balance"
+          : `/v1/credit-balance?company_id=${actors.merchant!.company}`,
+    }),
+  },
   createContract: {
     success: 201,
     prepare: async () => {

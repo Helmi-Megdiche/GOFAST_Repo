@@ -105,6 +105,8 @@ export type CancelDecision =
   | { kind: "replay"; fee: CancelFee }
   | { kind: "cancel"; expectedStatus: OrderStatus; fee: CancelFee; feeMillimes: number | null };
 
+/** R104, R211: why `core.account_credit_check` refuses a payment on account; the first that applies. */
+export type CreditRefusal = "contractRequired" | "invoiceOverdue" | "creditLimitExceeded";
 export type OrderEditIn = components["schemas"]["OrderEdit"];
 export type OrderEditOut = components["schemas"]["OrderEditResult"];
 type AddressIn = components["schemas"]["AddressInput"];
@@ -319,8 +321,16 @@ export interface OrdersPort {
   readAccount(actor: Actor): Promise<AccountRow | null>;
   /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
   phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
-  /** R104 (MER1): does this company hold an approved contract? (`core.company_has_approved_contract`, which answers the company's own merchant and the phone-order staff.) */
-  hasApprovedContract(actor: Actor, companyId: string): Promise<boolean>;
+  /**
+   * R104, R211: may this company pay this amount on account now (`core.account_credit_check`, which answers the company's own merchant and the
+   * phone-order staff)? Null: yes; else the reason of the refusal.
+   */
+  accountCreditRefusal(
+    actor: Actor,
+    companyId: string,
+    amountMillimes: number,
+    at: Date,
+  ): Promise<CreditRefusal | null>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor | null): Promise<Settings>;
@@ -793,12 +803,14 @@ export class OrdersService {
     if (body.accepted_total_millimes !== quote.totalMillimes)
       throw refuse("accepted_total_millimes", "quoteChanged");
 
-    // 4. Payment (R104, MER1): on account only for a member of a company with an approved contract (a guest and a private customer have none);
-    // checked here, before the phone proof is read or spent. Freight due needs the acceptance (R607).
+    // 4. Payment (R104, MER1): on account only for a member of a company with an approved contract (a guest and a private customer have none),
+    // with no late invoice and within its limit (R211, MER3); checked here, before the phone proof is read or spent, and again by the write.
+    // Freight due needs the acceptance (R607).
     if (body.payment_mode === "account") {
       const company = actor ? payerCompany() : null;
-      if (!actor || !company || !(await port.hasApprovedContract(actor, company)))
-        throw refuse("payment_mode", "contractRequired");
+      if (!actor || !company) throw refuse("payment_mode", "contractRequired");
+      const refusal = await port.accountCreditRefusal(actor, company, quote.totalMillimes, at);
+      if (refusal) throw refuse("payment_mode", refusal);
     }
     if (body.payment_mode === "cashDelivery" && body.freight_payer_accepted !== true)
       throw refuse("freight_payer_accepted", "freightPayerRequired");
