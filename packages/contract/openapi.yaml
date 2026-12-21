@@ -223,6 +223,10 @@ paths:
     $ref: paths/invoices.yaml
   /v1/invoices/{id}:
     $ref: paths/invoice.yaml
+  /v1/invoices/{id}/pdf:
+    $ref: paths/invoice-pdf.yaml
+  /v1/invoices/{id}/receipt:
+    $ref: paths/invoice-receipt.yaml
   /v1/payments:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
@@ -237,6 +241,8 @@ paths:
     $ref: paths/credit-note-approve.yaml
   /v1/credit-notes/{id}/issue:
     $ref: paths/credit-note-issue.yaml
+  /v1/credit-notes/{id}/pdf:
+    $ref: paths/credit-note-pdf.yaml
   /v1/contracts:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:

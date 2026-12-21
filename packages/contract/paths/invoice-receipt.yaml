@@ -1,0 +1,39 @@
+get:
+  operationId: getInvoiceReceipt
+  summary: Download the payment receipt of one invoice as a PDF
+  description: >-
+    INV7 (ESP-05 "reçus", R608). Addition to the cahier. Same roles and scope as `getInvoice` (EX09: another account's invoice answers 404
+    like an unknown one); reading a receipt is reading the invoice (DR25), entering or canceling a payment stays the accountant's alone
+    (DR26). The receipt lists every valid payment of the invoice recorded by the accountant (day, mode, reference, amount, R608), the total
+    paid, what is still due and the settlement status; a canceled payment is not on it. Made on each call, never stored, so it always
+    shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`.
+    Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment.
+    PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own;
+    file name `receipt-<number>.pdf`.
+  tags: [invoices]
+  x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="receipt-<number>.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `receipt-<number>.pdf`.
+          schema: { type: string }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

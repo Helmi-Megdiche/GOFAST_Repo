@@ -308,6 +308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/credit-notes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one issued credit note as a PDF
+         * @description INV7 (ESP-05 "avoirs", R602, R603). Addition to the cahier. Only an `issued` credit note is a document (it has its AV number); a proposed or approved one answers 404 like an unknown one, for every role. Customers read the credit notes of their own invoices (scope of `getInvoice`, EX09); the staff roles of `getInvoice` read all. The PDF shows the credit note's number and day, the invoice it corrects (number and day), the buyer as written on that invoice and the amount credited, tax included. The internal reason is not printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to left as `getInvoicePdf`. PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`.
+         */
+        get: operations["getCreditNotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -653,6 +673,46 @@ export interface paths {
          * @description Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another account's invoice answers 404 like an unknown one (EX09).
          */
         get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one invoice as a PDF
+         * @description INV7 (ESP-05 "Factures, reçus et avoirs en PDF, avec statut de règlement"). Addition to the cahier (its route table names no PDF route). Same roles and scope as `getInvoice`: another account's invoice answers 404 like an unknown one (EX09). The file is made on each call from the stored invoice, never stored: the seller block, the buyer as written at issue (R602), the lines, the totals, the settlement status and what is still due, and the El Fatoora identifier and QR once TTN accepted the invoice (FIN-03). VAT and stamp are printed as stored, never computed: a value not given yet prints as the visible placeholder `[TVA]` or `[TIMBRE]` (reponses-gofast.md:30). The seller's legal mentions (address, tax number, trade register, legal text) are visible placeholders such as `[ADRESSE]` and `[MATRICULE]` until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right. PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name `<number>.pdf`.
+         */
+        get: operations["getInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the payment receipt of one invoice as a PDF
+         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. Same roles and scope as `getInvoice` (EX09: another account's invoice answers 404 like an unknown one); reading a receipt is reading the invoice (DR25), entering or canceling a payment stays the accountant's alone (DR26). The receipt lists every valid payment of the invoice recorded by the accountant (day, mode, reference, amount, R608), the total paid, what is still due and the settlement status; a canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`.
+         */
+        get: operations["getInvoiceReceipt"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4099,6 +4159,8 @@ export interface components {
         DispatchService: components["schemas"]["ServiceCode"];
         /** @description Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`). */
         DispatchZone: string;
+        /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+        DocumentLang: components["schemas"]["Locale"];
         /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
         /** @description The id of a driver account. */
@@ -4640,6 +4702,38 @@ export interface operations {
             403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCreditNotePdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description The file name, `<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5223,6 +5317,71 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoicePdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description The file name, `<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoiceReceipt: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="receipt-<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description The file name, `receipt-<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
