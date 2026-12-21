@@ -2203,7 +2203,7 @@ export interface components {
             ttn_reference: string | null;
         };
         /**
-         * @description FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and corrects it with a credit note (R602).
+         * @description FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
          * @enum {string}
          */
         ElFatooraStatus: "notSent" | "queued" | "accepted" | "rejected";
@@ -3500,7 +3500,7 @@ export interface components {
             terms_accepted: true;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (R604, TTN refused one invoice, about its order). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
          * @enum {string}
          */
         StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected";
