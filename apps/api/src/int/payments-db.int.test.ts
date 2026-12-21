@@ -318,7 +318,8 @@ describe("R608: the settle of the invoice", () => {
       ),
     ).toBe("23001");
     expect(await codeOf(q("delete from gestion.payments where id = $1", [p.id]))).toBe("23001");
-    expect(await codeOf(q("truncate gestion.payments"))).toBe("23001");
+    // INV5 (0070): the proofs reference the payments, so PostgreSQL itself refuses the TRUNCATE (0A000) before the guard's trigger runs.
+    expect(await codeOf(q("truncate gestion.payments"))).toBe("0A000");
     await cancel(p.id);
     // a canceled payment is not canceled again, nor brought back
     expect(

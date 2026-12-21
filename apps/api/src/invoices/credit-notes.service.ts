@@ -8,6 +8,15 @@ import type { Actor } from "../http/session.ts";
 
 export type CreditNoteOut = components["schemas"]["CreditNote"];
 export type CreditNoteCreateIn = components["schemas"]["CreditNoteCreate"];
+export type CreditNoteListOut = components["schemas"]["CreditNoteList"];
+export type CreditNoteStatusOut = components["schemas"]["CreditNoteStatus"];
+
+export type CreditNoteListQuery = {
+  invoiceId?: string;
+  status?: CreditNoteStatusOut[];
+  cursor?: string;
+  limit: number;
+};
 
 export interface CreditNotesPort {
   propose(
@@ -19,6 +28,8 @@ export interface CreditNotesPort {
   ): Promise<CreditNoteOut>;
   approve(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
   issue(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
+  /** INV5: `"badCursor"` when the cursor is not one this port gave. */
+  list(actor: Actor, q: CreditNoteListQuery): Promise<CreditNoteListOut | "badCursor">;
 }
 
 export class CreditNotesService {
@@ -50,5 +61,13 @@ export class CreditNotesService {
 
   issue(actor: Actor, id: string): Promise<CreditNoteOut> {
     return this.d.port.issue(actor, this.now(), id);
+  }
+
+  /** INV5 (FIN-04, R803, DR25): newest proposal first. The roles are the contract's (the guard); the RLS of the table is the net. */
+  async list(actor: Actor, q: CreditNoteListQuery): Promise<CreditNoteListOut> {
+    const page = await this.d.port.list(actor, q);
+    if (page === "badCursor")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+    return page;
   }
 }

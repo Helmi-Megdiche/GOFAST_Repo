@@ -65,7 +65,8 @@ const cash = cashOptions({ db });
 // INV1: the invoices (FIN-01), made by the database when an order ends.
 const invoices = invoicesOptions({ db });
 // INV3: the offline payments of the accountant (FIN-05, R608).
-const payments = paymentsOptions({ db });
+// INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
+const payments = paymentsOptions({ db, proofs: { files, scanner: new ClamdScanner(clamd) } });
 // MER1: the contracts of the merchants (R104).
 const merchants = merchantsOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.

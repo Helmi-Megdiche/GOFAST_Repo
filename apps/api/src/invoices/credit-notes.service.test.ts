@@ -55,3 +55,19 @@ describe("CreditNotesService.propose (RV-22)", () => {
     expect(calls[0]?.[4]).toBe("ok");
   });
 });
+
+describe("CreditNotesService.list (INV5, DR25)", () => {
+  it("DR25 INV5: a cursor the port refuses is 400 VALIDATION_FAILED on `cursor`", async () => {
+    const port = { list: async () => "badCursor" } as unknown as CreditNotesPort;
+    const svc = new CreditNotesService({ port });
+    const e = await refused(() => svc.list(actor, { cursor: "zz", limit: 50 }));
+    expect(e.code).toBe("VALIDATION_FAILED");
+    expect(e.fields).toEqual([{ name: "cursor", reason: "invalid" }]);
+  });
+
+  it("DR25 INV5: a page is answered as the port gave it", async () => {
+    const page = { items: [], next_cursor: null };
+    const port = { list: async () => page } as unknown as CreditNotesPort;
+    expect(await new CreditNotesService({ port }).list(actor, { limit: 50 })).toBe(page);
+  });
+});

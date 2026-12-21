@@ -120,7 +120,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these seventy-two of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these seventy-five of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -172,6 +172,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMe",
       "getMyBalance",
       "getOrder",
+      "getPaymentProof",
       "getPhoto",
       "getQuote",
       "getTicket",
@@ -179,6 +180,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listAddresses",
       "listCashSessions",
       "listContracts",
+      "listCreditNotes",
       "listDevices",
       "listDispatchDrivers",
       "listDispatchQueue",
@@ -203,6 +205,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateDriverProfile",
       "updateMe",
       "updateRecipient",
+      "uploadPaymentProof",
       "validateLoss",
     ]);
   });

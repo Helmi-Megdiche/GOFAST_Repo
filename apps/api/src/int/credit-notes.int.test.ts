@@ -66,6 +66,14 @@ const post = (url: string, body: unknown, cookie?: string, key: string = randomU
     },
   });
 
+const getReq = (url: string, cookie?: string) =>
+  app.inject({
+    method: "GET",
+    url,
+    remoteAddress: "10.34.0.1",
+    headers: cookie ? { cookie: `session=${cookie}`, origin: ORIGIN } : {},
+  });
+
 type Who = { id: string; cookie: string; company?: string; address?: string; recipient?: string };
 async function signIn(id: string, role: string): Promise<string> {
   const customer = role === "individual" || role === "merchant";
@@ -604,5 +612,70 @@ describe("R602: an issued credit note never changes", () => {
       await app.end();
     }
     expect((await noteOf(id)).status).toBe("issued");
+  });
+});
+
+describe("INV5 DR25: listCreditNotes", () => {
+  it("DR25 listCreditNotes: the five staff roles read, customers and other staff get 403", async () => {
+    for (const role of ["management", "operations", "customer_service", "accountant", "admin"]) {
+      const who = await person(role);
+      const res = await getReq("/v1/credit-notes", who.cookie);
+      expect([role, res.statusCode]).toEqual([role, 200]);
+    }
+    for (const role of ["agent", "logistics", "cashier", "driver", "individual", "merchant"]) {
+      const who = await person(role);
+      expect([role, (await getReq("/v1/credit-notes", who.cookie)).statusCode]).toEqual([
+        role,
+        403,
+      ]);
+    }
+    expect((await getReq("/v1/credit-notes")).statusCode).toBe(401);
+  });
+
+  it("DR25 INV5: filters by invoice and status, newest proposal first, another invoice's proposal is not returned, pages by cursor", async () => {
+    const a = await invoice(cust, "2026-12-02T09:00:00Z");
+    const b = await invoice(cust, "2026-12-02T10:00:00Z");
+    const first = (await propose(a, 100, "premier")).json();
+    const second = (await propose(a, 200, "second")).json();
+    const other = (await propose(b, 300, "autre facture")).json();
+    await approve(second.id);
+    const list = async (query: string) => {
+      const r = await getReq(`/v1/credit-notes?${query}`, cpt.cookie);
+      expect(r.statusCode, r.body).toBe(200);
+      return r.json() as { items: Json[]; next_cursor: string | null };
+    };
+    const byInvoice = await list(`invoice_id=${a}`);
+    expect(byInvoice.items.map((n) => n.id)).toEqual([second.id, first.id]);
+    expect(byInvoice.items.map((n) => n.id)).not.toContain(other.id);
+    expect(byInvoice.items[0]).toMatchObject({
+      status: "approved",
+      invoice_number: second.invoice_number,
+    });
+    expect(byInvoice.next_cursor).toBeNull();
+    expect((await list(`invoice_id=${a}&status=proposed`)).items.map((n) => n.id)).toEqual([
+      first.id,
+    ]);
+    expect(
+      (await list(`invoice_id=${a}&status=proposed&status=approved`)).items.map((n) => n.id),
+    ).toEqual([second.id, first.id]);
+    expect((await list(`invoice_id=${a}&status=issued`)).items).toEqual([]);
+    // pages: limit 1 follows the cursor to the next, then ends
+    const p1 = await list(`invoice_id=${a}&limit=1`);
+    expect(p1.items.map((n) => n.id)).toEqual([second.id]);
+    expect(p1.next_cursor).not.toBeNull();
+    const p2 = await list(`invoice_id=${a}&limit=1&cursor=${p1.next_cursor}`);
+    expect(p2.items.map((n) => n.id)).toEqual([first.id]);
+    expect(p2.next_cursor).toBeNull();
+  });
+
+  it("DR25 INV5: a bad status, a bad invoice id and a bad cursor answer 400", async () => {
+    for (const query of ["status=nope", "invoice_id=not-a-uuid", "cursor=AAAA", "limit=0"]) {
+      const r = await getReq(`/v1/credit-notes?${query}`, cpt.cookie);
+      expect([query, r.statusCode, r.json().error?.code]).toEqual([
+        query,
+        400,
+        "VALIDATION_FAILED",
+      ]);
+    }
   });
 });

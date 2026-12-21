@@ -99,13 +99,22 @@ const INVOICES = new Set([
   "proposeCreditNote",
   "approveCreditNote",
   "issueCreditNote",
+  // INV5 (FIN-04, DR25): the list of the credit notes; the RLS of `gestion.credit_notes` is the check (the finance staff, customer service, operations).
+  "listCreditNotes",
 ]);
 
 /**
  * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0067 check the STORED role
  * again (42501) and answer "not found" for an unknown payment.
  */
-const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment"]);
+const PAYMENTS = new Set([
+  "createPayment",
+  "listPayments",
+  "cancelPayment",
+  // INV5 (FIN-05, DR26): the proof; `attach_payment_proof` and `payment_proof_file` check the stored role (the accountant) and answer 404 otherwise.
+  "uploadPaymentProof",
+  "getPaymentProof",
+]);
 /**
  * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
  * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
