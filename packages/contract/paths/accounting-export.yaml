@@ -1,0 +1,59 @@
+get:
+  operationId: exportAccounting
+  summary: Export one kind of accounting record for a period, as CSV
+  description: >-
+    INV6 (FIN-09, D5 of reponses-gofast.md "export comptable"). The file the accountant hands to the expert-comptable's software: one kind of
+    record per file, every record of the period in one consistent read (no pages). The days are days in Africa/Tunis, both included.
+    `invoices` by issue day (all invoices); `creditNotes` by issue day (issued ones only: a proposal or an approval is not an accounting
+    document, R603, R803); `payments` by `paid_on`, and a canceled payment also by its `canceled_on` (the Africa/Tunis day of its cancel), so a cancel shows in the
+    file of the period it happened in even when the payment was in an earlier file (once per file, with its day and reason, R608); `refunds` by
+    `refunded_on`. Oldest first, then by number or id.
+    The file is RFC 4180: UTF-8 with a byte order mark, comma separated, CRLF line ends, one header row of the column names below, a field
+    quoted when it holds a comma, a quote or a line break, and a cell that starts with = + - @ tab or CR prefixed with an apostrophe (formula
+    guard). Amounts are integer millimes (never a float, CLAUDE.md money rule), an empty cell is a value not known yet (VAT and stamp are copied from the
+    invoice, never computed, and stay empty until the accountant's answer, reponses-gofast.md:30). Days are YYYY-MM-DD in Africa/Tunis.
+    Columns, in this order. `invoices`: number, issued_on, buyer_name, buyer_tax_number, net_millimes, vat_millimes, stamp_millimes,
+    total_millimes, due_millimes, status, el_fatoora_status, ttn_reference. `creditNotes`: number, issued_on, invoice_number,
+    buyer_name, total_millimes, reason. `payments`: paid_on, invoice_number, buyer_name, method, reference, source, amount_millimes,
+    status, canceled_on, cancel_reason. `refunds`: refunded_on, credit_note_number, invoice_number, buyer_name, method, reference,
+    amount_millimes.
+    PROVISIONAL (INV6, the cahier names no software, no chart of accounts (A24: "Plan comptable à valider avec l'expert-comptable", the
+    journal screen is L2) and no format): generic CSV per kind, column names in English as stable identifiers, millimes only; accountant only
+    (payments and refunds are the accountant's alone, DR26); a period of at most 366 days (a team value, GOFAST may change it). Refusals: 400 VALIDATION_FAILED on a missing or bad
+    `kind`, `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+  tags: [invoices]
+  x-roles: [accountant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: kind
+      in: query
+      required: true
+      description: The kind of record in the file.
+      schema: { $ref: "../schemas/accounting-export.yaml#/AccountingExportKind" }
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: >-
+        The CSV file. `Content-Disposition: attachment; filename="gofast-<kind>-<from>-<to>.csv"`. A period with no record gives the header row
+        only.
+      headers:
+        Content-Disposition:
+          description: The file name, `gofast-<kind>-<from>-<to>.csv`.
+          schema: { type: string }
+      content:
+        text/csv:
+          schema: { type: string }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -1,0 +1,5 @@
+# INV6 (FIN-09): the accountant export. Names are unique across all schema files.
+AccountingExportKind:
+  type: string
+  description: One kind of record per file.
+  enum: [invoices, creditNotes, payments, refunds]

@@ -229,6 +229,8 @@ paths:
     $ref: paths/payment-cancel.yaml
   /v1/refunds:
     $ref: paths/refunds.yaml
+  /v1/accounting-export:
+    $ref: paths/accounting-export.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:
