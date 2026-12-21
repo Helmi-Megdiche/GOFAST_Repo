@@ -517,6 +517,38 @@ let shared: {
   individualInvoice: string;
   merchantInvoice: string;
 };
+/** MER2: an open draft of a past month, for a new company with a member and an approved contract, billing one order (inserted by the owner). */
+async function newDraft(): Promise<string> {
+  const company = (
+    await q("insert into core.companies (legal_name) values ('Boutique Matrice') returning id")
+  ).rows[0].id as string;
+  const by = actors.merchant!.id;
+  await q(
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    [company, by],
+  );
+  await q(
+    "insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by) values ($1, 0, 30, 'weekly', $2)",
+    [company, by],
+  );
+  await q(
+    "update core.contracts set status = 'approved', approved_by = $2, approved_at = now() where company_id = $1",
+    [company, by],
+  );
+  const draft = (
+    await q(
+      "insert into gestion.invoice_drafts (company_id, period) values ($1, '2025-01') returning id",
+      [company],
+    )
+  ).rows[0].id as string;
+  const order = await newOrder(actors.individual!);
+  await q(
+    `insert into gestion.invoice_draft_lines (draft_id, order_id, tracking_number, kind, service, net_millimes)
+     values ($1, $2, $3, 'freight', 'standard', 1000)`,
+    [draft, order.id, order.tracking_number],
+  );
+  return draft;
+}
 /** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
 async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
   // Born proposed (the guard of 0065 refuses anything else), then approved the way the definer does.
@@ -755,6 +787,28 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
     }),
+  },
+  // MER2 (DR25): the monthly drafts.
+  listInvoiceDrafts: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/invoice-drafts" }),
+  },
+  getInvoiceDraft: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/invoice-drafts/${await newDraft()}` }),
+  },
+  issueInvoiceDraft: {
+    success: 200,
+    prepare: async () => {
+      const id = await newDraft();
+      return {
+        method: "POST",
+        url: `/v1/invoice-drafts/${id}/issue`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.invoice_drafts where id = $1", [id])).rows[0].status,
+      };
+    },
   },
   // INV7 (ESP-05): the PDFs of the shared invoice of the caller's side.
   getInvoicePdf: {

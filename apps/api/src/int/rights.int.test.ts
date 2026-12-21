@@ -244,6 +244,9 @@ const EXPECTED: Record<string, Expect> = {
   // MER1 (0068): the merchant contracts, the same: read under RLS (a merchant its company's), written by the definers of fastgo_invoice_writer.
   "core.contracts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
+  // MER2 (0072): the monthly drafts, the same: read under RLS (the finance staff), written by the definers of fastgo_invoice_writer.
+  "gestion.invoice_drafts": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.invoice_draft_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
@@ -1101,6 +1104,12 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
+  // MER2 (0072): the monthly drafts: lines only inserted, a draft moved by column when the accountant issues it.
+  "gestion.invoice_drafts": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["invoice_id", "issued_at", "issued_by", "status", "updated_at"] },
+  },
+  "gestion.invoice_draft_lines": { t: ["INSERT", "SELECT"] },
   // INV3: the settle moves the status and the amount due (the guard of 0063 lets exactly these two change)
   "gestion.invoices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["due_millimes", "status"] } },
   "gestion.payments": {

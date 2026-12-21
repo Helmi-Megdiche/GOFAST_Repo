@@ -239,6 +239,10 @@ export const ROWS: Row[] = [
       read("getInvoice"),
       read("getInvoicePdf"),
       read("getCreditNotePdf"),
+      // MER2 (FIN-02): the monthly drafts are read by the same staff; the accountant ("G") issues one.
+      read("listInvoiceDrafts"),
+      read("getInvoiceDraft"),
+      write("issueInvoiceDraft"),
     ],
   },
   {

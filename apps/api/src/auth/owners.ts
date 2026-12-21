@@ -105,6 +105,10 @@ const INVOICES = new Set([
   "getInvoicePdf",
   "getInvoiceReceipt",
   "getCreditNotePdf",
+  // MER2 (FIN-02): the monthly drafts. The check is the RLS of 0072 (finance staff) and, to issue, the definer's (the stored accountant).
+  "listInvoiceDrafts",
+  "getInvoiceDraft",
+  "issueInvoiceDraft",
 ]);
 
 /**
