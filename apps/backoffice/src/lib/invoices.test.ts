@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  creditNotePdfHref,
+  invoicePdfHref,
+  receiptHref,
+  canPropose,
+  canSeeInvoices,
+  canSeePayments,
+  creditStep,
+  isPayableDate,
+  needsProof,
+  parseAmount,
+  proofProblem,
+  refusalOf,
+} from "./invoices";
+import { todayTunis } from "./dates";
+
+const note = (
+  status: "proposed" | "approved" | "issued",
+  proposedBy = "p1",
+  approvedBy: string | null = null,
+) => ({
+  status,
+  proposed_by: proposedBy,
+  approved_by: approvedBy,
+});
+
+describe("who sees what (DR22 to DR26)", () => {
+  it("DR25: invoices for management, operations, customer service, accountant and admin only", () => {
+    expect(
+      (["management", "operations", "customer_service", "accountant", "admin"] as const).map(
+        canSeeInvoices,
+      ),
+    ).toEqual([true, true, true, true, true]);
+    expect((["agent", "logistics", "cashier"] as const).map(canSeeInvoices)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+  it("DR26: payments for the accountant only", () => {
+    expect(canSeePayments("accountant")).toBe(true);
+    for (const role of [
+      "management",
+      "operations",
+      "customer_service",
+      "admin",
+      "agent",
+      "logistics",
+      "cashier",
+    ] as const)
+      expect(canSeePayments(role)).toBe(false);
+  });
+  it("DR22: only customer service proposes", () => {
+    expect(canPropose("customer_service")).toBe(true);
+    expect(canPropose("operations")).toBe(false);
+    expect(canPropose("accountant")).toBe(false);
+  });
+});
+
+describe("creditStep (R803, CC1)", () => {
+  it("operations approves a proposed note, never its own", () => {
+    expect(creditStep("operations", note("proposed"), "o1")).toBe("approve");
+    expect(creditStep("operations", note("proposed", "o1"), "o1")).toBeNull();
+  });
+  it("the accountant issues an approved note, never one they proposed or approved", () => {
+    expect(creditStep("accountant", note("approved", "p1", "o1"), "a1")).toBe("issue");
+    expect(creditStep("accountant", note("approved", "a1", "o1"), "a1")).toBeNull();
+    expect(creditStep("accountant", note("approved", "p1", "a1"), "a1")).toBeNull();
+  });
+  it("no step on the wrong state or for the wrong role", () => {
+    expect(creditStep("accountant", note("proposed"), "a1")).toBeNull();
+    expect(creditStep("operations", note("approved", "p1", "x"), "o1")).toBeNull();
+    expect(creditStep("operations", note("issued", "p1", "x"), "o1")).toBeNull();
+    expect(creditStep("customer_service", note("proposed"), "c1")).toBeNull();
+    expect(creditStep("management", note("proposed"), "m1")).toBeNull();
+  });
+});
+
+describe("refusalOf", () => {
+  const body = (code: string, ...reasons: string[]) => ({
+    error: { code, fields: reasons.map((reason) => ({ name: "x", reason })) },
+  });
+  it("names the refusals of the contract", () => {
+    expect(refusalOf(403, body("SAME_ACTOR", "proposedBySelf"))).toBe("sameActor");
+    expect(refusalOf(403, body("ACCESS_DENIED"))).toBe("forbidden");
+    expect(refusalOf(404, undefined)).toBe("notFound");
+    expect(refusalOf(409, body("KEY_REUSED"))).toBe("keyReused");
+    expect(refusalOf(409, body("STATE_CONFLICT", "proofExists"))).toBe("proofExists");
+    expect(refusalOf(409, body("STATE_CONFLICT", "notProposed"))).toBe("stale");
+    expect(refusalOf(409, body("STATE_CONFLICT", "busy"))).toBe("busy");
+    expect(refusalOf(422, body("RULE_REFUSED", "exceedsInvoice"))).toBe("exceedsInvoice");
+    expect(refusalOf(422, body("RULE_REFUSED", "exceedsDue"))).toBe("exceedsDue");
+    expect(refusalOf(422, body("RULE_REFUSED", "futureDate"))).toBe("futureDate");
+    expect(refusalOf(422, body("RULE_REFUSED", "cashSessionPayment"))).toBe("cashSessionPayment");
+    expect(refusalOf(422, body("RULE_REFUSED", "infected"))).toBe("infected");
+    expect(refusalOf(400, body("VALIDATION_FAILED", "tooLarge"))).toBe("tooLarge");
+    expect(refusalOf(400, body("VALIDATION_FAILED", "invalidType"))).toBe("invalidType");
+    expect(refusalOf(400, body("VALIDATION_FAILED", "required"))).toBe("required");
+    expect(refusalOf(503, body("PROVIDER_UNAVAILABLE"))).toBe("scanDown");
+    expect(refusalOf(400, body("VALIDATION_FAILED"))).toBe("invalid");
+    expect(refusalOf(500, body("INTERNAL_ERROR"))).toBeNull();
+  });
+});
+
+describe("forms", () => {
+  it("parseAmount: TND to millimes with the shared parser, at least 1", () => {
+    expect(parseAmount("48,500", "fr")).toEqual({ ok: true, millimes: 48500 });
+    expect(parseAmount("1 638,000", "fr")).toEqual({ ok: true, millimes: 1638000 });
+    expect(parseAmount("48.5", "en")).toEqual({ ok: true, millimes: 48500 });
+    expect(parseAmount("0", "fr")).toEqual({ ok: false });
+    expect(parseAmount("", "fr")).toEqual({ ok: false });
+    expect(parseAmount("abc", "fr")).toEqual({ ok: false });
+    expect(parseAmount("-5", "fr")).toEqual({ ok: false });
+  });
+  it("proofProblem: pdf, jpeg, png, 5 MB at most", () => {
+    expect(proofProblem({ type: "application/pdf", size: 5 * 1024 * 1024 })).toBeNull();
+    expect(proofProblem({ type: "image/png", size: 5 * 1024 * 1024 + 1 })).toBe("tooLarge");
+    expect(proofProblem({ type: "image/webp", size: 10 })).toBe("invalidType");
+    expect(proofProblem({ type: "", size: 10 })).toBe("invalidType");
+  });
+  it("isPayableDate: a real date, not after today in Tunis", () => {
+    expect(isPayableDate("2026-12-21", "2026-12-21")).toBe(true);
+    expect(isPayableDate("2026-12-22", "2026-12-21")).toBe(false);
+    expect(isPayableDate("2026-02-30", "2026-12-21")).toBe(false);
+    expect(isPayableDate("", "2026-12-21")).toBe(false);
+  });
+  it("todayTunis: the calendar day in Africa/Tunis, not in UTC", () => {
+    expect(todayTunis(new Date("2026-12-21T23:30:00Z"))).toBe("2026-12-22"); // UTC+1
+    expect(todayTunis(new Date("2026-12-21T12:00:00Z"))).toBe("2026-12-21");
+  });
+  it("needsProof: a manual payment with no proof (a canceled one included)", () => {
+    expect(needsProof({ source: "manual", proof: null })).toBe(true);
+    expect(needsProof({ source: "cashSession", proof: null })).toBe(false);
+    expect(
+      needsProof({
+        source: "manual",
+        proof: {
+          content_type: "image/png",
+          size_bytes: 1,
+          uploaded_at: "2026-12-01T00:00:00Z",
+          uploaded_by: { id: "a", name: "x" },
+        },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("ESP-05 the PDF addresses (INV7), same origin, in the person's language", () => {
+  it("ESP-05 DR25 an invoice and a credit note", () => {
+    expect(invoicePdfHref("i1", "fr")).toBe("/v1/invoices/i1/pdf?lang=fr");
+    expect(creditNotePdfHref("n1", "ar")).toBe("/v1/credit-notes/n1/pdf?lang=ar");
+  });
+  it("ESP-05 DR26 the receipt of an invoice's payments", () => {
+    expect(receiptHref("i1", "en")).toBe("/v1/invoices/i1/receipt?lang=en");
+  });
+});

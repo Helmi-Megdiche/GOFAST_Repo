@@ -1,10 +1,16 @@
-import { sql } from "drizzle-orm";
+import { isStorableTimestamp } from "@fastgo/domain";
+import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
-import type { CreditNoteOut, CreditNotesPort } from "./credit-notes.service.ts";
+import type {
+  CreditNoteListOut,
+  CreditNoteListQuery,
+  CreditNoteOut,
+  CreditNotesPort,
+} from "./credit-notes.service.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -38,14 +44,22 @@ export const creditNoteErrorOf = (error: unknown): ApiError | undefined => {
 
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
 
+/** `proposed_at|id`, the timestamp with microseconds in UTC so no precision is lost. */
+const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
+
+const COLUMNS = sql`c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
+                 c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at`;
+
 const read = async (tx: Tx, id: string): Promise<CreditNoteOut> => {
   const r = (
     await tx.execute(
-      sql`select c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
-                 c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at
-            from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id where c.id = ${id}::uuid`,
+      sql`select ${COLUMNS} from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id where c.id = ${id}::uuid`,
     )
   ).rows[0] as Raw;
+  return view(r);
+};
+
+const view = (r: Raw): CreditNoteOut => {
   return {
     id: r.id as string,
     number: (r.number as string | null) ?? null,
@@ -89,6 +103,46 @@ export class CreditNotesRepo implements CreditNotesPort {
         sql`select gestion.issue_credit_note(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
       ),
     );
+  }
+
+  /** INV5: a read under the actor (RLS: the finance staff, customer service and operations). Newest `proposed_at` first. */
+  async list(actor: Actor, q: CreditNoteListQuery): Promise<CreditNoteListOut | "badCursor"> {
+    const conds: SQL[] = [sql`true`];
+    if (q.invoiceId) conds.push(sql`c.invoice_id = ${q.invoiceId}::uuid`);
+    if (q.status?.length)
+      conds.push(
+        sql`c.status in (${sql.join(
+          q.status.map((s) => sql`${s}`),
+          sql`, `,
+        )})`,
+      );
+    if (q.cursor) {
+      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
+      conds.push(sql`(c.proposed_at, c.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
+    }
+    return this.db.withActor(actor, async (tx) => {
+      const found = (
+        await tx.execute(
+          sql`select ${COLUMNS}, to_char(c.proposed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as proposed_cursor
+                from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id
+               where ${sql.join(conds, sql` and `)}
+               order by c.proposed_at desc, c.id desc limit ${q.limit + 1}`,
+        )
+      ).rows as Raw[];
+      const page = found.slice(0, q.limit);
+      const last = page[page.length - 1];
+      return {
+        items: page.map(view),
+        next_cursor:
+          found.length > q.limit && last
+            ? Buffer.from(
+                `${last.proposed_cursor as string}|${last.id as string}`,
+                "utf8",
+              ).toString("base64url")
+            : null,
+      };
+    });
   }
 
   private async step(

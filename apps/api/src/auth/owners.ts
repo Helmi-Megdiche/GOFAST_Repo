@@ -105,6 +105,8 @@ const INVOICES = new Set([
   "getInvoicePdf",
   "getInvoiceReceipt",
   "getCreditNotePdf",
+  // INV5 (FIN-04, DR25): the list of the credit notes; the RLS of `gestion.credit_notes` is the check (the finance staff, customer service, operations).
+  "listCreditNotes",
   // MER2 (FIN-02): the monthly drafts. The check is the RLS of 0072 (finance staff) and, to issue, the definer's (the stored accountant).
   "listInvoiceDrafts",
   "getInvoiceDraft",
@@ -124,6 +126,9 @@ const PAYMENTS = new Set([
   "cancelPayment",
   "createRefund",
   "exportAccounting",
+  // INV5 (FIN-05, DR26): the proof; `attach_payment_proof` and `payment_proof_file` check the stored role (the accountant) and answer 404 otherwise.
+  "uploadPaymentProof",
+  "getPaymentProof",
 ]);
 /**
  * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees

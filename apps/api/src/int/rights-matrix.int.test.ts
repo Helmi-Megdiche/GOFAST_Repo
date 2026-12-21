@@ -16,6 +16,9 @@ import { accountingOptions } from "../accounting/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { SAMPLES } from "../files/samples.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
@@ -116,7 +119,7 @@ beforeAll(async () => {
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
     invoicesOptions({ db }),
-    paymentsOptions({ db }),
+    paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
     accountingOptions({ db }),
     merchantsOptions({ db }),
@@ -600,6 +603,20 @@ type Def = { success: number; prepare: (actor: Actor) => Promise<Prepared> };
 const ownerOf = (actor: Actor) =>
   actor.role === "merchant" ? actor : actor.role === "individual" ? actor : actors.individual!;
 
+/** INV5: the objects of the payment proofs (the matrix reads and writes none for real: a pdf header is enough). */
+const proofFiles = new MemoryFileStore();
+/** A payment of the accountant on a fresh invoice, inserted by the owner. */
+async function newPayment(): Promise<string> {
+  const invoice = await newInvoice(actors.individual!);
+  return (
+    await q(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+       values ($1, 1000, 'cash', 'R-FAKE-2', current_date, 'manual', $2, now()) returning id`,
+      [invoice, actors.accountant!.id],
+    )
+  ).rows[0].id as string;
+}
+
 const DEFS: Record<string, Def> = {
   listOrders: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/orders" }) },
   getOrder: {
@@ -954,6 +971,54 @@ const DEFS: Record<string, Def> = {
           String((await q("select count(*) as n from gestion.refunds")).rows[0].n),
       };
     },
+  },
+  // INV5 (DR26): the proof of a payment, attached and read by the accountant only.
+  uploadPaymentProof: {
+    success: 201,
+    prepare: async () => {
+      const payment = await newPayment();
+      const form = multipartForm({}, [
+        {
+          filename: "justificatif.pdf",
+          type: "application/pdf",
+          bytes: SAMPLES["application/pdf"],
+        },
+      ]);
+      return {
+        method: "POST",
+        url: `/v1/payments/${payment}/proof`,
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+        snapshot: async () =>
+          String(
+            (
+              await q("select count(*) as n from gestion.payment_proofs where payment_id = $1", [
+                payment,
+              ])
+            ).rows[0].n,
+          ),
+      };
+    },
+  },
+  getPaymentProof: {
+    success: 200,
+    prepare: async () => {
+      const payment = await newPayment();
+      const key = proofFiles.newKey("payment-proofs");
+      await proofFiles.put(key, SAMPLES["application/pdf"], "application/pdf");
+      await q(
+        `insert into gestion.payment_proofs (payment_id, file_key, content_type, size_bytes, uploaded_at, uploaded_by)
+         values ($1, $2, 'application/pdf', $3, now(), $4)`,
+        [payment, key, SAMPLES["application/pdf"].length, actors.accountant!.id],
+      );
+      return { method: "GET", url: `/v1/payments/${payment}/proof` };
+    },
+  },
+  // INV5 (DR25): the list of the credit notes, for the five staff roles of the invoices.
+  listCreditNotes: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/credit-notes" }),
   },
   // INV2: a credit note made by other people each time (the three steps are three different persons, CC1), inserted by the owner.
   proposeCreditNote: {

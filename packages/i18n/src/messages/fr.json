@@ -2838,6 +2838,282 @@
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez."
       }
+    },
+    "invoices": {
+      "title": "Factures",
+      "subtitle": "Les factures émises, leur règlement et leurs avoirs.",
+      "loading": "Chargement des factures…",
+      "error": "Impossible de charger les factures.",
+      "retry": "Réessayer",
+      "empty": "Aucune facture ne correspond à ces filtres.",
+      "emptyCredit": "Aucun avoir ne correspond à ce filtre.",
+      "filtersLabel": "Filtrer les factures",
+      "viewsLabel": "Vue",
+      "views": {
+        "all": "Toutes",
+        "unpaid": "Non réglées",
+        "paid": "Réglées",
+        "credit": "Avoirs"
+      },
+      "numberLabel": "Numéro de facture",
+      "numberHint": "Numéro exact, au format FAC-AAAA-NNNNNNN.",
+      "numberInvalid": "Le numéro doit avoir la forme FAC-AAAA-NNNNNNN.",
+      "search": "Chercher",
+      "reset": "Réinitialiser",
+      "caption": "Liste des factures",
+      "columns": {
+        "number": "Numéro",
+        "date": "Date",
+        "total": "Montant TTC",
+        "due": "Reste dû",
+        "payment": "Règlement",
+        "action": "Action"
+      },
+      "status": {
+        "unpaid": "À régler",
+        "partial": "Partielle",
+        "paid": "Réglée"
+      },
+      "open": "Ouvrir",
+      "openOf": "Ouvrir la facture {number}",
+      "loadMore": "Afficher plus",
+      "shown": "{count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}}",
+      "credit": {
+        "caption": "Liste des avoirs",
+        "statusLabel": "État de l'avoir",
+        "all": "Tous",
+        "status": {
+          "proposed": "À valider",
+          "approved": "À émettre",
+          "issued": "Émis"
+        },
+        "columns": {
+          "number": "Numéro",
+          "invoice": "Facture",
+          "amount": "Montant TTC",
+          "reason": "Motif",
+          "status": "État",
+          "date": "Date"
+        },
+        "noNumber": "Pas encore de numéro"
+      },
+      "detail": {
+        "back": "Factures",
+        "loading": "Chargement de la facture…",
+        "error": "Impossible de charger la facture.",
+        "notFoundTitle": "Facture introuvable",
+        "notFoundText": "Cette facture n'existe pas ou vous n'y avez pas accès.",
+        "issuedOn": "Émise le",
+        "buyer": "Client facturé",
+        "address": "Adresse",
+        "taxNumber": "Matricule fiscal",
+        "none": "Non renseigné",
+        "linesCaption": "Prestations facturées",
+        "linesTitle": "Prestations",
+        "columns": {
+          "label": "Prestation",
+          "tracking": "Colis",
+          "net": "Montant HT"
+        },
+        "lines": {
+          "freight": "Livraison {service}",
+          "returnFee": "Frais de retour, colis {index}",
+          "returnFeeNoIndex": "Frais de retour",
+          "cancelFee": "Frais d'annulation"
+        },
+        "services": {
+          "express": "Express",
+          "standard": "Standard",
+          "scheduled": "Programmée"
+        },
+        "totals": {
+          "net": "Total HT",
+          "vat": "TVA",
+          "stamp": "Timbre",
+          "total": "Total TTC",
+          "due": "Reste dû"
+        },
+        "placeholders": {
+          "vat": "[TVA]",
+          "stamp": "[TIMBRE]"
+        },
+        "elFatoora": {
+          "title": "El Fatoora",
+          "status": {
+            "notSent": "Non concernée",
+            "queued": "En attente d'envoi",
+            "accepted": "Acceptée",
+            "rejected": "Refusée"
+          },
+          "reference": "Identifiant TTN",
+          "acceptedOn": "Acceptée le"
+        },
+        "buyerName": "Nom"
+      },
+      "creditNotes": {
+        "title": "Avoirs",
+        "loading": "Chargement des avoirs…",
+        "error": "Impossible de charger les avoirs.",
+        "empty": "Aucun avoir sur cette facture.",
+        "noNumber": "Pas encore de numéro",
+        "reason": "Motif : <b>{reason}</b>",
+        "create": "Créer un avoir",
+        "approve": "Valider",
+        "approveOf": "Valider l'avoir de {amount}",
+        "issue": "Émettre",
+        "issueOf": "Émettre l'avoir de {amount}",
+        "sending": "Envoi…",
+        "formTitle": "Nouvel avoir",
+        "amount": "Montant de l'avoir (TND)",
+        "amountHint": "Montant TTC, au plus ce qui reste à créditer.",
+        "amountInvalid": "Saisissez un montant supérieur à zéro, par exemple 48,500.",
+        "reasonLabel": "Motif",
+        "reasonMissing": "Le motif est obligatoire.",
+        "submit": "Envoyer pour validation",
+        "cancel": "Annuler",
+        "done": {
+          "propose": "L'avoir est proposé : les opérations doivent le valider.",
+          "approve": "L'avoir est validé : le comptable peut l'émettre.",
+          "issue": "L'avoir est émis."
+        }
+      },
+      "errors": {
+        "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",
+        "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+        "notFound": "Élément introuvable. Actualisez la page.",
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+        "busy": "Le service est occupé. Réessayez dans un instant.",
+        "stale": "L'état a changé entre-temps. Actualisez la page.",
+        "reasonRequired": "Le motif est obligatoire.",
+        "required": "Un champ obligatoire est vide.",
+        "exceedsInvoice": "Le montant dépasse ce qui reste à créditer sur la facture.",
+        "exceedsDue": "Le montant dépasse le reste dû de la facture.",
+        "futureDate": "La date du règlement ne peut pas être dans le futur.",
+        "invoiceNotFound": "Aucune facture ne porte ce numéro.",
+        "proofExists": "Ce règlement a déjà un justificatif.",
+        "cashSessionPayment": "Ce règlement vient de la caisse d'un livreur : il n'a pas de justificatif papier.",
+        "infected": "Le fichier a été refusé par l'analyse antivirus.",
+        "invalidType": "Le justificatif doit être un PDF, un JPEG ou un PNG.",
+        "tooLarge": "Le justificatif dépasse 5 Mo.",
+        "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
+        "invalid": "Les informations envoyées ne sont pas valides.",
+        "unavailable": "Le service ne répond pas. Réessayez."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
+      }
+    },
+    "payments": {
+      "title": "Règlements",
+      "subtitle": "Les règlements reçus, saisis par le comptable. Un règlement annulé reste dans la liste.",
+      "loading": "Chargement des règlements…",
+      "error": "Impossible de charger les règlements.",
+      "retry": "Réessayer",
+      "empty": "Aucun règlement ne correspond à ce filtre.",
+      "listTitle": "Derniers règlements",
+      "caption": "Liste des règlements",
+      "modeLabel": "Mode",
+      "modeAll": "Tous les modes",
+      "methods": {
+        "cash": "Espèces",
+        "transfer": "Virement",
+        "check": "Chèque"
+      },
+      "columns": {
+        "date": "Date",
+        "client": "Client",
+        "mode": "Mode",
+        "reference": "Référence",
+        "amount": "Montant (TND)",
+        "by": "Saisi par",
+        "status": "État",
+        "proof": "Justificatif",
+        "action": "Action"
+      },
+      "system": "Système",
+      "noReference": "Sans référence",
+      "status": {
+        "valid": "Valide",
+        "canceled": "Annulé"
+      },
+      "canceledReason": "Motif : <b>{reason}</b>",
+      "proof": {
+        "download": "Télécharger",
+        "downloadOf": "Télécharger le justificatif du règlement {reference}",
+        "add": "Ajouter le justificatif",
+        "addOf": "Ajouter le justificatif du règlement {reference}",
+        "sending": "Envoi du justificatif…",
+        "missing": "Le règlement est enregistré, mais son justificatif n'a pas été envoyé. Ajoutez-le de nouveau.",
+        "done": "Le justificatif est ajouté.",
+        "none": "Aucun"
+      },
+      "cancel": {
+        "action": "Annuler",
+        "actionOf": "Annuler le règlement {reference}",
+        "title": "Annuler ce règlement ?",
+        "text": "<ref></ref> · Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte.",
+        "reason": "Motif de l'annulation",
+        "reasonMissing": "Le motif est obligatoire.",
+        "confirm": "Annuler le règlement",
+        "keep": "Garder le règlement",
+        "sending": "Annulation…",
+        "done": "Le règlement est annulé."
+      },
+      "form": {
+        "title": "Enregistrer un règlement reçu",
+        "invoice": "Numéro de facture",
+        "invoiceHint": "Format FAC-AAAA-NNNNNNN.",
+        "invoiceInvalid": "Saisissez un numéro de facture au format FAC-AAAA-NNNNNNN.",
+        "looking": "Recherche de la facture…",
+        "found": "Client : <b>{name}</b>. Reste dû : <amount></amount>.",
+        "settled": "Cette facture est déjà réglée.",
+        "lookupError": "La facture n'a pas pu être cherchée. Réessayez.",
+        "amount": "Montant (TND)",
+        "amountInvalid": "Saisissez un montant supérieur à zéro, par exemple 1 638,000.",
+        "mode": "Mode",
+        "date": "Date du règlement",
+        "dateInvalid": "Choisissez une date qui n'est pas dans le futur.",
+        "reference": "Référence",
+        "referenceMissing": "La référence est obligatoire.",
+        "referenceHint": "Numéro de virement, de chèque ou de reçu.",
+        "file": "Ajouter le justificatif",
+        "fileRemove": "Retirer le fichier",
+        "submit": "Enregistrer",
+        "sending": "Enregistrement…",
+        "done": "Le règlement est enregistré.",
+        "fileHint": "Facultatif. PDF, JPEG ou PNG, 5 Mo au plus."
+      },
+      "emptyInvoice": "Aucun règlement enregistré sur cette facture.",
+      "dateMethod": "<date></date> · {method}",
+      "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
+      "emptyNone": "Aucun règlement enregistré pour le moment.",
+      "receipt": {
+        "label": "Reçu",
+        "of": "Reçu {number}"
+      }
+    },
+    "accounting": {
+      "title": "Comptabilité",
+      "journalLater": "Le journal comptable viendra plus tard.",
+      "export": {
+        "title": "Export expert-comptable",
+        "from": "Du",
+        "to": "Au",
+        "kindsLabel": "Fichiers CSV à télécharger",
+        "kinds": {
+          "invoices": "Factures",
+          "creditNotes": "Avoirs",
+          "payments": "Règlements",
+          "refunds": "Remboursements"
+        },
+        "errors": {
+          "badDate": "Choisissez deux dates valides.",
+          "order": "La date de fin doit être égale ou postérieure à la date de début.",
+          "tooLong": "La période ne peut pas dépasser {max} jours."
+        },
+        "error": "L'export a échoué. Réessayez."
+      }
     }
   },
   "driverApp": {

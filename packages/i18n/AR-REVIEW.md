@@ -254,6 +254,20 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.accounting.export.error` | تعذّر التصدير. أعد المحاولة. | L'export a échoué. Réessayez. | [ ] |
+| `backoffice.accounting.export.errors.badDate` | اختر تاريخين صحيحين. | Choisissez deux dates valides. | [ ] |
+| `backoffice.accounting.export.errors.order` | يجب أن يكون تاريخ النهاية مساويًا لتاريخ البداية أو بعده. | La date de fin doit être égale ou postérieure à la date de début. | [ ] |
+| `backoffice.accounting.export.errors.tooLong` | لا يمكن أن تتجاوز الفترة {max} يومًا. | La période ne peut pas dépasser {max} jours. | [ ] |
+| `backoffice.accounting.export.from` | من | Du | [ ] |
+| `backoffice.accounting.export.kinds.creditNotes` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.accounting.export.kinds.invoices` | الفواتير | Factures | [ ] |
+| `backoffice.accounting.export.kinds.payments` | التسويات | Règlements | [ ] |
+| `backoffice.accounting.export.kinds.refunds` | المبالغ المستردة | Remboursements | [ ] |
+| `backoffice.accounting.export.kindsLabel` | ملفات CSV للتنزيل | Fichiers CSV à télécharger | [ ] |
+| `backoffice.accounting.export.title` | تصدير للخبير المحاسب | Export expert-comptable | [ ] |
+| `backoffice.accounting.export.to` | إلى | Au | [ ] |
+| `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
+| `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.columns.driver` | السائق | Livreur | [ ] |
@@ -693,6 +707,133 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.tabs.deliveries` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
 | `backoffice.incidents.tabs.label` | نوع الحادث | Type d'incident | [ ] |
 | `backoffice.incidents.tabs.pickups` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.invoices.caption` | قائمة الفواتير | Liste des factures | [ ] |
+| `backoffice.invoices.columns.action` | إجراء | Action | [ ] |
+| `backoffice.invoices.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.invoices.columns.due` | المتبقي | Reste dû | [ ] |
+| `backoffice.invoices.columns.number` | الرقم | Numéro | [ ] |
+| `backoffice.invoices.columns.payment` | السداد | Règlement | [ ] |
+| `backoffice.invoices.columns.total` | المبلغ مع الأداءات | Montant TTC | [ ] |
+| `backoffice.invoices.credit.all` | الكل | Tous | [ ] |
+| `backoffice.invoices.credit.caption` | قائمة إشعارات الدائن | Liste des avoirs | [ ] |
+| `backoffice.invoices.credit.columns.amount` | المبلغ مع الأداءات | Montant TTC | [ ] |
+| `backoffice.invoices.credit.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.invoices.credit.columns.invoice` | الفاتورة | Facture | [ ] |
+| `backoffice.invoices.credit.columns.number` | الرقم | Numéro | [ ] |
+| `backoffice.invoices.credit.columns.reason` | السبب | Motif | [ ] |
+| `backoffice.invoices.credit.columns.status` | الحالة | État | [ ] |
+| `backoffice.invoices.credit.noNumber` | بلا رقم بعد | Pas encore de numéro | [ ] |
+| `backoffice.invoices.credit.status.approved` | بانتظار الإصدار | À émettre | [ ] |
+| `backoffice.invoices.credit.status.issued` | صادر | Émis | [ ] |
+| `backoffice.invoices.credit.status.proposed` | بانتظار الاعتماد | À valider | [ ] |
+| `backoffice.invoices.credit.statusLabel` | حالة إشعار الدائن | État de l'avoir | [ ] |
+| `backoffice.invoices.creditNotes.amount` | مبلغ إشعار الدائن (د.ت) | Montant de l'avoir (TND) | [ ] |
+| `backoffice.invoices.creditNotes.amountHint` | المبلغ مع الأداءات، وبحدّ أقصى ما يمكن خصمه. | Montant TTC, au plus ce qui reste à créditer. | [ ] |
+| `backoffice.invoices.creditNotes.amountInvalid` | أدخل مبلغًا أكبر من الصفر، مثل 48.500. | Saisissez un montant supérieur à zéro, par exemple 48,500. | [ ] |
+| `backoffice.invoices.creditNotes.approve` | اعتماد | Valider | [ ] |
+| `backoffice.invoices.creditNotes.approveOf` | اعتماد إشعار الدائن بمبلغ {amount} | Valider l'avoir de {amount} | [ ] |
+| `backoffice.invoices.creditNotes.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.creditNotes.create` | إنشاء إشعار دائن | Créer un avoir | [ ] |
+| `backoffice.invoices.creditNotes.done.approve` | تم اعتماد إشعار الدائن: يمكن للمحاسب إصداره. | L'avoir est validé : le comptable peut l'émettre. | [ ] |
+| `backoffice.invoices.creditNotes.done.issue` | تم إصدار إشعار الدائن. | L'avoir est émis. | [ ] |
+| `backoffice.invoices.creditNotes.done.propose` | تم اقتراح إشعار الدائن: على العمليات اعتماده. | L'avoir est proposé : les opérations doivent le valider. | [ ] |
+| `backoffice.invoices.creditNotes.empty` | لا يوجد إشعار دائن على هذه الفاتورة. | Aucun avoir sur cette facture. | [ ] |
+| `backoffice.invoices.creditNotes.error` | تعذّر تحميل إشعارات الدائن. | Impossible de charger les avoirs. | [ ] |
+| `backoffice.invoices.creditNotes.formTitle` | إشعار دائن جديد | Nouvel avoir | [ ] |
+| `backoffice.invoices.creditNotes.issue` | إصدار | Émettre | [ ] |
+| `backoffice.invoices.creditNotes.issueOf` | إصدار إشعار الدائن بمبلغ {amount} | Émettre l'avoir de {amount} | [ ] |
+| `backoffice.invoices.creditNotes.loading` | جارٍ تحميل إشعارات الدائن… | Chargement des avoirs… | [ ] |
+| `backoffice.invoices.creditNotes.noNumber` | بلا رقم بعد | Pas encore de numéro | [ ] |
+| `backoffice.invoices.creditNotes.reason` | السبب: <b>{reason}</b> | Motif : <b>{reason}</b> | [ ] |
+| `backoffice.invoices.creditNotes.reasonLabel` | السبب | Motif | [ ] |
+| `backoffice.invoices.creditNotes.reasonMissing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
+| `backoffice.invoices.creditNotes.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.invoices.creditNotes.submit` | إرسال للاعتماد | Envoyer pour validation | [ ] |
+| `backoffice.invoices.creditNotes.title` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.invoices.detail.address` | العنوان | Adresse | [ ] |
+| `backoffice.invoices.detail.back` | الفواتير | Factures | [ ] |
+| `backoffice.invoices.detail.buyer` | العميل المفوتر | Client facturé | [ ] |
+| `backoffice.invoices.detail.buyerName` | الاسم | Nom | [ ] |
+| `backoffice.invoices.detail.columns.label` | الخدمة | Prestation | [ ] |
+| `backoffice.invoices.detail.columns.net` | المبلغ دون أداءات | Montant HT | [ ] |
+| `backoffice.invoices.detail.columns.tracking` | الطرد | Colis | [ ] |
+| `backoffice.invoices.detail.elFatoora.acceptedOn` | تاريخ القبول | Acceptée le | [ ] |
+| `backoffice.invoices.detail.elFatoora.reference` | معرّف TTN | Identifiant TTN | [ ] |
+| `backoffice.invoices.detail.elFatoora.status.accepted` | مقبولة | Acceptée | [ ] |
+| `backoffice.invoices.detail.elFatoora.status.notSent` | غير مرسلة | Non concernée | [ ] |
+| `backoffice.invoices.detail.elFatoora.status.queued` | بانتظار الإرسال | En attente d'envoi | [ ] |
+| `backoffice.invoices.detail.elFatoora.status.rejected` | مرفوضة | Refusée | [ ] |
+| `backoffice.invoices.detail.elFatoora.title` | الفاتورة الإلكترونية | El Fatoora | [ ] |
+| `backoffice.invoices.detail.error` | تعذّر تحميل الفاتورة. | Impossible de charger la facture. | [ ] |
+| `backoffice.invoices.detail.issuedOn` | تاريخ الإصدار | Émise le | [ ] |
+| `backoffice.invoices.detail.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `backoffice.invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
+| `backoffice.invoices.detail.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
+| `backoffice.invoices.detail.lines.returnFeeNoIndex` | رسوم الإرجاع | Frais de retour | [ ] |
+| `backoffice.invoices.detail.linesCaption` | الخدمات المفوترة | Prestations facturées | [ ] |
+| `backoffice.invoices.detail.linesTitle` | الخدمات | Prestations | [ ] |
+| `backoffice.invoices.detail.loading` | جارٍ تحميل الفاتورة… | Chargement de la facture… | [ ] |
+| `backoffice.invoices.detail.none` | غير مذكور | Non renseigné | [ ] |
+| `backoffice.invoices.detail.notFoundText` | هذه الفاتورة غير موجودة أو لا يمكنك الاطلاع عليها. | Cette facture n'existe pas ou vous n'y avez pas accès. | [ ] |
+| `backoffice.invoices.detail.notFoundTitle` | الفاتورة غير موجودة | Facture introuvable | [ ] |
+| `backoffice.invoices.detail.placeholders.stamp` | [TIMBRE] | [TIMBRE] | [ ] |
+| `backoffice.invoices.detail.placeholders.vat` | [TVA] | [TVA] | [ ] |
+| `backoffice.invoices.detail.services.express` | سريع | Express | [ ] |
+| `backoffice.invoices.detail.services.scheduled` | مبرمج | Programmée | [ ] |
+| `backoffice.invoices.detail.services.standard` | عادي | Standard | [ ] |
+| `backoffice.invoices.detail.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `backoffice.invoices.detail.totals.due` | المتبقي | Reste dû | [ ] |
+| `backoffice.invoices.detail.totals.net` | المجموع دون أداءات | Total HT | [ ] |
+| `backoffice.invoices.detail.totals.stamp` | الطابع الجبائي | Timbre | [ ] |
+| `backoffice.invoices.detail.totals.total` | المجموع مع الأداءات | Total TTC | [ ] |
+| `backoffice.invoices.detail.totals.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `backoffice.invoices.empty` | لا توجد فاتورة تطابق هذه المرشّحات. | Aucune facture ne correspond à ces filtres. | [ ] |
+| `backoffice.invoices.emptyCredit` | لا يوجد إشعار دائن يطابق هذا المرشّح. | Aucun avoir ne correspond à ce filtre. | [ ] |
+| `backoffice.invoices.error` | تعذّر تحميل الفواتير. | Impossible de charger les factures. | [ ] |
+| `backoffice.invoices.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد قليل. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.errors.cashSessionPayment` | هذه الدفعة آتية من صندوق سائق: لا توجد وثيقة ورقية. | Ce règlement vient de la caisse d'un livreur : il n'a pas de justificatif papier. | [ ] |
+| `backoffice.invoices.errors.exceedsDue` | المبلغ يتجاوز المتبقي على الفاتورة. | Le montant dépasse le reste dû de la facture. | [ ] |
+| `backoffice.invoices.errors.exceedsInvoice` | المبلغ يتجاوز ما يمكن خصمه من الفاتورة. | Le montant dépasse ce qui reste à créditer sur la facture. | [ ] |
+| `backoffice.invoices.errors.forbidden` | دورك لا يخوّل لك تنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.invoices.errors.futureDate` | لا يمكن أن يكون تاريخ الدفع في المستقبل. | La date du règlement ne peut pas être dans le futur. | [ ] |
+| `backoffice.invoices.errors.infected` | رفض فحص مكافحة الفيروسات الملف. | Le fichier a été refusé par l'analyse antivirus. | [ ] |
+| `backoffice.invoices.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.invoices.errors.invalidType` | يجب أن تكون وثيقة الإثبات بصيغة PDF أو JPEG أو PNG. | Le justificatif doit être un PDF, un JPEG ou un PNG. | [ ] |
+| `backoffice.invoices.errors.invoiceNotFound` | لا توجد فاتورة بهذا الرقم. | Aucune facture ne porte ce numéro. | [ ] |
+| `backoffice.invoices.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.invoices.errors.notFound` | العنصر غير موجود. أعد تحميل الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.invoices.errors.proofExists` | لهذه الدفعة وثيقة إثبات بالفعل. | Ce règlement a déjà un justificatif. | [ ] |
+| `backoffice.invoices.errors.reasonRequired` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
+| `backoffice.invoices.errors.required` | هناك حقل إلزامي فارغ. | Un champ obligatoire est vide. | [ ] |
+| `backoffice.invoices.errors.sameActor` | لا يمكنك اعتماد أو إصدار إشعار دائن اقترحته أو اعتمدته بنفسك. | Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé. | [ ] |
+| `backoffice.invoices.errors.scanDown` | فحص الملف غير متاح. أعد المحاولة بعد قليل. | L'analyse du fichier est indisponible. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.errors.stale` | تغيّرت الحالة في هذه الأثناء. أعد تحميل الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.invoices.errors.tooLarge` | حجم وثيقة الإثبات يتجاوز 5 ميغابايت. | Le justificatif dépasse 5 Mo. | [ ] |
+| `backoffice.invoices.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.invoices.filtersLabel` | تصفية الفواتير | Filtrer les factures | [ ] |
+| `backoffice.invoices.loadMore` | عرض المزيد | Afficher plus | [ ] |
+| `backoffice.invoices.loading` | جارٍ تحميل الفواتير… | Chargement des factures… | [ ] |
+| `backoffice.invoices.numberHint` | الرقم كاملًا بصيغة FAC-AAAA-NNNNNNN. | Numéro exact, au format FAC-AAAA-NNNNNNN. | [ ] |
+| `backoffice.invoices.numberInvalid` | يجب أن يكون الرقم بصيغة FAC-AAAA-NNNNNNN. | Le numéro doit avoir la forme FAC-AAAA-NNNNNNN. | [ ] |
+| `backoffice.invoices.numberLabel` | رقم الفاتورة | Numéro de facture | [ ] |
+| `backoffice.invoices.open` | فتح | Ouvrir | [ ] |
+| `backoffice.invoices.openOf` | فتح الفاتورة {number} | Ouvrir la facture {number} | [ ] |
+| `backoffice.invoices.pdf.label` | PDF | PDF | [ ] |
+| `backoffice.invoices.pdf.of` | PDF {number} | PDF {number} | [ ] |
+| `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
+| `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.invoices.search` | بحث | Chercher | [ ] |
+| `backoffice.invoices.shown` | {count, plural, zero {لا عناصر معروضة} one {عنصر واحد معروض} two {عنصران معروضان} few {<n>#</n> عناصر معروضة} many {<n>#</n> عنصرًا معروضًا} other {<n>#</n> عنصر معروض}} | {count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}} | [ ] |
+| `backoffice.invoices.status.paid` | مسدَّدة | Réglée | [ ] |
+| `backoffice.invoices.status.partial` | مسدَّدة جزئيًا | Partielle | [ ] |
+| `backoffice.invoices.status.unpaid` | مستحقة السداد | À régler | [ ] |
+| `backoffice.invoices.subtitle` | الفواتير الصادرة وحالة تسويتها وإشعارات الدائن الخاصة بها. | Les factures émises, leur règlement et leurs avoirs. | [ ] |
+| `backoffice.invoices.title` | الفواتير | Factures | [ ] |
+| `backoffice.invoices.views.all` | الكل | Toutes | [ ] |
+| `backoffice.invoices.views.credit` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.invoices.views.paid` | المسدَّدة | Réglées | [ ] |
+| `backoffice.invoices.views.unpaid` | غير المسدَّدة | Non réglées | [ ] |
+| `backoffice.invoices.viewsLabel` | العرض | Vue | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |
@@ -992,6 +1133,79 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.payments.amountReference` | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | [ ] |
+| `backoffice.payments.cancel.action` | إلغاء | Annuler | [ ] |
+| `backoffice.payments.cancel.actionOf` | إلغاء الدفعة {reference} | Annuler le règlement {reference} | [ ] |
+| `backoffice.payments.cancel.confirm` | إلغاء الدفعة | Annuler le règlement | [ ] |
+| `backoffice.payments.cancel.done` | تم إلغاء الدفعة. | Le règlement est annulé. | [ ] |
+| `backoffice.payments.cancel.keep` | الإبقاء على الدفعة | Garder le règlement | [ ] |
+| `backoffice.payments.cancel.reason` | سبب الإلغاء | Motif de l'annulation | [ ] |
+| `backoffice.payments.cancel.reasonMissing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
+| `backoffice.payments.cancel.sending` | جارٍ الإلغاء… | Annulation… | [ ] |
+| `backoffice.payments.cancel.text` | <ref></ref> · تبقى الدفعة في القائمة مع سببها، ويرتفع المتبقي على الفاتورة. | <ref></ref> · Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte. | [ ] |
+| `backoffice.payments.cancel.title` | إلغاء هذه الدفعة؟ | Annuler ce règlement ? | [ ] |
+| `backoffice.payments.canceledReason` | السبب: <b>{reason}</b> | Motif : <b>{reason}</b> | [ ] |
+| `backoffice.payments.caption` | قائمة المدفوعات | Liste des règlements | [ ] |
+| `backoffice.payments.columns.action` | إجراء | Action | [ ] |
+| `backoffice.payments.columns.amount` | المبلغ (د.ت) | Montant (TND) | [ ] |
+| `backoffice.payments.columns.by` | أدخلها | Saisi par | [ ] |
+| `backoffice.payments.columns.client` | العميل | Client | [ ] |
+| `backoffice.payments.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.payments.columns.mode` | الطريقة | Mode | [ ] |
+| `backoffice.payments.columns.proof` | الإثبات | Justificatif | [ ] |
+| `backoffice.payments.columns.reference` | المرجع | Référence | [ ] |
+| `backoffice.payments.columns.status` | الحالة | État | [ ] |
+| `backoffice.payments.dateMethod` | <date></date> · {method} | <date></date> · {method} | [ ] |
+| `backoffice.payments.empty` | لا توجد دفعة تطابق هذا المرشّح. | Aucun règlement ne correspond à ce filtre. | [ ] |
+| `backoffice.payments.emptyInvoice` | لا توجد دفعة مسجّلة على هذه الفاتورة. | Aucun règlement enregistré sur cette facture. | [ ] |
+| `backoffice.payments.emptyNone` | لا توجد أي دفعة مسجّلة بعد. | Aucun règlement enregistré pour le moment. | [ ] |
+| `backoffice.payments.error` | تعذّر تحميل المدفوعات. | Impossible de charger les règlements. | [ ] |
+| `backoffice.payments.form.amount` | المبلغ (د.ت) | Montant (TND) | [ ] |
+| `backoffice.payments.form.amountInvalid` | أدخل مبلغًا أكبر من الصفر، مثل 1,638.000. | Saisissez un montant supérieur à zéro, par exemple 1 638,000. | [ ] |
+| `backoffice.payments.form.date` | تاريخ الدفع | Date du règlement | [ ] |
+| `backoffice.payments.form.dateInvalid` | اختر تاريخًا ليس في المستقبل. | Choisissez une date qui n'est pas dans le futur. | [ ] |
+| `backoffice.payments.form.done` | تم تسجيل الدفعة. | Le règlement est enregistré. | [ ] |
+| `backoffice.payments.form.file` | إضافة وثيقة الإثبات | Ajouter le justificatif | [ ] |
+| `backoffice.payments.form.fileHint` | اختياري. PDF أو JPEG أو PNG، بحد أقصى 5 ميغابايت. | Facultatif. PDF, JPEG ou PNG, 5 Mo au plus. | [ ] |
+| `backoffice.payments.form.fileRemove` | إزالة الملف | Retirer le fichier | [ ] |
+| `backoffice.payments.form.found` | العميل: <b>{name}</b>. المتبقي: <amount></amount>. | Client : <b>{name}</b>. Reste dû : <amount></amount>. | [ ] |
+| `backoffice.payments.form.invoice` | رقم الفاتورة | Numéro de facture | [ ] |
+| `backoffice.payments.form.invoiceHint` | بصيغة FAC-AAAA-NNNNNNN. | Format FAC-AAAA-NNNNNNN. | [ ] |
+| `backoffice.payments.form.invoiceInvalid` | أدخل رقم فاتورة بصيغة FAC-AAAA-NNNNNNN. | Saisissez un numéro de facture au format FAC-AAAA-NNNNNNN. | [ ] |
+| `backoffice.payments.form.looking` | جارٍ البحث عن الفاتورة… | Recherche de la facture… | [ ] |
+| `backoffice.payments.form.lookupError` | تعذّر البحث عن الفاتورة. أعد المحاولة. | La facture n'a pas pu être cherchée. Réessayez. | [ ] |
+| `backoffice.payments.form.mode` | الطريقة | Mode | [ ] |
+| `backoffice.payments.form.reference` | المرجع | Référence | [ ] |
+| `backoffice.payments.form.referenceHint` | رقم التحويل أو الشيك أو الوصل. | Numéro de virement, de chèque ou de reçu. | [ ] |
+| `backoffice.payments.form.referenceMissing` | المرجع إلزامي. | La référence est obligatoire. | [ ] |
+| `backoffice.payments.form.sending` | جارٍ التسجيل… | Enregistrement… | [ ] |
+| `backoffice.payments.form.settled` | هذه الفاتورة مسدَّدة بالفعل. | Cette facture est déjà réglée. | [ ] |
+| `backoffice.payments.form.submit` | تسجيل | Enregistrer | [ ] |
+| `backoffice.payments.form.title` | تسجيل دفعة مستلمة | Enregistrer un règlement reçu | [ ] |
+| `backoffice.payments.listTitle` | آخر المدفوعات | Derniers règlements | [ ] |
+| `backoffice.payments.loading` | جارٍ تحميل المدفوعات… | Chargement des règlements… | [ ] |
+| `backoffice.payments.methods.cash` | نقدًا | Espèces | [ ] |
+| `backoffice.payments.methods.check` | شيك | Chèque | [ ] |
+| `backoffice.payments.methods.transfer` | تحويل | Virement | [ ] |
+| `backoffice.payments.modeAll` | كل الطرق | Tous les modes | [ ] |
+| `backoffice.payments.modeLabel` | الطريقة | Mode | [ ] |
+| `backoffice.payments.noReference` | بلا مرجع | Sans référence | [ ] |
+| `backoffice.payments.proof.add` | إضافة وثيقة الإثبات | Ajouter le justificatif | [ ] |
+| `backoffice.payments.proof.addOf` | إضافة وثيقة إثبات الدفعة {reference} | Ajouter le justificatif du règlement {reference} | [ ] |
+| `backoffice.payments.proof.done` | تمت إضافة وثيقة الإثبات. | Le justificatif est ajouté. | [ ] |
+| `backoffice.payments.proof.download` | تنزيل | Télécharger | [ ] |
+| `backoffice.payments.proof.downloadOf` | تنزيل وثيقة إثبات الدفعة {reference} | Télécharger le justificatif du règlement {reference} | [ ] |
+| `backoffice.payments.proof.missing` | تم تسجيل الدفعة لكن لم تُرسل وثيقة الإثبات. أضفها من جديد. | Le règlement est enregistré, mais son justificatif n'a pas été envoyé. Ajoutez-le de nouveau. | [ ] |
+| `backoffice.payments.proof.none` | لا شيء | Aucun | [ ] |
+| `backoffice.payments.proof.sending` | جارٍ إرسال وثيقة الإثبات… | Envoi du justificatif… | [ ] |
+| `backoffice.payments.receipt.label` | إيصال | Reçu | [ ] |
+| `backoffice.payments.receipt.of` | إيصال {number} | Reçu {number} | [ ] |
+| `backoffice.payments.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.payments.status.canceled` | ملغاة | Annulé | [ ] |
+| `backoffice.payments.status.valid` | صالحة | Valide | [ ] |
+| `backoffice.payments.subtitle` | المدفوعات المستلمة التي يدخلها المحاسب. تبقى الدفعة الملغاة في القائمة. | Les règlements reçus, saisis par le comptable. Un règlement annulé reste dans la liste. | [ ] |
+| `backoffice.payments.system` | النظام | Système | [ ] |
+| `backoffice.payments.title` | التسويات | Règlements | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |

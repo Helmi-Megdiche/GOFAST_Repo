@@ -252,6 +252,9 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
   // INV4 (0069) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
   "gestion.refunds": { app: ["SELECT"], ro: "none", rls: true },
+  // INV5 (0071) RV-21, DR26: the proofs of the payments. The app reads them under RLS (the accountant only) and writes none:
+  // attach_payment_proof (definer of fastgo_invoice_writer) does. Nothing for the read-only login.
+  "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
@@ -1118,6 +1121,8 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   // INV4 (0069): the refunds are written by create_refund and read by the settle; never changed (append-only).
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
+  // INV5 (0071): the proofs are written by attach_payment_proof and read by payment_proof_file and payment_json; append-only.
+  "gestion.payment_proofs": { t: ["INSERT", "SELECT"] },
   // the freight the driver collected (read only), and the audit trail (insert only)
   "gestion.cash_entries": {
     c: {

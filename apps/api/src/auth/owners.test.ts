@@ -179,6 +179,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMe",
       "getMyBalance",
       "getOrder",
+      "getPaymentProof",
       "getPhoto",
       "getQuote",
       "getTicket",
@@ -188,6 +189,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listAddresses",
       "listCashSessions",
       "listContracts",
+      "listCreditNotes",
       "listDevices",
       "listDispatchDrivers",
       "listDispatchQueue",
@@ -213,6 +215,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateDriverProfile",
       "updateMe",
       "updateRecipient",
+      "uploadPaymentProof",
       "validateLoss",
     ]);
   });
