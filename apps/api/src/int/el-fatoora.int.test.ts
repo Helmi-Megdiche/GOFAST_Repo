@@ -309,7 +309,7 @@ describe("R602: what TTN answered never changes", () => {
 });
 
 describe("RV-21: who may touch the table", () => {
-  it("R604 the worker login has no right on the table itself, only on the three definers; a client reads el_fatoora of their own invoice only", async () => {
+  it("R604 the worker login has no right on the table itself, only on its four definers; a client reads el_fatoora of their own invoice only", async () => {
     const inv = await invoice();
     expect(
       await codeOf(asApp(db, null, "select * from gestion.ttn_submissions", [], "fastgo_worker")),
@@ -488,16 +488,20 @@ describe("T23 R604: one worker owns a claim", () => {
     expect(await submission(inv.id)).toMatchObject({ status: "accepted", teif: "<file/>" });
   });
 
-  it("T23 R604 the lease is checked on the database clock: an answer after the lease is refused even with the same attempt", async () => {
+  it("T23 R604 the attempt is the owner, not a clock: an answer after the lease is still recorded while nobody claimed the row again", async () => {
     const inv = await invoice();
-    // a claim whose lease is already over, as the database sees it (negative length)
+    // a claim whose lease is already over (negative length), and no second claim
     const past = new Date(Date.now() + 5_000).toISOString();
     expect((await w(claimSql, [past, EPOCH.toISOString(), -3600])).map((r) => r.attempts)).toEqual([
       1,
     ]);
     const ok = (await w("select gestion.ttn_prepared($1::uuid, 1, '<f/>') as v", [inv.id]))[0]!.v;
-    expect(ok).toBe(false);
-    expect((await submission(inv.id)).status).toBe("sending");
+    expect(ok).toBe(true);
+    expect(await submission(inv.id)).toMatchObject({
+      status: "sending",
+      attempts: 1,
+      teif: "<f/>",
+    });
   });
 
   it("T23 R604 the file stored is the file sent: built and signed once, every retry sends the stored file", async () => {

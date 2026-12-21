@@ -124,9 +124,18 @@ export async function runTtnOutbox(
     acted(
       sql`select gestion.ttn_failed(${row.invoice_id}::uuid, ${row.attempts}::int, ${kind}, ${code}, ${now().toISOString()}::timestamptz)`,
     );
-  const settle = (ok: boolean, counter: "accepted" | "rejected" | "unavailable" | "local") => {
+  // A stale claim's answer is dropped; one line with the invoice id says so (no personal data).
+  const stale = (invoiceId: string) => {
+    run.stale += 1;
+    log(`ttn: invoice ${invoiceId} stale claim, answer dropped`);
+  };
+  const settle = (
+    ok: boolean,
+    counter: "accepted" | "rejected" | "unavailable" | "local",
+    invoiceId: string,
+  ) => {
     if (ok) run[counter] += 1;
-    else run.stale += 1;
+    else stale(invoiceId);
   };
 
   for (const row of claimed) {
@@ -141,7 +150,7 @@ export async function runTtnOutbox(
           sql`select gestion.ttn_prepared(${row.invoice_id}::uuid, ${row.attempts}::int, ${teif})`,
         );
         if (!stored) {
-          run.stale += 1;
+          stale(row.invoice_id);
           continue;
         }
       }
@@ -150,7 +159,7 @@ export async function runTtnOutbox(
       if (row.attempts > 1) {
         const found = await withTimeout(client.find(input.number), callTimeoutMs);
         if (found) {
-          settle(await accept(row, found), "accepted");
+          settle(await accept(row, found), "accepted", row.invoice_id);
           continue;
         }
       }
@@ -162,23 +171,23 @@ export async function runTtnOutbox(
         // TTN already has this number: never a real rejection. Take its answer, or retry later.
         const found = await withTimeout(client.find(input.number), callTimeoutMs);
         if (!found) {
-          settle(await fail(row, "local", "duplicate"), "local");
+          settle(await fail(row, "local", "duplicate"), "local", row.invoice_id);
           log(`ttn: invoice ${row.invoice_id} duplicate, not found yet`);
           continue;
         }
         answer = found;
       }
-      settle(await accept(row, answer), "accepted");
+      settle(await accept(row, answer), "accepted", row.invoice_id);
     } catch (error) {
       const name = error instanceof Error ? error.name : "Error";
       if (stage === "ttn" && error instanceof TtnRejectedError) {
-        settle(await fail(row, "rejected", error.code), "rejected");
+        settle(await fail(row, "rejected", error.code), "rejected", row.invoice_id);
       } else if (stage === "ttn" && error instanceof TtnUnavailableError) {
-        settle(await fail(row, "unavailable", name), "unavailable");
+        settle(await fail(row, "unavailable", name), "unavailable", row.invoice_id);
       } else {
         // Not from TTN (TEIF build, signer, the client's own bug): not a TTN outage.
         const ok = await fail(row, "local", name);
-        settle(ok, "local");
+        settle(ok, "local", row.invoice_id);
         log(`ttn: invoice ${row.invoice_id} local error ${name}`);
       }
     }

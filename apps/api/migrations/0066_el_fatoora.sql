@@ -159,19 +159,20 @@ begin
 end $$;
 
 -- Step 1b. Stores the built and signed TEIF BEFORE the first submit: the file stored is the file sent, and a retry reuses it. Only the owner of
--- the claim (`p_attempt`, lease not over on the database clock) and only once (a stored file never changes). False when refused.
+-- the claim (`p_attempt`: a later claim after the lease raises it) and only once (a stored file never changes). False when refused.
 create function gestion.ttn_prepared(p_invoice uuid, p_attempt integer, p_teif text) returns boolean
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 declare
   v_rows integer;
 begin
   update gestion.ttn_submissions set teif = p_teif
-   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() and teif is null;
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and teif is null;
   get diagnostics v_rows = row_count;
   return v_rows > 0;
 end $$;
 
--- Step 2. TTN accepted: only the owner of the claim (status sending, the claimed attempt, lease not over on the database clock, file stored).
+-- Step 2. TTN accepted: only the owner of the claim (status sending, the claimed attempt, file stored). The attempt
+-- alone is the owner: a new claim after the lease raises it; no clock is compared, so a worker clock that drifts cannot block sending.
 -- False otherwise (nothing is changed): a stale worker's answer is dropped.
 create function gestion.ttn_accepted(p_invoice uuid, p_attempt integer, p_reference text, p_qr text, p_at timestamptz) returns boolean
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
@@ -181,7 +182,7 @@ begin
   update gestion.ttn_submissions
      set status = 'accepted', ttn_reference = p_reference, qr_payload = p_qr, accepted_at = p_at,
          lease_until = null, last_error = null
-   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() and teif is not null;
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and teif is not null;
   get diagnostics v_rows = row_count;
   return v_rows > 0;
 end $$;
@@ -201,7 +202,7 @@ begin
     raise exception 'invalid kind' using errcode = '22023';
   end if;
   select * into s from gestion.ttn_submissions
-   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() for update;
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt for update;
   if not found then return false; end if;
   select number, source_order_id into v_number, v_order from gestion.invoices where id = p_invoice;
   if p_kind in ('unavailable', 'local') then
