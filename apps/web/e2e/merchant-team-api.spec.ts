@@ -1,0 +1,443 @@
+import { type Page, type Route } from "@playwright/test";
+import { expect, test } from "./contract";
+import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
+import { LOCALES, VIEWPORTS, checkPage, noOverflow, axe } from "./helpers";
+
+/**
+ * MER6 (PRO-01, PRO-03, EX12): P06 pickup points and P07 team on the API adapter. Every /v1 call is
+ * answered here with page.route: no API runs. The mock tables hold rows these screens must never
+ * show (RV-28). Fake names and phones.
+ */
+
+type Row = Record<string, unknown>;
+type Call = { method: string; path: string; body: Row | null; key: string | null };
+type Reply = { status: number; body?: unknown };
+
+const COMPANY = uuid(1);
+const ADMIN_ID = uuid(11);
+const OTHER_ID = uuid(12);
+
+const err = (status: number, fields: { name: string; reason: string }[] = []) => {
+  const body = apiError(status, fields);
+  body.error.message = "SERVER TEXT, never shown";
+  return body;
+};
+
+const member = (over: Row = {}): Row => ({
+  account_id: ADMIN_ID,
+  name: "Nour Hamdi",
+  phone: "+21620000011",
+  email: "nour.h@example.tn",
+  role: "admin",
+  password_set: true,
+  joined_at: "2026-10-01T09:00:00Z",
+  ...over,
+});
+const OTHER = member({
+  account_id: OTHER_ID,
+  name: "Malek Romdhani",
+  phone: "+21620000012",
+  email: null,
+  role: "user",
+  password_set: false,
+  joined_at: "2026-11-02T09:00:00Z",
+});
+const POINT = {
+  id: uuid(501),
+  label: "Dépôt Lac",
+  text: "5 Rue des Entrepreneurs",
+  landmark: "Portail bleu",
+};
+
+async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row[] } = {}) {
+  const role = opts.role ?? "admin";
+  const userId = role === "admin" ? ADMIN_ID : OTHER_ID;
+  const state = {
+    role,
+    members: [member(), { ...OTHER }],
+    points: opts.points ?? [{ ...POINT }],
+    removed: [] as Row[],
+    calls: [] as Call[],
+    next: new Map<string, Reply>(),
+  };
+  await page.addInitScript(
+    ({ accountId, userId, role }) => {
+      // Once: a later change of the copy must survive a reload.
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId,
+          role,
+          kind: "merchant",
+          contract: "validated",
+          phoneVerified: true,
+          maskedPhone: "+216 20 ••• 011",
+        }),
+      );
+      // Mock rows the api screens must never render (RV-28), keyed as the mock reads them (RV-30).
+      localStorage.setItem(
+        "fg.mock.team",
+        JSON.stringify({
+          "mock-m": {
+            userId: "mock-m",
+            accountId,
+            name: "Mock Fixture Member",
+            phone: "+21620000999",
+            email: null,
+            role: "user",
+            passwordSet: true,
+            joinedAt: "2026-01-01T00:00:00Z",
+            removed: false,
+          },
+        }),
+      );
+      localStorage.setItem(
+        "fg.mock.pickupPoints",
+        JSON.stringify({
+          "mock-p": {
+            id: "mock-p",
+            accountId,
+            label: "Mock Fixture Point",
+            text: "Rue Mock 1",
+            landmark: "",
+          },
+        }),
+      );
+    },
+    { accountId: COMPANY, userId, role },
+  );
+
+  await page.route("**/v1/**", async (route: Route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const raw = request.postData();
+    const body = raw ? (JSON.parse(raw) as Row) : null;
+    const method = request.method();
+    state.calls.push({
+      method,
+      path,
+      body,
+      key: (await request.headerValue("idempotency-key")) ?? null,
+    });
+    const planned = state.next.get(`${method} ${path}`);
+    state.next.delete(`${method} ${path}`);
+    const reply = planned ?? answer(method, path, body);
+    return route.fulfill({
+      status: reply.status,
+      contentType: "application/json",
+      body: reply.body === undefined ? undefined : JSON.stringify(reply.body),
+    });
+  });
+
+  function answer(method: string, path: string, body: Row | null): Reply {
+    if (method === "GET" && path === "/v1/me") {
+      return {
+        status: 200,
+        body: {
+          account_id: COMPANY,
+          user_id: userId,
+          kind: "merchant",
+          role: state.role,
+          contract: "validated",
+          phone_verified: true,
+          name: "Boutique Test",
+          phone: "+21620000011",
+          email: null,
+          google: false,
+          locale: "fr",
+          notifications: NOTIFICATIONS,
+        },
+      };
+    }
+    if (path === "/v1/me/team") {
+      if (method === "GET") return { status: 200, body: state.members };
+      // As the API: a removed person's phone brings them back, the name and e-mail sent ignored.
+      const back = state.removed.findIndex((r) => r.phone === body?.phone);
+      if (back >= 0) {
+        const again = { ...state.removed.splice(back, 1)[0], role: body?.role };
+        state.members.push(again);
+        return { status: 201, body: again };
+      }
+      const row = member({
+        ...(body as Row),
+        account_id: uuid(13),
+        password_set: false,
+        joined_at: "2026-12-21T09:00:00Z",
+      });
+      state.members.push(row);
+      return { status: 201, body: row };
+    }
+    if (path === "/v1/me/pickup-points") {
+      if (method === "GET") return { status: 200, body: state.points };
+      const row = { id: uuid(600), landmark: "", ...(body as Row) };
+      state.points.push(row);
+      return { status: 201, body: row };
+    }
+    const item = /^\/v1\/me\/(team|pickup-points)\/(.+)$/.exec(path);
+    if (item) {
+      const team = item[1] === "team";
+      const list = team ? state.members : state.points;
+      const at = list.findIndex((r) => (team ? r.account_id : r.id) === item[2]);
+      if (at < 0) return { status: 404, body: err(404) };
+      if (method === "DELETE") {
+        const [gone] = list.splice(at, 1);
+        if (team && gone) state.removed.push(gone);
+        return { status: 204 };
+      }
+      list[at] = { ...list[at], ...(body as Row) };
+      return { status: 200, body: list[at] };
+    }
+    // Not faked by this spec: the contract fixture fails the test on this 501.
+    return { status: 501 };
+  }
+
+  return {
+    state,
+    calls: (method: string, path: string) =>
+      state.calls.filter((c) => c.method === method && c.path === path),
+    plan: (key: string, reply: Reply) => state.next.set(key, reply),
+  };
+}
+
+const main = (page: Page) => page.locator("main");
+/** The page column: `main` also holds the space nav and its sign-out button. */
+const content = (page: Page) => page.locator("main h1").locator("..");
+const dialog = (page: Page) => page.locator("dialog[open]");
+const row = (page: Page, name: string) => main(page).getByRole("row").filter({ hasText: name });
+
+async function openTeam(page: Page, locale = "fr") {
+  await page.goto(`/${locale}/pro/equipe`);
+  await expect(row(page, "Malek Romdhani")).toBeVisible();
+}
+async function openPoints(page: Page, locale = "fr") {
+  await page.goto(`/${locale}/pro/points`);
+  await expect(main(page).getByRole("heading", { name: "Dépôt Lac" })).toBeVisible();
+}
+
+test("PRO-01: the team comes from the API, with the phone, the role and the pending invite", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await openTeam(page);
+  await expect(row(page, "Nour Hamdi")).toContainText("Administrateur");
+  await expect(row(page, "Malek Romdhani")).toContainText("Utilisateur");
+  await expect(row(page, "Malek Romdhani")).toContainText("Invitation en attente");
+  await expect(row(page, "Nour Hamdi")).not.toContainText("Invitation en attente");
+  await expect(main(page).locator('[dir="ltr"]', { hasText: "+21620000012" })).toBeVisible();
+  await expect(main(page).getByText("Mock Fixture Member")).toHaveCount(0);
+  for (const name of ["Points d'enlèvement", "Équipe"]) {
+    await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
+  }
+});
+
+test("PRO-01: invite, taken phone, then the same content keeps its key (R101, R202)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Inviter" }).click();
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(main(page).getByRole("textbox", { name: "Nom", exact: true })).toBeFocused();
+  await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel Ben Ali");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
+
+  api.plan("POST /v1/me/team", {
+    status: 422,
+    body: err(422, [{ name: "phone", reason: "phoneTaken" }]),
+  });
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(main(page).getByText("Un compte existe déjà avec ce numéro.")).toBeVisible();
+  await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
+
+  api.plan("POST /v1/me/team", { status: 500, body: err(500) });
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(main(page).getByText("L'enregistrement a échoué.")).toBeVisible();
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(row(page, "Amel Ben Ali")).toContainText("Invitation en attente");
+
+  const posts = api.calls("POST", "/v1/me/team");
+  expect(posts.map((c) => c.body)).toEqual(
+    Array(3).fill({ name: "Amel Ben Ali", phone: "+21620000013", email: null, role: "user" }),
+  );
+  expect(posts[0]?.key).toBeTruthy();
+  expect(new Set(posts.map((c) => c.key)).size).toBe(1);
+});
+
+test("PRO-01: a taken e-mail shows on the e-mail field", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Inviter" }).click();
+  await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
+  await main(page).getByRole("textbox", { name: "E-mail (facultatif)" }).fill("a@example.tn");
+  api.plan("POST /v1/me/team", {
+    status: 422,
+    body: err(422, [{ name: "email", reason: "emailTaken" }]),
+  });
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(main(page).getByRole("textbox", { name: "E-mail (facultatif)" })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(main(page).getByText("Un compte existe déjà avec cette adresse")).toBeVisible();
+});
+
+test("PRO-01: too many invites is an inline message; the form stays filled", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Inviter" }).click();
+  await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel Ben Ali");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
+  api.plan("POST /v1/me/team", { status: 429, body: apiError(429) });
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(content(page).getByRole("alert")).toHaveText(
+    "Trop d'invitations en peu de temps. Réessayez plus tard.",
+  );
+  await expect(main(page).getByRole("textbox", { name: "Nom", exact: true })).toHaveValue(
+    "Amel Ben Ali",
+  );
+  await expect(row(page, "Amel Ben Ali")).toHaveCount(0);
+});
+
+test("EX12 PRO-01: a removed person is invited again and comes back", async ({ page }) => {
+  await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(row(page, "Malek Romdhani")).toHaveCount(0);
+  await main(page).getByRole("button", { name: "Inviter" }).click();
+  await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Autre Nom");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 012");
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(row(page, "Malek Romdhani")).toBeVisible();
+  await expect(row(page, "Autre Nom")).toHaveCount(0);
+});
+
+test("EX12: role change and removal; the last admin is refused inline", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+
+  await main(page).getByRole("button", { name: "Gérer Nour Hamdi" }).click();
+  await main(page).getByRole("combobox", { name: "Rôle" }).selectOption("user");
+  api.plan(`PATCH /v1/me/team/${ADMIN_ID}`, {
+    status: 409,
+    body: err(409, [{ name: "role", reason: "lastAdmin" }]),
+  });
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByText("doit garder au moins un administrateur")).toBeVisible();
+  await main(page).getByRole("button", { name: "Annuler" }).click();
+
+  await main(page).getByRole("button", { name: "Retirer Nour Hamdi" }).click();
+  api.plan(`DELETE /v1/me/team/${ADMIN_ID}`, {
+    status: 409,
+    body: err(409, [{ name: "role", reason: "lastAdmin" }]),
+  });
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(main(page).getByText("doit garder au moins un administrateur")).toBeVisible();
+  await expect(row(page, "Nour Hamdi")).toBeVisible();
+
+  await main(page).getByRole("button", { name: "Gérer Malek Romdhani" }).click();
+  await main(page).getByRole("combobox", { name: "Rôle" }).selectOption("admin");
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row(page, "Malek Romdhani")).toContainText("Administrateur");
+  expect(api.calls("PATCH", `/v1/me/team/${OTHER_ID}`).map((c) => c.body)).toEqual([
+    { role: "admin" },
+  ]);
+
+  await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
+  await dialog(page).getByRole("button", { name: "Non, garder" }).click();
+  expect(api.calls("DELETE", `/v1/me/team/${OTHER_ID}`)).toHaveLength(0);
+  await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(row(page, "Malek Romdhani")).toHaveCount(0);
+  expect(api.calls("DELETE", `/v1/me/team/${OTHER_ID}`)).toHaveLength(1);
+});
+
+test("EX12: an admin who becomes a user loses the write buttons at once (RV-33)", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Gérer Nour Hamdi" }).click();
+  await main(page).getByRole("combobox", { name: "Rôle" }).selectOption("user");
+  api.state.role = "user";
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row(page, "Nour Hamdi")).toContainText("Utilisateur");
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("EX12: a 403 (demoted elsewhere) says so and removes the write buttons", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openPoints(page);
+  api.plan(`DELETE /v1/me/pickup-points/${POINT.id}`, { status: 403, body: err(403) });
+  api.state.role = "user";
+  await main(page).getByRole("button", { name: "Supprimer Dépôt Lac" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("Vous n'avez pas le droit");
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("EX12: a user reads both screens without any button", async ({ page }) => {
+  await fakeApi(page, { role: "user" });
+  await openTeam(page);
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+  await openPoints(page);
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("PRO-03: add, edit and delete a pickup point", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openPoints(page);
+  await expect(main(page).getByText("Mock Fixture Point")).toHaveCount(0);
+  await main(page).getByRole("button", { name: "Ajouter un point" }).click();
+  await main(page).getByLabel("Nom du point").fill("Boutique");
+  await main(page).getByRole("textbox").nth(1).fill("Avenue Habib Bourguiba");
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByRole("heading", { name: "Boutique" })).toBeVisible();
+  expect(api.calls("POST", "/v1/me/pickup-points").map((c) => c.body)).toEqual([
+    { label: "Boutique", text: "Avenue Habib Bourguiba", landmark: "" },
+  ]);
+
+  await main(page).getByRole("button", { name: "Modifier Boutique" }).click();
+  await main(page).getByLabel("Nom du point").fill("Magasin");
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByRole("heading", { name: "Magasin" })).toBeVisible();
+
+  await main(page).getByRole("button", { name: "Supprimer Magasin" }).click();
+  await expect(dialog(page)).toContainText("Supprimer ce point d'enlèvement ?");
+  await dialog(page).getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(main(page).getByRole("heading", { name: "Magasin" })).toHaveCount(0);
+  expect(api.state.calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+});
+
+test("PRO-03: an empty list shows the empty state, not the mock rows (RV-28)", async ({ page }) => {
+  await fakeApi(page, { points: [] });
+  await page.goto("/fr/pro/points");
+  await expect(main(page).getByText("Aucun point d'enlèvement.")).toBeVisible();
+  await expect(main(page).getByText("Mock Fixture Point")).toHaveCount(0);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`PRO-01 PRO-03 EX12: P06 and P07 ${locale.code} ${viewport.width}px, axe, no overflow`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await fakeApi(page);
+      await openPoints(page, locale.code);
+      await checkPage(page, locale, `P06-Points-api-${locale.code}-${viewport.width}`);
+      await openTeam(page, locale.code);
+      await checkPage(page, locale, `P07-Equipe-api-${locale.code}-${viewport.width}`);
+      // The invite form and the confirm dialog too.
+      await content(page)
+        .getByRole("button", { name: locale.code === "fr" ? "Inviter" : "دعوة" })
+        .click();
+      await expect(content(page).locator("form[aria-labelledby]")).toBeVisible();
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page), "axe, invite form").toEqual([]);
+    });
+  }
+}

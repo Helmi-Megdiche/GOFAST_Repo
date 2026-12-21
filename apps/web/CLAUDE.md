@@ -35,7 +35,7 @@ apps/web/
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
    │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
    │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
-   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01 skeleton), noindex
+   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01 skeleton), pro/points (P06), pro/equipe (P07), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
    │        └─ commander/   entry (first incomplete step), expediteur, destinataire, colis, service,
    │                        verification, code, confirmation, hors-zone (W11 to W17), all noindex
@@ -76,7 +76,7 @@ apps/web/
 - The mock "server" keeps its tables in localStorage on this device (`lib/data/mock-db.ts`):
   `fg.mock.accounts`, `fg.mock.codes` (no code is stored: the n-th code sent is a fixture),
   `fg.mock.orders`, `fg.mock.idempotency`, and since ESP-00 the order model: `fg.mock.accountOrders`,
-  `parcels`, `missions`, `statusEvents`, `deliveryCodes`, `recipientLinks`, `outbox`, since ESP-02 `addresses` and `recipients` (the address book, scoped by `accountId`), since ESP-05/06 `invoices`, `invoiceLines`, `creditNotes` (readers only: no writer of an issued invoice, R602), `tickets`, `ticketMessages`, `ticketKeys` (seed `fg.mock.seed.billing`), plus `fg.mock.seed`
+  `parcels`, `missions`, `statusEvents`, `deliveryCodes`, `recipientLinks`, `outbox`, since ESP-02 `addresses` and `recipients` (the address book, scoped by `accountId`), since ESP-05/06 `invoices`, `invoiceLines`, `creditNotes` (readers only: no writer of an issued invoice, R602), `tickets`, `ticketMessages`, `ticketKeys` (seed `fg.mock.seed.billing`), since MER6 `team` and `pickupPoints` (saved rows over the account holder and the fixtures; a removed member or an archived point is kept), plus `fg.mock.seed`
   ("orders-v1": the fixture orders are built once through `transition`) and `fg.mock.failNext:<op>`.
   The session is `fg.mock.session` (account id, user id, role, kind, contract,
   verified flag, masked phone only); sign-out never touches the `fg.mock.*` tables. The draft is `fg.order.draft.v1`. Nothing else.
@@ -245,6 +245,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
 | C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`; no attachment, no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |
 | C04, C05 invoices | hidden | finance routes (Ala) |
+| P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a light-account route (CMD-03) and a return-balance route (R605) |
 | Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is hidden under `account` | an e-mail route (#125) |
