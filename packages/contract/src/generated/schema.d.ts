@@ -1034,6 +1034,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcels/{id}/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a returning parcel is back with the sender
+         * @description INV4 (R501, R605, R606, R607, DR10). Staff record that a parcel on its way back (`returning`) was handed back to the sender, at the depot or by a driver. The parcel goes to `returned`; when it was the order's last open parcel, the order ends (`returned` or `partially_delivered`) and its invoice is issued at commit (R601). `fault` says who caused the return (R606). `none`: the freight stays due and the return fee the order announced (R504) is charged to the sender, also when the recipient refused a parcel whose freight they were to pay (R607); for an individual the fee counts in the return balance at once (R605). `gofast`: no return fee is charged; the freight is corrected by a credit note through the usual three people (R803) and money already received is paid back with a traced refund (`POST /v1/refunds`). PROVISIONAL (INV4): the fee is the one in the price settings when the order was created; a fee of 0 charges nothing. Replay by state: a parcel already `returned` answers 200 again with nothing written. Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` when `fault` is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturning`.
+         */
+        post: operations["handBackParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcels/{id}/loss-declarations": {
         parameters: {
             query?: never;
@@ -1325,6 +1345,26 @@ export interface paths {
          * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended.
          */
         patch: operations["updateRecipientLink"];
+        trace?: never;
+    };
+    "/v1/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a traced refund of an issued credit note
+         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); a refund is never more than the credit note less its other refunds, nor more than what the customer paid beyond what is still owed on the invoice (payments less the invoice total net of issued credit notes, less refunds); no cancel route and no list yet (the back-office screens, INV5). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` on `refunded_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["createRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/services": {
@@ -3114,6 +3154,12 @@ export interface components {
             reason_code: components["schemas"]["FailureReasonCode"];
             reason_note: string | null;
         };
+        /** @description INV4, DR10. `from` is the state the agent saw (RV-25), `returning`. `reason` is free text, required when `fault` is `gofast` (what GOFAST did wrong), stored as the note of the event. */
+        ParcelHandBack: {
+            fault: components["schemas"]["ReturnFault"];
+            from: components["schemas"]["ParcelStatus"];
+            reason?: components["schemas"]["StaffReason"];
+        };
         /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
         ParcelMove: {
             from: components["schemas"]["ParcelStatus"];
@@ -3506,12 +3552,45 @@ export interface components {
             answer_by: components["schemas"]["UtcTimestamp"];
             windows: components["schemas"]["TimeWindow"][];
         };
+        Refund: {
+            amount_millimes: components["schemas"]["Money"];
+            credit_note_id: components["schemas"]["ResourceId"];
+            credit_note_number: string;
+            entered_at: components["schemas"]["UtcTimestamp"];
+            entered_by: components["schemas"]["PaymentActor"];
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            method: components["schemas"]["PaymentMethod"];
+            reference: string;
+            /** Format: date */
+            refunded_on: string;
+        };
+        /** @description R606 "un remboursement tracé", with the fields of R608 (mode, reference, date). */
+        RefundCreateRequest: {
+            /** @description At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what can be refunded (422 `exceedsRefundable`). */
+            amount_millimes: components["schemas"]["Money"];
+            credit_note_id: components["schemas"]["ResourceId"];
+            method: components["schemas"]["PaymentMethod"];
+            /** @description The transfer or cheque number, or the cash receipt number. Blank after trimming is 400 VALIDATION_FAILED `required`. */
+            reference: string;
+            /**
+             * Format: date
+             * @description The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`).
+             */
+            refunded_on: string;
+        };
         /** Format: uuid */
         ResourceId: string;
         /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
         ReturnBalance: {
             return_balance_millimes: components["schemas"]["Money"];
         };
+        /**
+         * @description R606. Who caused the return. `none`: the sender, the recipient (a refusal, R607) or nobody; the freight stays due and the return fee is charged. `gofast`: GOFAST is at fault; no return fee, a credit note and a traced refund follow.
+         * @enum {string}
+         */
+        ReturnFault: "none" | "gofast";
         /** @description The body of a RULE_REFUSED answer. The code is fixed by the status. */
         RuleRefusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -5748,6 +5827,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    handBackParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelHandBack"];
+            };
+        };
+        responses: {
+            /** @description The parcel is `returned`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     declareLoss: {
         parameters: {
             query?: never;
@@ -6253,6 +6364,39 @@ export interface operations {
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRefund: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The refund is recorded. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

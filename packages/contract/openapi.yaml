@@ -159,6 +159,8 @@ paths:
     $ref: paths/parcel-return.yaml
   /v1/parcels/{id}/found:
     $ref: paths/parcel-found.yaml
+  /v1/parcels/{id}/hand-back:
+    $ref: paths/parcel-hand-back.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
   /v1/recipient-links/{token}:
@@ -223,6 +225,8 @@ paths:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
     $ref: paths/payment-cancel.yaml
+  /v1/refunds:
+    $ref: paths/refunds.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:

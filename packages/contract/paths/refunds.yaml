@@ -1,0 +1,34 @@
+post:
+  operationId: createRefund
+  summary: Record a traced refund of an issued credit note
+  description: >-
+    INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its
+    mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); a refund is never
+    more than the credit note less its other refunds, nor more than what the customer paid beyond what is still owed on the invoice (payments
+    less the invoice total net of issued credit notes, less refunds); no cancel route and no list yet (the back-office screens, INV5).
+    Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422
+    RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`,
+    `futureDate` on `refunded_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/refund.yaml#/RefundCreateRequest" }
+  responses:
+    "201":
+      description: The refund is recorded. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/refund.yaml#/Refund" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

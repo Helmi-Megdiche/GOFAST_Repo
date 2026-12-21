@@ -67,6 +67,23 @@ ParcelReturn:
   properties:
     from: { $ref: "common.yaml#/ParcelStatus" }
     reason: { $ref: "#/StaffReason" }
+ReturnFault:
+  type: string
+  enum: [none, gofast]
+  description: >-
+    R606. Who caused the return. `none`: the sender, the recipient (a refusal, R607) or nobody; the freight stays due and the return fee is
+    charged. `gofast`: GOFAST is at fault; no return fee, a credit note and a traced refund follow.
+ParcelHandBack:
+  type: object
+  description: >-
+    INV4, DR10. `from` is the state the agent saw (RV-25), `returning`. `reason` is free text, required when `fault` is `gofast` (what GOFAST
+    did wrong), stored as the note of the event.
+  required: [from, fault]
+  additionalProperties: false
+  properties:
+    from: { $ref: "common.yaml#/ParcelStatus" }
+    fault: { $ref: "#/ReturnFault" }
+    reason: { $ref: "#/StaffReason" }
 AssignmentVia:
   type: string
   description: >-

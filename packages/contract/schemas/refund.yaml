@@ -1,0 +1,55 @@
+# INV4 (R606, R608): a traced refund, money GOFAST pays back against an issued credit note. Names are unique across all schema files.
+RefundCreateRequest:
+  type: object
+  description: R606 "un remboursement tracé", with the fields of R608 (mode, reference, date).
+  required: [credit_note_id, amount_millimes, method, reference, refunded_on]
+  additionalProperties: false
+  properties:
+    credit_note_id: { $ref: "common.yaml#/ResourceId" }
+    amount_millimes:
+      description: At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what can be refunded (422 `exceedsRefundable`).
+      minimum: 1
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    method: { $ref: "payment.yaml#/PaymentMethod" }
+    reference:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: The transfer or cheque number, or the cash receipt number. Blank after trimming is 400 VALIDATION_FAILED `required`.
+    refunded_on:
+      type: string
+      format: date
+      description: The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`).
+Refund:
+  type: object
+  required:
+    [
+      id,
+      credit_note_id,
+      credit_note_number,
+      invoice_id,
+      invoice_number,
+      amount_millimes,
+      method,
+      reference,
+      refunded_on,
+      entered_by,
+      entered_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    credit_note_id: { $ref: "common.yaml#/ResourceId" }
+    credit_note_number:
+      type: string
+      pattern: "^AV-[0-9]{4}-[0-9]{7}$"
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number:
+      type: string
+      pattern: "^FAC-[0-9]{4}-[0-9]{7}$"
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    method: { $ref: "payment.yaml#/PaymentMethod" }
+    reference: { type: string }
+    refunded_on: { type: string, format: date }
+    entered_by: { $ref: "payment.yaml#/PaymentActor" }
+    entered_at: { $ref: "common.yaml#/UtcTimestamp" }
