@@ -1,0 +1,48 @@
+post:
+  operationId: createOrderImport
+  summary: Import orders from a CSV or Excel file (PRO-02)
+  description: >-
+    MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by
+    every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is
+    created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line
+    is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later
+    with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would
+    pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders.
+    Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped.
+    The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and
+    creates nothing more; each created order also keeps its own scope, so no line is ever created twice. Refusals of the whole file, with
+    nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `badType` (neither CSV nor xlsx, read from the content),
+    `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on
+    `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields.
+    422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends
+    before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104).
+    PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by
+    its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and
+    the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema: { $ref: "../schemas/order-import.yaml#/OrderImportInput" }
+        encoding:
+          file:
+            contentType: text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+  responses:
+    "201":
+      description: >-
+        The file is read and every line has its answer. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order-import.yaml#/OrderImport" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
