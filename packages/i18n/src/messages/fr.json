@@ -2998,6 +2998,10 @@
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
       }
     },
     "payments": {
@@ -3083,7 +3087,33 @@
       "emptyInvoice": "Aucun règlement enregistré sur cette facture.",
       "dateMethod": "<date></date> · {method}",
       "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
-      "emptyNone": "Aucun règlement enregistré pour le moment."
+      "emptyNone": "Aucun règlement enregistré pour le moment.",
+      "receipt": {
+        "label": "Reçu",
+        "of": "Reçu {number}"
+      }
+    },
+    "accounting": {
+      "title": "Comptabilité",
+      "journalLater": "Le journal comptable viendra plus tard.",
+      "export": {
+        "title": "Export expert-comptable",
+        "from": "Du",
+        "to": "Au",
+        "kindsLabel": "Fichiers CSV à télécharger",
+        "kinds": {
+          "invoices": "Factures",
+          "creditNotes": "Avoirs",
+          "payments": "Règlements",
+          "refunds": "Remboursements"
+        },
+        "errors": {
+          "badDate": "Choisissez deux dates valides.",
+          "order": "La date de fin doit être égale ou postérieure à la date de début.",
+          "tooLong": "La période ne peut pas dépasser {max} jours."
+        },
+        "error": "L'export a échoué. Réessayez."
+      }
     }
   },
   "driverApp": {

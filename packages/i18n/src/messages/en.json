@@ -2998,6 +2998,10 @@
         "scanDown": "The file scan is unavailable. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
       }
     },
     "payments": {
@@ -3083,7 +3087,33 @@
       "emptyInvoice": "No payment recorded on this invoice.",
       "dateMethod": "<date></date> · {method}",
       "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
-      "emptyNone": "No payment recorded yet."
+      "emptyNone": "No payment recorded yet.",
+      "receipt": {
+        "label": "Receipt",
+        "of": "Receipt {number}"
+      }
+    },
+    "accounting": {
+      "title": "Accounting",
+      "journalLater": "The accounting journal will come later.",
+      "export": {
+        "title": "Export for the chartered accountant",
+        "from": "From",
+        "to": "To",
+        "kindsLabel": "CSV files to download",
+        "kinds": {
+          "invoices": "Invoices",
+          "creditNotes": "Credit notes",
+          "payments": "Payments",
+          "refunds": "Refunds"
+        },
+        "errors": {
+          "badDate": "Choose two valid dates.",
+          "order": "The end date must be on or after the start date.",
+          "tooLong": "The period cannot be longer than {max} days."
+        },
+        "error": "The export failed. Try again."
+      }
     }
   },
   "driverApp": {
