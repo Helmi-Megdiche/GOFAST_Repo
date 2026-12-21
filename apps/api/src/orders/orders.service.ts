@@ -472,6 +472,42 @@ export class OrdersService {
         return done.order;
       }
     }
+    const { at, quote, codMillimes, account, customer, needsProof, returnFeeApplies } =
+      await this.admit(actor, body, phone);
+    const proofId = body.phone_check_id ?? null;
+
+    // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
+    // account is marked verified only when the proved phone is the account's own.
+    if (needsProof && proofId) {
+      // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
+      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
+        throw refuse("phone_check_id", "invalid");
+    }
+
+    return this.write(actor, body, ctx.scope, at, quote, codMillimes, {
+      verifiedBefore: account.phoneVerified,
+      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
+      returnFeeApplies,
+      customer,
+    });
+  }
+
+  /**
+   * MER5 (PRO-02): every check of a signed-in create and its price, with nothing written: what a dry run of an import asks
+   * about one line. A body that needs a phone proof and has none is refused like a create.
+   */
+  async check(actor: Actor, body: OrderCreate): Promise<void> {
+    await this.admit(actor, body, false);
+  }
+
+  /** MER5 (PRO-02): the order an earlier call made with this scope, so a retried import does not check or create it again. */
+  async findCreated(actor: Actor, scope: string): Promise<OrderOut | null> {
+    return (await this.d.port.findByScope(actor, scope))?.order ?? null;
+  }
+
+  /** Every refusal of a signed-in create that comes before the phone proof is spent, and what the write then needs. */
+  private async admit(actor: Actor, body: OrderCreate, phone: boolean) {
+    const { port } = this.d;
     const at = this.now();
     // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
     let target: PhoneCustomer | null = null;
@@ -538,20 +574,7 @@ export class OrdersService {
         : actor.role === "merchant" && account.role === "merchant",
     );
 
-    // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
-    // account is marked verified only when the proved phone is the account's own.
-    if (needsProof && proofId) {
-      // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
-      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
-        throw refuse("phone_check_id", "invalid");
-    }
-
-    return this.write(actor, body, ctx.scope, at, quote, codMillimes, {
-      verifiedBefore: account.phoneVerified,
-      markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
-      returnFeeApplies,
-      customer,
-    });
+    return { at, quote, codMillimes, account, customer, needsProof, returnFeeApplies };
   }
 
   /**

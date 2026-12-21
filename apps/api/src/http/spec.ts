@@ -39,8 +39,13 @@ export type Operation = {
   /**
    * GH-27: set when the body is `multipart/form-data` (and then the only content type). The binary properties are the file parts
    * (read by the multipart parser into `req.uploads`); every other property is a text field, in `req.body` and checked by `body`.
+   * A text field of an integer property is read as an integer when it is digits only (bodies are never coerced by the guard).
    */
-  multipart: { fileFields: Set<string>; textFields: Set<string> } | null;
+  multipart: {
+    fileFields: Set<string>;
+    textFields: Set<string>;
+    integerFields?: Set<string>;
+  } | null;
   /**
    * GH-205: the operation lists the `driverBearer` scheme, so `Authorization: Bearer` is read on it (driver sessions only). On
    * every other operation the header is ignored and only the cookie counts.
@@ -114,9 +119,13 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
         const schema = deref(json as Json);
         const fileFields = new Set<string>();
         const textFields = new Set<string>();
-        for (const [name, prop] of Object.entries<Json>(schema.properties ?? {}))
-          (deref(prop).format === "binary" ? fileFields : textFields).add(name);
-        multipart = { fileFields, textFields };
+        const integerFields = new Set<string>();
+        for (const [name, prop] of Object.entries<Json>(schema.properties ?? {})) {
+          const resolved = deref(prop);
+          (resolved.format === "binary" ? fileFields : textFields).add(name);
+          if (resolved.type === "integer") integerFields.add(name);
+        }
+        multipart = { fileFields, textFields, integerFields };
       }
       const params = ((op.parameters ?? []) as Json[]).map(deref).map((p) => ({
         name: p.name as string,

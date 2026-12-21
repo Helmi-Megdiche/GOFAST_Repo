@@ -1135,6 +1135,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/order-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import orders from a CSV or Excel file (PRO-02)
+         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
+         */
+        post: operations["createOrderImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/order-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the report of an import
+         * @description MER5 (PRO-02, EX08). The report of one import, as `createOrderImport` answered it. Only the members of the company that made it read it: any other caller gets 404 NOT_FOUND (EX08: out of scope is 404), the same as an unknown id.
+         */
+        get: operations["getOrderImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -3524,6 +3564,77 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
+        OrderImport: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            dry_run: boolean;
+            /** @description The name of the uploaded file, as sent (shown on P03); at most 255 characters kept. */
+            file_name: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description Data lines read (empty lines not counted). */
+            line_count: number;
+            /** @description Every data line, in the order of the file. */
+            lines: components["schemas"]["OrderImportLine"][];
+            refused_count: number;
+            /** @description The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the */
+            total_millimes: components["schemas"]["Money"];
+            /** @description Lines `valid` (dry run) or `created`. */
+            valid_count: number;
+        };
+        /** @description The import (PRO-02), as `multipart/form-data`: one file part named `file` and text fields, each sent once. The fields are shared by every line of the file (screen P02: "Tous les colis partent de ..."). PROVISIONAL (MER5): the cahier names the import, not its fields. */
+        OrderImportInput: {
+            /** @description Optional, for the real send (RV-05, R205): the `total_millimes` the merchant saw in the dry run, in millimes, sent as decimal digits (a multipart text field; the server reads digits only as an integer, anything else is 400 `type`). When the lines that pass would cost another total (the grid or the file changed), the answer is 422 RULE_REFUSED `quoteChanged` on this field and nothing is created. Ignored in a dry run. */
+            accepted_total_millimes?: components["schemas"]["Money"];
+            /**
+             * @description "true" checks and prices every line and creates nothing (screen P03).
+             * @default false
+             * @enum {string}
+             */
+            dry_run: "true" | "false";
+            /**
+             * Format: binary
+             * @description One CSV (UTF-8, comma or semicolon, first line = the header) or Excel .xlsx file (first sheet, first line = the header), told apart by its first bytes, not by its name. At most 10 MB and 1 000 data lines (GOFAST answers, "Import"). The columns, by header name (case, accents, spaces and dashes do not count; French or English names): `nom` or `name` (recipient), `telephone` or `phone` (8 digits or +216 and 8 digits), `adresse` or `address`, `ville` or `city` (the name of an active délégation), `contenu` or `content`, `poids_kg` or `weight_kg` (a decimal number of kilograms, dot or comma, at most 3 decimals) are required; `cod_tnd` (cash on delivery in dinars, dot or comma, at most 3 decimals, converted to integer millimes, empty or 0 = none; more decimals answer `notNumber`), `repere` or `landmark` and `instructions` are optional. Other columns are ignored. One parcel per line.
+             */
+            file: string;
+            parcel_type: components["schemas"]["ParcelTypeCode"];
+            /**
+             * @description `account` needs an approved contract (R104). `cashDelivery` is not offered by the import: it needs the R607 acceptance for each order (provisional).
+             * @enum {string}
+             */
+            payment_mode: "account" | "cashPickup";
+            /** @description The pickup address of every parcel (the merchant's pickup point; pickup points are MER6). */
+            pickup_address: string;
+            pickup_end_at: components["schemas"]["UtcTimestamp"];
+            /** @default  */
+            pickup_landmark: string;
+            pickup_start_at: components["schemas"]["UtcTimestamp"];
+            /** @description The délégation of the pickup, from the catalog's `zones`. */
+            pickup_zone_id: components["schemas"]["ResourceId"];
+            /**
+             * @description The service of every order. `scheduled` needs a slot per order and is not offered by the import (provisional).
+             * @enum {string}
+             */
+            service: "express" | "standard";
+        };
+        OrderImportLine: {
+            /** @description The `ville` cell as written (trimmed); null when empty. */
+            city: string | null;
+            /** @description Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`, `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required` (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy` (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder` for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on `order` when the grid has no price for that service and délégation). */
+            errors: components["schemas"]["FieldError"][];
+            /** @description The line number in the file, the header being line 1, so the merchant finds the line in the spreadsheet. */
+            line: number;
+            order_id: components["schemas"]["ResourceId"] | null;
+            /** @description The price of the order (`valid` or `created`); null for a refused line. */
+            price_millimes: components["schemas"]["Money"] | null;
+            /** @description The `nom` cell as written (trimmed), to tell the lines apart on screen; null when empty. */
+            recipient_name: string | null;
+            status: components["schemas"]["OrderImportLineStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"] | null;
+        };
+        /**
+         * @description `valid`: checked and priced in a dry run, nothing created. `created`: the order exists. `refused`: the line has at least one error and nothing was created for it.
+         * @enum {string}
+         */
+        OrderImportLineStatus: "valid" | "created" | "refused";
         OrderList: {
             items: components["schemas"]["Order"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -6530,6 +6641,67 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createOrderImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["OrderImportInput"];
+            };
+        };
+        responses: {
+            /** @description The file is read and every line has its answer. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderImport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderImport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

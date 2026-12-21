@@ -261,6 +261,10 @@ paths:
     $ref: paths/cod-payout.yaml
   /v1/cod-payouts/{id}/transfer:
     $ref: paths/cod-payout-transfer.yaml
+  /v1/order-imports:
+    $ref: paths/order-imports.yaml
+  /v1/order-imports/{id}:
+    $ref: paths/order-import.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.

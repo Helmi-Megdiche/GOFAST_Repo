@@ -5,8 +5,11 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ApiError, type FieldError } from "./errors.ts";
 import type { Operation } from "./spec.ts";
 
-/** A file part, read whole into memory (at most `maxFileBytes`) with its sha256. Its name and declared type are not kept. */
-export type Upload = { field: string; bytes: Buffer; size: number; sha256: string };
+/**
+ * A file part, read whole into memory (at most `maxFileBytes`) with its sha256. Its declared type is not kept. `name` is what the
+ * sender calls it (shown back by the import report, MER5): never a path, never a type.
+ */
+export type Upload = { field: string; bytes: Buffer; size: number; sha256: string; name?: string };
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -22,6 +25,8 @@ declare module "fastify" {
 export type MultipartLimits = {
   /** The size of one file; one byte more is refused while reading (GH-27: MAX_ATTACHMENT_BYTES). */
   maxFileBytes: number;
+  /** Operations whose contract allows another file size than `maxFileBytes` (MER5: the import takes 10 MB). */
+  maxFileBytesByOperation?: ReadonlyMap<string, number>;
   /** The size of one text field (bytes). */
   maxFieldBytes: number;
   /**
@@ -58,7 +63,7 @@ const refuse = (fields: FieldError[]) => new ApiError("VALIDATION_FAILED", field
  * `maxFileBytes` stops the read and answers 400 (`<field>`, `tooLarge`), a second file 400 (`<field>`, `tooMany`), a file part under a
  * name the contract does not declare as binary 400 (`<name>`, `unexpectedFile`), a text field sent twice 400 (`<name>`, `duplicate`),
  * a text field over `maxFieldBytes` 400 (`<name>`, `maxLength`). The text fields become `req.body` (strings, checked against the
- * contract by the guard) and the files `req.uploads`.
+ * contract by the guard; digits only in an integer property become that integer) and the files `req.uploads`.
  */
 /** After a refusal, how much more of the body is read before the connection is closed. */
 const DRAIN_MAX_BYTES = 1024 * 1024;
@@ -132,6 +137,9 @@ export function registerMultipart(
       }
       const fileFields = op.multipart.fileFields;
       const textFields = op.multipart.textFields;
+      const integerFields = op.multipart.integerFields;
+      const maxFileBytes =
+        limits.maxFileBytesByOperation?.get(op.operationId) ?? limits.maxFileBytes;
       let finished = false;
       let deadline: NodeJS.Timeout | undefined;
       const finish = (err: Error | null, body?: unknown) => {
@@ -173,10 +181,12 @@ export function registerMultipart(
       try {
         bb = busboy({
           headers: req.headers as busboy.BusboyConfig["headers"],
+          // a file name is UTF-8 as browsers send it (the default would read Arabic and accents as latin1)
+          defParamCharset: "utf8",
           limits: {
             // busboy marks a file truncated as soon as it REACHES the limit: one byte more, so exactly maxFileBytes passes and
             // maxFileBytes + 1 is refused (the read stops there: nothing past it is kept).
-            fileSize: limits.maxFileBytes + 1,
+            fileSize: maxFileBytes + 1,
             files: 1,
             fields: textFields.size,
             // busboy emits `partsLimit` when the count REACHES the limit (and `fieldsLimit`, `filesLimit` only past it): every text
@@ -191,7 +201,7 @@ export function registerMultipart(
         finish(refuse([{ name: "body", reason: "invalidBody" }]));
         return;
       }
-      const body: Record<string, string> = {};
+      const body: Record<string, string | number> = {};
       const uploads: Upload[] = [];
       const reading: Promise<void>[] = [];
 
@@ -225,6 +235,7 @@ export function registerMultipart(
                   bytes: Buffer.concat(chunks, size),
                   size,
                   sha256: hash.digest("hex"),
+                  name: info.filename,
                 });
               resolve();
             });
@@ -236,7 +247,9 @@ export function registerMultipart(
         if (info.valueTruncated) return finish(refuse([{ name, reason: "maxLength" }]));
         if (fileFields.has(name)) return finish(refuse([{ name, reason: "type" }]));
         if (Object.hasOwn(body, name)) return finish(refuse([{ name, reason: "duplicate" }]));
-        body[name] = value;
+        // anything but plain digits stays a string: the guard answers 400 `type`
+        const integer = integerFields?.has(name) && /^\d+$/.test(value) ? Number(value) : null;
+        body[name] = integer !== null && Number.isSafeInteger(integer) ? integer : value;
       });
       bb.on("filesLimit", () =>
         finish(refuse([{ name: [...fileFields][0] ?? "file", reason: "tooMany" }])),
