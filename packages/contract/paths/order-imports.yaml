@@ -24,7 +24,7 @@ post:
     429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After`
     (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read.
     Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance`
-    `available_millimes`); a line whose price would pass it is refused on `payment_mode` `creditLimitExceeded`, in the dry run too,
+    `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too,
     and the lines after it are still counted. Each created order is checked again when it is written.
     PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by
     its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and

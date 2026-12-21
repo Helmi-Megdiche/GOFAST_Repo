@@ -84,9 +84,11 @@ AccountPayment:
   type: string
   enum: [allowed, contractRequired, invoiceOverdue, creditLimitReached]
   description: >-
-    Whether the company may order on account now (R104, R211). `contractRequired`: no approved contract (R104). `invoiceOverdue`: a
+    Whether the company may order on account now (R104, R211). When several apply, the first wins: `contractRequired`, then
+    `invoiceOverdue`, then `creditLimitReached`; `createOrder` refuses in the same order. `contractRequired`: no approved contract (R104). `invoiceOverdue`: a
     monthly invoice is unpaid after its `due_on`. `creditLimitReached`: nothing is left of the limit (`available_millimes` 0); an
-    order is still refused when its own total is above what is left (`creditLimitExceeded` on `createOrder`).
+    order is still refused when its own total is above what is left (`creditLimitExceeded` on `createOrder`, a
+    different name on purpose: the order's refusal, not the company's state).
 CreditBalance:
   type: object
   required:

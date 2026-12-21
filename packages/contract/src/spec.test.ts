@@ -1352,6 +1352,12 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       expect(String(op.description), reason).toContain(reason);
   });
 
+  it("MER3 R211: createOrderImport names its credit refusals", () => {
+    const op = operations.find((o) => o.id === "createOrderImport")?.op as Json;
+    for (const reason of ["contractRequired", "invoiceOverdue", "creditLimitExceeded"])
+      expect(String(op.description), reason).toContain(reason);
+  });
+
   it("GH-212 R103: createGoogleSession lists the reasons it can answer", () => {
     const op = operations.find((o) => o.id === "createGoogleSession")?.op as Json;
     for (const reason of [

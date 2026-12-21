@@ -3,13 +3,13 @@ get:
   summary: The outstanding balance of a merchant company and whether it may still pay on account
   description: >-
     MER3 (PRO-05 "encours autorisé", R211, T41). The outstanding balance (encours) is what the company's orders paid on account still
-    owe: `open_orders_millimes` (orders on account not ended yet, at their accepted total) + `unbilled_millimes` (orders ended this
-    month or earlier, on a monthly draft not yet issued) + `invoiced_due_millimes` (what its issued monthly invoices still owe after
+    owe: `open_orders_millimes` (orders on account not ended yet, at their accepted total) + `unbilled_millimes` (the lines of the company's
+    monthly drafts not yet issued: freight, cancel and return fees of ended orders) + `invoiced_due_millimes` (what its issued monthly invoices still owe after
     credit notes and payments). Payment on account stops (R211) while a monthly invoice is unpaid after its `due_on`
     (`invoiceOverdue`), and an order on account is refused when the balance plus its total would pass the contract's
     `credit_limit_millimes` (`creditLimitExceeded`, see `createOrder`); orders already made are not touched. A merchant reads its own
     company's (PRO-05) and must not send `company_id` (400 VALIDATION_FAILED `staffOnly`); staff send it (400 `required` without it)
-    and an unknown company answers 404. The cahier names the rule but no route: the route is an addition, read by the roles of DR14.
+    and an unknown or closed company answers 404. The cahier names the rule but no route: the route is an addition, read by the roles of DR14.
     PROVISIONAL (MER3, cahier silent on what counts): the three parts above, tax included like the limit (MER1); an invoice is late
     from the day after its `due_on` (Africa/Tunis); the limit is passed when balance + order total is above it (equal passes).
   tags: [merchants]
