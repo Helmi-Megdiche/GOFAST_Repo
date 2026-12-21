@@ -3305,3 +3305,69 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     ).toBeGreaterThan(0);
   });
 });
+
+describe("INV8 FIN-03 R604: El Fatoora on the invoice detail", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const detail = {
+    id: ID,
+    number: "FAC-2026-0000001",
+    issued_at: "2026-12-21T10:00:00Z",
+    customer_id: ID,
+    net_millimes: 7000,
+    vat_millimes: null,
+    stamp_millimes: null,
+    total_millimes: 7000,
+    due_millimes: 7000,
+    status: "unpaid",
+    buyer: { name: "Amine Test", address: null, tax_number: null },
+    lines: [
+      {
+        order_id: ID,
+        tracking_number: "FG-AB12-CD34",
+        kind: "freight",
+        parcel_index: null,
+        service: "express",
+        net_millimes: 7000,
+        vat_rate: null,
+      },
+    ],
+  };
+  const accepted = {
+    status: "accepted",
+    ttn_reference: "TTN-FAKE-0001",
+    qr_payload: "fake-qr",
+    accepted_at: "2026-12-21T10:01:00Z",
+  };
+  const waiting = { status: "queued", ttn_reference: null, qr_payload: null, accepted_at: null };
+
+  it("the status list is exactly notSent, queued, accepted, rejected", () => {
+    expect(schemas.ElFatooraStatus?.enum).toEqual(["notSent", "queued", "accepted", "rejected"]);
+  });
+
+  it("a detail without el_fatoora stays valid (additive until the API sends it); with it, too", () => {
+    expect(check("InvoiceDetail", detail)).toEqual([]);
+    expect(check("InvoiceDetail", { ...detail, el_fatoora: accepted })).toEqual([]);
+    expect(check("InvoiceDetail", { ...detail, el_fatoora: waiting })).toEqual([]);
+  });
+
+  it("T23 the TTN id, QR and time are all given when accepted and all null otherwise; no extra field", () => {
+    expect(check("ElFatoora", { ...accepted, ttn_reference: null }).length).toBeGreaterThan(0);
+    expect(check("ElFatoora", { ...accepted, qr_payload: null }).length).toBeGreaterThan(0);
+    expect(check("ElFatoora", { ...accepted, accepted_at: null }).length).toBeGreaterThan(0);
+    for (const status of ["notSent", "queued", "rejected"]) {
+      expect(check("ElFatoora", { ...waiting, status }), status).toEqual([]);
+      expect(check("ElFatoora", { ...accepted, status }).length, status).toBeGreaterThan(0);
+    }
+    expect(check("ElFatoora", { ...accepted, teif: "<TEIF/>" }).length).toBeGreaterThan(0);
+  });
+});
