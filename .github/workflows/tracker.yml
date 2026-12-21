@@ -80,6 +80,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then echo "::error::cannot read the tip of main"; exit 1; fi
           if [ "$tip" != "$GITHUB_SHA" ]; then
             echo "main moved to ${tip}: its own run publishes the page"
             exit 0

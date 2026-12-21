@@ -183,11 +183,12 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
           `${s.id} is recorded as merged, but #${notMerged.join(", #")} is not a merged pull request.`,
         );
     }
-    // The age is checked in the browser: builds only happen at merges, so it cannot be judged here.
-    if (github && s.state !== "done" && openPrs.length === 0 && named.length > 0)
+    // Merged work the record does not list. Its age is checked in the browser: builds only happen at merges.
+    const missing = named.filter((p) => !s.prs.includes(p.number));
+    if (github && s.state !== "done" && openPrs.length === 0 && missing.length > 0)
       unrecorded.push({
-        text: `${s.id}: ${named.map((p) => `#${p.number}`).join(", ")} merged, nothing open, and the record still says "${s.state}".`,
-        mergedAt: named
+        text: `${s.id}: ${missing.map((p) => `#${p.number}`).join(", ")} merged, nothing open, and the record does not list it (still "${s.state}").`,
+        mergedAt: missing
           .map((p) => p.mergedAt)
           .sort()
           .pop(),

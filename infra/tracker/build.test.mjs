@@ -195,10 +195,14 @@ test("records to check: a slice recorded with an unmerged PR; merged work not re
   const m = run({ github: { open: [], merged } });
   assert.match(
     m.unrecorded[0].text,
-    /MER4: #30 merged, nothing open, and the record still says "todo"/,
+    /MER4: #30 merged, nothing open, and the record does not list it \(still "todo"\)/,
   );
   assert.equal(m.unrecorded[0].mergedAt, meta.builtAt);
   assert.equal(m.graceHours, RECORD_GRACE_HOURS);
+  // A first part that the record lists is not flagged.
+  const listed = small();
+  listed.slices[3].prs = [30];
+  assert.deepEqual(run({ tracker: listed, github: { open: [], merged } }).unrecorded, []);
   // A part is merged: the slice has started. With its next PR open, nothing is flagged.
   assert.equal(m.groups.find((g) => g.id === "mer").slices[1].shown, "running");
   assert.deepEqual(run({ github: { open: [pr(31, "MER4 screens")], merged } }).unrecorded, []);
