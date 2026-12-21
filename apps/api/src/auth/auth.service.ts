@@ -264,6 +264,8 @@ export class AuthService {
       if (row.role !== "individual" && row.role !== "merchant") throw new ApiError("ACCESS_DENIED");
       // Defence only: a closed account has neither e-mail nor Google identity left (R105), so it is never found here.
       if (row.status !== "active") throw new ApiError("AUTH_REQUIRED");
+      // MER6 (PRO-01): a removed member is refused here, before a code is sent or an identity joined.
+      if (row.role === "merchant") await this.actorOf(row.id);
       // The e-mail's account is already joined to another Google identity: refused before any SMS (review B1). A join does not
       // replace an identity; whether it should is a question for the supervisor (#212).
       if (row.matched === "email" && row.google_sub !== null)
@@ -673,7 +675,8 @@ export class AuthService {
     ).rows[0] as { role: Role; company_id: string | null; valid_from: string } | undefined;
     const actor = row ? toActor(accountId, row.role, row.company_id) : null;
     // MER6: a merchant removed from their company has none left (a Google sign-in still finds the account).
-    if (row?.role === "merchant" && !actor) throw new ApiError("AUTH_REQUIRED");
+    if (row?.role === "merchant" && !actor)
+      throw new ApiError("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }]);
     if (!actor || !row) throw new ApiError("INTERNAL_ERROR");
     return { actor, validFrom: row.valid_from };
   }
@@ -707,6 +710,10 @@ export class AuthService {
     )?.id;
     if (id) {
       const closed = await this.d.sessions.destroyAll(id);
+      // The reset code just proved the phone: an invited person (MER6) has no other proof of it.
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select core.mark_phone_verified(${id}::uuid, ${this.now()})`),
+      );
       await this.audit(ctx, "password.reset", id, { sessions_closed: closed });
     }
   }

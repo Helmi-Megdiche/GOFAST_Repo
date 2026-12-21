@@ -1,6 +1,6 @@
 import { isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
-import type { Db } from "../db/index.ts";
+import type { Db, Tx } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import type {
   InvoiceDetailOut,
@@ -27,7 +27,7 @@ const scope = (actor: Actor): SQL =>
       : sql`true`;
 
 const COLUMNS = sql`i.id, i.number, i.customer_id, i.net_millimes, i.vat_millimes, i.stamp_millimes, i.total_millimes, i.due_millimes, i.status,
-  i.buyer_name, i.buyer_address, i.buyer_tax_number, i.issued_at,
+  i.buyer_name, i.buyer_address, i.buyer_tax_number, i.issued_at, i.period, to_char(i.due_on, 'YYYY-MM-DD') as due_on,
   to_char(i.issued_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as issued_cursor`;
 
 const money = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
@@ -43,6 +43,9 @@ const summary = (r: Raw): InvoiceSummaryOut => ({
   total_millimes: Number(r.total_millimes),
   due_millimes: Number(r.due_millimes),
   status: r.status as InvoiceSummaryOut["status"],
+  // MER2 (FIN-02): the month is given on a monthly invoice only; a per-order invoice has no due date (null).
+  ...(r.period ? { period: r.period as string } : {}),
+  due_on: (r.due_on as string | null) ?? null,
 });
 
 /** INV1: reads under the actor (RLS). The app login has no write on the invoice tables; the database makes the invoices. */
@@ -92,53 +95,60 @@ export class InvoicesRepo implements InvoicesPort {
   }
 
   async get(actor: Actor, id: string): Promise<InvoiceDetailOut | null> {
-    return this.db.withActor(actor, async (tx) => {
-      const r = (
-        await tx.execute(
-          sql`select ${COLUMNS} from gestion.invoices i where i.id = ${id}::uuid and ${scope(actor)}`,
-        )
-      ).rows[0] as Raw | undefined;
-      if (!r) return null;
-      const lines = (
-        await tx.execute(
-          sql`select order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate
-                from gestion.invoice_lines where invoice_id = ${id}::uuid
-               order by (kind = 'returnFee'), parcel_index nulls first, id`,
-        )
-      ).rows as Raw[];
-      // FIN-03: the same visibility as the invoice (the table's policy follows the invoice's). `sending` is `queued` to the reader.
-      const t = (
-        await tx.execute(
-          sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
-        )
-      ).rows[0] as Raw | undefined;
-      return {
-        ...summary(r),
-        // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
-        el_fatoora: {
-          status:
-            !t || t.status === "sending"
-              ? "queued"
-              : (t.status as "notSent" | "queued" | "accepted" | "rejected"),
-          ttn_reference: (t?.ttn_reference as string | null | undefined) ?? null,
-          qr_payload: (t?.qr_payload as string | null | undefined) ?? null,
-          accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
-        },
-        buyer: {
-          name: r.buyer_name as string,
-          address: (r.buyer_address as string | null) ?? null,
-          tax_number: (r.buyer_tax_number as string | null) ?? null,
-        },
-        lines: lines.map((l) => ({
-          order_id: l.order_id as string,
-          tracking_number: l.tracking_number as string,
-          kind: l.kind as InvoiceDetailOut["lines"][number]["kind"],
-          parcel_index: (l.parcel_index as number | null) ?? null,
-          service: l.service as InvoiceDetailOut["lines"][number]["service"],
-          net_millimes: Number(l.net_millimes),
-          vat_rate: (l.vat_rate as number | null) ?? null,
-        })),
-      };
-    });
+    return this.db.withActor(actor, (tx) => readInvoice(tx, actor, id));
   }
+}
+
+/** One invoice as `actor` sees it, in the caller's transaction (MER2 answers the invoice it has just made). null when unknown or not theirs. */
+export async function readInvoice(
+  tx: Tx,
+  actor: Actor,
+  id: string,
+): Promise<InvoiceDetailOut | null> {
+  const r = (
+    await tx.execute(
+      sql`select ${COLUMNS} from gestion.invoices i where i.id = ${id}::uuid and ${scope(actor)}`,
+    )
+  ).rows[0] as Raw | undefined;
+  if (!r) return null;
+  const lines = (
+    await tx.execute(
+      sql`select order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate
+                from gestion.invoice_lines where invoice_id = ${id}::uuid
+               order by position nulls last, (kind = 'returnFee'), parcel_index nulls first, id`,
+    )
+  ).rows as Raw[];
+  // FIN-03: the same visibility as the invoice (the table's policy follows the invoice's). `sending` is `queued` to the reader.
+  const t = (
+    await tx.execute(
+      sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
+    )
+  ).rows[0] as Raw | undefined;
+  return {
+    ...summary(r),
+    // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
+    el_fatoora: {
+      status:
+        !t || t.status === "sending"
+          ? "queued"
+          : (t.status as "notSent" | "queued" | "accepted" | "rejected"),
+      ttn_reference: (t?.ttn_reference as string | null | undefined) ?? null,
+      qr_payload: (t?.qr_payload as string | null | undefined) ?? null,
+      accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
+    },
+    buyer: {
+      name: r.buyer_name as string,
+      address: (r.buyer_address as string | null) ?? null,
+      tax_number: (r.buyer_tax_number as string | null) ?? null,
+    },
+    lines: lines.map((l) => ({
+      order_id: l.order_id as string,
+      tracking_number: l.tracking_number as string,
+      kind: l.kind as InvoiceDetailOut["lines"][number]["kind"],
+      parcel_index: (l.parcel_index as number | null) ?? null,
+      service: l.service as InvoiceDetailOut["lines"][number]["service"],
+      net_millimes: Number(l.net_millimes),
+      vat_rate: (l.vat_rate as number | null) ?? null,
+    })),
+  };
 }

@@ -26,6 +26,22 @@ export const PROVISIONAL = {
   staffSessionHours: 12,
   /** GH-205: driver session (hours), fixed: one shift, the PIN each day. Team decision #189 (like staff), not in the cahier. */
   driverSessionHours: 12,
+  /**
+   * MER5 (PRO-02), GOFAST answers of 6 Nov, "Import": the largest file of an order import (10 MB) and its most data lines,
+   * the header and the empty lines not counted.
+   */
+  importMaxBytes: 10 * 1024 * 1024,
+  importMaxLines: 1000,
+  /**
+   * MER5 review S2 (technical cap, provisional, #189): imports per merchant user, dry runs included; each one may write 1 000 quotes
+   * and report lines and send 1 000 SMS.
+   */
+  orderImportsPerUser: { limit: 30, windowMs: 60 * 60_000 },
+  /**
+   * MER6 (PRO-01), provisional (#189): team invites per company in a rolling hour, refused ones included, so the route cannot be used to
+   * probe many phones or e-mails. The value is in the contract of `inviteTeamMember`.
+   */
+  teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */
@@ -59,7 +75,7 @@ export const PROVISIONAL = {
   contactRequestsPerIp: { limit: 10, windowMs: 60 * 60_000 },
   /**
    * GH-27 review S1 (a), (b), (c) (technical caps, not business rules, provisional, #189; source: the review of 14 Dec 2026, S1):
-   * - `multipartMaxInFlight`: multipart bodies read or handled at the same time by one api process (12 x about 10 MB held at most);
+   * - `multipartMaxInFlight`: multipart bodies read or handled at the same time by one api process (12 x about 10 MB held at most; an import file is 10 MB at most and its xlsx sheet 10 MB once inflated);
    * - `multipartReadDeadlineMs`: a body must arrive within this time, else the request is destroyed (a 5 MB file in 60 s is
    *   about 85 kbit/s, a poor mobile link);
    * - `multipartReadsPerIp`: multipart POSTs per IP before the body is read, valid or not. Higher than `contactRequestsPerIp`

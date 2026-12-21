@@ -339,7 +339,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
-      "invite_member", // MER6 (0072): the team definers, owned by fastgo_account_writer
+      "invite_member", // MER6 (0074): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
@@ -386,6 +386,7 @@ describe("definer functions", () => {
       "recipient_return_snapshot", // GH-38 SUI-04 (0058): the worker's R503 locked read
       "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger of core.status_events, writes the recipient's SMS rows
       "record_order_created",
+      "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
       "rehash_password",
@@ -501,7 +502,7 @@ describe("definer functions", () => {
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",
-          // MER6 (0072, PRO-01, EX12): the team definers, called by the app.
+          // MER6 (0074, PRO-01, EX12): the team definers, called by the app.
           "invite_member",
           "remove_member",
           "set_member_role",
@@ -582,6 +583,7 @@ describe("definer functions", () => {
       }
       const second = f.proname.startsWith("staff_totp_");
       const orderWriter = [
+        "record_order_import", // MER5 (0073)
         "record_order_created",
         "sms_tracking_payload",
         "sms_slot_payload", // GH-38 SUI-03 (0057)

@@ -18,6 +18,7 @@ import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 const ORIGIN = "https://gofast.example";
 const PASSWORD = "correct horse battery";
+const SECRET = "s".repeat(40);
 const passwords = new Passwords();
 
 let testDb: TestDb;
@@ -26,6 +27,8 @@ let redis: Redis;
 let appDb: Db;
 let app: NestFastifyApplication;
 let hash: string;
+/** Moved forward by the tests of the hourly invite cap. */
+let later = 0;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 
 beforeAll(async () => {
@@ -39,14 +42,19 @@ beforeAll(async () => {
   const deps = {
     db: appDb,
     redis,
-    authSecret: "s".repeat(40),
+    authSecret: SECRET,
     totpKey: Buffer.alloc(32, 6),
     passwords,
     // the credential is the Google `sub` itself
     google: { verify: async (sub: string) => ({ sub, email: `${sub}@example.test`, name: null }) },
   };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, merchantsOptions({ db: appDb, redis }), meOptions(deps));
+  const merchants = merchantsOptions({
+    db: appDb,
+    redis,
+    now: () => new Date(Date.now() + later),
+  });
+  const merged = mergeOptions(auth, merchants, meOptions(deps));
   app = await createApp(
     { trustProxy: false },
     {
@@ -389,6 +397,145 @@ describe("PRO-01 EX12 the team", () => {
       expect(await seen(), role).toBe(0);
       await q("update core.company_members set removed_at = null where account_id = $1", [user.id]);
     }
+  });
+
+  it("EX12 PRO-01: a removed member is refused like an unknown account, by password and by Google", async () => {
+    const { admin, user } = await team();
+    const bySub = await member(admin.company, "user");
+    const sub = `g-${randomUUID()}`;
+    await q("update core.accounts set google_sub = $2 where id = $1", [bySub.id, sub]);
+    // found by e-mail only: no Google identity yet
+    const byEmail = `g-${randomUUID()}`;
+    await q("update core.accounts set email = $2 where id = $1", [
+      user.id,
+      `${byEmail}@example.test`,
+    ]);
+    for (const who of [user, bySub])
+      expect((await call("DELETE", `/v1/me/team/${who.id}`, admin.cookie)).statusCode).toBe(204);
+
+    const signInAs = (identifier: string) =>
+      call("POST", "/v1/sessions", undefined, { identifier, password: PASSWORD });
+    const refused = await signInAs(user.phone);
+    const unknown = await signInAs(nextPhone());
+    // the same answer but for the id of the request
+    const answer = (r: typeof refused) => [
+      r.statusCode,
+      { ...r.json().error, request_id: undefined, trace_id: undefined },
+    ];
+    expect(answer(refused)).toEqual(answer(unknown));
+
+    const texts = async () =>
+      Number((await q("select count(*) as n from core.outbox where topic = 'sms.code'")).rows[0].n);
+    const before = await texts();
+    for (const credential of [sub, byEmail])
+      expect(
+        codes(await call("POST", "/v1/sessions/google", undefined, { credential })),
+        credential,
+      ).toEqual([401, "AUTH_REQUIRED", "credential", "invalidCredentials"]);
+    // nothing is sent and nothing is joined for the person found by e-mail
+    expect(await texts()).toBe(before);
+    expect(
+      (await q("select google_sub from core.accounts where id = $1", [user.id])).rows[0],
+    ).toEqual({ google_sub: null });
+  });
+
+  it("EX12 PRO-01: inviting the phone of a removed member brings the membership back with the role given", async () => {
+    const { company, admin, user } = await team();
+    await q("update core.accounts set email = 'revenu@example.test' where id = $1", [user.id]);
+    const account = async () =>
+      (
+        await q(
+          "select full_name, email, password_hash, phone_verified_at from core.accounts where id = $1",
+          [user.id],
+        )
+      ).rows[0] as Json;
+    const kept = await account();
+    for (const email of ["revenu@example.test", "autre@example.test", null]) {
+      expect((await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie)).statusCode).toBe(204);
+      const before = await accountsCount();
+      const r = await call("POST", "/v1/me/team", admin.cookie, {
+        name: "Autre Nom",
+        phone: user.phone,
+        role: "admin",
+        ...(email ? { email } : {}),
+      });
+      expect(r.statusCode, r.body).toBe(201);
+      expect(r.json()).toMatchObject({
+        account_id: user.id,
+        name: "Membre Fictif",
+        email: "revenu@example.test",
+        role: "admin",
+        password_set: true,
+      });
+      expect(await accountsCount()).toBe(before);
+      expect(await account()).toEqual(kept);
+      expect(await memberRow(company, user.id)).toEqual({ role: "admin", removed_at: null });
+    }
+    const back = await call("POST", "/v1/sessions", undefined, {
+      identifier: user.phone,
+      password: PASSWORD,
+    });
+    expect(back.statusCode, back.body).toBe(201);
+    // a current member is still taken
+    expect(
+      codes(await call("POST", "/v1/me/team", admin.cookie, invitation({ phone: user.phone }))),
+    ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
+  });
+
+  it("EX12 PRO-01: a member removed from another company stays phoneTaken", async () => {
+    const a = await team();
+    const b = await team();
+    expect((await call("DELETE", `/v1/me/team/${b.user.id}`, b.admin.cookie)).statusCode).toBe(204);
+    expect(
+      codes(await call("POST", "/v1/me/team", a.admin.cookie, invitation({ phone: b.user.phone }))),
+    ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
+    expect((await memberRow(b.company, b.user.id)).removed_at).not.toBeNull();
+  });
+
+  it("EX12 PRO-01: 20 invites per company per rolling hour, then 429 with Retry-After; a replay is not counted", async () => {
+    const { admin, user } = await team();
+    const other = await team();
+    const invite = (who: Who, over: Json = {}, key?: string) =>
+      call("POST", "/v1/me/team", who.cookie, invitation(over), key);
+    const key = randomUUID();
+    const body = invitation();
+    later = 0;
+    expect((await call("POST", "/v1/me/team", admin.cookie, body, key)).statusCode).toBe(201);
+    // a refused invite counts (it tells that a phone has an account); a `user` (403) counts for nothing
+    expect((await invite(admin, { phone: user.phone })).statusCode).toBe(422);
+    expect((await invite(user)).statusCode).toBe(403);
+    later = 30 * 60_000;
+    for (let i = 0; i < 18; i++) expect((await invite(admin)).statusCode, `${i}`).toBe(201);
+    const before = await accountsCount();
+    const over = await invite(admin);
+    expect(codes(over).slice(0, 2)).toEqual([429, "TOO_MANY_ATTEMPTS"]);
+    const wait = Number(over.headers["retry-after"]);
+    expect(wait).toBeGreaterThan(29 * 60);
+    expect(wait).toBeLessThanOrEqual(30 * 60);
+    expect(await accountsCount()).toBe(before);
+    expect((await call("POST", "/v1/me/team", admin.cookie, body, key)).statusCode).toBe(201);
+    expect((await invite(other.admin)).statusCode).toBe(201);
+    // the two of the first minute leave the window, not the eighteen of half an hour later
+    later = 61 * 60_000;
+    for (let i = 0; i < 2; i++) expect((await invite(admin)).statusCode).toBe(201);
+    expect((await invite(admin)).statusCode).toBe(429);
+    later = 0;
+  });
+
+  it("R202 PRO-01: another admin of the company with the same key does not get the stored answer", async () => {
+    const { company, admin } = await team();
+    const second = await member(company, "admin");
+    const plain = await member(company, "user");
+    const body = invitation();
+    const key = randomUUID();
+    expect((await call("POST", "/v1/me/team", admin.cookie, body, key)).statusCode).toBe(201);
+    expect((await call("POST", "/v1/me/team", plain.cookie, body, key)).statusCode).toBe(403);
+    expect(codes(await call("POST", "/v1/me/team", second.cookie, body, key))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "phone",
+      "phoneTaken",
+    ]);
   });
 
   it("only admin and user are roles; a new merchant sign-up is admin", async () => {

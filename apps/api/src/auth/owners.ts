@@ -107,6 +107,10 @@ const INVOICES = new Set([
   "getCreditNotePdf",
   // INV5 (FIN-04, DR25): the list of the credit notes; the RLS of `gestion.credit_notes` is the check (the finance staff, customer service, operations).
   "listCreditNotes",
+  // MER2 (FIN-02): the monthly drafts. The check is the RLS of 0072 (finance staff) and, to issue, the definer's (the stored accountant).
+  "listInvoiceDrafts",
+  "getInvoiceDraft",
+  "issueInvoiceDraft",
 ]);
 
 /**
@@ -131,6 +135,12 @@ const PAYMENTS = new Set([
  * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
  */
 const CONTRACTS = new Set(["listContracts", "createContract", "approveContract"]);
+
+/**
+ * MER5 (PRO-02, EX08): the order imports. A merchant only; the RLS of `core.order_imports` (the company's own rows) answers 404 for another
+ * company's report.
+ */
+const IMPORTS = new Set(["createOrderImport", "getOrderImport"]);
 
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
@@ -198,7 +208,7 @@ const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
 const STAFF_LOOKUP = new Set(["findCustomer"]);
 
 /**
- * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0072 and the RLS answer "not found"
+ * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0074 and the RLS answer "not found"
  * for another company.
  */
 const TEAM = new Set([
@@ -233,6 +243,7 @@ export class AuthOwners extends OwnerCheck {
       INVOICES.has(id) ||
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
+      IMPORTS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id)

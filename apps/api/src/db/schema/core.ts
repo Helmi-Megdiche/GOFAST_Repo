@@ -187,7 +187,7 @@ export const companyMembers = core.table(
       .references(() => accounts.id),
     role: text("role").notNull(),
     createdAt: createdAt(),
-    /** MER6 (0072): the membership ended; never deleted. */
+    /** MER6 (0074): the membership ended; never deleted. */
     removedAt: timestamp("removed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.companyId, t.accountId] })],

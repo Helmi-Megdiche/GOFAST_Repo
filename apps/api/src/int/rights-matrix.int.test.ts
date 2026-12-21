@@ -122,7 +122,7 @@ beforeAll(async () => {
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
     accountingOptions({ db }),
-    merchantsOptions({ db, redis }),
+    merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -519,7 +519,40 @@ let shared: {
   /** INV1: the invoice of a delivered order of each customer (made by the database when the order ended). */
   individualInvoice: string;
   merchantInvoice: string;
+  merchantImport: string;
 };
+/** MER2: an open draft of a past month, for a new company with a member and an approved contract, billing one order (inserted by the owner). */
+async function newDraft(): Promise<string> {
+  const company = (
+    await q("insert into core.companies (legal_name) values ('Boutique Matrice') returning id")
+  ).rows[0].id as string;
+  const by = actors.merchant!.id;
+  await q(
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+    [company, by],
+  );
+  await q(
+    "insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by) values ($1, 0, 30, 'weekly', $2)",
+    [company, by],
+  );
+  await q(
+    "update core.contracts set status = 'approved', approved_by = $2, approved_at = now() where company_id = $1",
+    [company, by],
+  );
+  const draft = (
+    await q(
+      "insert into gestion.invoice_drafts (company_id, period) values ($1, '2025-01') returning id",
+      [company],
+    )
+  ).rows[0].id as string;
+  const order = await newOrder(actors.individual!);
+  await q(
+    `insert into gestion.invoice_draft_lines (draft_id, order_id, tracking_number, kind, service, net_millimes)
+     values ($1, $2, $3, 'freight', 'standard', 1000)`,
+    [draft, order.id, order.tracking_number],
+  );
+  return draft;
+}
 /** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
 async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
   // Born proposed (the guard of 0065 refuses anything else), then approved the way the definer does.
@@ -549,7 +582,45 @@ async function seedShared() {
     merchantTicket: await newTicket(actors.merchant!),
     individualInvoice: await newInvoice(actors.individual!),
     merchantInvoice: await newInvoice(actors.merchant!),
+    merchantImport: await newImport(actors.merchant!),
   };
+}
+
+/** MER5: an import of one line, with a fake recipient; `dry` creates no order. */
+function importForm(dry: boolean) {
+  const start = Date.now() + 24 * 3_600_000;
+  return multipartForm(
+    {
+      dry_run: String(dry),
+      service: "standard",
+      parcel_type: "small",
+      payment_mode: "cashPickup",
+      pickup_address: "12 Rue de la Boutique Fictive",
+      pickup_zone_id: ZONES.alpha,
+      pickup_start_at: new Date(start).toISOString(),
+      pickup_end_at: new Date(start + 2 * 3_600_000).toISOString(),
+    },
+    [
+      {
+        filename: "commandes.csv",
+        type: "text/csv",
+        bytes: Buffer.from(
+          "nom,telephone,adresse,ville,contenu,poids_kg\nSami Test,20999101,1 Rue Test,Alpha,Livres,1",
+        ),
+      },
+    ],
+  );
+}
+async function newImport(merchant: Actor): Promise<string> {
+  const form = importForm(true);
+  const res = await call("POST", "/v1/order-imports", {
+    body: form.payload,
+    headers: form.headers,
+    cookie: merchant.cookie,
+    key: randomUUID(),
+  });
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  return res.json().id as string;
 }
 
 // ---- how each mapped operation is called ---------------------------------------------------------------------------------------------
@@ -789,6 +860,28 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
     }),
+  },
+  // MER2 (DR25): the monthly drafts.
+  listInvoiceDrafts: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/invoice-drafts" }),
+  },
+  getInvoiceDraft: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/invoice-drafts/${await newDraft()}` }),
+  },
+  issueInvoiceDraft: {
+    success: 200,
+    prepare: async () => {
+      const id = await newDraft();
+      return {
+        method: "POST",
+        url: `/v1/invoice-drafts/${id}/issue`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.invoice_drafts where id = $1", [id])).rows[0].status,
+      };
+    },
   },
   // INV7 (ESP-05): the PDFs of the shared invoice of the caller's side.
   getInvoicePdf: {
@@ -1499,6 +1592,32 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // ---- the order import (EX08) ----
+  createOrderImport: {
+    success: 201,
+    prepare: async () => {
+      const form = importForm(false);
+      return {
+        method: "POST",
+        url: "/v1/order-imports",
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q(
+                "select (select count(*) from core.order_imports) as i, (select count(*) from core.orders) as o",
+              )
+            ).rows,
+          ),
+      };
+    },
+  },
+  getOrderImport: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/order-imports/${shared.merchantImport}` }),
+  },
 
   // ---- the public contact form (EX01): a visitor, and everyone signed in, send it ----
   getCaptchaChallenge: {
@@ -1849,6 +1968,25 @@ describe("EX04: the recipient acts only on their own link", () => {
       (await call("PATCH", `/v1/recipient-links/${expired}`, { body: { locale: "en" } }))
         .statusCode,
     ).toBe(404);
+  });
+});
+
+describe("EX08: a merchant reads its own imports only", () => {
+  it("EX08: another merchant's import is a 404 like an unknown id; its own is 200 (the check can fail)", async () => {
+    const other = await account("merchant");
+    const own = await call("GET", `/v1/order-imports/${shared.merchantImport}`, {
+      cookie: actors.merchant!.cookie,
+    });
+    expect(own.statusCode).toBe(200);
+    const theirs = await call("GET", `/v1/order-imports/${shared.merchantImport}`, {
+      cookie: other.cookie,
+    });
+    const unknown = await call("GET", `/v1/order-imports/${randomUUID()}`, {
+      cookie: other.cookie,
+    });
+    const [x, y] = sameError(theirs, unknown);
+    expect(x.status).toBe(404);
+    expect(x).toEqual(y);
   });
 });
 

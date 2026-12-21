@@ -12,19 +12,14 @@ import { OrdersController } from "./orders.controller.ts";
 import { OrdersRepo } from "./orders.repo.ts";
 import { OrdersService, RECIPIENT_TOKEN } from "./orders.service.ts";
 
-/** What GH-22 adds to the HTTP app: the order controller and its service. */
-export function ordersOptions(deps: {
+/** The order and pricing services of one process, for the order routes and the order import (MER5). */
+export function orderServices(deps: {
   db: Db;
   redis: Redis;
   authSecret: string;
-  /** The public web origin of the tracking link in the SMS (Q5). Used by the worker, kept here for the config. */
-  webUrl?: string;
   now?: () => Date;
-  /** Tests force a collision of the tracking number (R203). */
   newTrackingNumber?: () => string;
-  /** #181: the cookie name and the allowed origins (the auth's CSRF options). Absent: no guest order. */
-  guest?: { cookieName: string; allowedOrigins: string[] };
-}): Pick<AppOptions, "controllers" | "providers"> {
+}): { service: OrdersService; pricing: PricingService } {
   const keys = new Keys(deps.authSecret);
   const limiter = new RateLimiter(deps.redis);
   const pricing = new PricingService({
@@ -42,6 +37,23 @@ export function ordersOptions(deps: {
     now: deps.now,
     newTrackingNumber: deps.newTrackingNumber,
   });
+  return { service, pricing };
+}
+
+/** What GH-22 adds to the HTTP app: the order controller and its service. */
+export function ordersOptions(deps: {
+  db: Db;
+  redis: Redis;
+  authSecret: string;
+  /** The public web origin of the tracking link in the SMS (Q5). Used by the worker, kept here for the config. */
+  webUrl?: string;
+  now?: () => Date;
+  /** Tests force a collision of the tracking number (R203). */
+  newTrackingNumber?: () => string;
+  /** #181: the cookie name and the allowed origins (the auth's CSRF options). Absent: no guest order. */
+  guest?: { cookieName: string; allowedOrigins: string[] };
+}): Pick<AppOptions, "controllers" | "providers"> {
+  const { service } = orderServices(deps);
   // T11: the guard refuses a malformed tracking number (400) before the route; this counts it first.
   const hooks: InvalidInputHooks = {
     getTracking: (req) => service.malformedTracking({ ip: req.ip }),

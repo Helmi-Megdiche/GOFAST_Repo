@@ -4,7 +4,7 @@ import type { Actor } from "../http/session.ts";
 import { bad, check, type SessionsPort } from "../me/me.service.ts";
 
 // MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company. Any member reads; only an admin writes, and the database
-// decides it at request time (0072), as it does the last admin rule.
+// decides it at request time (0074), as it does the last admin rule.
 
 export type TeamMember = components["schemas"]["TeamMember"];
 export type TeamRole = components["schemas"]["TeamRole"];
@@ -20,6 +20,8 @@ type PointValue = { label: string; text: string; landmark: string };
 
 /** Every call runs under the actor; `null` and `false` mean "not found". */
 export interface TeamPort {
+  /** Throws 403 unless the actor is an admin of the company now. */
+  assertAdmin(actor: Actor): Promise<void>;
   list(actor: Actor): Promise<TeamMember[]>;
   invite(
     actor: Actor,
@@ -36,7 +38,15 @@ export interface TeamPort {
 
 export class TeamService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: TeamPort; sessions: SessionsPort; now?: () => Date }) {
+  constructor(
+    private readonly d: {
+      port: TeamPort;
+      sessions: SessionsPort;
+      /** The hourly cap of invites of the actor's company (absent in unit tests that do not test it). */
+      inviteLimit?: (actor: Actor, at: Date) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+      now?: () => Date;
+    },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
@@ -44,8 +54,19 @@ export class TeamService {
     return this.d.port.list(actor);
   }
 
-  invite(actor: Actor, body: TeamInviteIn): Promise<TeamMember> {
+  /**
+   * Counted after the 400s and only for an admin (a `user` must not use up the company's cap), before anything tells whether a phone or
+   * e-mail has an account. A keyed replay is answered before this, so it is not counted (R202).
+   */
+  async invite(actor: Actor, body: TeamInviteIn): Promise<TeamMember> {
     check([...bad("name", body.name, true), ...bad("email", body.email ?? undefined, false)]);
+    const at = this.now();
+    if (this.d.inviteLimit) {
+      await this.d.port.assertAdmin(actor);
+      const r = await this.d.inviteLimit(actor, at);
+      if (!r.allowed)
+        throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));
+    }
     return this.d.port.invite(
       actor,
       {
@@ -54,7 +75,7 @@ export class TeamService {
         email: body.email ?? null,
         role: body.role,
       },
-      this.now(),
+      at,
     );
   }
 

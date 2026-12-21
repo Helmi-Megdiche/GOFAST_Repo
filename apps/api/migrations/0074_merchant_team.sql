@@ -1,4 +1,4 @@
--- MER6 (PRO-01, PRO-03, EX12; numbered 0072: main's highest is 0071): the team of a merchant company. Pickup points need no schema change (they are
+-- MER6 (PRO-01, PRO-03, EX12; numbered 0074: main's highest is 0073): the team of a merchant company. Pickup points need no schema change (they are
 -- core.addresses rows with is_pickup_point, 0001).
 --
 -- * A team role is `admin` or `user` (PROVISIONAL, team choice). The sign-up of 0005 wrote 'owner': those rows become 'admin'.
@@ -125,7 +125,8 @@ begin
      order by m.created_at, m.account_id;
 end $$;
 
--- A taken phone or e-mail raises unique_violation (R101), and nothing is written.
+-- A taken phone or e-mail raises unique_violation (R101), and nothing is written. The exception: a person removed from THIS company comes back
+-- with the role given, and their account is left as it is (name, e-mail and password; p_name and p_email are ignored).
 create function core.invite_member(p_name text, p_phone text, p_email text, p_role text, p_at timestamptz) returns uuid
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -134,6 +135,13 @@ declare
 begin
   if p_phone is null or p_name is null or p_at is null then
     raise exception 'name, phone and time are required' using errcode = 'null_value_not_allowed';
+  end if;
+  select a.id into v_id from core.accounts a join core.company_members m on m.account_id = a.id
+   where a.phone_e164 = p_phone and a.status = 'active' and a.role = 'merchant'
+     and m.company_id = v_company and m.removed_at is not null;
+  if found then
+    update core.company_members set removed_at = null, "role" = p_role where company_id = v_company and account_id = v_id;
+    return v_id;
   end if;
   insert into core.accounts (kind, role, full_name, phone_e164, email)
     values ('merchant', 'merchant', p_name, p_phone, p_email) returning id into v_id;

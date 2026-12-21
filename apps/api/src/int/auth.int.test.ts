@@ -377,6 +377,39 @@ describe("password reset (R102)", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("PRO-01: an invited person (no password, phone not verified) chooses a password, which verifies the phone", async () => {
+    currentIp = "10.7.0.9";
+    const phone = "+21620222019";
+    const id = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164)
+         values ('merchant', 'merchant', 'Invite Fictif', $1) returning id`,
+        [phone],
+      )
+    ).rows[0].id as string;
+    const company = (
+      await q("insert into core.companies (legal_name) values ('Societe Fictive') returning id")
+    ).rows[0].id as string;
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'user')",
+      [company, id],
+    );
+    const check = await verifiedCheck(phone, "reset");
+    const done = await call("POST", "/v1/password-resets", {
+      body: { phone, phone_check_id: check, new_password: PASSWORD },
+    });
+    expect(done.statusCode).toBe(204);
+    expect(
+      (await q("select phone_verified_at from core.accounts where id = $1", [id])).rows[0]
+        .phone_verified_at,
+    ).not.toBeNull();
+    const signedIn = await call("POST", "/v1/sessions", {
+      body: { identifier: phone, password: PASSWORD },
+    });
+    expect(signedIn.statusCode).toBe(201);
+    expect(signedIn.json()).toMatchObject({ role: "user", phone_verified: true });
+  });
+
   it("a phone with no active account gets the same answer (204)", async () => {
     currentIp = "10.7.0.1";
     // An unknown phone is sent no code (Q1), so the proof exists only for a phone that had an account:

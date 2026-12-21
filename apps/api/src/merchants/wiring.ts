@@ -1,23 +1,64 @@
 import type { AppOptions } from "../app.module.ts";
+import { Keys } from "../auth/crypto.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
+import { orderServices } from "../orders/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
+import { OrderImportsController } from "./import/imports.controller.ts";
+import { OrderImportsRepo } from "./import/imports.repo.ts";
+import { OrderImportsService } from "./import/imports.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
 
-/** The merchants of the HTTP app: the contracts (MER1, R104), the team and the pickup points (MER6, PRO-01, PRO-03). */
+/**
+ * The merchants of the HTTP app: the contracts (MER1, R104), the order import (MER5, PRO-02), the team and the pickup points
+ * (MER6, PRO-01, PRO-03).
+ */
 export function merchantsOptions(deps: {
   db: Db;
-  /** The sessions of a removed member end here. */
+  /** The sessions of a removed member end here, and the invites of a company are counted here. */
   redis: Redis;
   now?: () => Date;
+  /** MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted. */
+  imports?: { redis: Redis; authSecret: string; newTrackingNumber?: () => string };
 }): Pick<AppOptions, "controllers" | "providers"> {
+  const imports = deps.imports
+    ? (() => {
+        const { service, pricing } = orderServices({
+          db: deps.db,
+          now: deps.now,
+          ...deps.imports,
+        });
+        const keys = new Keys(deps.imports!.authSecret);
+        const limiter = new RateLimiter(deps.imports!.redis);
+        const { limit, windowMs } = PROVISIONAL.orderImportsPerUser;
+        return new OrderImportsService({
+          port: new OrderImportsRepo(deps.db),
+          // Review S2: per merchant user; the key is a keyed hash of the user id (RV-18).
+          limit: (actor) =>
+            limiter.hit(
+              `rl:order-import:${keys.mac("order-import", actor.userId)}`,
+              limit,
+              windowMs,
+            ),
+          orders: service,
+          pricing,
+          now: deps.now,
+        });
+      })()
+    : null;
   return {
-    controllers: [ContractsController, TeamController],
+    controllers: [
+      ContractsController,
+      TeamController,
+      ...(imports ? [OrderImportsController] : []),
+    ],
     providers: [
       {
         provide: ContractsService,
@@ -28,9 +69,20 @@ export function merchantsOptions(deps: {
         useValue: new TeamService({
           port: new TeamRepo(deps.db),
           sessions: new SessionStore(deps.redis),
+          // A company id is not personal data, so the key needs no hash (RV-18).
+          inviteLimit: (actor, at) => {
+            const { limit, windowMs } = PROVISIONAL.teamInvitesPerCompany;
+            return new RateLimiter(deps.redis).slide(
+              `rl:team-invite:${actor.accountId}`,
+              limit,
+              windowMs,
+              at.getTime(),
+            );
+          },
           now: deps.now,
         }),
       },
+      ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
     ],
   };
 }

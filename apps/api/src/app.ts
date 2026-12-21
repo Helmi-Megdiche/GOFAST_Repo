@@ -68,13 +68,16 @@ export async function createApp(
     app.get<Map<string, Operation>>(OPERATIONS),
     {
       maxFileBytes: MAX_ATTACHMENT_BYTES,
+      // MER5 (PRO-02, GOFAST answers "Import"): the file of an order import may hold 10 MB.
+      maxFileBytesByOperation: new Map([["createOrderImport", PROVISIONAL.importMaxBytes]]),
       maxFieldBytes: 16 * 1024,
       // Review S1: the caps on reading (PROVISIONAL, with their source lines), each one replaceable by the tests through `options`.
       maxInFlight: options.multipart?.maxInFlight ?? PROVISIONAL.multipartMaxInFlight,
       readDeadlineMs: options.multipart?.readDeadlineMs ?? PROVISIONAL.multipartReadDeadlineMs,
       ipGate: gateOf(options),
-      // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots.
-      ungated: new Set(["createMissionPhoto", "uploadPaymentProof"]),
+      // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots. Nor do
+      // the other signed-in uploads.
+      ungated: new Set(["createMissionPhoto", "uploadPaymentProof", "createOrderImport"]),
     },
   );
   await app.register(fastifyHelmet);
