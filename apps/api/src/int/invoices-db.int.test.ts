@@ -512,8 +512,9 @@ describe("R602: an issued invoice never changes", () => {
         ...over,
       };
       return q(
-        `insert into gestion.invoices (number, customer_id, source_order_id, issued_at, net_millimes, vat_millimes, stamp_millimes, total_millimes, due_millimes, buyer_name)
-         values ($1, $2, $3, now(), $4, $5, $6, $7, $8, 'X')`,
+        // MER2 (0072): an invoice with no order is a monthly one and names its month and due date; one with an order has neither.
+        `insert into gestion.invoices (number, customer_id, source_order_id, issued_at, net_millimes, vat_millimes, stamp_millimes, total_millimes, due_millimes, buyer_name, period, due_on)
+         values ($1, $2, $3, now(), $4, $5, $6, $7, $8, 'X', case when $3::uuid is null then '2040-01' end, case when $3::uuid is null then date '2040-02-01' end)`,
         [v.number, priv.owner, v.source, v.net, v.vat, v.stamp, v.total, v.due],
       );
     };

@@ -5,7 +5,7 @@
 #   reaches curl through a config file descriptor, so it shows in no process list. User: $STAGING_USER (default gofast).
 # Refuses unless the staging-only guard passes (operator mode: runs from a PC, no "local"). Nothing is sent before that.
 # Prints a TSV on stdout: case, method, path, status, expected, result. Exit codes:
-#   0 every row passed      1 a row failed (a 401 on any row is a FAIL: wrong basic-auth password)      2 refused by the guard      3 no row failed but a row was skipped (no import route yet)
+#   0 every row passed      1 a row failed (a 401 on any row is a FAIL: wrong basic-auth password)      2 refused by the guard      3 no row failed but a row was skipped (the import row, on a checkout whose contract has no import route)
 #   64 usage (bad arguments, empty password)
 # HTTPS_PORT (optional, default 443) is the port of https://<target>, for a staging that does not listen on 443.
 # --expect detection: nothing may be 403 (the WAF only logs). --expect blocking: the attacks must be 403, normal use must not be.

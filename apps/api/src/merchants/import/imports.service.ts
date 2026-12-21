@@ -1,0 +1,330 @@
+import { createHash } from "node:crypto";
+import type { components } from "@fastgo/contract";
+import { checkOrderSlots } from "@fastgo/domain";
+import { sniffType } from "../../files/sniff.ts";
+import { ApiError, type FieldError } from "../../http/errors.ts";
+import { canonical } from "../../http/idempotency.ts";
+import type { Upload } from "../../http/multipart.ts";
+import type { Actor } from "../../http/session.ts";
+import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
+import { PROVISIONAL } from "../../provisional.ts";
+import type { PricingService } from "../../pricing/pricing.service.ts";
+import { parseCsv } from "./csv.ts";
+import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
+import { type Row, SheetError } from "./sheet.ts";
+import { parseXlsx } from "./xlsx.ts";
+
+export type ImportOut = components["schemas"]["OrderImport"];
+export type ImportLineOut = components["schemas"]["OrderImportLine"];
+/** The text fields, as the guard leaves them. */
+export type ImportFields = Omit<components["schemas"]["OrderImportInput"], "file">;
+
+export type Sender = {
+  active: boolean;
+  /** The account's phone, null while it is not verified. */
+  phone: string | null;
+  companyName: string;
+  approvedContract: boolean;
+};
+export type ImportsPort = {
+  sender(actor: Actor): Promise<Sender | null>;
+  record(
+    actor: Actor,
+    report: { id: string; fileName: string; dryRun: boolean; at: Date; lines: ImportLineOut[] },
+  ): Promise<void>;
+  read(actor: Actor, id: string): Promise<ImportOut | null>;
+};
+
+type Deps = {
+  port: ImportsPort;
+  /** Review S2: the per-user cap of imports (absent in unit tests that do not test it). */
+  limit?: (actor: Actor) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+  orders: Pick<OrdersService, "check" | "create" | "findCreated">;
+  pricing: Pick<PricingService, "quote" | "listServices">;
+  now?: () => Date;
+};
+
+const fileError = (reason: string) => new ApiError("VALIDATION_FAILED", [{ name: "file", reason }]);
+/** OLE2: the old .xls (and .doc). */
+const OLE2 = Buffer.from([0xd0, 0xcf, 0x11, 0xe0]);
+
+/** The rows of the file, told apart by its first bytes (not by its name), or the 400 of the contract. */
+export function rowsOf(uploads: Upload[]): { upload: Upload; rows: Row[] } {
+  const upload = uploads[0];
+  if (!upload) throw fileError("required");
+  if (upload.size > PROVISIONAL.importMaxBytes) throw fileError("tooLarge");
+  const { bytes } = upload;
+  const zip = bytes.subarray(0, 4).toString("latin1") === "PK\x03\x04";
+  if (!zip && (sniffType(bytes) !== null || bytes.subarray(0, 4).equals(OLE2)))
+    throw fileError("invalidType");
+  try {
+    const rows = (zip ? parseXlsx : parseCsv)(bytes, PROVISIONAL.importMaxLines);
+    if (!rows.some((r) => r.line > 1)) throw fileError("empty");
+    return { upload, rows };
+  } catch (error) {
+    if (!(error instanceof SheetError)) throw error;
+    if (error.reason === "tooManyLines")
+      throw new ApiError("VALIDATION_FAILED", [
+        {
+          name: "file",
+          reason: error.reason,
+          details: { max: PROVISIONAL.importMaxLines },
+        } as FieldError,
+      ]);
+    throw fileError(error.reason);
+  }
+}
+
+/** The column of the file that a refused field of the quote or of the order comes from; `order` for the whole order. */
+function columnOf(field: string): string {
+  if (field.startsWith("parcel.cod_millimes")) return "cod_tnd";
+  if (/^(parcel\.)?parcels(\.|$)/.test(field)) return "weight_kg";
+  if (field === "recipient.name") return "name";
+  if (field === "recipient.phone") return "phone";
+  if (field === "recipient.instructions") return "instructions";
+  if (field.startsWith("recipient.address")) return "address";
+  if (field === "arrival") return "city";
+  if (field === "parcel.content") return "content";
+  return "order";
+}
+
+/**
+ * A refusal of one line (the 400 and 422 that the quote and the order answer about their body) as its errors. Anything else
+ * (a busy database, a failure, a closed account) is the failure of the whole call and is thrown again.
+ */
+function lineErrors(error: unknown): FieldError[] {
+  if (
+    !(error instanceof ApiError) ||
+    (error.code !== "RULE_REFUSED" && error.code !== "VALIDATION_FAILED")
+  )
+    throw error;
+  return error.fields.map((f) => ({ name: columnOf(f.name), reason: f.reason }));
+}
+
+/** One id for one call: the same key with the same content gives it again, so no line is ever created twice (R202). */
+function importIdOf(scope: string, fields: ImportFields, sha256: string): string {
+  const h = createHash("sha256")
+    .update(canonical([scope, fields, sha256]))
+    .digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** A cell as the report keeps it: what the database can hold, cut to 300 characters. */
+const kept = (cell: string, max = 300): string | null =>
+  Array.from(
+    cell
+      .replaceAll("\u0000", "")
+      .trim()
+      .slice(0, 2 * max),
+  )
+    .slice(0, max)
+    .join("") || null;
+
+type Line = {
+  out: ImportLineOut;
+  /** Set while the line still has its order to create. */
+  body?: OrderCreate;
+};
+
+/**
+ * MER5 (PRO-02, T08, EX08): the order import of a merchant. THE ORDER OF THE ANSWERS: the replay of the key (the guard),
+ * the 400 of the text fields (the guard), then here the 400 of the file, of its columns and of the pickup text, then the 422
+ * of the shared fields; all before any line is looked at. Then every line is checked and priced by the code of `createQuote`
+ * and `createOrder` (never a copy of their rules), the total the merchant accepted is compared, and only then orders are
+ * created, one by one. A call that dies part way is taken up again by the same key and file: a line already created is found
+ * by its own scope.
+ */
+export class OrderImportsService {
+  private readonly now: () => Date;
+  constructor(private readonly d: Deps) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  async get(actor: Actor, id: string): Promise<ImportOut> {
+    const report = await this.d.port.read(actor, id);
+    if (!report) throw new ApiError("NOT_FOUND");
+    return report;
+  }
+
+  async create(
+    actor: Actor,
+    fields: ImportFields,
+    uploads: Upload[],
+    scope: string,
+  ): Promise<ImportOut> {
+    // Review S2: counted first, before the lines are read; a replay of the same key is answered before this (the interceptor).
+    if (this.d.limit) {
+      const r = await this.d.limit(actor);
+      if (!r.allowed)
+        throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));
+    }
+    const { upload, rows } = rowsOf(uploads);
+    const header = rows[0]!.line === 1 ? rows[0]!.cells : [];
+    const columns = columnsOf(header);
+    const landmark = fields.pickup_landmark ?? "";
+    const nul = (
+      [
+        ["pickup_address", fields.pickup_address],
+        ["pickup_landmark", landmark],
+      ] as const
+    ).filter(([, v]) => v.includes("\u0000"));
+    if (nul.length > 0)
+      throw new ApiError(
+        "VALIDATION_FAILED",
+        nul.map(([name]) => ({ name, reason: "invalid" })),
+      );
+
+    const at = this.now();
+    const sender = await this.d.port.sender(actor);
+    if (!sender?.active) throw new ApiError("ACCESS_DENIED");
+    const { zones } = await this.d.pricing.listServices();
+    const slot = { start_at: fields.pickup_start_at, end_at: fields.pickup_end_at };
+    const refused: FieldError[] = [];
+    if (!zones.some((z) => z.id === fields.pickup_zone_id))
+      refused.push({ name: "pickup_zone_id", reason: "outOfZone" });
+    if (
+      checkOrderSlots(
+        { serviceCode: fields.service, serviceSlot: null, pickupSlot: slot },
+        at.getTime(),
+      ).length > 0
+    )
+      refused.push({ name: "pickup_start_at", reason: "slotInvalid" });
+    if (fields.payment_mode === "account" && !sender.approvedContract)
+      refused.push({ name: "payment_mode", reason: "contractRequired" });
+    if (!sender.phone) refused.push({ name: "account", reason: "phoneNotVerified" });
+    if (refused.length > 0) throw new ApiError("RULE_REFUSED", refused);
+
+    const dryRun = fields.dry_run === "true";
+    const id = importIdOf(scope, fields, upload.sha256);
+    const scopeOfLine = (line: number) => `import:${id}:${line}`;
+    const byName = zoneIndex(zones);
+    const cell = (row: Row, column: "name" | "city") => kept(row.cells[columns[column]!] ?? "");
+
+    // Every line is checked and priced first: nothing is created before the total is compared.
+    const lines: Line[] = [];
+    for (const row of rows) {
+      if (row.line === 1) continue;
+      const out: ImportLineOut = {
+        line: row.line,
+        status: "refused",
+        recipient_name: cell(row, "name"),
+        city: cell(row, "city"),
+        price_millimes: null,
+        order_id: null,
+        tracking_number: null,
+        errors: [],
+      };
+      const { value, errors } = readLine(row.cells, columns, byName);
+      if (!value) {
+        lines.push({ out: { ...out, errors } });
+        continue;
+      }
+      const done = dryRun ? null : await this.d.orders.findCreated(actor, scopeOfLine(row.line));
+      if (done) {
+        lines.push({ out: created(out, done) });
+        continue;
+      }
+      try {
+        const body = await this.price(value, fields, sender, slot, landmark);
+        await this.d.orders.check(actor, body);
+        lines.push({
+          out: { ...out, status: "valid", price_millimes: body.accepted_total_millimes },
+          body,
+        });
+      } catch (error) {
+        lines.push({ out: { ...out, errors: lineErrors(error) } });
+      }
+    }
+
+    if (!dryRun) {
+      const total = lines.reduce((sum, l) => sum + (l.out.price_millimes ?? 0), 0);
+      if (fields.accepted_total_millimes !== undefined && fields.accepted_total_millimes !== total)
+        throw new ApiError("RULE_REFUSED", [
+          { name: "accepted_total_millimes", reason: "quoteChanged" },
+        ]);
+      for (const line of lines) {
+        if (!line.body) continue;
+        try {
+          const order = await this.d.orders.create(actor, line.body, {
+            scope: scopeOfLine(line.out.line),
+          });
+          line.out = created(line.out, order);
+        } catch (error) {
+          line.out = {
+            ...line.out,
+            status: "refused",
+            price_millimes: null,
+            errors: lineErrors(error),
+          };
+        }
+      }
+    }
+
+    await this.d.port.record(actor, {
+      id,
+      fileName: kept(upload.name ?? "", 255) ?? "import",
+      dryRun,
+      at,
+      lines: lines.map((l) => l.out),
+    });
+    // What was stored is what `getOrderImport` will answer.
+    return this.get(actor, id);
+  }
+
+  /** The quote of one line, and the body `createOrder` would get for it. */
+  private async price(
+    v: LineValue,
+    fields: ImportFields,
+    sender: Sender,
+    slot: { start_at: string; end_at: string },
+    landmark: string,
+  ): Promise<OrderCreate> {
+    const quote = await this.d.pricing.quote({
+      service: fields.service,
+      parcel_type: fields.parcel_type,
+      parcels: [{ weight_g: v.weightG }],
+      departure: { text: fields.pickup_address, zone_id: fields.pickup_zone_id },
+      arrival: { text: v.address, zone_id: v.zoneId },
+    });
+    return {
+      quote_id: quote.id,
+      accepted_total_millimes: quote.total_millimes,
+      sender: {
+        name: sender.companyName,
+        phone: sender.phone!,
+        address: { text: fields.pickup_address, landmark },
+        slot,
+      },
+      recipient: {
+        name: v.name,
+        phone: v.phone,
+        address: { text: v.address, landmark: v.landmark },
+        instructions: v.instructions,
+        save: false,
+      },
+      parcel: {
+        type: fields.parcel_type,
+        parcels: [{ weight_g: v.weightG }],
+        content: v.content,
+        fragile: false,
+        packaging: false,
+        ...(v.codMillimes > 0 ? { cod_millimes: [v.codMillimes] } : {}),
+      },
+      service: { code: fields.service },
+      payment_mode: fields.payment_mode,
+      freight_payer_accepted: false,
+      terms_accepted: true,
+    };
+  }
+}
+
+const created = (
+  out: ImportLineOut,
+  order: { id: string; tracking_number: string; total_millimes: number | null },
+): ImportLineOut => ({
+  ...out,
+  status: "created",
+  price_millimes: order.total_millimes,
+  order_id: order.id,
+  tracking_number: order.tracking_number,
+});

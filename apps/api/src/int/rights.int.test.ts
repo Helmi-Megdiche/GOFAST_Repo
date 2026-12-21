@@ -244,6 +244,9 @@ const EXPECTED: Record<string, Expect> = {
   // MER1 (0068): the merchant contracts, the same: read under RLS (a merchant its company's), written by the definers of fastgo_invoice_writer.
   "core.contracts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
+  // MER2 (0072): the monthly drafts, the same: read under RLS (the finance staff), written by the definers of fastgo_invoice_writer.
+  "gestion.invoice_drafts": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.invoice_draft_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
@@ -252,6 +255,10 @@ const EXPECTED: Record<string, Expect> = {
   // INV5 (0071) RV-21, DR26: the proofs of the payments. The app reads them under RLS (the accountant only) and writes none:
   // attach_payment_proof (definer of fastgo_invoice_writer) does. Nothing for the read-only login.
   "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
+  // MER5 (0073): the reports of the order imports. Read under RLS (the company's own); written whole by `record_order_import` of fastgo_order_writer.
+  // Nothing for the read-only login (names of recipients).
+  "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
+  "core.order_import_lines": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
@@ -1014,6 +1021,9 @@ const ORDER_WRITER: Record<string, Rights> = {
       ],
     },
   },
+  // MER5 (0073): the report of an import, written once by record_order_import (`id` is read by its ON CONFLICT).
+  "core.order_imports": { t: ["INSERT"], c: { SELECT: ["id"] } },
+  "core.order_import_lines": { t: ["INSERT"] },
   // GH-293 (0046): the names of the two zones of an order in the queue.
   "core.zones": { c: { SELECT: ["id", "name"] } },
 };
@@ -1104,6 +1114,12 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
+  // MER2 (0072): the monthly drafts: lines only inserted, a draft moved by column when the accountant issues it.
+  "gestion.invoice_drafts": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["invoice_id", "issued_at", "issued_by", "status", "updated_at"] },
+  },
+  "gestion.invoice_draft_lines": { t: ["INSERT", "SELECT"] },
   // INV3: the settle moves the status and the amount due (the guard of 0063 lets exactly these two change)
   "gestion.invoices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["due_millimes", "status"] } },
   "gestion.payments": {

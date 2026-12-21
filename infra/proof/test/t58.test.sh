@@ -76,8 +76,9 @@ suite() { # script
   done
   check "blocking: attacks expect 403 and get it" bash -c 'for c in sqli xss path-traversal scanner-ua; do printf "%s\n" "$1" | awk -F"\t" -v c="$c" "\$1 == c && \$4 == 403 && \$5 == 403 && \$6 == \"PASS\" { ok = 1 } END { exit !ok }" || exit 1; done' _ "$OUT"
   check "blocking: normal rows expect not-403 and pass" bash -c 'printf "%s\n" "$1" | awk -F"\t" "\$1 == \"arabic-text\" && \$4 == 200 && \$5 == \"!=403\" && \$6 == \"PASS\" { a = 1 } \$1 == \"photo\" && \$6 == \"PASS\" { p = 1 } END { exit !(a && p) }"' _ "$OUT"
-  check "blocking: the import row is a visible SKIP (no import route in the contract yet)" bash -c 'printf "%s\n" "$1" | awk -F"\t" "\$1 == \"import\" && \$6 ~ /^SKIP/ { ok = 1 } END { exit !ok }"' _ "$OUT"
-  check "blocking: SKIP and no FAIL: exit 3, not 0" test "$RC" = 3
+  # MER5 (#372): the contract has POST /v1/order-imports, so the import row is a real request now.
+  check "blocking: the import row is sent and passes (not 403)" bash -c 'printf "%s\n" "$1" | awk -F"\t" "\$1 == \"import\" && \$2 == \"POST\" && \$5 == \"!=403\" && \$6 == \"PASS\" { ok = 1 } END { exit !ok }"' _ "$OUT"
+  check "blocking: no SKIP and no FAIL: exit 0" test "$RC" = 0
   check "blocking: the password is in no curl argument" bash -c '! grep -q -e "fake-pw" -e "98765" "$1"' _ "$CALLS"
   check "blocking: the password reaches curl through the config" bash -c 'grep -q "user = " "$1" && grep -q "98765" "$1"' _ "$CFGLOG"
   check "blocking: the password is escaped for the curl config" bash -c 'grep -qF "fake-pw-\\\"q\\\"\\\\x-98765" "$1"' _ "$CFGLOG"

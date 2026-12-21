@@ -235,6 +235,12 @@ paths:
     $ref: paths/invoice-pdf.yaml
   /v1/invoices/{id}/receipt:
     $ref: paths/invoice-receipt.yaml
+  /v1/invoice-drafts:
+    $ref: paths/invoice-drafts.yaml
+  /v1/invoice-drafts/{id}:
+    $ref: paths/invoice-draft.yaml
+  /v1/invoice-drafts/{id}/issue:
+    $ref: paths/invoice-draft-issue.yaml
   /v1/payments:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
@@ -257,6 +263,10 @@ paths:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:
     $ref: paths/contract-approve.yaml
+  /v1/order-imports:
+    $ref: paths/order-imports.yaml
+  /v1/order-imports/{id}:
+    $ref: paths/order-import.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.

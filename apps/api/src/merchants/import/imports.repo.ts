@@ -1,0 +1,79 @@
+import { sql } from "drizzle-orm";
+import type { Db } from "../../db/index.ts";
+import type { Actor } from "../../http/session.ts";
+import { definerErrorOf } from "../../orders/orders.repo.ts";
+import type { ImportLineOut, ImportOut, ImportsPort, Sender } from "./imports.service.ts";
+
+type Raw = Record<string, unknown>;
+
+/** The reads and the one write of the order import. Every call runs under the actor: the RLS and the definer decide. */
+export class OrderImportsRepo implements ImportsPort {
+  constructor(private readonly db: Db) {}
+
+  /** The stored account and company of a merchant session (RV-19): who sends every order of the file. */
+  async sender(actor: Actor): Promise<Sender | null> {
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(
+        sql`select a.status, a.phone_e164, a.phone_verified_at, c.legal_name,
+                   core.company_has_approved_contract(c.id) as contract
+              from core.accounts a, core.companies c
+             where a.id = ${actor.userId}::uuid and c.id = ${actor.accountId}::uuid`,
+      ),
+    );
+    const row = (r.rows as Raw[])[0];
+    if (!row) return null;
+    return {
+      active: row.status === "active",
+      phone: row.phone_verified_at == null ? null : ((row.phone_e164 as string | null) ?? null),
+      companyName: row.legal_name as string,
+      approvedContract: row.contract === true,
+    };
+  }
+
+  async record(
+    actor: Actor,
+    report: { id: string; fileName: string; dryRun: boolean; at: Date; lines: ImportLineOut[] },
+  ): Promise<void> {
+    try {
+      await this.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select core.record_order_import(${report.id}::uuid, ${report.fileName}, ${report.dryRun},
+                ${report.at.toISOString()}::timestamptz, ${JSON.stringify(report.lines)}::jsonb)`,
+        ),
+      );
+    } catch (error) {
+      throw definerErrorOf(error) ?? error;
+    }
+  }
+
+  async read(actor: Actor, id: string): Promise<ImportOut | null> {
+    return this.db.withActor(actor, async (tx) => {
+      const head = (await tx.execute(sql`select * from core.order_imports where id = ${id}::uuid`))
+        .rows[0] as Raw | undefined;
+      if (!head) return null;
+      const lines = await tx.execute(
+        sql`select * from core.order_import_lines where import_id = ${id}::uuid order by line`,
+      );
+      return {
+        id: head.id as string,
+        file_name: head.file_name as string,
+        dry_run: head.dry_run as boolean,
+        created_at: new Date(head.created_at as string).toISOString(),
+        line_count: Number(head.line_count),
+        valid_count: Number(head.valid_count),
+        refused_count: Number(head.refused_count),
+        total_millimes: Number(head.total_millimes),
+        lines: (lines.rows as Raw[]).map((l) => ({
+          line: Number(l.line),
+          status: l.status as ImportLineOut["status"],
+          recipient_name: (l.recipient_name as string | null) ?? null,
+          city: (l.city as string | null) ?? null,
+          price_millimes: l.price_millimes == null ? null : Number(l.price_millimes),
+          order_id: (l.order_id as string | null) ?? null,
+          tracking_number: (l.tracking_number as string | null) ?? null,
+          errors: l.errors as ImportLineOut["errors"],
+        })),
+      };
+    });
+  }
+}

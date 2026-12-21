@@ -305,6 +305,8 @@ describe("T22 R602: the answer", () => {
     expect(Object.keys(list.json().items[0]).sort()).toEqual([
       "customer_id",
       "due_millimes",
+      // MER2: null on a per-order invoice; `period` is given on a monthly one only.
+      "due_on",
       "id",
       "issued_at",
       "net_millimes",

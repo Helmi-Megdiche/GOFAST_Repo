@@ -3495,6 +3495,87 @@ describe("MER1 PRO-01 R104 T36: merchant contracts", () => {
   });
 });
 
+describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const op = (id: string) => operations.find((o) => o.op.operationId === id)?.op as Json;
+  const draft = {
+    id: ID,
+    company_id: ID,
+    company_name: "Boutique Test",
+    period: "2026-11",
+    status: "open",
+    order_count: 2,
+    net_millimes: 16000,
+    vat_millimes: null,
+    stamp_millimes: null,
+    total_millimes: 16000,
+    invoice_id: null,
+    updated_at: "2026-11-30T10:00:00Z",
+  };
+
+  it("FIN-02: only the accountant issues; staff readers of DR25 read; the merchant does not see a draft", () => {
+    expect(op("issueInvoiceDraft")["x-roles"]).toEqual(["accountant"]);
+    expect(op("issueInvoiceDraft")["x-replay"]).toBe("key");
+    for (const id of ["listInvoiceDrafts", "getInvoiceDraft"]) {
+      expect(op(id)["x-roles"]).toEqual([
+        "management",
+        "operations",
+        "customer_service",
+        "accountant",
+        "admin",
+      ]);
+    }
+    for (const id of ["listInvoiceDrafts", "getInvoiceDraft", "issueInvoiceDraft"])
+      expect(op(id)["x-cahier"], id).toBe("addition");
+    for (const reason of ["alreadyIssued", "periodOpen", "noContract", "noBuyer"])
+      expect(String(op("issueInvoiceDraft").description)).toContain(reason);
+  });
+
+  it("a draft is valid; the period is YYYY-MM; an issued draft names its invoice; floats and extra fields are refused", () => {
+    expect(check("InvoiceDraftSummary", draft)).toEqual([]);
+    expect(check("InvoiceDraftSummary", { ...draft, status: "issued", invoice_id: ID })).toEqual(
+      [],
+    );
+    expect(check("InvoiceDraftSummary", { ...draft, status: "issued" }).length).toBeGreaterThan(0);
+    expect(check("InvoiceDraftSummary", { ...draft, invoice_id: ID }).length).toBeGreaterThan(0);
+    expect(check("InvoiceDraftSummary", { ...draft, period: "2026-13" }).length).toBeGreaterThan(0);
+    expect(check("InvoiceDraftSummary", { ...draft, net_millimes: 1.5 }).length).toBeGreaterThan(0);
+    expect(check("InvoiceDraftSummary", { ...draft, lines: [] }).length).toBeGreaterThan(0);
+    expect(check("InvoiceDraftDetail", { ...draft, lines: [] }).length).toBeGreaterThan(0);
+  });
+
+  it("an invoice may carry its month and due date (optional until the API sends them)", () => {
+    const invoice = {
+      id: ID,
+      number: "FAC-2026-0000001",
+      issued_at: "2026-12-01T08:00:00Z",
+      customer_id: ID,
+      net_millimes: 16000,
+      vat_millimes: null,
+      stamp_millimes: null,
+      total_millimes: 16000,
+      due_millimes: 16000,
+      status: "unpaid",
+    };
+    expect(check("InvoiceSummary", invoice)).toEqual([]);
+    expect(
+      check("InvoiceSummary", { ...invoice, period: "2026-11", due_on: "2026-12-31" }),
+    ).toEqual([]);
+    expect(check("InvoiceSummary", { ...invoice, due_on: null })).toEqual([]);
+    expect(check("InvoiceSummary", { ...invoice, due_on: "31/12/2026" }).length).toBeGreaterThan(0);
+  });
+});
+
 describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
   const check = (name: string, body: unknown) => {
     const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -3535,6 +3616,8 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     for (const reason of ["phoneTaken", "emailTaken"])
       expect(String(op("inviteTeamMember").description)).toContain(reason);
     expect(op("inviteTeamMember")["x-replay"]).toBe("key");
+    expect(String(op("inviteTeamMember").description)).toContain("brings the membership back");
+    expect(Object.keys(op("inviteTeamMember").responses as Json)).toContain("429");
   });
 
   it("a member and a pickup point are valid, extra fields and an unknown role are refused", () => {
