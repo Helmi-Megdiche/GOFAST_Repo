@@ -240,6 +240,10 @@ export const ROWS: Row[] = [
       read("getInvoicePdf"),
       read("getCreditNotePdf"),
       read("listCreditNotes"),
+      // MER2 (FIN-02): the monthly drafts are read by the same staff; the accountant ("G") issues one.
+      read("listInvoiceDrafts"),
+      read("getInvoiceDraft"),
+      write("issueInvoiceDraft"),
     ],
   },
   {
@@ -345,7 +349,11 @@ export const ROWS: Row[] = [
     letters: { Particulier: "M", Commerçant: "M" },
     operations: [write("cancelOrder")],
   },
-  { id: "EX08", letters: { Commerçant: "M" }, operations: [], blockedBy: "import routes (#40)" },
+  {
+    id: "EX08",
+    letters: { Commerçant: "M" },
+    operations: [write("createOrderImport"), read("getOrderImport")],
+  },
   {
     id: "EX09",
     letters: { Particulier: "M", Commerçant: "M" },

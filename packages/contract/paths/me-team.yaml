@@ -27,8 +27,12 @@ post:
     for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with
     the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL
     (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422
-    RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. Idempotent by key
-    (R202).
+    RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. The exception is a
+    person removed from this same company: inviting their phone again brings the membership back with the role given (their account,
+    name, e-mail and password are kept; the `name` and `email` sent are ignored), so a wrong removal can be undone. An e-mail that
+    belongs to that same removed person is not `emailTaken`. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After;
+    PROVISIONAL value 20 per company per rolling hour, apps/api/src/provisional.ts), so the route cannot be used to probe many phones or
+    e-mails. Idempotent by key (R202): a replay is not counted again.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: key
@@ -51,4 +55,5 @@ post:
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

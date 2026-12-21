@@ -645,6 +645,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoice-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the monthly invoice drafts of merchants
+         * @description MER2 (FIN-02, R601, D10). The monthly grouped invoice of a merchant before the accountant issues it: one draft per company and month (Africa/Tunis), filled by the platform as the company's orders paid on account end (R601: freight, return fee per returned parcel, cancellation fee), never by a request. Read by the staff who read invoices (DR25); a draft is not an invoice, so a merchant does not see it (PROVISIONAL, MER2) and gets 403. Oldest month first, then company name; cursor pagination.
+         */
+        get: operations["listInvoiceDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one monthly invoice draft with its lines
+         * @description MER2 (FIN-02). What the accountant checks before issuing: the lines the invoice will carry and its totals. Same roles as `listInvoiceDrafts`; an unknown draft answers 404.
+         */
+        get: operations["getInvoiceDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-drafts/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a monthly invoice draft (accountant's check)
+         * @description MER2 (FIN-02 "avec contrôle du comptable", R602, R603, D10). The accountant issues an `open` draft once its month is over in Africa/Tunis: it becomes an invoice with the next number FAC-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, from the same counter as the per-order invoices, with no gap (R603). The invoice carries the draft's lines, the company's legal name, address and tax number of that day (R602), as `customer_id` the company's oldest member (PROVISIONAL, MER2), and `due_on`, the issue date in Africa/Tunis plus the `payment_terms_days` of the company's approved contract (or of its last approved one). From then on it is an invoice like any other: payments, credit notes, export, PDF and El Fatoora (R604). Idempotent by key (R202). Refusals, with nothing written: 404 when the draft is unknown; 409 STATE_CONFLICT, reason `alreadyIssued`, or reason `periodOpen` (the month is not over yet), or reason `noContract` (the company never had an approved contract), or reason `noBuyer` (the company has no member to name as `customer_id`); 409 KEY_REUSED when the key was used with other content. One draft per call: the back office loops over the drafts to issue a month (A19).
+         */
+        post: operations["issueInvoiceDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoices": {
         parameters: {
             query?: never;
@@ -654,7 +714,7 @@ export interface paths {
         };
         /**
          * List invoices
-         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet); those invoices join this route when FIN-02 is built. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, MER2): it is listed here once the accountant has issued it, with `period` and `due_on`; before that it is a draft (`listInvoiceDrafts`). `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
          */
         get: operations["listInvoices"];
         put?: never;
@@ -952,7 +1012,7 @@ export interface paths {
         put?: never;
         /**
          * Add a person to the company
-         * @description MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. Idempotent by key (R202).
+         * @description MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. The exception is a person removed from this same company: inviting their phone again brings the membership back with the role given (their account, name, e-mail and password are kept; the `name` and `email` sent are ignored), so a wrong removal can be undone. An e-mail that belongs to that same removed person is not `emailTaken`. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour, apps/api/src/provisional.ts), so the route cannot be used to probe many phones or e-mails. Idempotent by key (R202): a replay is not counted again.
          */
         post: operations["inviteTeamMember"];
         delete?: never;
@@ -973,7 +1033,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a person from the company
-         * @description MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no physical deletion), and the person's sessions end: they can no longer act for the company. Orders they placed stay the company's. Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of another company answers 404; removing a removed member again answers 204.
+         * @description MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the company's. Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of another company answers 404; removing a removed member again answers 204.
          */
         delete: operations["removeTeamMember"];
         options?: never;
@@ -1101,6 +1161,46 @@ export interface paths {
          * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
          */
         post: operations["refuseMission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/order-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import orders from a CSV or Excel file (PRO-02)
+         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
+         */
+        post: operations["createOrderImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/order-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the report of an import
+         * @description MER5 (PRO-02, EX08). The report of one import, as `createOrderImport` answered it. Only the members of the company that made it read it: any other caller gets 404 NOT_FOUND (EX08: out of scope is 404), the same as an unknown id.
+         */
+        get: operations["getOrderImport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2689,11 +2789,53 @@ export interface components {
             el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
         };
+        /** @description A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added. */
+        InvoiceDraftDetail: components["schemas"]["InvoiceDraftFields"] & {
+            lines: components["schemas"]["InvoiceLine"][];
+        };
+        InvoiceDraftFields: {
+            company_id: components["schemas"]["ResourceId"];
+            /** @description The company's legal name as it is now. The issued invoice keeps the name of the day it is issued (R602). */
+            company_name: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The invoice it became; null while `open`. */
+            invoice_id: components["schemas"]["ResourceId"] | null;
+            net_millimes: components["schemas"]["Money"];
+            /** @description How many orders the draft bills. A draft exists only once it has a line. */
+            order_count: number;
+            period: components["schemas"]["InvoicePeriod"];
+            /** @description Null until the accountant gives the stamp of a grouped invoice (reponses-gofast.md:30). PROVISIONAL (MER2): the orders' own stamps are not added up, since a stamp is due per invoice. */
+            stamp_millimes: components["schemas"]["Money"] | null;
+            status: components["schemas"]["InvoiceDraftStatus"];
+            /** @description net + vat + stamp, a null amount counting for 0. What the invoice will carry if it is issued now. */
+            total_millimes: components["schemas"]["Money"];
+            /** @description When the last line was added, or when it was issued. */
+            updated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The sum of the orders' VAT as copied from their price, never computed here; null while any order has none (reponses-gofast.md:30). */
+            vat_millimes: components["schemas"]["Money"] | null;
+        };
+        InvoiceDraftList: {
+            items: components["schemas"]["InvoiceDraftSummary"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description FIN-02 "avec contrôle du comptable". `open`: the month's lines are gathered here as the company's orders on account end (R601, "la ligne mensuelle se crée seule"); it has no number and is not an invoice. `issued`: the accountant issued it once the month was over; it became the invoice `invoice_id` (number FAC-AAAA-NNNNNNN, R603) and never changes again (R602).
+         * @enum {string}
+         */
+        InvoiceDraftStatus: "open" | "issued";
+        /** @description A draft as the list returns it. No extra field is allowed. */
+        InvoiceDraftSummary: components["schemas"]["InvoiceDraftFields"];
         InvoiceFields: {
-            /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. */
+            /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. A monthly invoice (MER2, `period` given) bills orders of several members: its customer is the company's oldest member when it is issued (PROVISIONAL, MER2, as INV1 does for a company order whose creator is no longer a member). */
             customer_id: components["schemas"]["ResourceId"];
             /** @description What is still to pay. Equal to the total while no payment is recorded (INV3). */
             due_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description MER2: the date in Africa/Tunis after which the invoice is late (R211): the issue date plus the contract's `payment_terms_days`. Null on a per-order invoice, due when the order ends. Optional only until the API sends it (MER2).
+             */
+            due_on?: string | null;
             id: components["schemas"]["ResourceId"];
             issued_at: components["schemas"]["UtcTimestamp"];
             net_millimes: components["schemas"]["Money"];
@@ -2702,6 +2844,8 @@ export interface components {
              * @example FAC-2026-0000001
              */
             number: string;
+            /** @description MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none. */
+            period?: components["schemas"]["InvoicePeriod"];
             /** @description Null while the stamp is not given (reponses-gofast.md:30). Copied from the order's price. */
             stamp_millimes: components["schemas"]["Money"] | null;
             status: components["schemas"]["InvoiceStatus"];
@@ -2730,6 +2874,11 @@ export interface components {
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
+        /**
+         * @description The calendar month in Africa/Tunis, `YYYY-MM` (D10: monthly). An order ended in that month (its end time in Africa/Tunis) is a line of that month's draft.
+         * @example 2026-12
+         */
+        InvoicePeriod: string;
         /**
          * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
          * @enum {string}
@@ -3342,6 +3491,77 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
+        OrderImport: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            dry_run: boolean;
+            /** @description The name of the uploaded file, as sent (shown on P03); at most 255 characters kept. */
+            file_name: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description Data lines read (empty lines not counted). */
+            line_count: number;
+            /** @description Every data line, in the order of the file. */
+            lines: components["schemas"]["OrderImportLine"][];
+            refused_count: number;
+            /** @description The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the */
+            total_millimes: components["schemas"]["Money"];
+            /** @description Lines `valid` (dry run) or `created`. */
+            valid_count: number;
+        };
+        /** @description The import (PRO-02), as `multipart/form-data`: one file part named `file` and text fields, each sent once. The fields are shared by every line of the file (screen P02: "Tous les colis partent de ..."). PROVISIONAL (MER5): the cahier names the import, not its fields. */
+        OrderImportInput: {
+            /** @description Optional, for the real send (RV-05, R205): the `total_millimes` the merchant saw in the dry run, in millimes, sent as decimal digits (a multipart text field; the server reads digits only as an integer, anything else is 400 `type`). When the lines that pass would cost another total (the grid or the file changed), the answer is 422 RULE_REFUSED `quoteChanged` on this field and nothing is created. Ignored in a dry run. */
+            accepted_total_millimes?: components["schemas"]["Money"];
+            /**
+             * @description "true" checks and prices every line and creates nothing (screen P03).
+             * @default false
+             * @enum {string}
+             */
+            dry_run: "true" | "false";
+            /**
+             * Format: binary
+             * @description One CSV (UTF-8, comma or semicolon, first line = the header) or Excel .xlsx file (first sheet, first line = the header), told apart by its first bytes, not by its name. At most 10 MB and 1 000 data lines (GOFAST answers, "Import"). The columns, by header name (case, accents, spaces and dashes do not count; French or English names): `nom` or `name` (recipient), `telephone` or `phone` (8 digits or +216 and 8 digits), `adresse` or `address`, `ville` or `city` (the name of an active délégation), `contenu` or `content`, `poids_kg` or `weight_kg` (a decimal number of kilograms, dot or comma, at most 3 decimals) are required; `cod_tnd` (cash on delivery in dinars, dot or comma, at most 3 decimals, converted to integer millimes, empty or 0 = none; more decimals answer `notNumber`), `repere` or `landmark` and `instructions` are optional. Other columns are ignored. One parcel per line.
+             */
+            file: string;
+            parcel_type: components["schemas"]["ParcelTypeCode"];
+            /**
+             * @description `account` needs an approved contract (R104). `cashDelivery` is not offered by the import: it needs the R607 acceptance for each order (provisional).
+             * @enum {string}
+             */
+            payment_mode: "account" | "cashPickup";
+            /** @description The pickup address of every parcel (the merchant's pickup point; pickup points are MER6). */
+            pickup_address: string;
+            pickup_end_at: components["schemas"]["UtcTimestamp"];
+            /** @default  */
+            pickup_landmark: string;
+            pickup_start_at: components["schemas"]["UtcTimestamp"];
+            /** @description The délégation of the pickup, from the catalog's `zones`. */
+            pickup_zone_id: components["schemas"]["ResourceId"];
+            /**
+             * @description The service of every order. `scheduled` needs a slot per order and is not offered by the import (provisional).
+             * @enum {string}
+             */
+            service: "express" | "standard";
+        };
+        OrderImportLine: {
+            /** @description The `ville` cell as written (trimmed); null when empty. */
+            city: string | null;
+            /** @description Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`, `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required` (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy` (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder` for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on `order` when the grid has no price for that service and délégation). */
+            errors: components["schemas"]["FieldError"][];
+            /** @description The line number in the file, the header being line 1, so the merchant finds the line in the spreadsheet. */
+            line: number;
+            order_id: components["schemas"]["ResourceId"] | null;
+            /** @description The price of the order (`valid` or `created`); null for a refused line. */
+            price_millimes: components["schemas"]["Money"] | null;
+            /** @description The `nom` cell as written (trimmed), to tell the lines apart on screen; null when empty. */
+            recipient_name: string | null;
+            status: components["schemas"]["OrderImportLineStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"] | null;
+        };
+        /**
+         * @description `valid`: checked and priced in a dry run, nothing created. `created`: the order exists. `refused`: the line has at least one error and nothing was created for it.
+         * @enum {string}
+         */
+        OrderImportLineStatus: "valid" | "created" | "refused";
         OrderList: {
             items: components["schemas"]["Order"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -4357,6 +4577,7 @@ export interface components {
         DriverId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
         IdempotencyKey: string;
+        InvoiceDraftId: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
         LossDeclarationId: string;
@@ -4365,6 +4586,7 @@ export interface components {
         MissionId: string;
         OrderId: string;
         ParcelId: string;
+        /** @description A pickup point of the signed-in merchant's company. */
         PickupPointId: string;
         QuoteId: string;
         RecipientId: string;
@@ -5482,6 +5704,99 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listInvoiceDrafts: {
+        parameters: {
+            query?: {
+                /** @description Keeps one company. */
+                company_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps one month. */
+                period?: components["schemas"]["InvoicePeriod"];
+                /** @description Keeps the drafts in this state. */
+                status?: components["schemas"]["InvoiceDraftStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDraftList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoiceDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InvoiceDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDraftDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    issueInvoiceDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["InvoiceDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice it became. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listInvoices: {
         parameters: {
             query?: {
@@ -5907,6 +6222,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A pickup point of the signed-in merchant's company. */
                 id: components["parameters"]["PickupPointId"];
             };
             cookie?: never;
@@ -5932,6 +6248,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A pickup point of the signed-in merchant's company. */
                 id: components["parameters"]["PickupPointId"];
             };
             cookie?: never;
@@ -6118,6 +6435,7 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -6384,6 +6702,67 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createOrderImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["OrderImportInput"];
+            };
+        };
+        responses: {
+            /** @description The file is read and every line has its answer. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderImport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderImport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -1,0 +1,125 @@
+OrderImportInput:
+  type: object
+  description: >-
+    The import (PRO-02), as `multipart/form-data`: one file part named `file` and text fields, each sent once. The fields are shared by every
+    line of the file (screen P02: "Tous les colis partent de ..."). PROVISIONAL (MER5): the cahier names the import, not its fields.
+  required: [file, service, parcel_type, payment_mode, pickup_address, pickup_zone_id, pickup_start_at, pickup_end_at]
+  additionalProperties: false
+  properties:
+    file:
+      type: string
+      format: binary
+      description: >-
+        One CSV (UTF-8, comma or semicolon, first line = the header) or Excel .xlsx file (first sheet, first line = the header), told apart
+        by its first bytes, not by its name. At most 10 MB and 1 000 data lines (GOFAST answers, "Import"). The columns, by header name
+        (case, accents, spaces and dashes do not count; French or English names): `nom` or `name` (recipient), `telephone` or `phone`
+        (8 digits or +216 and 8 digits), `adresse` or `address`, `ville` or `city` (the name of an active délégation), `contenu` or
+        `content`, `poids_kg` or `weight_kg` (a decimal number of kilograms, dot or comma, at most 3 decimals) are required;
+        `cod_tnd` (cash on delivery in dinars, dot or comma, at most 3 decimals, converted to integer millimes, empty or 0 = none;
+        more decimals answer `notNumber`), `repere` or `landmark` and `instructions` are optional.
+        Other columns are ignored. One parcel per line.
+    dry_run:
+      type: string
+      enum: ["true", "false"]
+      default: "false"
+      description: '"true" checks and prices every line and creates nothing (screen P03).'
+    service:
+      type: string
+      enum: [express, standard]
+      description: The service of every order. `scheduled` needs a slot per order and is not offered by the import (provisional).
+    parcel_type: { $ref: "common.yaml#/ParcelTypeCode" }
+    payment_mode:
+      type: string
+      enum: [account, cashPickup]
+      description: >-
+        `account` needs an approved contract (R104). `cashDelivery` is not offered by the import: it needs the R607 acceptance for each
+        order (provisional).
+    pickup_address:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: The pickup address of every parcel (the merchant's pickup point; pickup points are MER6).
+    pickup_landmark:
+      type: string
+      maxLength: 300
+      default: ""
+    pickup_zone_id:
+      description: The délégation of the pickup, from the catalog's `zones`.
+      $ref: "common.yaml#/ResourceId"
+    accepted_total_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        Optional, for the real send (RV-05, R205): the `total_millimes` the merchant saw in the dry run, in millimes, sent as decimal
+        digits (a multipart text field; the server reads digits only as an integer, anything else is 400 `type`). When the lines that
+        pass would cost another total (the grid or the file changed), the answer is 422 RULE_REFUSED `quoteChanged` on this field and
+        nothing is created. Ignored in a dry run.
+    pickup_start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    pickup_end_at: { $ref: "common.yaml#/UtcTimestamp" }
+OrderImportLineStatus:
+  type: string
+  enum: [valid, created, refused]
+  description: >-
+    `valid`: checked and priced in a dry run, nothing created. `created`: the order exists. `refused`: the line has at least one error and
+    nothing was created for it.
+OrderImportLine:
+  type: object
+  required: [line, status, recipient_name, city, price_millimes, order_id, tracking_number, errors]
+  additionalProperties: false
+  properties:
+    line:
+      type: integer
+      minimum: 2
+      description: The line number in the file, the header being line 1, so the merchant finds the line in the spreadsheet.
+    status: { $ref: "#/OrderImportLineStatus" }
+    recipient_name:
+      type: [string, "null"]
+      description: The `nom` cell as written (trimmed), to tell the lines apart on screen; null when empty.
+    city:
+      type: [string, "null"]
+      description: The `ville` cell as written (trimmed); null when empty.
+    price_millimes:
+      description: The price of the order (`valid` or `created`); null for a refused line.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    order_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    tracking_number:
+      oneOf: [{ $ref: "common.yaml#/TrackingNumber" }, { type: "null" }]
+    errors:
+      description: >-
+        Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`,
+        `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required`
+        (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy`
+        (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder`
+        for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on
+        `order` when the grid has no price for that service and délégation).
+      type: array
+      items: { $ref: "error.yaml#/FieldError" }
+OrderImport:
+  type: object
+  required:
+    [id, file_name, dry_run, created_at, line_count, valid_count, refused_count, total_millimes, lines]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    file_name:
+      type: string
+      description: The name of the uploaded file, as sent (shown on P03); at most 255 characters kept.
+    dry_run: { type: boolean }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    line_count:
+      type: integer
+      minimum: 1
+      description: Data lines read (empty lines not counted).
+    valid_count:
+      type: integer
+      minimum: 0
+      description: Lines `valid` (dry run) or `created`.
+    refused_count: { type: integer, minimum: 0 }
+    total_millimes:
+      description: The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the
+      settings (`tax_basis` of a quote: TTC or HT; P03's "Hors TVA" holds only when the basis is HT).
+      $ref: "common.yaml#/Money"
+    lines:
+      description: Every data line, in the order of the file.
+      type: array
+      items: { $ref: "#/OrderImportLine" }

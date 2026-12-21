@@ -1,0 +1,37 @@
+get:
+  operationId: listInvoiceDrafts
+  summary: List the monthly invoice drafts of merchants
+  description: >-
+    MER2 (FIN-02, R601, D10). The monthly grouped invoice of a merchant before the accountant issues it: one draft per company and month
+    (Africa/Tunis), filled by the platform as the company's orders paid on account end (R601: freight, return fee per returned parcel,
+    cancellation fee), never by a request. Read by the staff who read invoices (DR25); a draft is not an invoice, so a merchant does not
+    see it (PROVISIONAL, MER2) and gets 403. Oldest month first, then company name; cursor pagination.
+  tags: [invoices]
+  x-roles: [management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: status
+      in: query
+      description: Keeps the drafts in this state.
+      schema: { $ref: "../schemas/invoice-draft.yaml#/InvoiceDraftStatus" }
+    - name: period
+      in: query
+      description: Keeps one month.
+      schema: { $ref: "../schemas/invoice-draft.yaml#/InvoicePeriod" }
+    - name: company_id
+      in: query
+      description: Keeps one company.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/invoice-draft.yaml#/InvoiceDraftList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

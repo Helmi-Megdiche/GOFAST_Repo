@@ -1,0 +1,98 @@
+# MER2 (FIN-02, R601-R603, D10): the monthly grouped invoice of a merchant, before the accountant issues it. Names are unique across all schema files.
+InvoiceDraftStatus:
+  type: string
+  enum: [open, issued]
+  description: >-
+    FIN-02 "avec contrôle du comptable". `open`: the month's lines are gathered here as the company's orders on account end (R601,
+    "la ligne mensuelle se crée seule"); it has no number and is not an invoice. `issued`: the accountant issued it once the month was
+    over; it became the invoice `invoice_id` (number FAC-AAAA-NNNNNNN, R603) and never changes again (R602).
+InvoicePeriod:
+  type: string
+  pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+  description: >-
+    The calendar month in Africa/Tunis, `YYYY-MM` (D10: monthly). An order ended in that month (its end time in Africa/Tunis) is a line
+    of that month's draft.
+  examples: ["2026-12"]
+InvoiceDraftFields:
+  type: object
+  required:
+    [
+      id,
+      company_id,
+      company_name,
+      period,
+      status,
+      order_count,
+      net_millimes,
+      vat_millimes,
+      stamp_millimes,
+      total_millimes,
+      invoice_id,
+      updated_at,
+    ]
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    company_name:
+      type: string
+      description: The company's legal name as it is now. The issued invoice keeps the name of the day it is issued (R602).
+    period: { $ref: "#/InvoicePeriod" }
+    status: { $ref: "#/InvoiceDraftStatus" }
+    order_count:
+      type: integer
+      minimum: 1
+      description: How many orders the draft bills. A draft exists only once it has a line.
+    net_millimes: { $ref: "common.yaml#/Money" }
+    vat_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: >-
+        The sum of the orders' VAT as copied from their price, never computed here; null while any order has none (reponses-gofast.md:30).
+    stamp_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: >-
+        Null until the accountant gives the stamp of a grouped invoice (reponses-gofast.md:30). PROVISIONAL (MER2): the orders' own stamps are
+        not added up, since a stamp is due per invoice.
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      description: net + vat + stamp, a null amount counting for 0. What the invoice will carry if it is issued now.
+    invoice_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+      description: The invoice it became; null while `open`.
+    updated_at:
+      $ref: "common.yaml#/UtcTimestamp"
+      description: When the last line was added, or when it was issued.
+  # An issued draft names its invoice; an open one does not.
+  if:
+    properties: { status: { const: issued } }
+  then:
+    properties: { invoice_id: { type: string } }
+  else:
+    properties: { invoice_id: { type: "null" } }
+InvoiceDraftSummary:
+  description: A draft as the list returns it. No extra field is allowed.
+  allOf:
+    - $ref: "#/InvoiceDraftFields"
+  unevaluatedProperties: false
+InvoiceDraftDetail:
+  description: A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added.
+  allOf:
+    - $ref: "#/InvoiceDraftFields"
+    - type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "invoice.yaml#/InvoiceLine" }
+  unevaluatedProperties: false
+InvoiceDraftList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/InvoiceDraftSummary" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
