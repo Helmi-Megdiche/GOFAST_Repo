@@ -20,7 +20,7 @@ type Summary = CodPayoutListOut["items"][number];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * What the definers of 0073 raise, as the API's own error: P0002 unknown company or payout, 55000 a state that does not allow the step, 22023 a
+ * What the definers of 0074 raise, as the API's own error: P0002 unknown company or payout, 55000 a state that does not allow the step, 22023 a
  * rule refusal (the hint says which one).
  */
 export const codPayoutErrorOf = (error: unknown): ApiError | undefined => {
@@ -128,7 +128,7 @@ const read = async (tx: Tx, actor: Actor, id: string): Promise<CodPayoutOut | nu
 const ownOnly = (actor: Actor): SQL =>
   actor.role === "merchant" ? sql`k.company_id = ${actor.accountId}::uuid` : sql`true`;
 
-/** MER4: reads under the actor (RLS of 0073); every step runs with its definer and the read of its result in one transaction. */
+/** MER4: reads under the actor (RLS of 0074); every step runs with its definer and the read of its result in one transaction. */
 export class CodPayoutsRepo implements CodPayoutsPort {
   constructor(private readonly db: Db) {}
 

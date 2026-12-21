@@ -189,7 +189,7 @@ alter table gestion.payments
     or (source = 'cashSession' and entered_by is null and cash_entry_id is not null and cod_payout_id is null and method = 'cash')
     or (source = 'codPayout' and entered_by is null and cash_entry_id is null and reference is null and cod_payout_id is not null
        and method = 'codOffset'));
--- 0067's guard, plus the new column in what never changes.
+-- 0067's guard, plus the new column in what never changes, and no cancellation of a COD offset (the cancel definer's refusal, backed up).
 create or replace function gestion.payments_guard() returns trigger
   language plpgsql set search_path = pg_catalog as $$
 begin
@@ -203,6 +203,10 @@ begin
       old.entered_at, old.created_at, old.cod_payout_id)
      or old.canceled_at is not null then
     raise exception 'R608: a payment never changes, only its cancellation is added' using errcode = 'restrict_violation';
+  end if;
+  if old.source = 'codPayout'
+     and (new.canceled_at is not null or new.canceled_by is not null or new.cancel_reason is not null) then
+    raise exception 'a COD offset is never canceled' using errcode = '55000', hint = 'codPayout';
   end if;
   return new;
 end $$;

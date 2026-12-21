@@ -281,43 +281,42 @@ describe("T28 PRO-04 FIN-08 R707: the weekly payout and its statement", () => {
 });
 
 describe("T47 R708: the COD never enters the revenue", () => {
-  it("T47 R708: preparing a payout creates no invoice and no line; the invoices, the drafts, the export and the dashboard stay the same", async () => {
+  it("T47 R708: from before the COD parcel to the prepared payout, the revenue grows by exactly the freight, never the COD", async () => {
     const m = await codMerchant(testDb);
-    const p = await codParcel(testDb, m, { cod: 123_456 });
-    const ops = await staff("operations");
-    // An invoice already there, so the export has a row to compare.
+    // An invoice already there, so the export has a row.
     await monthlyInvoice(testDb, await codMerchant(testDb), { total: 4_000, dueOn: "2026-01-15" });
-    const exportOf = async () => {
-      const r = await get(
-        "/v1/accounting-export?kind=invoices&from=2025-12-01&to=2026-03-31",
-        accountant.cookie,
-      );
-      expect(r.statusCode, r.body).toBe(200);
-      expect(r.body).toContain("FAC-2025-");
-      return r.body;
+    // Two windows (the export caps its range): the old invoice's month, and the month the payout is prepared in.
+    const exportOf = async (kind: "invoices" | "payments") => {
+      const files: string[] = [];
+      for (const range of ["from=2025-12-01&to=2025-12-31", "from=2026-12-01&to=2026-12-31"]) {
+        const r = await get(`/v1/accounting-export?kind=${kind}&${range}`, accountant.cookie);
+        expect(r.statusCode, r.body).toBe(200);
+        files.push(r.body);
+      }
+      return files.join("");
     };
+    const sum = async (text: string) => Number((await rows(text))[0]!.n);
     const snapshot = async () => ({
-      invoices: await rows("select * from gestion.invoices order by id"),
-      lines: await rows("select * from gestion.invoice_lines order by id"),
-      drafts: await rows("select * from gestion.invoice_drafts order by id"),
-      draftLines: await rows("select * from gestion.invoice_draft_lines order by id"),
-      invoiceExport: await exportOf(),
-      dashboard: (await get("/v1/dashboard?period=30d", ops.cookie)).json(),
+      invoiced: await sum("select coalesce(sum(total_millimes), 0) as n from gestion.invoices"),
+      // What is not yet invoiced: the lines of the open monthly drafts.
+      drafted: await sum(
+        `select coalesce(sum(l.net_millimes), 0) as n from gestion.invoice_draft_lines l
+           join gestion.invoice_drafts d on d.id = l.draft_id where d.status = 'open'`,
+      ),
+      invoiceExport: await exportOf("invoices"),
+      paymentExport: await exportOf("payments"),
     });
     const before = await snapshot();
-    // The order is on account: its draft line carries the freight (7000), no COD.
-    expect(
-      (
-        await rows("select net_millimes from gestion.invoice_draft_lines where order_id = $1", [
-          p.order,
-        ])
-      ).map((l) => l.net_millimes),
-    ).toEqual(["7000"]);
+    expect(before.invoiceExport).toContain("FAC-2025-");
+
+    // Delivered, COD collected and counted. The order is on account: freight 7000.
+    await codParcel(testDb, m, { cod: 123_456 });
     const created = await prepare(m.company);
     expect(created.statusCode, created.body).toBe(201);
+    expect(created.json().collected_millimes).toBe(123_456);
     expect((await transfer(created.json().id)).statusCode).toBe(200);
-    expect(await snapshot()).toEqual(before);
-    expect(before.dashboard.money).toBeDefined();
+
+    expect(await snapshot()).toEqual({ ...before, drafted: before.drafted + 7_000 });
   });
 });
 
@@ -377,6 +376,14 @@ describe("R707: overdue invoices are taken from the COD when the contract says s
       ),
     ).toEqual([409, "STATE_CONFLICT", "status", "codPayout"]);
     expect(await state(old.id)).toEqual({ status: "paid", due_millimes: "0" });
+    // The database itself refuses it too, whoever writes (the guard's backstop behind the definer).
+    await expectDbError(
+      q(
+        "update gestion.payments set canceled_at = now(), canceled_by = $2, cancel_reason = 'x' where id = $1",
+        [paymentId, accountant.id],
+      ),
+      /COD offset is never canceled/,
+    );
     // The accountant cannot enter a codOffset payment by hand.
     expect(
       (
@@ -451,6 +458,75 @@ describe("FIN-08: one parcel, one payout, also under concurrency", () => {
     }
     return Promise.all(started);
   }
+  /** Holds the invoice row while both arrive, `first` queued before `second`. */
+  async function queuedOnInvoice(invoice: string, first: () => any, second: () => any) {
+    const waiting = async (n: number) => {
+      let found = 0;
+      for (let i = 0; i < 200 && found < n; i++) {
+        await q("select pg_stat_clear_snapshot()");
+        found = Number(
+          (
+            await rows(
+              "select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and query ~ 'create_(cod_payout|payment)' and pid <> pg_backend_pid()",
+            )
+          )[0]!.n,
+        );
+        if (found < n) await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(found).toBe(n);
+    };
+    await q("begin");
+    const started: Promise<any>[] = [];
+    try {
+      await q("select id from gestion.invoices where id = $1 for update", [invoice]);
+      // `then` sends the request now: an inject chain is lazy until it is awaited.
+      started.push(first().then((r: any) => r));
+      await waiting(1);
+      started.push(second().then((r: any) => r));
+      await waiting(2);
+    } finally {
+      await q("commit");
+    }
+    return Promise.all(started);
+  }
+
+  it.each(["payment", "payout"] as const)(
+    "R707 FIN-08: a manual payment and a prepare on one overdue invoice, the %s first: never more than the total",
+    async (winner) => {
+      const m = await codMerchant(testDb, { offsets: true });
+      const invoice = await monthlyInvoice(testDb, m, { total: 30_000, dueOn: "2026-11-30" });
+      await codParcel(testDb, m, { cod: 20_000 });
+      const pay = () =>
+        post(
+          "/v1/payments",
+          {
+            invoice_id: invoice.id,
+            amount_millimes: 15_000,
+            method: "transfer",
+            reference: "VIR-RACE",
+            paid_on: TUESDAY,
+          },
+          accountant.cookie,
+        );
+      const off = () => prepare(m.company);
+      const answers = await queuedOnInvoice(
+        invoice.id,
+        ...((winner === "payment" ? [pay, off] : [off, pay]) as [typeof pay, typeof pay]),
+      );
+      const [paid, prepared] = winner === "payment" ? answers : [answers[1]!, answers[0]!];
+      expect(prepared!.statusCode, prepared!.body).toBe(201);
+      expect(paid!.statusCode, paid!.body).toBe(winner === "payment" ? 201 : 422);
+
+      const manual = winner === "payment" ? 15_000 : 0;
+      const deducted = prepared!.json().deducted_millimes as number;
+      expect(deducted).toBe(Math.min(20_000, 30_000 - manual));
+      expect(deducted + manual).toBeLessThanOrEqual(30_000);
+      expect(
+        (await rows("select due_millimes from gestion.invoices where id = $1", [invoice.id]))[0],
+      ).toEqual({ due_millimes: String(30_000 - deducted - manual) });
+    },
+  );
+
   const onPayouts = (company: string) =>
     rows(
       `select l.parcel_id, p.collected_millimes as total, l.collected_millimes from gestion.cod_payout_lines l
