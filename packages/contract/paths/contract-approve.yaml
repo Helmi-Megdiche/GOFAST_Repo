@@ -1,0 +1,29 @@
+post:
+  operationId: approveContract
+  summary: Approve a draft contract (R104)
+  description: >-
+    MER1 (R104, CMD-05). Operations approves a `draft` contract; it becomes `approved` and the company's previous `approved` contract,
+    if any, becomes `ended` in the same transaction. From then on the company's members may pay on account (`createOrder`, payment
+    `account`). R104 names the head of operations only: Admin cannot approve. The cahier asks no second person, so the one who prepared
+    it may approve it (provisional, MER1). Idempotent by key (R202). Refusals, with nothing written: 404 when the contract is unknown;
+    409 STATE_CONFLICT, reason `notDraft` (already approved or ended), or reason `companyClosed` (the company was closed after the draft);
+    409 KEY_REUSED when the key was used with other content.
+  tags: [merchants]
+  x-roles: [operations]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ContractId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The contract is `approved`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/contract.yaml#/Contract" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

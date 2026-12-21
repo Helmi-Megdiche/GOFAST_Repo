@@ -176,3 +176,10 @@ CreditNoteId:
   schema:
     type: string
     format: uuid
+ContractId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

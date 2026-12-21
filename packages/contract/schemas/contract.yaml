@@ -1,0 +1,82 @@
+# MER1 (PRO-01, CMD-05, R104): merchant contracts. Names are unique across all schema files.
+ContractStatus:
+  type: string
+  enum: [draft, approved, ended]
+  description: >-
+    R104: a merchant pays on account once a contract of its company is `approved` by operations. A `draft` is prepared by staff and
+    changes nothing. Approving a contract ends the company's previous `approved` one (`ended`), so a company has at most one
+    `approved` contract. An `ended` contract never comes back.
+CodCycle:
+  type: string
+  enum: [weekly, monthly]
+  description: >-
+    How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. `monthly` is a team addition
+    (provisional, MER1) for a contract that says so.
+ContractCreate:
+  type: object
+  required: [company_id, credit_limit_millimes, payment_terms_days, cod_cycle]
+  additionalProperties: false
+  properties:
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    credit_limit_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        The authorized outstanding amount (PRO-05, R211), tax included. 0 is allowed. The stop above it is MER3, not this route.
+    payment_terms_days:
+      type: integer
+      minimum: 0
+      maximum: 365
+      description: Days after an invoice is issued before it is late (R211). The bound 365 is technical.
+    cod_cycle: { $ref: "#/CodCycle" }
+Contract:
+  type: object
+  required:
+    [
+      id,
+      company_id,
+      company_name,
+      status,
+      credit_limit_millimes,
+      payment_terms_days,
+      cod_cycle,
+      created_by,
+      created_at,
+      approved_by,
+      approved_at,
+      ended_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    company_name:
+      type: string
+      description: The company's legal name (raison sociale) at the time of the read.
+    status: { $ref: "#/ContractStatus" }
+    credit_limit_millimes: { $ref: "common.yaml#/Money" }
+    payment_terms_days: { type: integer, minimum: 0, maximum: 365 }
+    cod_cycle: { $ref: "#/CodCycle" }
+    created_by:
+      $ref: "common.yaml#/ResourceId"
+      description: The staff account that prepared it.
+    created_at: { type: string, format: date-time }
+    approved_by:
+      type: [string, "null"]
+      format: uuid
+      description: The operations account that approved it (R104). Null while `draft`.
+    approved_at: { type: [string, "null"], format: date-time }
+    ended_at:
+      type: [string, "null"]
+      format: date-time
+      description: When a newer contract of the company was approved. Null otherwise.
+ContractList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Contract" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
