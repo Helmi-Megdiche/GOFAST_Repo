@@ -1,0 +1,54 @@
+import type { components } from "@fastgo/contract";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+
+// INV2 (FIN-04, R602 R603 R803, DR22-DR24, CC1): the credit notes. Customer service proposes, operations approves, the accountant issues. The
+// rules that need the rows (the cap, the other person, the state) are the definers' of migration 0065, under their locks (RV-22: this class only
+// cleans the input and refuses what the input alone decides; the definers stay the net). The invoice never changes (R602).
+
+export type CreditNoteOut = components["schemas"]["CreditNote"];
+export type CreditNoteCreateIn = components["schemas"]["CreditNoteCreate"];
+
+export interface CreditNotesPort {
+  propose(
+    actor: Actor,
+    at: Date,
+    invoiceId: string,
+    total: number,
+    reason: string,
+  ): Promise<CreditNoteOut>;
+  approve(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
+  issue(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
+}
+
+export class CreditNotesService {
+  private readonly now: () => Date;
+  constructor(private readonly d: { port: CreditNotesPort; now?: () => Date }) {
+    this.now = d.now ?? (() => new Date());
+  }
+
+  /**
+   * RV-22: text cannot hold a NUL character (a 500) and the contract's `string` allows it: 400 before anything is written. S3: the amount is a
+   * bigint, a JSON number beyond 2^53 is refused. The reason is trimmed (JS whitespace); blank after trimming is 422 `reasonRequired` here,
+   * before the port (no database call). The contract does not order "unknown invoice" and "blank reason", so the cheap check goes first; the
+   * definer repeats it (and answers 404 first) as the net.
+   */
+  propose(actor: Actor, body: CreditNoteCreateIn): Promise<CreditNoteOut> {
+    if (body.reason.includes("\u0000"))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "invalid" }]);
+    if (!Number.isSafeInteger(body.total_millimes) || body.total_millimes < 1)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "total_millimes", reason: "invalid" }]);
+    const reason = body.reason.trim();
+    if (reason === "")
+      throw new ApiError("RULE_REFUSED", [{ name: "reason", reason: "reasonRequired" }]);
+    return this.d.port.propose(actor, this.now(), body.invoice_id, body.total_millimes, reason);
+  }
+
+  approve(actor: Actor, id: string): Promise<CreditNoteOut> {
+    return this.d.port.approve(actor, this.now(), id);
+  }
+
+  issue(actor: Actor, id: string): Promise<CreditNoteOut> {
+    return this.d.port.issue(actor, this.now(), id);
+  }
+}

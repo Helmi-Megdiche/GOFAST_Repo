@@ -18,7 +18,8 @@ AccessDeniedOrSameActor:
   description: >-
     403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates
     their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's
-    error table; used by `validateLoss` and `resolveCashGap` only (the contract test lists this exception).
+    error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`
+    and `issueCreditNote` (the contract test lists this exception).
   content:
     application/json:
       schema:

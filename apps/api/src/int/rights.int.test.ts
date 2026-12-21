@@ -239,6 +239,8 @@ const EXPECTED: Record<string, Expect> = {
   // INV1 (0063) RV-21: the invoices. The app reads them under RLS and writes none: `issue_invoice` of fastgo_invoice_writer does. The counter is the
   // writer's alone. Nothing for the read-only login (a buyer's name and address).
   "gestion.invoices": { app: ["SELECT"], ro: "none", rls: true },
+  // INV2 (0065): the credit notes, the same: read under RLS, written by the definers of fastgo_invoice_writer.
+  "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
@@ -1017,7 +1019,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const INVOICE_WRITER: Record<string, Rights> = {
-  "core.accounts": { c: { SELECT: ["full_name", "id"] } },
+  "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"] } },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "tax_number"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
@@ -1042,6 +1044,11 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "core.parcels": { c: { SELECT: ["id", "order_id", "position"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
+  "gestion.credit_notes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "issued_at", "issued_by", "number", "status"] },
+  },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
   "gestion.invoices": { t: ["INSERT", "SELECT"] },

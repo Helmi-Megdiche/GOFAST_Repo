@@ -184,6 +184,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a credit note on an invoice (first step)
+         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key).
+         */
+        post: operations["proposeCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a proposed credit note (second step)
+         * @description INV2 (R803, DR23, CC1). Operations approves a `proposed` credit note; it becomes `approved` and still has no number. Never the person who proposed it: 403 SAME_ACTOR, reason `proposedBySelf`, before the state and before anything is written (CC1). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notProposed` (the credit note is already approved or issued). 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["approveCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an approved credit note (third step)
+         * @description INV2 (R602, R603, R803, DR24, CC1). The accountant issues an `approved` credit note: it takes the next number AV-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, with no gap (R603), and becomes `issued`; an issued credit note never changes. Never the person who approved or proposed it: 403 SAME_ACTOR, reason `approvedBySelf` or `proposedBySelf`, before the state and before anything is written (CC1; refusing the proposer too goes beyond CC1, after R803's three people). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still proposed, or already issued). 409 KEY_REUSED when the key was used with other content. TTN (R604) is not sent here.
+         */
+        post: operations["issueCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -1833,6 +1893,38 @@ export interface components {
          * @enum {string}
          */
         ContactRequestType: "question" | "quote" | "claim";
+        CreditNote: {
+            approved_at: components["schemas"]["UtcTimestamp"] | null;
+            approved_by: components["schemas"]["ResourceId"] | null;
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            /** @description The number of the invoice it corrects (R602). */
+            invoice_number: string;
+            issued_at: components["schemas"]["UtcTimestamp"] | null;
+            issued_by: components["schemas"]["ResourceId"] | null;
+            /**
+             * @description R603. Given at issue only, continuous per year with no gap; the year is the year of `issued_at` in Africa/Tunis. Null before.
+             * @example AV-2026-0000001
+             */
+            number: string | null;
+            proposed_at: components["schemas"]["UtcTimestamp"];
+            proposed_by: components["schemas"]["ResourceId"];
+            reason: string;
+            status: components["schemas"]["CreditNoteStatus"];
+            total_millimes: components["schemas"]["Money"];
+        };
+        CreditNoteCreate: {
+            invoice_id: components["schemas"]["ResourceId"];
+            /** @description Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused. */
+            reason: string;
+            /** @description The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before the accountant's written answer (reponses-gofast.md:30). */
+            total_millimes: components["schemas"]["Money"];
+        };
+        /**
+         * @description R803: customer service proposes, operations approves, the accountant issues. Only an `issued` credit note has a number and corrects its invoice (R602); the invoice itself never changes.
+         * @enum {string}
+         */
+        CreditNoteStatus: "proposed" | "approved" | "issued";
         /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
         CustomerLookup: {
             id: components["schemas"]["ResourceId"];
@@ -3672,7 +3764,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by `validateLoss` and `resolveCashGap` only (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote` and `issueCreditNote` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -3783,6 +3875,7 @@ export interface components {
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
         CashSessionId: string;
+        CreditNoteId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
         DeviceId: string;
@@ -4108,6 +4201,102 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    proposeCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description The credit note is `proposed`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit note is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    issueCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit note is `issued` with its number. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
         };
     };
     findCustomer: {
