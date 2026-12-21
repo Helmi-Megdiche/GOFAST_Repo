@@ -487,6 +487,16 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // INV4 (R606, R607): the hand-back that ends a return, and the traced refund.
+    [
+      "handBackParcel",
+      "POST",
+      "/v1/parcels/{id}/hand-back",
+      ["operations", "agent", "logistics", "admin"],
+      "state",
+      "addition",
+    ],
+    ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
   ] as const;
 
   it.each(ROUTES)(
