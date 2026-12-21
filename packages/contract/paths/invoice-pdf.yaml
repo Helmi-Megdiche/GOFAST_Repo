@@ -30,6 +30,9 @@ get:
         Content-Disposition:
           description: The file name, `<number>.pdf`.
           schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
       content:
         application/pdf:
           schema: { type: string, format: binary }

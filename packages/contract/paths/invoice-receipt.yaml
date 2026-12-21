@@ -2,16 +2,18 @@ get:
   operationId: getInvoiceReceipt
   summary: Download the payment receipt of one invoice as a PDF
   description: >-
-    INV7 (ESP-05 "reçus", R608). Addition to the cahier. Same roles and scope as `getInvoice` (EX09: another account's invoice answers 404
-    like an unknown one); reading a receipt is reading the invoice (DR25), entering or canceling a payment stays the accountant's alone
-    (DR26). The receipt lists every valid payment of the invoice recorded by the accountant (day, mode, reference, amount, R608), the total
-    paid, what is still due and the settlement status; a canceled payment is not on it. Made on each call, never stored, so it always
-    shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`.
+    INV7 (ESP-05 "reçus", R608). Addition to the cahier. For the customer whose invoice it is (scope of `getInvoice`: another account's
+    invoice answers 404 like an unknown one, EX09) and for the accountant. The other staff roles read the invoice, its status and what is
+    due (DR25), but payment details stay the accountant's (the cahier gives `GET /v1/payments` to the Comptable only, DR26), so they get 403.
+    The receipt lists every valid payment of the invoice, `manual` (entered by the accountant, R608) or `cashSession` (cash collected by the
+    driver): day, mode, reference, amount; then the total paid, what is still due and the settlement status. A canceled payment is not on
+    it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as
+    `getInvoicePdf`.
     Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment.
     PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own;
     file name `receipt-<number>.pdf`.
   tags: [invoices]
-  x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
+  x-roles: [individual, merchant, accountant]
   x-replay: none
   x-cahier: addition
   parameters:
@@ -28,6 +30,9 @@ get:
         Content-Disposition:
           description: The file name, `receipt-<number>.pdf`.
           schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
       content:
         application/pdf:
           schema: { type: string, format: binary }
