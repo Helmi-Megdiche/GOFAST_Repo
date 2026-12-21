@@ -44,7 +44,8 @@ post:
     counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is
     on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's
     approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes`
-    are taken from what is left, oldest due date first, never more than what is left; each taken amount lowers that invoice's due. A
+    are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice
+    (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A
     payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line
     and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key
     (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT,

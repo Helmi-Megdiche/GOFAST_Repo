@@ -199,7 +199,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare the weekly COD payout of a company
-         * @description MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes` are taken from what is left, oldest due date first, never more than what is left; each taken amount lowers that invoice's due. A payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT, reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
+         * @description MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes` are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT, reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
          */
         post: operations["createCodPayout"];
         delete?: never;
@@ -217,7 +217,7 @@ export interface paths {
         };
         /**
          * Read one COD payout with its statement per parcel
-         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
+         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": the client builds the file (PDF or CSV) from `lines` and `deductions`; a server-made file is the screens' slice (MER7) if one is needed. A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
          */
         get: operations["getCodPayout"];
         put?: never;
@@ -2220,12 +2220,12 @@ export interface components {
             company_id: components["schemas"]["ResourceId"];
             /** @description The company's legal name as it is now. */
             company_name: string;
-            /** @description R707, FIN-08: the overdue invoices of the company taken from the COD, only when its contract says so (`cod_offsets_overdue`). Never more than `collected_millimes - fees_millimes`. Each taken amount lowers that invoice's `due_millimes` (see `deductions`). */
+            /** @description R707, FIN-08: the overdue invoices of the company taken from the COD, only when its contract says so (`cod_offsets_overdue`). Never more than `collected_millimes - fees_millimes`. Each taken amount is a `codPayout` payment of that invoice (see `deductions`). */
             deducted_millimes: components["schemas"]["Money"];
             /** @description The sum of the parcels' fees (PRO-04 "frais déduits"). Helmi, 21 Dec 2026: 0 on every parcel until GOFAST names a COD fee; the freight of an order on account stays on the monthly invoice (FIN-02), so it is not taken here too. */
             fees_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
-            /** @description collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`. */
+            /** @description collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`, 1 or more otherwise. */
             net_millimes: components["schemas"]["Money"];
             /** @description How many parcels the payout pays. A parcel is on one payout only (cahier data model, `cod_payouts`). */
             parcel_count: number;
@@ -3717,11 +3717,13 @@ export interface components {
             /** @description Null while valid, and when the platform canceled it (a driver's corrected cash amount replaces its payment). */
             canceled_by: components["schemas"]["PaymentActor"] | null;
             cash_session_id: components["schemas"]["ResourceId"] | null;
+            /** @description The COD payout of a `codPayout` payment; null otherwise. Optional only until the API sends it (MER4). */
+            cod_payout_id?: components["schemas"]["ResourceId"] | null;
             /** @description The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment. */
             collected_by: components["schemas"]["PaymentActor"] | null;
             customer_id: components["schemas"]["ResourceId"];
             entered_at: components["schemas"]["UtcTimestamp"];
-            /** @description Null when the platform wrote it (`cashSession`). */
+            /** @description Null when the platform wrote it (`cashSession`, `codPayout`). */
             entered_by: components["schemas"]["PaymentActor"] | null;
             id: components["schemas"]["ResourceId"];
             /** @description What is still due on the invoice now, after every valid payment. */
@@ -3729,12 +3731,12 @@ export interface components {
             invoice_id: components["schemas"]["ResourceId"];
             invoice_number: string;
             invoice_status: components["schemas"]["InvoiceStatus"];
-            method: components["schemas"]["PaymentMethod"];
+            method: components["schemas"]["PaymentMethodRead"];
             /** Format: date */
             paid_on: string;
             /** @description Null while no proof is attached. Optional only until the API sends it (INV5). */
             proof?: components["schemas"]["PaymentProof"] | null;
-            /** @description Null for a `cashSession` payment. */
+            /** @description Null for a `cashSession` or `codPayout` payment. */
             reference: string | null;
             source: components["schemas"]["PaymentSource"];
             status: components["schemas"]["PaymentStatus"];
@@ -3768,10 +3770,15 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description FIN-05 "espèces, virement, chèque" (A21 "Mode").
+         * @description FIN-05 "espèces, virement, chèque" (A21 "Mode"). What the accountant may enter.
          * @enum {string}
          */
         PaymentMethod: "cash" | "transfer" | "check";
+        /**
+         * @description The mode of a payment as read: a `PaymentMethod`, or `codOffset` (MER4, R707): an overdue invoice of a merchant paid from its COD payout (source `codPayout`), written by the platform, never entered by hand.
+         * @enum {string}
+         */
+        PaymentMethodRead: "cash" | "transfer" | "check" | "codOffset";
         /**
          * @description Payment is cash or merchant account (online payment is L3). `account` needs a validated contract (R104).
          * @enum {string}
@@ -3794,10 +3801,10 @@ export interface components {
             file: string;
         };
         /**
-         * @description `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
          * @enum {string}
          */
-        PaymentSource: "manual" | "cashSession";
+        PaymentSource: "manual" | "cashSession" | "codPayout";
         /**
          * @description R608. A canceled payment stays, with who canceled it, when and why; it no longer counts in the invoice's settlement.
          * @enum {string}

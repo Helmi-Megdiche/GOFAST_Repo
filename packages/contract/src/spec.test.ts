@@ -3678,6 +3678,13 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("R707: an overdue invoice taken from the COD is a codPayout payment; the accountant cannot enter codOffset", () => {
+    expect(schemas.PaymentSource?.enum).toContain("codPayout");
+    expect(schemas.PaymentMethodRead?.enum).toEqual(["cash", "transfer", "check", "codOffset"]);
+    expect(schemas.PaymentMethod?.enum).toEqual(["cash", "transfer", "check"]);
+    expect(String(op("createCodPayout").description)).toContain("codOffset");
+  });
+
   it("R707: a contract may say the overdue invoices are taken from the COD (optional in a read for now)", () => {
     const contract = {
       company_id: ID,

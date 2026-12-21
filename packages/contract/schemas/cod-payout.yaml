@@ -85,10 +85,10 @@ CodPayoutFields:
       $ref: "common.yaml#/Money"
       description: >-
         R707, FIN-08: the overdue invoices of the company taken from the COD, only when its contract says so (`cod_offsets_overdue`).
-        Never more than `collected_millimes - fees_millimes`. Each taken amount lowers that invoice's `due_millimes` (see `deductions`).
+        Never more than `collected_millimes - fees_millimes`. Each taken amount is a `codPayout` payment of that invoice (see `deductions`).
     net_millimes:
       $ref: "common.yaml#/Money"
-      description: collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`.
+      description: collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`, 1 or more otherwise.
     prepared_at: { $ref: "common.yaml#/UtcTimestamp" }
     transferred_on:
       type: [string, "null"]
