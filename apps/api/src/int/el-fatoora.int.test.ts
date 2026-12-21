@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
-import { runTtnOutbox } from "../invoices/ttn/run-ttn.ts";
+import type { TtnClient } from "../invoices/ttn/client.ts";
+import type { TeifSigner } from "../invoices/ttn/signer.ts";
+import { runTtnOutbox, type TtnRun } from "../invoices/ttn/run-ttn.ts";
 import { UnsignedSigner } from "../invoices/ttn/signer.ts";
 import { InvoicesRepo } from "../invoices/invoices.repo.ts";
 import { account, asApp, codeOf, individual, seedOrder, type OrderSeed } from "./cash-seed.ts";
@@ -63,13 +65,27 @@ const at = (plusMs = 0) => {
   const t = Date.now() + 60_000 + plusMs;
   return () => new Date(t);
 };
-const run = (ttn: FakeTtn, now: () => Date, extra: { sendFrom?: Date } = {}) =>
-  runTtnOutbox(worker, ttn, new UnsignedSigner(), {
+const run = (
+  ttn: TtnClient,
+  now: () => Date,
+  extra: { sendFrom?: Date; callTimeoutMs?: number; log?: (l: string) => void } = {},
+  signer: TeifSigner = new UnsignedSigner(),
+) =>
+  runTtnOutbox(worker, ttn, signer, {
     sendFrom: EPOCH,
     sellerTaxId: SELLER,
     now,
     ...extra,
   });
+const tally = (p: Partial<TtnRun>): TtnRun => ({
+  claimed: 0,
+  accepted: 0,
+  rejected: 0,
+  unavailable: 0,
+  local: 0,
+  stale: 0,
+  ...p,
+});
 const once = (list: string[], n: string) => list.filter((x) => x === n).length;
 
 describe("T23 R604: an invoice goes to TTN", () => {
@@ -88,7 +104,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     });
     const ttn = new FakeTtn();
     const now = at();
-    expect(await run(ttn, now)).toEqual({ claimed: 1, accepted: 1, rejected: 0, unavailable: 0 });
+    expect(await run(ttn, now)).toEqual(
+      tally({ claimed: 1, accepted: 1, rejected: 0, unavailable: 0 }),
+    );
     const done = await submission(inv.id);
     expect(done.status).toBe("accepted");
     expect(done.ttn_reference).toBe("TTN-FAKE-00000001");
@@ -114,7 +132,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     const ttn = new FakeTtn();
     ttn.down = true;
     const t0 = at();
-    expect(await run(ttn, t0)).toEqual({ claimed: 2, accepted: 0, rejected: 0, unavailable: 2 });
+    expect(await run(ttn, t0)).toEqual(
+      tally({ claimed: 2, accepted: 0, rejected: 0, unavailable: 2 }),
+    );
     for (const inv of [a, b]) {
       const s = await submission(inv.id);
       expect(s.status).toBe("queued");
@@ -154,12 +174,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     expect(await run(ttn, at(30_000))).toMatchObject({ claimed: 0 });
     expect(ttn.received).toEqual([]);
     // the retry time passes: both are sent, each exactly once
-    expect(await run(ttn, at(61_000))).toEqual({
-      claimed: 2,
-      accepted: 2,
-      rejected: 0,
-      unavailable: 0,
-    });
+    expect(await run(ttn, at(61_000))).toEqual(
+      tally({ claimed: 2, accepted: 2, rejected: 0, unavailable: 0 }),
+    );
     expect(ttn.received.sort()).toEqual([a.number, b.number].sort());
     expect(once(ttn.received, a.number)).toBe(1);
     expect(once(ttn.received, b.number)).toBe(1);
@@ -175,12 +192,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     expect(await run(ttn, at())).toMatchObject({ claimed: 1, unavailable: 1 });
     expect(ttn.received).toEqual([inv.number]);
     expect((await submission(inv.id)).status).toBe("queued");
-    expect(await run(ttn, at(61_000))).toEqual({
-      claimed: 1,
-      accepted: 1,
-      rejected: 0,
-      unavailable: 0,
-    });
+    expect(await run(ttn, at(61_000))).toEqual(
+      tally({ claimed: 1, accepted: 1, rejected: 0, unavailable: 0 }),
+    );
     expect(ttn.received).toEqual([inv.number]);
     const s = await submission(inv.id);
     expect(s).toMatchObject({
@@ -205,12 +219,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     expect((await submission(inv.id)).status).toBe("sending");
     const ttn = new FakeTtn();
     expect(await run(ttn, at(10_000))).toMatchObject({ claimed: 0 });
-    expect(await run(ttn, at(301_000))).toEqual({
-      claimed: 1,
-      accepted: 1,
-      rejected: 0,
-      unavailable: 0,
-    });
+    expect(await run(ttn, at(301_000))).toEqual(
+      tally({ claimed: 1, accepted: 1, rejected: 0, unavailable: 0 }),
+    );
     expect(ttn.received).toEqual([inv.number]);
     expect((await submission(inv.id)).attempts).toBe(2);
   });
@@ -229,12 +240,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
       [at()().toISOString(), EPOCH.toISOString()],
       "fastgo_worker",
     );
-    expect(await run(ttn, at(301_000))).toEqual({
-      claimed: 1,
-      accepted: 1,
-      rejected: 0,
-      unavailable: 0,
-    });
+    expect(await run(ttn, at(301_000))).toEqual(
+      tally({ claimed: 1, accepted: 1, rejected: 0, unavailable: 0 }),
+    );
     expect(ttn.received).toEqual([inv.number]);
     expect((await submission(inv.id)).status).toBe("accepted");
   });
@@ -243,7 +251,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     const inv = await invoice();
     const ttn = new FakeTtn();
     ttn.rejectNext("bad-schema");
-    expect(await run(ttn, at())).toEqual({ claimed: 1, accepted: 0, rejected: 1, unavailable: 0 });
+    expect(await run(ttn, at())).toEqual(
+      tally({ claimed: 1, accepted: 0, rejected: 1, unavailable: 0 }),
+    );
     const s = await submission(inv.id);
     expect(s).toMatchObject({ status: "rejected", reject_code: "bad-schema" });
     expect(s.teif).toContain(inv.number);
@@ -285,15 +295,16 @@ describe("R602: what TTN answered never changes", () => {
     ])
       expect(await codeOf(c.query(text, [inv.id]))).toBe("23001");
     expect(await codeOf(c.query("truncate gestion.ttn_submissions"))).toBe("23001");
-    // a queued row cannot be made accepted without the three TTN values
+    // a queued row cannot be made accepted (the guard), nor a sending one without the three TTN values (the check)
     const open = await invoice();
-    expect(
-      await codeOf(
-        c.query("update gestion.ttn_submissions set status = 'accepted' where invoice_id = $1", [
-          open.id,
-        ]),
-      ),
-    ).toBe("23514");
+    const set = (to: string) =>
+      c.query("update gestion.ttn_submissions set status = $2 where invoice_id = $1", [
+        open.id,
+        to,
+      ]);
+    expect(await codeOf(set("accepted"))).toBe("23001");
+    await set("sending");
+    expect(await codeOf(set("accepted"))).toBe("23514");
   });
 });
 
@@ -350,15 +361,218 @@ describe("RV-21: who may touch the table", () => {
 });
 
 describe("FIN-03: sending starts when the TTN membership opens", () => {
-  it("FIN-03 an invoice issued before TTN_SEND_FROM becomes notSent and is never sent", async () => {
+  it("FIN-03 an invoice issued before TTN_SEND_FROM becomes notSent and is not sent; correcting TTN_SEND_FROM brings it back and it is sent", async () => {
     const inv = await invoice();
     const ttn = new FakeTtn();
     const future = new Date(Date.now() + 3_600_000);
     expect(await run(ttn, at(), { sendFrom: future })).toMatchObject({ claimed: 0 });
     expect((await submission(inv.id)).status).toBe("notSent");
-    expect(await run(ttn, at(86_400_000))).toMatchObject({ claimed: 0 });
+    expect(await run(ttn, at(86_400_000), { sendFrom: future })).toMatchObject({ claimed: 0 });
     expect(ttn.received).toEqual([]);
     const actor = { accountId: priv.owner, userId: priv.owner, role: "individual" as const };
     expect((await new InvoicesRepo(appDb).get(actor, inv.id))?.el_fatoora?.status).toBe("notSent");
+    // the date was a mistake: corrected, the row is queued again and is sent
+    await run(ttn, at(86_400_000));
+    expect((await submission(inv.id)).status).toBe("accepted");
+    expect(once(ttn.received, inv.number)).toBe(1);
+  });
+});
+
+/** The worker's SQL, as the `fastgo_worker` login. */
+const w = (text: string, params: unknown[] = []) => asApp(db, null, text, params, "fastgo_worker");
+const claimSql =
+  "select invoice_id, attempts, teif from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, $3::int)";
+
+describe("T23 R604: one worker owns a claim", () => {
+  // Rows left queued by other tests are sent to a throwaway fake first, so the passes below see only their own invoice.
+  beforeEach(async () => {
+    await run(new FakeTtn(), at(100_000_000));
+  });
+
+  it("T23 R604 two workers: A's send outlives the lease, B claims again and sends; A's duplicate answer is not a rejection and is dropped", async () => {
+    const inv = await invoice();
+    const real = new FakeTtn();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let entered!: () => void;
+    const inFlight = new Promise<void>((r) => (entered = r));
+    // worker A's client: its request is held back on the network
+    const slow: TtnClient = {
+      find: (n) => real.find(n),
+      submit: async (xml, meta) => {
+        entered();
+        await gate;
+        return real.submit(xml, meta);
+      },
+    };
+    const a = run(slow, at());
+    await inFlight;
+    expect((await submission(inv.id)).attempts).toBe(1);
+    // the lease (computed from the batch) is over: B claims the row again, find is null, B submits and TTN accepts
+    expect(await run(real, at(400_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect((await submission(inv.id)).attempts).toBe(2);
+    // A's request now lands: TTN answers duplicate
+    release();
+    expect(await a).toEqual(tally({ claimed: 1, stale: 1 }));
+    const done = await submission(inv.id);
+    expect(done).toMatchObject({
+      status: "accepted",
+      attempts: 2,
+      ttn_reference: "TTN-FAKE-00000001",
+    });
+    expect(once(real.received, inv.number)).toBe(1);
+    expect(
+      await rows(
+        "select 1 from gestion.staff_alerts where kind = 'ttnRejected' and entity_id = $1",
+        [inv.order],
+      ),
+    ).toEqual([]);
+  });
+
+  it("T23 R604 a duplicate answer is resolved with find (accepted), or the row stays queued when find does not know it; never rejected", async () => {
+    const known = await invoice();
+    const ttn = new FakeTtn();
+    // TTN has it already (a send whose answer we never saw), and the worker is on its first attempt
+    await ttn.submit("<x/>", { number: known.number, sellerTaxId: SELLER });
+    const noFind: TtnClient = { find: async () => null, submit: (x, m) => ttn.submit(x, m) };
+    expect(await run(noFind, at())).toEqual(tally({ claimed: 1, local: 1 }));
+    expect(await submission(known.id)).toMatchObject({ status: "queued", last_error: "duplicate" });
+    expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect((await submission(known.id)).status).toBe("accepted");
+    expect(
+      await rows(
+        "select 1 from gestion.staff_alerts where kind = 'ttnRejected' and entity_id = $1",
+        [known.order],
+      ),
+    ).toEqual([]);
+    // duplicate on the first attempt, find knows it: accepted at once
+    const second = await invoice();
+    await ttn.submit("<x/>", { number: second.number, sellerTaxId: SELLER });
+    const late: TtnClient = { find: (n) => ttn.find(n), submit: (x, m) => ttn.submit(x, m) };
+    // attempts = 1 does not call find first; the duplicate branch does
+    expect(await run(late, at(200_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+  });
+
+  it("T23 R604 a stale answer is dropped: wrong attempt, expired lease or a second answer change nothing", async () => {
+    const inv = await invoice();
+    const t = at()();
+    const first = await w(claimSql, [t.toISOString(), EPOCH.toISOString(), 300]);
+    expect(first.map((r) => [r.invoice_id, r.attempts])).toEqual([[inv.id, 1]]);
+    const t2 = new Date(t.getTime() + 301_000);
+    const second = await w(claimSql, [t2.toISOString(), EPOCH.toISOString(), 300]);
+    expect(second.map((r) => [r.invoice_id, r.attempts])).toEqual([[inv.id, 2]]);
+    const call = async (text: string, params: unknown[]) =>
+      Object.values((await w(text, params))[0]!)[0];
+    const prep = "select gestion.ttn_prepared($1::uuid, $2::int, $3)";
+    const acc = "select gestion.ttn_accepted($1::uuid, $2::int, 'R', 'Q', $3::timestamptz)";
+    const fl = "select gestion.ttn_failed($1::uuid, $2::int, $3, 'bad', $4::timestamptz)";
+    // worker A (attempt 1) is refused everywhere
+    expect(await call(prep, [inv.id, 1, "<old/>"])).toBe(false);
+    expect(await call(acc, [inv.id, 1, t2.toISOString()])).toBe(false);
+    expect(await call(fl, [inv.id, 1, "rejected", t2.toISOString()])).toBe(false);
+    expect(await call(fl, [inv.id, 1, "unavailable", t2.toISOString()])).toBe(false);
+    expect(await submission(inv.id)).toMatchObject({ status: "sending", attempts: 2, teif: null });
+    expect(
+      await rows(
+        "select 1 from gestion.staff_alerts where kind = 'ttnRejected' and entity_id = $1",
+        [inv.order],
+      ),
+    ).toEqual([]);
+    // an accepted answer needs the stored file
+    expect(await call(acc, [inv.id, 2, t2.toISOString()])).toBe(false);
+    // worker B owns it
+    expect(await call(prep, [inv.id, 2, "<file/>"])).toBe(true);
+    expect(await call(prep, [inv.id, 2, "<other/>"])).toBe(false);
+    expect(await call(acc, [inv.id, 2, t2.toISOString()])).toBe(true);
+    expect(await call(acc, [inv.id, 2, t2.toISOString()])).toBe(false);
+    expect(await submission(inv.id)).toMatchObject({ status: "accepted", teif: "<file/>" });
+  });
+
+  it("T23 R604 the lease is checked on the database clock: an answer after the lease is refused even with the same attempt", async () => {
+    const inv = await invoice();
+    // a claim whose lease is already over, as the database sees it (negative length)
+    const past = new Date(Date.now() + 5_000).toISOString();
+    expect((await w(claimSql, [past, EPOCH.toISOString(), -3600])).map((r) => r.attempts)).toEqual([
+      1,
+    ]);
+    const ok = (await w("select gestion.ttn_prepared($1::uuid, 1, '<f/>') as v", [inv.id]))[0]!.v;
+    expect(ok).toBe(false);
+    expect((await submission(inv.id)).status).toBe("sending");
+  });
+
+  it("T23 R604 the file stored is the file sent: built and signed once, every retry sends the stored file", async () => {
+    const inv = await invoice();
+    let signed = 0;
+    const signer: TeifSigner = { sign: async (xml) => `${xml}<!--signed ${++signed}-->` };
+    const sent: string[] = [];
+    const real = new FakeTtn();
+    const spy: TtnClient = {
+      find: (n) => real.find(n),
+      submit: (x, m) => (sent.push(x), real.submit(x, m)),
+    };
+    real.down = true;
+    expect(await run(spy, at(), {}, signer)).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    const stored = (await submission(inv.id)).teif as string;
+    expect(stored).toContain("<!--signed 1-->");
+    real.down = false;
+    expect(await run(spy, at(61_000), {}, signer)).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(signed).toBe(1);
+    expect(sent).toEqual([stored, stored]);
+    expect((await submission(inv.id)).teif).toBe(stored);
+  });
+
+  it("T23 R604 a local error (signer) is not TTN down: queued with a backoff, one log line with the invoice id and the error name, no ttnDown alert", async () => {
+    // the alerts of the earlier tests are removed so the check below cannot hide behind the per-day dedupe
+    await db.superClient.query("delete from gestion.staff_alerts where kind = 'ttnDown'");
+    const inv = await invoice();
+    const lines: string[] = [];
+    const signer: TeifSigner = {
+      sign: async () => {
+        throw new RangeError("secret buyer name Foulen");
+      },
+    };
+    const t0 = at();
+    expect(await run(new FakeTtn(), t0, { log: (l) => lines.push(l) }, signer)).toEqual(
+      tally({ claimed: 1, local: 1 }),
+    );
+    const s = await submission(inv.id);
+    expect(s).toMatchObject({ status: "queued", last_error: "RangeError", teif: null });
+    expect(new Date(s.next_attempt_at).getTime()).toBe(t0().getTime() + 60_000);
+    expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toEqual([]);
+    expect(lines).toEqual([`ttn: invoice ${inv.id} local error RangeError`]);
+  });
+
+  it("T23 R604 a call that never answers is cut by the timeout: TTN unavailable, back to the queue, one ttnDown alert", async () => {
+    await db.superClient.query("delete from gestion.staff_alerts where kind = 'ttnDown'");
+    const inv = await invoice();
+    const hung: TtnClient = {
+      find: () => new Promise(() => {}),
+      submit: () => new Promise(() => {}),
+    };
+    expect(await run(hung, at(), { callTimeoutMs: 50 })).toEqual(
+      tally({ claimed: 1, unavailable: 1 }),
+    );
+    expect(await submission(inv.id)).toMatchObject({
+      status: "queued",
+      last_error: "TtnTimeoutError",
+    });
+    expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toHaveLength(1);
+  });
+
+  it("R602 the guard allows only queued->sending, sending->queued|accepted|rejected, queued->notSent, notSent->queued", async () => {
+    const inv = await invoice();
+    const c = db.superClient;
+    const set = (to: string, extra = "") =>
+      c.query(
+        `update gestion.ttn_submissions set status = '${to}' ${extra} where invoice_id = $1`,
+        [inv.id],
+      );
+    expect(await codeOf(set("rejected", ", reject_code = 'x'"))).toBe("23001"); // queued -> rejected
+    await set("notSent");
+    expect(await codeOf(set("sending"))).toBe("23001"); // notSent -> sending
+    await set("queued");
+    await set("sending");
+    await set("queued");
+    expect((await submission(inv.id)).status).toBe("queued");
   });
 });

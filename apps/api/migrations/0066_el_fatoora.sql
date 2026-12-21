@@ -3,12 +3,19 @@
 -- * R604: no invoice is lost. The `queued` row is inserted by a trigger in the transaction that issues the invoice, and it stays until TTN
 --   accepted it. When TTN is down the row waits (backoff) and the accountant gets ONE `ttnDown` alert per day; it never gives up.
 -- * R602: what TTN answered is kept as received and never changes: an accepted or rejected row never changes, no row is ever deleted.
--- * FIN-03: sending starts when the TTN membership opens: a queued invoice issued before `p_send_from` becomes `notSent`.
+-- * FIN-03: sending starts when the TTN membership opens: a queued invoice issued before `p_send_from` becomes `notSent`; correcting the
+--   date (a `notSent` invoice issued at or after `p_send_from`) puts it back to `queued`.
 -- * Exactly once (T23): a row is leased to one worker (`sending`, `lease_until`). A worker that dies leaves the lease to expire; the next claim
 --   has `attempts > 1`, and the worker then asks TTN whether it has the invoice (`find`) before it sends again.
 --
--- RV-21: the app reads under RLS and writes nothing. The writers are the three definers below and the insert trigger, owned by the NOLOGIN role
--- fastgo_invoice_writer (same pattern as 0063); the worker login (fastgo_worker) may only EXECUTE the three definers. The clock is passed in
+-- * Ownership: every answer carries the `attempts` number the worker claimed. A worker whose lease ended (and whose row was claimed again)
+--   cannot record anything: its answer is refused (`false`). The lease is checked on the DATABASE clock; the times recorded come from `p_at` (RV-08).
+-- * The file sent is the file stored: `ttn_prepared` stores the built and signed TEIF before the first submit; every retry reuses it.
+--
+-- GAP (INV8 follow-up): credit notes (gestion.credit_notes, 0065) are NOT sent to TTN in this slice; only invoices are.
+--
+-- RV-21: the app reads under RLS and writes nothing. The writers are the four definers below and the insert trigger, owned by the NOLOGIN role
+-- fastgo_invoice_writer (same pattern as 0063); the worker login (fastgo_worker) may only EXECUTE the four definers. The clock is passed in
 -- (RV-08). PROVISIONAL choices are marked `PROVISIONAL (INV8)`.
 
 do $$
@@ -43,7 +50,8 @@ create table gestion.ttn_submissions (
 create index ttn_submissions_due on gestion.ttn_submissions (next_attempt_at) where status = 'queued';
 create index ttn_submissions_leased on gestion.ttn_submissions (lease_until) where status = 'sending';
 
--- R602: the guard. An accepted or rejected row never changes; the file, the reference and the QR never change once set; no DELETE, no TRUNCATE.
+-- R602: the guard. An accepted or rejected row never changes; the only status moves are queued->sending, sending->queued|accepted|rejected,
+-- queued->notSent and notSent->queued; the file, the reference and the QR never change once set; no DELETE, no TRUNCATE.
 create function gestion.ttn_submissions_guard() returns trigger
   language plpgsql set search_path = pg_catalog as $$
 begin
@@ -52,6 +60,11 @@ begin
   end if;
   if old.status in ('accepted', 'rejected') then
     raise exception 'R602: an accepted or rejected TTN submission never changes' using errcode = 'restrict_violation';
+  end if;
+  if new.status <> old.status and not ((old.status, new.status) in
+       (('queued', 'sending'), ('sending', 'queued'), ('sending', 'accepted'), ('sending', 'rejected'),
+        ('queued', 'notSent'), ('notSent', 'queued'))) then
+    raise exception 'R602: this TTN submission change is not allowed' using errcode = 'restrict_violation';
   end if;
   if new.invoice_id <> old.invoice_id or new.created_at <> old.created_at
      or (old.teif is not null and new.teif is distinct from old.teif)
@@ -102,17 +115,22 @@ create policy invoice_writer_all on gestion.ttn_submissions for all to fastgo_in
 grant insert (kind, rule, recipient_role, entity, entity_id, details, dedupe_key, created_at) on gestion.staff_alerts to fastgo_invoice_writer;
 create policy invoice_writer_insert on gestion.staff_alerts for insert to fastgo_invoice_writer with check (true);
 
--- ---- the three steps of the worker -------------------------------------------------------------------------------------------------
+-- ---- the steps of the worker -------------------------------------------------------------------------------------------------
 -- Step 1. Takes up to `p_limit` rows and leases them. A queued row of an invoice issued before `p_send_from` becomes notSent first
--- (PROVISIONAL (INV8): such an invoice is never sent). `attempts` is the count AFTER this claim: more than 1 means a send may have happened.
+-- (PROVISIONAL (INV8): such an invoice is not sent); a notSent row issued at or after `p_send_from` goes back to queued, so a wrong
+-- TTN_SEND_FROM is reversible. `attempts` is the count AFTER this claim: more than 1 means a send may have happened. `teif` is the file
+-- already stored by a previous try (null before the first one).
 create function gestion.ttn_claim(p_at timestamptz, p_send_from timestamptz, p_limit integer, p_lease_seconds integer)
-  returns table (invoice_id uuid, attempts integer, payload jsonb)
+  returns table (invoice_id uuid, attempts integer, teif text, payload jsonb)
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 #variable_conflict use_column
 begin
   update gestion.ttn_submissions s set status = 'notSent'
     from gestion.invoices i
    where i.id = s.invoice_id and s.status = 'queued' and i.issued_at < p_send_from;
+  update gestion.ttn_submissions s set status = 'queued'
+    from gestion.invoices i
+   where i.id = s.invoice_id and s.status = 'notSent' and i.issued_at >= p_send_from;
   return query
   with picked as (
     select s.invoice_id from gestion.ttn_submissions s join gestion.invoices i on i.id = s.invoice_id
@@ -122,9 +140,9 @@ begin
     update gestion.ttn_submissions s
        set status = 'sending', attempts = s.attempts + 1, lease_until = p_at + make_interval(secs => p_lease_seconds)
       from picked where s.invoice_id = picked.invoice_id
-    returning s.invoice_id, s.attempts
+    returning s.invoice_id, s.attempts, s.teif
   )
-  select upd.invoice_id, upd.attempts,
+  select upd.invoice_id, upd.attempts, upd.teif,
          jsonb_build_object(
            'number', i.number,
            'issued_at', to_char(i.issued_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
@@ -140,47 +158,66 @@ begin
    order by i.number;
 end $$;
 
--- Step 2. TTN accepted: only a leased row. False when the row is not `sending` (nothing is changed).
-create function gestion.ttn_accepted(p_invoice uuid, p_teif text, p_reference text, p_qr text, p_at timestamptz) returns boolean
+-- Step 1b. Stores the built and signed TEIF BEFORE the first submit: the file stored is the file sent, and a retry reuses it. Only the owner of
+-- the claim (`p_attempt`, lease not over on the database clock) and only once (a stored file never changes). False when refused.
+create function gestion.ttn_prepared(p_invoice uuid, p_attempt integer, p_teif text) returns boolean
+  language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
+declare
+  v_rows integer;
+begin
+  update gestion.ttn_submissions set teif = p_teif
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() and teif is null;
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
+end $$;
+
+-- Step 2. TTN accepted: only the owner of the claim (status sending, the claimed attempt, lease not over on the database clock, file stored).
+-- False otherwise (nothing is changed): a stale worker's answer is dropped.
+create function gestion.ttn_accepted(p_invoice uuid, p_attempt integer, p_reference text, p_qr text, p_at timestamptz) returns boolean
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 declare
   v_rows integer;
 begin
   update gestion.ttn_submissions
-     set status = 'accepted', teif = p_teif, ttn_reference = p_reference, qr_payload = p_qr, accepted_at = p_at,
+     set status = 'accepted', ttn_reference = p_reference, qr_payload = p_qr, accepted_at = p_at,
          lease_until = null, last_error = null
-   where invoice_id = p_invoice and status = 'sending';
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() and teif is not null;
   get diagnostics v_rows = row_count;
   return v_rows > 0;
 end $$;
 
--- Step 3. A failed try: only a leased row. 'unavailable' goes back to the queue with a backoff and ONE alert per Tunis day; 'rejected' is final
--- and raises one alert for the invoice. PROVISIONAL (INV8): backoff 60 s doubling to 1 h (never gives up); at most one ttnDown alert per day.
-create function gestion.ttn_failed(p_invoice uuid, p_kind text, p_code text, p_teif text, p_at timestamptz) returns boolean
+-- Step 3. A failed try, same ownership rule as step 2. 'unavailable' (TTN down, timeout) goes back to the queue with a backoff and ONE alert per
+-- Tunis day; 'local' (our own error: TEIF build, signer) goes back to the queue with the same backoff and NO alert; 'rejected' is final and
+-- raises one alert for the invoice (the worker never passes a TTN `duplicate` as a rejection). PROVISIONAL (INV8): backoff 60 s doubling to
+-- 1 h (never gives up); at most one ttnDown alert per day.
+create function gestion.ttn_failed(p_invoice uuid, p_attempt integer, p_kind text, p_code text, p_at timestamptz) returns boolean
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 declare
   s record;
   v_number text;
   v_order uuid;
 begin
-  if p_kind not in ('unavailable', 'rejected') then
+  if p_kind not in ('unavailable', 'local', 'rejected') then
     raise exception 'invalid kind' using errcode = '22023';
   end if;
-  select * into s from gestion.ttn_submissions where invoice_id = p_invoice and status = 'sending' for update;
+  select * into s from gestion.ttn_submissions
+   where invoice_id = p_invoice and status = 'sending' and attempts = p_attempt and lease_until >= now() for update;
   if not found then return false; end if;
   select number, source_order_id into v_number, v_order from gestion.invoices where id = p_invoice;
-  if p_kind = 'unavailable' then
+  if p_kind in ('unavailable', 'local') then
     update gestion.ttn_submissions
        set status = 'queued', lease_until = null, last_error = p_code,
            next_attempt_at = p_at + make_interval(secs => least(60 * power(2, least(s.attempts - 1, 10)), 3600))
      where invoice_id = p_invoice;
-    insert into gestion.staff_alerts (kind, rule, recipient_role, entity, entity_id, details, dedupe_key, created_at)
-      values ('ttnDown', 'R604', 'accountant', 'ttn', null, jsonb_build_object('code', p_code),
-              'ttnDown:' || to_char(p_at at time zone 'Africa/Tunis', 'YYYY-MM-DD'), p_at)
-      on conflict do nothing;
+    if p_kind = 'unavailable' then
+      insert into gestion.staff_alerts (kind, rule, recipient_role, entity, entity_id, details, dedupe_key, created_at)
+        values ('ttnDown', 'R604', 'accountant', 'ttn', null, jsonb_build_object('code', p_code),
+                'ttnDown:' || to_char(p_at at time zone 'Africa/Tunis', 'YYYY-MM-DD'), p_at)
+        on conflict do nothing;
+    end if;
   else
     update gestion.ttn_submissions
-       set status = 'rejected', lease_until = null, reject_code = p_code, last_error = p_code, teif = p_teif
+       set status = 'rejected', lease_until = null, reject_code = p_code, last_error = p_code
      where invoice_id = p_invoice;
     insert into gestion.staff_alerts (kind, rule, recipient_role, entity, entity_id, details, dedupe_key, created_at)
       values ('ttnRejected', 'R604', 'accountant', case when v_order is not null then 'order' else 'invoice' end,
@@ -193,17 +230,20 @@ begin
 end $$;
 
 revoke execute on function gestion.ttn_claim(timestamptz, timestamptz, integer, integer) from public;
-revoke execute on function gestion.ttn_accepted(uuid, text, text, text, timestamptz) from public;
-revoke execute on function gestion.ttn_failed(uuid, text, text, text, timestamptz) from public;
+revoke execute on function gestion.ttn_prepared(uuid, integer, text) from public;
+revoke execute on function gestion.ttn_accepted(uuid, integer, text, text, timestamptz) from public;
+revoke execute on function gestion.ttn_failed(uuid, integer, text, text, timestamptz) from public;
 revoke execute on function gestion.invoices_ttn_enqueue() from public;
 grant execute on function gestion.ttn_claim(timestamptz, timestamptz, integer, integer) to fastgo_worker;
-grant execute on function gestion.ttn_accepted(uuid, text, text, text, timestamptz) to fastgo_worker;
-grant execute on function gestion.ttn_failed(uuid, text, text, text, timestamptz) to fastgo_worker;
+grant execute on function gestion.ttn_prepared(uuid, integer, text) to fastgo_worker;
+grant execute on function gestion.ttn_accepted(uuid, integer, text, text, timestamptz) to fastgo_worker;
+grant execute on function gestion.ttn_failed(uuid, integer, text, text, timestamptz) to fastgo_worker;
 
 -- ---- ownership of the definers (at the end of the file) ----------------------------------------------------------------------------
 grant create on schema gestion to fastgo_invoice_writer;
 alter function gestion.invoices_ttn_enqueue() owner to fastgo_invoice_writer;
 alter function gestion.ttn_claim(timestamptz, timestamptz, integer, integer) owner to fastgo_invoice_writer;
-alter function gestion.ttn_accepted(uuid, text, text, text, timestamptz) owner to fastgo_invoice_writer;
-alter function gestion.ttn_failed(uuid, text, text, text, timestamptz) owner to fastgo_invoice_writer;
+alter function gestion.ttn_prepared(uuid, integer, text) owner to fastgo_invoice_writer;
+alter function gestion.ttn_accepted(uuid, integer, text, text, timestamptz) owner to fastgo_invoice_writer;
+alter function gestion.ttn_failed(uuid, integer, text, text, timestamptz) owner to fastgo_invoice_writer;
 revoke create on schema gestion from fastgo_invoice_writer;

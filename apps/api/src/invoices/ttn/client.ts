@@ -22,3 +22,11 @@ export class TtnRejectedError extends Error {
     this.name = "TtnRejectedError";
   }
 }
+
+/** A call to TTN took longer than the timeout: TTN counts as unavailable (ttnDown), the answer may still arrive later. */
+export class TtnTimeoutError extends TtnUnavailableError {
+  constructor() {
+    super();
+    this.name = "TtnTimeoutError";
+  }
+}
