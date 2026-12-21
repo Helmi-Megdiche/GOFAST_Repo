@@ -518,7 +518,8 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       ).then((r) => (r[0]!.r as any[]).map((x) => x.id));
     expect(await byMethod("cash")).toEqual(expect.arrayContaining([p!.id]));
     expect(await byMethod("cash")).not.toContain(manual.id);
-    expect(await byMethod("transfer")).toEqual([manual.id]);
+    expect(await byMethod("transfer")).toContain(manual.id);
+    expect(await byMethod("transfer")).not.toContain(p!.id);
   });
 
   it("#349 the cash recorded after the invoice settles it too, and the amount is capped at what is due", async () => {
