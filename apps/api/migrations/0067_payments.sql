@@ -1,4 +1,4 @@
--- INV3 (FIN-05, R608, R605, DR26; numbered 0066: main's highest is 0065): the offline payments of the accountant, and the cash a driver collected.
+-- INV3 (FIN-05, R608, R605, DR26; numbered 0067: main's highest is 0066 (INV8)): the offline payments of the accountant, and the cash a driver collected.
 --
 -- * R608: the accountant enters a payment (cash, transfer, cheque) with its reference and date against ONE invoice (PROVISIONAL, INV3). A payment
 --   is never deleted: cancelling it adds who, when and why (R706, audit row `paymentCanceled`). The table is append-only except those columns.

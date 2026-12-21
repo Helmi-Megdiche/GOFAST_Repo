@@ -19,7 +19,7 @@ type Json = Record<string, unknown>;
 const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 /**
- * What the definers of 0066 raise, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with a hint,
+ * What the definers of 0067 raise, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with a hint,
  * a second cancel is 40001 `alreadyCanceled`; 42501 (not the accountant) and the rest are `definerErrorOf`'s.
  */
 export const paymentErrorOf = (
@@ -44,7 +44,7 @@ export const paymentErrorOf = (
   return definerErrorOf(error);
 };
 
-/** INV3: every write is a definer of 0066 under the actor (RV-21); the app login writes nothing in the tables. */
+/** INV3: every write is a definer of 0067 under the actor (RV-21); the app login writes nothing in the tables. */
 export class PaymentsRepo implements PaymentsPort {
   constructor(private readonly db: Db) {}
 

@@ -102,7 +102,7 @@ const INVOICES = new Set([
 ]);
 
 /**
- * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0066 check the STORED role
+ * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0067 check the STORED role
  * again (42501) and answer "not found" for an unknown payment.
  */
 const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment"]);

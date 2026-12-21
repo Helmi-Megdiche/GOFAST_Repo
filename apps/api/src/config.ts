@@ -40,6 +40,12 @@ const Env = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
+  TTN_MODE: z.enum(["off", "fake"]).default("off"),
+  /** INV8: the invoices issued before this instant are never sent to TTN (the TTN membership opens then). ISO datetime. Required unless TTN_MODE=off. */
+  TTN_SEND_FROM: z.iso.datetime({ offset: true }).optional(),
+  /** INV8: GOFAST's tax identifier (matricule fiscal) written in the TEIF file. Required unless TTN_MODE=off. */
+  TTN_SELLER_TAX_ID: z.string().min(1).optional(),
   /** GH-27: the HMAC key of the ALTCHA challenges (contact form). At least 32 characters. Required by the api process. */
   ALTCHA_HMAC_KEY: z.string().min(32).optional(),
   /** GH-27: the S3-compatible file store (SeaweedFS in infra/compose). Required by the api process. */
@@ -61,6 +67,8 @@ export const EXAMPLE_ALTCHA_HMAC_KEY = "fake-altcha-hmac-key-change-me-012345678
 export const EXAMPLE_S3_SECRET_KEY = "fakesecretkey-change-me";
 
 export type Config = {
+  /** INV8 (FIN-03): TTN. `off` starts no loop; `fake` is an in-memory TTN. `sendFrom` and `sellerTaxId` are set when the mode is not `off`. */
+  ttn: { mode: "off" | "fake"; sendFrom: Date | undefined; sellerTaxId: string | undefined };
   port: number;
   wsPort: number;
   workerPort: number;
@@ -190,6 +198,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       );
     }
   }
+  if (e.NODE_ENV === "production" && e.TTN_MODE === "fake") {
+    throw new Error(
+      "Invalid environment: TTN_MODE=fake sends nothing to TTN and is refused in production",
+    );
+  }
+  if (e.TTN_MODE !== "off" && (!e.TTN_SEND_FROM || !e.TTN_SELLER_TAX_ID)) {
+    throw new Error(
+      "Invalid environment: TTN_SEND_FROM and TTN_SELLER_TAX_ID are required unless TTN_MODE=off",
+    );
+  }
   if (e.NODE_ENV === "production" && e.SMS_PROVIDER === "fake") {
     throw new Error(
       "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",
@@ -215,6 +233,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicWebUrl: e.PUBLIC_WEB_URL,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
+    ttn: {
+      mode: e.TTN_MODE,
+      sendFrom: e.TTN_SEND_FROM ? new Date(e.TTN_SEND_FROM) : undefined,
+      sellerTaxId: e.TTN_SELLER_TAX_ID,
+    },
     dbTimeouts: {
       lockTimeoutMs: e.DB_LOCK_TIMEOUT_MS,
       statementTimeoutMs: e.DB_STATEMENT_TIMEOUT_MS,

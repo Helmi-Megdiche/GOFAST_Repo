@@ -79,6 +79,38 @@ describe("loadConfig", () => {
       }),
     ).toThrow(/SMS_PROVIDER/);
   });
+  it("INV8 FIN-03: TTN_MODE is off by default, fake needs the send date and the tax id, and production refuses fake", () => {
+    expect(loadConfig({}).ttn).toEqual({
+      mode: "off",
+      sendFrom: undefined,
+      sellerTaxId: undefined,
+    });
+    expect(() => loadConfig({ TTN_MODE: "fake" })).toThrow(/TTN_SEND_FROM/);
+    expect(() =>
+      loadConfig({ TTN_MODE: "fake", TTN_SEND_FROM: "2027-01-01T00:00:00+01:00" }),
+    ).toThrow(/TTN_SELLER_TAX_ID/);
+    expect(() =>
+      loadConfig({ TTN_MODE: "fake", TTN_SEND_FROM: "soon", TTN_SELLER_TAX_ID: "x" }),
+    ).toThrow();
+    const ok = {
+      TTN_MODE: "fake",
+      TTN_SEND_FROM: "2027-01-01T00:00:00+01:00",
+      TTN_SELLER_TAX_ID: "0000000AAA000",
+    };
+    expect(loadConfig(ok).ttn).toEqual({
+      mode: "fake",
+      sendFrom: new Date("2026-12-31T23:00:00Z"),
+      sellerTaxId: "0000000AAA000",
+    });
+    expect(() =>
+      loadConfig({
+        ...ok,
+        NODE_ENV: "production",
+        ALLOWED_ORIGINS: "https://gofast.example",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      }),
+    ).toThrow(/TTN_MODE/);
+  });
   it("refuses a short AUTH_SECRET", () => {
     expect(() => loadConfig({ AUTH_SECRET: "short" })).toThrow(/AUTH_SECRET/);
   });

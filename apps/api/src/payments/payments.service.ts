@@ -4,7 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
 // INV3 (FIN-05, R608, DR26): the offline payments of the accountant. The rules (who may, how much is due, the date, the settle of the invoice) are the
-// database's (migration 0066, definers under the invoice writer role); this service checks what the body alone can say, in the order of the contract:
+// database's (migration 0067, definers under the invoice writer role); this service checks what the body alone can say, in the order of the contract:
 // a reference or a reason blank after trimming is a 400 `required` before any write, a date the database cannot read is a 400 `invalid` (RV-22).
 // The clock is the API's (RV-08): it gives the instant of the payment and "today" in Africa/Tunis for the future-date rule.
 

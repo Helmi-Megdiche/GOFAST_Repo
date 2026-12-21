@@ -28,6 +28,7 @@ describe("#139: worker passes and the database limits", () => {
         offersMs: job === "offers" ? 5 : 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
+        ttnMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -88,6 +89,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         offersMs: 5,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
+        ttnMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -135,6 +137,7 @@ describe("LIVE1: the live loop of the worker", () => {
         offersMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 5,
+        ttnMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));

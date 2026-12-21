@@ -243,8 +243,10 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
-  // INV3 (0066) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
+  // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
+  // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
+  "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
   "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
@@ -344,7 +346,7 @@ const ERASER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
@@ -450,7 +452,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
 };
@@ -926,7 +928,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
@@ -1091,6 +1093,22 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
+  // INV8 (0066): the TTN outbox (the guard trigger allows only its moves) and the two R604 alerts for the accountant (insert only).
+  "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "gestion.staff_alerts": {
+    c: {
+      INSERT: [
+        "created_at",
+        "dedupe_key",
+        "details",
+        "entity",
+        "entity_id",
+        "kind",
+        "recipient_role",
+        "rule",
+      ],
+    },
   },
 };
 

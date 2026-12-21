@@ -7,6 +7,8 @@ import { Db } from "./db/index.ts";
 import { serveHealth } from "./health-server.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
+import { UnsignedSigner } from "./invoices/ttn/signer.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
 // The `worker` process: sends the SMS of the outbox and purges the expired quotes and idempotency keys (login `fastgo_worker`).
@@ -23,5 +25,16 @@ const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
   publicWebUrl: config.publicWebUrl,
   redis,
+  // INV8: only the `fake` TTN exists; mode `off` starts no loop (config.ts guarantees the two values when it is not off).
+  ...(config.ttn.mode === "fake" && config.ttn.sendFrom && config.ttn.sellerTaxId
+    ? {
+        ttn: {
+          client: new FakeTtn(),
+          signer: new UnsignedSigner(),
+          sendFrom: config.ttn.sendFrom,
+          sellerTaxId: config.ttn.sellerTaxId,
+        },
+      }
+    : {}),
 });
 onShutdown("worker", workerShutdownSteps({ loops, health, db, ...(redis ? { redis } : {}) }));
