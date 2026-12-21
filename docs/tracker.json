@@ -1,0 +1,902 @@
+{
+ "_readme": "Records behind the delivery tracker page. The page counts everything from this file, docs/spec/fonctionnalites.md, docs/spec/recette.md and GitHub. Update the rows your PR changes, in the same PR. See infra/tracker/README.md.",
+ "freeze": "2027-01-08",
+ "delivery": "2027-01-15",
+ "lotOverrides": {
+  "FE-08": "L2",
+  "FE-09": "L2",
+  "GES-02": "L2",
+  "GES-03": "L2"
+ },
+ "lotOverridesSource": "docs/spec/fonctionnalites.md line 5 (decision of 4 Nov 2026)",
+ "features": {
+  "FE-01": {
+   "state": "done",
+   "name": "Home page",
+   "note": "Hero design choice open (#166)"
+  },
+  "FE-02": {
+   "state": "done",
+   "name": "Offers: Express, Standard, Scheduled"
+  },
+  "FE-03": {
+   "state": "done",
+   "name": "Parcel types, limits, forbidden items"
+  },
+  "FE-04": {
+   "state": "done",
+   "name": "Served zones and out-of-zone message"
+  },
+  "FE-05": {
+   "state": "done",
+   "name": "FAQ, become a driver, legal pages",
+   "note": "Legal texts wait on GOFAST"
+  },
+  "FE-06": {
+   "state": "done",
+   "name": "Contact form with attachment and captcha"
+  },
+  "FE-07": {
+   "state": "done",
+   "name": "French, Arabic (RTL) and English",
+   "note": "Arabic native review still to do"
+  },
+  "FE-13": {
+   "state": "partial",
+   "name": "Installable web app (PWA)",
+   "note": "Invoices in the installed app and Web Push (#177) not done"
+  },
+  "CMD-01": {
+   "state": "done",
+   "name": "Order form in 5 steps"
+  },
+  "CMD-02": {
+   "state": "partial",
+   "name": "Address search, map pin, landmark",
+   "note": "Map pin not built (#163)"
+  },
+  "CMD-03": {
+   "state": "done",
+   "name": "Order without an account (light account)"
+  },
+  "CMD-04": {
+   "state": "partial",
+   "name": "Detailed price, 15-minute guarantee, surcharges",
+   "note": "Rain surcharge line built; night and high demand, ceilings and admin settings not built"
+  },
+  "CMD-05": {
+   "state": "done",
+   "name": "Cash at pickup, cash at delivery, account"
+  },
+  "CMD-06": {
+   "state": "partial",
+   "name": "Tracking number, order slip PDF, SMS and e-mail",
+   "note": "Slip PDF and e-mail not built (#213)"
+  },
+  "CMD-07": {
+   "state": "done",
+   "name": "Draft kept offline, no double order"
+  },
+  "CMD-08": {
+   "state": "done",
+   "name": "Cancel by the customer"
+  },
+  "SUI-01": {
+   "state": "done",
+   "name": "Public tracking with estimated time"
+  },
+  "SUI-02": {
+   "state": "done",
+   "name": "Recipient link without an account"
+  },
+  "SUI-03": {
+   "state": "done",
+   "name": "Recipient shares position, landmark, new slot"
+  },
+  "SUI-04": {
+   "state": "done",
+   "name": "Notices at the useful moments",
+   "note": "SMS sender is a fake until a provider is chosen"
+  },
+  "SUI-05": {
+   "state": "partial",
+   "name": "Proof of delivery visible to the sender",
+   "note": "Screen built on mock data; the real API answer is not shown yet"
+  },
+  "ESP-01": {
+   "state": "partial",
+   "name": "Sign-up, sign-in, forgotten password",
+   "note": "Adding an e-mail to an account needs a route (#125)"
+  },
+  "ESP-02": {
+   "state": "done",
+   "name": "Profile, address book, close account"
+  },
+  "ESP-03": {
+   "state": "partial",
+   "name": "Client dashboard with amount due",
+   "note": "Amount due shows the return balance only"
+  },
+  "ESP-04": {
+   "state": "done",
+   "name": "Orders list, search and detail"
+  },
+  "ESP-05": {
+   "state": "partial",
+   "name": "Invoices, receipts and credit notes as PDF",
+   "note": "PDFs exist on the API and in the back office; client pages hidden until phase 2"
+  },
+  "ESP-06": {
+   "state": "done",
+   "name": "Claims with attachments"
+  },
+  "ESP-09": {
+   "state": "done",
+   "name": "Google sign-in"
+  },
+  "PRO-01": {
+   "state": "partial",
+   "name": "Company account with several users",
+   "note": "Contracts merged (MER1); team with roles is MER6"
+  },
+  "PRO-02": {
+   "state": "partial",
+   "name": "CSV or Excel import with error report",
+   "note": "API merged (MER5); screens are MER7"
+  },
+  "PRO-03": {
+   "state": "todo",
+   "name": "Several pickup points",
+   "note": "MER6"
+  },
+  "PRO-04": {
+   "state": "todo",
+   "name": "COD: collected, fees, payouts, statement",
+   "note": "MER4"
+  },
+  "PRO-05": {
+   "state": "partial",
+   "name": "Monthly statements and credit limit",
+   "note": "Monthly invoice merged (MER2); credit stop is MER3, screens MER7"
+  },
+  "PRO-06": {
+   "state": "todo",
+   "name": "A6 labels with barcode",
+   "note": "MER8"
+  },
+  "BO-01": {
+   "state": "done",
+   "name": "Dashboard"
+  },
+  "BO-02": {
+   "state": "todo",
+   "name": "Map of drivers and live rides"
+  },
+  "BO-03": {
+   "state": "done",
+   "name": "Orders list, detail, history, CSV export"
+  },
+  "BO-04": {
+   "state": "done",
+   "name": "Phone order and edit before pickup"
+  },
+  "BO-05": {
+   "state": "partial",
+   "name": "Risk score and automatic confirmation",
+   "note": "Simple rule works on amount and verified phone; refusals and unpaid inputs not wired"
+  },
+  "BO-06": {
+   "state": "done",
+   "name": "Dispatch queue with suggestions"
+  },
+  "BO-07": {
+   "state": "done",
+   "name": "Fallback: assignment by phone"
+  },
+  "BO-08": {
+   "state": "partial",
+   "name": "Parcels: barcode, weight, moves, undelivered queue",
+   "note": "Full parcels screen not built"
+  },
+  "BO-09": {
+   "state": "partial",
+   "name": "Incidents, new tries and returns",
+   "note": "Failed pickups and failed deliveries done; full returns screen not built"
+  },
+  "BO-10": {
+   "state": "todo",
+   "name": "Customers: record, history, suspension"
+  },
+  "BO-11": {
+   "state": "partial",
+   "name": "Drivers: file, documents, zones, cash",
+   "note": "List and profile done; documents with expiry and applications not built"
+  },
+  "BO-12": {
+   "state": "todo",
+   "name": "Claims queue, notes, templates",
+   "note": "#275"
+  },
+  "BO-13": {
+   "state": "todo",
+   "name": "Zones, prices, extra fees"
+  },
+  "BO-17": {
+   "state": "todo",
+   "name": "Reports (first three) and CSV"
+  },
+  "LIV-01": {
+   "state": "done",
+   "name": "Driver app on Android and iPhone, device and PIN"
+  },
+  "LIV-02": {
+   "state": "partial",
+   "name": "Duty status and position on duty",
+   "note": "Locked-screen position source on Android not built; real phone check left"
+  },
+  "LIV-03": {
+   "state": "done",
+   "name": "Mission alert with countdown and refusal",
+   "note": "Real phone check left"
+  },
+  "LIV-04": {
+   "state": "done",
+   "name": "Missions list and navigation"
+  },
+  "LIV-05": {
+   "state": "done",
+   "name": "Scan at pickup and delivery"
+  },
+  "LIV-06": {
+   "state": "done",
+   "name": "Statuses and failure with reason and photo"
+  },
+  "LIV-07": {
+   "state": "done",
+   "name": "Proof by risk level: code, signature, photo"
+  },
+  "LIV-08": {
+   "state": "done",
+   "name": "Cash entry and receipt"
+  },
+  "LIV-09": {
+   "state": "done",
+   "name": "Cash of the day, ceiling, handover"
+  },
+  "LIV-10": {
+   "state": "done",
+   "name": "Offline queue"
+  },
+  "FIN-01": {
+   "state": "done",
+   "name": "Automatic invoice at the end of an order"
+  },
+  "FIN-02": {
+   "state": "partial",
+   "name": "Monthly grouped invoice for merchants",
+   "note": "API merged (MER2); back-office screen is MER9"
+  },
+  "FIN-03": {
+   "state": "partial",
+   "name": "El Fatoora (TTN)",
+   "note": "Works against a fake TTN; signature and real connection need GOFAST's certificate (#355)"
+  },
+  "FIN-04": {
+   "state": "done",
+   "name": "Credit notes, VAT and stamp settings",
+   "note": "VAT and stamp values wait on the accountant"
+  },
+  "FIN-05": {
+   "state": "done",
+   "name": "Offline payments with proof and traced cancel"
+  },
+  "FIN-06": {
+   "state": "done",
+   "name": "Driver cash: expected, count, gap, receipt"
+  },
+  "FIN-07": {
+   "state": "done",
+   "name": "Unpaid invoices list",
+   "note": "L1 is the list only; automatic reminders are L2"
+  },
+  "FIN-08": {
+   "state": "todo",
+   "name": "COD payouts with statement",
+   "note": "MER4"
+  },
+  "FIN-09": {
+   "state": "done",
+   "name": "Export for the accountant",
+   "note": "Generic CSV until the accountant's software is known"
+  },
+  "GES-01": {
+   "state": "todo",
+   "name": "Versioned contracts and price grids"
+  },
+  "GES-04": {
+   "state": "todo",
+   "name": "Basic indicators"
+  },
+  "FE-08": {
+   "state": "done",
+   "name": "SEO: city and offer pages, sitemap"
+  },
+  "FE-09": {
+   "state": "done",
+   "name": "Audience measurement after consent",
+   "note": "Matomo not deployed yet"
+  }
+ },
+ "groups": [
+  {
+   "id": "jan15",
+   "title": "Build for 15 Jan",
+   "jan15": true
+  },
+  {
+   "id": "invoicing",
+   "title": "Invoicing"
+  },
+  {
+   "id": "merchants",
+   "title": "Merchants"
+  },
+  {
+   "id": "leftovers",
+   "title": "Site, client space and orders: leftovers"
+  },
+  {
+   "id": "admin",
+   "title": "Back-office admin",
+   "unsplit": "BO-13, GES-01, surcharges, staff users, audit, four-eyes"
+  },
+  {
+   "id": "borest",
+   "title": "Back-office rest",
+   "unsplit": "BO-02 map, BO-10, BO-12, full BO-08 and BO-09, BO-17, GES-04"
+  },
+  {
+   "id": "clientextras",
+   "title": "Client extras",
+   "unsplit": "CMD-06 slip, SUI-05, FE-13 leftovers"
+  }
+ ],
+ "slices": [
+  {
+   "id": "S1",
+   "group": "jan15",
+   "title": "Delivery leg, delivery codes, offline check",
+   "state": "done",
+   "prs": [
+    292
+   ]
+  },
+  {
+   "id": "S2",
+   "group": "jan15",
+   "title": "Failed delivery, two tries then return",
+   "state": "done",
+   "prs": [
+    300
+   ]
+  },
+  {
+   "id": "S3",
+   "group": "jan15",
+   "title": "Incidents screen: failed deliveries",
+   "state": "done",
+   "prs": [
+    302
+   ]
+  },
+  {
+   "id": "S4",
+   "group": "jan15",
+   "title": "Dispatch API: assignments and phone assign",
+   "state": "done",
+   "prs": [
+    291
+   ]
+  },
+  {
+   "id": "S5",
+   "group": "jan15",
+   "title": "Offer timeout to the next driver, refusal alert",
+   "state": "done",
+   "prs": [
+    297
+   ]
+  },
+  {
+   "id": "S6",
+   "group": "jan15",
+   "title": "Positions route and positions from the app",
+   "state": "done",
+   "prs": [
+    294,
+    314
+   ]
+  },
+  {
+   "id": "S7",
+   "group": "jan15",
+   "title": "Cash handover screen in the back office",
+   "state": "done",
+   "prs": [
+    299
+   ]
+  },
+  {
+   "id": "S7b",
+   "group": "jan15",
+   "title": "Cash recorded when a mission finishes",
+   "state": "done",
+   "prs": [
+    308
+   ]
+  },
+  {
+   "id": "S8",
+   "group": "jan15",
+   "title": "Warning before the cash ceiling",
+   "state": "done",
+   "prs": [
+    301
+   ]
+  },
+  {
+   "id": "S9",
+   "group": "jan15",
+   "title": "Driver app: pickup, scan, pickup failed",
+   "state": "done",
+   "prs": [
+    307
+   ]
+  },
+  {
+   "id": "S10",
+   "group": "jan15",
+   "title": "Driver app: delivery proof",
+   "state": "done",
+   "prs": [
+    311
+   ]
+  },
+  {
+   "id": "S11",
+   "group": "jan15",
+   "title": "Proofs, distance alert",
+   "state": "done",
+   "prs": [
+    303,
+    304
+   ]
+  },
+  {
+   "id": "S12",
+   "group": "jan15",
+   "title": "Estimated time on tracking, late filter",
+   "state": "done",
+   "prs": [
+    305,
+    306
+   ]
+  },
+  {
+   "id": "S13",
+   "group": "jan15",
+   "title": "Staging proofs on the server: ZAP, VPN, k6",
+   "state": "blocked",
+   "prs": [],
+   "note": "Waits on the staging server and the k6 figures"
+  },
+  {
+   "id": "S14",
+   "group": "jan15",
+   "title": "Acceptance run and the 15 Jan report",
+   "state": "todo",
+   "prs": [],
+   "note": "Starts at the freeze, Fri 8 Jan"
+  },
+  {
+   "id": "S15",
+   "group": "jan15",
+   "title": "Driver app: cash entry, receipt, offline queue",
+   "state": "done",
+   "prs": [
+    313,
+    315,
+    316
+   ]
+  },
+  {
+   "id": "PH",
+   "group": "jan15",
+   "title": "Driver app photo button: camera, wait state",
+   "state": "done",
+   "prs": [
+    323
+   ]
+  },
+  {
+   "id": "RL",
+   "group": "jan15",
+   "title": "Recipient link with the delivery code",
+   "state": "done",
+   "prs": [
+    309,
+    310
+   ]
+  },
+  {
+   "id": "SUI3",
+   "group": "jan15",
+   "title": "Recipient acts on the link",
+   "state": "done",
+   "prs": [
+    326,
+    328
+   ]
+  },
+  {
+   "id": "SUI4",
+   "group": "jan15",
+   "title": "Recipient SMS and return after 24 h",
+   "state": "done",
+   "prs": [
+    330
+   ]
+  },
+  {
+   "id": "LIVE1",
+   "group": "jan15",
+   "title": "Live channel /v1/live",
+   "state": "done",
+   "prs": [
+    336,
+    338
+   ]
+  },
+  {
+   "id": "LIVE2",
+   "group": "jan15",
+   "title": "Live events in the back office",
+   "state": "done",
+   "prs": [
+    339,
+    340
+   ]
+  },
+  {
+   "id": "LIVE3",
+   "group": "jan15",
+   "title": "Live offers in the driver app",
+   "state": "done",
+   "prs": [
+    341,
+    344
+   ]
+  },
+  {
+   "id": "APPRP",
+   "group": "jan15",
+   "title": "Driver app shows the recipient's position",
+   "state": "done",
+   "prs": [
+    346
+   ]
+  },
+  {
+   "id": "BO3",
+   "group": "jan15",
+   "title": "Orders CSV export",
+   "state": "done",
+   "prs": [
+    325
+   ]
+  },
+  {
+   "id": "SEO",
+   "group": "jan15",
+   "title": "Sitemap, robots, structured data",
+   "state": "done",
+   "prs": [
+    327
+   ]
+  },
+  {
+   "id": "INV1",
+   "group": "invoicing",
+   "title": "Invoice model and automatic invoice",
+   "state": "done",
+   "prs": [
+    347,
+    348
+   ]
+  },
+  {
+   "id": "INV2",
+   "group": "invoicing",
+   "title": "Credit notes",
+   "state": "done",
+   "prs": [
+    351,
+    353
+   ]
+  },
+  {
+   "id": "INV3",
+   "group": "invoicing",
+   "title": "Offline payments",
+   "state": "done",
+   "prs": [
+    352,
+    357
+   ]
+  },
+  {
+   "id": "INV4",
+   "group": "invoicing",
+   "title": "Return and refusal billing",
+   "state": "done",
+   "prs": [
+    360,
+    362
+   ]
+  },
+  {
+   "id": "INV5",
+   "group": "invoicing",
+   "title": "Back-office invoice screens",
+   "state": "done",
+   "prs": [
+    363,
+    369
+   ]
+  },
+  {
+   "id": "INV6",
+   "group": "invoicing",
+   "title": "Accountant export",
+   "state": "done",
+   "prs": [
+    364,
+    365
+   ]
+  },
+  {
+   "id": "INV7",
+   "group": "invoicing",
+   "title": "Invoice, receipt and credit-note PDFs",
+   "state": "done",
+   "prs": [
+    366,
+    368
+   ]
+  },
+  {
+   "id": "INV8",
+   "group": "invoicing",
+   "title": "El Fatoora with a fake TTN",
+   "state": "done",
+   "prs": [
+    354,
+    356
+   ]
+  },
+  {
+   "id": "INV9",
+   "group": "invoicing",
+   "title": "Back-office download buttons and export page",
+   "state": "done",
+   "prs": [
+    371
+   ]
+  },
+  {
+   "id": "MER1",
+   "group": "merchants",
+   "title": "Merchant contracts",
+   "state": "done",
+   "prs": [
+    359,
+    361
+   ]
+  },
+  {
+   "id": "MER2",
+   "group": "merchants",
+   "title": "Monthly grouped invoice",
+   "state": "done",
+   "prs": [
+    370,
+    374
+   ]
+  },
+  {
+   "id": "MER3",
+   "group": "merchants",
+   "title": "Outstanding balance and credit stop",
+   "state": "todo",
+   "prs": [
+    377
+   ]
+  },
+  {
+   "id": "MER4",
+   "group": "merchants",
+   "title": "COD payouts",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "MER5",
+   "group": "merchants",
+   "title": "Order import CSV or Excel",
+   "state": "done",
+   "prs": [
+    372,
+    376
+   ]
+  },
+  {
+   "id": "MER6",
+   "group": "merchants",
+   "title": "Company team and pickup points",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "MER7",
+   "group": "merchants",
+   "title": "Merchant space screens",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "MER8",
+   "group": "merchants",
+   "title": "A6 labels with barcode",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "MER9",
+   "group": "merchants",
+   "title": "Back office: contracts and COD payouts",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "SEO2",
+   "group": "leftovers",
+   "title": "City and offer pages",
+   "state": "done",
+   "prs": [
+    332
+   ]
+  },
+  {
+   "id": "AUD",
+   "group": "leftovers",
+   "title": "Audience measurement after consent",
+   "state": "done",
+   "prs": [
+    331
+   ]
+  },
+  {
+   "id": "A04",
+   "group": "leftovers",
+   "title": "Back-office phone order screen",
+   "state": "done",
+   "prs": [
+    329
+   ]
+  },
+  {
+   "id": "EDIT",
+   "group": "leftovers",
+   "title": "Edit an order before pickup (API)",
+   "state": "done",
+   "prs": [
+    333,
+    334
+   ]
+  },
+  {
+   "id": "EDITUI",
+   "group": "leftovers",
+   "title": "Edit screen in the back office",
+   "state": "done",
+   "prs": [
+    337
+   ]
+  },
+  {
+   "id": "RISK",
+   "group": "leftovers",
+   "title": "Risk inputs for automatic confirmation",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "MAIL",
+   "group": "leftovers",
+   "title": "Add an e-mail to an account, full amount due",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "SLIP",
+   "group": "leftovers",
+   "title": "Order slip PDF and confirmation e-mail",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "CINV",
+   "group": "leftovers",
+   "title": "Client invoice pages",
+   "state": "todo",
+   "prs": [],
+   "note": "Hidden until phase 2"
+  },
+  {
+   "id": "MAP",
+   "group": "leftovers",
+   "title": "Map pin and home hero",
+   "state": "blocked",
+   "prs": [],
+   "note": "Waits on a decision (#163, #166)"
+  }
+ ],
+ "serverProofRows": [
+  "T57",
+  "T58",
+  "T59",
+  "T60",
+  "T61"
+ ],
+ "waiting": [
+  {
+   "on": "Helmi",
+   "what": "Order the staging server",
+   "why": "Blocks the staging proofs (slice S13, rows T57 to T61, ZAP, k6). Nothing has run on a real server yet.",
+   "urgent": true,
+   "issue": 235
+  },
+  {
+   "on": "Helmi",
+   "what": "Give the k6 load figures",
+   "why": "Peak orders per day, peak factor and the p95 target, for the load test."
+  },
+  {
+   "on": "Helmi",
+   "what": "Choose the SMS provider for staging",
+   "why": "The tracking link and the recipient link travel by SMS; the sender is a fake until then."
+  },
+  {
+   "on": "Helmi",
+   "what": "Phone session for the driver app",
+   "why": "Android and iPhone: label scan, camera, photo, positions with the screen locked (rows T13, T16, T21)."
+  },
+  {
+   "on": "Helmi",
+   "what": "Decide the map pin and the home hero",
+   "why": "Proposals are on the issues.",
+   "issue": 163
+  },
+  {
+   "on": "Helmi",
+   "what": "Arabic review by a native speaker",
+   "why": "New keys are listed in packages/i18n/AR-REVIEW.md."
+  },
+  {
+   "on": "GOFAST",
+   "what": "Go-live blockers",
+   "why": "INPDP, VAT and stamp, El Fatoora certificate, legal details, domain, SMS sender, logo. Listed in docs/status.md.",
+   "link": "docs/status.md"
+  }
+ ]
+}

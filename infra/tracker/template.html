@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>GOFAST delivery tracker</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f5f5f3;
+        --surface: #ffffff;
+        --text: #191919;
+        --text-2: #666666;
+        --line: #e2e2df;
+        --built: #1b64be;
+        --partly: #84b9f3;
+        --track: #e4e4e1;
+        --blocked: #a9a9a6;
+        --blocked-ink: #7d7d7a;
+        --critical: #dc3c3d;
+        --link: #1757ac;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --page: #111111;
+          --surface: #191919;
+          --text: #efefef;
+          --text-2: #9c9c9c;
+          --line: #2e2e2e;
+          --built: #6aabf1;
+          --partly: #1757ac;
+          --track: #303030;
+          --blocked: #5a5a5a;
+          --blocked-ink: #838383;
+          --critical: #eb6263;
+          --link: #84b9f3;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      a {
+        color: var(--link);
+      }
+      .sub {
+        color: var(--text-2);
+        font-size: 13px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      @media (min-width: 760px) {
+        .tiles {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .two {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .tile .label {
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      .tile .hero {
+        font-size: 40px;
+        font-weight: 650;
+        line-height: 1.1;
+        margin: 4px 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .tile .hero small {
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--text-2);
+      }
+      .tile p {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      .tile p b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      /* Stacked progress bar: thin, 2px surface gap between segments, rounded ends. */
+      .bar {
+        display: flex;
+        gap: 2px;
+        height: 10px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: transparent;
+      }
+      .bar span {
+        display: block;
+        min-width: 3px;
+        height: 100%;
+      }
+      .bar span:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .bar span:last-child {
+        border-radius: 0 4px 4px 0;
+      }
+      .bar span:only-child {
+        border-radius: 4px;
+      }
+      .seg-done {
+        background: var(--built);
+      }
+      .seg-partial {
+        background: var(--partly);
+      }
+      .seg-todo {
+        background: var(--track);
+      }
+      .seg-blocked {
+        background: repeating-linear-gradient(135deg, var(--blocked) 0 3px, var(--track) 3px 6px);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 12px;
+        color: var(--text-2);
+        margin-top: 8px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-inline-end: 5px;
+        vertical-align: -1px;
+      }
+      .banner {
+        border-inline-start: 4px solid var(--critical);
+        margin-bottom: 12px;
+      }
+      .banner ul {
+        margin: 6px 0 0;
+        padding-inline-start: 18px;
+      }
+      .when {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 24px;
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      .when b {
+        font-variant-numeric: tabular-nums;
+      }
+      ul.plain {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ul.plain > li {
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      ul.plain > li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 7px;
+        margin-inline-start: 6px;
+        color: var(--text-2);
+        white-space: nowrap;
+      }
+      .tag.urgent {
+        color: var(--critical);
+        border-color: var(--critical);
+      }
+      .rows {
+        display: grid;
+        gap: 2px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+      }
+      details:first-child {
+        border-top: 0;
+      }
+      summary {
+        display: grid;
+        grid-template-columns: minmax(110px, 1.1fr) 2fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 0;
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+      }
+      summary .n {
+        font-size: 13px;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        min-width: 64px;
+        text-align: end;
+      }
+      .static-row {
+        display: grid;
+        grid-template-columns: minmax(110px, 1.1fr) 2fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin: 0 0 10px;
+      }
+      td {
+        padding: 5px 6px 5px 0;
+        vertical-align: top;
+        border-top: 1px dashed var(--line);
+      }
+      td.id {
+        white-space: nowrap;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+      }
+      td.st {
+        white-space: nowrap;
+      }
+      td .note {
+        display: block;
+        color: var(--text-2);
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-inline-end: 6px;
+        border: 1.5px solid var(--built);
+      }
+      .dot.done {
+        background: var(--built);
+      }
+      .dot.partial {
+        background: linear-gradient(90deg, var(--built) 50%, transparent 50%);
+      }
+      .dot.todo {
+        border-color: var(--blocked-ink);
+      }
+      .dot.blocked {
+        border-color: var(--blocked-ink);
+        background: repeating-linear-gradient(
+          135deg,
+          var(--blocked-ink) 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .dot.running {
+        border-style: dashed;
+      }
+      #tip {
+        position: fixed;
+        z-index: 5;
+        pointer-events: none;
+        background: var(--text);
+        color: var(--surface);
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        display: none;
+        max-width: 240px;
+      }
+      .method li {
+        margin-bottom: 6px;
+      }
+      noscript p {
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript><p>This page needs JavaScript to draw its figures.</p></noscript>
+    <main id="app"></main>
+    <div id="tip" role="status"></div>
+    <script id="model" type="application/json">
+      __MODEL__
+    </script>
+    <script>
+      "use strict";
+      const M = JSON.parse(document.getElementById("model").textContent);
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const repoUrl = "https://github.com/" + M.meta.repo;
+      // "#123" in a note becomes a link to that issue or pull request.
+      const linkIssues = (s) =>
+        esc(s).replace(/#(\d+)/g, (m, n) => `<a href="${repoUrl}/issues/${n}">#${n}</a>`);
+      const tunis = (iso, withTime = true) =>
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Africa/Tunis",
+          day: "numeric",
+          month: "short",
+          ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+        }).format(new Date(iso));
+      const pct = (n, d) => (d === 0 ? 0 : Math.round((100 * n) / d));
+      const daysTo = (day) => Math.ceil((Date.parse(day + "T23:59:59+01:00") - Date.now()) / 864e5);
+
+      const LABEL = {
+        done: "Built",
+        partial: "Partly built",
+        todo: "Not started",
+        blocked: "Blocked",
+        running: "Running",
+        merged: "Merged",
+      };
+      /** One stacked bar. parts: [{cls, n, label}], drawn in order; empty parts are skipped. */
+      function bar(parts, total) {
+        const segs = parts
+          .filter((p) => p.n > 0)
+          .map((p) => {
+            const tip = `${p.label}: ${p.n} of ${total} (${pct(p.n, total)}%)`;
+            return `<span class="seg-${p.cls}" style="flex:${p.n}" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}"></span>`;
+          });
+        return `<div class="bar">${segs.join("") || '<span class="seg-todo" style="flex:1"></span>'}</div>`;
+      }
+      const legend = (items) =>
+        `<div class="legend">${items.map(([cls, text]) => `<span><i class="seg-${cls}"></i>${esc(text)}</span>`).join("")}</div>`;
+      const dot = (state) => `<span class="dot ${state}"></span>`;
+
+      function header() {
+        const m = M.meta;
+        const source = m.sha
+          ? `<a href="${repoUrl}/commit/${m.sha}">main at ${m.sha.slice(0, 7)}</a>`
+          : "main";
+        return `<header>
+          <h1>GOFAST delivery tracker</h1>
+          <span class="sub">Built ${tunis(m.builtAt)} (Tunis) from ${source}. Rebuilt by GitHub at every merge.</span>
+        </header>`;
+      }
+
+      function banner() {
+        const lines = [...M.problems];
+        if (M.meta.behind)
+          lines.unshift(
+            `${M.meta.mergedSinceRecords} pull requests merged since the records were last updated (${tunis(M.meta.trackerUpdatedAt)}). The feature and slice counts may be behind.`,
+          );
+        if (!M.meta.github) lines.push("GitHub was not read for this build: no pull request list.");
+        if (lines.length === 0) return "";
+        return `<section class="card banner"><h2>To check</h2><ul>${lines.map((l) => `<li>${linkIssues(l)}</li>`).join("")}</ul></section>`;
+      }
+
+      function when() {
+        const f = daysTo(M.dates.freeze);
+        const d = daysTo(M.dates.delivery);
+        const say = (n) =>
+          n > 0
+            ? `in <b>${n}</b> day${n === 1 ? "" : "s"}`
+            : n === 0
+              ? "<b>today</b>"
+              : `<b>${-n}</b> days ago`;
+        return `<section class="card when">
+          <span>Freeze ${tunis(M.dates.freeze + "T12:00:00Z", false)}: ${say(f)}</span>
+          <span>Delivery ${tunis(M.dates.delivery + "T12:00:00Z", false)}: ${say(d)}</span>
+        </section>`;
+      }
+
+      function tiles() {
+        const j = M.jan15;
+        const c = M.cahier;
+        const r = M.recette;
+        const sp = r.serverProof;
+        const jBlocked = j.left.filter((s) => s.shown === "blocked").length;
+        const jRunning = j.left.filter((s) => s.shown === "running").length;
+        const jTodo = j.left.length - jBlocked - jRunning;
+        return `<section class="grid tiles">
+          <div class="card tile">
+            <div class="label">Build for 15 Jan</div>
+            <div class="hero">${j.pct}% <small>${j.done} of ${j.total} slices merged</small></div>
+            ${bar(
+              [
+                { cls: "done", n: j.done, label: "Merged" },
+                { cls: "partial", n: jRunning, label: "Running" },
+                { cls: "blocked", n: jBlocked, label: "Blocked" },
+                { cls: "todo", n: jTodo, label: "Not started" },
+              ],
+              j.total,
+            )}
+            <p>${j.left.length === 0 ? "Every slice is merged." : "Left: " + j.left.map((s) => `<b>${esc(s.title)}</b> (${LABEL[s.shown].toLowerCase()})`).join("; ") + "."}</p>
+            <p>Proven on a real server: <b>${sp.covered} of ${sp.total}</b> rows (${esc(sp.ids[0])} to ${esc(sp.ids[sp.ids.length - 1])}).</p>
+          </div>
+          <div class="card tile">
+            <div class="label">Whole cahier, launch lot (L1)</div>
+            <div class="hero">${c.pct}% <small>of ${c.total} features</small></div>
+            ${bar(
+              [
+                { cls: "done", n: c.done, label: "Built" },
+                { cls: "partial", n: c.partial, label: "Partly built" },
+                { cls: "todo", n: c.todo, label: "Not started" },
+              ],
+              c.total,
+            )}
+            <p><b>${c.done}</b> built, <b>${c.partial}</b> partly built, <b>${c.todo}</b> not started. A partly built feature counts for half.</p>
+          </div>
+          <div class="card tile">
+            <div class="label">Acceptance rows covered by a test</div>
+            <div class="hero">${r.pct}% <small>${r.Covered} of ${r.total} rows</small></div>
+            ${bar(
+              [
+                { cls: "done", n: r.Covered, label: "Covered" },
+                { cls: "partial", n: r.Partial, label: "Partial" },
+                { cls: "blocked", n: r.Blocked, label: "Blocked" },
+                { cls: "todo", n: r["Not covered"], label: "Not covered" },
+              ],
+              r.total,
+            )}
+            <p><b>${r.Covered}</b> covered, <b>${r.Partial}</b> partial, <b>${r.Blocked}</b> blocked, <b>${r["Not covered"]}</b> not covered. Only fully covered rows count.</p>
+          </div>
+        </section>
+        ${legend([
+          ["done", "Built, merged or covered"],
+          ["partial", "Partly built, running or partial"],
+          ["blocked", "Blocked"],
+          ["todo", "Not started or not covered"],
+        ])}`;
+      }
+
+      function waiting() {
+        const item = (w) => {
+          const link = w.issue
+            ? ` <a href="${repoUrl}/issues/${w.issue}">#${w.issue}</a>`
+            : w.link
+              ? ` <a href="${repoUrl}/blob/main/${esc(w.link)}">${esc(w.link)}</a>`
+              : "";
+          return `<li><b>${esc(w.what)}</b>${w.urgent ? '<span class="tag urgent">! Urgent</span>' : ""}<div class="sub">${esc(w.why)}${link}</div></li>`;
+        };
+        const on = (who) => M.waiting.filter((w) => w.on === who);
+        const others = [...new Set(M.waiting.map((w) => w.on))].filter((w) => w !== "Helmi");
+        return `<div class="card">
+          <h2>Waits on Helmi (${on("Helmi").length})</h2>
+          <ul class="plain">${on("Helmi").map(item).join("") || '<li class="sub">Nothing.</li>'}</ul>
+          ${others.map((who) => `<h2 style="margin-top:16px">Waits on ${esc(who)}</h2><ul class="plain">${on(who).map(item).join("")}</ul>`).join("")}
+        </div>`;
+      }
+
+      function running() {
+        if (!M.meta.github)
+          return `<div class="card"><h2>Running now</h2><p class="sub">GitHub was not read for this build.</p></div>`;
+        const pr = (p) =>
+          `<li><a href="${esc(p.url)}">#${p.number}</a> ${esc(p.title)}${p.draft ? '<span class="tag">draft</span>' : '<span class="tag">ready</span>'}<div class="sub">Last change ${tunis(p.updatedAt)}</div></li>`;
+        const done = (p) =>
+          `<li><a href="${esc(p.url)}">#${p.number}</a> ${esc(p.title)}<div class="sub">Merged ${tunis(p.mergedAt)}</div></li>`;
+        return `<div class="card" id="running">
+          <h2>Running now (${M.running.length} open pull request${M.running.length === 1 ? "" : "s"})</h2>
+          <ul class="plain">${M.running.map(pr).join("") || '<li class="sub">No open pull request.</li>'}</ul>
+          <h2 style="margin-top:16px">Last merged</h2>
+          <ul class="plain">${M.merged.slice(0, 6).map(done).join("")}</ul>
+        </div>`;
+      }
+
+      function cahier() {
+        const rows = M.cahier.sections
+          .map((s) => {
+            const feats = s.features
+              .map(
+                (f) =>
+                  `<tr><td class="id">${esc(f.id)}</td><td class="st">${dot(f.state)}${LABEL[f.state]}</td><td title="${esc(f.text)}">${esc(f.name)}${f.note ? `<span class="note">${linkIssues(f.note)}</span>` : ""}</td></tr>`,
+              )
+              .join("");
+            return `<details><summary><span>${esc(s.name)}</span>${bar(
+              [
+                { cls: "done", n: s.done, label: "Built" },
+                { cls: "partial", n: s.partial, label: "Partly built" },
+                { cls: "todo", n: s.todo, label: "Not started" },
+              ],
+              s.total,
+            )}<span class="n">${s.done} of ${s.total}</span></summary><table>${feats}</table></details>`;
+          })
+          .join("");
+        const extras = M.cahier.extras.length
+          ? `<p class="sub">Also built from the later lots: ${M.cahier.extras.map((f) => `${esc(f.id)} ${esc(f.name)}`).join("; ")}. ${M.cahier.later} features of lots L2 and L3 are outside these counts.</p>`
+          : "";
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Whole cahier by area (L1 features built; open a row for the list)</h2>
+          <div class="rows">${rows}</div>${extras}
+        </section>`;
+      }
+
+      function queue() {
+        const rows = M.groups
+          .map((g) => {
+            if (g.total === 0)
+              return `<div class="static-row"><span>${esc(g.title)}</span><span class="sub">Not split into slices yet: ${esc(g.unsplit)}</span><span class="n sub">0</span></div>`;
+            const list = g.slices
+              .map((s) => {
+                const prs = [...s.prs, ...s.openPrs.filter((n) => !s.prs.includes(n))]
+                  .map((n) => `<a href="${repoUrl}/pull/${n}">#${n}</a>`)
+                  .join(" ");
+                return `<tr><td class="id">${esc(s.id)}</td><td class="st">${dot(s.shown)}${s.shown === "done" ? "Merged" : LABEL[s.shown]}</td><td>${esc(s.title)} ${prs}${s.note ? `<span class="note">${linkIssues(s.note)}</span>` : ""}</td></tr>`;
+              })
+              .join("");
+            return `<details><summary><span>${esc(g.title)}</span>${bar(
+              [
+                { cls: "done", n: g.done, label: "Merged" },
+                { cls: "partial", n: g.running, label: "Running" },
+                { cls: "blocked", n: g.blocked, label: "Blocked" },
+                { cls: "todo", n: g.todo, label: "Not started" },
+              ],
+              g.total,
+            )}<span class="n">${g.done} of ${g.total}</span></summary><table>${list}</table></details>`;
+          })
+          .join("");
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Work queue by slice (merged; open a row for the list)</h2>
+          <div class="rows">${rows}</div>
+        </section>`;
+      }
+
+      function recette() {
+        const names = {
+          T: "Scenarios (T)",
+          DR: "Team rights (DR)",
+          EX: "Outside people's rights (EX)",
+          CC: "Cross checks (CC)",
+        };
+        const rows = M.recette.groups
+          .map(
+            (g) =>
+              `<div class="static-row"><span>${names[g.group]}</span>${bar(
+                [
+                  { cls: "done", n: g.Covered, label: "Covered" },
+                  { cls: "partial", n: g.Partial, label: "Partial" },
+                  { cls: "blocked", n: g.Blocked, label: "Blocked" },
+                  { cls: "todo", n: g["Not covered"], label: "Not covered" },
+                ],
+                g.total,
+              )}<span class="n">${g.Covered} of ${g.total}</span></div>`,
+          )
+          .join("");
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Acceptance matrix (rows covered by a test)</h2>
+          <div class="rows">${rows}</div>
+          <p class="sub">Counted from <a href="${repoUrl}/blob/main/docs/spec/recette.md">docs/spec/recette.md</a>. Blocked rows need a real server, real phones or GOFAST.</p>
+        </section>`;
+      }
+
+      function method() {
+        const m = M.meta;
+        return `<section class="card method">
+          <h2>How these figures are made</h2>
+          <ul class="sub">
+            <li><b>Counted, never typed.</b> No percentage is written by hand. GitHub rebuilds this page from the repository at every merge to main. The list of open pull requests is read again when you open the page.</li>
+            <li><b>Build for 15 Jan</b> = merged slices of the 15 Jan list, each slice counting the same. A slice is "running" when an open pull request names it.</li>
+            <li><b>Whole cahier</b> = the L1 features of <a href="${repoUrl}/blob/main/docs/spec/fonctionnalites.md">the cahier</a>, with the moves to L2 of 4 Nov 2026. The state of each feature (built, partly, not started) is a judgment, recorded in <a href="${repoUrl}/blob/main/docs/tracker.json">docs/tracker.json</a> by the pull request that changes it. "Built" means merged with tests, not yet proven on a server or a phone.</li>
+            <li><b>Acceptance rows</b> are counted from the test matrix, which each pull request updates.</li>
+            <li><b>Waits on</b> is a hand-kept list in the same records file.</li>
+            <li>Records last updated ${m.trackerUpdatedAt ? tunis(m.trackerUpdatedAt) : "unknown"}${m.github ? `; ${m.mergedSinceRecords} pull request${m.mergedSinceRecords === 1 ? "" : "s"} merged since` : ""}. The page flags a merged pull request whose slice is not recorded as merged.</li>
+          </ul>
+        </section>`;
+      }
+
+      document.getElementById("app").innerHTML =
+        header() +
+        banner() +
+        when() +
+        tiles() +
+        `<section class="grid two" style="margin-top:12px">${waiting()}${running()}</section>` +
+        cahier() +
+        queue() +
+        recette() +
+        method();
+
+      // The open pull requests change between two merges: read them again, once, when the page opens.
+      // A refusal (rate limit, offline) keeps the list of the last build.
+      if (M.meta.github)
+        fetch(`https://api.github.com/repos/${M.meta.repo}/pulls?state=open&per_page=100`)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((list) => {
+            M.running = list.map((p) => ({
+              number: p.number,
+              title: p.title,
+              draft: p.draft === true,
+              url: p.html_url,
+              updatedAt: p.updated_at,
+            }));
+            document.getElementById("running").outerHTML = running();
+          })
+          .catch(() => {});
+
+      // Hover and keyboard focus on a bar segment show its count.
+      const tip = document.getElementById("tip");
+      const show = (el) => {
+        const r = el.getBoundingClientRect();
+        tip.textContent = el.dataset.tip;
+        tip.style.display = "block";
+        const w = tip.offsetWidth;
+        tip.style.left =
+          Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+        tip.style.top = Math.max(8, r.top - tip.offsetHeight - 6) + "px";
+      };
+      const hide = () => (tip.style.display = "none");
+      document.addEventListener("mouseover", (e) =>
+        e.target.dataset && e.target.dataset.tip ? show(e.target) : hide(),
+      );
+      document.addEventListener("focusin", (e) =>
+        e.target.dataset && e.target.dataset.tip ? show(e.target) : hide(),
+      );
+      document.addEventListener("focusout", hide);
+      window.addEventListener("scroll", hide, { passive: true });
+    </script>
+  </body>
+</html>
