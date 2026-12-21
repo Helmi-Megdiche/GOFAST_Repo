@@ -44,7 +44,7 @@ create table gestion.credit_notes (
     and (issued_by is null) = (issued_at is null) and (issued_by is null) = (number is null)),
   -- CC1: three different people. The approver is not the proposer; the issuer is neither of them.
   constraint credit_notes_other_approver check (approved_by is null or approved_by <> proposed_by),
-  constraint credit_notes_other_issuer check (issued_by is null or (issued_by <> approved_by and issued_by <> proposed_by))
+  constraint credit_notes_other_issuer check (issued_by is null or (approved_by is not null and issued_by <> approved_by and issued_by <> proposed_by))
 );
 create index credit_notes_invoice on gestion.credit_notes (invoice_id);
 create index credit_notes_status on gestion.credit_notes (status, created_at desc);
@@ -53,13 +53,20 @@ create index credit_notes_status on gestion.credit_notes (status, created_at des
 alter table gestion.invoice_counters drop constraint invoice_counters_kind;
 alter table gestion.invoice_counters add constraint invoice_counters_kind check (kind in ('invoice', 'creditNote'));
 
--- R602: the guard. Only proposed -> approved (sets approved_*) and approved -> issued (sets issued_* and the number) may happen; an issued row
+-- R602: the guard. A row is born proposed (no approval, no issue, no number); only proposed -> approved (sets approved_*) and approved -> issued (sets issued_* and the number) may happen; an issued row
 -- never changes; DELETE and TRUNCATE never.
 create function gestion.credit_notes_guard() returns trigger
   language plpgsql set search_path = pg_catalog as $$
 begin
   if tg_op = 'DELETE' then
     raise exception 'R602: a credit note is never deleted' using errcode = 'restrict_violation';
+  end if;
+  if tg_op = 'INSERT' then
+    if new.status <> 'proposed' or new.approved_by is not null or new.approved_at is not null
+       or new.issued_by is not null or new.issued_at is not null or new.number is not null then
+      raise exception 'R602: a credit note is born proposed' using errcode = 'restrict_violation';
+    end if;
+    return new;
   end if;
   if (new.id, new.invoice_id, new.total_millimes, new.reason, new.proposed_by, new.proposed_at, new.created_at)
      is distinct from
@@ -79,7 +86,7 @@ begin
   end if;
   return new;
 end $$;
-create trigger credit_notes_guard before update or delete on gestion.credit_notes
+create trigger credit_notes_guard before insert or update or delete on gestion.credit_notes
   for each row execute function gestion.credit_notes_guard();
 create function gestion.credit_notes_no_truncate() returns trigger
   language plpgsql set search_path = pg_catalog as $$

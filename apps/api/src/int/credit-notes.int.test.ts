@@ -198,16 +198,25 @@ async function seedNote(
   invoice: string,
   s: { status: string; proposed: string; approved?: string; issued?: string; total?: number },
 ): Promise<string> {
-  const number = s.status === "issued" ? `AV-2020-${String(++seq).padStart(7, "0")}` : null;
-  return (
+  // The table is born proposed (the guard refuses anything else, the owner included): go through the same updates as the definers.
+  const id = (
     await q(
-      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, status, proposed_by, proposed_at, approved_by, approved_at,
-                                          issued_by, issued_at, number)
-       values ($1, $2, 'motif', $3, $4, now(), $5, case when $5::uuid is null then null else now() end, $6,
-               case when $6::uuid is null then null else now() end, $7) returning id`,
-      [invoice, s.total ?? 100, s.status, s.proposed, s.approved ?? null, s.issued ?? null, number],
+      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at) values ($1, $2, 'motif', $3, now()) returning id`,
+      [invoice, s.total ?? 100, s.proposed],
     )
   ).rows[0].id as string;
+  if (s.status === "proposed") return id;
+  await q(
+    "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+    [id, s.approved ?? null],
+  );
+  if (s.status === "approved") return id;
+  const number = `AV-2020-${String(++seq).padStart(7, "0")}`;
+  await q(
+    "update gestion.credit_notes set status = 'issued', issued_by = $2, issued_at = now(), number = $3 where id = $1",
+    [id, s.issued ?? null, number],
+  );
+  return id;
 }
 
 describe("T24: the three steps of a credit note", () => {
@@ -326,12 +335,22 @@ describe("the refusals of the contract", () => {
     const both = await Promise.all([propose(inv, 6000), propose(inv, 6000)]);
     const ok = both.filter((r) => r.statusCode === 201).length;
     expect(ok).toBe(1);
+    const losers = both.filter((r) => r.statusCode !== 201);
+    expect(losers).toHaveLength(1);
+    expect(codes(losers[0]!)).toEqual([422, "RULE_REFUSED", "exceedsInvoice"]);
     expect(
-      both.filter((r) => r.statusCode !== 201).map((r) => r.statusCode)[0],
-    ).toBeGreaterThanOrEqual(409);
+      Number(
+        (
+          await q(
+            "select coalesce(sum(total_millimes), 0)::text as t from gestion.credit_notes where invoice_id = $1",
+            [inv],
+          )
+        ).rows[0].t,
+      ),
+    ).toBeLessThanOrEqual(10000);
   });
 
-  it("reasonRequired: a reason blank after trimming is 422 on reason; an unknown invoice is 404 before it; 0 millimes is 400", async () => {
+  it("reasonRequired: a reason blank after trimming is 422 on reason; the service answers it before the database (so before a 404 for an unknown invoice); 0 millimes is 400", async () => {
     const inv = await invoice(cust, "2026-12-01T09:00:00Z");
     expect(codes(await propose(inv, 100, "   "))).toEqual([422, "RULE_REFUSED", "reasonRequired"]);
     expect(codes(await propose(inv, 100, " \t\n "))).toEqual([
@@ -339,7 +358,12 @@ describe("the refusals of the contract", () => {
       "RULE_REFUSED",
       "reasonRequired",
     ]);
-    expect((await propose(randomUUID(), 100, "   ")).statusCode).toBe(404);
+    expect(codes(await propose(randomUUID(), 100, "   "))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "reasonRequired",
+    ]);
+    expect((await propose(randomUUID(), 100, "ok")).statusCode).toBe(404);
     expect((await propose(inv, 0)).statusCode).toBe(400);
     expect((await propose(inv, 100, "a\u0000b")).statusCode).toBe(400);
   });
@@ -464,6 +488,70 @@ describe("R603: the numbers", () => {
   });
 });
 
+describe("R603: concurrency", () => {
+  it("R603: concurrent issues get distinct, consecutive AV numbers", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    const ids = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        seedNote(inv, { status: "approved", proposed: sc.id, approved: ops.id, total: 1 }),
+      ),
+    );
+    const res = await Promise.all(ids.map((id) => issue(id)));
+    expect(res.map((r) => r.statusCode)).toEqual(ids.map(() => 200));
+    const nums = res.map((r) => Number(String(r.json().number).slice(-7))).sort((a, b) => a - b);
+    expect(new Set(nums).size).toBe(ids.length);
+    expect(nums.at(-1)! - nums[0]!).toBe(ids.length - 1);
+    const year = await tunisYear();
+    expect(res.every((r) => String(r.json().number).startsWith(`AV-${year}-`))).toBe(true);
+  });
+});
+
+describe("R602: the guard on insert", () => {
+  it("R602: the owner cannot insert a row that is not proposed", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    const ins = (cols: string, vals: string) =>
+      q(
+        `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at, ${cols})
+         values ($1, 1, 'm', $2, now(), ${vals})`,
+        [inv, sc.id, ops.id, cpt.id].slice(
+          0,
+          vals.includes("$4") ? 4 : vals.includes("$3") ? 3 : 2,
+        ),
+      ).then(
+        () => "ok",
+        (e: { code?: string }) => e.code,
+      );
+    expect(await ins("status, approved_by, approved_at", "'approved', $3, now()")).toBe("23001");
+    expect(
+      await ins(
+        "status, approved_by, approved_at, issued_by, issued_at, number",
+        "'issued', $3, now(), $4, now(), 'AV-2020-0000001'",
+      ),
+    ).toBe("23001");
+    expect(await ins("approved_by, approved_at", "$3, now()")).toBe("23001");
+    expect(await ins("number", "'AV-2020-0000002'")).toBe("23001");
+  });
+
+  it("RV-23: an issued row with approved_by NULL is refused by the CHECKs (guard switched off in a rolled-back transaction)", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    await q("begin");
+    try {
+      await q("alter table gestion.credit_notes disable trigger credit_notes_guard");
+      const r = await q(
+        `insert into gestion.credit_notes (invoice_id, total_millimes, reason, status, proposed_by, proposed_at, issued_by, issued_at, number)
+         values ($1, 1, 'm', 'issued', $2, now(), $3, now(), 'AV-2020-0000003')`,
+        [inv, sc.id, cpt.id],
+      ).then(
+        () => "ok",
+        (e: { code?: string }) => e.code,
+      );
+      expect(r).toBe("23514");
+    } finally {
+      await q("rollback");
+    }
+  });
+});
+
 describe("R602: an issued credit note never changes", () => {
   it("R602: an issued credit note never changes, never deleted (DB guard, also for the owner)", async () => {
     const inv = await invoice(cust, "2026-12-01T09:00:00Z");
@@ -494,7 +582,7 @@ describe("R602: an issued credit note never changes", () => {
     const p = (await propose(inv, 100)).json().id as string;
     expect(
       await fails("update gestion.credit_notes set status = 'issued' where id = $1", [p]),
-    ).not.toBe("ok");
+    ).toBe("23001");
     await approve(p);
     expect(
       await fails("update gestion.credit_notes set total_millimes = 5 where id = $1", [p]),

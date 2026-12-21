@@ -511,20 +511,20 @@ let shared: {
 };
 /** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
 async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
-  const approved = status === "approved";
-  return (
+  // Born proposed (the guard of 0065 refuses anything else), then approved the way the definer does.
+  const id = (
     await q(
-      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, status, proposed_by, proposed_at, approved_by, approved_at)
-       values ($1, 1, 'erreur de tarif', $2, $3, now(), $4, $5) returning id`,
-      [
-        shared.individualInvoice,
-        status,
-        actors.customer_service!.id,
-        approved ? actors.operations!.id : null,
-        approved ? new Date().toISOString() : null,
-      ],
+      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at)
+       values ($1, 1, 'erreur de tarif', $2, now()) returning id`,
+      [shared.individualInvoice, actors.customer_service!.id],
     )
   ).rows[0].id as string;
+  if (status === "approved")
+    await q(
+      "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+      [id, actors.operations!.id],
+    );
+  return id;
 }
 async function seedShared() {
   for (const role of SIGNED_IN_ROLES) {
