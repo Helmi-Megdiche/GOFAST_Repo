@@ -101,6 +101,10 @@ const INVOICES = new Set([
   "proposeCreditNote",
   "approveCreditNote",
   "issueCreditNote",
+  // INV7 (ESP-05): the PDFs, the scope of reading the invoice: the RLS of 0063 and 0070 shows nothing else, and the repo answers "not found".
+  "getInvoicePdf",
+  "getInvoiceReceipt",
+  "getCreditNotePdf",
   // INV5 (FIN-04, DR25): the list of the credit notes; the RLS of `gestion.credit_notes` is the check (the finance staff, customer service, operations).
   "listCreditNotes",
 ]);
@@ -110,7 +114,8 @@ const INVOICES = new Set([
  * again (42501) and answer "not found" for an unknown payment.
  */
 // INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
-// INV6 (FIN-09): `exportAccounting` reads under the actor; the RLS of payments and refunds lets only the accountant read them.
+// INV6 (FIN-09): `exportAccounting` reads under the actor; the contract lets only the accountant in (the RLS of refunds too; since 0070 a customer
+// also reads the payments of their own invoice, for the receipt; no other staff role reads any).
 const PAYMENTS = new Set([
   "createPayment",
   "listPayments",

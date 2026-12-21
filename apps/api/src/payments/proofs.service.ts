@@ -54,7 +54,7 @@ export class PaymentProofsService {
     return { upload, type };
   }
 
-  /** What the definers of 0070 raise, in the contract's words. */
+  /** What the definers of 0071 raise, in the contract's words. */
   private dbError(error: unknown): never {
     const code = pgCode(error);
     const hint = pgHint(error);

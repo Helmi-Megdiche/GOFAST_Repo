@@ -233,7 +233,14 @@ export const ROWS: Row[] = [
     id: "DR25",
     letters: { Dir: "V", Ops: "V", SC: "V", Cpt: "G", Adm: "V" },
     // INV1: the invoices are made by the database; the routes read them (Cpt "G" will manage payments, INV3).
-    operations: [read("listInvoices"), read("getInvoice"), read("listCreditNotes")],
+    // INV7 (ESP-05): the PDFs of the invoice and of an issued credit note are reading too (the receipt shows payments: DR26).
+    operations: [
+      read("listInvoices"),
+      read("getInvoice"),
+      read("getInvoicePdf"),
+      read("getCreditNotePdf"),
+      read("listCreditNotes"),
+    ],
   },
   {
     id: "DR26",
@@ -246,6 +253,8 @@ export const ROWS: Row[] = [
       write("createRefund"),
       // INV6 (FIN-09): the accountant export holds payments and refunds, so it is the accountant's alone.
       read("exportAccounting"),
+      // INV7 (ESP-05): the receipt lists the payments of an invoice, so on the staff side it is the accountant's alone too.
+      read("getInvoiceReceipt"),
       // INV5 (FIN-05): the proof of a payment, attached and read by the accountant only.
       write("uploadPaymentProof"),
       read("getPaymentProof"),
@@ -340,7 +349,13 @@ export const ROWS: Row[] = [
   {
     id: "EX09",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [read("listInvoices"), read("getInvoice")],
+    operations: [
+      read("listInvoices"),
+      read("getInvoice"),
+      read("getInvoicePdf"),
+      read("getInvoiceReceipt"),
+      read("getCreditNotePdf"),
+    ],
   },
   {
     id: "EX10",

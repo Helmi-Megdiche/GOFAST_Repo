@@ -1,4 +1,4 @@
--- INV5 (FIN-05 "justificatif", R608, DR26; numbered 0070: 0069 is the INV4 lane's, the lead renumbers at merge): the proof of a payment.
+-- INV5 (FIN-05 "justificatif", R608, DR26; numbered 0071, after INV4 (0069) and INV7 (0070)): the proof of a payment.
 --
 -- PROVISIONAL (INV5): ONE proof per payment, never replaced, so the trace of R608 stays (a wrong proof means cancel the payment and enter it
 -- again). The table is append-only: a guard refuses UPDATE, DELETE and TRUNCATE, for the owner and a superuser too. The file itself is in the

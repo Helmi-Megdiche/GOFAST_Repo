@@ -152,7 +152,7 @@ describe("T26 DR26: who enters and cancels a payment", () => {
     expect(await paymentsCount()).toBe(before);
   });
 
-  it("DR26 RV-21: the app login writes nothing in the payments table; only the accountant reads it", async () => {
+  it("DR26 RV-21: the app login writes nothing in the payments table; only the accountant and the invoice's own customer read it (INV7)", async () => {
     const inv = await invoiced();
     const p = await pay(inv.invoice, 1000);
     expect(
@@ -176,17 +176,13 @@ describe("T26 DR26: who enters and cancels a payment", () => {
     expect(
       (await asApp(db, acc(), "select id from gestion.payments where id = $1", [p.id])).length,
     ).toBe(1);
-    for (const role of ["management", "operations", "admin", "customer_service"]) {
-      const id = await account(db, role);
-      expect(
-        (await asApp(db, { user: id, role }, "select id from gestion.payments")).length,
-        role,
-      ).toBe(0);
-    }
-    expect(
-      (await asApp(db, { user: priv.owner, role: "individual" }, "select id from gestion.payments"))
-        .length,
-    ).toBe(0);
+    // INV7 (0070): the receipt shows the customer the payments of their own invoice; other staff still read none (DR26).
+    const seen = async (user: string, role: string) =>
+      (await asApp(db, { user, role }, "select id from gestion.payments where id = $1", [p.id]))
+        .length;
+    for (const role of ["management", "operations", "admin", "customer_service", "agent", "logistics", "cashier", "driver", "individual"])
+      expect(await seen(await account(db, role), role), role).toBe(0);
+    expect(await seen(priv.owner, "individual")).toBe(1);
   });
 
   it("T26 R608 a cancel keeps the payment with who, when and why, writes an audit event, and the invoice is due again", async () => {
@@ -318,7 +314,7 @@ describe("R608: the settle of the invoice", () => {
       ),
     ).toBe("23001");
     expect(await codeOf(q("delete from gestion.payments where id = $1", [p.id]))).toBe("23001");
-    // INV5 (0070): the proofs reference the payments, so PostgreSQL itself refuses the TRUNCATE (0A000) before the guard's trigger runs.
+    // INV5 (0071): the proofs reference the payments, so PostgreSQL itself refuses the TRUNCATE (0A000) before the guard's trigger runs.
     expect(await codeOf(q("truncate gestion.payments"))).toBe("0A000");
     // CASCADE takes the proofs along, so the plain refusal is gone: the append-only guard's trigger refuses the TRUNCATE (23001).
     expect(await codeOf(q("truncate gestion.payments cascade"))).toBe("23001");
