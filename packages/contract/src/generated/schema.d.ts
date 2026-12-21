@@ -710,7 +710,7 @@ export interface paths {
         };
         /**
          * Download the payment receipt of one invoice as a PDF
-         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. Same roles and scope as `getInvoice` (EX09: another account's invoice answers 404 like an unknown one); reading a receipt is reading the invoice (DR25), entering or canceling a payment stays the accountant's alone (DR26). The receipt lists every valid payment of the invoice recorded by the accountant (day, mode, reference, amount, R608), the total paid, what is still due and the settlement status; a canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`.
+         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. For the customer whose invoice it is (scope of `getInvoice`: another account's invoice answers 404 like an unknown one, EX09) and for the accountant. The other staff roles read the invoice, its status and what is due (DR25), but payment details stay the accountant's (the cahier gives `GET /v1/payments` to the Comptable only, DR26), so they get 403. The receipt lists every valid payment of the invoice, `manual` (entered by the accountant, R608) or `cashSession` (cash collected by the driver): day, mode, reference, amount; then the total paid, what is still due and the settlement status. A canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`.
          */
         get: operations["getInvoiceReceipt"];
         put?: never;
@@ -4159,7 +4159,7 @@ export interface components {
         DispatchService: components["schemas"]["ServiceCode"];
         /** @description Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`). */
         DispatchZone: string;
-        /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+        /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
         DocumentLang: components["schemas"]["Locale"];
         /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
@@ -4708,7 +4708,7 @@ export interface operations {
     getCreditNotePdf: {
         parameters: {
             query?: {
-                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
                 lang?: components["parameters"]["DocumentLang"];
             };
             header?: never;
@@ -4722,6 +4722,8 @@ export interface operations {
             /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
             200: {
                 headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
                     /** @description The file name, `<number>.pdf`. */
                     "Content-Disposition"?: string;
                     [name: string]: unknown;
@@ -5323,7 +5325,7 @@ export interface operations {
     getInvoicePdf: {
         parameters: {
             query?: {
-                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
                 lang?: components["parameters"]["DocumentLang"];
             };
             header?: never;
@@ -5337,6 +5339,8 @@ export interface operations {
             /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
             200: {
                 headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
                     /** @description The file name, `<number>.pdf`. */
                     "Content-Disposition"?: string;
                     [name: string]: unknown;
@@ -5355,7 +5359,7 @@ export interface operations {
     getInvoiceReceipt: {
         parameters: {
             query?: {
-                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The data (names, numbers, amounts) is printed as stored. */
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
                 lang?: components["parameters"]["DocumentLang"];
             };
             header?: never;
@@ -5369,6 +5373,8 @@ export interface operations {
             /** @description The PDF. `Content-Disposition: attachment; filename="receipt-<number>.pdf"`, `Cache-Control: no-store`. */
             200: {
                 headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
                     /** @description The file name, `receipt-<number>.pdf`. */
                     "Content-Disposition"?: string;
                     [name: string]: unknown;
