@@ -239,6 +239,7 @@ export const ROWS: Row[] = [
       read("getInvoice"),
       read("getInvoicePdf"),
       read("getCreditNotePdf"),
+      read("listCreditNotes"),
     ],
   },
   {
@@ -254,6 +255,9 @@ export const ROWS: Row[] = [
       read("exportAccounting"),
       // INV7 (ESP-05): the receipt lists the payments of an invoice, so on the staff side it is the accountant's alone too.
       read("getInvoiceReceipt"),
+      // INV5 (FIN-05): the proof of a payment, attached and read by the accountant only.
+      write("uploadPaymentProof"),
+      read("getPaymentProof"),
     ],
   },
   {

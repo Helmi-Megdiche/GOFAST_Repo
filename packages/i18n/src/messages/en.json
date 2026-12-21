@@ -2838,6 +2838,252 @@
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again."
       }
+    },
+    "invoices": {
+      "title": "Invoices",
+      "subtitle": "Issued invoices, their payment and their credit notes.",
+      "loading": "Loading invoices…",
+      "error": "Invoices could not be loaded.",
+      "retry": "Try again",
+      "empty": "No invoice matches these filters.",
+      "emptyCredit": "No credit note matches this filter.",
+      "filtersLabel": "Filter invoices",
+      "viewsLabel": "View",
+      "views": {
+        "all": "All",
+        "unpaid": "Unpaid",
+        "paid": "Paid",
+        "credit": "Credit notes"
+      },
+      "numberLabel": "Invoice number",
+      "numberHint": "Exact number, in the format FAC-YYYY-NNNNNNN.",
+      "numberInvalid": "The number must look like FAC-YYYY-NNNNNNN.",
+      "search": "Search",
+      "reset": "Reset",
+      "caption": "Invoice list",
+      "columns": {
+        "number": "Number",
+        "date": "Date",
+        "total": "Total incl. tax",
+        "due": "Amount due",
+        "payment": "Payment",
+        "action": "Action"
+      },
+      "status": {
+        "unpaid": "To pay",
+        "partial": "Partly paid",
+        "paid": "Paid"
+      },
+      "open": "Open",
+      "openOf": "Open invoice {number}",
+      "loadMore": "Show more",
+      "shown": "{count, plural, one {<n>#</n> item shown} other {<n>#</n> items shown}}",
+      "credit": {
+        "caption": "Credit note list",
+        "statusLabel": "Credit note state",
+        "all": "All",
+        "status": {
+          "proposed": "To approve",
+          "approved": "To issue",
+          "issued": "Issued"
+        },
+        "columns": {
+          "number": "Number",
+          "invoice": "Invoice",
+          "amount": "Total incl. tax",
+          "reason": "Reason",
+          "status": "State",
+          "date": "Date"
+        },
+        "noNumber": "No number yet"
+      },
+      "detail": {
+        "back": "Invoices",
+        "loading": "Loading the invoice…",
+        "error": "The invoice could not be loaded.",
+        "notFoundTitle": "Invoice not found",
+        "notFoundText": "This invoice does not exist, or you cannot see it.",
+        "issuedOn": "Issued on",
+        "buyer": "Billed customer",
+        "address": "Address",
+        "taxNumber": "Tax number",
+        "none": "Not given",
+        "linesCaption": "Billed services",
+        "linesTitle": "Services",
+        "columns": {
+          "label": "Service",
+          "tracking": "Parcel",
+          "net": "Amount excl. tax"
+        },
+        "lines": {
+          "freight": "{service} delivery",
+          "returnFee": "Return fee, parcel {index}",
+          "returnFeeNoIndex": "Return fee",
+          "cancelFee": "Cancellation fee"
+        },
+        "services": {
+          "express": "Express",
+          "standard": "Standard",
+          "scheduled": "Scheduled"
+        },
+        "totals": {
+          "net": "Total excl. tax",
+          "vat": "VAT",
+          "stamp": "Stamp",
+          "total": "Total incl. tax",
+          "due": "Amount due"
+        },
+        "placeholders": {
+          "vat": "[TVA]",
+          "stamp": "[TIMBRE]"
+        },
+        "elFatoora": {
+          "title": "El Fatoora",
+          "status": {
+            "notSent": "Not sent",
+            "queued": "Waiting to be sent",
+            "accepted": "Accepted",
+            "rejected": "Rejected"
+          },
+          "reference": "TTN identifier",
+          "acceptedOn": "Accepted on"
+        },
+        "buyerName": "Name"
+      },
+      "creditNotes": {
+        "title": "Credit notes",
+        "loading": "Loading credit notes…",
+        "error": "Credit notes could not be loaded.",
+        "empty": "No credit note on this invoice.",
+        "noNumber": "No number yet",
+        "reason": "Reason: <b>{reason}</b>",
+        "create": "Create a credit note",
+        "approve": "Approve",
+        "approveOf": "Approve the credit note of {amount}",
+        "issue": "Issue",
+        "issueOf": "Issue the credit note of {amount}",
+        "sending": "Sending…",
+        "formTitle": "New credit note",
+        "amount": "Credit note amount (TND)",
+        "amountHint": "Amount incl. tax, at most what can still be credited.",
+        "amountInvalid": "Enter an amount above zero, for example 48.500.",
+        "reasonLabel": "Reason",
+        "reasonMissing": "The reason is required.",
+        "submit": "Send for approval",
+        "cancel": "Cancel",
+        "done": {
+          "propose": "The credit note is proposed: operations must approve it.",
+          "approve": "The credit note is approved: the accountant can issue it.",
+          "issue": "The credit note is issued."
+        }
+      },
+      "errors": {
+        "sameActor": "You cannot approve or issue a credit note you proposed or approved yourself.",
+        "forbidden": "Your role is not allowed to do this.",
+        "notFound": "Not found. Reload the page.",
+        "keyReused": "This request was already sent with other content. Reload the page.",
+        "busy": "The service is busy. Try again in a moment.",
+        "stale": "The state changed in the meantime. Reload the page.",
+        "reasonRequired": "The reason is required.",
+        "required": "A required field is empty.",
+        "exceedsInvoice": "The amount is more than what can still be credited on the invoice.",
+        "exceedsDue": "The amount is more than what is still due on the invoice.",
+        "futureDate": "The payment date cannot be in the future.",
+        "invoiceNotFound": "No invoice has this number.",
+        "proofExists": "This payment already has a proof.",
+        "cashSessionPayment": "This payment comes from a driver's cash desk: there is no paper proof.",
+        "infected": "The file was refused by the virus scan.",
+        "invalidType": "The proof must be a PDF, a JPEG or a PNG.",
+        "tooLarge": "The proof is larger than 5 MB.",
+        "scanDown": "The file scan is unavailable. Try again in a moment.",
+        "invalid": "The information sent is not valid.",
+        "unavailable": "The service does not answer. Try again."
+      }
+    },
+    "payments": {
+      "title": "Payments",
+      "subtitle": "Payments received, entered by the accountant. A canceled payment stays in the list.",
+      "loading": "Loading payments…",
+      "error": "Payments could not be loaded.",
+      "retry": "Try again",
+      "empty": "No payment matches this filter.",
+      "listTitle": "Latest payments",
+      "caption": "Payment list",
+      "modeLabel": "Mode",
+      "modeAll": "All modes",
+      "methods": {
+        "cash": "Cash",
+        "transfer": "Transfer",
+        "check": "Cheque"
+      },
+      "columns": {
+        "date": "Date",
+        "client": "Customer",
+        "mode": "Mode",
+        "reference": "Reference",
+        "amount": "Amount (TND)",
+        "by": "Entered by",
+        "status": "Status",
+        "proof": "Proof",
+        "action": "Action"
+      },
+      "system": "System",
+      "noReference": "No reference",
+      "status": {
+        "valid": "Valid",
+        "canceled": "Canceled"
+      },
+      "canceledReason": "Reason: <b>{reason}</b>",
+      "proof": {
+        "download": "Download",
+        "downloadOf": "Download the proof of payment {reference}",
+        "add": "Add the proof",
+        "addOf": "Add the proof of payment {reference}",
+        "sending": "Sending the proof…",
+        "missing": "The payment is saved, but its proof was not sent. Add it again.",
+        "done": "The proof is added.",
+        "none": "None"
+      },
+      "cancel": {
+        "action": "Cancel",
+        "actionOf": "Cancel payment {reference}",
+        "title": "Cancel this payment?",
+        "text": "<ref></ref> · The payment stays in the list with its reason, and the amount due on the invoice goes back up.",
+        "reason": "Reason for the cancellation",
+        "reasonMissing": "The reason is required.",
+        "confirm": "Cancel the payment",
+        "keep": "Keep the payment",
+        "sending": "Canceling…",
+        "done": "The payment is canceled."
+      },
+      "form": {
+        "title": "Record a payment received",
+        "invoice": "Invoice number",
+        "invoiceHint": "Format FAC-YYYY-NNNNNNN.",
+        "invoiceInvalid": "Enter an invoice number in the format FAC-YYYY-NNNNNNN.",
+        "looking": "Looking for the invoice…",
+        "found": "Customer: <b>{name}</b>. Amount due: <amount></amount>.",
+        "settled": "This invoice is already paid.",
+        "lookupError": "The invoice could not be looked up. Try again.",
+        "amount": "Amount (TND)",
+        "amountInvalid": "Enter an amount above zero, for example 1,638.000.",
+        "mode": "Mode",
+        "date": "Payment date",
+        "dateInvalid": "Choose a date that is not in the future.",
+        "reference": "Reference",
+        "referenceMissing": "The reference is required.",
+        "referenceHint": "Transfer, cheque or receipt number.",
+        "file": "Add the proof",
+        "fileRemove": "Remove the file",
+        "submit": "Save",
+        "sending": "Saving…",
+        "done": "The payment is saved.",
+        "fileHint": "Optional. PDF, JPEG or PNG, 5 MB at most."
+      },
+      "emptyInvoice": "No payment recorded on this invoice.",
+      "dateMethod": "<date></date> · {method}",
+      "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
+      "emptyNone": "No payment recorded yet."
     }
   },
   "driverApp": {
