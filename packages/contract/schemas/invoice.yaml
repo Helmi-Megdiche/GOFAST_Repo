@@ -84,6 +84,47 @@ InvoiceBuyer:
     name: { type: string }
     address: { type: [string, "null"] }
     tax_number: { type: [string, "null"] }
+ElFatooraStatus:
+  type: string
+  enum: [notSent, queued, accepted, rejected]
+  description: >-
+    FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also
+    while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it;
+    the accountant is alerted and corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and
+    `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
+ElFatoora:
+  type: object
+  required: [status, ttn_reference, qr_payload, accepted_at]
+  additionalProperties: false
+  description: >-
+    FIN-03: where the invoice is with TTN (El Fatoora). `ttn_reference` and `qr_payload` are what TTN returned, stored as received and
+    never changed; both are null until `accepted`. PROVISIONAL (INV8): their exact shape follows TTN's answer, confirmed once TTN access
+    exists.
+  properties:
+    status: { $ref: "#/ElFatooraStatus" }
+    ttn_reference:
+      type: [string, "null"]
+      minLength: 1
+      description: The unique identifier TTN gives the invoice.
+    qr_payload:
+      type: [string, "null"]
+      minLength: 1
+      description: The content of the QR code TTN returned, to print on the invoice as given.
+    accepted_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+  # The three TTN values are all given when accepted, all null otherwise.
+  if:
+    properties: { status: { const: accepted } }
+  then:
+    properties:
+      ttn_reference: { type: string }
+      qr_payload: { type: string }
+      accepted_at: { type: string }
+  else:
+    properties:
+      ttn_reference: { type: "null" }
+      qr_payload: { type: "null" }
+      accepted_at: { type: "null" }
 InvoiceSummary:
   description: An invoice as the list returns it. No extra field is allowed.
   allOf:
@@ -97,6 +138,9 @@ InvoiceDetail:
       required: [buyer, lines]
       properties:
         buyer: { $ref: "#/InvoiceBuyer" }
+        el_fatoora:
+          $ref: "#/ElFatoora"
+          description: Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8).
         lines:
           type: array
           minItems: 1

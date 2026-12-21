@@ -2237,6 +2237,20 @@ export interface components {
             /** @description When `on_duty` took its current value. Null when the driver never set it. */
             since: components["schemas"]["UtcTimestamp"] | null;
         };
+        /** @description FIN-03: where the invoice is with TTN (El Fatoora). `ttn_reference` and `qr_payload` are what TTN returned, stored as received and never changed; both are null until `accepted`. PROVISIONAL (INV8): their exact shape follows TTN's answer, confirmed once TTN access exists. */
+        ElFatoora: {
+            accepted_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The content of the QR code TTN returned, to print on the invoice as given. */
+            qr_payload: string | null;
+            status: components["schemas"]["ElFatooraStatus"];
+            /** @description The unique identifier TTN gives the invoice. */
+            ttn_reference: string | null;
+        };
+        /**
+         * @description FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
+         * @enum {string}
+         */
+        ElFatooraStatus: "notSent" | "queued" | "accepted" | "rejected";
         /**
          * @description The code never changes; the message follows Accept-Language. The first eleven are the cahier's table. INTERNAL_ERROR (500) is an addition, accepted on 14 Nov 2026.
          * @enum {string}
@@ -2324,6 +2338,8 @@ export interface components {
         /** @description An invoice with its buyer and lines (`GET /v1/invoices/{id}`). */
         InvoiceDetail: components["schemas"]["InvoiceFields"] & {
             buyer: components["schemas"]["InvoiceBuyer"];
+            /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
+            el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
         };
         InvoiceFields: {
