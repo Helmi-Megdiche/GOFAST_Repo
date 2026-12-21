@@ -181,20 +181,17 @@ export const ROWS: Row[] = [
   {
     id: "DR14",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `contracts and price grids: ${BO}`,
+    operations: [read("listContracts")],
   },
   {
     id: "DR15",
     letters: { Ops: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `prepare a contract or a grid: ${BO}`,
+    operations: [write("createContract")],
   },
   {
     id: "DR16",
     letters: { Ops: "D" },
-    operations: [],
-    blockedBy: `validate a merchant contract: ${BO}`,
+    operations: [write("approveContract", ["D"])],
   },
   { id: "DR17", letters: { Dir: "D" }, operations: [], blockedBy: `validate a price grid: ${BO}` },
   {
@@ -388,6 +385,13 @@ export const ROWS: Row[] = [
  * Everything else the contract allows and the letters do not is a finding (`KNOWN_FINDINGS`).
  */
 export const EXTRA_ROLES: Record<string, { role: string; reason: string }[]> = {
+  listContracts: [
+    {
+      role: "merchant",
+      reason:
+        "MER1 (PRO-05): a merchant reads its own company's contract (its authorized outstanding); DR14 lists staff only and no EX row names it",
+    },
+  ],
   listDevices: [
     {
       role: "driver",
@@ -419,10 +423,6 @@ export const NO_SESSION_ROLES: Record<string, string[]> = {
  */
 export const NO_ROW: Record<string, string> = {
   getHealth: "health probe, public, no data",
-  listContracts:
-    "MER1 merchant contracts (R104): the cahier names the table, no route and no DR row; the roles are a team choice, tested in contracts.int.test.ts",
-  createContract: "MER1 (R104): prepared by operations or admin; contracts.int.test.ts",
-  approveContract: "MER1 (R104): operations only, admin refused; contracts.int.test.ts",
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:
     "sign-in or sign-up of a customer with Google (R101, R103); public like createSession; the rights are in google-signin.int.test.ts",

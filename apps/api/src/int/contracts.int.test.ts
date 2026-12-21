@@ -180,7 +180,7 @@ describe("R104 T36: preparing a contract (createContract)", () => {
         await create(co, ops, {
           credit_limit_millimes: 0,
           payment_terms_days: 0,
-          cod_cycle: "monthly",
+          cod_cycle: "weekly",
         })
       ).statusCode,
     ).toBe(201);

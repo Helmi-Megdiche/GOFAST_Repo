@@ -33,7 +33,7 @@ create table core.contracts (
   constraint contracts_status check (status in ('draft', 'approved', 'ended')),
   constraint contracts_limit check (credit_limit_millimes >= 0),
   constraint contracts_terms check (payment_terms_days between 0 and 365),
-  constraint contracts_cod_cycle check (cod_cycle in ('weekly', 'monthly')),
+  constraint contracts_cod_cycle check (cod_cycle in ('weekly')),
   -- NULL passes a CHECK, so the optional columns are tested with IS NULL on purpose (RV-23).
   constraint contracts_approval check ((approved_by is not null and approved_at is not null) = (status in ('approved', 'ended'))
     and (approved_by is null) = (approved_at is null)),
@@ -111,7 +111,7 @@ declare
   v_id uuid;
 begin
   if p_at is null or p_limit is null or p_limit < 0 or p_terms is null or p_terms not between 0 and 365
-     or p_cycle is null or p_cycle not in ('weekly', 'monthly') then
+     or p_cycle is null or p_cycle not in ('weekly') then
     raise exception 'invalid contract' using errcode = 'invalid_parameter_value', hint = 'invalid';
   end if;
   v_actor := core.contract_actor('operations', 'admin');
