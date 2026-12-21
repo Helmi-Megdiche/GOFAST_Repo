@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/accounting-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export one kind of accounting record for a period, as CSV
+         * @description INV6 (FIN-09, D5 of reponses-gofast.md "export comptable"). The file the accountant hands to the expert-comptable's software: one kind of record per file, every record of the period in one consistent read (no pages). The days are days in Africa/Tunis, both included. `invoices` by issue day (all invoices); `creditNotes` by issue day (issued ones only: a proposal or an approval is not an accounting document, R603, R803); `payments` by `paid_on`, and a canceled payment also by its `canceled_on` (the Africa/Tunis day of its cancel), so a cancel shows in the file of the period it happened in even when the payment was in an earlier file (once per file, with its day and reason, R608); `refunds` by `refunded_on`. Oldest first, then by number or id. The file is RFC 4180: UTF-8 with a byte order mark, comma separated, CRLF line ends, one header row of the column names below, a field quoted when it holds a comma, a quote or a line break, and a cell that starts with = + - @ tab or CR prefixed with an apostrophe (formula guard). Amounts are integer millimes (never a float, CLAUDE.md money rule), an empty cell is a value not known yet (VAT and stamp are copied from the invoice, never computed, and stay empty until the accountant's answer, reponses-gofast.md:30). Days are YYYY-MM-DD in Africa/Tunis. Columns, in this order. `invoices`: number, issued_on, buyer_name, buyer_tax_number, net_millimes, vat_millimes, stamp_millimes, total_millimes, due_millimes, status, el_fatoora_status, ttn_reference. `creditNotes`: number, issued_on, invoice_number, buyer_name, total_millimes, reason. `payments`: paid_on, invoice_number, buyer_name, method, reference, source, amount_millimes, status, canceled_on, cancel_reason. `refunds`: refunded_on, credit_note_number, invoice_number, buyer_name, method, reference, amount_millimes. PROVISIONAL (INV6, the cahier names no software, no chart of accounts (A24: "Plan comptable à valider avec l'expert-comptable", the journal screen is L2) and no format): generic CSV per kind, column names in English as stable identifiers, millimes only; accountant only (payments and refunds are the accountant's alone, DR26); a period of at most 366 days (a team value, GOFAST may change it). Refusals: 400 VALIDATION_FAILED on a missing or bad `kind`, `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+         */
+        get: operations["exportAccounting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts": {
         parameters: {
             query?: never;
@@ -237,7 +257,7 @@ export interface paths {
         };
         /**
          * List credit notes
-         * @description Addition to the cahier (INV5, FIN-04, R803, DR25, A19, A20). The back-office shows the proposals waiting for approval or issue (R803) and the credit notes of one invoice. Same staff as `GET /v1/invoices` (Direction, Opérations, Service client, Comptable and Admin); a customer answers 403. Newest proposal first, cursor pagination. `invoice_id` keeps the credit notes of one invoice; `status` is repeatable.
+         * @description Addition to the cahier (INV5, FIN-04, R803, DR25, A19, A20). The back-office shows the proposals waiting for approval or issue (R803) and the credit notes of one invoice. Same staff as `GET /v1/invoices` (Direction, Opérations, Service client, Comptable and Admin); a customer answers 403. PROVISIONAL (INV5): DR22-DR24 name only the writing steps, so the readers are those of DR25 (the invoice row). Newest proposal first, cursor pagination. `invoice_id` keeps the credit notes of one invoice; `status` is repeatable.
          */
         get: operations["listCreditNotes"];
         put?: never;
@@ -286,6 +306,26 @@ export interface paths {
          * @description INV2 (R602, R603, R803, DR24, CC1). The accountant issues an `approved` credit note: it takes the next number AV-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, with no gap (R603), and becomes `issued`; an issued credit note never changes. Never the person who approved or proposed it: 403 SAME_ACTOR, reason `approvedBySelf` or `proposedBySelf`, before the state and before anything is written (CC1; refusing the proposer too goes beyond CC1, after R803's three people). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notApproved` (the credit note is still proposed, or already issued). 409 KEY_REUSED when the key was used with other content. TTN (R604) is not sent here.
          */
         post: operations["issueCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one issued credit note as a PDF
+         * @description INV7 (ESP-05 "avoirs", R602, R603). Addition to the cahier. Only an `issued` credit note is a document (it has its AV number); a proposed or approved one answers 404 like an unknown one, for every role. Customers read the credit notes of their own invoices (scope of `getInvoice`, EX09); the staff roles of `getInvoice` read all. The PDF shows the credit note's number and day, the invoice it corrects (number and day), the buyer as written on that invoice and the amount credited, tax included. The internal reason is not printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to left as `getInvoicePdf`. PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`.
+         */
+        get: operations["getCreditNotePdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -637,6 +677,46 @@ export interface paths {
          * @description Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another account's invoice answers 404 like an unknown one (EX09).
          */
         get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one invoice as a PDF
+         * @description INV7 (ESP-05 "Factures, reçus et avoirs en PDF, avec statut de règlement"). Addition to the cahier (its route table names no PDF route). Same roles and scope as `getInvoice`: another account's invoice answers 404 like an unknown one (EX09). The file is made on each call from the stored invoice, never stored: the seller block, the buyer as written at issue (R602), the lines, the totals, the settlement status and what is still due, and the El Fatoora identifier and QR once TTN accepted the invoice (FIN-03). VAT and stamp are printed as stored, never computed: a value not given yet prints as the visible placeholder `[TVA]` or `[TIMBRE]` (reponses-gofast.md:30). The seller's legal mentions (address, tax number, trade register, legal text) are visible placeholders such as `[ADRESSE]` and `[MATRICULE]` until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right. PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name `<number>.pdf`.
+         */
+        get: operations["getInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the payment receipt of one invoice as a PDF
+         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. For the customer whose invoice it is (scope of `getInvoice`: another account's invoice answers 404 like an unknown one, EX09) and for the accountant. The other staff roles read the invoice, its status and what is due (DR25), but payment details stay the accountant's (the cahier gives `GET /v1/payments` to the Comptable only, DR26), so they get 403. The receipt lists every valid payment of the invoice, `manual` (entered by the accountant, R608) or `cashSession` (cash collected by the driver): day, mode, reference, amount; then the total paid, what is still due and the settlement status. A canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`.
+         */
+        get: operations["getInvoiceReceipt"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1082,6 +1162,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcels/{id}/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a returning parcel is back with the sender
+         * @description INV4 (R501, R605, R606, R607, DR10). Staff record that a parcel on its way back (`returning`) is back with the sender. The parcel goes to `returned`; when it was the order's last open parcel, the order ends (`returned` or `partially_delivered`) and its invoice is issued at commit (R601). PROVISIONAL (INV4): the cahier's trigger for Rendu is the scan at the sender (regles.md "États d'un colis"); until the driver app has that scan, staff record it here. `fault` says who caused the return (R606). `none`: the freight stays due and the return fee the order announced (R504) is charged to the sender, also when the recipient refused a parcel whose freight they were to pay (R607); for an individual the fee counts in the return balance at once (R605). `gofast`: no return fee is charged. This route writes nothing for the credit note: customer service proposes it with `POST /v1/credit-notes` and the usual three people follow (R803); money already received is paid back with a traced refund (`POST /v1/refunds`). PROVISIONAL (INV4): the fee is the one in the price settings when the order was created; a fee of 0 charges nothing. Replay by state: a parcel already `returned` answers 200 again with nothing written; the first `fault` and `reason` stand, a replay with others changes nothing. Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` when `fault` is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturning`.
+         */
+        post: operations["handBackParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcels/{id}/loss-declarations": {
         parameters: {
             query?: never;
@@ -1246,7 +1346,7 @@ export interface paths {
         put?: never;
         /**
          * Attach the proof of a payment (FIN-05)
-         * @description Addition to the cahier (INV5, FIN-05 "justificatif", DR26). The accountant attaches the document that backs a payment (the transfer slip, the cheque image, the cash receipt). The file goes through the API, not by a presigned upload, because it is scanned (ClamAV) before it is stored, as for `POST /v1/missions/{id}/photos`; the answer comes after the scan. One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes"). PROVISIONAL (INV5): one proof per payment, never replaced, so the trace of R608 stays; a wrong proof means cancel the payment and enter it again. A canceled payment still takes a proof. Idempotent by key (R202): the same key with the same file answers the first 201 again and stores nothing more. Refusals, with nothing stored: 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`; 404 for an unknown payment; 409 STATE_CONFLICT, reason `proofExists` (the payment already has a proof); 409 KEY_REUSED when the key was used with another file; 422 RULE_REFUSED on `file` with the reason `infected` (the scan refuses the file), or the reason `cashSessionPayment` when the payment's `source` is `cashSession` (the platform wrote it, there is no paper); 503 PROVIDER_UNAVAILABLE when the scan or the store is down (send again).
+         * @description Addition to the cahier (INV5, FIN-05 "justificatif", DR26). The accountant attaches the document that backs a payment (the transfer slip, the cheque image, the cash receipt). The file goes through the API, not by a presigned upload, because it is scanned (ClamAV) before it is stored, as for `POST /v1/missions/{id}/photos`; the answer comes after the scan. One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes"). PROVISIONAL (INV5): one proof per payment, never replaced, so the trace of R608 stays; a wrong proof means cancel the payment and enter it again; a canceled payment still takes a proof; a `cashSession` payment takes none (cahier silent on all three). Idempotent by key (R202): the same key with the same file answers the first 201 again and stores nothing more. Refusals, with nothing stored: 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`; 404 for an unknown payment; 409 STATE_CONFLICT on `proof`, reason `proofExists` (the payment already has a proof); 409 KEY_REUSED when the key was used with another file; 422 RULE_REFUSED on `file` with the reason `infected` (the scan refuses the file), or the reason `cashSessionPayment` when the payment's `source` is `cashSession` (the platform wrote it, there is no paper); 503 PROVIDER_UNAVAILABLE when the scan or the store is down (send again). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key` (the first 201 again, or 409 KEY_REUSED for another file, before the file is read); 2. 400 on the file; 3. 404; 4. 409 `proofExists`, 422 `cashSessionPayment`; 5. the scan (422 `infected`, 503); 6. the store (503).
          */
         post: operations["uploadPaymentProof"];
         delete?: never;
@@ -1397,6 +1497,26 @@ export interface paths {
          * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended.
          */
         patch: operations["updateRecipientLink"];
+        trace?: never;
+    };
+    "/v1/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a traced refund of an issued credit note
+         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route and no list yet (the back-office screens, INV5). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` on `refunded_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["createRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/services": {
@@ -1655,6 +1775,11 @@ export interface components {
                 code?: "ACCESS_DENIED";
             };
         };
+        /**
+         * @description One kind of record per file.
+         * @enum {string}
+         */
+        AccountingExportKind: "invoices" | "creditNotes" | "payments" | "refunds";
         /** @description An address as the customer typed or picked it. The server resolves the zone itself (R201). The client may send the délégation it picked from the list (`zone_id`); if a pin is sent too, the pin decides the zone. */
         AddressInput: {
             /** @default  */
@@ -3240,6 +3365,12 @@ export interface components {
             reason_code: components["schemas"]["FailureReasonCode"];
             reason_note: string | null;
         };
+        /** @description INV4, DR10. `from` is the state the agent saw (RV-25), `returning`. `reason` is free text, required when `fault` is `gofast` (what GOFAST did wrong), stored as the note of the event. */
+        ParcelHandBack: {
+            fault: components["schemas"]["ReturnFault"];
+            from: components["schemas"]["ParcelStatus"];
+            reason?: components["schemas"]["StaffReason"];
+        };
         /** @description A staff move on a parcel (DR10). `from` is the state of the parcel the agent saw (RV-25). There is no target field: the target is fixed by the route (a retry goes to `at_depot`, never to `in_transit`, R2). */
         ParcelMove: {
             from: components["schemas"]["ParcelStatus"];
@@ -3650,12 +3781,45 @@ export interface components {
             answer_by: components["schemas"]["UtcTimestamp"];
             windows: components["schemas"]["TimeWindow"][];
         };
+        Refund: {
+            amount_millimes: components["schemas"]["Money"];
+            credit_note_id: components["schemas"]["ResourceId"];
+            credit_note_number: string;
+            entered_at: components["schemas"]["UtcTimestamp"];
+            entered_by: components["schemas"]["PaymentActor"];
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            method: components["schemas"]["PaymentMethod"];
+            reference: string;
+            /** Format: date */
+            refunded_on: string;
+        };
+        /** @description R606 "un remboursement tracé", with the fields of R608 (mode, reference, date). */
+        RefundCreateRequest: {
+            /** @description At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what can be refunded (422 `exceedsRefundable`). */
+            amount_millimes: components["schemas"]["Money"];
+            credit_note_id: components["schemas"]["ResourceId"];
+            method: components["schemas"]["PaymentMethod"];
+            /** @description The transfer or cheque number, or the cash receipt number. Blank after trimming is 400 VALIDATION_FAILED `required`. */
+            reference: string;
+            /**
+             * Format: date
+             * @description The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`).
+             */
+            refunded_on: string;
+        };
         /** Format: uuid */
         ResourceId: string;
         /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
         ReturnBalance: {
             return_balance_millimes: components["schemas"]["Money"];
         };
+        /**
+         * @description R606. Who caused the return. `none`: the sender, the recipient (a refusal, R607) or nobody; the freight stays due and the return fee is charged. `gofast`: GOFAST is at fault; no return fee, a credit note and a traced refund follow.
+         * @enum {string}
+         */
+        ReturnFault: "none" | "gofast";
         /** @description The body of a RULE_REFUSED answer. The code is fixed by the status. */
         RuleRefusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -4046,6 +4210,8 @@ export interface components {
         DispatchService: components["schemas"]["ServiceCode"];
         /** @description Keeps the orders whose pickup (`departure`) is in this délégation (a `zone_id`). */
         DispatchZone: string;
+        /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+        DocumentLang: components["schemas"]["Locale"];
         /** @description The random (v4) UUID the phone made at its first launch. A secret held only by the phone, which makes the public lookup acceptable: it cannot be guessed. The server does not write it to its logs. */
         DriverDeviceId: string;
         /** @description The id of a driver account. */
@@ -4072,6 +4238,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    exportAccounting: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description The kind of record in the file. */
+                kind: components["schemas"]["AccountingExportKind"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. `Content-Disposition: attachment; filename="gofast-<kind>-<from>-<to>.csv"`. A period with no record gives the header row only. */
+            200: {
+                headers: {
+                    /** @description The file name, `gofast-<kind>-<from>-<to>.csv`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createAccount: {
         parameters: {
             query?: never;
@@ -4587,6 +4786,40 @@ export interface operations {
             403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCreditNotePdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5170,6 +5403,75 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoicePdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoiceReceipt: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="receipt-<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `receipt-<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -6023,6 +6325,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    handBackParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelHandBack"];
+            };
+        };
+        responses: {
+            /** @description The parcel is `returned`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     declareLoss: {
         parameters: {
             query?: never;
@@ -6594,6 +6928,39 @@ export interface operations {
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRefund: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The refund is recorded. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -4,7 +4,8 @@ get:
   description: >-
     Addition to the cahier (INV5, FIN-04, R803, DR25, A19, A20). The back-office shows the proposals waiting for approval or issue (R803) and
     the credit notes of one invoice. Same staff as `GET /v1/invoices` (Direction, Opérations, Service client, Comptable and Admin); a customer
-    answers 403. Newest proposal first, cursor pagination. `invoice_id` keeps the credit notes of one invoice; `status` is repeatable.
+    answers 403. PROVISIONAL (INV5): DR22-DR24 name only the writing steps, so the readers are those of DR25 (the invoice row).
+    Newest proposal first, cursor pagination. `invoice_id` keeps the credit notes of one invoice; `status` is repeatable.
   tags: [invoices]
   x-roles: [management, operations, customer_service, accountant, admin]
   x-replay: none

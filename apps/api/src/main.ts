@@ -11,6 +11,8 @@ import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
+import { refundsOptions } from "./refunds/wiring.ts";
+import { accountingOptions } from "./accounting/wiring.ts";
 import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
@@ -65,6 +67,10 @@ const cash = cashOptions({ db });
 // INV1: the invoices (FIN-01), made by the database when an order ends.
 const invoices = invoicesOptions({ db });
 // INV3: the offline payments of the accountant (FIN-05, R608).
+// INV4: the traced refund of an issued credit note (R606, R608).
+const refunds = refundsOptions({ db });
+// INV6: the accountant export, one CSV per kind and period (FIN-09).
+const accounting = accountingOptions({ db });
 // INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
 const payments = paymentsOptions({ db, proofs: { files, scanner: new ClamdScanner(clamd) } });
 // MER1: the contracts of the merchants (R104).
@@ -87,6 +93,8 @@ const merged = mergeOptions(
   cash,
   invoices,
   payments,
+  refunds,
+  accounting,
   merchants,
   drivers,
   contact,

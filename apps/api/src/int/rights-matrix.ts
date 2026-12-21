@@ -158,7 +158,12 @@ export const ROWS: Row[] = [
   {
     id: "DR10",
     letters: { Ops: "G", Agt: "G", Log: "G", Adm: "G" },
-    operations: [write("retryParcel"), write("foundParcel"), write("returnParcel")],
+    operations: [
+      write("retryParcel"),
+      write("foundParcel"),
+      write("returnParcel"),
+      write("handBackParcel"),
+    ],
   },
   {
     id: "DR11",
@@ -238,6 +243,9 @@ export const ROWS: Row[] = [
       write("createPayment"),
       read("listPayments"),
       write("cancelPayment"),
+      write("createRefund"),
+      // INV6 (FIN-09): the accountant export holds payments and refunds, so it is the accountant's alone.
+      read("exportAccounting"),
       // INV5 (FIN-05): the proof of a payment, attached and read by the accountant only.
       write("uploadPaymentProof"),
       read("getPaymentProof"),

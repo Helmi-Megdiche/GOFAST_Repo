@@ -70,6 +70,8 @@ const DISPATCH = new Set([
   "retryParcel",
   "foundParcel",
   "returnParcel",
+  // INV4 (R501, R606): the hand-back to the sender; the contract roles and `core.lock_parcel` decide.
+  "handBackParcel",
   "assignMission",
   "unassignMission",
   "rescheduleOrder",
@@ -107,10 +109,14 @@ const INVOICES = new Set([
  * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0067 check the STORED role
  * again (42501) and answer "not found" for an unknown payment.
  */
+// INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
+// INV6 (FIN-09): `exportAccounting` reads under the actor; the RLS of payments and refunds lets only the accountant read them.
 const PAYMENTS = new Set([
   "createPayment",
   "listPayments",
   "cancelPayment",
+  "createRefund",
+  "exportAccounting",
   // INV5 (FIN-05, DR26): the proof; `attach_payment_proof` and `payment_proof_file` check the stored role (the accountant) and answer 404 otherwise.
   "uploadPaymentProof",
   "getPaymentProof",

@@ -9,8 +9,10 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
+import { dispatchOptions } from "../dispatch/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
+import { refundsOptions } from "../refunds/wiring.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import pg from "pg";
@@ -79,6 +81,8 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
     paymentsOptions({ db: appDb, now }),
+    refundsOptions({ db: appDb, now }),
+    dispatchOptions({ db: appDb, now }),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
@@ -341,10 +345,30 @@ describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", (
         [id, a.id],
       ),
     ).rejects.toMatchObject({ code: "23514" });
-    // a company order has no owner account: no charge can be written for it (R605 names the private customer)
+    // INV4 R605 R606: a company order has no owner account (a member's id is refused); its charge carries the COMPANY, and exactly one owner is set
+    // (RV-23: the NULL cases are written, both NULL and both set are refused)
     const m = await customer(true, "merchant");
     const mr = await returnedOrder(m);
+    const company = (
+      await q("select owner_company_id as c from core.orders where id = $1", [mr.order])
+    ).rows[0].c as string;
     await expect(ins(mr.parcels[0]!, mr.order, m.id)).rejects.toThrow(/not the owner/);
+    const insCo = (account: string | null, co: string | null) =>
+      q(
+        "insert into core.return_charges (parcel_id, order_id, account_id, company_id, amount_millimes) values ($1, $2, $3, $4, 5000)",
+        [mr.parcels[0], mr.order, account, co],
+      );
+    await expect(insCo(null, null)).rejects.toMatchObject({ code: "23514" });
+    await expect(insCo(m.id, company)).rejects.toMatchObject({ code: "23514" });
+    await expect(insCo(null, randomUUID())).rejects.toThrow(/not the owner/);
+    await insCo(null, company);
+    // a private order's charge with a company is refused: it is not that order's owner
+    await expect(
+      q(
+        "insert into core.return_charges (parcel_id, order_id, account_id, company_id, amount_millimes) values ($1, $2, null, $3, 5000)",
+        [r.parcels[1], r.order, company],
+      ),
+    ).rejects.toThrow(/not the owner/);
   });
 
   it("the two readers: invoker rights (not definers), pinned search_path, EXECUTE for the app and the eraser only (PUBLIC revoked)", async () => {
@@ -665,4 +689,151 @@ describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant
     ).rows[0].v as string;
     return new SessionStore(redis).create(id, true, validFrom);
   }
+});
+
+describe("INV4 T25 R504 R605 R606: the return fee through the hand-back route", () => {
+  let staffSeq = 0;
+  /** A staff session of a stored role (as the staff sign-in would make it). */
+  async function staff(role: string): Promise<string> {
+    staffSeq += 1;
+    const id = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', $1, $2, $3) returning id`,
+        [role, `Staff ${role} ${staffSeq}`, `+2162066${String(1000 + staffSeq)}`],
+      )
+    ).rows[0].id as string;
+    const validFrom = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string;
+    return new SessionStore(redis).create(id, true, validFrom);
+  }
+  /** An order of `who` on its way back: `in_transit`, both parcels `returning`. */
+  async function onItsWayBack(who: {
+    cookie: string;
+    phone: string;
+  }): Promise<{ order: string; parcels: string[] }> {
+    const res = await place(who, orderBody(await newQuote(), who));
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const order = res.json().id as string;
+    await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+    await q("update core.parcels set status = 'returning' where order_id = $1", [order]);
+    const parcels = (
+      await q("select id from core.parcels where order_id = $1 order by position", [order])
+    ).rows.map((r) => r.id as string);
+    return { order, parcels };
+  }
+  const handBack = (cookie: string, parcel: string, body: Record<string, unknown>) =>
+    call("POST", `/v1/parcels/${parcel}/hand-back`, {
+      cookie,
+      body: { from: "returning", fault: "none", ...body },
+    });
+  const charges = (order: string) =>
+    rows(
+      "select amount_millimes, account_id, company_id from core.return_charges where order_id = $1 order by amount_millimes",
+      [order],
+    );
+
+  it("T25 R605 R606 a returned parcel with fault none is invoiced with its return fee at the order's end; an individual's cash order is blocked until paid", async () => {
+    ip = "10.82.5.1";
+    const a = await customer();
+    const ops = await staff("operations");
+    const { order, parcels } = await onItsWayBack(a);
+    const first = await handBack(ops, parcels[0]!, {});
+    expect([first.statusCode, first.json()]).toMatchObject([
+      200,
+      { id: parcels[0], status: "returned" },
+    ]);
+    // the fee counts in the balance at once (R605) while the second parcel is still on its way: the order is not final, no invoice yet
+    expect(await charges(order)).toEqual([
+      { amount_millimes: "5000", account_id: a.id, company_id: null },
+    ]);
+    expect((await rows("select status from core.orders where id = $1", [order]))[0]!.status).toBe(
+      "in_transit",
+    );
+    expect(
+      await rows("select 1 from gestion.invoices where source_order_id = $1", [order]),
+    ).toEqual([]);
+    expect(await balanceOf(a)).toBe(5000);
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(422);
+    // the last parcel ends the order: one invoice with the freight and a returnFee line per returned parcel
+    expect((await handBack(ops, parcels[1]!, {})).statusCode).toBe(200);
+    expect((await rows("select status from core.orders where id = $1", [order]))[0]!.status).toBe(
+      "returned",
+    );
+    const inv = (
+      await rows(
+        "select id, total_millimes, due_millimes from gestion.invoices where source_order_id = $1",
+        [order],
+      )
+    )[0]!;
+    expect(
+      await rows(
+        "select kind, net_millimes from gestion.invoice_lines where invoice_id = $1 order by kind",
+        [inv.id],
+      ),
+    ).toEqual([
+      { kind: "freight", net_millimes: String(Number(inv.total_millimes) - 10000) },
+      { kind: "returnFee", net_millimes: "5000" },
+      { kind: "returnFee", net_millimes: "5000" },
+    ]);
+    expect(await balanceOf(a)).toBe(10000);
+    const cookie = await staff("accountant");
+    const pay = (amount: number, ref: string) =>
+      call("POST", "/v1/payments", {
+        cookie,
+        key: randomUUID(),
+        body: {
+          invoice_id: inv.id,
+          amount_millimes: amount,
+          method: "cash",
+          reference: ref,
+          paid_on: "2020-01-02",
+        },
+      });
+    expect((await pay(Number(inv.total_millimes) - 10000, "REC-T25-1")).statusCode).toBe(201);
+    expect(await balanceOf(a)).toBe(10000);
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(422);
+    expect((await pay(10000, "REC-T25-2")).statusCode).toBe(201);
+    expect(await balanceOf(a)).toBe(0);
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(201);
+  });
+
+  it("T25 R504 the fee is the one of the order's creation day, not today's setting; an old order with no snapshot reads the setting", async () => {
+    ip = "10.82.5.2";
+    const ops = await staff("operations");
+    const early = await onItsWayBack(await customer());
+    await q("update core.pricing_settings set return_fee_millimes = 9000");
+    try {
+      const late = await onItsWayBack(await customer());
+      expect(
+        (
+          await rows("select return_fee_millimes as f from core.orders where id = any($1)", [
+            [early.order, late.order],
+          ])
+        )
+          .map((r) => r.f)
+          .sort(),
+      ).toEqual(["5000", "9000"]);
+      expect((await handBack(ops, early.parcels[0]!, {})).statusCode).toBe(200);
+      expect((await handBack(ops, late.parcels[0]!, {})).statusCode).toBe(200);
+      expect((await charges(early.order)).map((c) => c.amount_millimes)).toEqual(["5000"]);
+      expect((await charges(late.order)).map((c) => c.amount_millimes)).toEqual(["9000"]);
+      // an order from before the snapshot (NULL) is charged the setting of the day (RV-23: the NULL case on purpose)
+      const old = await onItsWayBack(await customer());
+      await q("update core.orders set return_fee_millimes = null where id = $1", [old.order]);
+      expect((await handBack(ops, old.parcels[0]!, {})).statusCode).toBe(200);
+      expect((await charges(old.order)).map((c) => c.amount_millimes)).toEqual(["9000"]);
+      // a fee of 0 charges nothing
+      await q("update core.pricing_settings set return_fee_millimes = 0");
+      const free = await onItsWayBack(await customer());
+      await q("update core.orders set return_fee_millimes = null where id = $1", [free.order]);
+      expect((await handBack(ops, free.parcels[0]!, {})).statusCode).toBe(200);
+      expect(await charges(free.order)).toEqual([]);
+    } finally {
+      await q("update core.pricing_settings set return_fee_millimes = 5000");
+    }
+  });
 });

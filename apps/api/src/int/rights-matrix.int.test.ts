@@ -11,6 +11,8 @@ import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
+import { refundsOptions } from "../refunds/wiring.ts";
+import { accountingOptions } from "../accounting/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
@@ -118,6 +120,8 @@ beforeAll(async () => {
     claimsOptions({ db }),
     invoicesOptions({ db }),
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
+    refundsOptions({ db }),
+    accountingOptions({ db }),
     merchantsOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
@@ -791,6 +795,14 @@ const DEFS: Record<string, Def> = {
     },
   },
   listPayments: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/payments" }) },
+  // INV6 (FIN-09): the accountant export holds payments and refunds, so only the accountant reads it.
+  exportAccounting: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
+    }),
+  },
   cancelPayment: {
     success: 200,
     prepare: async () => {
@@ -815,6 +827,51 @@ const DEFS: Record<string, Def> = {
               ])
             ).rows,
           ),
+      };
+    },
+  },
+  // INV4 (DR26): the accountant refunds money against an issued credit note; every other role is refused before anything is written.
+  createRefund: {
+    success: 201,
+    prepare: async () => {
+      const invoice = await newInvoice(actors.individual!);
+      const total = Number(
+        (await q("select total_millimes as t from gestion.invoices where id = $1", [invoice]))
+          .rows[0].t,
+      );
+      await q(
+        `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+         values ($1, $2, 'cash', 'R-FAKE-2', current_date, 'manual', $3, now())`,
+        [invoice, total, actors.accountant!.id],
+      );
+      const note = (
+        await q(
+          `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at)
+           values ($1, 1, 'erreur de tarif', $2, now()) returning id`,
+          [invoice, actors.customer_service!.id],
+        )
+      ).rows[0].id as string;
+      await q(
+        "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+        [note, actors.operations!.id],
+      );
+      await q(
+        `update gestion.credit_notes set status = 'issued', issued_by = $2, issued_at = now(), number = 'AV-2026-' || lpad((floor(random() * 9000000) + 1000000)::text, 7, '0') where id = $1`,
+        [note, actors.admin!.id],
+      );
+      return {
+        method: "POST",
+        url: "/v1/refunds",
+        body: {
+          credit_note_id: note,
+          amount_millimes: 1,
+          method: "transfer",
+          reference: "VIR-FAKE-9",
+          refunded_on: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+        },
+        key: randomUUID(),
+        snapshot: async () =>
+          String((await q("select count(*) as n from gestion.refunds")).rows[0].n),
       };
     },
   },
@@ -1067,6 +1124,20 @@ const DEFS: Record<string, Def> = {
         method: "POST",
         url: `/v1/parcels/${parcels[0]}/return`,
         body: { ...FAILED, reason: "retour demandé" },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  // INV4 (DR10): a parcel on its way back is handed back; the snapshot proves a refused role changed nothing.
+  handBackParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'returning' where id = $1", [parcels[0]]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/hand-back`,
+        body: { from: "returning", fault: "none" },
         snapshot: () => roadState(order),
       };
     },

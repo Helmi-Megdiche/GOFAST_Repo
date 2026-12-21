@@ -497,6 +497,59 @@ describe("GH-49 driver routes", () => {
     ],
     ["uploadPaymentProof", "POST", "/v1/payments/{id}/proof", ["accountant"], "key", "addition"],
     ["getPaymentProof", "GET", "/v1/payments/{id}/proof", ["accountant"], "none", "addition"],
+    // INV4 (R606, R607): the hand-back that ends a return, and the traced refund.
+    [
+      "handBackParcel",
+      "POST",
+      "/v1/parcels/{id}/hand-back",
+      ["operations", "agent", "logistics", "admin"],
+      "state",
+      "addition",
+    ],
+    ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
+    // INV6 (FIN-09): the accountant export, one CSV per kind and period.
+    ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
+    // INV7 (ESP-05): the invoice, receipt and credit-note PDFs.
+    [
+      "getInvoicePdf",
+      "GET",
+      "/v1/invoices/{id}/pdf",
+      [
+        "individual",
+        "merchant",
+        "management",
+        "operations",
+        "customer_service",
+        "accountant",
+        "admin",
+      ],
+      "none",
+      "addition",
+    ],
+    [
+      "getInvoiceReceipt",
+      "GET",
+      "/v1/invoices/{id}/receipt",
+      ["individual", "merchant", "accountant"],
+      "none",
+      "addition",
+    ],
+    [
+      "getCreditNotePdf",
+      "GET",
+      "/v1/credit-notes/{id}/pdf",
+      [
+        "individual",
+        "merchant",
+        "management",
+        "operations",
+        "customer_service",
+        "accountant",
+        "admin",
+      ],
+      "none",
+      "addition",
+    ],
   ] as const;
 
   it.each(ROUTES)(

@@ -161,6 +161,8 @@ paths:
     $ref: paths/parcel-return.yaml
   /v1/parcels/{id}/found:
     $ref: paths/parcel-found.yaml
+  /v1/parcels/{id}/hand-back:
+    $ref: paths/parcel-hand-back.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
   /v1/recipient-links/{token}:
@@ -221,18 +223,28 @@ paths:
     $ref: paths/invoices.yaml
   /v1/invoices/{id}:
     $ref: paths/invoice.yaml
+  /v1/invoices/{id}/pdf:
+    $ref: paths/invoice-pdf.yaml
+  /v1/invoices/{id}/receipt:
+    $ref: paths/invoice-receipt.yaml
   /v1/payments:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
     $ref: paths/payment-cancel.yaml
   /v1/payments/{id}/proof:
     $ref: paths/payment-proof.yaml
+  /v1/refunds:
+    $ref: paths/refunds.yaml
+  /v1/accounting-export:
+    $ref: paths/accounting-export.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:
     $ref: paths/credit-note-approve.yaml
   /v1/credit-notes/{id}/issue:
     $ref: paths/credit-note-issue.yaml
+  /v1/credit-notes/{id}/pdf:
+    $ref: paths/credit-note-pdf.yaml
   /v1/contracts:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:

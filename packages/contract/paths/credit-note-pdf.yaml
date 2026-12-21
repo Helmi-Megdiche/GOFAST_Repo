@@ -1,0 +1,37 @@
+get:
+  operationId: getCreditNotePdf
+  summary: Download one issued credit note as a PDF
+  description: >-
+    INV7 (ESP-05 "avoirs", R602, R603). Addition to the cahier. Only an `issued` credit note is a document (it has its AV number); a
+    proposed or approved one answers 404 like an unknown one, for every role. Customers read the credit notes of their own invoices (scope
+    of `getInvoice`, EX09); the staff roles of `getInvoice` read all. The PDF shows the credit note's number and day, the invoice it
+    corrects (number and day), the buyer as written on that invoice and the amount credited, tax included. The internal reason is not
+    printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to
+    left as `getInvoicePdf`.
+    PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`.
+  tags: [invoices]
+  x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CreditNoteId"
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `<number>.pdf`.
+          schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
