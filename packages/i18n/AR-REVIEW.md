@@ -121,6 +121,47 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.termsRequired` | يرجى قبول الشروط والأحكام لإنشاء حسابك. | Acceptez les conditions générales pour créer votre compte. | [ ] |
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
+| `apiPdf.buyer` | الحريف | Client | [ ] |
+| `apiPdf.columns.amount` | المبلغ | Montant | [ ] |
+| `apiPdf.columns.day` | التاريخ | Date | [ ] |
+| `apiPdf.columns.method` | طريقة الدفع | Mode | [ ] |
+| `apiPdf.columns.reference` | المرجع | Référence | [ ] |
+| `apiPdf.columns.service` | الخدمة | Prestation | [ ] |
+| `apiPdf.creditNote.invoice` | الفاتورة المصحَّحة | Facture corrigée | [ ] |
+| `apiPdf.creditNote.invoiceDate` | تاريخ الفاتورة | Date de la facture | [ ] |
+| `apiPdf.date` | تاريخ الإصدار | Date d'émission | [ ] |
+| `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
+| `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
+| `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
+| `apiPdf.method.check` | صك | Chèque | [ ] |
+| `apiPdf.method.transfer` | تحويل بنكي | Virement | [ ] |
+| `apiPdf.number` | الرقم | Numéro | [ ] |
+| `apiPdf.seller` | صادرة عن | Émise par | [ ] |
+| `apiPdf.sellerName` | GOFAST | GOFAST | [ ] |
+| `apiPdf.service.express` | سريع | Express | [ ] |
+| `apiPdf.service.scheduled` | مجدول | Programmée | [ ] |
+| `apiPdf.service.standard` | عادي | Standard | [ ] |
+| `apiPdf.status.paid` | مسدَّدة | Réglée | [ ] |
+| `apiPdf.status.partial` | مسدَّدة جزئيًا | Partielle | [ ] |
+| `apiPdf.status.unpaid` | مستحقة السداد | À régler | [ ] |
+| `apiPdf.statusLabel` | حالة الخلاص | Statut de règlement | [ ] |
+| `apiPdf.taxId` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `apiPdf.title.creditNote` | إشعار دائن | Avoir | [ ] |
+| `apiPdf.title.invoice` | فاتورة | Facture | [ ] |
+| `apiPdf.title.receipt` | وصل خلاص | Reçu de paiement | [ ] |
+| `apiPdf.totals.credited` | مبلغ الإشعار (باحتساب الأداءات) | Montant de l'avoir (TTC) | [ ] |
+| `apiPdf.totals.due` | المبلغ المتبقي | Reste à régler | [ ] |
+| `apiPdf.totals.paid` | المبلغ المدفوع | Total réglé | [ ] |
+| `apiPdf.totals.stamp` | الطابع الجبائي | Timbre fiscal | [ ] |
+| `apiPdf.totals.subtotal` | المجموع دون أداءات | Total HT | [ ] |
+| `apiPdf.totals.total` | المجموع باحتساب الأداءات | Total TTC | [ ] |
+| `apiPdf.totals.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `apiPdf.ttn.id` | معرّف TTN | Identifiant TTN | [ ] |
+| `apiPdf.ttn.qr` | رمز QR لمنصة El Fatoora | Code QR El Fatoora | [ ] |
+| `apiPdf.ttn.queued` | الفاتورة في انتظار التسجيل على منصة El Fatoora. | Facture en attente d'enregistrement sur El Fatoora. | [ ] |
+| `apiPdf.ttn.registered` | الفاتورة مسجّلة على منصة El Fatoora. | Facture enregistrée sur El Fatoora. | [ ] |
+| `apiPdf.ttn.rejected` | رُفض تسجيل الفاتورة على منصة El Fatoora. | Enregistrement sur El Fatoora refusé. | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
 | `apiSms.delivered` | GOFAST: تم تسليم الطرد {tracking_number}. | GOFAST : votre colis {tracking_number} a été livré. | [ ] |
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
@@ -2413,11 +2454,13 @@ native-speaker review before release (CLAUDE.md).
 | `placeholders.cityTo` | [مدينة الوصول] | [VILLE D'ARRIVÉE] | [ ] |
 | `placeholders.email` | [البريد الإلكتروني] | [E-MAIL] | [ ] |
 | `placeholders.fee` | [التعرفة] | [TARIF] | [ ] |
+| `placeholders.legalMentions` | [البيانات القانونية] | [MENTIONS LÉGALES] | [ ] |
 | `placeholders.limit` | [الحد] | [LIMITE] | [ ] |
 | `placeholders.list` | [قائمة يعتمدها GOFAST] | [LISTE À VALIDER PAR GOFAST] | [ ] |
 | `placeholders.phone` | [الهاتف] | [TÉLÉPHONE] | [ ] |
 | `placeholders.price` | [السعر] | [PRIX] | [ ] |
 | `placeholders.priceTnd` | [السعر] د.ت | [PRIX] TND | [ ] |
+| `placeholders.stamp` | [الطابع الجبائي] | [TIMBRE] | [ ] |
 | `placeholders.supportHours` | [ساعات عمل خدمة العملاء] | [HORAIRES DU SERVICE CLIENT] | [ ] |
 | `placeholders.taxId` | [المعرّف الجبائي] | [MATRICULE] | [ ] |
 | `placeholders.text` | [النص] | [TEXTE] | [ ] |

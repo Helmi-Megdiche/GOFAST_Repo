@@ -371,7 +371,9 @@
     "answer": "[ANSWER]",
     "ceiling": "[CEILING]",
     "vat": "[VAT]",
-    "taxId": "[TAX ID]"
+    "taxId": "[TAX ID]",
+    "stamp": "[STAMP]",
+    "legalMentions": "[LEGAL NOTICE]"
   },
   "nav": {
     "label": "Main navigation",
@@ -3388,5 +3390,66 @@
     "refuse": "Decline",
     "more": "Learn more",
     "manage": "Manage cookies"
+  },
+  "apiPdf": {
+    "title": {
+      "invoice": "Invoice",
+      "receipt": "Payment receipt",
+      "creditNote": "Credit note"
+    },
+    "number": "Number",
+    "date": "Issue date",
+    "seller": "Issued by",
+    "sellerName": "GOFAST",
+    "taxId": "Tax number",
+    "buyer": "Customer",
+    "columns": {
+      "service": "Service",
+      "amount": "Amount",
+      "day": "Date",
+      "method": "Method",
+      "reference": "Reference"
+    },
+    "lines": {
+      "freight": "{service} delivery",
+      "returnFee": "Return fee, parcel {index}",
+      "cancelFee": "Cancellation fee"
+    },
+    "service": {
+      "standard": "Standard",
+      "express": "Express",
+      "scheduled": "Scheduled"
+    },
+    "totals": {
+      "subtotal": "Subtotal",
+      "vat": "VAT",
+      "stamp": "Stamp duty",
+      "total": "Total incl. tax",
+      "paid": "Total paid",
+      "due": "Amount due",
+      "credited": "Credited amount (incl. tax)"
+    },
+    "statusLabel": "Payment status",
+    "status": {
+      "paid": "Paid",
+      "partial": "Partly paid",
+      "unpaid": "To pay"
+    },
+    "method": {
+      "cash": "Cash",
+      "transfer": "Bank transfer",
+      "check": "Cheque"
+    },
+    "ttn": {
+      "registered": "Invoice registered on El Fatoora.",
+      "queued": "Invoice waiting to be registered on El Fatoora.",
+      "rejected": "Registration on El Fatoora was rejected.",
+      "id": "TTN identifier",
+      "qr": "El Fatoora QR code"
+    },
+    "creditNote": {
+      "invoice": "Corrected invoice",
+      "invoiceDate": "Invoice date"
+    }
   }
 }
