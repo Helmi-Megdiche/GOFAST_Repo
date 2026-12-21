@@ -974,6 +974,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
+| `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
+| `backoffice.shell.alerts.kind.ttnRejected` | الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل | Commande <n></n> : facture refusée par TTN, à corriger par un avoir | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |

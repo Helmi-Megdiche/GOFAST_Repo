@@ -34,6 +34,8 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "proofTampered",
   "proofStateChanged",
   "driverAlertsRepeated",
+  "ttnDown",
+  "ttnRejected",
 ];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
