@@ -1,3 +1,4 @@
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Logger } from "@nestjs/common";
@@ -74,6 +75,7 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     auth,
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }),
+    merchantsOptions(deps),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
@@ -1066,6 +1068,74 @@ describe("GH-22 RV-05 R206 R607: the refusals, each with nothing written", () =>
     );
     expect(ok.statusCode).toBe(201);
     expect(ok.json().freight_payer).toBe("recipient");
+  });
+
+  it("T36 R104 MER1: a merchant on account gets contractRequired, a draft changes nothing, then after approval the same order passes (no invoice: INV1)", async () => {
+    ip = "10.20.2.7";
+    const m = await merchant();
+    const staff = async (role: string) => {
+      const id = (
+        await q(
+          `insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Equipe Test') returning id`,
+          [role],
+        )
+      ).rows[0].id as string;
+      const validFrom = (
+        await q(
+          "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+          [id],
+        )
+      ).rows[0].v as string;
+      const { SessionStore } = await import("../auth/sessions.ts");
+      return new SessionStore(redis).create(id, true, validFrom);
+    };
+    const ops = await staff("operations");
+    const staffPost = (url: string, payload?: object) =>
+      target.inject({
+        method: "POST",
+        url,
+        remoteAddress: ip,
+        ...(payload ? { payload } : {}),
+        headers: { cookie: `session=${ops}`, origin: ORIGIN, "idempotency-key": randomUUID() },
+      });
+    const quote = await newQuote();
+    const body = orderBody(quote, m, { payment_mode: "account" });
+    const before = await orders();
+    const none = await place(m, body);
+    expect([none.statusCode, none.json().error.fields]).toEqual([
+      422,
+      [{ name: "payment_mode", reason: "contractRequired" }],
+    ]);
+    const draft = await staffPost("/v1/contracts", {
+      company_id: m.company,
+      credit_limit_millimes: 2_000_000,
+      payment_terms_days: 30,
+      cod_cycle: "weekly",
+    });
+    expect(draft.statusCode).toBe(201);
+    expect((await place(m, body)).statusCode).toBe(422);
+    expect(await orders()).toBe(before);
+    expect((await staffPost(`/v1/contracts/${draft.json().id}/approve`)).statusCode).toBe(200);
+    const ok = await place(m, body);
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({ payment_mode: "account" });
+    expect(
+      (
+        await q("select payment_mode, owner_company_id from core.orders where id = $1", [
+          ok.json().id,
+        ])
+      ).rows[0],
+    ).toEqual({ payment_mode: "account", owner_company_id: m.company });
+    // Another company's merchant, and a private customer, are still refused.
+    const other = await merchant();
+    expect(
+      (await place(other, orderBody(await newQuote(), other, { payment_mode: "account" })))
+        .statusCode,
+    ).toBe(422);
+    const who = await customer();
+    expect(
+      (await place(who, orderBody(await newQuote(), who, { payment_mode: "account" }))).statusCode,
+    ).toBe(422);
   });
 
   it("an unverified phone with no proof: phoneRequired; a quote that expired: 410; an unknown quote: 404", async () => {

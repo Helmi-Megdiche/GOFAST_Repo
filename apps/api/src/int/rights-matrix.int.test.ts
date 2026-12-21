@@ -11,6 +11,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
@@ -114,6 +115,7 @@ beforeAll(async () => {
     claimsOptions({ db }),
     invoicesOptions({ db }),
     paymentsOptions({ db }),
+    merchantsOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );

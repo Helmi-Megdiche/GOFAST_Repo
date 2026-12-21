@@ -80,12 +80,15 @@ const target = (over: Partial<PhoneCustomer> = {}): PhoneCustomer => ({
   ...over,
 });
 
-function build(opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: number } = {}) {
+function build(
+  opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: number; contract?: boolean } = {},
+) {
   const inserted: Array<Record<string, unknown>> = [];
   const port: OrdersPort = {
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => opts.q ?? quote()),
     returnBalance: vi.fn(async () => 0),
+    hasApprovedContract: vi.fn(async () => opts.contract ?? false),
     readAccount: vi.fn(async () => ({
       status: "active",
       phone: "+21620000009",
@@ -289,7 +292,23 @@ describe("BO-04 R204 R205 R206 R104: the quote flow is the customer's", () => {
     ).toEqual([{ name: "accepted_total_millimes", reason: "quoteChanged" }]);
   });
 
-  it("R104: payment on account is 422 contractRequired, for a merchant customer too (no contract exists yet)", async () => {
+  it("R104 T36: a phone order on account passes for a merchant customer whose company has an approved contract (asked for the customer's company), not for an individual", async () => {
+    const ok = build({ target: target({ role: "merchant", companyId: "co1" }), contract: true });
+    await ok.service.create(agent, body({ payment_mode: "account" }), { scope: null });
+    expect(ok.port.hasApprovedContract).toHaveBeenCalledWith(agent, "co1");
+    expect(ok.inserted).toHaveLength(1);
+    const indiv = build({ target: target({ role: "individual" }), contract: true });
+    expect(
+      (
+        await outcome(
+          indiv.service.create(agent, body({ payment_mode: "account" }), { scope: null }),
+        )
+      ).fields,
+    ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+    expect(indiv.inserted).toEqual([]);
+  });
+
+  it("R104: payment on account is 422 contractRequired for a merchant customer whose company has no approved contract", async () => {
     const t = build({ target: target({ role: "merchant", companyId: "co1" }) });
     expect(
       (await outcome(t.service.create(agent, body({ payment_mode: "account" }), { scope: null })))

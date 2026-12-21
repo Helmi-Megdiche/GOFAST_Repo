@@ -319,6 +319,8 @@ export interface OrdersPort {
   readAccount(actor: Actor): Promise<AccountRow | null>;
   /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
   phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
+  /** R104 (MER1): does this company hold an approved contract? (`core.company_has_approved_contract`, which answers the company's own merchant and the phone-order staff.) */
+  hasApprovedContract(actor: Actor, companyId: string): Promise<boolean>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor | null): Promise<Settings>;
@@ -473,11 +475,26 @@ export class OrdersService {
     const at = this.now();
     // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
     let target: PhoneCustomer | null = null;
-    const { quote, settings } = await this.checkBody(actor, body, at, async () => {
-      if (!phone) return;
-      target = await port.phoneCustomer(actor, body.customer_id!);
-      if (!target) throw new ApiError("NOT_FOUND");
-    });
+    const { quote, settings } = await this.checkBody(
+      actor,
+      body,
+      at,
+      async () => {
+        if (!phone) return;
+        target = await port.phoneCustomer(actor, body.customer_id!);
+        if (!target) throw new ApiError("NOT_FOUND");
+      },
+      () => {
+        const t = target as PhoneCustomer | null;
+        return t
+          ? t.role === "merchant"
+            ? t.companyId
+            : null
+          : actor.role === "merchant"
+            ? actor.accountId
+            : null;
+      },
+    );
     const customer = target as PhoneCustomer | null;
 
     // 5. The stored account (RV-19, RV-20): closed is refused; an unverified phone needs the proof. A phone order is for the stored account of
@@ -668,6 +685,8 @@ export class OrdersService {
     body: OrderCreate,
     at: Date,
     beforeQuote?: () => Promise<void>,
+    /** R104: the company that would pay on account (the customer's of a phone order, the merchant's own); null when the payer has none. */
+    payerCompany: () => string | null = () => null,
   ): Promise<{ quote: ReadQuote; settings: Settings }> {
     const { port } = this.d;
     // 0a. RV-22: text the database cannot hold, refused before anything is spent.
@@ -751,8 +770,13 @@ export class OrdersService {
     if (body.accepted_total_millimes !== quote.totalMillimes)
       throw refuse("accepted_total_millimes", "quoteChanged");
 
-    // 4. Payment: no contract exists yet (4b-2b and PR 3b); freight due needs the acceptance (R607).
-    if (body.payment_mode === "account") throw refuse("payment_mode", "contractRequired");
+    // 4. Payment (R104, MER1): on account only for a member of a company with an approved contract (a guest and a private customer have none);
+    // checked here, before the phone proof is read or spent. Freight due needs the acceptance (R607).
+    if (body.payment_mode === "account") {
+      const company = actor ? payerCompany() : null;
+      if (!actor || !company || !(await port.hasApprovedContract(actor, company)))
+        throw refuse("payment_mode", "contractRequired");
+    }
     if (body.payment_mode === "cashDelivery" && body.freight_payer_accepted !== true)
       throw refuse("freight_payer_accepted", "freightPayerRequired");
 

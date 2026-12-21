@@ -419,6 +419,10 @@ export const NO_SESSION_ROLES: Record<string, string[]> = {
  */
 export const NO_ROW: Record<string, string> = {
   getHealth: "health probe, public, no data",
+  listContracts:
+    "MER1 merchant contracts (R104): the cahier names the table, no route and no DR row; the roles are a team choice, tested in contracts.int.test.ts",
+  createContract: "MER1 (R104): prepared by operations or admin; contracts.int.test.ts",
+  approveContract: "MER1 (R104): operations only, admin refused; contracts.int.test.ts",
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:
     "sign-in or sign-up of a customer with Google (R101, R103); public like createSession; the rights are in google-signin.int.test.ts",

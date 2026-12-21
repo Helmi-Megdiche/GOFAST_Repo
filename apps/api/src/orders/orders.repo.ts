@@ -263,6 +263,16 @@ export class OrdersRepo implements OrdersPort {
     }, "createOrder");
   }
 
+  /** R104 (MER1): `core.company_has_approved_contract` (0067) answers the company's own merchant and the staff of a phone order, false to anyone else. */
+  async hasApprovedContract(actor: Actor, companyId: string): Promise<boolean> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.company_has_approved_contract(${companyId}::uuid) as ok`,
+      );
+      return (r.rows[0] as Raw).ok === true;
+    });
+  }
+
   async returnBalance(actor: Actor): Promise<number> {
     return this.run(actor, async (tx) => {
       const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
