@@ -16,12 +16,16 @@ post:
     `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on
     `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields.
     422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends
-    before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104), on `account` `phoneNotVerified`
+    before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment
+    `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified`
     (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on
     `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass;
     nothing is created, the merchant runs the dry run again).
     429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After`
     (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read.
+    Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance`
+    `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too,
+    and the lines after it are still counted. Each created order is checked again when it is written.
     PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by
     its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and
     the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
