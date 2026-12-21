@@ -487,6 +487,16 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    [
+      "listCreditNotes",
+      "GET",
+      "/v1/credit-notes",
+      ["management", "operations", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    ["uploadPaymentProof", "POST", "/v1/payments/{id}/proof", ["accountant"], "key", "addition"],
+    ["getPaymentProof", "GET", "/v1/payments/{id}/proof", ["accountant"], "none", "addition"],
     // INV4 (R606, R607): the hand-back that ends a return, and the traced refund.
     [
       "handBackParcel",

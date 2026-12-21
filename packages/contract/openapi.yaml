@@ -231,6 +231,8 @@ paths:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
     $ref: paths/payment-cancel.yaml
+  /v1/payments/{id}/proof:
+    $ref: paths/payment-proof.yaml
   /v1/refunds:
     $ref: paths/refunds.yaml
   /v1/accounting-export:

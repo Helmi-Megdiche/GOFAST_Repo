@@ -255,7 +255,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List credit notes
+         * @description Addition to the cahier (INV5, FIN-04, R803, DR25, A19, A20). The back-office shows the proposals waiting for approval or issue (R803) and the credit notes of one invoice. Same staff as `GET /v1/invoices` (Direction, Opérations, Service client, Comptable and Admin); a customer answers 403. PROVISIONAL (INV5): DR22-DR24 name only the writing steps, so the readers are those of DR25 (the invoice row). Newest proposal first, cursor pagination. `invoice_id` keeps the credit notes of one invoice; `status` is repeatable.
+         */
+        get: operations["listCreditNotes"];
         put?: never;
         /**
          * Propose a credit note on an invoice (first step)
@@ -1327,6 +1331,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/{id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the proof of a payment
+         * @description Addition to the cahier (INV5, FIN-05, DR26). The bytes of the proof attached with `POST /v1/payments/{id}/proof`, as a pdf, a jpeg or a png (the `content_type` of `Payment.proof`). Accountant only. A proof exists here only after the scan, so there is no pending state. An unknown payment, or a payment with no proof, answers 404.
+         */
+        get: operations["getPaymentProof"];
+        put?: never;
+        /**
+         * Attach the proof of a payment (FIN-05)
+         * @description Addition to the cahier (INV5, FIN-05 "justificatif", DR26). The accountant attaches the document that backs a payment (the transfer slip, the cheque image, the cash receipt). The file goes through the API, not by a presigned upload, because it is scanned (ClamAV) before it is stored, as for `POST /v1/missions/{id}/photos`; the answer comes after the scan. One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes"). PROVISIONAL (INV5): one proof per payment, never replaced, so the trace of R608 stays; a wrong proof means cancel the payment and enter it again; a canceled payment still takes a proof; a `cashSession` payment takes none (cahier silent on all three). Idempotent by key (R202): the same key with the same file answers the first 201 again and stores nothing more. Refusals, with nothing stored: 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`; 404 for an unknown payment; 409 STATE_CONFLICT on `proof`, reason `proofExists` (the payment already has a proof); 409 KEY_REUSED when the key was used with another file; 422 RULE_REFUSED on `file` with the reason `infected` (the scan refuses the file), or the reason `cashSessionPayment` when the payment's `source` is `cashSession` (the platform wrote it, there is no paper); 503 PROVIDER_UNAVAILABLE when the scan or the store is down (send again). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key` (the first 201 again, or 409 KEY_REUSED for another file, before the file is read); 2. 400 on the file; 3. 404; 4. 409 `proofExists`, 422 `cashSessionPayment`; 5. the scan (422 `infected`, 503); 6. the store (503).
+         */
+        post: operations["uploadPaymentProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-checks": {
         parameters: {
             query?: never;
@@ -2137,6 +2165,11 @@ export interface components {
             reason: string;
             /** @description The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before the accountant's written answer (reponses-gofast.md:30). */
             total_millimes: components["schemas"]["Money"];
+        };
+        CreditNoteList: {
+            items: components["schemas"]["CreditNote"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /**
          * @description R803: customer service proposes, operations approves, the accountant issues. Only an `issued` credit note has a number and corrects its invoice (R602); the invoice itself never changes.
@@ -3421,6 +3454,8 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             /** Format: date */
             paid_on: string;
+            /** @description Null while no proof is attached. Optional only until the API sends it (INV5). */
+            proof?: components["schemas"]["PaymentProof"] | null;
             /** @description Null for a `cashSession` payment. */
             reference: string | null;
             source: components["schemas"]["PaymentSource"];
@@ -3435,7 +3470,7 @@ export interface components {
         PaymentCancelRequest: {
             reason: string;
         };
-        /** @description R608: the mode, the reference and the date of each payment, assigned to one invoice (A21 "Affecter à"). PROVISIONAL (INV3): one payment pays one invoice; the proof document (FIN-05 "justificatif") comes with the back-office screens. */
+        /** @description R608: the mode, the reference and the date of each payment, assigned to one invoice (A21 "Affecter à"). PROVISIONAL (INV3): one payment pays one invoice; the proof document (FIN-05 "justificatif") is attached afterwards with `POST /v1/payments/{id}/proof`. */
         PaymentCreateRequest: {
             /** @description At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what is still due on the invoice (422 `exceedsDue`). */
             amount_millimes: components["schemas"]["Money"];
@@ -3464,6 +3499,22 @@ export interface components {
          * @enum {string}
          */
         PaymentMode: "cashPickup" | "cashDelivery" | "account";
+        /** @description The document attached to a payment (FIN-05 "justificatif"). Read the bytes with `GET /v1/payments/{id}/proof`. */
+        PaymentProof: {
+            /** @enum {string} */
+            content_type: "application/pdf" | "image/jpeg" | "image/png";
+            size_bytes: number;
+            uploaded_at: components["schemas"]["UtcTimestamp"];
+            uploaded_by: components["schemas"]["PaymentActor"];
+        };
+        /** @description A `multipart/form-data` body with one file part named `file`. */
+        PaymentProofInput: {
+            /**
+             * Format: binary
+             * @description One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes").
+             */
+            file: string;
+        };
         /**
          * @description `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
          * @enum {string}
@@ -4606,6 +4657,39 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCreditNotes: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps the credit notes of one invoice. */
+                invoice_id?: components["schemas"]["ResourceId"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the credit notes in any of these states. */
+                status?: components["schemas"]["CreditNoteStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -6546,6 +6630,72 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getPaymentProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    uploadPaymentProof: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PaymentProofInput"];
+            };
+        };
+        responses: {
+            /** @description The proof is scanned and stored. The payment answers with `proof` set. A replay with the same key and file answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     createPhoneCheck: {
