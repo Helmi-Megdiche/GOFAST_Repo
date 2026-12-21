@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles/theme.css": "./src/styles/theme.css",
-    "./styles/tokens.css": "./src/styles/tokens.css"
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./print-colors": "./src/print-colors.ts"
   },
   "scripts": {
     "lint": "eslint .",

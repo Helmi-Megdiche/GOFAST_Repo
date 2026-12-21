@@ -371,7 +371,9 @@
     "answer": "[RÉPONSE]",
     "ceiling": "[PLAFOND]",
     "vat": "[TVA]",
-    "taxId": "[MATRICULE]"
+    "taxId": "[MATRICULE]",
+    "stamp": "[TIMBRE]",
+    "legalMentions": "[MENTIONS LÉGALES]"
   },
   "nav": {
     "label": "Navigation principale",
@@ -3388,5 +3390,67 @@
     "refuse": "Refuser",
     "more": "En savoir plus",
     "manage": "Gérer les cookies"
+  },
+  "apiPdf": {
+    "title": {
+      "invoice": "Facture",
+      "receipt": "Reçu de paiement",
+      "creditNote": "Avoir"
+    },
+    "number": "Numéro",
+    "date": "Date d'émission",
+    "seller": "Émise par",
+    "sellerName": "GOFAST",
+    "taxId": "Matricule fiscal",
+    "buyer": "Client",
+    "columns": {
+      "service": "Prestation",
+      "amount": "Montant",
+      "day": "Date",
+      "method": "Mode",
+      "reference": "Référence"
+    },
+    "lines": {
+      "freight": "Livraison {service}",
+      "returnFee": "Frais de retour, colis {index}",
+      "cancelFee": "Frais d'annulation"
+    },
+    "service": {
+      "standard": "Standard",
+      "express": "Express",
+      "scheduled": "Programmée"
+    },
+    "totals": {
+      "subtotal": "Total HT",
+      "vat": "TVA",
+      "stamp": "Timbre fiscal",
+      "total": "Total TTC",
+      "paid": "Total réglé",
+      "due": "Reste à régler",
+      "credited": "Montant de l'avoir (TTC)"
+    },
+    "statusLabel": "Statut de règlement",
+    "status": {
+      "paid": "Réglée",
+      "partial": "Partielle",
+      "unpaid": "À régler"
+    },
+    "method": {
+      "cash": "Espèces",
+      "transfer": "Virement",
+      "check": "Chèque"
+    },
+    "ttn": {
+      "registered": "Facture enregistrée sur El Fatoora.",
+      "queued": "Facture en attente d'enregistrement sur El Fatoora.",
+      "rejected": "Enregistrement sur El Fatoora refusé.",
+      "id": "Identifiant TTN",
+      "qr": "Code QR El Fatoora"
+    },
+    "creditNote": {
+      "invoice": "Facture corrigée",
+      "invoiceDate": "Date de la facture"
+    },
+    "noReference": "Sans référence"
   }
 }

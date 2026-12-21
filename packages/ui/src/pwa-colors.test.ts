@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { PRINT_COLORS } from "./print-colors";
 import { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "./pwa-colors";
 
 const tokens = readFileSync(path.join(import.meta.dirname, "styles/tokens.css"), "utf8");
@@ -27,5 +28,16 @@ describe("PWA colors follow the design tokens", () => {
 
   it("the reader can fail: an unknown variable throws", () => {
     expect(() => lightToken("--fg-does-not-exist")).toThrow();
+  });
+});
+
+describe("print colors follow the design tokens (INV7)", () => {
+  it.each([
+    ["ink", "--fg-ink"],
+    ["muted", "--fg-muted"],
+    ["line", "--fg-line"],
+    ["accent", "--fg-orange"],
+  ] as const)("%s is %s", (key, token) => {
+    expect(PRINT_COLORS[key].toLowerCase()).toBe(lightToken(token));
   });
 });

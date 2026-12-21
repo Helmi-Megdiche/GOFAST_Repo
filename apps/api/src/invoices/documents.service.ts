@@ -1,0 +1,56 @@
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+import { creditNoteModel, invoiceModel, receiptModel } from "./documents/model.ts";
+import type { CreditNoteRow, DocumentModel, PaymentRow } from "./documents/model.ts";
+import { render } from "./documents/render.ts";
+import type { InvoicesPort } from "./invoices.service.ts";
+
+// INV7 (ESP-05): the invoice, the payment receipt and the credit note as PDFs, made on each call from what is stored and never kept. The scope
+// is that of reading the invoice (RLS of 0063 and 0070).
+
+export type Lang = DocumentModel["lang"];
+export type PdfFile = { fileName: string; pdf: Buffer };
+
+export interface InvoiceDocumentsPort {
+  /** The payments of an invoice the actor may read, in the order they were paid. */
+  payments(actor: Actor, invoiceId: string): Promise<PaymentRow[]>;
+  /** null when unknown, not issued, or not the caller's. */
+  issuedCreditNote(
+    actor: Actor,
+    id: string,
+  ): Promise<(CreditNoteRow & { invoice_id: string }) | null>;
+}
+
+const file = async (model: DocumentModel): Promise<PdfFile> => ({
+  fileName: model.fileName,
+  pdf: await render(model),
+});
+
+export class InvoiceDocumentsService {
+  constructor(private readonly d: { invoices: InvoicesPort; port: InvoiceDocumentsPort }) {}
+
+  /** Another account's invoice answers like an unknown one (EX09). */
+  private async detail(actor: Actor, id: string) {
+    const invoice = await this.d.invoices.get(actor, id);
+    if (!invoice) throw new ApiError("NOT_FOUND");
+    return invoice;
+  }
+
+  async invoice(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    return file(invoiceModel(await this.detail(actor, id), lang));
+  }
+
+  async receipt(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    const invoice = await this.detail(actor, id);
+    const payments = await this.d.port.payments(actor, id);
+    if (!payments.some((p) => p.canceled_at === null))
+      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "noPayment" }]);
+    return file(receiptModel(invoice, payments, lang));
+  }
+
+  async creditNote(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    const note = await this.d.port.issuedCreditNote(actor, id);
+    if (!note) throw new ApiError("NOT_FOUND");
+    return file(creditNoteModel(note, await this.detail(actor, note.invoice_id), lang));
+  }
+}
