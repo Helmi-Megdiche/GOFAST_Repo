@@ -232,7 +232,12 @@ export const ROWS: Row[] = [
     // INV1: the invoices are made by the database; the routes read them (Cpt "G" will manage payments, INV3).
     operations: [read("listInvoices"), read("getInvoice")],
   },
-  { id: "DR26", letters: { Cpt: "G" }, operations: [], blockedBy: `payments: ${BO}` },
+  {
+    id: "DR26",
+    letters: { Cpt: "G" },
+    // INV3: the accountant enters, lists and cancels payments (the stored role is checked again by the definers of 0065).
+    operations: [write("createPayment"), read("listPayments"), write("cancelPayment")],
+  },
   {
     id: "DR27",
     letters: { Dir: "V", Ops: "V", Log: "V", Cpt: "V", Cai: "V" },

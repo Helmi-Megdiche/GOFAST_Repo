@@ -10,6 +10,8 @@ import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { paymentsOptions } from "../payments/wiring.ts";
+import { SessionStore } from "../auth/sessions.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import pg from "pg";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -76,6 +78,7 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
+    paymentsOptions({ db: appDb, now }),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
@@ -536,13 +539,130 @@ describe("GH-182 R105 R605: the amount due blocks the close", () => {
     // INV3 (R605): the order's own invoice (freight) is an amount due too, until it is paid
     expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(409);
     const order = r.order;
-  await q(
-    `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+    await q(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
      select i.id, i.due_millimes, 'cash', 'TEST', current_date, 'manual', i.customer_id, now()
        from gestion.invoices i where i.source_order_id = $1 and i.due_millimes > 0`,
-    [order],
-  );
-  await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [order]);
+      [order],
+    );
+    await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [
+      order,
+    ]);
     expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
   });
+});
+
+describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant", () => {
+  /** The accountant's session (a stored role, signed in by the session store as the staff sign-in would). */
+  async function accountant(): Promise<string> {
+    const id = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'accountant', 'Comptable Test', '+21620551999') returning id`,
+      )
+    ).rows[0].id as string;
+    const validFrom = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string;
+    return new SessionStore(redis).create(id, true, validFrom);
+  }
+  const payInvoice = (cookie: string, invoice: string, amount: number, ref: string) =>
+    call("POST", "/v1/payments", {
+      cookie,
+      key: randomUUID(),
+      body: {
+        invoice_id: invoice,
+        amount_millimes: amount,
+        method: "transfer",
+        reference: ref,
+        paid_on: "2020-01-02",
+      },
+    });
+
+  it("T25 R605 an individual with a returned parcel's fee on an unpaid invoice cannot order in cash; after the accountant enters the payment the cash order is accepted", async () => {
+    ip = "10.82.4.1";
+    const a = await customer();
+    const first = await place(a, orderBody(await newQuote(), a));
+    expect(first.statusCode, JSON.stringify(first.json())).toBe(201);
+    const order = first.json().id as string;
+    const parcels = (
+      await q("select id from core.parcels where order_id = $1 order by position", [order])
+    ).rows.map((r) => r.id as string);
+    // the return flow writes the fee in the transaction that ends the order: the invoice then carries it as a returnFee line (R601, R605)
+    await q("begin");
+    await charge(a, order, parcels[0]!, 4000);
+    await q("update core.orders set status = 'returned' where id = $1", [order]);
+    await q("commit");
+    const inv = (
+      await q(
+        "select id, total_millimes, net_millimes from gestion.invoices where source_order_id = $1",
+        [order],
+      )
+    ).rows[0];
+    const freight = Number(inv.total_millimes) - 4000;
+    expect(await balanceOf(a)).toBe(4000);
+    const refused = await place(a, orderBody(await newQuote(), a));
+    expect([refused.statusCode, refused.json().error.fields]).toEqual([
+      422,
+      [{ name: "payment_mode", reason: "returnFeeDue" }],
+    ]);
+    const cookie = await accountant();
+    // R605 (provisional): a payment goes to the freight first, so one that covers only the freight leaves the fee
+    const p1 = await payInvoice(cookie, inv.id, freight, "VIR-T25-1");
+    expect(p1.statusCode, JSON.stringify(p1.json())).toBe(201);
+    expect(p1.json()).toMatchObject({ invoice_status: "partial", invoice_due_millimes: 4000 });
+    expect(await balanceOf(a)).toBe(4000);
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(422);
+    const p2 = await payInvoice(cookie, inv.id, 4000, "VIR-T25-2");
+    expect(p2.json()).toMatchObject({ invoice_status: "paid", invoice_due_millimes: 0 });
+    expect(await balanceOf(a)).toBe(0);
+    const ok = await place(a, orderBody(await newQuote(), a));
+    expect(ok.statusCode, JSON.stringify(ok.json())).toBe(201);
+    // the cancel brings the fee back: the customer cannot order in cash again
+    const canceled = await call("POST", `/v1/payments/${p2.json().id}/cancel`, {
+      cookie,
+      key: randomUUID(),
+      body: { reason: "Chèque rejeté" },
+    });
+    expect(canceled.statusCode).toBe(200);
+    expect(await balanceOf(a)).toBe(4000);
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(422);
+  });
+
+  it("T25 amount_due: DELETE /v1/me answers amountDue while an own invoice is due; after the payment the account closes", async () => {
+    ip = "10.82.4.2";
+    const a = await customer();
+    const first = await place(a, orderBody(await newQuote(), a));
+    const order = first.json().id as string;
+    await q("update core.orders set status = 'delivered' where id = $1", [order]);
+    const inv = (
+      await q("select id, total_millimes from gestion.invoices where source_order_id = $1", [order])
+    ).rows[0];
+    const res = await call("DELETE", "/v1/me", { cookie: a.cookie });
+    expect([res.statusCode, res.json().error.fields]).toEqual([
+      409,
+      [{ name: "amount_due", reason: "amountDue" }],
+    ]);
+    expect(
+      (await payInvoice(await accountant2(), inv.id, Number(inv.total_millimes), "VIR-T25-3"))
+        .statusCode,
+    ).toBe(201);
+    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
+  });
+  async function accountant2(): Promise<string> {
+    const id = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'accountant', 'Comptable Deux', '+21620551998') returning id`,
+      )
+    ).rows[0].id as string;
+    const validFrom = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string;
+    return new SessionStore(redis).create(id, true, validFrom);
+  }
 });

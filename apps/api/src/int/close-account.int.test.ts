@@ -263,7 +263,9 @@ const finish = async (order: string) => {
        from gestion.invoices i where i.source_order_id = $1 and i.due_millimes > 0`,
     [order],
   );
-  await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [order]);
+  await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [
+    order,
+  ]);
 };
 
 describe("GH-23 Q1: an active order refuses the close with a 409, and nothing is erased", () => {
