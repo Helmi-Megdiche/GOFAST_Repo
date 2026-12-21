@@ -1,0 +1,43 @@
+get:
+  operationId: getInvoicePdf
+  summary: Download one invoice as a PDF
+  description: >-
+    INV7 (ESP-05 "Factures, reçus et avoirs en PDF, avec statut de règlement"). Addition to the cahier (its route table names no PDF route). Same
+    roles and scope as `getInvoice`: another account's invoice answers 404 like an unknown one (EX09). The file is made on each call from
+    the stored invoice, never stored: the seller block, the buyer as written at issue (R602), the lines, the totals, the settlement status
+    and what is still due, and the El Fatoora identifier and QR once TTN accepted the invoice (FIN-03).
+    VAT and stamp are printed as stored, never computed: a value not given yet prints as the visible placeholder `[TVA]` or `[TIMBRE]`
+    (reponses-gofast.md:30). The seller's legal mentions (address, tax number, trade register, legal text) are visible placeholders such as
+    `[ADRESSE]` and `[MATRICULE]` until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is
+    written right to left, and numbers, amounts and codes stay left to right.
+    PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name
+    `<number>.pdf`.
+  tags: [invoices]
+  x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `<number>.pdf`.
+          schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

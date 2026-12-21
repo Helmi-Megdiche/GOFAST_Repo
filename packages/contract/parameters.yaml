@@ -183,3 +183,11 @@ ContractId:
   schema:
     type: string
     format: uuid
+DocumentLang:
+  name: lang
+  in: query
+  required: false
+  description: >-
+    The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen
+    language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored.
+  schema: { $ref: "schemas/common.yaml#/Locale" }
