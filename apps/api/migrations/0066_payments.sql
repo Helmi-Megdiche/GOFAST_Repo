@@ -92,7 +92,7 @@ create policy invoice_writer_all on gestion.payments for all to fastgo_invoice_w
 -- The settle moves the status and the amount due of an invoice (0063's guard lets exactly these two change); FOR UPDATE needs the UPDATE right.
 grant update (status, due_millimes) on gestion.invoices to fastgo_invoice_writer;
 -- The freight the driver collected (read only).
-grant select (id, session_id, order_id, kind, collected_millimes, collected_at) on gestion.cash_entries to fastgo_invoice_writer;
+grant select (id, session_id, driver_id, order_id, kind, collected_millimes, collected_at) on gestion.cash_entries to fastgo_invoice_writer;
 create policy invoice_writer_select on gestion.cash_entries for select to fastgo_invoice_writer using (true);
 -- The audit trail (0003): insert only.
 grant insert (actor_id, actor_role, action, entity, entity_id, details) on gestion.audit_events to fastgo_invoice_writer;
@@ -105,22 +105,63 @@ create policy invoice_writer_lock on core.accounts for update to fastgo_invoice_
 -- ---- the settle -----------------------------------------------------------------------------------------------------------------------
 -- The one place that sets `due_millimes` and `status` of an invoice: total minus the valid payments, never below 0. The invoice row is locked FOR
 -- UPDATE first (two payments at once never overpay). Zero payments: unpaid; all of it: paid; between: partial.
--- INV2 (credit notes, gestion.credit_notes status 'issued') folds "- sum of issued credit notes" in here.
+-- The issued credit notes (INV2, gestion.credit_notes status 'issued') are taken off the total too, and gestion.issue_credit_note settles at its end.
 create function gestion.invoice_settle(p_invoice uuid) returns void
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 declare
   v_total bigint;
+  v_credited bigint;
   v_paid bigint;
   v_due bigint;
 begin
   select i.total_millimes into v_total from gestion.invoices i where i.id = p_invoice for update;
   if not found then return; end if;
+  select coalesce(sum(c.total_millimes), 0) into v_credited from gestion.credit_notes c where c.invoice_id = p_invoice and c.status = 'issued';
   select coalesce(sum(p.amount_millimes), 0) into v_paid from gestion.payments p where p.invoice_id = p_invoice and p.canceled_at is null;
-  v_due := greatest(v_total - v_paid, 0);
+  v_due := greatest(v_total - v_credited - v_paid, 0);
   update gestion.invoices
      set due_millimes = v_due,
          status = case when v_due = 0 then 'paid' when v_due = v_total then 'unpaid' else 'partial' end
    where id = p_invoice;
+end $$;
+
+-- ---- INV2's issue, now settling the invoice ------------------------------------------------------------------------------------------
+-- 0065's gestion.issue_credit_note line for line (same owner, same grants), plus the settle of the invoice at the end: an issued credit note
+-- lowers the amount due. (The writer already reads gestion.credit_notes, 0065.)
+drop function gestion.issue_credit_note(uuid, timestamptz);
+create function gestion.issue_credit_note(p_id uuid, p_at timestamptz) returns uuid
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_actor uuid;
+  n record;
+  v_year integer;
+  v_n integer;
+  v_invoice uuid;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  v_actor := gestion.credit_note_actor('accountant');
+  select c.id, c.status, c.proposed_by, c.approved_by into n from gestion.credit_notes c
+    where c.id = p_id and core.staff_reads_finance() for update;
+  if not found then raise exception 'credit note not found' using errcode = 'no_data_found'; end if;
+  if n.approved_by = v_actor then
+    raise exception 'the approver cannot issue' using errcode = 'CN001', hint = 'approvedBySelf';
+  end if;
+  if n.proposed_by = v_actor then
+    raise exception 'the proposer cannot issue' using errcode = 'CN001', hint = 'proposedBySelf';
+  end if;
+  if n.status <> 'approved' then
+    raise exception 'the credit note is not approved' using errcode = 'CN002', hint = 'notApproved';
+  end if;
+  v_year := extract(year from p_at at time zone 'Africa/Tunis')::integer;
+  insert into gestion.invoice_counters (kind, year, last_number) values ('creditNote', v_year, 1)
+    on conflict (kind, year) do update set last_number = gestion.invoice_counters.last_number + 1
+    returning last_number into v_n;
+  update gestion.credit_notes
+     set status = 'issued', issued_by = v_actor, issued_at = p_at, number = 'AV-' || v_year::text || '-' || lpad(v_n::text, 7, '0')
+   where id = p_id
+   returning invoice_id into v_invoice;
+  perform gestion.invoice_settle(v_invoice);
+  return p_id;
 end $$;
 
 -- ---- the actor and the JSON of a payment ---------------------------------------------------------------------------------------------
@@ -157,6 +198,8 @@ create function gestion.payment_json(p_payment uuid) returns jsonb
     'paid_on', p.paid_on,
     'source', p.source,
     'cash_session_id', e.session_id,
+    'collected_by', case when e.driver_id is null then null
+                         else jsonb_build_object('id', e.driver_id, 'name', (select a.full_name from core.accounts a where a.id = e.driver_id)) end,
     'entered_by', case when p.entered_by is null then null
                        else jsonb_build_object('id', p.entered_by, 'name', (select a.full_name from core.accounts a where a.id = p.entered_by)) end,
     'entered_at', gestion.payment_ts(p.entered_at),
@@ -191,8 +234,11 @@ begin
     raise exception 'invalid payment' using errcode = 'invalid_parameter_value', hint = 'invalid';
   end if;
   if v_ref is null then raise exception 'a reference is required' using errcode = 'invalid_parameter_value', hint = 'required'; end if;
-  select i.due_millimes into v_due from gestion.invoices i where i.id = p_invoice for update;
+  perform 1 from gestion.invoices i where i.id = p_invoice for update;
   if not found then raise exception 'no such invoice' using errcode = 'invalid_parameter_value', hint = 'invoiceNotFound'; end if;
+  -- The settled due (the issued credit notes and the valid payments are in it), not a stored figure that might be older.
+  perform gestion.invoice_settle(p_invoice);
+  select i.due_millimes into v_due from gestion.invoices i where i.id = p_invoice;
   if p_paid_on > (p_at at time zone 'Africa/Tunis')::date then
     raise exception 'the payment date is in the future' using errcode = 'invalid_parameter_value', hint = 'futureDate';
   end if;
@@ -234,7 +280,7 @@ end $$;
 
 -- ---- list_payments (DR26, A21) -------------------------------------------------------------------------------------------------------
 -- Newest `entered_at` first. The cursor is the microsecond text of `entered_at` and the id of the last row of the previous page.
-create function gestion.list_payments(p_invoice uuid, p_customer uuid, p_status text, p_from date, p_to date,
+create function gestion.list_payments(p_invoice uuid, p_customer uuid, p_status text, p_method text, p_from date, p_to date,
                                       p_after_at timestamptz, p_after_id uuid, p_limit integer) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
@@ -248,6 +294,7 @@ begin
              where (p_invoice is null or p.invoice_id = p_invoice)
                and (p_customer is null or i.customer_id = p_customer)
                and (p_status is null or (p_status = 'valid') = (p.canceled_at is null))
+               and (p_method is null or p.method = p_method)
                and (p_from is null or p.paid_on >= p_from)
                and (p_to is null or p.paid_on <= p_to)
                and (p_after_at is null or (p.entered_at, p.id) < (p_after_at, p_after_id))
@@ -414,24 +461,27 @@ revoke execute on function gestion.payment_ts(timestamptz) from public;
 revoke execute on function gestion.payment_json(uuid) from public;
 revoke execute on function gestion.create_payment(uuid, bigint, text, text, date, timestamptz) from public;
 revoke execute on function gestion.cancel_payment(uuid, text, timestamptz) from public;
-revoke execute on function gestion.list_payments(uuid, uuid, text, date, date, timestamptz, uuid, integer) from public;
+revoke execute on function gestion.list_payments(uuid, uuid, text, text, date, date, timestamptz, uuid, integer) from public;
 revoke execute on function gestion.invoice_apply_cash(uuid, timestamptz) from public;
 revoke execute on function gestion.invoices_apply_cash() from public;
 revoke execute on function gestion.cash_entries_apply() from public;
+revoke execute on function gestion.issue_credit_note(uuid, timestamptz) from public;
+grant execute on function gestion.issue_credit_note(uuid, timestamptz) to fastgo_app;
 grant execute on function gestion.create_payment(uuid, bigint, text, text, date, timestamptz) to fastgo_app;
 grant execute on function gestion.cancel_payment(uuid, text, timestamptz) to fastgo_app;
-grant execute on function gestion.list_payments(uuid, uuid, text, date, date, timestamptz, uuid, integer) to fastgo_app;
+grant execute on function gestion.list_payments(uuid, uuid, text, text, date, date, timestamptz, uuid, integer) to fastgo_app;
 
 -- ---- ownership of the definers (at the end of the file) ----------------------------------------------------------------------------
 grant create on schema core, gestion to fastgo_invoice_writer, fastgo_order_writer;
 alter function core.phone_order_customer(uuid) owner to fastgo_order_writer;
 alter function gestion.invoice_settle(uuid) owner to fastgo_invoice_writer;
+alter function gestion.issue_credit_note(uuid, timestamptz) owner to fastgo_invoice_writer;
 alter function gestion.payment_actor() owner to fastgo_invoice_writer;
 alter function gestion.payment_ts(timestamptz) owner to fastgo_invoice_writer;
 alter function gestion.payment_json(uuid) owner to fastgo_invoice_writer;
 alter function gestion.create_payment(uuid, bigint, text, text, date, timestamptz) owner to fastgo_invoice_writer;
 alter function gestion.cancel_payment(uuid, text, timestamptz) owner to fastgo_invoice_writer;
-alter function gestion.list_payments(uuid, uuid, text, date, date, timestamptz, uuid, integer) owner to fastgo_invoice_writer;
+alter function gestion.list_payments(uuid, uuid, text, text, date, date, timestamptz, uuid, integer) owner to fastgo_invoice_writer;
 alter function gestion.invoice_apply_cash(uuid, timestamptz) owner to fastgo_invoice_writer;
 alter function gestion.invoices_apply_cash() owner to fastgo_invoice_writer;
 alter function gestion.cash_entries_apply() owner to fastgo_invoice_writer;

@@ -385,6 +385,14 @@ describe("T26 DR26: the payment routes", () => {
       )
     ).json();
     expect(mine.items.map((p: Json) => p.reference)).toEqual(["L-1"]);
+    const byMethod = (m: string) =>
+      get(`/v1/payments?invoice_id=${invoice}&method=${m}`, accountant.cookie).then(
+        (r) => r.json().items as Json[],
+      );
+    expect((await byMethod("transfer")).length).toBe(3);
+    expect(await byMethod("cash")).toEqual([]);
+    expect((await byMethod("transfer")).every((p) => p.collected_by === null)).toBe(true);
+    expect((await get("/v1/payments?method=bogus", accountant.cookie)).statusCode).toBe(400);
     expect((await get("/v1/payments?cursor=zz", accountant.cookie)).statusCode).toBe(400);
   });
 });

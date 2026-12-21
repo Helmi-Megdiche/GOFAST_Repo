@@ -7,6 +7,7 @@ import {
   type PaymentCancelIn,
   type PaymentCreateIn,
   type PaymentListOut,
+  type PaymentMethodOut,
   type PaymentOut,
   type PaymentStatusOut,
 } from "./payments.service.ts";
@@ -15,6 +16,7 @@ type ListParams = {
   invoice_id?: string;
   customer_id?: string;
   status?: PaymentStatusOut;
+  method?: PaymentMethodOut;
   from?: string;
   to?: string;
   cursor?: string;
@@ -45,6 +47,7 @@ export class PaymentsController {
       invoiceId: query.invoice_id,
       customerId: query.customer_id,
       status: query.status,
+      method: query.method,
       from: query.from,
       to: query.to,
       cursor: query.cursor,

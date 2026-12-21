@@ -495,7 +495,7 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       await asApp(
         db,
         acc(),
-        "select gestion.list_payments(null, null, null, null, null, null, null, 50) as r",
+        "select gestion.list_payments(null, null, null, null, null, null, null, null, 50) as r",
       )
     )[0]!.r.filter((x: any) => x.id === p!.id);
     expect(shown).toMatchObject({
@@ -503,7 +503,22 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       entered_by: null,
       reference: null,
       cash_session_id: expect.any(String),
+      collected_by: { id: c.driver, name: expect.any(String) },
     });
+    // a manual payment has no collector; the method filter keeps one mode
+    const inv2 = await invoiced();
+    const manual = await pay(inv2.invoice, 1000);
+    expect(manual.collected_by).toBeNull();
+    const byMethod = (m: string | null) =>
+      asApp(
+        db,
+        acc(),
+        "select gestion.list_payments(null, null, null, $1, null, null, null, null, 50) as r",
+        [m],
+      ).then((r) => (r[0]!.r as any[]).map((x) => x.id));
+    expect(await byMethod("cash")).toEqual(expect.arrayContaining([p!.id]));
+    expect(await byMethod("cash")).not.toContain(manual.id);
+    expect(await byMethod("transfer")).toEqual([manual.id]);
   });
 
   it("#349 the cash recorded after the invoice settles it too, and the amount is capped at what is due", async () => {
@@ -541,5 +556,33 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       ["3000", null, null],
     ]);
     expect(await invoiceOf(inv)).toMatchObject({ status: "partial", due_millimes: "2000" });
+  });
+});
+
+describe("INV2 INV3: issued credit notes in the settle", () => {
+  it("INV2 INV3 an issued credit note lowers the amount due and the status; a payment above the rest is exceedsDue", async () => {
+    const inv = await invoiced(); // total 12000
+    const cs = await account(db, "customer_service");
+    const ops = await account(db, "operations");
+    const call = (who: Caller, text: string, values: unknown[]) => asApp(db, who, text, values);
+    const id = (
+      await call(
+        { user: cs, role: "customer_service" },
+        "select gestion.propose_credit_note($1::uuid, $2::bigint, $3, $4::timestamptz) as r",
+        [inv.invoice, 3000, "damaged", T0],
+      )
+    )[0]!.r as string;
+    // proposed and approved credit notes change nothing
+    await call(
+      { user: ops, role: "operations" },
+      "select gestion.approve_credit_note($1::uuid, $2::timestamptz) as r",
+      [id, T0],
+    );
+    expect(await invoiceOf(inv.invoice)).toMatchObject({ status: "unpaid", due_millimes: "12000" });
+    await call(acc(), "select gestion.issue_credit_note($1::uuid, $2::timestamptz) as r", [id, T0]);
+    expect(await invoiceOf(inv.invoice)).toMatchObject({ status: "partial", due_millimes: "9000" });
+    expect(await hintOf(pay(inv.invoice, 9001))).toBe("22023:exceedsDue");
+    await pay(inv.invoice, 9000);
+    expect(await invoiceOf(inv.invoice)).toMatchObject({ status: "paid", due_millimes: "0" });
   });
 });

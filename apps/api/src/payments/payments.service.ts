@@ -13,11 +13,13 @@ export type PaymentListOut = components["schemas"]["PaymentList"];
 export type PaymentCreateIn = components["schemas"]["PaymentCreateRequest"];
 export type PaymentCancelIn = components["schemas"]["PaymentCancelRequest"];
 export type PaymentStatusOut = components["schemas"]["PaymentStatus"];
+export type PaymentMethodOut = components["schemas"]["PaymentMethod"];
 
 export type PaymentListQuery = {
   invoiceId?: string;
   customerId?: string;
   status?: PaymentStatusOut;
+  method?: PaymentMethodOut;
   /** Days in Africa/Tunis, `YYYY-MM-DD`. */
   from?: string;
   to?: string;

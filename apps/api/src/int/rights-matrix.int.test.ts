@@ -796,6 +796,9 @@ const DEFS: Record<string, Def> = {
               ])
             ).rows,
           ),
+      };
+    },
+  },
   // INV2: a credit note made by other people each time (the three steps are three different persons, CC1), inserted by the owner.
   proposeCreditNote: {
     success: 201,

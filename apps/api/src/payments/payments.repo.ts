@@ -87,7 +87,7 @@ export class PaymentsRepo implements PaymentsPort {
     try {
       return await this.db.withActor(actor, async (tx) => {
         const r = await tx.execute(
-          sql`select gestion.list_payments(${q.invoiceId ?? null}::uuid, ${q.customerId ?? null}::uuid, ${q.status ?? null},
+          sql`select gestion.list_payments(${q.invoiceId ?? null}::uuid, ${q.customerId ?? null}::uuid, ${q.status ?? null}, ${q.method ?? null},
                                            ${q.from ?? null}::date, ${q.to ?? null}::date, ${afterAt}::timestamptz, ${afterId}::uuid,
                                            ${q.limit + 1}::integer) as r`,
         );
