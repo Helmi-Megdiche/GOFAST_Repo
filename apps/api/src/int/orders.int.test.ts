@@ -290,6 +290,7 @@ describe("definer functions", () => {
       "accept_mission",
       "account_for_login",
       "address_book_backfill",
+      "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
@@ -300,11 +301,14 @@ describe("definer functions", () => {
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
       "close_account",
+      "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_order_id",
+      "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_claim",
       "create_contact_request",
+      "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
@@ -457,6 +461,25 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
           app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // MER1 (0068, R104): the contract definers belong to fastgo_invoice_writer (as the money documents of 0063 and 0065); the app calls three,
+      // the actor check is internal.
+      if (
+        [
+          "approve_contract",
+          "company_has_approved_contract",
+          "contract_actor",
+          "create_contract",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_invoice_writer",
+          app: f.proname !== "contract_actor",
           ro: false,
           worker: false,
         });
