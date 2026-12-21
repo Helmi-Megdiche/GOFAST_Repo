@@ -1,7 +1,10 @@
 import type { AppOptions } from "../app.module.ts";
+import { Keys } from "../auth/crypto.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import { orderServices } from "../orders/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
@@ -23,8 +26,14 @@ export function merchantsOptions(deps: {
           now: deps.now,
           ...deps.imports,
         });
+        const keys = new Keys(deps.imports!.authSecret);
+        const limiter = new RateLimiter(deps.imports!.redis);
+        const { limit, windowMs } = PROVISIONAL.orderImportsPerUser;
         return new OrderImportsService({
           port: new OrderImportsRepo(deps.db),
+          // Review S2: per merchant user; the key is a keyed hash of the user id (RV-18).
+          limit: (actor) =>
+            limiter.hit(`rl:order-import:${keys.mac("order-import", actor.userId)}`, limit, windowMs),
           orders: service,
           pricing,
           now: deps.now,

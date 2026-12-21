@@ -2,8 +2,11 @@ import { unzipSync } from "fflate";
 import { type Row, rowCollector, SheetError } from "./sheet.ts";
 import { readXml } from "./xml.ts";
 
-/** What the parts we read may hold once inflated (PROVISIONAL, MER5): a 10 MB file of 1 000 lines needs far less. */
-export const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+/**
+ * What the parts we read may hold once inflated (PROVISIONAL, MER5, review S1): 1 000 lines of the import columns are about 1 MB of
+ * sheet XML; 10 MB keeps a margin and bounds the parse (a 48 MB sheet held the event loop 1.4 s).
+ */
+export const MAX_UNCOMPRESSED_BYTES = 10 * 1024 * 1024;
 /** Columns past this one are ignored (the columns of the import are among the first). */
 const MAX_COLUMNS = 1000;
 

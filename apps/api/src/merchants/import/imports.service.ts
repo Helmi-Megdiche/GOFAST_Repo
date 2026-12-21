@@ -37,6 +37,8 @@ export type ImportsPort = {
 
 type Deps = {
   port: ImportsPort;
+  /** Review S2: the per-user cap of imports (absent in unit tests that do not test it). */
+  limit?: (actor: Actor) => Promise<{ allowed: boolean; retryAfterMs: number }>;
   orders: Pick<OrdersService, "check" | "create" | "findCreated">;
   pricing: Pick<PricingService, "quote" | "listServices">;
   now?: () => Date;
@@ -150,6 +152,12 @@ export class OrderImportsService {
     uploads: Upload[],
     scope: string,
   ): Promise<ImportOut> {
+    // Review S2: counted first, before the lines are read; a replay of the same key is answered before this (the interceptor).
+    if (this.d.limit) {
+      const r = await this.d.limit(actor);
+      if (!r.allowed)
+        throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));
+    }
     const { upload, rows } = rowsOf(uploads);
     const header = rows[0]!.line === 1 ? rows[0]!.cells : [];
     const columns = columnsOf(header);
