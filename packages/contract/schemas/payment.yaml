@@ -1,0 +1,127 @@
+# INV3 (FIN-05, R608, DR26): offline payments entered by the accountant against one invoice, and the cash a driver collected.
+# Names are unique across all schema files.
+PaymentMethod:
+  type: string
+  enum: [cash, transfer, check]
+  description: FIN-05 "espèces, virement, chèque" (A21 "Mode").
+PaymentSource:
+  type: string
+  enum: [manual, cashSession]
+  description: >-
+    `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown
+    "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice
+    when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+PaymentStatus:
+  type: string
+  enum: [valid, canceled]
+  description: R608. A canceled payment stays, with who canceled it, when and why; it no longer counts in the invoice's settlement.
+PaymentCreateRequest:
+  type: object
+  description: >-
+    R608: the mode, the reference and the date of each payment, assigned to one invoice (A21 "Affecter à"). PROVISIONAL (INV3): one payment
+    pays one invoice; the proof document (FIN-05 "justificatif") comes with the back-office screens.
+  required: [invoice_id, amount_millimes, method, reference, paid_on]
+  additionalProperties: false
+  properties:
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    amount_millimes:
+      description: At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what is still due on the invoice (422 `exceedsDue`).
+      minimum: 1
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    method: { $ref: "#/PaymentMethod" }
+    reference:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: The transfer or cheque number, or the cash receipt number (R608). Blank after trimming is 400 VALIDATION_FAILED `required`.
+    paid_on:
+      type: string
+      format: date
+      description: The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`).
+PaymentCancelRequest:
+  type: object
+  description: R608. Why the payment is canceled (a bounced cheque, an entry error). Kept with the payment.
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+Payment:
+  type: object
+  required:
+    [
+      id,
+      invoice_id,
+      invoice_number,
+      customer_id,
+      buyer_name,
+      amount_millimes,
+      method,
+      reference,
+      paid_on,
+      source,
+      cash_session_id,
+      entered_by,
+      entered_at,
+      status,
+      canceled_at,
+      canceled_by,
+      cancel_reason,
+      invoice_due_millimes,
+      invoice_status,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number:
+      type: string
+      pattern: "^FAC-[0-9]{4}-[0-9]{7}$"
+    customer_id: { $ref: "common.yaml#/ResourceId" }
+    buyer_name:
+      type: string
+      description: The buyer as written on the invoice (A21 "Client").
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    method: { $ref: "#/PaymentMethod" }
+    reference:
+      type: [string, "null"]
+      description: Null for a `cashSession` payment.
+    paid_on: { type: string, format: date }
+    source: { $ref: "#/PaymentSource" }
+    cash_session_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    entered_by:
+      oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
+      description: Null when the platform wrote it (`cashSession`).
+    entered_at: { $ref: "common.yaml#/UtcTimestamp" }
+    status: { $ref: "#/PaymentStatus" }
+    canceled_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    canceled_by:
+      oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
+      description: Null while valid, and when the platform canceled it (a driver's corrected cash amount replaces its payment).
+    cancel_reason: { type: [string, "null"] }
+    invoice_due_millimes:
+      $ref: "common.yaml#/Money"
+      description: What is still due on the invoice now, after every valid payment.
+    invoice_status: { $ref: "invoice.yaml#/InvoiceStatus" }
+PaymentActor:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"] }
+PaymentList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Payment" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.

@@ -1,0 +1,80 @@
+post:
+  operationId: createPayment
+  summary: Enter an offline payment
+  description: >-
+    INV3 (FIN-05, R608, DR26). The accountant enters a payment received in cash, by transfer or by cheque, with its reference and date, against one
+    invoice. The invoice's `due_millimes` goes down and its status becomes `partial` or `paid` (the invoice itself never changes, R602).
+    Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422
+    RULE_REFUSED, reason `invoiceNotFound` on `invoice_id` (no such invoice), `exceedsDue` on `amount_millimes` (more than what is still due,
+    also on a paid invoice), `futureDate` on `paid_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+    R605: when the invoice carries return fees, a payment goes to the freight first, then to the return fees; the return balance that blocks
+    cash orders drops by what reaches the fees (PROVISIONAL order, INV3: the cahier does not say).
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/payment.yaml#/PaymentCreateRequest" }
+  responses:
+    "201":
+      description: The payment is recorded. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/payment.yaml#/Payment" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+get:
+  operationId: listPayments
+  summary: List payments
+  description: >-
+    INV3 (FIN-05, DR26, A21). The accountant's list of payments, valid and canceled, newest first (by `entered_at`), cursor pagination. Canceled
+    ones stay listed with their trace (R608, R706).
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - name: invoice_id
+      in: query
+      description: Keeps the payments of one invoice.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: customer_id
+      in: query
+      description: Keeps the payments of one customer account's invoices.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: status
+      in: query
+      description: Keeps valid or canceled payments.
+      x-cahier: addition
+      schema: { $ref: "../schemas/payment.yaml#/PaymentStatus" }
+    - name: from
+      in: query
+      description: First `paid_on` day to keep.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      description: Last `paid_on` day to keep.
+      schema: { type: string, format: date }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/payment.yaml#/PaymentList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

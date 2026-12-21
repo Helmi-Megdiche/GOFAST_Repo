@@ -74,6 +74,8 @@ tags:
     description: Driver cash sessions, handover, count and gap resolution (FIN-06, R701-R705, D8).
   - name: invoices
     description: Invoices created when an order ends (FIN-01, R601-R603, ESP-05).
+  - name: payments
+    description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
 security:
   - sessionCookie: []
 paths:
@@ -217,6 +219,10 @@ paths:
     $ref: paths/invoices.yaml
   /v1/invoices/{id}:
     $ref: paths/invoice.yaml
+  /v1/payments:
+    $ref: paths/payments.yaml
+  /v1/payments/{id}/cancel:
+    $ref: paths/payment-cancel.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
