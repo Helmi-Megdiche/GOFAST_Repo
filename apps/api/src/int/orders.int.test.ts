@@ -385,6 +385,7 @@ describe("definer functions", () => {
       "recipient_return_snapshot", // GH-38 SUI-04 (0058): the worker's R503 locked read
       "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger of core.status_events, writes the recipient's SMS rows
       "record_order_created",
+      "record_order_import", // MER5 (0072): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
       "rehash_password",
@@ -571,6 +572,7 @@ describe("definer functions", () => {
       }
       const second = f.proname.startsWith("staff_totp_");
       const orderWriter = [
+        "record_order_import", // MER5 (0072)
         "record_order_created",
         "sms_tracking_payload",
         "sms_slot_payload", // GH-38 SUI-03 (0057)

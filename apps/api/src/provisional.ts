@@ -26,6 +26,12 @@ export const PROVISIONAL = {
   staffSessionHours: 12,
   /** GH-205: driver session (hours), fixed: one shift, the PIN each day. Team decision #189 (like staff), not in the cahier. */
   driverSessionHours: 12,
+  /**
+   * MER5 (PRO-02), GOFAST answers of 6 Nov, "Import": the largest file of an order import (10 MB) and its most data lines,
+   * the header and the empty lines not counted.
+   */
+  importMaxBytes: 10 * 1024 * 1024,
+  importMaxLines: 1000,
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

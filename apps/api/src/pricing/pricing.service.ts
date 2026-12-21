@@ -304,6 +304,14 @@ export class PricingService {
 
   async createQuote(body: QuoteRequest, ctx: Ctx): Promise<QuoteOut> {
     await this.limit("quote-ip", ctx);
+    return this.quote(body);
+  }
+
+  /**
+   * The quote of `createQuote` without its per-IP limit, for a caller inside the API that is already signed in (MER5: one quote
+   * per line of an import). Never call it for a public request.
+   */
+  async quote(body: QuoteRequest): Promise<QuoteOut> {
     const quotedAt = this.now();
     return this.d.store.run(async (tx) => {
       // 1. The zone of each address (R201), before anything else: no price, no row.
