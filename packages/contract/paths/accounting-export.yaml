@@ -7,9 +7,7 @@ get:
     `invoices` by issue day (all invoices); `creditNotes` by issue day (issued ones only: a proposal or an approval is not an accounting
     document, R603, R803); `payments` by `paid_on`, and a canceled payment also by its `canceled_on` (the Africa/Tunis day of its cancel), so a cancel shows in the
     file of the period it happened in even when the payment was in an earlier file (once per file, with its day and reason, R608); `refunds` by
-    `refunded_on`. Oldest first by the day named for the kind (a payment by its `paid_on`, also when its cancel brought it in), then by
-    number or id. `due_millimes`, `status` and `el_fatoora_status` are the values at the time of the export, so a later export of the same
-    period can differ in those columns.
+    `refunded_on`. Oldest first, then by number or id.
     The file is RFC 4180: UTF-8 with a byte order mark, comma separated, CRLF line ends, one header row of the column names below, a field
     quoted when it holds a comma, a quote or a line break, and a cell that starts with = + - @ tab or CR prefixed with an apostrophe (formula
     guard). Amounts are integer millimes (never a float, CLAUDE.md money rule), an empty cell is a value not known yet (VAT and stamp are copied from the
@@ -21,7 +19,7 @@ get:
     amount_millimes.
     PROVISIONAL (INV6, the cahier names no software, no chart of accounts (A24: "Plan comptable à valider avec l'expert-comptable", the
     journal screen is L2) and no format): generic CSV per kind, column names in English as stable identifiers, millimes only; accountant only
-    (payments and refunds are the accountant's alone, DR26); a period of at most 366 days, both ends included (`to` − `from` at most 365; a team value, GOFAST may change it). Refusals: 400 VALIDATION_FAILED on a missing or bad
+    (payments and refunds are the accountant's alone, DR26); a period of at most 366 days (a team value, GOFAST may change it). Refusals: 400 VALIDATION_FAILED on a missing or bad
     `kind`, `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
   tags: [invoices]
   x-roles: [accountant]

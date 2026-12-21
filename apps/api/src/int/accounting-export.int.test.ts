@@ -326,6 +326,63 @@ describe("FIN-09 DR26: the accountant export", () => {
     expect(march.map((r) => r.number)).toEqual([outside.number]);
   });
 
+  it("FIN-09 VAT, stamp and the El Fatoora columns are the stored values, copied; `sending` reads `queued`", async () => {
+    const accepted = await invoiceAt("2019-02-04T09:00:00Z", 6000);
+    const sending = await invoiceAt("2019-02-05T09:00:00Z", 6000);
+    // Fixture values, never the platform's (no VAT or stamp value exists before the accountant answers): the export must copy them.
+    await asFixture(
+      "update gestion.invoices set vat_millimes = 1140, stamp_millimes = 1000, total_millimes = net_millimes + 2140, due_millimes = net_millimes + 2140 where id = $1",
+      [accepted.id],
+    );
+    const ttn = `insert into gestion.ttn_submissions (invoice_id, status, next_attempt_at, ttn_reference, qr_payload, accepted_at, lease_until)
+                 values ($1, $2, now(), $3, $4, $5::timestamptz, $6::timestamptz)
+                 on conflict (invoice_id) do update set status = excluded.status, ttn_reference = excluded.ttn_reference,
+                   qr_payload = excluded.qr_payload, accepted_at = excluded.accepted_at, lease_until = excluded.lease_until`;
+    await asFixture(ttn, [
+      accepted.id,
+      "accepted",
+      "TTN-FAKE-0042",
+      "QR-FAKE",
+      "2019-02-04T10:00:00Z",
+      null,
+    ]);
+    await asFixture(ttn, [sending.id, "sending", null, null, null, "2019-02-05T10:00:00Z"]);
+    const rows = recordsOf((await exportOf("invoices", "2019-02-01", "2019-02-28")).body);
+    expect(
+      rows.map((r) => [
+        r.number,
+        r.vat_millimes,
+        r.stamp_millimes,
+        r.el_fatoora_status,
+        r.ttn_reference,
+      ]),
+    ).toEqual([
+      [accepted.number, "1140", "1000", "accepted", "TTN-FAKE-0042"],
+      [sending.number, "", "", "queued", ""],
+    ]);
+  });
+
+  it("FIN-09 the last day of the period ends at midnight in Tunis; a cancel counts on its Tunis day", async () => {
+    // 30 Apr 22:59 UTC is 23:59 in Tunis (in April); 23:00 UTC is 1 May 00:00 (out).
+    const last = await invoiceAt("2018-04-30T22:59:00Z");
+    const next = await invoiceAt("2018-04-30T23:00:00Z");
+    const april = recordsOf((await exportOf("invoices", "2018-04-01", "2018-04-30")).body);
+    expect(april.map((r) => r.number)).toEqual([last.number]);
+    expect(april.map((r) => r.number)).not.toContain(next.number);
+    // A payment of March canceled on 30 Apr 23:30 UTC (1 May in Tunis) is in May's file, not in April's.
+    await payment(last.id, {
+      paidOn: "2018-03-20",
+      reference: "VIR-FAKE-3",
+      canceledAt: "2018-04-30T23:30:00Z",
+    });
+    expect(recordsOf((await exportOf("payments", "2018-04-01", "2018-04-30")).body)).toEqual([]);
+    expect(
+      recordsOf((await exportOf("payments", "2018-05-01", "2018-05-31")).body).map(
+        (r) => r.canceled_on,
+      ),
+    ).toEqual(["2018-05-01"]);
+  });
+
   it("FIN-09 R603 credit notes: issued ones only, by Tunis issue day, with their invoice", async () => {
     const inv = await invoiceAt("2022-05-02T09:00:00Z");
     const issued = await creditNote(
