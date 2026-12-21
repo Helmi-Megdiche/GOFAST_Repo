@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Dialog, Field, Icon, Input, Ltr } from "@fastgo/ui";
+import { Alert, Button, Card, Dialog, Icon, Ltr } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
@@ -10,9 +10,9 @@ import type { SavedAddress, SavedRecipient } from "@/lib/data/address-book";
 import { addressBookPort } from "@/lib/data";
 import type { BookResult } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
-import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { maskPhone } from "@fastgo/domain";
 import { seedFromSavedRecipient } from "@/lib/order/saved";
+import { AddressForm, type AddressValues, type SaveOutcome } from "./address-form";
 import { useLoader } from "./use-loader";
 
 type BookData = { addresses: SavedAddress[]; recipients: SavedRecipient[] };
@@ -55,15 +55,6 @@ export function AddressBookView() {
 }
 
 type Removing = { kind: "address" | "recipient"; id: string } | null;
-
-/** What a save tells the form: keep it open with errors, or close it. */
-type SaveOutcome =
-  | { status: "ok" }
-  | { status: "gone" }
-  | { status: "auth" }
-  | { status: "forbidden" }
-  | { status: "invalid"; fields: string[] }
-  | { status: "failed" };
 
 /** A 401 was answered by the redirect to sign-in: nothing else is shown while the page changes. */
 type Redirecting = { status: "auth" };
@@ -174,6 +165,7 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
         {problem ? <Alert tone="error">{problem}</Alert> : null}
         {editing ? (
           <AddressForm
+            namespace="addressBook.form"
             key={editing}
             initial={addresses.find((a) => a.id === editing) ?? null}
             onCancel={() => {
@@ -309,115 +301,5 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
         </p>
       </Dialog>
     </div>
-  );
-}
-
-type AddressValues = { label: string; text: string; landmark: string };
-
-/** Add or edit one address: a name, the address and an optional landmark. The zone is checked when it is used (R201). */
-function AddressForm({
-  initial,
-  onSave,
-  onCancel,
-}: {
-  initial: SavedAddress | null;
-  onSave: (values: AddressValues) => Promise<SaveOutcome>;
-  onCancel: () => void;
-}) {
-  const t = useTranslations("addressBook.form");
-  const tErrors = useTranslations("apiErrors");
-  const message = useErrorMessage();
-  const headingId = useId();
-  const labelRef = useRef<HTMLInputElement>(null);
-  const textRef = useRef<HTMLInputElement>(null);
-  const [values, setValues] = useState<AddressValues>({
-    label: initial?.label ?? "",
-    text: initial?.text ?? "",
-    landmark: initial?.landmark ?? "",
-  });
-  const [errors, setErrors] = useState<{ label?: string; text?: string }>({});
-  const [failed, setFailed] = useState(false);
-  const [forbidden, setForbidden] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    const next = {
-      label: values.label.trim() === "" ? "required" : undefined,
-      text: values.text.trim() === "" ? "required" : undefined,
-    };
-    setErrors(next);
-    setFailed(false);
-    setForbidden(false);
-    // The first field in error takes the focus.
-    if (next.label) return labelRef.current?.focus();
-    if (next.text) return textRef.current?.focus();
-    setBusy(true);
-    const outcome = await onSave(values);
-    // "ok" and "gone" close the form (it unmounts); the other answers keep it, filled (R202 spirit).
-    if (outcome.status === "ok" || outcome.status === "gone") return;
-    // "auth": the page is leaving for sign-in; the form stays as it is and shows nothing new.
-    if (outcome.status === "auth") return;
-    setBusy(false);
-    if (outcome.status === "forbidden") {
-      setForbidden(true);
-      return;
-    }
-    if (outcome.status === "invalid") {
-      // The server names the inputs: each error goes on its own field (server text is never shown).
-      const server = {
-        label: outcome.fields.includes("label") ? "required" : undefined,
-        text: outcome.fields.includes("text") ? "required" : undefined,
-      };
-      setErrors(server);
-      if (server.label) labelRef.current?.focus();
-      else if (server.text) textRef.current?.focus();
-      else setFailed(true);
-    } else {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <form noValidate aria-labelledby={headingId} onSubmit={onSubmit}>
-      <Card className="flex flex-col gap-4">
-        <h3 id={headingId} className="text-h4">
-          {initial ? t("editTitle") : t("addTitle")}
-        </h3>
-        <Field label={t("label")} hint={t("labelHint")} error={message(errors.label)} required>
-          <Input
-            ref={labelRef}
-            value={values.label}
-            onChange={(event) => setValues({ ...values, label: event.target.value })}
-            autoFocus
-          />
-        </Field>
-        <Field label={t("text")} error={message(errors.text)} required>
-          <Input
-            ref={textRef}
-            value={values.text}
-            autoComplete="street-address"
-            onChange={(event) => setValues({ ...values, text: event.target.value })}
-          />
-        </Field>
-        <Field label={t("landmark")}>
-          <Input
-            value={values.landmark}
-            onChange={(event) => setValues({ ...values, landmark: event.target.value })}
-          />
-        </Field>
-        {failed ? <Alert tone="error">{t("network")}</Alert> : null}
-        {forbidden ? <Alert tone="error">{tErrors("ACCESS_DENIED")}</Alert> : null}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={busy}>
-            {t("save")}
-          </Button>
-          <Button variant="ghost" onClick={onCancel}>
-            {t("cancel")}
-          </Button>
-        </div>
-      </Card>
-    </form>
   );
 }

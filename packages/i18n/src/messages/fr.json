@@ -162,6 +162,14 @@
       "installer": {
         "title": "Installer GOFAST sur votre téléphone | GOFAST",
         "description": "Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches."
+      },
+      "proPoints": {
+        "title": "Points d'enlèvement | GOFAST",
+        "description": "Les points d'enlèvement de votre entreprise chez GOFAST."
+      },
+      "proTeam": {
+        "title": "Équipe | GOFAST",
+        "description": "Les personnes de votre entreprise chez GOFAST."
       }
     },
     "cityPage": {
@@ -1425,7 +1433,9 @@
       "import": "Import",
       "cod": "Paiements à la livraison",
       "statements": "Relevés",
-      "company": "Entreprise"
+      "company": "Entreprise",
+      "points": "Points d'enlèvement",
+      "team": "Équipe"
     },
     "home": {
       "title": "Mon compte",
@@ -3728,5 +3738,96 @@
       "invoiceDate": "Date de la facture"
     },
     "noReference": "Sans référence"
+  },
+  "pickupPoints": {
+    "title": "Points d'enlèvement",
+    "loading": "Chargement de vos points d'enlèvement…",
+    "error": {
+      "title": "Impossible de charger vos points d'enlèvement.",
+      "retry": "Réessayer"
+    },
+    "add": "Ajouter un point",
+    "empty": "Aucun point d'enlèvement.",
+    "landmark": "Repère : <landmark></landmark>",
+    "edit": "Modifier",
+    "editLabel": "Modifier {label}",
+    "remove": "Supprimer",
+    "removeLabel": "Supprimer {label}",
+    "removed": "Point d'enlèvement supprimé.",
+    "gone": "Ce point a déjà été supprimé. La liste a été mise à jour.",
+    "removeFailed": "La suppression a échoué. Réessayez.",
+    "form": {
+      "addTitle": "Ajouter un point d'enlèvement",
+      "editTitle": "Modifier le point d'enlèvement",
+      "label": "Nom du point",
+      "labelHint": "Par exemple : Boutique, Entrepôt.",
+      "text": "Adresse",
+      "landmark": "Point de repère (facultatif)",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Point d'enlèvement enregistré.",
+      "network": "L'enregistrement a échoué. Vérifiez la liste, puis réessayez."
+    },
+    "removeDialog": {
+      "title": "Supprimer ce point d'enlèvement ?",
+      "text": "<label></label> sera retiré de la liste. Les commandes déjà passées ne changent pas.",
+      "confirm": "Oui, supprimer",
+      "keep": "Non, garder"
+    }
+  },
+  "team": {
+    "title": "Équipe",
+    "loading": "Chargement de votre équipe…",
+    "error": {
+      "title": "Impossible de charger votre équipe.",
+      "retry": "Réessayer"
+    },
+    "tableLabel": "Membres de l'équipe",
+    "columns": {
+      "name": "Nom",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "role": "Rôle",
+      "actions": "Actions"
+    },
+    "roles": {
+      "admin": "Administrateur",
+      "user": "Utilisateur"
+    },
+    "roleHint": "Un administrateur gère l'équipe et les points d'enlèvement. Un utilisateur les consulte et passe des commandes.",
+    "pending": "Invitation en attente",
+    "noName": "Sans nom",
+    "noEmail": "Aucun",
+    "manage": "Gérer",
+    "manageLabel": "Gérer {name}",
+    "remove": "Retirer",
+    "removeLabel": "Retirer {name}",
+    "removed": "Personne retirée de l'équipe.",
+    "gone": "Cette personne ne fait plus partie de l'équipe. La liste a été mise à jour.",
+    "removeFailed": "Le retrait a échoué. Réessayez.",
+    "lastAdmin": "L'entreprise doit garder au moins un administrateur. Nommez d'abord un autre administrateur.",
+    "cancel": "Annuler",
+    "failed": "L'enregistrement a échoué. Vérifiez la liste, puis réessayez.",
+    "invite": {
+      "open": "Inviter",
+      "title": "Inviter une personne",
+      "hint": "Aucun message n'est envoyé. La personne choisit son mot de passe avec « Mot de passe oublié » sur ce numéro, puis se connecte.",
+      "email": "E-mail (facultatif)",
+      "submit": "Ajouter à l'équipe",
+      "done": "Personne ajoutée à l'équipe.",
+      "phoneTaken": "Un compte existe déjà avec ce numéro.",
+      "emailTaken": "Un compte existe déjà avec cette adresse e-mail."
+    },
+    "role": {
+      "title": "Rôle de <name></name>",
+      "save": "Enregistrer",
+      "saved": "Rôle enregistré."
+    },
+    "removeDialog": {
+      "title": "Retirer cette personne ?",
+      "text": "<name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise.",
+      "confirm": "Oui, retirer",
+      "keep": "Non, garder"
+    }
   }
 }

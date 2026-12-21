@@ -46,8 +46,10 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.invoices` | الفواتير | Factures | [ ] |
 | `account.nav.label` | مساحتي | Mon espace | [ ] |
 | `account.nav.orders` | الطلبات | Commandes | [ ] |
+| `account.nav.points` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `account.nav.profile` | الملف الشخصي | Profil | [ ] |
 | `account.nav.statements` | كشوف الحساب | Relevés | [ ] |
+| `account.nav.team` | الفريق | Équipe | [ ] |
 | `account.pro.slots.chart` | عمليات التسليم هذا الأسبوع | Livraisons de la semaine | [ ] |
 | `account.pro.slots.cod` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `account.pro.slots.inProgress` | الطلبات الجارية | Commandes en cours | [ ] |
@@ -2303,6 +2305,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |
+| `meta.pages.proPoints.title` | نقاط الاستلام \| GOFAST | Points d'enlèvement \| GOFAST | [ ] |
+| `meta.pages.proTeam.description` | أشخاص مؤسستك لدى GOFAST. | Les personnes de votre entreprise chez GOFAST. | [ ] |
+| `meta.pages.proTeam.title` | الفريق \| GOFAST | Équipe \| GOFAST | [ ] |
 | `meta.pages.services.description` | سريع أو عادي أو مجدول: قارن عروض GOFAST وأنواع الشحنات والخيارات. | Express, Standard ou Programmée : comparez les offres GOFAST, les types d'envoi et les options. | [ ] |
 | `meta.pages.services.title` | الخدمات والأسعار \| GOFAST | Services et tarifs \| GOFAST | [ ] |
 | `meta.pages.signIn.description` | تسجيل الدخول إلى حسابك قريبًا. | La connexion à votre compte arrive bientôt. | [ ] |
@@ -2661,6 +2667,34 @@ native-speaker review before release (CLAUDE.md).
 | `parcels.status.returning` | قيد الإرجاع | Retour | [ ] |
 | `parcels.status.taken` | تم أخذه | Pris | [ ] |
 | `parcels.status.to_collect` | بانتظار الاستلام | À prendre | [ ] |
+| `pickupPoints.add` | إضافة نقطة | Ajouter un point | [ ] |
+| `pickupPoints.edit` | تعديل | Modifier | [ ] |
+| `pickupPoints.editLabel` | تعديل {label} | Modifier {label} | [ ] |
+| `pickupPoints.empty` | لا توجد أي نقطة استلام. | Aucun point d'enlèvement. | [ ] |
+| `pickupPoints.error.retry` | أعد المحاولة | Réessayer | [ ] |
+| `pickupPoints.error.title` | تعذّر تحميل نقاط الاستلام. | Impossible de charger vos points d'enlèvement. | [ ] |
+| `pickupPoints.form.addTitle` | إضافة نقطة استلام | Ajouter un point d'enlèvement | [ ] |
+| `pickupPoints.form.cancel` | إلغاء | Annuler | [ ] |
+| `pickupPoints.form.editTitle` | تعديل نقطة الاستلام | Modifier le point d'enlèvement | [ ] |
+| `pickupPoints.form.label` | اسم النقطة | Nom du point | [ ] |
+| `pickupPoints.form.labelHint` | مثال: المتجر، المستودع. | Par exemple : Boutique, Entrepôt. | [ ] |
+| `pickupPoints.form.landmark` | علامة مميزة (اختياري) | Point de repère (facultatif) | [ ] |
+| `pickupPoints.form.network` | فشل الحفظ. تحقّق من القائمة ثم أعد المحاولة. | L'enregistrement a échoué. Vérifiez la liste, puis réessayez. | [ ] |
+| `pickupPoints.form.save` | حفظ | Enregistrer | [ ] |
+| `pickupPoints.form.saved` | تم حفظ نقطة الاستلام. | Point d'enlèvement enregistré. | [ ] |
+| `pickupPoints.form.text` | العنوان | Adresse | [ ] |
+| `pickupPoints.gone` | سبق حذف هذه النقطة. تم تحديث القائمة. | Ce point a déjà été supprimé. La liste a été mise à jour. | [ ] |
+| `pickupPoints.landmark` | العلامة المميزة: <landmark></landmark> | Repère : <landmark></landmark> | [ ] |
+| `pickupPoints.loading` | جارٍ تحميل نقاط الاستلام… | Chargement de vos points d'enlèvement… | [ ] |
+| `pickupPoints.remove` | حذف | Supprimer | [ ] |
+| `pickupPoints.removeDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
+| `pickupPoints.removeDialog.keep` | لا، أبقِها | Non, garder | [ ] |
+| `pickupPoints.removeDialog.text` | ستُزال <label></label> من القائمة. لا تتغيّر الطلبات التي سبق تقديمها. | <label></label> sera retiré de la liste. Les commandes déjà passées ne changent pas. | [ ] |
+| `pickupPoints.removeDialog.title` | حذف نقطة الاستلام هذه؟ | Supprimer ce point d'enlèvement ? | [ ] |
+| `pickupPoints.removeFailed` | فشل الحذف. أعد المحاولة. | La suppression a échoué. Réessayez. | [ ] |
+| `pickupPoints.removeLabel` | حذف {label} | Supprimer {label} | [ ] |
+| `pickupPoints.removed` | تم حذف نقطة الاستلام. | Point d'enlèvement supprimé. | [ ] |
+| `pickupPoints.title` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `placeholders.address` | [العنوان] | [ADRESSE] | [ ] |
 | `placeholders.answer` | [الجواب] | [RÉPONSE] | [ ] |
 | `placeholders.ceiling` | [سقف] | [PLAFOND] | [ ] |
@@ -2793,6 +2827,47 @@ native-speaker review before release (CLAUDE.md).
 | `services.rows.proof` | إثبات التسليم | Preuve de remise | [ ] |
 | `services.tableLabel` | مقارنة العروض | Comparaison des offres | [ ] |
 | `services.title` | سعر واضح قبل أن تطلب. | Un prix clair, avant de commander. | [ ] |
+| `team.cancel` | إلغاء | Annuler | [ ] |
+| `team.columns.actions` | الإجراءات | Actions | [ ] |
+| `team.columns.email` | البريد الإلكتروني | E-mail | [ ] |
+| `team.columns.name` | الاسم | Nom | [ ] |
+| `team.columns.phone` | الهاتف | Téléphone | [ ] |
+| `team.columns.role` | الدور | Rôle | [ ] |
+| `team.error.retry` | أعد المحاولة | Réessayer | [ ] |
+| `team.error.title` | تعذّر تحميل فريقك. | Impossible de charger votre équipe. | [ ] |
+| `team.failed` | فشل الحفظ. تحقّق من القائمة ثم أعد المحاولة. | L'enregistrement a échoué. Vérifiez la liste, puis réessayez. | [ ] |
+| `team.gone` | لم يعد هذا الشخص ضمن الفريق. تم تحديث القائمة. | Cette personne ne fait plus partie de l'équipe. La liste a été mise à jour. | [ ] |
+| `team.invite.done` | تمت إضافة الشخص إلى الفريق. | Personne ajoutée à l'équipe. | [ ] |
+| `team.invite.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
+| `team.invite.emailTaken` | يوجد حساب بهذا البريد الإلكتروني من قبل. | Un compte existe déjà avec cette adresse e-mail. | [ ] |
+| `team.invite.hint` | لا تُرسل أي رسالة. يختار الشخص كلمة المرور عبر «نسيت كلمة المرور» بهذا الرقم ثم يسجّل الدخول. | Aucun message n'est envoyé. La personne choisit son mot de passe avec « Mot de passe oublié » sur ce numéro, puis se connecte. | [ ] |
+| `team.invite.open` | دعوة | Inviter | [ ] |
+| `team.invite.phoneTaken` | يوجد حساب بهذا الرقم من قبل. | Un compte existe déjà avec ce numéro. | [ ] |
+| `team.invite.submit` | إضافة إلى الفريق | Ajouter à l'équipe | [ ] |
+| `team.invite.title` | دعوة شخص | Inviter une personne | [ ] |
+| `team.lastAdmin` | يجب أن يبقى للمؤسسة مسؤول واحد على الأقل. عيّن مسؤولاً آخر أولاً. | L'entreprise doit garder au moins un administrateur. Nommez d'abord un autre administrateur. | [ ] |
+| `team.loading` | جارٍ تحميل فريقك… | Chargement de votre équipe… | [ ] |
+| `team.manage` | إدارة | Gérer | [ ] |
+| `team.manageLabel` | إدارة {name} | Gérer {name} | [ ] |
+| `team.noEmail` | لا يوجد | Aucun | [ ] |
+| `team.noName` | بدون اسم | Sans nom | [ ] |
+| `team.pending` | الدعوة قيد الانتظار | Invitation en attente | [ ] |
+| `team.remove` | إزالة | Retirer | [ ] |
+| `team.removeDialog.confirm` | نعم، أزِل | Oui, retirer | [ ] |
+| `team.removeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `team.removeDialog.text` | لن يتمكن <name></name> من التصرف باسم المؤسسة. تبقى الطلبات السابقة للمؤسسة. | <name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise. | [ ] |
+| `team.removeDialog.title` | إزالة هذا الشخص؟ | Retirer cette personne ? | [ ] |
+| `team.removeFailed` | فشلت الإزالة. أعد المحاولة. | Le retrait a échoué. Réessayez. | [ ] |
+| `team.removeLabel` | إزالة {name} | Retirer {name} | [ ] |
+| `team.removed` | تمت إزالة الشخص من الفريق. | Personne retirée de l'équipe. | [ ] |
+| `team.role.save` | حفظ | Enregistrer | [ ] |
+| `team.role.saved` | تم حفظ الدور. | Rôle enregistré. | [ ] |
+| `team.role.title` | دور <name></name> | Rôle de <name></name> | [ ] |
+| `team.roleHint` | يدير المسؤول الفريق ونقاط الاستلام. ويطّلع المستخدم عليها ويقدّم الطلبات. | Un administrateur gère l'équipe et les points d'enlèvement. Un utilisateur les consulte et passe des commandes. | [ ] |
+| `team.roles.admin` | مسؤول | Administrateur | [ ] |
+| `team.roles.user` | مستخدم | Utilisateur | [ ] |
+| `team.tableLabel` | أعضاء الفريق | Membres de l'équipe | [ ] |
+| `team.title` | الفريق | Équipe | [ ] |
 | `tracking.arrival` | الوصول المقدّر | Arrivée estimée | [ ] |
 | `tracking.empty.text` | أدخل الرقم الذي وصلك برسالة نصية أو بالبريد الإلكتروني. | Saisissez le numéro reçu par SMS ou par e-mail. | [ ] |
 | `tracking.empty.title` | أين طردك؟ | Où est votre colis ? | [ ] |

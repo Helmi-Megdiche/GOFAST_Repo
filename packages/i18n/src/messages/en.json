@@ -162,6 +162,14 @@
       "installer": {
         "title": "Install GOFAST on your phone | GOFAST",
         "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
+      },
+      "proPoints": {
+        "title": "Pickup points | GOFAST",
+        "description": "Your company's pickup points at GOFAST."
+      },
+      "proTeam": {
+        "title": "Team | GOFAST",
+        "description": "The people of your company at GOFAST."
       }
     },
     "cityPage": {
@@ -1425,7 +1433,9 @@
       "import": "Import",
       "cod": "Cash on delivery",
       "statements": "Statements",
-      "company": "Company"
+      "company": "Company",
+      "points": "Pickup points",
+      "team": "Team"
     },
     "home": {
       "title": "My account",
@@ -3728,5 +3738,96 @@
       "invoiceDate": "Invoice date"
     },
     "noReference": "No reference"
+  },
+  "pickupPoints": {
+    "title": "Pickup points",
+    "loading": "Loading your pickup points…",
+    "error": {
+      "title": "We could not load your pickup points.",
+      "retry": "Try again"
+    },
+    "add": "Add a point",
+    "empty": "No pickup point yet.",
+    "landmark": "Landmark: <landmark></landmark>",
+    "edit": "Edit",
+    "editLabel": "Edit {label}",
+    "remove": "Delete",
+    "removeLabel": "Delete {label}",
+    "removed": "Pickup point deleted.",
+    "gone": "This point was already deleted. The list has been updated.",
+    "removeFailed": "Deleting failed. Try again.",
+    "form": {
+      "addTitle": "Add a pickup point",
+      "editTitle": "Edit the pickup point",
+      "label": "Point name",
+      "labelHint": "For example: Shop, Warehouse.",
+      "text": "Address",
+      "landmark": "Landmark (optional)",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Pickup point saved.",
+      "network": "Saving failed. Check the list, then try again."
+    },
+    "removeDialog": {
+      "title": "Delete this pickup point?",
+      "text": "<label></label> will be removed from the list. Orders already placed do not change.",
+      "confirm": "Yes, delete",
+      "keep": "No, keep it"
+    }
+  },
+  "team": {
+    "title": "Team",
+    "loading": "Loading your team…",
+    "error": {
+      "title": "We could not load your team.",
+      "retry": "Try again"
+    },
+    "tableLabel": "Team members",
+    "columns": {
+      "name": "Name",
+      "phone": "Phone",
+      "email": "E-mail",
+      "role": "Role",
+      "actions": "Actions"
+    },
+    "roles": {
+      "admin": "Administrator",
+      "user": "User"
+    },
+    "roleHint": "An administrator manages the team and the pickup points. A user views them and places orders.",
+    "pending": "Invitation pending",
+    "noName": "No name",
+    "noEmail": "None",
+    "manage": "Manage",
+    "manageLabel": "Manage {name}",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}",
+    "removed": "Person removed from the team.",
+    "gone": "This person is no longer in the team. The list has been updated.",
+    "removeFailed": "Removing failed. Try again.",
+    "lastAdmin": "The company must keep at least one administrator. Make someone else an administrator first.",
+    "cancel": "Cancel",
+    "failed": "Saving failed. Check the list, then try again.",
+    "invite": {
+      "open": "Invite",
+      "title": "Invite a person",
+      "hint": "No message is sent. The person chooses a password with \"Forgotten password\" on this number, then signs in.",
+      "email": "E-mail (optional)",
+      "submit": "Add to the team",
+      "done": "Person added to the team.",
+      "phoneTaken": "An account already uses this number.",
+      "emailTaken": "An account already uses this e-mail address."
+    },
+    "role": {
+      "title": "Role of <name></name>",
+      "save": "Save",
+      "saved": "Role saved."
+    },
+    "removeDialog": {
+      "title": "Remove this person?",
+      "text": "<name></name> will no longer act for the company. Orders already placed stay with the company.",
+      "confirm": "Yes, remove",
+      "keep": "No, keep"
+    }
   }
 }

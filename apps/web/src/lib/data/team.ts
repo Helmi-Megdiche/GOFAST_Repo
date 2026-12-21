@@ -1,0 +1,196 @@
+import { normalizePhone } from "@fastgo/domain";
+import {
+  allTeamRows,
+  findByEmail,
+  findByPhone,
+  isClosedSession,
+  saveTeamRow,
+  teamMember,
+  type TeamRow,
+} from "./accounts";
+import type { SavedAddress } from "./address-book";
+import { FIXTURE_PICKUP_POINTS } from "./fixtures/pickup-points";
+import { readTable, writeRow } from "./mock-db";
+import type { Session } from "./session";
+
+/**
+ * The mock of the merchant team and pickup points (MER6, PRO-01, PRO-03, EX12): the refusals of
+ * /v1/me/team and /v1/me/pickup-points. Every write reads the stored role, never the session's
+ * (RV-19).
+ */
+export type TeamRole = "admin" | "user";
+
+export type TeamMember = {
+  /** The person's own account: what `Session.userId` holds for them. */
+  accountId: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  role: TeamRole;
+  /** False while an invited person has not chosen a password. */
+  passwordSet: boolean;
+  joinedAt: string;
+};
+
+export type TeamInvite = { name: string; phone: string; email: string | null; role: TeamRole };
+
+/** A pickup point has the fields of a saved address: a label, the text, a landmark. No zone (R201). */
+export type PickupPoint = SavedAddress;
+export type PickupPointInput = Omit<PickupPoint, "id">;
+
+export type MerchantResult<T> =
+  | { status: "ok"; value: T }
+  | { status: "invalid"; fields: string[] }
+  | { status: "forbidden" }
+  | { status: "notFound" }
+  /** 409: the company keeps at least one admin. */
+  | { status: "lastAdmin" }
+  /** 422: the phone or the e-mail already has an account (R101). */
+  | { status: "taken"; fields: ("phone" | "email")[] }
+  /** 409: the idempotency key was used with another content. */
+  | { status: "keyReused" };
+
+/** The signed-in person as stored now: null when they are no longer a member. */
+export function currentMember(session: Session): TeamRow | null {
+  return isClosedSession(session) ? null : teamMember(session.accountId, session.userId);
+}
+
+const toMember = (row: TeamRow): TeamMember => ({
+  accountId: row.userId,
+  name: row.name,
+  phone: row.phone,
+  email: row.email,
+  role: row.role,
+  passwordSet: row.passwordSet,
+  joinedAt: row.joinedAt,
+});
+
+const members = (accountId: string) =>
+  allTeamRows().filter((row) => row.accountId === accountId && !row.removed);
+
+export function listTeam(session: Session): TeamMember[] {
+  return members(session.accountId).map(toMember);
+}
+
+const forbidden = { status: "forbidden" } as const;
+const notFound = { status: "notFound" } as const;
+const isAdmin = (session: Session) => currentMember(session)?.role === "admin";
+
+export function inviteMember(session: Session, input: TeamInvite): MerchantResult<TeamMember> {
+  if (!isAdmin(session)) return forbidden;
+  const name = input.name.trim();
+  const phone = normalizePhone(input.phone);
+  const email = input.email?.trim().toLowerCase() || null;
+  if (!name) return { status: "invalid", fields: ["name"] };
+  if (!phone) return { status: "invalid", fields: ["phone"] };
+  const rows = allTeamRows();
+  const taken: ("phone" | "email")[] = [];
+  if (findByPhone(phone) || rows.some((row) => row.phone === phone)) taken.push("phone");
+  if (email && (findByEmail(email) || rows.some((row) => row.email?.toLowerCase() === email))) {
+    taken.push("email");
+  }
+  if (taken.length > 0) return { status: "taken", fields: taken };
+  const row: TeamRow = {
+    userId: `usr-${crypto.randomUUID()}`,
+    accountId: session.accountId,
+    name,
+    phone,
+    email,
+    role: input.role,
+    passwordSet: false,
+    joinedAt: new Date().toISOString(),
+    removed: false,
+  };
+  saveTeamRow(row);
+  return { status: "ok", value: toMember(row) };
+}
+
+const isLastAdmin = (row: TeamRow) =>
+  row.role === "admin" &&
+  members(row.accountId).filter((other) => other.role === "admin").length === 1;
+
+export function changeMemberRole(
+  session: Session,
+  id: string,
+  role: TeamRole,
+): MerchantResult<TeamMember> {
+  if (!isAdmin(session)) return forbidden;
+  const row = teamMember(session.accountId, id);
+  if (!row) return notFound;
+  if (role !== "admin" && isLastAdmin(row)) return { status: "lastAdmin" };
+  const next = { ...row, role };
+  saveTeamRow(next);
+  return { status: "ok", value: toMember(next) };
+}
+
+export function removeTeamMember(session: Session, id: string): MerchantResult<null> {
+  if (!isAdmin(session)) return forbidden;
+  const row = allTeamRows().find(
+    (other) => other.accountId === session.accountId && other.userId === id,
+  );
+  if (!row) return notFound;
+  // Removing a removed member again answers like the first time.
+  if (row.removed) return { status: "ok", value: null };
+  if (isLastAdmin(row)) return { status: "lastAdmin" };
+  saveTeamRow({ ...row, removed: true });
+  return { status: "ok", value: null };
+}
+
+export const PICKUP_POINTS = "fg.mock.pickupPoints";
+
+type PointRow = PickupPoint & { accountId: string; archived?: boolean };
+
+/** The fixtures, overridden and extended by the saved rows. Archived rows are kept, never listed. */
+function pointRows(accountId: string): PointRow[] {
+  const saved = readTable<PointRow>(PICKUP_POINTS);
+  const added = Object.values(saved).filter(
+    (row) => !FIXTURE_PICKUP_POINTS.some((point) => point.id === row.id),
+  );
+  return [...FIXTURE_PICKUP_POINTS.map((point) => saved[point.id] ?? point), ...added].filter(
+    (row) => row.accountId === accountId,
+  );
+}
+
+const toPoint = ({ id, label, text, landmark }: PointRow): PickupPoint => ({
+  id,
+  label,
+  text,
+  landmark,
+});
+
+export function listPickupPoints(session: Session): PickupPoint[] {
+  return pointRows(session.accountId)
+    .filter((row) => !row.archived)
+    .map(toPoint);
+}
+
+/** `id` null creates one. Another company's point and a deleted one answer `notFound`. */
+export function savePickupPoint(
+  session: Session,
+  id: string | null,
+  input: PickupPointInput,
+): MerchantResult<PickupPoint> {
+  if (!isAdmin(session)) return forbidden;
+  const fields = (["label", "text"] as const).filter((name) => !input[name].trim());
+  if (fields.length > 0) return { status: "invalid", fields };
+  if (id !== null && !pointRows(session.accountId).some((row) => row.id === id && !row.archived)) {
+    return notFound;
+  }
+  const row: PointRow = {
+    id: id ?? `pup-${crypto.randomUUID()}`,
+    accountId: session.accountId,
+    label: input.label.trim(),
+    text: input.text.trim(),
+    landmark: input.landmark.trim(),
+  };
+  writeRow(PICKUP_POINTS, row.id, row);
+  return { status: "ok", value: toPoint(row) };
+}
+
+export function archivePickupPoint(session: Session, id: string): MerchantResult<null> {
+  if (!isAdmin(session)) return forbidden;
+  const row = pointRows(session.accountId).find((other) => other.id === id);
+  if (!row) return notFound;
+  writeRow<PointRow>(PICKUP_POINTS, id, { ...row, archived: true });
+  return { status: "ok", value: null };
+}

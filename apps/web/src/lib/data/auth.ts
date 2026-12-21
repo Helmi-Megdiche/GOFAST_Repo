@@ -7,6 +7,7 @@ import {
   personLocale,
   sessionFor,
   sessionForMember,
+  teamMember,
 } from "./accounts";
 import { mockDelay } from "./delay";
 import { FIXTURE_PASSWORD } from "./fixtures/accounts";
@@ -25,9 +26,16 @@ export type SignInResult =
  */
 export async function signIn(identifier: string, password: string): Promise<SignInResult> {
   await mockDelay();
-  const member = normalizePhone(identifier) ? findTeamMemberByPhone(identifier) : null;
+  const byPhone = normalizePhone(identifier) ? findTeamMemberByPhone(identifier) : null;
   const account = normalizePhone(identifier) ? findByPhone(identifier) : findByEmail(identifier);
-  const session = member ? sessionForMember(member) : account ? sessionFor(account) : null;
+  // A merchant signs in as a member of the company: a removed holder has no session (MER6).
+  const member =
+    byPhone ?? (account?.kind === "merchant" ? teamMember(account.id, account.id) : null);
+  const session = member
+    ? sessionForMember(member)
+    : account && account.kind !== "merchant"
+      ? sessionFor(account)
+      : null;
   if (!session || password !== FIXTURE_PASSWORD) return { status: "invalidCredentials" };
   setSession(session);
   // A Google sign-in left half-way must not finish later on top of this session.
