@@ -80,3 +80,58 @@ ContractList:
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+AccountPayment:
+  type: string
+  enum: [allowed, contractRequired, invoiceOverdue, creditLimitReached]
+  description: >-
+    Whether the company may order on account now (R104, R211). When several apply, the first wins: `contractRequired`, then
+    `invoiceOverdue`, then `creditLimitReached`; `createOrder` refuses in the same order. `contractRequired`: no approved contract (R104). `invoiceOverdue`: a
+    monthly invoice is unpaid after its `due_on`. `creditLimitReached`: nothing is left of the limit (`available_millimes` 0); an
+    order is still refused when its own total is above what is left (`creditLimitExceeded` on `createOrder`, a
+    different name on purpose: the order's refusal, not the company's state).
+CreditBalance:
+  type: object
+  required:
+    [
+      company_id,
+      credit_limit_millimes,
+      payment_terms_days,
+      outstanding_millimes,
+      open_orders_millimes,
+      unbilled_millimes,
+      invoiced_due_millimes,
+      available_millimes,
+      overdue_invoices,
+      account_payment,
+    ]
+  additionalProperties: false
+  properties:
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    credit_limit_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: The approved contract's limit, in millimes, tax included. Null without an approved contract.
+    payment_terms_days:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 365
+      description: The approved contract's payment terms. Null without an approved contract.
+    outstanding_millimes:
+      $ref: "common.yaml#/Money"
+      description: The encours, the sum of the three parts below.
+    open_orders_millimes:
+      $ref: "common.yaml#/Money"
+      description: Orders on account not ended yet (not delivered, returned, canceled or lost), at their accepted total.
+    unbilled_millimes:
+      $ref: "common.yaml#/Money"
+      description: Lines of the company's monthly drafts not yet issued (freight, cancel and return fees).
+    invoiced_due_millimes:
+      $ref: "common.yaml#/Money"
+      description: What the company's issued monthly invoices still owe (after credit notes and payments).
+    available_millimes:
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: The limit less the encours, never below 0. Null without an approved contract.
+    overdue_invoices:
+      type: integer
+      minimum: 0
+      description: Monthly invoices still owing something after their `due_on`.
+    account_payment: { $ref: "#/AccountPayment" }
