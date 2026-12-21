@@ -19,7 +19,7 @@ PaymentCreateRequest:
   type: object
   description: >-
     R608: the mode, the reference and the date of each payment, assigned to one invoice (A21 "Affecter à"). PROVISIONAL (INV3): one payment
-    pays one invoice; the proof document (FIN-05 "justificatif") comes with the back-office screens.
+    pays one invoice; the proof document (FIN-05 "justificatif") is attached afterwards with `POST /v1/payments/{id}/proof`.
   required: [invoice_id, amount_millimes, method, reference, paid_on]
   additionalProperties: false
   properties:
@@ -111,6 +111,34 @@ Payment:
       $ref: "common.yaml#/Money"
       description: What is still due on the invoice now, after every valid payment.
     invoice_status: { $ref: "invoice.yaml#/InvoiceStatus" }
+    proof:
+      oneOf: [{ $ref: "#/PaymentProof" }, { type: "null" }]
+      description: Null while no proof is attached. Optional only until the API sends it (INV5).
+PaymentProofInput:
+  type: object
+  description: A `multipart/form-data` body with one file part named `file`.
+  required: [file]
+  additionalProperties: false
+  properties:
+    file:
+      type: string
+      format: binary
+      description: One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes").
+PaymentProof:
+  type: object
+  description: The document attached to a payment (FIN-05 "justificatif"). Read the bytes with `GET /v1/payments/{id}/proof`.
+  required: [content_type, size_bytes, uploaded_at, uploaded_by]
+  additionalProperties: false
+  properties:
+    content_type:
+      type: string
+      enum: [application/pdf, image/jpeg, image/png]
+    size_bytes:
+      type: integer
+      minimum: 1
+      maximum: 5242880
+    uploaded_at: { $ref: "common.yaml#/UtcTimestamp" }
+    uploaded_by: { $ref: "#/PaymentActor" }
 PaymentActor:
   type: object
   description: A person named on a payment. `name` is null when the account was closed (R105 erases the name, the id stays).

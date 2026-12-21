@@ -225,6 +225,8 @@ paths:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
     $ref: paths/payment-cancel.yaml
+  /v1/payments/{id}/proof:
+    $ref: paths/payment-proof.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:
