@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@fastgo/config": "workspace:*",
+    "@fastgo/ui": "workspace:*",
     "@types/busboy": "^1.5.5",
     "@types/node": "^24.0.0",
     "@types/pdfkit": "^0.17.7",

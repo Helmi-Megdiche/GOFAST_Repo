@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import { PRINT_COLORS } from "@fastgo/ui/print-colors";
 import { directionOf, visualRuns, type Direction } from "./bidi.ts";
 import type { DocumentModel, Field, Value } from "./model.ts";
 
@@ -16,18 +17,18 @@ const FONTS = {
   arabicBold: file("noto-sans-arabic/600SemiBold/NotoSansArabic_600SemiBold.ttf"),
 };
 
-/** Print colors of the mockups (`--n`, `--t2`, `--ln`, `--o`). A PDF reads no CSS variable. */
-const INK = [42, 48, 60] as [number, number, number];
-const SOFT = [90, 99, 114] as [number, number, number];
-const RULE = [217, 221, 227] as [number, number, number];
-const ACCENT = [240, 114, 30] as [number, number, number];
+/** Print colors from the design tokens (packages/ui, tested against tokens.css). pdfkit takes the hex strings as they are. */
+const INK = PRINT_COLORS.ink;
+const SOFT = PRINT_COLORS.muted;
+const RULE = PRINT_COLORS.line;
+const ACCENT = PRINT_COLORS.accent;
 
 const PAGE = { width: 595.28, height: 841.89, margin: 48 };
 const WIDTH = PAGE.width - 2 * PAGE.margin;
 const FOOTER_TOP = PAGE.height - PAGE.margin - 24;
 const QR_SIDE = 84;
 
-type Style = { size?: number; bold?: boolean; color?: [number, number, number] };
+type Style = { size?: number; bold?: boolean; color?: string };
 /** A column measured from the start side of the page, and which of its sides the text holds to. */
 type Box = { at: number; width: number; align?: "start" | "end" };
 

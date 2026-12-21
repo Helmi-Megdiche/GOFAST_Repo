@@ -269,6 +269,9 @@ importers:
       '@fastgo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@fastgo/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@types/busboy':
         specifier: ^1.5.5
         version: 1.5.5

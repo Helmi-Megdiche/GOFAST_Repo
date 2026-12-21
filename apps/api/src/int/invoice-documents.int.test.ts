@@ -269,14 +269,16 @@ describe("ESP-05 EX09: the invoice PDF", () => {
     }
   });
 
-  it("DR25: the finance roles download the invoice and the receipt; the other roles get 403, no session 401", async () => {
+  it("DR25 DR26: the finance roles download the invoice, only the accountant the receipt; the other roles get 403, no session 401", async () => {
     const c = await customer();
     const inv = await invoice(c, "2026-12-02T09:00:00Z");
     expect((await pay(inv)).statusCode).toBe(201);
     for (const role of STAFF) {
       const w = await person(role);
       expectPdf(await get(`/v1/invoices/${inv}/pdf`, w.cookie), NAME);
-      expectPdf(await get(`/v1/invoices/${inv}/receipt`, w.cookie), RECEIPT);
+      const receipt = await get(`/v1/invoices/${inv}/receipt`, w.cookie);
+      if (role === "accountant") expectPdf(receipt, RECEIPT);
+      else expect(receipt.statusCode, role).toBe(403);
     }
     for (const role of REFUSED) {
       const w = await person(role);
