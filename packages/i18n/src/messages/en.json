@@ -2998,6 +2998,10 @@
         "scanDown": "The file scan is unavailable. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
       }
     },
     "payments": {
@@ -3083,7 +3087,11 @@
       "emptyInvoice": "No payment recorded on this invoice.",
       "dateMethod": "<date></date> · {method}",
       "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
-      "emptyNone": "No payment recorded yet."
+      "emptyNone": "No payment recorded yet.",
+      "receipt": {
+        "label": "Receipt",
+        "of": "Receipt {number}"
+      }
     }
   },
   "driverApp": {

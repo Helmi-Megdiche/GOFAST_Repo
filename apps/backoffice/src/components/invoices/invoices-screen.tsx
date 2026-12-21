@@ -45,7 +45,14 @@ import {
 } from "@/lib/invoices-filters";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { CreditStatusBadge, InvoiceStatusBadge, MoreFooter, usePagedList } from "./shared";
+import {
+  CreditNotePdfLink,
+  CreditStatusBadge,
+  InvoicePdfLink,
+  InvoiceStatusBadge,
+  MoreFooter,
+  usePagedList,
+} from "./shared";
 
 /**
  * A19 (FIN-04, FIN-07, DR25): the invoices, newest first. The address is the source of truth: the chip (`vue`), the exact invoice number
@@ -213,13 +220,16 @@ function InvoiceTable({
                   <InvoiceStatusBadge status={invoice.status} />
                 </Td>
                 <Td label={t("columns.action")}>
-                  <Link
-                    href={`/factures/${invoice.id}`}
-                    aria-label={t("openOf", { number: invoice.number })}
-                    className="font-semibold text-orange-dark underline"
-                  >
-                    {t("open")}
-                  </Link>
+                  <div className="flex flex-wrap gap-3">
+                    <Link
+                      href={`/factures/${invoice.id}`}
+                      aria-label={t("openOf", { number: invoice.number })}
+                      className="font-semibold text-orange-dark underline"
+                    >
+                      {t("open")}
+                    </Link>
+                    <InvoicePdfLink id={invoice.id} number={invoice.number} />
+                  </div>
                 </Td>
               </Tr>
             ))}
@@ -271,6 +281,9 @@ function CreditTable({
               <Th>{t("credit.columns.reason")}</Th>
               <Th>{t("credit.columns.status")}</Th>
               <Th>{t("credit.columns.date")}</Th>
+              <Th>
+                <span className="sr-only">{t("columns.action")}</span>
+              </Th>
             </Tr>
           </THead>
           <TBody>
@@ -301,6 +314,9 @@ function CreditTable({
                 </Td>
                 <Td label={t("credit.columns.date")}>
                   <DateTime value={creditNoteDate(note)} style="date" />
+                </Td>
+                <Td label={t("columns.action")}>
+                  <CreditNotePdfLink note={note} />
                 </Td>
               </Tr>
             ))}

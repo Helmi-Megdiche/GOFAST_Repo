@@ -804,6 +804,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.numberLabel` | رقم الفاتورة | Numéro de facture | [ ] |
 | `backoffice.invoices.open` | فتح | Ouvrir | [ ] |
 | `backoffice.invoices.openOf` | فتح الفاتورة {number} | Ouvrir la facture {number} | [ ] |
+| `backoffice.invoices.pdf.label` | PDF | PDF | [ ] |
+| `backoffice.invoices.pdf.of` | PDF {number} | PDF {number} | [ ] |
 | `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.invoices.search` | بحث | Chercher | [ ] |
@@ -1182,6 +1184,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.proof.missing` | تم تسجيل الدفعة لكن لم تُرسل وثيقة الإثبات. أضفها من جديد. | Le règlement est enregistré, mais son justificatif n'a pas été envoyé. Ajoutez-le de nouveau. | [ ] |
 | `backoffice.payments.proof.none` | لا شيء | Aucun | [ ] |
 | `backoffice.payments.proof.sending` | جارٍ إرسال وثيقة الإثبات… | Envoi du justificatif… | [ ] |
+| `backoffice.payments.receipt.label` | وصل | Reçu | [ ] |
+| `backoffice.payments.receipt.of` | وصل {number} | Reçu {number} | [ ] |
 | `backoffice.payments.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.payments.status.canceled` | ملغاة | Annulé | [ ] |
 | `backoffice.payments.status.valid` | صالحة | Valide | [ ] |

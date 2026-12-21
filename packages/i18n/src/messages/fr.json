@@ -2998,6 +2998,10 @@
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
       }
     },
     "payments": {
@@ -3083,7 +3087,11 @@
       "emptyInvoice": "Aucun règlement enregistré sur cette facture.",
       "dateMethod": "<date></date> · {method}",
       "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
-      "emptyNone": "Aucun règlement enregistré pour le moment."
+      "emptyNone": "Aucun règlement enregistré pour le moment.",
+      "receipt": {
+        "label": "Reçu",
+        "of": "Reçu {number}"
+      }
     }
   },
   "driverApp": {

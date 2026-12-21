@@ -2998,6 +2998,10 @@
         "scanDown": "فحص الملف غير متاح. أعد المحاولة بعد قليل.",
         "invalid": "المعلومات المرسلة غير صالحة.",
         "unavailable": "الخدمة لا تستجيب. أعد المحاولة."
+      },
+      "pdf": {
+        "label": "PDF",
+        "of": "PDF {number}"
       }
     },
     "payments": {
@@ -3083,7 +3087,11 @@
       "emptyInvoice": "لا توجد دفعة مسجّلة على هذه الفاتورة.",
       "dateMethod": "<date></date> · {method}",
       "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
-      "emptyNone": "لا توجد أي دفعة مسجّلة بعد."
+      "emptyNone": "لا توجد أي دفعة مسجّلة بعد.",
+      "receipt": {
+        "label": "وصل",
+        "of": "وصل {number}"
+      }
     }
   },
   "driverApp": {

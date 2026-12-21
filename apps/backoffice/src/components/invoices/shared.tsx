@@ -1,13 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import { Alert, Badge, Button, type BadgeTone } from "@fastgo/ui";
 import type { ApiClient } from "@/lib/api";
 import { createAttemptKeys } from "@/lib/cash";
 import type { CreditNoteStatus, InvoiceStatus } from "@/lib/invoices-filters";
 import type { PaymentStatus } from "@/lib/payments-filters";
-import type { ListAnswer, StepAnswer } from "@/lib/invoices";
+import {
+  creditNotePdfHref,
+  invoicePdfHref,
+  receiptHref,
+  type CreditNote,
+  type ListAnswer,
+  type StepAnswer,
+} from "@/lib/invoices";
 import { useSession } from "../session";
 
 const INVOICE_TONE: Record<InvoiceStatus, BadgeTone> = {
@@ -22,6 +30,69 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
     <Badge tone={INVOICE_TONE[status]} icon={status === "paid" ? "check" : undefined}>
       {t(status)}
     </Badge>
+  );
+}
+
+const DOCUMENT_LINK = "font-semibold text-orange-dark underline";
+
+/** ESP-05: a PDF of the API as a plain download link. The accessible name carries the number, so several on one page are distinct. */
+export function InvoicePdfLink({ id, number }: { id: string; number: string }) {
+  const t = useTranslations("backoffice.invoices.pdf");
+  const locale = useLocale() as Locale;
+  return (
+    <a
+      href={invoicePdfHref(id, locale)}
+      download
+      aria-label={t("of", { number })}
+      className={DOCUMENT_LINK}
+    >
+      {t("label")}
+    </a>
+  );
+}
+
+/** An issued credit note only (the API refuses the others); nothing otherwise. */
+export function CreditNotePdfLink({
+  note,
+}: {
+  note: Pick<CreditNote, "id" | "status" | "number">;
+}) {
+  const t = useTranslations("backoffice.invoices.pdf");
+  const locale = useLocale() as Locale;
+  if (note.status !== "issued" || !note.number) return null;
+  return (
+    <a
+      href={creditNotePdfHref(note.id, locale)}
+      download
+      aria-label={t("of", { number: note.number })}
+      className={`self-start ${DOCUMENT_LINK}`}
+    >
+      {t("label")}
+    </a>
+  );
+}
+
+/** The receipt of an invoice's valid payments (DR26: render it for the accountant only, and only when there is one). */
+export function ReceiptLink({
+  invoiceId,
+  number,
+  className = "",
+}: {
+  invoiceId: string;
+  number: string;
+  className?: string;
+}) {
+  const t = useTranslations("backoffice.payments.receipt");
+  const locale = useLocale() as Locale;
+  return (
+    <a
+      href={receiptHref(invoiceId, locale)}
+      download
+      aria-label={t("of", { number })}
+      className={`${DOCUMENT_LINK} ${className}`}
+    >
+      {t("label")}
+    </a>
   );
 }
 
