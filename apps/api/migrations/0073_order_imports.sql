@@ -1,4 +1,4 @@
--- MER5 (PRO-02, T08, EX08; numbered 0072: main's highest is 0071, INV5's payment proofs): the reports of the order imports of a merchant.
+-- MER5 (PRO-02, T08, EX08; numbered 0073: main's highest is 0072, MER2's monthly invoices): the reports of the order imports of a merchant.
 --
 -- One row per import and one per data line of the file: what `POST /v1/order-imports` answered, read again by `GET /v1/order-imports/{id}`.
 -- The file itself is never stored. PROVISIONAL (MER5): the report keeps the recipient name and the city as written (to tell the lines apart on

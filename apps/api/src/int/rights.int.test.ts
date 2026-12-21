@@ -255,7 +255,7 @@ const EXPECTED: Record<string, Expect> = {
   // INV5 (0071) RV-21, DR26: the proofs of the payments. The app reads them under RLS (the accountant only) and writes none:
   // attach_payment_proof (definer of fastgo_invoice_writer) does. Nothing for the read-only login.
   "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
-  // MER5 (0072): the reports of the order imports. Read under RLS (the company's own); written whole by `record_order_import` of fastgo_order_writer.
+  // MER5 (0073): the reports of the order imports. Read under RLS (the company's own); written whole by `record_order_import` of fastgo_order_writer.
   // Nothing for the read-only login (names of recipients).
   "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
   "core.order_import_lines": { app: ["SELECT"], ro: "none", rls: true },
@@ -1021,7 +1021,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // MER5 (0072): the report of an import, written once by record_order_import (`id` is read by its ON CONFLICT).
+  // MER5 (0073): the report of an import, written once by record_order_import (`id` is read by its ON CONFLICT).
   "core.order_imports": { t: ["INSERT"], c: { SELECT: ["id"] } },
   "core.order_import_lines": { t: ["INSERT"] },
   // GH-293 (0046): the names of the two zones of an order in the queue.
