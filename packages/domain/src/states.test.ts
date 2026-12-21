@@ -611,6 +611,39 @@ describe("checkStaffParcelMove (R2, R501, DR10): what staff may do with a parcel
   });
 });
 
+describe("INV4 R501 R606 DR10: handBack, the sender gets a returning parcel back", () => {
+  const STATUSES: ParcelStatus[] = [
+    "to_collect",
+    "taken",
+    "at_depot",
+    "in_transit",
+    "delivery_failed",
+    "returning",
+    "handed_over",
+    "returned",
+    "lost",
+    "canceled",
+  ];
+
+  it("handBack goes from returning to returned only; every other state is refused with notReturning (literals, RV-12)", () => {
+    expect(STAFF_PARCEL_MOVES.handBack.to).toBe("returned");
+    expect([...STAFF_PARCEL_MOVES.handBack.from]).toEqual(["returning"]);
+    for (const status of STATUSES) {
+      const got = checkStaffParcelMove("handBack", { status, attempts: 0 });
+      if (status === "returning") expect(got).toEqual({ ok: true });
+      else expect([status, got]).toEqual([status, { refused: "notReturning" }]);
+    }
+  });
+
+  it("the order outcome after the last parcel is handed back: returned, or partially_delivered with a delivered sibling; not final while another is open", () => {
+    expect(nextOrderOutcome("in_transit", ["returned"]).status).toBe("returned");
+    expect(nextOrderOutcome("in_transit", ["returned", "handed_over"]).status).toBe(
+      "partially_delivered",
+    );
+    expect(nextOrderOutcome("in_transit", ["returned", "in_transit"]).status).toBe("in_transit");
+  });
+});
+
 describe("R4 B1 DR08: staff unassign a pickup mission (RV-04)", () => {
   const STATES: MissionStatus[] = [
     "proposed",

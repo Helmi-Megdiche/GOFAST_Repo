@@ -70,6 +70,8 @@ const DISPATCH = new Set([
   "retryParcel",
   "foundParcel",
   "returnParcel",
+  // INV4 (R501, R606): the hand-back to the sender; the contract roles and `core.lock_parcel` decide.
+  "handBackParcel",
   "assignMission",
   "unassignMission",
   "rescheduleOrder",
@@ -105,7 +107,8 @@ const INVOICES = new Set([
  * INV3 (FIN-05, R608, DR26): the offline payments. The contract roles say who may call (the accountant); the definers of 0067 check the STORED role
  * again (42501) and answer "not found" for an unknown payment.
  */
-const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment"]);
+// INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
+const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment", "createRefund"]);
 
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`

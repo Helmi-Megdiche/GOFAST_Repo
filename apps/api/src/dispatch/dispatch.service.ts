@@ -20,6 +20,7 @@ export type LossValidateIn = components["schemas"]["LossValidate"];
 export type LossDeclarationOut = components["schemas"]["LossDeclaration"];
 export type ParcelMoveIn = components["schemas"]["ParcelMove"];
 export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
+export type ParcelHandBackIn = components["schemas"]["ParcelHandBack"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
 export type RescheduleIn = components["schemas"]["OrderReschedule"];
 export type RescheduleOut = components["schemas"]["OrderRescheduled"];
@@ -127,6 +128,16 @@ export type ParcelMoveDecision =
       orderFrom: OrderStatus;
       orderTo: OrderStatus;
       /** The note of the event (R3): required for a return, null for a retry and a found. */
+      reasonNote: string | null;
+    }
+  | {
+      /** INV4 (R501, R606): `returning` -> `returned`, with who was at fault; the database writes the return charge. */
+      kind: "handBack";
+      from: ParcelStatus;
+      orderFrom: OrderStatus;
+      orderTo: OrderStatus;
+      fault: ParcelHandBackIn["fault"];
+      /** The note of the event: the reason (required when GOFAST is at fault), else the optional note. */
       reasonNote: string | null;
     };
 
@@ -384,11 +395,49 @@ export class DispatchService {
     return this.staffMove(actor, id, "return", body, noteOf("reason", body.reason));
   }
 
+  /**
+   * INV4 (R501, R606, R607, DR10): staff record that a `returning` parcel is back with the sender. `fault` says who caused the return; with
+   * `gofast` the reason is required (400 before anything is read, RV-22). Replay by state: already `returned`, 200, nothing written.
+   */
+  async handBackParcel(actor: Actor, id: string, body: ParcelHandBackIn): Promise<ParcelMoveOut> {
+    const note = noteOf("reason", body.reason);
+    if (body.fault === "gofast" && (note === null || note.trim() === ""))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "required" }]);
+    const to = STAFF_PARCEL_MOVES.handBack.to;
+    return this.d.port.moveParcel(
+      actor,
+      id,
+      (f) => {
+        if (f.parcelStatus === to)
+          return {
+            kind: "replay",
+            parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
+          };
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        const checked = checkStaffParcelMove("handBack", {
+          status: f.parcelStatus,
+          attempts: f.attempts,
+        });
+        if ("refused" in checked) throw conflict("from", "notReturning");
+        const after = f.parcels.map((p) => (p.id === id ? to : p.status));
+        return {
+          kind: "handBack",
+          from: f.parcelStatus,
+          orderFrom: f.orderStatus,
+          orderTo: nextOrderOutcome(f.orderStatus, after).status,
+          fault: body.fault,
+          reasonNote: note,
+        };
+      },
+      this.now,
+    );
+  }
+
   /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */
   private staffMove(
     actor: Actor,
     id: string,
-    kind: StaffParcelMove,
+    kind: Exclude<StaffParcelMove, "handBack">,
     body: ParcelMoveIn,
     reasonNote: string | null,
   ): Promise<ParcelMoveOut> {
