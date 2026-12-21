@@ -43,7 +43,10 @@ InvoiceFields:
     issued_at: { $ref: "common.yaml#/UtcTimestamp" }
     customer_id:
       $ref: "common.yaml#/ResourceId"
-      description: The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail.
+      description: >-
+        The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. A monthly invoice
+        (MER2, `period` given) bills orders of several members: its customer is the company's oldest member when it is issued
+        (PROVISIONAL, MER2, as INV1 does for a company order whose creator is no longer a member).
     net_millimes: { $ref: "common.yaml#/Money" }
     vat_millimes:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
@@ -58,6 +61,16 @@ InvoiceFields:
       $ref: "common.yaml#/Money"
       description: What is still to pay. Equal to the total while no payment is recorded (INV3).
     status: { $ref: "#/InvoiceStatus" }
+    period:
+      $ref: "invoice-draft.yaml#/InvoicePeriod"
+      description: >-
+        MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none.
+    due_on:
+      type: [string, "null"]
+      format: date
+      description: >-
+        MER2: the date in Africa/Tunis after which the invoice is late (R211): the issue date plus the contract's `payment_terms_days`.
+        Null on a per-order invoice, due when the order ends. Optional only until the API sends it (MER2).
 InvoiceLine:
   type: object
   required: [order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate]
