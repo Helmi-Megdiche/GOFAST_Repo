@@ -233,7 +233,14 @@ export const ROWS: Row[] = [
     id: "DR25",
     letters: { Dir: "V", Ops: "V", SC: "V", Cpt: "G", Adm: "V" },
     // INV1: the invoices are made by the database; the routes read them (Cpt "G" will manage payments, INV3).
-    operations: [read("listInvoices"), read("getInvoice")],
+    // INV7 (ESP-05): the PDFs of the invoice, its receipt and an issued credit note are reading too.
+    operations: [
+      read("listInvoices"),
+      read("getInvoice"),
+      read("getInvoicePdf"),
+      read("getInvoiceReceipt"),
+      read("getCreditNotePdf"),
+    ],
   },
   {
     id: "DR26",
@@ -337,7 +344,13 @@ export const ROWS: Row[] = [
   {
     id: "EX09",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [read("listInvoices"), read("getInvoice")],
+    operations: [
+      read("listInvoices"),
+      read("getInvoice"),
+      read("getInvoicePdf"),
+      read("getInvoiceReceipt"),
+      read("getCreditNotePdf"),
+    ],
   },
   {
     id: "EX10",

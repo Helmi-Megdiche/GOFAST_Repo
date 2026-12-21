@@ -152,7 +152,7 @@ describe("T26 DR26: who enters and cancels a payment", () => {
     expect(await paymentsCount()).toBe(before);
   });
 
-  it("DR26 RV-21: the app login writes nothing in the payments table; only the accountant reads it", async () => {
+  it("DR26 RV-21: the app login writes nothing in the payments table; it is read with its invoice (DR25)", async () => {
     const inv = await invoiced();
     const p = await pay(inv.invoice, 1000);
     expect(
@@ -176,17 +176,15 @@ describe("T26 DR26: who enters and cancels a payment", () => {
     expect(
       (await asApp(db, acc(), "select id from gestion.payments where id = $1", [p.id])).length,
     ).toBe(1);
-    for (const role of ["management", "operations", "admin", "customer_service"]) {
-      const id = await account(db, role);
-      expect(
-        (await asApp(db, { user: id, role }, "select id from gestion.payments")).length,
-        role,
-      ).toBe(0);
-    }
-    expect(
-      (await asApp(db, { user: priv.owner, role: "individual" }, "select id from gestion.payments"))
-        .length,
-    ).toBe(0);
+    // INV7 (0070): a receipt reads the payments, so whoever reads the invoice reads them (DR25, EX09); writing stays the accountant's.
+    const seen = async (user: string, role: string) =>
+      (await asApp(db, { user, role }, "select id from gestion.payments where id = $1", [p.id]))
+        .length;
+    for (const role of ["management", "operations", "admin", "customer_service"])
+      expect(await seen(await account(db, role), role), role).toBe(1);
+    for (const role of ["agent", "logistics", "cashier", "driver", "individual"])
+      expect(await seen(await account(db, role), role), role).toBe(0);
+    expect(await seen(priv.owner, "individual")).toBe(1);
   });
 
   it("T26 R608 a cancel keeps the payment with who, when and why, writes an audit event, and the invoice is due again", async () => {

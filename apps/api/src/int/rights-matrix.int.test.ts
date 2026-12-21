@@ -756,6 +756,49 @@ const DEFS: Record<string, Def> = {
       url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
     }),
   },
+  // INV7 (ESP-05): the PDFs of the shared invoice of the caller's side.
+  getInvoicePdf: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}/pdf`,
+    }),
+  },
+  getInvoiceReceipt: {
+    success: 200,
+    prepare: async (actor) => {
+      // A receipt needs a payment: a fresh invoice, so the shared ones stay unpaid.
+      const invoice = await newInvoice(ownerOf(actor));
+      await q(
+        `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+         values ($1, 1000, 'cash', 'R-FAKE-3', current_date, 'manual', $2, now())`,
+        [invoice, actors.accountant!.id],
+      );
+      return { method: "GET", url: `/v1/invoices/${invoice}/receipt` };
+    },
+  },
+  getCreditNotePdf: {
+    success: 200,
+    prepare: async (actor) => {
+      const invoice = actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice;
+      const note = (
+        await q(
+          `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at)
+           values ($1, 1, 'erreur de tarif', $2, now()) returning id`,
+          [invoice, actors.customer_service!.id],
+        )
+      ).rows[0].id as string;
+      await q(
+        "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+        [note, actors.operations!.id],
+      );
+      await q(
+        `update gestion.credit_notes set status = 'issued', issued_by = $2, issued_at = now(), number = 'AV-2025-' || lpad((floor(random() * 9000000) + 1000000)::text, 7, '0') where id = $1`,
+        [note, actors.admin!.id],
+      );
+      return { method: "GET", url: `/v1/credit-notes/${note}/pdf` };
+    },
+  },
   // INV3 (DR26): the accountant enters, lists and cancels payments; every other role is refused before anything is written.
   createPayment: {
     success: 201,
