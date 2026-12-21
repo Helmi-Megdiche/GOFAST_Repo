@@ -10,6 +10,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
+import { paymentsOptions } from "../payments/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
@@ -112,6 +113,7 @@ beforeAll(async () => {
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
     invoicesOptions({ db }),
+    paymentsOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -747,6 +749,55 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
     }),
+  },
+  // INV3 (DR26): the accountant enters, lists and cancels payments; every other role is refused before anything is written.
+  createPayment: {
+    success: 201,
+    prepare: async () => {
+      const invoice = await newInvoice(actors.individual!);
+      return {
+        method: "POST",
+        url: "/v1/payments",
+        body: {
+          invoice_id: invoice,
+          amount_millimes: 1000,
+          method: "transfer",
+          reference: "VIR-FAKE-1",
+          paid_on: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+        },
+        key: randomUUID(),
+        snapshot: async () =>
+          String((await q("select count(*) as n from gestion.payments")).rows[0].n),
+      };
+    },
+  },
+  listPayments: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/payments" }) },
+  cancelPayment: {
+    success: 200,
+    prepare: async () => {
+      const invoice = await newInvoice(actors.individual!);
+      const payment = (
+        await q(
+          `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+           values ($1, 1000, 'cash', 'R-FAKE-1', current_date, 'manual', $2, now()) returning id`,
+          [invoice, actors.accountant!.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/payments/${payment}/cancel`,
+        body: { reason: "Erreur de saisie" },
+        key: randomUUID(),
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select canceled_at is null as valid from gestion.payments where id = $1", [
+                payment,
+              ])
+            ).rows,
+          ),
+      };
+    },
   },
   // INV2: a credit note made by other people each time (the three steps are three different persons, CC1), inserted by the owner.
   proposeCreditNote: {

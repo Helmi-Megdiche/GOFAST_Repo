@@ -246,8 +246,11 @@ describe("T24: the three steps of a credit note", () => {
     expect(i.json().number).toBe(
       `AV-${await tunisYear(`'${i.json().issued_at}'::timestamptz`)}-${i.json().number.slice(-7)}`,
     );
-    // R602: the invoice (due included: INV3 owns the settlement) is as it was.
-    expect(await invoiceRow(inv)).toBe(before);
+    // R602: the invoice keeps its amounts and its number; only the settlement (INV3, migration 0067) moves: 4000 credited, 6000 due, partial.
+    const after = JSON.parse(await invoiceRow(inv));
+    const was = JSON.parse(before);
+    expect({ ...after, due_millimes: was.due_millimes, status: was.status }).toEqual(was);
+    expect(after).toMatchObject({ due_millimes: "6000", status: "partial" });
   });
 
   it("DR22 DR23 DR24: each route refuses the other roles (403) and an anonymous call (401)", async () => {

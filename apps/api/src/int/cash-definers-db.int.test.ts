@@ -1289,6 +1289,10 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
           "cash_entries_guard",
           "cash_entries_amend",
           "cash_receipt_number",
+          // INV3 (0067): the trigger of the invoice writer that settles an invoice with the freight cash
+          "cash_entries_apply",
+          "invoice_apply_cash",
+          "invoices_apply_cash",
         ].includes(f.proname),
     );
     const app = new Set([

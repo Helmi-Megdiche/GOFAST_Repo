@@ -457,12 +457,16 @@ describe("GH-234 schema: cash_entries (append-only) and cash_receipts", () => {
     const mission = await seedMission(db, o.id, driver);
     await insertEntry(entry(session, driver, o.id, mission));
     await insertSession(sessionRow("closed", { driver_id: await freshDriver() }));
+    // INV3 (0067): payments reference the entries, so TRUNCATE is also stopped by the foreign key before the trigger runs.
     for (const stmt of [
       "update gestion.cash_entries set collected_millimes = 1",
       "delete from gestion.cash_entries",
       "truncate gestion.cash_entries",
     ])
-      await expectDbError(q(stmt), /append-only/);
+      await expectDbError(
+        q(stmt),
+        /append-only|cannot truncate a table referenced in a foreign key/,
+      );
     expect(await count("gestion.cash_entries", "session_id = $1", [session])).toBe(1);
   });
 

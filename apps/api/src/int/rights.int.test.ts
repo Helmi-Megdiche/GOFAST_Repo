@@ -243,6 +243,8 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
+  // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
+  "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
@@ -341,7 +343,12 @@ const ERASER: Record<string, Rights> = {
   },
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
   // GH-182: close_account reads the amount due (core.amount_due), its own rows only.
-  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+  "core.return_charges": {
+    c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
+  },
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
   "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
 };
@@ -442,7 +449,12 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
     },
   },
   "core.orders": { c: { SELECT: ["idempotency_scope", "owner_account_id"] } },
-  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+  "core.return_charges": {
+    c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
+  },
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
 };
 
 // GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
@@ -913,7 +925,12 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
   "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
-  "core.return_charges": { c: { SELECT: ["account_id", "amount_millimes", "settled_at"] } },
+  "core.return_charges": {
+    c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
+  },
+  // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
     c: {
       // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0039, who made each event); to_status: GH-26 (0038_dashboard) for the dashboard
@@ -1021,7 +1038,8 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const INVOICE_WRITER: Record<string, Rights> = {
-  "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"] } },
+  // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
+  "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "tax_number"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
@@ -1053,7 +1071,29 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
-  "gestion.invoices": { t: ["INSERT", "SELECT"] },
+  // INV3: the settle moves the status and the amount due (the guard of 0063 lets exactly these two change)
+  "gestion.invoices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["due_millimes", "status"] } },
+  "gestion.payments": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["cancel_reason", "canceled_at", "canceled_by"] },
+  },
+  // the freight the driver collected (read only), and the audit trail (insert only)
+  "gestion.cash_entries": {
+    c: {
+      SELECT: [
+        "collected_at",
+        "collected_millimes",
+        "driver_id",
+        "id",
+        "kind",
+        "order_id",
+        "session_id",
+      ],
+    },
+  },
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   // INV8 (0066): the TTN outbox (the guard trigger allows only its moves) and the two R604 alerts for the accountant (insert only).
   "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.staff_alerts": {

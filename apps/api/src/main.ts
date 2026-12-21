@@ -10,6 +10,7 @@ import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
+import { paymentsOptions } from "./payments/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
@@ -62,6 +63,8 @@ const dashboard = dashboardOptions({ db });
 const cash = cashOptions({ db });
 // INV1: the invoices (FIN-01), made by the database when an order ends.
 const invoices = invoicesOptions({ db });
+// INV3: the offline payments of the accountant (FIN-05, R608).
+const payments = paymentsOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
 // GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
 const drivers = driverOptions({
@@ -79,6 +82,7 @@ const merged = mergeOptions(
   dispatch,
   cash,
   invoices,
+  payments,
   drivers,
   contact,
   customers,

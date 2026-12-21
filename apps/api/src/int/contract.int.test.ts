@@ -11,6 +11,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
+import { paymentsOptions } from "../payments/wiring.ts";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
@@ -167,6 +168,7 @@ beforeAll(async () => {
     }),
     cashOptions(deps),
     invoicesOptions(deps),
+    paymentsOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
