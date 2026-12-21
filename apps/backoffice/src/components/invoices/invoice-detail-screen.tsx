@@ -37,6 +37,7 @@ import {
   proposeCreditNote,
   stepCreditNote,
   type CreditNote,
+  type Payment,
   type CreditStep,
   type InvoiceDetail,
   type InvoiceLine,
@@ -44,7 +45,14 @@ import {
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { CreditStatusBadge, InvoiceStatusBadge, PaymentStatusBadge, useStep } from "./shared";
+import {
+  CreditStatusBadge,
+  InvoiceStatusBadge,
+  MoreFooter,
+  PaymentStatusBadge,
+  usePagedList,
+  useStep,
+} from "./shared";
 
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 
@@ -298,18 +306,54 @@ function CreditNotesCard({
       ) : answer.items.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {answer.items.map((note) => (
-            <NoteRow
-              key={note.id}
-              note={note}
-              step={creditStep(role, note, personId)}
-              onDone={done}
-            />
-          ))}
-        </ul>
+        <CreditNoteList
+          answer={answer}
+          invoiceId={invoice.id}
+          role={role}
+          personId={personId}
+          onDone={done}
+        />
       )}
     </Card>
+  );
+}
+
+function CreditNoteList({
+  answer,
+  invoiceId,
+  role,
+  personId,
+  onDone,
+}: {
+  answer: { status: "ok"; items: CreditNote[]; nextCursor: string | null };
+  invoiceId: string;
+  role: BackofficeRole;
+  personId: string;
+  onDone: (kind: "approve" | "issue") => void;
+}) {
+  const paged = usePagedList(answer, (client, cursor) =>
+    fetchCreditNotes(client, { invoice_id: invoiceId }, cursor),
+  );
+  return (
+    <>
+      <ul className="flex flex-col gap-3">
+        {paged.items.map((note) => (
+          <NoteRow
+            key={note.id}
+            note={note}
+            step={creditStep(role, note, personId)}
+            onDone={onDone}
+          />
+        ))}
+      </ul>
+      <MoreFooter
+        count={paged.items.length}
+        hasMore={paged.hasMore}
+        busy={paged.busy}
+        failed={paged.failed}
+        onMore={() => void paged.more()}
+      />
+    </>
   );
 }
 
@@ -446,7 +490,6 @@ function ProposeForm({
 
 function PaymentsCard({ invoice }: { invoice: InvoiceDetail }) {
   const t = useTranslations("backoffice.payments");
-  const methods = useTranslations("backoffice.payments.methods");
   const { answer } = useRead(
     (client) => fetchPayments(client, { invoice_id: invoice.id }),
     `payments-${invoice.id}`,
@@ -469,45 +512,72 @@ function PaymentsCard({ invoice }: { invoice: InvoiceDetail }) {
       ) : answer.items.length === 0 ? (
         <p className="text-sm text-muted">{t("emptyInvoice")}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {answer.items.map((p) => (
-            <li
-              key={p.id}
-              className="flex flex-col gap-1 border-t border-line pt-3 text-sm first:border-t-0 first:pt-0"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">
-                  <DateOnly value={p.paid_on} /> · {methods(p.method)}
-                </span>
-                <PaymentStatusBadge status={p.status} />
-              </div>
-              <span>
-                <Money millimes={p.amount_millimes} />
-                {p.reference ? (
-                  <>
-                    {" · "}
-                    <Ltr mono>{p.reference}</Ltr>
-                  </>
-                ) : null}
-              </span>
-              <span className="text-muted">
-                {p.entered_by?.name ? <Name>{p.entered_by.name}</Name> : t("system")}
-              </span>
-              {p.proof ? (
-                <a
-                  href={proofHref(p.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("proof.downloadOf", { reference: p.reference ?? "" })}
-                  className="font-semibold text-orange-dark underline"
-                >
-                  {t("proof.download")}
-                </a>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <PaymentList answer={answer} invoiceId={invoice.id} />
       )}
     </Card>
+  );
+}
+
+function PaymentList({
+  answer,
+  invoiceId,
+}: {
+  answer: { status: "ok"; items: Payment[]; nextCursor: string | null };
+  invoiceId: string;
+}) {
+  const t = useTranslations("backoffice.payments");
+  const methods = useTranslations("backoffice.payments.methods");
+  const paged = usePagedList(answer, (client, cursor) =>
+    fetchPayments(client, { invoice_id: invoiceId }, cursor),
+  );
+  return (
+    <>
+      <ul className="flex flex-col gap-3">
+        {paged.items.map((p) => (
+          <li
+            key={p.id}
+            className="flex flex-col gap-1 border-t border-line pt-3 text-sm first:border-t-0 first:pt-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                {t.rich("dateMethod", {
+                  method: methods(p.method),
+                  date: () => <DateOnly value={p.paid_on} />,
+                })}
+              </span>
+              <PaymentStatusBadge status={p.status} />
+            </div>
+            <span>
+              {t.rich("amountReference", {
+                hasReference: p.reference ? "yes" : "no",
+                amount: () => <Money millimes={p.amount_millimes} />,
+                ref: () => <Ltr mono>{p.reference}</Ltr>,
+              })}
+            </span>
+            <span className="text-muted">
+              {p.entered_by?.name ? <Name>{p.entered_by.name}</Name> : t("system")}
+            </span>
+            {p.proof ? (
+              <a
+                href={proofHref(p.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t("proof.downloadOf", { reference: p.reference ?? t("noReference") })}
+                className="font-semibold text-orange-dark underline"
+              >
+                {t("proof.download")}
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <MoreFooter
+        count={paged.items.length}
+        hasMore={paged.hasMore}
+        busy={paged.busy}
+        failed={paged.failed}
+        onMore={() => void paged.more()}
+      />
+    </>
   );
 }

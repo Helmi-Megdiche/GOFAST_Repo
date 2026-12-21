@@ -1075,6 +1075,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.payments.amountReference` | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | [ ] |
 | `backoffice.payments.cancel.action` | إلغاء | Annuler | [ ] |
 | `backoffice.payments.cancel.actionOf` | إلغاء الدفعة {reference} | Annuler le règlement {reference} | [ ] |
 | `backoffice.payments.cancel.confirm` | إلغاء الدفعة | Annuler le règlement | [ ] |
@@ -1083,7 +1084,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.cancel.reason` | سبب الإلغاء | Motif de l'annulation | [ ] |
 | `backoffice.payments.cancel.reasonMissing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
 | `backoffice.payments.cancel.sending` | جارٍ الإلغاء… | Annulation… | [ ] |
-| `backoffice.payments.cancel.text` | تبقى الدفعة في القائمة مع سببها، ويرتفع المتبقي على الفاتورة. | Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte. | [ ] |
+| `backoffice.payments.cancel.text` | <ref></ref> · تبقى الدفعة في القائمة مع سببها، ويرتفع المتبقي على الفاتورة. | <ref></ref> · Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte. | [ ] |
 | `backoffice.payments.cancel.title` | إلغاء هذه الدفعة؟ | Annuler ce règlement ? | [ ] |
 | `backoffice.payments.canceledReason` | السبب: <b>{reason}</b> | Motif : <b>{reason}</b> | [ ] |
 | `backoffice.payments.caption` | قائمة المدفوعات | Liste des règlements | [ ] |
@@ -1096,8 +1097,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.columns.proof` | الإثبات | Justificatif | [ ] |
 | `backoffice.payments.columns.reference` | المرجع | Référence | [ ] |
 | `backoffice.payments.columns.status` | الحالة | État | [ ] |
+| `backoffice.payments.dateMethod` | <date></date> · {method} | <date></date> · {method} | [ ] |
 | `backoffice.payments.empty` | لا توجد دفعة تطابق هذا المرشّح. | Aucun règlement ne correspond à ce filtre. | [ ] |
 | `backoffice.payments.emptyInvoice` | لا توجد دفعة مسجّلة على هذه الفاتورة. | Aucun règlement enregistré sur cette facture. | [ ] |
+| `backoffice.payments.emptyNone` | لا توجد أي دفعة مسجّلة بعد. | Aucun règlement enregistré pour le moment. | [ ] |
 | `backoffice.payments.error` | تعذّر تحميل المدفوعات. | Impossible de charger les règlements. | [ ] |
 | `backoffice.payments.form.amount` | المبلغ (د.ت) | Montant (TND) | [ ] |
 | `backoffice.payments.form.amountInvalid` | أدخل مبلغًا أكبر من الصفر، مثل 1,638.000. | Saisissez un montant supérieur à zéro, par exemple 1 638,000. | [ ] |

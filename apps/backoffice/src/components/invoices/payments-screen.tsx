@@ -165,7 +165,7 @@ function PaymentTable({
   return (
     <>
       {paged.items.length === 0 ? (
-        <p className="px-5 pb-5 text-muted">{t("empty")}</p>
+        <p className="px-5 pb-5 text-muted">{query.method ? t("empty") : t("emptyNone")}</p>
       ) : (
         <Table label={t("caption")} caption={t("caption")} stacked>
           <THead>
@@ -395,11 +395,7 @@ function CancelDialog({
         </>
       }
     >
-      <p className="mb-3">
-        <Ltr mono>{label}</Ltr>
-        {" · "}
-        {t("text")}
-      </p>
+      <p className="mb-3">{t.rich("text", { ref: () => <Ltr mono>{label}</Ltr> })}</p>
       <Field label={t("reason")} required error={missing ? t("reasonMissing") : undefined}>
         <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

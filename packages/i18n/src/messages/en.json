@@ -3046,7 +3046,7 @@
         "action": "Cancel",
         "actionOf": "Cancel payment {reference}",
         "title": "Cancel this payment?",
-        "text": "The payment stays in the list with its reason, and the amount due on the invoice goes back up.",
+        "text": "<ref></ref> · The payment stays in the list with its reason, and the amount due on the invoice goes back up.",
         "reason": "Reason for the cancellation",
         "reasonMissing": "The reason is required.",
         "confirm": "Cancel the payment",
@@ -3078,7 +3078,10 @@
         "done": "The payment is saved.",
         "fileHint": "Optional. PDF, JPEG or PNG, 5 MB at most."
       },
-      "emptyInvoice": "No payment recorded on this invoice."
+      "emptyInvoice": "No payment recorded on this invoice.",
+      "dateMethod": "<date></date> · {method}",
+      "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
+      "emptyNone": "No payment recorded yet."
     }
   },
   "driverApp": {

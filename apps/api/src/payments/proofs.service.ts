@@ -18,11 +18,12 @@ export type ProofType = (typeof PROOF_TYPES)[number];
 
 /**
  * INV5 (FIN-05, DR26): the proof of a payment. THE ORDER OF THE ANSWERS (the contract's):
- * 1. 400 on `file` (one file, pdf, jpeg or png read from its first bytes, 5 MB at most), before any database call (RV-22);
- * 2. the replay of the `Idempotency-Key` is the guard's, before this runs;
- * 3. the database, dry run: 404 (unknown payment), 409 `proofExists`, 422 `cashSessionPayment` (the accountant only, 403 otherwise);
- * 4. the scan: 422 `infected`, 503 when clamd gives no verdict (nothing stored);
- * 5. the object store (503 when it is down), then the definer writes the row (checks again under its lock).
+ * 1. the replay of the `Idempotency-Key` (the guard, which runs before this): the first answer again, or 409 `KEY_REUSED`;
+ * 2. 400 on `file` (one file, pdf, jpeg or png read from its first bytes, 5 MB at most), before any database call (RV-22);
+ * 3. the database, dry run: 404 (unknown payment; 403 first for any role but the accountant);
+ * 4. 409 `proofExists`, 422 `cashSessionPayment`;
+ * 5. the scan: 422 `infected`, 503 when clamd gives no verdict (nothing stored);
+ * 6. the object store (503 when it is down), then the definer writes the row (checks again under its lock).
  * A failure after the object was stored deletes it: no row points at an object that nobody can find or erase.
  */
 export class PaymentProofsService {

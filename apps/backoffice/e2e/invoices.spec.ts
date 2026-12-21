@@ -232,7 +232,9 @@ test("A20: buyer, lines with their labels, totals from the API with [TVA] and [T
   await expect(totals).toContainText("[TIMBRE]");
   await expect(totals).toContainText("1 638,000 TND");
   await expect(page.getByRole("heading", { name: "El Fatoora" })).toHaveCount(0);
-  // Management cannot propose, approve or issue, and does not read payments.
+  // Management cannot propose, approve or issue, and does not read payments (the credit-note list is on screen first: RV-12).
+  await expect(page.getByRole("heading", { name: "Avoirs" })).toBeVisible();
+  await expect(page.getByText("Retard de livraison")).toBeVisible();
   await expect(page.getByRole("button", { name: /Créer un avoir|Valider|Émettre/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Règlements" })).toHaveCount(0);
   await page.goto(`/fr/factures/${INV_PAID}`);
@@ -517,6 +519,33 @@ test("A21: the Mode filter is in the address; entered by is Système for the cas
   ).toBe("check");
   await page.reload();
   await expect(page.getByLabel("Mode", { exact: true })).toHaveValue("check");
+});
+
+test("A21: with no Mode filter an empty list says no payment yet; with a filter it says none matches", async ({
+  page,
+}) => {
+  const api = invoiceApi({ payments: [] });
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/reglements");
+  await expect(page.getByText("Aucun règlement enregistré pour le moment.")).toBeVisible();
+  await page.goto("/fr/reglements?mode=check");
+  await expect(page.getByText("Aucun règlement ne correspond à ce filtre.")).toBeVisible();
+});
+
+test("A20: the credit-note card follows next_cursor with Afficher plus", async ({ page }) => {
+  const second = {
+    ...NOTES[0]!,
+    id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a99",
+    reason: "Second avoir",
+  };
+  const api = invoiceApi({ notes: [NOTES[0]!, second], pageSize: 1 });
+  await signIn(page, api, "management");
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  await expect(page.getByText("Retard de livraison")).toBeVisible();
+  await expect(page.getByText("Second avoir")).toHaveCount(0);
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(page.getByText("Second avoir")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Afficher plus" })).toHaveCount(0);
 });
 
 test("FIN-05: a proof is attached and downloadable; a too large file is refused before upload", async ({

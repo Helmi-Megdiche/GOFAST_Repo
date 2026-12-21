@@ -3046,7 +3046,7 @@
         "action": "Annuler",
         "actionOf": "Annuler le règlement {reference}",
         "title": "Annuler ce règlement ?",
-        "text": "Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte.",
+        "text": "<ref></ref> · Le règlement reste dans la liste avec son motif, et le reste dû de la facture remonte.",
         "reason": "Motif de l'annulation",
         "reasonMissing": "Le motif est obligatoire.",
         "confirm": "Annuler le règlement",
@@ -3078,7 +3078,10 @@
         "done": "Le règlement est enregistré.",
         "fileHint": "Facultatif. PDF, JPEG ou PNG, 5 Mo au plus."
       },
-      "emptyInvoice": "Aucun règlement enregistré sur cette facture."
+      "emptyInvoice": "Aucun règlement enregistré sur cette facture.",
+      "dateMethod": "<date></date> · {method}",
+      "amountReference": "{hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}}",
+      "emptyNone": "Aucun règlement enregistré pour le moment."
     }
   },
   "driverApp": {
