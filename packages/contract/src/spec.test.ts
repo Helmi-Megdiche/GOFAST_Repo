@@ -3214,6 +3214,8 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["proofStateChanged", "R407", "agent"],
       ["proofTampered", "R404", "operations"],
       ["driverAlertsRepeated", "R404", "operations"],
+      ["ttnDown", "R604", "accountant"],
+      ["ttnRejected", "R604", "accountant"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

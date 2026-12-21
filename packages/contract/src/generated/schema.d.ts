@@ -2193,6 +2193,20 @@ export interface components {
             /** @description When `on_duty` took its current value. Null when the driver never set it. */
             since: components["schemas"]["UtcTimestamp"] | null;
         };
+        /** @description FIN-03: where the invoice is with TTN (El Fatoora). `ttn_reference` and `qr_payload` are what TTN returned, stored as received and never changed; both are null until `accepted`. PROVISIONAL (INV8): their exact shape follows TTN's answer, confirmed once TTN access exists. */
+        ElFatoora: {
+            accepted_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The content of the QR code TTN returned, to print on the invoice as given. */
+            qr_payload: string | null;
+            status: components["schemas"]["ElFatooraStatus"];
+            /** @description The unique identifier TTN gives the invoice. */
+            ttn_reference: string | null;
+        };
+        /**
+         * @description FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and corrects it with a credit note (R602).
+         * @enum {string}
+         */
+        ElFatooraStatus: "notSent" | "queued" | "accepted" | "rejected";
         /**
          * @description The code never changes; the message follows Accept-Language. The first eleven are the cahier's table. INTERNAL_ERROR (500) is an addition, accepted on 14 Nov 2026.
          * @enum {string}
@@ -2280,6 +2294,8 @@ export interface components {
         /** @description An invoice with its buyer and lines (`GET /v1/invoices/{id}`). */
         InvoiceDetail: components["schemas"]["InvoiceFields"] & {
             buyer: components["schemas"]["InvoiceBuyer"];
+            /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
+            el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
         };
         InvoiceFields: {
@@ -3484,10 +3500,10 @@ export interface components {
             terms_accepted: true;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (R604, TTN refused one invoice, about its order). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected";
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */

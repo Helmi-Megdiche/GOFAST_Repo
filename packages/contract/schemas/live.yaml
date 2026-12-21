@@ -130,7 +130,8 @@ StaffAlertKind:
     What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order),
     `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
     far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407). Operations: `driverAlertsRepeated`
-    and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703). Management: `cashEscalated` (R704).
+    and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the
+    invoices wait and are sent later) and `ttnRejected` (R604, TTN refused one invoice, about its order). Management: `cashEscalated` (R704).
   enum:
     - missionRefusals
     - ceilingWarn
@@ -145,6 +146,8 @@ StaffAlertKind:
     - proofTampered
     - proofStateChanged
     - driverAlertsRepeated
+    - ttnDown
+    - ttnRejected
 LiveAlertCreated:
   type: object
   description: >-
