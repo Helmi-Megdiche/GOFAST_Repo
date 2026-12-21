@@ -255,6 +255,8 @@ paths:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:
     $ref: paths/contract-approve.yaml
+  /v1/credit-balance:
+    $ref: paths/credit-balance.yaml
   /v1/order-imports:
     $ref: paths/order-imports.yaml
   /v1/order-imports/{id}:
