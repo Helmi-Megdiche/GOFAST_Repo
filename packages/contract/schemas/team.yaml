@@ -1,0 +1,59 @@
+TeamRole:
+  type: string
+  enum: [admin, user]
+  description: >-
+    MER6 (PRO-01). The role of a person inside a merchant company. The cahier does not detail the roles (regles.md:193, `company_members`
+    has only a `role` field); the two values follow the P07 mockup ("Administratrice", "Utilisateur") and `Me.role`. PROVISIONAL (team
+    choice, MER6): an `admin` manages the team and the pickup points (EX12), a `user` reads them and orders. The person who signed the
+    company up is `admin`.
+TeamMember:
+  type: object
+  required: [account_id, name, phone, email, role, password_set, joined_at]
+  additionalProperties: false
+  properties:
+    account_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"] }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: [string, "null"], format: email }
+    role: { $ref: "#/TeamRole" }
+    password_set:
+      type: boolean
+      description: >-
+        False while an invited person has not chosen a password yet (they do it with the reset flow on their phone,
+        `createPasswordReset`).
+    joined_at: { type: string, format: date-time }
+TeamInvite:
+  type: object
+  required: [name, phone, role]
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: [string, "null"], format: email, default: null }
+    role: { $ref: "#/TeamRole" }
+TeamMemberChange:
+  type: object
+  required: [role]
+  additionalProperties: false
+  properties:
+    role: { $ref: "#/TeamRole" }
+PickupPoint:
+  type: object
+  description: >-
+    MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). Only the text is kept, never a zone: the
+    address is checked again when an order uses it (R201).
+  required: [id, label, text, landmark]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    label: { type: string }
+    text: { type: string }
+    landmark: { type: string }
+PickupPointInput:
+  type: object
+  required: [label, text]
+  additionalProperties: false
+  properties:
+    label: { type: string, minLength: 1, maxLength: 120 }
+    text: { type: string, minLength: 1, maxLength: 300 }
+    landmark: { type: string, maxLength: 300, default: "" }

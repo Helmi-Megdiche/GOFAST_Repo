@@ -37,7 +37,7 @@ Me:
       type: [string, "null"]
       description: >-
         Staff or team role (an `x-roles` slug); null for a customer. The cahier does not detail the
-        roles inside a company (regles.md:168), so a merchant gets `admin` or `user`.
+        roles inside a company (regles.md:193), so a merchant gets `admin` or `user`.
     contract:
       type: [string, "null"]
       enum: [validated, pending, null]

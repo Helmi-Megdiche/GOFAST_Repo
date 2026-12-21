@@ -1,0 +1,54 @@
+get:
+  operationId: listTeamMembers
+  summary: List the people of the merchant's company
+  description: >-
+    MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not
+    listed. Any member reads it. The cahier names `company_members` and EX12 but no route: the route is an addition.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The members.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/team.yaml#/TeamMember" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: inviteTeamMember
+  summary: Add a person to the company
+  description: >-
+    MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account
+    for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with
+    the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL
+    (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422
+    RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. Idempotent by key
+    (R202).
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/team.yaml#/TeamInvite" }
+  responses:
+    "201":
+      description: Added. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/team.yaml#/TeamMember" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
