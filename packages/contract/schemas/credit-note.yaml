@@ -1,0 +1,70 @@
+# INV2 (FIN-04, R602, R603, R803, DR22-DR24, CC1): credit notes. Names are unique across all schema files.
+CreditNoteStatus:
+  type: string
+  enum: [proposed, approved, issued]
+  description: >-
+    R803: customer service proposes, operations approves, the accountant issues. Only an `issued` credit note has a number and
+    corrects its invoice (R602); the invoice itself never changes.
+CreditNoteCreate:
+  type: object
+  required: [invoice_id, total_millimes, reason]
+  additionalProperties: false
+  properties:
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      minimum: 1
+      description: >-
+        The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice
+        (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before
+        the accountant's written answer (reponses-gofast.md:30).
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused.
+CreditNote:
+  type: object
+  required:
+    [
+      id,
+      number,
+      status,
+      invoice_id,
+      invoice_number,
+      total_millimes,
+      reason,
+      proposed_by,
+      proposed_at,
+      approved_by,
+      approved_at,
+      issued_by,
+      issued_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    number:
+      type: [string, "null"]
+      pattern: "^AV-[0-9]{4}-[0-9]{7}$"
+      description: >-
+        R603. Given at issue only, continuous per year with no gap; the year is the year of `issued_at` in Africa/Tunis. Null before.
+      examples: ["AV-2026-0000001"]
+    status: { $ref: "#/CreditNoteStatus" }
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number:
+      type: string
+      pattern: "^FAC-[0-9]{4}-[0-9]{7}$"
+      description: The number of the invoice it corrects (R602).
+    total_millimes: { $ref: "common.yaml#/Money" }
+    reason: { type: string }
+    proposed_by: { $ref: "common.yaml#/ResourceId" }
+    proposed_at: { $ref: "common.yaml#/UtcTimestamp" }
+    approved_by:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    approved_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    issued_by:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    issued_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
