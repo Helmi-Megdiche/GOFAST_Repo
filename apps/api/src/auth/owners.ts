@@ -149,6 +149,17 @@ const CONTRACTS = new Set([
 const IMPORTS = new Set(["createOrderImport", "getOrderImport"]);
 
 /**
+ * MER4 (FIN-08, EX11, DR30): the weekly COD payouts. The contract roles say who may call; the check is the RLS of 0074 (a merchant sees its own
+ * company's) and, to prepare or transfer, the definers, which read the stored accountant.
+ */
+const COD_PAYOUTS = new Set([
+  "listCodPayouts",
+  "createCodPayout",
+  "getCodPayout",
+  "transferCodPayout",
+]);
+
+/**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
  * (a driver sees their own, staff who read cash see all), `read_cash_session` and the step definers read the stored role and answer "not found"
  * for a session the caller may not see (EX17), 42501 for a role that does not do the step (DR28, DR29).
@@ -234,6 +245,7 @@ export class AuthOwners extends OwnerCheck {
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
       IMPORTS.has(id) ||
+      COD_PAYOUTS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id)
