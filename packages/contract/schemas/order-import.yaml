@@ -15,7 +15,8 @@ OrderImportInput:
         (case, accents, spaces and dashes do not count; French or English names): `nom` or `name` (recipient), `telephone` or `phone`
         (8 digits or +216 and 8 digits), `adresse` or `address`, `ville` or `city` (the name of an active délégation), `contenu` or
         `content`, `poids_kg` or `weight_kg` (a decimal number of kilograms, dot or comma, at most 3 decimals) are required;
-        `cod_tnd` (cash on delivery in dinars, at most 3 decimals, empty = none), `repere` or `landmark` and `instructions` are optional.
+        `cod_tnd` (cash on delivery in dinars, dot or comma, at most 3 decimals, converted to integer millimes, empty or 0 = none;
+        more decimals answer `notNumber`), `repere` or `landmark` and `instructions` are optional.
         Other columns are ignored. One parcel per line.
     dry_run:
       type: string
@@ -45,6 +46,13 @@ OrderImportInput:
     pickup_zone_id:
       description: The délégation of the pickup, from the catalog's `zones`.
       $ref: "common.yaml#/ResourceId"
+    accepted_total_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        Optional, for the real send (RV-05, R205): the `total_millimes` the merchant saw in the dry run, in millimes, sent as decimal
+        digits (a multipart text field; the server reads digits only as an integer, anything else is 400 `type`). When the lines that
+        pass would cost another total (the grid or the file changed), the answer is 422 RULE_REFUSED `quoteChanged` on this field and
+        nothing is created. Ignored in a dry run.
     pickup_start_at: { $ref: "common.yaml#/UtcTimestamp" }
     pickup_end_at: { $ref: "common.yaml#/UtcTimestamp" }
 OrderImportLineStatus:
@@ -82,7 +90,8 @@ OrderImportLine:
         `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required`
         (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy`
         (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder`
-        for the order of the line (for example `codAboveCeiling` on `cod_tnd`, `contractRequired` and `priceUnavailable` on `order`).
+        for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on
+        `order` when the grid has no price for that service and délégation).
       type: array
       items: { $ref: "error.yaml#/FieldError" }
 OrderImport:
@@ -107,7 +116,8 @@ OrderImport:
       description: Lines `valid` (dry run) or `created`.
     refused_count: { type: integer, minimum: 0 }
     total_millimes:
-      description: The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run), tax as the grid states it.
+      description: The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the
+      settings (`tax_basis` of a quote: TTC or HT; P03's "Hors TVA" holds only when the basis is HT).
       $ref: "common.yaml#/Money"
     lines:
       description: Every data line, in the order of the file.
