@@ -244,6 +244,8 @@ export const ROWS: Row[] = [
       read("listPayments"),
       write("cancelPayment"),
       write("createRefund"),
+      // INV6 (FIN-09): the accountant export holds payments and refunds, so it is the accountant's alone.
+      read("exportAccounting"),
     ],
   },
   {

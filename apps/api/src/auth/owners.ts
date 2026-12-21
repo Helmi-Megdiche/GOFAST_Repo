@@ -108,7 +108,14 @@ const INVOICES = new Set([
  * again (42501) and answer "not found" for an unknown payment.
  */
 // INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
-const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment", "createRefund"]);
+// INV6 (FIN-09): `exportAccounting` reads under the actor; the RLS of payments and refunds lets only the accountant read them.
+const PAYMENTS = new Set([
+  "createPayment",
+  "listPayments",
+  "cancelPayment",
+  "createRefund",
+  "exportAccounting",
+]);
 /**
  * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
  * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
