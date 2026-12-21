@@ -254,8 +254,17 @@ async function richCustomer(ipAddress: string, name?: string) {
   expect(placed.statusCode).toBe(201);
   return { ...who, email, order: placed.json().id as string };
 }
-const finish = (order: string) =>
-  q("update core.orders set status = 'delivered' where id = $1", [order]);
+const finish = async (order: string) => {
+  await q("update core.orders set status = 'delivered' where id = $1", [order]);
+  // INV3 (R605): an unpaid invoice is an amount due and blocks the close; the order's invoice is paid in full here (fake manual payment).
+  await q(
+    `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+     select i.id, i.due_millimes, 'cash', 'TEST', current_date, 'manual', i.customer_id, now()
+       from gestion.invoices i where i.source_order_id = $1 and i.due_millimes > 0`,
+    [order],
+  );
+  await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [order]);
+};
 
 describe("GH-23 Q1: an active order refuses the close with a 409, and nothing is erased", () => {
   it("answers 409 STATE_CONFLICT with field `orders` and reason `activeOrder`; the account and its rows are unchanged; the session lives", async () => {

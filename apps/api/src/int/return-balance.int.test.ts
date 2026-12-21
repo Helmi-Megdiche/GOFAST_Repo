@@ -362,7 +362,7 @@ describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", (
         fn,
         {
           prosecdef: false,
-          proconfig: ["search_path=pg_catalog, core, pg_temp"],
+          proconfig: ["search_path=pg_catalog, core, gestion, pg_temp"],
           provolatile: "s",
           app: true,
           eraser: true,
@@ -533,6 +533,16 @@ describe("GH-182 R105 R605: the amount due blocks the close", () => {
       await rows("select status, phone_e164 from core.accounts where id = $1", [a.id]),
     ).toEqual([{ status: "active", phone_e164: a.phone }]);
     await settle(id, a.id);
+    // INV3 (R605): the order's own invoice (freight) is an amount due too, until it is paid
+    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(409);
+    const order = r.order;
+  await q(
+    `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+     select i.id, i.due_millimes, 'cash', 'TEST', current_date, 'manual', i.customer_id, now()
+       from gestion.invoices i where i.source_order_id = $1 and i.due_millimes > 0`,
+    [order],
+  );
+  await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [order]);
     expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
   });
 });
