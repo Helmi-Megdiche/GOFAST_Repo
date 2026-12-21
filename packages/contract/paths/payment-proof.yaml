@@ -11,8 +11,8 @@ post:
     409 STATE_CONFLICT on `proof`, reason `proofExists` (the payment already has a proof); 409 KEY_REUSED when the key was used with another file;
     422 RULE_REFUSED on `file` with the reason `infected` (the scan refuses the file), or the reason `cashSessionPayment` when the payment's
     `source` is `cashSession` (the platform wrote it, there is no paper); 503 PROVIDER_UNAVAILABLE when the scan or the store is down (send again).
-    The order of the answers, the first that applies: 1. 400 on the file; 2. 404; 3. replay of the `Idempotency-Key` (the first 201 again,
-    before any state check); 4. 409 `proofExists`, 422 `cashSessionPayment`; 5. the scan (422 `infected`, 503); 6. the store (503).
+    The order of the answers, the first that applies: 1. replay of the `Idempotency-Key` (the first 201 again, or 409
+    KEY_REUSED for another file, before the file is read); 2. 400 on the file; 3. 404; 4. 409 `proofExists`, 422 `cashSessionPayment`; 5. the scan (422 `infected`, 503); 6. the store (503).
   tags: [payments]
   x-roles: [accountant]
   x-replay: key
