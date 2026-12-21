@@ -457,7 +457,7 @@ describe("GH-234 schema: cash_entries (append-only) and cash_receipts", () => {
     const mission = await seedMission(db, o.id, driver);
     await insertEntry(entry(session, driver, o.id, mission));
     await insertSession(sessionRow("closed", { driver_id: await freshDriver() }));
-    // INV3 (0065): payments reference the entries, so TRUNCATE is also stopped by the foreign key before the trigger runs.
+    // INV3 (0066): payments reference the entries, so TRUNCATE is also stopped by the foreign key before the trigger runs.
     for (const stmt of [
       "update gestion.cash_entries set collected_millimes = 1",
       "delete from gestion.cash_entries",

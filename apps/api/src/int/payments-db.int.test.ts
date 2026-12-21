@@ -14,7 +14,7 @@ import {
 } from "./cash-seed.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
-// INV3 (FIN-05, R608, R605, DR26), the database side: migration 0065. The payments of the accountant, the settle of the invoice, the cash a driver
+// INV3 (FIN-05, R608, R605, DR26), the database side: migration 0066. The payments of the accountant, the settle of the invoice, the cash a driver
 // collected (#349) and the amount due that reads the invoices. Scenario IDs: T26, DR26, R608, R602, R605, T25.
 
 let db: TestDb;

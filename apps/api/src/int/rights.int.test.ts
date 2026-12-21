@@ -243,7 +243,7 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
-  // INV3 (0065) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
+  // INV3 (0066) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
   "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
@@ -344,7 +344,7 @@ const ERASER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0065): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
@@ -450,7 +450,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0065): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
 };
@@ -926,7 +926,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // INV3 (0065): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
+  // INV3 (0066): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
