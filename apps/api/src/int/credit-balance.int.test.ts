@@ -284,7 +284,7 @@ describe("T41 R211: the limit on an order on account", () => {
     }
   });
 
-  it("T41 R211: the check under its lock waits for an order not yet committed, then counts it", async () => {
+  it("T41 R211: the check under its lock waits for another check of the same company until its transaction ends", async () => {
     const m = await merchant(100);
     const actor = { userId: m.id, accountId: m.company, role: "merchant" as const };
     const check = (tx: any) =>
@@ -312,6 +312,25 @@ describe("T41 R211: the limit on an order on account", () => {
 });
 
 describe("T41 R211: a late invoice", () => {
+  it("T41 R211: an invoice is not late on its due_on, to the last second in Tunis, and is late from the next midnight", async () => {
+    const accountant = await staff("accountant");
+    const m = await merchant();
+    expect((await order(m)).statusCode).toBe(201);
+    await deliver(m);
+    const invoice = await issue(m, accountant);
+    const overdueAt = async (shift: string) =>
+      appDb.withActor({ userId: m.id, accountId: m.company, role: "merchant" }, async (tx) => {
+        const r = await tx.execute(
+          sql`select b.overdue_invoices as n from gestion.invoices i,
+                core.credit_balance(${m.company}::uuid, ((i.due_on + 1)::timestamp at time zone 'Africa/Tunis') + ${shift}::interval) b
+               where i.id = ${invoice}::uuid`,
+        );
+        return Number((r.rows[0] as { n: number }).n);
+      });
+    expect(await overdueAt("-1 second")).toBe(0);
+    expect(await overdueAt("0 seconds")).toBe(1);
+  });
+
   it("T41 R211: the balance moves from open orders to unbilled to invoiced; an overdue invoice blocks; paying it lifts the stop", async () => {
     const accountant = await staff("accountant");
     const m = await merchant();
