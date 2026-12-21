@@ -191,3 +191,10 @@ DocumentLang:
     The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen
     language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored.
   schema: { $ref: "schemas/common.yaml#/Locale" }
+InvoiceDraftId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

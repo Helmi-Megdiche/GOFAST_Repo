@@ -58,6 +58,16 @@ InvoiceFields:
       $ref: "common.yaml#/Money"
       description: What is still to pay. Equal to the total while no payment is recorded (INV3).
     status: { $ref: "#/InvoiceStatus" }
+    period:
+      $ref: "invoice-draft.yaml#/InvoicePeriod"
+      description: >-
+        MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none.
+    due_on:
+      type: [string, "null"]
+      format: date
+      description: >-
+        MER2: the date in Africa/Tunis after which the invoice is late (R211): the issue date plus the contract's `payment_terms_days`.
+        Null on a per-order invoice, due when the order ends. Optional only until the API sends it (MER2).
 InvoiceLine:
   type: object
   required: [order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate]

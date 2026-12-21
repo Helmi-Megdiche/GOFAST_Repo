@@ -645,6 +645,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoice-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the monthly invoice drafts of merchants
+         * @description MER2 (FIN-02, R601, D10). The monthly grouped invoice of a merchant before the accountant issues it: one draft per company and month (Africa/Tunis), filled by the platform as the company's orders paid on account end (R601: freight, return fee per returned parcel, cancellation fee), never by a request. Read by the staff who read invoices (DR25); a draft is not an invoice, so a merchant does not see it (PROVISIONAL, MER2) and gets 403. Oldest month first, then company name; cursor pagination.
+         */
+        get: operations["listInvoiceDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one monthly invoice draft with its lines
+         * @description MER2 (FIN-02). What the accountant checks before issuing: the lines the invoice will carry and its totals. Same roles as `listInvoiceDrafts`; an unknown draft answers 404.
+         */
+        get: operations["getInvoiceDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-drafts/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a monthly invoice draft (accountant's check)
+         * @description MER2 (FIN-02 "avec contrôle du comptable", R602, R603, D10). The accountant issues an `open` draft once its month is over in Africa/Tunis: it becomes an invoice with the next number FAC-AAAA-NNNNNNN of the year of `issued_at` in Africa/Tunis, from the same counter as the per-order invoices, with no gap (R603). The invoice carries the draft's lines, the company's legal name, address and tax number of that day (R602) and `due_on`, the issue date in Africa/Tunis plus the `payment_terms_days` of the company's approved contract (or of its last approved one). From then on it is an invoice like any other: payments, credit notes, export, PDF and El Fatoora (R604). Idempotent by key (R202). Refusals, with nothing written: 404 when the draft is unknown; 409 STATE_CONFLICT, reason `alreadyIssued`, or reason `periodOpen` (the month is not over yet), or reason `noContract` (the company never had an approved contract), or reason `noBuyer` (the company has no member to name as the customer); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["issueInvoiceDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoices": {
         parameters: {
             query?: never;
@@ -654,7 +714,7 @@ export interface paths {
         };
         /**
          * List invoices
-         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, not built yet); those invoices join this route when FIN-02 is built. `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, MER2): it is listed here once the accountant has issued it, with `period` and `due_on`; before that it is a draft (`listInvoiceDrafts`). `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
          */
         get: operations["listInvoices"];
         put?: never;
@@ -2593,11 +2653,53 @@ export interface components {
             el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
         };
+        /** @description A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added. */
+        InvoiceDraftDetail: components["schemas"]["InvoiceDraftFields"] & {
+            lines: components["schemas"]["InvoiceLine"][];
+        };
+        InvoiceDraftFields: {
+            company_id: components["schemas"]["ResourceId"];
+            /** @description The company's legal name as it is now. The issued invoice keeps the name of the day it is issued (R602). */
+            company_name: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The invoice it became; null while `open`. */
+            invoice_id: components["schemas"]["ResourceId"] | null;
+            net_millimes: components["schemas"]["Money"];
+            /** @description How many orders the draft bills. A draft exists only once it has a line. */
+            order_count: number;
+            period: components["schemas"]["InvoicePeriod"];
+            /** @description Null until the accountant gives the stamp of a grouped invoice (reponses-gofast.md:30). PROVISIONAL (MER2): the orders' own stamps are not added up, since a stamp is due per invoice. */
+            stamp_millimes: components["schemas"]["Money"] | null;
+            status: components["schemas"]["InvoiceDraftStatus"];
+            /** @description net + vat + stamp, a null amount counting for 0. What the invoice will carry if it is issued now. */
+            total_millimes: components["schemas"]["Money"];
+            /** @description When the last line was added, or when it was issued. */
+            updated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The sum of the orders' VAT as copied from their price, never computed here; null while any order has none (reponses-gofast.md:30). */
+            vat_millimes: components["schemas"]["Money"] | null;
+        };
+        InvoiceDraftList: {
+            items: components["schemas"]["InvoiceDraftSummary"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description FIN-02 "avec contrôle du comptable". `open`: the month's lines are gathered here as the company's orders on account end (R601, "la ligne mensuelle se crée seule"); it has no number and is not an invoice. `issued`: the accountant issued it once the month was over; it became the invoice `invoice_id` (number FAC-AAAA-NNNNNNN, R603) and never changes again (R602).
+         * @enum {string}
+         */
+        InvoiceDraftStatus: "open" | "issued";
+        /** @description A draft as the list returns it. No extra field is allowed. */
+        InvoiceDraftSummary: components["schemas"]["InvoiceDraftFields"];
         InvoiceFields: {
             /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. */
             customer_id: components["schemas"]["ResourceId"];
             /** @description What is still to pay. Equal to the total while no payment is recorded (INV3). */
             due_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description MER2: the date in Africa/Tunis after which the invoice is late (R211): the issue date plus the contract's `payment_terms_days`. Null on a per-order invoice, due when the order ends. Optional only until the API sends it (MER2).
+             */
+            due_on?: string | null;
             id: components["schemas"]["ResourceId"];
             issued_at: components["schemas"]["UtcTimestamp"];
             net_millimes: components["schemas"]["Money"];
@@ -2606,6 +2708,8 @@ export interface components {
              * @example FAC-2026-0000001
              */
             number: string;
+            /** @description MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none. */
+            period?: components["schemas"]["InvoicePeriod"];
             /** @description Null while the stamp is not given (reponses-gofast.md:30). Copied from the order's price. */
             stamp_millimes: components["schemas"]["Money"] | null;
             status: components["schemas"]["InvoiceStatus"];
@@ -2634,6 +2738,11 @@ export interface components {
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
+        /**
+         * @description The calendar month in Africa/Tunis, `YYYY-MM` (D10: monthly). An order ended in that month (its end time in Africa/Tunis) is a line of that month's draft.
+         * @example 2026-12
+         */
+        InvoicePeriod: string;
         /**
          * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
          * @enum {string}
@@ -4218,6 +4327,7 @@ export interface components {
         DriverId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
         IdempotencyKey: string;
+        InvoiceDraftId: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
         LossDeclarationId: string;
@@ -5337,6 +5447,99 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listInvoiceDrafts: {
+        parameters: {
+            query?: {
+                /** @description Keeps one company. */
+                company_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps one month. */
+                period?: components["schemas"]["InvoicePeriod"];
+                /** @description Keeps the drafts in this state. */
+                status?: components["schemas"]["InvoiceDraftStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDraftList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getInvoiceDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InvoiceDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDraftDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    issueInvoiceDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["InvoiceDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice it became. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };

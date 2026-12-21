@@ -227,6 +227,12 @@ paths:
     $ref: paths/invoice-pdf.yaml
   /v1/invoices/{id}/receipt:
     $ref: paths/invoice-receipt.yaml
+  /v1/invoice-drafts:
+    $ref: paths/invoice-drafts.yaml
+  /v1/invoice-drafts/{id}:
+    $ref: paths/invoice-draft.yaml
+  /v1/invoice-drafts/{id}/issue:
+    $ref: paths/invoice-draft-issue.yaml
   /v1/payments:
     $ref: paths/payments.yaml
   /v1/payments/{id}/cancel:
