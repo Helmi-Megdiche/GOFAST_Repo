@@ -107,6 +107,10 @@ const INVOICES = new Set([
   "getCreditNotePdf",
   // INV5 (FIN-04, DR25): the list of the credit notes; the RLS of `gestion.credit_notes` is the check (the finance staff, customer service, operations).
   "listCreditNotes",
+  // MER2 (FIN-02): the monthly drafts. The check is the RLS of 0072 (finance staff) and, to issue, the definer's (the stored accountant).
+  "listInvoiceDrafts",
+  "getInvoiceDraft",
+  "issueInvoiceDraft",
 ]);
 
 /**
