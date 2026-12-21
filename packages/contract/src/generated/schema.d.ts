@@ -1139,6 +1139,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payments
+         * @description INV3 (FIN-05, DR26, A21). The accountant's list of payments, valid and canceled, newest first (by `entered_at`), cursor pagination. Canceled ones stay listed with their trace (R608, R706).
+         */
+        get: operations["listPayments"];
+        put?: never;
+        /**
+         * Enter an offline payment
+         * @description INV3 (FIN-05, R608, DR26). The accountant enters a payment received in cash, by transfer or by cheque, with its reference and date, against one invoice. The invoice's `due_millimes` goes down and its status becomes `partial` or `paid` (the invoice itself never changes, R602). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `invoiceNotFound` on `invoice_id` (no such invoice), `exceedsDue` on `amount_millimes` (more than what is still due, also on a paid invoice), `futureDate` on `paid_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content. R605: when the invoice carries return fees, a payment goes to the freight first, then to the return fees; the return balance that blocks cash orders drops by what reaches the fees (PROVISIONAL order, INV3: the cahier does not say).
+         */
+        post: operations["createPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a payment, with a trace
+         * @description INV3 (FIN-05, R608, DR26). The accountant cancels a payment (a bounced cheque, an entry error) with a reason. The payment is never deleted: it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments). The invoice's `due_millimes` goes back up. A `cashSession` payment may be canceled too (PROVISIONAL, INV3: the cahier does not say; for an entry error): it comes back only if the driver's amount is corrected (FIN-06), and the cash session itself is not changed. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`; 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["cancelPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-checks": {
         parameters: {
             query?: never;
@@ -3129,11 +3173,83 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             phone_check_id: components["schemas"]["PhoneCheckId"];
         };
+        Payment: {
+            amount_millimes: components["schemas"]["Money"];
+            /** @description The buyer as written on the invoice (A21 "Client"). */
+            buyer_name: string;
+            cancel_reason: string | null;
+            canceled_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Null while valid, and when the platform canceled it (a driver's corrected cash amount replaces its payment). */
+            canceled_by: components["schemas"]["PaymentActor"] | null;
+            cash_session_id: components["schemas"]["ResourceId"] | null;
+            /** @description The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment. */
+            collected_by: components["schemas"]["PaymentActor"] | null;
+            customer_id: components["schemas"]["ResourceId"];
+            entered_at: components["schemas"]["UtcTimestamp"];
+            /** @description Null when the platform wrote it (`cashSession`). */
+            entered_by: components["schemas"]["PaymentActor"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description What is still due on the invoice now, after every valid payment. */
+            invoice_due_millimes: components["schemas"]["Money"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            invoice_status: components["schemas"]["InvoiceStatus"];
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: date */
+            paid_on: string;
+            /** @description Null for a `cashSession` payment. */
+            reference: string | null;
+            source: components["schemas"]["PaymentSource"];
+            status: components["schemas"]["PaymentStatus"];
+        };
+        /** @description A person named on a payment. `name` is null when the account was closed (R105 erases the name, the id stays). */
+        PaymentActor: {
+            id: components["schemas"]["ResourceId"];
+            name: string | null;
+        };
+        /** @description R608. Why the payment is canceled (a bounced cheque, an entry error). Kept with the payment. */
+        PaymentCancelRequest: {
+            reason: string;
+        };
+        /** @description R608: the mode, the reference and the date of each payment, assigned to one invoice (A21 "Affecter à"). PROVISIONAL (INV3): one payment pays one invoice; the proof document (FIN-05 "justificatif") comes with the back-office screens. */
+        PaymentCreateRequest: {
+            /** @description At least 1 millime (0 answers 400 VALIDATION_FAILED). Never more than what is still due on the invoice (422 `exceedsDue`). */
+            amount_millimes: components["schemas"]["Money"];
+            invoice_id: components["schemas"]["ResourceId"];
+            method: components["schemas"]["PaymentMethod"];
+            /**
+             * Format: date
+             * @description The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`).
+             */
+            paid_on: string;
+            /** @description The transfer or cheque number, or the cash receipt number (R608). Blank after trimming is 400 VALIDATION_FAILED `required`. */
+            reference: string;
+        };
+        PaymentList: {
+            items: components["schemas"]["Payment"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description FIN-05 "espèces, virement, chèque" (A21 "Mode").
+         * @enum {string}
+         */
+        PaymentMethod: "cash" | "transfer" | "check";
         /**
          * @description Payment is cash or merchant account (online payment is L3). `account` needs a validated contract (R104).
          * @enum {string}
          */
         PaymentMode: "cashPickup" | "cashDelivery" | "account";
+        /**
+         * @description `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+         * @enum {string}
+         */
+        PaymentSource: "manual" | "cashSession";
+        /**
+         * @description R608. A canceled payment stays, with who canceled it, when and why; it no longer counts in the invoice's settlement.
+         * @enum {string}
+         */
+        PaymentStatus: "valid" | "canceled";
         /**
          * Format: uuid
          * @description Proof that a code was verified for a phone and a purpose. Valid for a short time and used once.
@@ -5795,6 +5911,115 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps the payments of one customer account's invoices. */
+                customer_id?: components["schemas"]["ResourceId"];
+                /** @description First `paid_on` day to keep. */
+                from?: string;
+                /** @description Keeps the payments of one invoice. */
+                invoice_id?: components["schemas"]["ResourceId"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the payments of one mode (A21 "Mode"). */
+                method?: components["schemas"]["PaymentMethod"];
+                /** @description Keeps valid or canceled payments. */
+                status?: components["schemas"]["PaymentStatus"];
+                /** @description Last `paid_on` day to keep. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The payment is recorded. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description The payment is canceled. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };
