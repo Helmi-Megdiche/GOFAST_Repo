@@ -61,7 +61,7 @@ export class PaymentProofsService {
       throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "cashSessionPayment" }]);
     // 40001 `proofExists`, or the primary key when two calls raced past the check.
     if ((code === "40001" && hint === "proofExists") || code === "23505")
-      throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "proofExists" }]);
+      throw new ApiError("STATE_CONFLICT", [{ name: "proof", reason: "proofExists" }]);
     throw definerErrorOf(error) ?? error;
   }
 

@@ -350,7 +350,7 @@ describe("FIN-05 DR26: the proof of a payment", () => {
     expect(reason(second)).toEqual([
       409,
       "STATE_CONFLICT",
-      { name: "status", reason: "proofExists" },
+      { name: "proof", reason: "proofExists" },
     ]);
     expect(files.objects.size).toBe(objects);
     expect((await get(`/v1/payments/${id}/proof`, accountant.cookie)).headers["content-type"]).toBe(
@@ -412,7 +412,7 @@ describe("FIN-05 DR26: the proof of a payment", () => {
     };
     try {
       const r = await upload(id, accountant.cookie, pdf());
-      expect(reason(r)).toEqual([409, "STATE_CONFLICT", { name: "status", reason: "proofExists" }]);
+      expect(reason(r)).toEqual([409, "STATE_CONFLICT", { name: "proof", reason: "proofExists" }]);
     } finally {
       scanner.scan = original;
     }
