@@ -106,8 +106,24 @@ export class InvoicesRepo implements InvoicesPort {
                order by (kind = 'returnFee'), parcel_index nulls first, id`,
         )
       ).rows as Raw[];
+      // FIN-03: the same visibility as the invoice (the table's policy follows the invoice's). `sending` is `queued` to the reader.
+      const t = (
+        await tx.execute(
+          sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
+        )
+      ).rows[0] as Raw | undefined;
       return {
         ...summary(r),
+        // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
+        el_fatoora: {
+          status:
+            !t || t.status === "sending"
+              ? "queued"
+              : (t.status as "notSent" | "queued" | "accepted" | "rejected"),
+          ttn_reference: (t?.ttn_reference as string | null | undefined) ?? null,
+          qr_payload: (t?.qr_payload as string | null | undefined) ?? null,
+          accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
+        },
         buyer: {
           name: r.buyer_name as string,
           address: (r.buyer_address as string | null) ?? null,

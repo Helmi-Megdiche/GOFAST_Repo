@@ -8,6 +8,9 @@ import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idem
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
 import { RECIPIENT_RETURN_EVERY_MS, runRecipientReturns } from "./dispatch/recipient-returns.ts";
+import type { TtnClient } from "./invoices/ttn/client.ts";
+import type { TeifSigner } from "./invoices/ttn/signer.ts";
+import { runTtnOutbox, TTN_EVERY_MS } from "./invoices/ttn/run-ttn.ts";
 import { runLiveOutbox } from "./live/outbox-live.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
@@ -25,6 +28,7 @@ export type WorkerEvery = {
   offersMs: number;
   recipientReturnsMs: number;
   liveMs: number;
+  ttnMs: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -35,6 +39,7 @@ export const WORKER_EVERY: WorkerEvery = {
   offersMs: OFFER_TIMEOUT_EVERY_MS,
   recipientReturnsMs: RECIPIENT_RETURN_EVERY_MS,
   liveMs: 250,
+  ttnMs: TTN_EVERY_MS,
 };
 
 export type WorkerLoops = {
@@ -54,7 +59,13 @@ export type WorkerLoops = {
  */
 export function startWorkerLoops(
   db: Db,
-  deps: { sender: SmsSender; publicWebUrl?: string; redis?: Redis },
+  deps: {
+    sender: SmsSender;
+    publicWebUrl?: string;
+    redis?: Redis;
+    /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
+    ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
+  },
   every: WorkerEvery = WORKER_EVERY,
 ): WorkerLoops {
   const handles: NodeJS.Timeout[] = [];
@@ -123,6 +134,12 @@ export function startWorkerLoops(
   if (deps.redis) {
     const redis = deps.redis;
     loop("live", every.liveMs, () => runLiveOutbox(db, redis));
+  }
+
+  // INV8 (FIN-03, R604): the invoices wait in the outbox and go to TTN; when it is down they wait and the accountant is alerted.
+  if (deps.ttn) {
+    const { client, signer, sendFrom, sellerTaxId } = deps.ttn;
+    loop("ttn", every.ttnMs, () => runTtnOutbox(db, client, signer, { sendFrom, sellerTaxId }));
   }
 
   return {
