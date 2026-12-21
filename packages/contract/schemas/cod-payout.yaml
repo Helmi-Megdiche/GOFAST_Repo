@@ -1,0 +1,171 @@
+# MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30): the weekly COD payouts of a merchant, with a statement per parcel.
+# Names are unique across all schema files.
+CodPayoutStatus:
+  type: string
+  enum: [prepared, transferred, offset]
+  description: >-
+    `prepared`: the accountant prepared it and the money is to be sent (A23 "À virer"). `transferred`: the accountant recorded the bank
+    or postal transfer (D10) with its reference (A23 "Viré, VIR-..."). `offset`: overdue invoices took the whole amount, so nothing is
+    sent (A23 "Compensé, facture en retard"); it is born so and never changes. A payout is never deleted.
+CodPayoutCreate:
+  type: object
+  required: [company_id, payout_on]
+  additionalProperties: false
+  properties:
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    payout_on:
+      type: string
+      format: date
+      description: >-
+        The Tuesday of the payout, a date in Africa/Tunis (D10: "chaque mardi"). Another weekday is 400 VALIDATION_FAILED `notTuesday`;
+        a day after today in Africa/Tunis is 409 STATE_CONFLICT `tooEarly`.
+CodPayoutTransfer:
+  type: object
+  required: [reference, transferred_on]
+  additionalProperties: false
+  properties:
+    reference:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: The bank or postal transfer number (D10). Blank after trimming is 400 VALIDATION_FAILED `required`.
+    transferred_on:
+      type: string
+      format: date
+      description: The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`).
+CodPayoutFields:
+  type: object
+  required:
+    [
+      id,
+      company_id,
+      company_name,
+      payout_on,
+      period_from,
+      period_to,
+      status,
+      parcel_count,
+      collected_millimes,
+      fees_millimes,
+      deducted_millimes,
+      net_millimes,
+      prepared_at,
+      transferred_on,
+      transfer_reference,
+    ]
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    company_name:
+      type: string
+      description: The company's legal name as it is now.
+    payout_on:
+      { type: string, format: date, description: The Tuesday of the payout (Africa/Tunis). }
+    period_from:
+      type: string
+      format: date
+      description: >-
+        The Tuesday one week before `payout_on`. The week is the cash handed over and counted from `period_from` to `period_to`
+        (Africa/Tunis); a parcel counted earlier and on no payout yet is added too, so none is ever left out.
+    period_to: { type: string, format: date, description: The Monday before `payout_on`. }
+    status: { $ref: "#/CodPayoutStatus" }
+    parcel_count:
+      type: integer
+      minimum: 1
+      description: How many parcels the payout pays. A parcel is on one payout only (cahier data model, `cod_payouts`).
+    collected_millimes:
+      $ref: "common.yaml#/Money"
+      description: The sum of the parcels' COD collected from the recipients. It is the merchant's money, never FastGo revenue (R708).
+    fees_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        The sum of the parcels' fees (PRO-04 "frais déduits"). Helmi, 21 Dec 2026: 0 on every parcel until GOFAST names a COD fee; the
+        freight of an order on account stays on the monthly invoice (FIN-02), so it is not taken here too.
+    deducted_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        R707, FIN-08: the overdue invoices of the company taken from the COD, only when its contract says so (`cod_offsets_overdue`).
+        Never more than `collected_millimes - fees_millimes`. Each taken amount lowers that invoice's `due_millimes` (see `deductions`).
+    net_millimes:
+      $ref: "common.yaml#/Money"
+      description: collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`.
+    prepared_at: { $ref: "common.yaml#/UtcTimestamp" }
+    transferred_on:
+      type: [string, "null"]
+      format: date
+      description: The day of the transfer; null unless `transferred`.
+    transfer_reference:
+      type: [string, "null"]
+      description: The transfer number; null unless `transferred`.
+CodPayoutSummary:
+  allOf: [{ $ref: "#/CodPayoutFields" }]
+  unevaluatedProperties: false
+CodPayoutLine:
+  type: object
+  description: One parcel of the statement (R707 "un relevé par colis").
+  required:
+    [
+      parcel_id,
+      barcode,
+      tracking_number,
+      delivered_at,
+      cod_millimes,
+      collected_millimes,
+      fee_millimes,
+    ]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    barcode: { type: string }
+    tracking_number: { type: string }
+    delivered_at:
+      $ref: "common.yaml#/UtcTimestamp"
+      description: When the driver recorded the COD at the delivery.
+    cod_millimes:
+      $ref: "common.yaml#/Money"
+      description: The COD asked on the order.
+    collected_millimes:
+      $ref: "common.yaml#/Money"
+      description: What the driver collected from the recipient (FIN-06). It may differ from `cod_millimes`, with the driver's reason.
+    fee_millimes:
+      $ref: "common.yaml#/Money"
+      description: The parcel's fee (0, Helmi 21 Dec 2026; see `fees_millimes`).
+CodPayoutDeduction:
+  type: object
+  description: One overdue invoice taken from the COD (R707).
+  required: [invoice_id, invoice_number, due_on, amount_millimes]
+  additionalProperties: false
+  properties:
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number: { type: string, examples: ["FAC-2026-0000001"] }
+    due_on: { type: string, format: date }
+    amount_millimes:
+      $ref: "common.yaml#/Money"
+      description: Millimes taken from the COD to pay this invoice, 1 or more.
+CodPayoutDetail:
+  allOf:
+    - { $ref: "#/CodPayoutFields" }
+    - type: object
+      required: [lines, deductions]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/CodPayoutLine" }
+          description: Every parcel of the payout, oldest delivery first. Their `collected_millimes` add up to the payout's.
+        deductions:
+          type: array
+          items: { $ref: "#/CodPayoutDeduction" }
+          description: The overdue invoices taken, oldest due date first. Their amounts add up to `deducted_millimes`.
+  unevaluatedProperties: false
+CodPayoutList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/CodPayoutSummary" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.

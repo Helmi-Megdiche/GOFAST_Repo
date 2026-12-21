@@ -3575,3 +3575,120 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
     expect(check("InvoiceSummary", { ...invoice, due_on: "31/12/2026" }).length).toBeGreaterThan(0);
   });
 });
+
+describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const op = (id: string) => operations.find((o) => o.op.operationId === id)?.op as Json;
+  const payout = {
+    id: ID,
+    company_id: ID,
+    company_name: "Boutique Test",
+    payout_on: "2026-12-22",
+    period_from: "2026-12-15",
+    period_to: "2026-12-21",
+    status: "prepared",
+    parcel_count: 2,
+    collected_millimes: 85000,
+    fees_millimes: 0,
+    deducted_millimes: 12000,
+    net_millimes: 73000,
+    prepared_at: "2026-12-22T08:00:00Z",
+    transferred_on: null,
+    transfer_reference: null,
+  };
+  const line = {
+    parcel_id: ID,
+    barcode: "GF-TEST-1",
+    tracking_number: "GF7K2M9QX",
+    delivered_at: "2026-12-17T10:00:00Z",
+    cod_millimes: 45000,
+    collected_millimes: 45000,
+    fee_millimes: 0,
+  };
+  const deduction = {
+    invoice_id: ID,
+    invoice_number: "FAC-2026-0000001",
+    due_on: "2026-12-10",
+    amount_millimes: 12000,
+  };
+
+  it("EX11 DR30: the accountant prepares and transfers; the merchant and the staff of the row read", () => {
+    const readers = ["accountant", "merchant", "management", "operations", "admin"];
+    expect([...(op("listCodPayouts")["x-roles"] as string[])].sort()).toEqual([...readers].sort());
+    expect([...(op("getCodPayout")["x-roles"] as string[])].sort()).toEqual([...readers].sort());
+    for (const id of ["createCodPayout", "transferCodPayout"]) {
+      expect(op(id)["x-roles"], id).toEqual(["accountant"]);
+      expect(op(id)["x-replay"], id).toBe("key");
+    }
+    expect(op("listCodPayouts")["x-cahier"]).toBe("cahier");
+    expect(op("createCodPayout")["x-cahier"]).toBe("cahier");
+    expect(op("getCodPayout")["x-cahier"]).toBe("addition");
+    expect(op("transferCodPayout")["x-cahier"]).toBe("addition");
+  });
+
+  it("the routes name their refusals; R708 keeps the COD out of revenue; one parcel on one payout", () => {
+    const create = String(op("createCodPayout").description);
+    for (const reason of [
+      "notTuesday",
+      "tooEarly",
+      "alreadyPrepared",
+      "nothingToPay",
+      "R708",
+      "one payout only",
+    ])
+      expect(create).toContain(reason);
+    expect(String(op("transferCodPayout").description)).toContain("notPrepared");
+    expect(String(op("listCodPayouts").description)).toContain("staffOnly");
+    expect(schemas.CodPayoutStatus?.enum).toEqual(["prepared", "transferred", "offset"]);
+  });
+
+  it("T28: a payout with its statement is valid; floats, extra fields and an empty statement are refused", () => {
+    expect(check("CodPayoutSummary", payout)).toEqual([]);
+    expect(check("CodPayoutDetail", { ...payout, lines: [line], deductions: [deduction] })).toEqual(
+      [],
+    );
+    expect(
+      check("CodPayoutDetail", { ...payout, lines: [], deductions: [] }).length,
+    ).toBeGreaterThan(0);
+    expect(check("CodPayoutSummary", { ...payout, net_millimes: 1.5 }).length).toBeGreaterThan(0);
+    expect(check("CodPayoutSummary", { ...payout, lines: [line] }).length).toBeGreaterThan(0);
+    expect(
+      check("CodPayoutDetail", {
+        ...payout,
+        lines: [{ ...line, fee_millimes: -1 }],
+        deductions: [],
+      }).length,
+    ).toBeGreaterThan(0);
+    expect(check("CodPayoutCreate", { company_id: ID, payout_on: "2026-12-22" })).toEqual([]);
+    expect(
+      check("CodPayoutCreate", { company_id: ID, payout_on: "2026-12-22", amount: 1 }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      check("CodPayoutTransfer", { reference: "", transferred_on: "2026-12-22" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("R707: a contract may say the overdue invoices are taken from the COD (optional in a read for now)", () => {
+    const contract = {
+      company_id: ID,
+      credit_limit_millimes: 0,
+      payment_terms_days: 30,
+      cod_cycle: "weekly",
+    };
+    expect(check("ContractCreate", contract)).toEqual([]);
+    expect(check("ContractCreate", { ...contract, cod_offsets_overdue: true })).toEqual([]);
+    expect(
+      check("ContractCreate", { ...contract, cod_offsets_overdue: "yes" }).length,
+    ).toBeGreaterThan(0);
+  });
+});

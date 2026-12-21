@@ -12,6 +12,12 @@ CodCycle:
   description: >-
     How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. The cahier names no other cycle;
     a new value is added only when GOFAST gives one.
+CodOffsetsOverdue:
+  type: boolean
+  default: false
+  description: >-
+    R707, FIN-08 "si le contrat le prévoit": the company's overdue invoices are taken from its COD payouts. Default false. Optional in a read
+    until the API sends it (MER4).
 ContractCreate:
   type: object
   required: [company_id, credit_limit_millimes, payment_terms_days, cod_cycle]
@@ -28,6 +34,7 @@ ContractCreate:
       maximum: 365
       description: Days after an invoice is issued before it is late (R211). The bound 365 is technical.
     cod_cycle: { $ref: "#/CodCycle" }
+    cod_offsets_overdue: { $ref: "#/CodOffsetsOverdue" }
 Contract:
   type: object
   required:
@@ -56,6 +63,7 @@ Contract:
     credit_limit_millimes: { $ref: "common.yaml#/Money" }
     payment_terms_days: { type: integer, minimum: 0, maximum: 365 }
     cod_cycle: { $ref: "#/CodCycle" }
+    cod_offsets_overdue: { $ref: "#/CodOffsetsOverdue" }
     created_by:
       $ref: "common.yaml#/ResourceId"
       description: The staff account that prepared it.
