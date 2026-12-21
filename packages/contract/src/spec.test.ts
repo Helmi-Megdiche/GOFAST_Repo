@@ -1346,6 +1346,8 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
       "tooManyParcels",
       "freightPayerRequired",
       "returnFeeDue",
+      "invoiceOverdue",
+      "creditLimitExceeded",
     ])
       expect(String(op.description), reason).toContain(reason);
   });

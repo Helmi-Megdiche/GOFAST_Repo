@@ -10,7 +10,10 @@ post:
     `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the
     quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field
     `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is
-    spent, and again when the order is written) and `slotInvalid` (field
+    spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`,
+    R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance`
+    plus this order's total would pass the contract's `credit_limit_millimes`; checked before the phone proof is spent, and again
+    when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field
     `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a
     delivery slot or a pickup window already over; checked before the phone proof is spent),
     and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose
@@ -47,7 +50,7 @@ post:
     `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged
     (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose
     among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated
-    contract (R104), else 422 `contractRequired`. In a phone order `sender.phone` must be the customer account's phone (R102), else
+    contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else
     422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is
     journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
   tags: [orders]
