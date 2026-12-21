@@ -235,6 +235,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0(supports-color@10.2.2)
