@@ -12,6 +12,7 @@ import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
 import { refundsOptions } from "./refunds/wiring.ts";
+import { accountingOptions } from "./accounting/wiring.ts";
 import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
@@ -69,6 +70,8 @@ const invoices = invoicesOptions({ db });
 const payments = paymentsOptions({ db });
 // INV4: the traced refund of an issued credit note (R606, R608).
 const refunds = refundsOptions({ db });
+// INV6: the accountant export, one CSV per kind and period (FIN-09).
+const accounting = accountingOptions({ db });
 // MER1: the contracts of the merchants (R104).
 const merchants = merchantsOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
@@ -90,6 +93,7 @@ const merged = mergeOptions(
   invoices,
   payments,
   refunds,
+  accounting,
   merchants,
   drivers,
   contact,

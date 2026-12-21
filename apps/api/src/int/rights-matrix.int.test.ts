@@ -12,6 +12,7 @@ import { claimsOptions } from "../claims/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
+import { accountingOptions } from "../accounting/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
@@ -117,6 +118,7 @@ beforeAll(async () => {
     invoicesOptions({ db }),
     paymentsOptions({ db }),
     refundsOptions({ db }),
+    accountingOptions({ db }),
     merchantsOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
@@ -776,6 +778,14 @@ const DEFS: Record<string, Def> = {
     },
   },
   listPayments: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/payments" }) },
+  // INV6 (FIN-09): the accountant export holds payments and refunds, so only the accountant reads it.
+  exportAccounting: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
+    }),
+  },
   cancelPayment: {
     success: 200,
     prepare: async () => {
