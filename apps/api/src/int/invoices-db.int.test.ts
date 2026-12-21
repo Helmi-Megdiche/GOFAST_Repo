@@ -54,7 +54,7 @@ async function membersOfA(...accounts: string[]): Promise<void> {
   for (const [i, account] of accounts.entries())
     await q(
       `insert into core.company_members (company_id, account_id, role, created_at)
-       values ($1, $2, 'owner', now() - make_interval(secs => $3))`,
+       values ($1, $2, 'admin', now() - make_interval(secs => $3))`,
       [merchants.companyA, account, accounts.length - i],
     );
 }

@@ -672,6 +672,8 @@ export class AuthService {
       )
     ).rows[0] as { role: Role; company_id: string | null; valid_from: string } | undefined;
     const actor = row ? toActor(accountId, row.role, row.company_id) : null;
+    // MER6: a merchant removed from their company has none left (a Google sign-in still finds the account).
+    if (row?.role === "merchant" && !actor) throw new ApiError("AUTH_REQUIRED");
     if (!actor || !row) throw new ApiError("INTERNAL_ERROR");
     return { actor, validFrom: row.valid_from };
   }

@@ -63,13 +63,13 @@ export interface SessionsPort {
  * RV-22: what the contract's `string` allows and the database cannot hold or must not keep. PostgreSQL text cannot hold a NUL
  * character (22021, a 500: Schemathesis found it), and a text that is blank after trimming is no text (`minLength`).
  */
-const bad = (name: string, value: string | undefined, required: boolean): FieldError[] =>
+export const bad = (name: string, value: string | undefined, required: boolean): FieldError[] =>
   value?.includes("\u0000")
     ? [{ name, reason: "invalid" }]
     : required && (value ?? "").trim() === ""
       ? [{ name, reason: "minLength" }]
       : [];
-const check = (fields: FieldError[]): void => {
+export const check = (fields: FieldError[]): void => {
   if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 };
 

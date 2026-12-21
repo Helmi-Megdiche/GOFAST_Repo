@@ -1,0 +1,503 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { randomUUID } from "node:crypto";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { Passwords } from "../auth/password.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { Db } from "../db/index.ts";
+import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { meOptions } from "../me/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
+import { mergeOptions } from "../pricing/wiring.ts";
+import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company over HTTP, against a real database and Redis.
+
+const ORIGIN = "https://gofast.example";
+const PASSWORD = "correct horse battery";
+const passwords = new Passwords();
+
+let testDb: TestDb;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let appDb: Db;
+let app: NestFastifyApplication;
+let hash: string;
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redis = createRedis(r.url);
+  appDb = new Db(testDb.url("fastgo_app"), 8);
+  await passwords.ready();
+  hash = await passwords.hash(PASSWORD);
+  const deps = {
+    db: appDb,
+    redis,
+    authSecret: "s".repeat(40),
+    totpKey: Buffer.alloc(32, 6),
+    passwords,
+    // the credential is the Google `sub` itself
+    google: { verify: async (sub: string) => ({ sub, email: `${sub}@example.test`, name: null }) },
+  };
+  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  const merged = mergeOptions(auth, merchantsOptions({ db: appDb, redis }), meOptions(deps));
+  app = await createApp(
+    { trustProxy: false },
+    {
+      ...auth,
+      controllers: merged.controllers,
+      providers: merged.providers,
+      idempotency: new DbIdempotencyStore(appDb),
+    },
+  );
+}, 240_000);
+afterAll(async () => {
+  await app?.close();
+  await appDb?.close();
+  redis?.disconnect();
+  await stopRedis?.();
+  await testDb?.stop();
+});
+
+type Json = Record<string, any>;
+let ipSeq = 0;
+const call = (
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  url: string,
+  cookie?: string,
+  body?: unknown,
+  key: string = randomUUID(),
+) =>
+  app.inject({
+    method,
+    url,
+    remoteAddress: `10.62.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`,
+    ...(body === undefined ? {} : { payload: body as object }),
+    headers: {
+      ...(cookie ? { cookie: `session=${cookie}`, origin: ORIGIN } : { origin: ORIGIN }),
+      "idempotency-key": key,
+    },
+  });
+const codes = (r: { statusCode: number; json: () => any }) => [
+  r.statusCode,
+  r.json().error?.code,
+  r.json().error?.fields?.[0]?.name,
+  r.json().error?.fields?.[0]?.reason,
+];
+
+let phoneSeq = 0;
+const nextPhone = () => `+216207${String(10000 + ++phoneSeq)}`;
+type Who = { id: string; cookie: string; company: string; phone: string };
+const signIn = async (id: string) =>
+  new SessionStore(redis).create(
+    id,
+    false,
+    (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string,
+  );
+const newCompany = async () =>
+  (await q("insert into core.companies (legal_name) values ('Societe Fictive') returning id"))
+    .rows[0].id as string;
+async function member(company: string, role: "admin" | "user"): Promise<Who> {
+  const phone = nextPhone();
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at, password_hash)
+       values ('merchant', 'merchant', 'Membre Fictif', $1, now(), $2) returning id`,
+      [phone, hash],
+    )
+  ).rows[0].id as string;
+  await q("insert into core.company_members (company_id, account_id, role) values ($1, $2, $3)", [
+    company,
+    id,
+    role,
+  ]);
+  return { id, cookie: await signIn(id), company, phone };
+}
+/** A company with one admin and one plain user. */
+async function team() {
+  const company = await newCompany();
+  return { company, admin: await member(company, "admin"), user: await member(company, "user") };
+}
+const memberRow = async (company: string, id: string) =>
+  (
+    await q(
+      "select role, removed_at from core.company_members where company_id = $1 and account_id = $2",
+      [company, id],
+    )
+  ).rows[0] as Json;
+const admins = async (company: string) =>
+  Number(
+    (
+      await q(
+        "select count(*) as n from core.company_members where company_id = $1 and role = 'admin' and removed_at is null",
+        [company],
+      )
+    ).rows[0].n,
+  );
+const invitation = (over: Json = {}) => ({
+  name: "Invite Fictif",
+  phone: nextPhone(),
+  role: "user",
+  ...over,
+});
+const accountsCount = async () =>
+  Number((await q("select count(*) as n from core.accounts")).rows[0].n);
+
+describe("PRO-01 EX12 the team", () => {
+  it("any member lists the current members, oldest first; no session is 401", async () => {
+    const { admin, user } = await team();
+    for (const who of [admin, user]) {
+      const r = await call("GET", "/v1/me/team", who.cookie);
+      expect(r.statusCode).toBe(200);
+      expect(r.json().map((m: Json) => [m.account_id, m.role, m.password_set])).toEqual([
+        [admin.id, "admin", true],
+        [user.id, "user", true],
+      ]);
+    }
+    expect((await call("GET", "/v1/me/team")).statusCode).toBe(401);
+  });
+
+  it("an admin invites: a merchant account with no password, not verified, a member of the company", async () => {
+    const { company, admin } = await team();
+    const body = invitation({ email: "invite@example.test", role: "admin", name: "  Sami Test  " });
+    const r = await call("POST", "/v1/me/team", admin.cookie, body);
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({
+      name: "Sami Test",
+      phone: body.phone,
+      email: "invite@example.test",
+      role: "admin",
+      password_set: false,
+    });
+    const a = (
+      await q(
+        "select kind, role, status, password_hash, phone_verified_at from core.accounts where id = $1",
+        [r.json().account_id],
+      )
+    ).rows[0];
+    expect(a).toEqual({
+      kind: "merchant",
+      role: "merchant",
+      status: "active",
+      password_hash: null,
+      phone_verified_at: null,
+    });
+    expect((await memberRow(company, r.json().account_id)).role).toBe("admin");
+  });
+
+  it("EX12: a user writes nothing (403), neither invite, role nor removal", async () => {
+    const { company, admin, user } = await team();
+    const before = await accountsCount();
+    for (const r of [
+      await call("POST", "/v1/me/team", user.cookie, invitation()),
+      await call("PATCH", `/v1/me/team/${admin.id}`, user.cookie, { role: "user" }),
+      await call("DELETE", `/v1/me/team/${admin.id}`, user.cookie),
+    ])
+      expect(codes(r).slice(0, 2), r.body).toEqual([403, "ACCESS_DENIED"]);
+    expect(await accountsCount()).toBe(before);
+    expect(await memberRow(company, admin.id)).toEqual({ role: "admin", removed_at: null });
+  });
+
+  it("EX12: the team role is read at request time, not from the session", async () => {
+    const { company, user } = await team();
+    await q("update core.company_members set role = 'admin' where account_id = $1", [user.id]);
+    expect((await call("POST", "/v1/me/team", user.cookie, invitation())).statusCode).toBe(201);
+    await q("update core.company_members set role = 'user' where account_id = $1", [user.id]);
+    expect((await call("POST", "/v1/me/team", user.cookie, invitation())).statusCode).toBe(403);
+    expect(await admins(company)).toBe(1);
+  });
+
+  it("EX12: a person of another company answers 404 like an unknown id, unchanged", async () => {
+    const a = await team();
+    const b = await team();
+    for (const id of [b.user.id, randomUUID()]) {
+      expect(
+        codes(await call("PATCH", `/v1/me/team/${id}`, a.admin.cookie, { role: "admin" })).slice(
+          0,
+          2,
+        ),
+      ).toEqual([404, "NOT_FOUND"]);
+      expect((await call("DELETE", `/v1/me/team/${id}`, a.admin.cookie)).statusCode).toBe(404);
+    }
+    expect(await memberRow(b.company, b.user.id)).toEqual({ role: "user", removed_at: null });
+  });
+
+  it("R101: a taken phone or e-mail is 422, nothing written", async () => {
+    const { admin, user } = await team();
+    await q("update core.accounts set email = 'pris@example.test' where id = $1", [user.id]);
+    const before = await accountsCount();
+    expect(
+      codes(await call("POST", "/v1/me/team", admin.cookie, invitation({ phone: user.phone }))),
+    ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
+    expect(
+      codes(
+        await call("POST", "/v1/me/team", admin.cookie, invitation({ email: "PRIS@example.test" })),
+      ),
+    ).toEqual([422, "RULE_REFUSED", "email", "emailTaken"]);
+    expect(await accountsCount()).toBe(before);
+  });
+
+  it("a blank name is 400", async () => {
+    const { admin } = await team();
+    expect(
+      codes(await call("POST", "/v1/me/team", admin.cookie, invitation({ name: "   " }))),
+    ).toEqual([400, "VALIDATION_FAILED", "name", "minLength"]);
+  });
+
+  it("R202: the same key replays the first answer, one account; another body is KEY_REUSED", async () => {
+    const { admin } = await team();
+    const body = invitation();
+    const key = randomUUID();
+    const first = await call("POST", "/v1/me/team", admin.cookie, body, key);
+    const before = await accountsCount();
+    const again = await call("POST", "/v1/me/team", admin.cookie, body, key);
+    expect([again.statusCode, again.json()]).toEqual([201, first.json()]);
+    expect(await accountsCount()).toBe(before);
+    expect(
+      codes(await call("POST", "/v1/me/team", admin.cookie, invitation(), key)).slice(0, 2),
+    ).toEqual([409, "KEY_REUSED"]);
+  });
+
+  it("an admin changes a role; the same role again is 200", async () => {
+    const { company, admin, user } = await team();
+    for (let i = 0; i < 2; i++) {
+      const r = await call("PATCH", `/v1/me/team/${user.id}`, admin.cookie, { role: "admin" });
+      expect([r.statusCode, r.json().role]).toEqual([200, "admin"]);
+    }
+    expect(await admins(company)).toBe(2);
+  });
+
+  it("EX12: the last admin is neither demoted nor removed (409 lastAdmin)", async () => {
+    const { company, admin } = await team();
+    const refused = [409, "STATE_CONFLICT", "role", "lastAdmin"];
+    expect(
+      codes(await call("PATCH", `/v1/me/team/${admin.id}`, admin.cookie, { role: "user" })),
+    ).toEqual(refused);
+    expect(codes(await call("DELETE", `/v1/me/team/${admin.id}`, admin.cookie))).toEqual(refused);
+    expect(await memberRow(company, admin.id)).toEqual({ role: "admin", removed_at: null });
+  });
+
+  it("an admin whose account is closed does not count as the remaining admin", async () => {
+    const { admin, company } = await team();
+    const gone = await member(company, "admin");
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, password_hash = null, phone_verified_at = null where id = $1",
+      [gone.id],
+    );
+    expect((await call("DELETE", `/v1/me/team/${admin.id}`, admin.cookie)).statusCode).toBe(409);
+    expect((await call("DELETE", `/v1/me/team/${gone.id}`, admin.cookie)).statusCode).toBe(404);
+    const list = (await call("GET", "/v1/me/team", admin.cookie)).json();
+    expect(list.map((m: Json) => m.account_id)).not.toContain(gone.id);
+  });
+
+  it("EX12: two admins demoting themselves at once leave one admin", async () => {
+    for (let i = 0; i < 5; i++) {
+      const { company, admin } = await team();
+      const other = await member(company, "admin");
+      const [x, y] = await Promise.all([
+        call("PATCH", `/v1/me/team/${admin.id}`, admin.cookie, { role: "user" }),
+        call("PATCH", `/v1/me/team/${other.id}`, other.cookie, { role: "user" }),
+      ]);
+      expect([x.statusCode, y.statusCode].sort(), `${x.body} ${y.body}`).toEqual([200, 409]);
+      expect(await admins(company)).toBe(1);
+    }
+  });
+
+  it("EX12: two admins removing each other at once leave one admin", async () => {
+    for (let i = 0; i < 5; i++) {
+      const { company, admin } = await team();
+      const other = await member(company, "admin");
+      const [x, y] = await Promise.all([
+        call("DELETE", `/v1/me/team/${other.id}`, admin.cookie),
+        call("DELETE", `/v1/me/team/${admin.id}`, other.cookie),
+      ]);
+      const got = [x.statusCode, y.statusCode].sort();
+      expect(got[0]).toBe(204);
+      // the loser was removed: refused by the database (403), or its session is already gone (401)
+      expect([401, 403]).toContain(got[1]);
+      expect(await admins(company)).toBe(1);
+    }
+  });
+
+  it("a removed member loses access: sessions end, sign-in refused, the row stays", async () => {
+    const { company, admin, user } = await team();
+    const signInAs = () =>
+      call("POST", "/v1/sessions", undefined, { identifier: user.phone, password: PASSWORD });
+    expect((await signInAs()).statusCode).toBe(201);
+    expect((await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie)).statusCode).toBe(204);
+    expect((await call("GET", "/v1/me/team", user.cookie)).statusCode).toBe(401);
+    expect(await redis.exists(`sess-by:${user.id}`)).toBe(0);
+    // a session opened after the removal (none can be, but if one were) has no company either
+    expect((await call("GET", "/v1/me/pickup-points", await signIn(user.id))).statusCode).toBe(401);
+    expect(codes(await signInAs()).slice(0, 2)).toEqual([401, "AUTH_REQUIRED"]);
+    expect((await memberRow(company, user.id)).removed_at).not.toBeNull();
+    // replay (x-replay: state), and it is not listed; a role change on it is 404
+    expect((await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie)).statusCode).toBe(204);
+    expect(
+      (await call("PATCH", `/v1/me/team/${user.id}`, admin.cookie, { role: "admin" })).statusCode,
+    ).toBe(404);
+    expect(
+      (await call("GET", "/v1/me/team", admin.cookie)).json().map((m: Json) => m.account_id),
+    ).toEqual([admin.id]);
+  });
+
+  it("a removed member who joined Google signs in with it no more (401, not 500)", async () => {
+    const { admin, user } = await team();
+    const sub = `g-${randomUUID()}`;
+    await q("update core.accounts set google_sub = $2 where id = $1", [user.id, sub]);
+    const google = () => call("POST", "/v1/sessions/google", undefined, { credential: sub });
+    expect((await google()).statusCode).toBe(201);
+    await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie);
+    expect(codes(await google()).slice(0, 2)).toEqual([401, "AUTH_REQUIRED"]);
+  });
+
+  it("every definer role that resolves a company ignores a removed membership", async () => {
+    const { user } = await team();
+    for (const role of [
+      "fastgo_public_reader",
+      "fastgo_order_writer",
+      "fastgo_invoice_writer",
+      "fastgo_claim_writer",
+    ]) {
+      const seen = async () => {
+        await q("begin");
+        try {
+          await q(`set local role ${role}`);
+          await q("select set_config('app.user_id', $1, true)", [user.id]);
+          return (
+            await q("select account_id from core.company_members where account_id = $1", [user.id])
+          ).rowCount;
+        } finally {
+          await q("rollback");
+        }
+      };
+      expect(await seen(), role).toBe(1);
+      await q("update core.company_members set removed_at = now() where account_id = $1", [
+        user.id,
+      ]);
+      expect(await seen(), role).toBe(0);
+      await q("update core.company_members set removed_at = null where account_id = $1", [user.id]);
+    }
+  });
+
+  it("only admin and user are roles; a new merchant sign-up is admin", async () => {
+    const { user } = await team();
+    await expect(
+      q("update core.company_members set role = 'owner' where account_id = $1", [user.id]),
+    ).rejects.toThrow(/company_members_role/);
+    const made = (
+      await q(
+        `select new_account_id as a, new_company_id as c from core.create_account('merchant', 'Commerce Fictif', $1, null, 'x', 'fr', 'Commerce Fictif')`,
+        [nextPhone()],
+      )
+    ).rows[0];
+    expect((await memberRow(made.c, made.a)).role).toBe("admin");
+  });
+});
+
+describe("PRO-03 EX12 the pickup points", () => {
+  const point = (over: Json = {}) => ({
+    label: "Entrepot",
+    text: "3 Rue Fictive",
+    landmark: "Porte bleue",
+    ...over,
+  });
+  const create = (who: Who, over: Json = {}) =>
+    call("POST", "/v1/me/pickup-points", who.cookie, point(over));
+  const list = async (who: Who) =>
+    (await call("GET", "/v1/me/pickup-points", who.cookie)).json() as Json[];
+  const row = async (id: string) =>
+    (await q("select * from core.addresses where id = $1", [id])).rows[0] as Json;
+
+  it("an admin adds, changes and deletes; any member reads; the address book never shows them", async () => {
+    const { company, admin, user } = await team();
+    const made = await create(admin, { label: "  Entrepot  ", landmark: undefined });
+    expect(made.statusCode, made.body).toBe(201);
+    const id = made.json().id as string;
+    expect(made.json()).toEqual({ id, label: "Entrepot", text: "3 Rue Fictive", landmark: "" });
+    expect(await row(id)).toMatchObject({
+      owner_company_id: company,
+      is_pickup_point: true,
+      zone_id: null,
+      archived_at: null,
+    });
+    const second = (await create(admin, { label: "Boutique" })).json().id as string;
+    expect((await list(user)).map((p) => p.id)).toEqual([id, second]);
+    expect((await call("GET", "/v1/me/addresses", admin.cookie)).json()).toEqual([]);
+    const book = await call("PATCH", `/v1/me/addresses/${id}`, user.cookie, point());
+    expect(book.statusCode).toBe(404);
+    const changed = await call(
+      "PATCH",
+      `/v1/me/pickup-points/${id}`,
+      admin.cookie,
+      point({ text: "9 Rue Neuve" }),
+    );
+    expect([changed.statusCode, changed.json().text]).toEqual([200, "9 Rue Neuve"]);
+    for (let i = 0; i < 2; i++)
+      expect((await call("DELETE", `/v1/me/pickup-points/${id}`, admin.cookie)).statusCode).toBe(
+        204,
+      );
+    expect((await row(id)).archived_at).not.toBeNull();
+    expect((await list(admin)).map((p) => p.id)).toEqual([second]);
+    expect(
+      (await call("PATCH", `/v1/me/pickup-points/${id}`, admin.cookie, point())).statusCode,
+    ).toBe(404);
+  });
+
+  it("EX12: a user writes no pickup point (403)", async () => {
+    const { admin, user } = await team();
+    const id = (await create(admin)).json().id as string;
+    for (const r of [
+      await create(user),
+      await call("PATCH", `/v1/me/pickup-points/${id}`, user.cookie, point({ text: "Autre" })),
+      await call("DELETE", `/v1/me/pickup-points/${id}`, user.cookie),
+    ])
+      expect(codes(r).slice(0, 2), r.body).toEqual([403, "ACCESS_DENIED"]);
+    expect((await list(admin)).map((p) => p.text)).toEqual(["3 Rue Fictive"]);
+  });
+
+  it("EX12: another company's point is a 404 like an unknown id, and is not listed; an ordinary address is not a point", async () => {
+    const a = await team();
+    const b = await team();
+    const theirs = (await create(b.admin)).json().id as string;
+    const ordinary = (
+      await q(
+        "insert into core.addresses (owner_company_id, line) values ($1, 'Rue X') returning id",
+        [a.company],
+      )
+    ).rows[0].id as string;
+    for (const id of [theirs, ordinary, randomUUID()]) {
+      expect(
+        (await call("PATCH", `/v1/me/pickup-points/${id}`, a.admin.cookie, point())).statusCode,
+      ).toBe(404);
+      expect((await call("DELETE", `/v1/me/pickup-points/${id}`, a.admin.cookie)).statusCode).toBe(
+        404,
+      );
+    }
+    expect(await list(a.admin)).toEqual([]);
+    expect((await row(theirs)).archived_at).toBeNull();
+    expect((await row(ordinary)).archived_at).toBeNull();
+  });
+
+  it("a blank text is 400, nothing written", async () => {
+    const { admin } = await team();
+    expect(codes(await create(admin, { text: "  " }))).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      "text",
+      "minLength",
+    ]);
+    expect(await list(admin)).toEqual([]);
+  });
+});

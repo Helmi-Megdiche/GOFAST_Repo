@@ -429,10 +429,19 @@ const PUBLIC_READER: Record<string, Rights> = {
 // sets google_sub and terms_accepted_at, on a row with no password and no Google id), reads the guest scopes and the return fees of a light
 // account. It never writes a role, a status or a phone, and it reads no order column but the scope and its owner.
 const ACCOUNT_WRITER: Record<string, Rights> = {
+  // MER6 (0072, PRO-01): the team definers: the members of a company (never a DELETE).
+  "core.company_members": {
+    c: {
+      SELECT: ["account_id", "company_id", "created_at", "removed_at", "role"],
+      INSERT: ["account_id", "company_id", "created_at", "role"],
+      UPDATE: ["removed_at", "role"],
+    },
+  },
   "core.accounts": {
     c: {
       SELECT: [
         "email",
+        "full_name",
         "google_sub",
         "id",
         "locale",
@@ -442,7 +451,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "sessions_valid_from",
         "status",
       ],
-      INSERT: ["full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
+      INSERT: ["email", "full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
       UPDATE: [
         "email",
         "full_name",

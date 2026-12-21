@@ -412,7 +412,7 @@ describe("T55: two merchants in parallel through PgBouncer", () => {
   it("each session sees only its own company", async () => {
     const ids = await seedMerchants(testDb);
     await testDb.superClient.query(
-      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner'), ($3, $4, 'owner')`,
+      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin'), ($3, $4, 'admin')`,
       [ids.companyA, ids.userA, ids.companyB, ids.userB],
     );
     const a = await sessions.create(ids.userA, false, await validFromOf(ids.userA));
