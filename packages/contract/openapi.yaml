@@ -76,6 +76,8 @@ tags:
     description: Invoices created when an order ends (FIN-01, R601-R603, ESP-05).
   - name: payments
     description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
+  - name: merchants
+    description: Merchant contracts and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
 security:
   - sessionCookie: []
 paths:
@@ -233,6 +235,10 @@ paths:
     $ref: paths/credit-note-approve.yaml
   /v1/credit-notes/{id}/issue:
     $ref: paths/credit-note-issue.yaml
+  /v1/contracts:
+    $ref: paths/contracts.yaml
+  /v1/contracts/{id}/approve:
+    $ref: paths/contract-approve.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.

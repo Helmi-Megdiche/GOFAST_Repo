@@ -290,6 +290,7 @@ describe("definer functions", () => {
       "accept_mission",
       "account_for_login",
       "address_book_backfill",
+      "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
@@ -300,11 +301,14 @@ describe("definer functions", () => {
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
       "close_account",
+      "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_order_id",
+      "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_claim",
       "create_contact_request",
+      "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
@@ -334,7 +338,7 @@ describe("definer functions", () => {
       "find_customer",
       "google_account",
       "guest_order_owner",
-      "hand_back_parcel", // INV4 (0068): the hand-back of a returning parcel, owned by fastgo_order_writer
+      "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
@@ -360,7 +364,7 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
-      "orders_return_fee", // INV4 (0068): the trigger function of core.orders (the fee snapshot), nobody calls it
+      "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
@@ -459,6 +463,25 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
           app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // MER1 (0068, R104): the contract definers belong to fastgo_invoice_writer (as the money documents of 0063 and 0065); the app calls three,
+      // the actor check is internal.
+      if (
+        [
+          "approve_contract",
+          "company_has_approved_contract",
+          "contract_actor",
+          "create_contract",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_invoice_writer",
+          app: f.proname !== "contract_actor",
           ro: false,
           worker: false,
         });
@@ -582,8 +605,8 @@ describe("definer functions", () => {
         "loss_json",
         "move_parcel",
         "move_parcel_apply", // GH-38 SUI-04 (0058)
-        "hand_back_parcel", // INV4 (0068): the hand-back, owned by fastgo_order_writer, called by the app
-        "orders_return_fee", // INV4 (0068): the trigger function
+        "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
+        "orders_return_fee", // INV4 (0069): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
         "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
@@ -622,7 +645,7 @@ describe("definer functions", () => {
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "run_offer_timeouts", // GH-296: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
-          "orders_return_fee", // INV4 (0068): the trigger function, nobody calls it
+          "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only
@@ -890,7 +913,7 @@ describe("RV-21: protected columns", () => {
       ["payment_mode", "'cashPickup'", false],
       ["freight_payer", "'recipient'", false],
       ["recipient_locale", "'ar'", false],
-      ["return_fee_millimes", "1", false], // INV4 (0068): the fee the order announced, filled by the database
+      ["return_fee_millimes", "1", false], // INV4 (0069): the fee the order announced, filled by the database
       ["total_millimes", "1", false],
       ["created_at", "now()", false],
       ["updated_at", "now() + interval '1 day'", false],
@@ -1114,7 +1137,7 @@ describe("RV-21: protected columns", () => {
       ["updated_at", "now() + interval '1 day'", false],
       ["status", "'delivered'", false], // GH-22 RV-01: no longer granted: the definers move it
       ["position", "9", false], // GH-22: set once, at creation
-      ["return_fault", "'none'", false], // INV4 (0068): set by hand_back_parcel only
+      ["return_fault", "'none'", false], // INV4 (0069): set by hand_back_parcel only
     ];
     it("lists every column of the table", async () => {
       const r = await q(

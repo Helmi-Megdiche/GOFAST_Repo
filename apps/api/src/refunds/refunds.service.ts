@@ -4,7 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
 // INV4 (R606, R608, DR26): the traced refund of an issued credit note, entered by the accountant. The rules (the credit note is issued, the amount is
-// at most the credit note and the overpaid, the date) are the database's (migration 0068, definer `gestion.create_refund` under the invoice writer
+// at most the credit note and the overpaid, the date) are the database's (migration 0069, definer `gestion.create_refund` under the invoice writer
 // role); this service checks what the body alone can say: a reference blank after trimming is a 400 `required` before any write, a date the database
 // cannot read is a 400 `invalid` (RV-22). The clock is the API's (RV-08): the instant of the refund and "today" in Africa/Tunis.
 

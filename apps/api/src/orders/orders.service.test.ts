@@ -97,6 +97,8 @@ function build(
     phoneKind?: "none" | "light" | "full";
     guestOwner?: string | null;
     returnBalance?: number;
+    /** R104: the company has an approved contract (default: none). */
+    contract?: boolean;
     settings?: Settings;
   } = {},
 ) {
@@ -105,6 +107,7 @@ function build(
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
+    hasApprovedContract: vi.fn(async () => opts.contract ?? false),
     readAccount: vi.fn(async () =>
       opts.account === undefined
         ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
@@ -1295,7 +1298,7 @@ describe("GH-182 R605: a return balance refuses a cash order before the proof is
     expect(t.inserted[0]).toMatchObject({ returnFeeApplies: true });
   });
 
-  it("a payment on account is refused for what it is today (contractRequired), not for the balance", async () => {
+  it("R104 T36: a payment on account without an approved contract is refused (contractRequired), not for the balance", async () => {
     const t = build({ returnBalance: 5000 });
     expect(
       (
@@ -1304,6 +1307,36 @@ describe("GH-182 R605: a return balance refuses a cash order before the proof is
         )
       ).fields,
     ).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+  });
+
+  it("R104 T36: a merchant of a company with an approved contract orders on account; the contract is asked for the actor's company, before the proof", async () => {
+    const m: Actor = { accountId: "co", userId: "acc", role: "merchant" };
+    const merchantRow = {
+      status: "active",
+      phone: "+21620000001",
+      phoneVerified: true,
+      role: "merchant",
+    };
+    const t = build({ account: merchantRow, contract: true });
+    await t.service.create(m, withProof({ payment_mode: "account" }), { scope: null });
+    expect(t.port.hasApprovedContract).toHaveBeenCalledWith(m, "co");
+    expect(t.inserted).toHaveLength(1);
+    const none = build({ account: merchantRow, contract: false });
+    const e = await reasonOf(
+      none.service.create(m, withProof({ payment_mode: "account" }), { scope: null }),
+    );
+    expect(e.fields).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+    expect(none.consume).not.toHaveBeenCalled();
+    expect(none.inserted).toEqual([]);
+  });
+
+  it("R104: a private customer never pays on account, even if the contract question would say yes; the question is not asked", async () => {
+    const t = build({ contract: true });
+    const e = await reasonOf(
+      t.service.create(actor, withProof({ payment_mode: "account" }), { scope: null }),
+    );
+    expect(e.fields).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
+    expect(t.port.hasApprovedContract).not.toHaveBeenCalled();
   });
 
   it("a merchant member is never refused for a return balance, and the insert does not read it (R605 names the private customer)", async () => {
@@ -1448,7 +1481,7 @@ describe("GH-187 PRO-04: COD on merchant orders, checked before any write and be
     expect(high.inserted).toHaveLength(1);
   });
 
-  it("a non-cash (account) order is not refused by the ceiling at COD 1 000 DT: today it stops at contractRequired, as every account order (PR 3b)", async () => {
+  it("a non-cash (account) order is not refused by the ceiling at COD 1 000 DT: without an approved contract it stops at contractRequired (R104)", async () => {
     const t = build({ q: two(), account: merchantRow });
     expect(
       (await refusedUnspent(t, merchant, codBody([1_000_000, 0], { payment_mode: "account" })))

@@ -109,6 +109,11 @@ const INVOICES = new Set([
  */
 // INV4 (R606): `createRefund` is the accountant's too; `gestion.create_refund` checks the stored role.
 const PAYMENTS = new Set(["createPayment", "listPayments", "cancelPayment", "createRefund"]);
+/**
+ * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
+ * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
+ */
+const CONTRACTS = new Set(["listContracts", "createContract", "approveContract"]);
 
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
@@ -194,6 +199,7 @@ export class AuthOwners extends OwnerCheck {
       CASH.has(id) ||
       INVOICES.has(id) ||
       PAYMENTS.has(id) ||
+      CONTRACTS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id)

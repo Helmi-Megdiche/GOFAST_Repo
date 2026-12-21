@@ -241,11 +241,13 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.invoices": { app: ["SELECT"], ro: "none", rls: true },
   // INV2 (0065): the credit notes, the same: read under RLS, written by the definers of fastgo_invoice_writer.
   "gestion.credit_notes": { app: ["SELECT"], ro: "none", rls: true },
+  // MER1 (0068): the merchant contracts, the same: read under RLS (a merchant its company's), written by the definers of fastgo_invoice_writer.
+  "core.contracts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
-  // INV4 (0068) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
+  // INV4 (0069) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
   "gestion.refunds": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
@@ -777,7 +779,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "pickup_slot_start",
         "recipient_id",
         "recipient_locale",
-        "return_fee_millimes", // INV4 (0068): hand_back_parcel charges the fee the order announced
+        "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
         "status",
@@ -830,7 +832,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "size",
         "status",
       ], // barcode: GH-230 (0049), the parcel queue; position: BO-04 (0059)
-      UPDATE: ["proof_level", "return_fault", "size", "status", "weight_declared_g"], // BO-04 DR06 (0059): core.edit_order; INV4 (0068): hand_back_parcel sets the fault
+      UPDATE: ["proof_level", "return_fault", "size", "status", "weight_declared_g"], // BO-04 DR06 (0059): core.edit_order; INV4 (0069): hand_back_parcel sets the fault
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
@@ -931,7 +933,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: {
       SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"],
-      // INV4 (0068): hand_back_parcel writes the charge of a returned parcel (never the settlement)
+      // INV4 (0069): hand_back_parcel writes the charge of a returned parcel (never the settlement)
       INSERT: [
         "account_id",
         "amount_millimes",
@@ -1005,7 +1007,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "driver_presence_seconds",
         "mission_offer_seconds",
         "mission_refusals_alert",
-        "return_fee_millimes", // INV4 (0068): the snapshot of the order and the hand-back
+        "return_fee_millimes", // INV4 (0069): the snapshot of the order and the hand-back
       ],
     },
   },
@@ -1062,8 +1064,15 @@ const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
   "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
-  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "tax_number"] } },
+  "core.companies": {
+    c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "tax_number"] },
+  },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
+  "core.contracts": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "ended_at", "status"] },
+  },
   "core.orders": {
     c: {
       SELECT: [
@@ -1098,7 +1107,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["cancel_reason", "canceled_at", "canceled_by"] },
   },
-  // INV4 (0068): the refunds are written by create_refund and read by the settle; never changed (append-only).
+  // INV4 (0069): the refunds are written by create_refund and read by the settle; never changed (append-only).
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
   // the freight the driver collected (read only), and the audit trail (insert only)
   "gestion.cash_entries": {

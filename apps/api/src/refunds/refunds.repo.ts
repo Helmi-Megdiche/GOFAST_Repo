@@ -7,7 +7,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 import type { RefundEntry, RefundOut, RefundsPort } from "./refunds.service.ts";
 
 /**
- * What `gestion.create_refund` (0068) raises, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with
+ * What `gestion.create_refund` (0069) raises, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with
  * a hint; 42501 (not the accountant) and the rest are `definerErrorOf`'s.
  */
 export const refundErrorOf = (error: unknown): ApiError | undefined => {
@@ -30,7 +30,7 @@ export const refundErrorOf = (error: unknown): ApiError | undefined => {
   return definerErrorOf(error);
 };
 
-/** INV4: the write is a definer of 0068 under the actor (RV-21); the app login writes nothing in the table. */
+/** INV4: the write is a definer of 0069 under the actor (RV-21); the app login writes nothing in the table. */
 export class RefundsRepo implements RefundsPort {
   constructor(private readonly db: Db) {}
 

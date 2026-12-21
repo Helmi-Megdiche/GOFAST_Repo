@@ -12,6 +12,7 @@ import { claimsOptions } from "../claims/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
@@ -116,6 +117,7 @@ beforeAll(async () => {
     invoicesOptions({ db }),
     paymentsOptions({ db }),
     refundsOptions({ db }),
+    merchantsOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -887,6 +889,53 @@ const DEFS: Record<string, Def> = {
         key: randomUUID(),
         snapshot: async () =>
           (await q("select status from gestion.credit_notes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
+  // MER1 (DR14-DR16, R104): a fresh company each time; the draft to approve is inserted by the owner.
+  listContracts: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/contracts" }) },
+  createContract: {
+    success: 201,
+    prepare: async () => {
+      const co = (
+        await q("insert into core.companies (legal_name) values ('Boutique Matrice') returning id")
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: "/v1/contracts",
+        key: randomUUID(),
+        body: {
+          company_id: co,
+          credit_limit_millimes: 0,
+          payment_terms_days: 30,
+          cod_cycle: "weekly",
+        },
+        snapshot: async () =>
+          String(
+            (await q("select count(*) as n from core.contracts where company_id = $1", [co]))
+              .rows[0].n,
+          ),
+      };
+    },
+  },
+  approveContract: {
+    success: 200,
+    prepare: async (actor) => {
+      const co = (
+        await q("insert into core.companies (legal_name) values ('Boutique Matrice') returning id")
+      ).rows[0].id as string;
+      const id = (
+        await q(
+          "insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by) values ($1, 0, 30, 'weekly', $2) returning id",
+          [co, actor.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/contracts/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from core.contracts where id = $1", [id])).rows[0].status,
       };
     },
   },

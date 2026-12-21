@@ -12,6 +12,7 @@ import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
 import { refundsOptions } from "./refunds/wiring.ts";
+import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
@@ -68,6 +69,8 @@ const invoices = invoicesOptions({ db });
 const payments = paymentsOptions({ db });
 // INV4: the traced refund of an issued credit note (R606, R608).
 const refunds = refundsOptions({ db });
+// MER1: the contracts of the merchants (R104).
+const merchants = merchantsOptions({ db });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
 // GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
 const drivers = driverOptions({
@@ -87,6 +90,7 @@ const merged = mergeOptions(
   invoices,
   payments,
   refunds,
+  merchants,
   drivers,
   contact,
   customers,
