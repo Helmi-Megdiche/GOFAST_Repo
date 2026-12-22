@@ -4259,8 +4259,7 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     };
     expect(valid("RoleChange", change)).toBe(true);
     expect(valid("RoleChange", { ...change, role_after: null })).toBe(false);
-    const { opens_account: _hidden, ...without } = change;
-    expect(valid("RoleChange", without)).toBe(false);
+    expect((schemas.RoleChange as { required: string[] }).required).toContain("opens_account");
   });
 
   it("the invitation link and the second factor secret are in no staff answer but the invited person's own", () => {
