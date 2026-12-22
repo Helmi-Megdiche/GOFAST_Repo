@@ -1,4 +1,4 @@
--- #379 (R211, BO-04, DR06; numbered 0079: 0077 and 0078 are kept for MER9 and MER8): `editOrder` checks the credit of an order on account.
+-- #379 (R211, BO-04, DR06): `editOrder` checks the credit of an order on account.
 --
 -- `editOrder` is open to agent, operations, logistics and admin (DR06). `core.credit_balance` (0074) answered no row to logistics, so
 -- `core.account_credit_check` would have told them `contractRequired` for every company. Only the list of roles changes; the route

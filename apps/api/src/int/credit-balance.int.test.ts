@@ -571,6 +571,7 @@ describe("T41 R211: GET /v1/credit-balance", () => {
       );
     expect(await ask("merchant", other.company)).toEqual([0, "contractRequired"]);
     expect(await ask("customer_service", other.company)).toEqual([0, "contractRequired"]);
-    for (const role of ["agent", "operations"]) expect(await ask(role, "")).toEqual([1, null]);
+    for (const role of ["agent", "operations", "logistics"])
+      expect(await ask(role, "")).toEqual([1, null]);
   });
 });
