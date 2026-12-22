@@ -105,6 +105,7 @@ describe("import adapter", () => {
     const of = (name: string, reason: string) =>
       importProblems(err("RULE_REFUSED", [{ name, reason }]))[0];
     expect(of("file", "required")).toEqual({ code: "fileRequired" });
+    expect(of("account", "accountSuspended")).toEqual({ code: "accountSuspended" });
     expect(of("file", "invalidType")).toEqual({ code: "fileInvalidType" });
     expect(of("file", "tooLarge")).toEqual({ code: "fileTooLarge" });
     expect(of("file", "empty")).toEqual({ code: "fileEmpty" });

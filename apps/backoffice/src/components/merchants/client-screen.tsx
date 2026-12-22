@@ -18,7 +18,7 @@ import {
   Tabs,
   type TabItem,
 } from "@fastgo/ui";
-import { DateOnly, Money, Name } from "@/components/format";
+import { DateOnly, DateTime, Money, Name } from "@/components/format";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { canReadPayouts, fetchCodBalance, fetchPayouts, nextTuesday, payoutQuery } from "@/lib/cod";
 import { todayTunis } from "@/lib/dates";
@@ -42,6 +42,7 @@ import {
   type CustomerTab,
 } from "@/lib/customers";
 import { EditCustomer } from "../customers/customer-form-dialog";
+import { CustomerSuspension } from "../customers/customer-suspension";
 import { CustomerOrders, CustomerPlaces } from "../customers/record-tabs";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -52,7 +53,7 @@ import { LINK, useRole } from "./shared";
 /**
  * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs: orders
  * (DR03), the contracts (DR14 to DR16) and COD payouts (DR30) of a company, the addresses and people. A role reads only what it may, so
- * none of its calls is refused. Invoices and claims have their own screens; "Suspendre" is BOR8.
+ * none of its calls is refused. Invoices and claims have their own screens. "Suspendre" and "Rouvrir" are BOR8.
  */
 export function ClientScreen({ id }: { id: string }) {
   const role = useRole();
@@ -109,7 +110,8 @@ function ClientView({
   const pathname = usePathname();
   // A step on a contract changes the outstanding too: both reads start over.
   const [round, setRound] = useState(0);
-  const [saved, setSaved] = useState(false);
+  // What the last step of the head has to say; a new step clears it.
+  const [notice, setNotice] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
   const company: Company | null =
     record.kind === "merchant"
       ? {
@@ -159,9 +161,13 @@ function ClientView({
               })}
             </p>
           </div>
-          <Badge tone={record.status === "active" ? "success" : "neutral"}>
-            {t(record.status)}
-          </Badge>
+          {record.status === "active" && record.suspension ? (
+            <Badge tone="danger">{t("suspended")}</Badge>
+          ) : (
+            <Badge tone={record.status === "active" ? "success" : "neutral"}>
+              {t(record.status)}
+            </Badge>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {record.phone ? (
@@ -175,15 +181,44 @@ function ClientView({
               record={record}
               onStale={reread}
               onSaved={(changed) => {
-                setSaved(changed);
+                setNotice(changed ? { tone: "success", text: customers("form.saved") } : null);
                 if (changed) reread();
               }}
             />
           ) : null}
-          {/* BOR8: "Suspendre" goes here. */}
+          <CustomerSuspension
+            record={record}
+            role={role}
+            onOpen={() => setNotice(null)}
+            onDone={(step) => {
+              setNotice({
+                tone: "success",
+                text: t(
+                  step === "suspend" ? "suspension.suspendedDone" : "suspension.reopenedDone",
+                ),
+              });
+              reread();
+            }}
+            onMoved={(text) => {
+              setNotice({ tone: "warning", text });
+              reread();
+            }}
+          />
         </div>
       </div>
-      {saved ? <Alert tone="success">{customers("form.saved")}</Alert> : null}
+      {record.suspension ? (
+        <Alert tone="warning">
+          <span>
+            {t.rich("suspension.since", {
+              date: () => <DateTime value={record.suspension!.suspended_at} style="date" />,
+            })}{" "}
+          </span>
+          <span className="break-words whitespace-pre-line">
+            <Name>{record.suspension.reason}</Name>
+          </span>
+        </Alert>
+      ) : null}
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <section
         aria-label={t("tiles")}
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"

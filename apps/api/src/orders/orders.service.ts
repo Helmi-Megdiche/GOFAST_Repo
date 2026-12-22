@@ -234,6 +234,9 @@ export type AccountRow = {
   role: string;
 };
 
+/** Who owns an order, and whose suspension is asked: a company, or a private customer's account. */
+export type CustomerOwner = { account: string | null; company: string | null };
+
 /**
  * BO-04 (GH-221, P2c): the customer a staff member orders for, as `core.phone_order_customer` says it (the definer read the STORED role of the
  * caller and the stored target). `null` from the port is one answer for an unknown id, a closed account (R105), a staff and a driver account.
@@ -355,6 +358,8 @@ export interface OrdersPort {
     amountMillimes: number,
     at: Date,
   ): Promise<CreditRefusal | null>;
+  /** BOR8: whether staff suspended this customer: the company of a merchant's order, else the account of a private customer. */
+  suspended(actor: Actor, owner: CustomerOwner): Promise<boolean>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor | null): Promise<Settings>;
@@ -362,9 +367,12 @@ export interface OrdersPort {
    * #181, R101: what the phone has, read only after the right code: no account, a light one (with its unpaid return fees,
    * R605), or a full one.
    */
-  phoneAccount(
-    phone: string,
-  ): Promise<{ kind: "none" | "light" | "full"; returnBalanceMillimes: number }>;
+  phoneAccount(phone: string): Promise<{
+    kind: "none" | "light" | "full";
+    returnBalanceMillimes: number;
+    /** BOR8: the light account is suspended (false for the two other kinds). */
+    suspended: boolean;
+  }>;
   /**
    * #181 R202: the owner of the order made under a guest scope (`guest:` only), read through a definer: a guest has no
    * actor, and RLS shows nothing to nobody. Null when no order holds that scope.
@@ -579,6 +587,13 @@ export class OrdersService {
         }
       : await port.readAccount(actor);
     if (!account || account.status !== "active") throw new ApiError("ACCESS_DENIED");
+    // BOR8: a suspended customer cannot order. Here, before any proof is asked for or spent; the insert reads it again.
+    const owner: CustomerOwner =
+      (customer ? customer.role : actor.role) === "merchant"
+        ? { account: null, company: customer ? customer.companyId : actor.accountId }
+        : { account: customer ? customer.id : actor.userId, company: null };
+    if (await port.suspended(actor, owner))
+      throw refuse(customer ? "customer_id" : "account", "accountSuspended");
     if (customer && !customer.phoneVerified) throw refuse("customer_id", "phoneNotVerified");
     // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
     // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
@@ -899,6 +914,8 @@ export class OrdersService {
     // R101 (supervisor, #181 choice A): the phone is the problem, not the proof: 422 on `sender.phone`, the proof kept.
     const phone = await port.phoneAccount(body.sender.phone);
     if (phone.kind === "full") throw refuse("sender.phone", "accountExists");
+    // BOR8: the light account of this phone is suspended: refused after the right code (R101), the proof kept.
+    if (phone.suspended) throw refuse("account", "accountSuspended");
     // R605 (GH-182): a light account that owes a return fee cannot order in cash again by asking for a new code. Read after the
     // right code (the balance of a phone is never shown before it) and refused before the spend (RV-22); the insert reads it
     // again under the account lock as the last line.

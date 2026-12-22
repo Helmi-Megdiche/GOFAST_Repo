@@ -20,6 +20,7 @@ import {
   type CustomerRecordPageOut,
   type CustomerRecordUpdateIn,
   type CustomerRecordViewIn,
+  type CustomerSuspensionReasonIn,
 } from "./records.service.ts";
 
 type ListParams = {
@@ -29,7 +30,7 @@ type ListParams = {
   limit?: number | string;
 };
 
-/** BOR7 (BO-10, DR12, DR13). The guard has already checked the role, the query, the body and the id against the contract. */
+/** BOR7, BOR8 (BO-10, DR12, DR13). The guard has already checked the role, the query, the body and the id against the contract. */
 @Controller("v1")
 export class RecordsController {
   constructor(@Inject(RecordsService) private readonly records: RecordsService) {}
@@ -82,5 +83,27 @@ export class RecordsController {
     @Req() req: FastifyRequest,
   ): Promise<CustomerRecordOut> {
     return this.records.update(req.actor!, id, body);
+  }
+
+  @Post("customer-records/:id/suspend")
+  @HttpCode(200)
+  @Operation("suspendCustomerRecord")
+  suspendCustomerRecord(
+    @Param("id") id: string,
+    @Body() body: CustomerSuspensionReasonIn,
+    @Req() req: FastifyRequest,
+  ): Promise<CustomerRecordOut> {
+    return this.records.suspend(req.actor!, id, body.reason);
+  }
+
+  @Post("customer-records/:id/reopen")
+  @HttpCode(200)
+  @Operation("reopenCustomerRecord")
+  reopenCustomerRecord(
+    @Param("id") id: string,
+    @Body() body: CustomerSuspensionReasonIn,
+    @Req() req: FastifyRequest,
+  ): Promise<CustomerRecordOut> {
+    return this.records.reopen(req.actor!, id, body.reason);
   }
 }

@@ -414,3 +414,155 @@ test("DR13 the two dialogs at 360 px in ar with errors: no horizontal scroll, ax
   await expect(page.getByText("أدخل الاسم.")).toBeVisible();
   await checkPage(page, LOCALES[1]);
 });
+
+const head = (page: Page) => page.locator("main");
+const suspendButton = (page: Page) => page.getByRole("button", { name: "Suspendre", exact: true });
+const reopenButton = (page: Page) => page.getByRole("button", { name: "Rouvrir", exact: true });
+const steps = (calls: { method: string; path: string }[]) =>
+  calls.filter((c) => c.method === "POST" && /\/(suspend|reopen)$/.test(c.path));
+
+test("DR13 A11: suspend with a required reason, then reopen", async ({ page }) => {
+  const { fake } = await signIn(page, "agent");
+  await page.goto(`/fr/clients/${AMEL_ID}`);
+  await expect(head(page).getByText("Actif", { exact: true })).toBeVisible();
+  await suspendButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Suspendre le client" });
+  await expect(dialog).toContainText("ni sur le site, ni par téléphone, ni par fichier");
+  await expect(dialog).toContainText("Les commandes déjà passées continuent");
+  await expect(dialog).toContainText("Il n'est pas prévenu");
+  await expect(field(page, "Motif")).toBeFocused();
+  const reason = field(page, "Motif");
+  await expect(reason).toHaveAttribute("maxlength", "500");
+  await expect(reason).toHaveAccessibleDescription(/ni nom ni numéro de téléphone/);
+  // Only spaces is blank: no call.
+  await reason.fill("   ");
+  await dialog.getByRole("button", { name: "Suspendre" }).click();
+  await expect(reason).toHaveAccessibleDescription(/Indiquez le motif\./);
+  expect(steps(fake.calls)).toEqual([]);
+
+  await reason.fill("  Colis refusés à répétition ");
+  await dialog.getByRole("button", { name: "Suspendre" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Client suspendu.")).toBeVisible();
+  await expect(head(page).getByText("Suspendu", { exact: true })).toBeVisible();
+  await expect(head(page).getByText("Actif", { exact: true })).toHaveCount(0);
+  // 23:30 UTC is the next day in Tunis.
+  await expect(head(page).getByText(/Suspendu le/)).toContainText("21");
+  await expect(head(page).getByText("Colis refusés à répétition")).toBeVisible();
+  expect(steps(fake.calls)[0]).toMatchObject({
+    path: `/v1/customer-records/${AMEL_ID}/suspend`,
+    body: { reason: "Colis refusés à répétition" },
+  });
+
+  await reopenButton(page).click();
+  const reopen = page.getByRole("dialog", { name: "Rouvrir le client" });
+  await expect(field(page, "Motif")).toHaveValue("");
+  await field(page, "Motif").fill("Situation réglée");
+  await reopen.getByRole("button", { name: "Rouvrir" }).click();
+  await expect(reopen).toBeHidden();
+  await expect(page.getByText("Client rouvert.")).toBeVisible();
+  await expect(head(page).getByText("Actif", { exact: true })).toBeVisible();
+  await expect(head(page).getByText(/Suspendu/)).toHaveCount(0);
+  await expect(suspendButton(page)).toBeVisible();
+  expect(steps(fake.calls)[1]).toMatchObject({
+    path: `/v1/customer-records/${AMEL_ID}/reopen`,
+    body: { reason: "Situation réglée" },
+  });
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("DR13 A11: a failure keeps the dialog and the text, a 409 rereads the record", async ({
+  page,
+}) => {
+  const api = customersApi();
+  await signIn(page, "operations", api);
+  await page.goto(`/fr/clients/${AMEL_ID}`);
+  await suspendButton(page).click();
+  const dialog = page.getByRole("dialog");
+  await field(page, "Motif").fill("Impayés");
+  api.state.refuse = { status: 500, body: {} };
+  await dialog.getByRole("button", { name: "Suspendre" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Le service ne répond pas");
+  await expect(field(page, "Motif")).toHaveValue("Impayés");
+
+  // Someone else did it meanwhile.
+  api.state.refuse = null;
+  api.state.records.find((r) => r.id === AMEL_ID)!.suspension = {
+    reason: "Autre motif",
+    suspended_at: "2026-12-19T09:00:00Z",
+  };
+  await dialog.getByRole("button", { name: "Suspendre" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Quelqu'un d'autre a déjà suspendu ce client.")).toBeVisible();
+  await expect(page.getByText("Autre motif")).toBeVisible();
+
+  await reopenButton(page).click();
+  await field(page, "Motif").fill("Réglé");
+  api.state.records.find((r) => r.id === AMEL_ID)!.suspension = null;
+  await dialog.getByRole("button", { name: "Rouvrir" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Quelqu'un d'autre a déjà rouvert ce client.")).toBeVisible();
+  await expect(suspendButton(page)).toBeVisible();
+});
+
+test("DR13 A11: a reader sees why, and has no button; a closed record has none", async ({
+  page,
+}) => {
+  const api = customersApi({
+    records: [
+      customerRecord({
+        id: YASMINE_ID,
+        name: "Boutique Yasmine",
+        suspension: { reason: "Impayés répétés", suspended_at: "2026-12-20T09:00:00Z" },
+      }),
+      customerRecord({ id: NOUR_ID, name: "Boutique Nour", status: "closed" }),
+    ],
+  });
+  await signIn(page, "customer_service", api);
+  await page.goto(`/fr/clients/${YASMINE_ID}`);
+  await expect(head(page).getByText("Suspendu", { exact: true })).toBeVisible();
+  await expect(page.getByText("Impayés répétés")).toBeVisible();
+  await expect(reopenButton(page)).toHaveCount(0);
+  await expect(suspendButton(page)).toHaveCount(0);
+
+  const context = page.context();
+  const admin = await context.newPage();
+  await signIn(admin, "admin", api);
+  await admin.goto(`/fr/clients/${NOUR_ID}`);
+  await expect(admin.locator("main h1")).toHaveText("Boutique Nour");
+  await expect(suspendButton(admin)).toHaveCount(0);
+  await expect(reopenButton(admin)).toHaveCount(0);
+});
+
+test("DR13 A11: A10 says which customer is suspended", async ({ page }) => {
+  const api = customersApi();
+  api.state.records.find((r) => r.id === YASMINE_ID)!.suspension = {
+    reason: "Impayés",
+    suspended_at: "2026-12-20T09:00:00Z",
+  };
+  await signIn(page, "operations", api);
+  await page.goto("/fr/clients");
+  await expect(row(page, "Boutique Yasmine").getByText("Suspendu", { exact: true })).toBeVisible();
+  await expect(row(page, "Maison Rim").getByText("Suspendu")).toHaveCount(0);
+});
+
+test("DR13 A11: suspended record and its dialogs at 360 px in ar: no horizontal scroll, axe", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+  await page.goto(`/ar/clients/${YASMINE_ID}`);
+  await page.getByRole("button", { name: "إيقاف", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "إيقاف", exact: true }).click();
+  await expect(dialog.getByText("أدخل السبب.")).toBeVisible();
+  await checkPage(page, LOCALES[1]!);
+  await dialog.getByRole("textbox", { name: "السبب" }).fill("سبب تجريبي");
+  await dialog.getByRole("button", { name: "إيقاف", exact: true }).click();
+  await expect(page.getByText("تم إيقاف العميل.")).toBeVisible();
+  await settled(page);
+  await checkPage(page, LOCALES[1]!);
+  await page.getByRole("button", { name: "إعادة التفعيل", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await checkPage(page, LOCALES[1]!);
+});

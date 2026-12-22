@@ -215,6 +215,31 @@ test("R605 W15: a returnFeeDue refusal asks the balance again and shows the warn
   await expect(owedWarning(page)).toContainText("4,000 TND");
 });
 
+test("DR13 W15: a suspended customer is told so, and the order is not left waiting", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await review(page);
+  api.plan(
+    "POST /v1/orders",
+    refused(422, "RULE_REFUSED", [{ name: "account", reason: "accountSuspended" }]),
+  );
+  await validate(page).click();
+  await expect(main(page).getByRole("alert")).toContainText(
+    "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST.",
+  );
+  await expect(page).not.toHaveURL(/confirmation/);
+  // Refused, not lost: no retry is offered, the draft can be changed, and once reopened it goes through.
+  await expect(page.getByRole("button", { name: "Réessayer" })).toHaveCount(0);
+  await expect(
+    main(page)
+      .getByRole("link", { name: /^Modifier/ })
+      .first(),
+  ).toBeVisible();
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation/);
+});
+
 test("R605 W15: a guest sends no balance request", async ({ page }) => {
   const api = await fakeApi(page);
   await page.addInitScript(() => localStorage.removeItem("fg.mock.session"));

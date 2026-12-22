@@ -484,6 +484,15 @@ test("BO-04 DR04 422 phoneNotVerified on customer_id is shown with the customer"
   ).toBeVisible();
 });
 
+test("DR13 A11: BO-04 422 accountSuspended is shown with the customer", async ({ page }) => {
+  await setup(page, { create: refused("customer_id", "accountSuspended") });
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await create(page).click();
+  await expect(region(page, "Client").getByText(/Ce client est suspendu/)).toBeVisible();
+  await expect(page).toHaveURL(/\/commandes\/nouvelle$/);
+});
+
 test("BO-04 DR04 422 contractRequired is shown on the payment", async ({ page }) => {
   await setup(page, {
     customer: { status: 200, body: MERCHANT },

@@ -45,6 +45,7 @@ export type ImportProblem =
         | "invoiceOverdue"
         | "phoneNotVerified"
         | "quoteChanged"
+        | "accountSuspended"
         | "fields";
     }
   | { code: "fileTooManyLines"; max: number | null }

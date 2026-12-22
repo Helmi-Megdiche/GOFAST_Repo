@@ -337,6 +337,7 @@ describe("definer functions", () => {
       "customer_person", // BOR7 (0095): owned by fastgo_account_writer
       "customer_record_counts", // BOR7 (0095): the customer records, owned by fastgo_invoice_writer
       "customer_records",
+      "customer_suspension", // BOR8 (0101): owned by fastgo_account_writer
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
@@ -456,6 +457,7 @@ describe("definer functions", () => {
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
+      "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
       "set_member_role",
       "set_password",
@@ -641,6 +643,8 @@ describe("definer functions", () => {
           "create_customer", // BOR7 (0095)
           "customer_person",
           "update_customer",
+          "customer_suspension", // BOR8 (0101)
+          "set_customer_suspension",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
