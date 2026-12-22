@@ -205,8 +205,8 @@ export const ROWS: Row[] = [
   {
     id: "DR18",
     letters: { Dir: "V", Ops: "A", Log: "A", Adm: "G" },
-    operations: [],
-    blockedBy: `zones (see or edit): ${BO}`,
+    // ADM6 (BO-13): the zones of the delivery area, drawn and edited by Opérations, Logistique and Admin; Direction reads.
+    operations: [read("listZones"), read("getZonesMap"), write("createZone"), write("updateZone")],
   },
   {
     id: "DR19",

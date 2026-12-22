@@ -31,6 +31,7 @@ import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { zonesOptions } from "../zones/wiring.ts";
 import {
   KNOWN_FINDINGS,
   NO_SESSION_ROLES,
@@ -126,6 +127,7 @@ beforeAll(async () => {
     accountingOptions({ db }),
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     auditOptions({ db }),
+    zonesOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -843,6 +845,51 @@ const DEFS: Record<string, Def> = {
               ])
             ).rows,
           ),
+      };
+    },
+  },
+  // ADM6 DR18: the zones, drawn far from the seeded délégations.
+  listZones: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones" }) },
+  getZonesMap: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones/map" }) },
+  createZone: {
+    success: 201,
+    prepare: async () => {
+      const name = `Zone ${randomUUID()}`;
+      return {
+        method: "POST",
+        url: "/v1/zones",
+        body: {
+          name,
+          name_ar: name,
+          name_en: name,
+          governorate: "Tunis",
+          points: [
+            { lat: 34, lng: 8 },
+            { lat: 34, lng: 8.01 },
+            { lat: 34.01, lng: 8 },
+          ],
+        },
+        snapshot: async () =>
+          JSON.stringify((await q("select id from core.zones where name = $1", [name])).rows),
+      };
+    },
+  },
+  updateZone: {
+    success: 200,
+    prepare: async () => {
+      const name = `Zone ${randomUUID()}`;
+      const { id } = (
+        await q(
+          "insert into core.zones (name, name_ar, name_en, governorate, active) values ($1, $1, $1, 'Tunis', false) returning id",
+          [name],
+        )
+      ).rows[0] as { id: string };
+      return {
+        method: "PATCH",
+        url: `/v1/zones/${id}`,
+        body: { name_en: `Renamed ${id}` },
+        snapshot: async () =>
+          JSON.stringify((await q("select name_en from core.zones where id = $1", [id])).rows),
       };
     },
   },

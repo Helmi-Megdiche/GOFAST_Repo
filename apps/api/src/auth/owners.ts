@@ -89,6 +89,12 @@ const DISPATCH = new Set([
 ]);
 
 /**
+ * ADM6 (BO-13, DR18): the delivery zones, a resource of the platform and of nobody. The contract roles say who may call; the definers of 0084
+ * check the STORED role for the map and the writes.
+ */
+const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
+
+/**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
@@ -279,6 +285,7 @@ export class AuthOwners extends OwnerCheck {
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DASHBOARD.has(id) ||
+      ZONES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||
