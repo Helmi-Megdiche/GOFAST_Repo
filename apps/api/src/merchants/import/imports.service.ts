@@ -122,6 +122,10 @@ const kept = (cell: string, max = 300): string | null =>
     .slice(0, max)
     .join("") || null;
 
+/** Refusals of the whole file, said on the lines that it leaves without an order. */
+const ofOrder = (fields: FieldError[]): FieldError[] =>
+  fields.map((f) => ({ name: "order", reason: f.reason }));
+
 type Line = {
   out: ImportLineOut;
   /** Set while the line still has its order to create. */
@@ -202,11 +206,20 @@ export class OrderImportsService {
         refused.push({ name: "payment_mode", reason: "invoiceOverdue" });
     }
     if (!sender.phone) refused.push({ name: "account", reason: "phoneNotVerified" });
-    if (refused.length > 0) throw new ApiError("RULE_REFUSED", refused);
 
     const dryRun = fields.dry_run === "true";
     const id = importIdOf(scope, fields, upload.sha256);
     const scopeOfLine = (line: number) => `import:${id}:${line}`;
+    // R202: an earlier call with this key may have created orders and never answered. Then the answer is always the report,
+    // never a refusal of the whole file, which would tell the merchant that nothing was created.
+    const earlier = new Map<number, Parameters<typeof created>[1]>();
+    if (!dryRun)
+      for (const row of rows) {
+        if (row.line === 1) continue;
+        const order = await this.d.orders.findCreated(actor, scopeOfLine(row.line));
+        if (order) earlier.set(row.line, order);
+      }
+    if (refused.length > 0 && earlier.size === 0) throw new ApiError("RULE_REFUSED", refused);
     const byName = zoneIndex(zones);
     const cell = (row: Row, column: "name" | "city") => kept(row.cells[columns[column]!] ?? "");
 
@@ -226,14 +239,18 @@ export class OrderImportsService {
         tracking_number: null,
         errors: [],
       };
+      const done = earlier.get(row.line);
+      if (done) {
+        lines.push({ out: created(out, done) });
+        continue;
+      }
       const { value, errors } = readLine(row.cells, columns, byName);
       if (!value) {
         lines.push({ out: { ...out, errors } });
         continue;
       }
-      const done = dryRun ? null : await this.d.orders.findCreated(actor, scopeOfLine(row.line));
-      if (done) {
-        lines.push({ out: created(out, done) });
+      if (refused.length > 0) {
+        lines.push({ out: { ...out, errors: ofOrder(refused) } });
         continue;
       }
       try {
@@ -258,10 +275,23 @@ export class OrderImportsService {
 
     if (!dryRun) {
       const total = lines.reduce((sum, l) => sum + (l.out.price_millimes ?? 0), 0);
-      if (fields.accepted_total_millimes !== undefined && fields.accepted_total_millimes !== total)
-        throw new ApiError("RULE_REFUSED", [
-          { name: "accepted_total_millimes", reason: "quoteChanged" },
-        ]);
+      if (
+        fields.accepted_total_millimes !== undefined &&
+        fields.accepted_total_millimes !== total
+      ) {
+        const changed: FieldError[] = [{ name: "accepted_total_millimes", reason: "quoteChanged" }];
+        if (earlier.size === 0) throw new ApiError("RULE_REFUSED", changed);
+        for (const line of lines) {
+          if (!line.body) continue;
+          line.out = {
+            ...line.out,
+            status: "refused",
+            price_millimes: null,
+            errors: ofOrder(changed),
+          };
+          delete line.body;
+        }
+      }
       for (const line of lines) {
         if (!line.body) continue;
         try {

@@ -174,6 +174,22 @@
       "proLabels": {
         "title": "Étiquettes | GOFAST",
         "description": "Imprimez les étiquettes de vos colis à enlever."
+      },
+      "proImport": {
+        "title": "Importer des commandes | GOFAST",
+        "description": "Importez vos commandes depuis un fichier CSV ou Excel."
+      },
+      "proCod": {
+        "title": "Paiements à la livraison | GOFAST",
+        "description": "Vos reversements, colis par colis."
+      },
+      "proPayout": {
+        "title": "Relevé de reversement | GOFAST",
+        "description": "Le détail d'un reversement, colis par colis."
+      },
+      "proStatements": {
+        "title": "Relevés | GOFAST",
+        "description": "Votre encours et vos relevés mensuels."
       }
     },
     "cityPage": {
@@ -1089,7 +1105,9 @@
         "freightPayerNotAccepted": "Acceptez les conditions du paiement à la livraison pour valider.",
         "accountClosed": "Ce compte est fermé. Connectez-vous ou créez un compte pour commander.",
         "orderInvalid": "Certaines informations ne sont pas acceptées. Vérifiez la commande.",
-        "accountNotAllowed": "Ce compte ne peut pas passer de commande."
+        "accountNotAllowed": "Ce compte ne peut pas passer de commande.",
+        "invoiceOverdue": "Une facture de votre entreprise est en retard : le paiement sur compte est suspendu. Réglez-la ou choisissez un autre mode de paiement.",
+        "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement."
       },
       "serviceLines": {
         "express": "{service}, en moins de 1 h",
@@ -4042,6 +4060,36 @@
       "title": "Étiquettes",
       "recipient": "Destinataire",
       "parcel": "Colis {index} / {total}"
+    },
+    "codPayout": {
+      "title": "Relevé de reversement",
+      "payoutOn": "Reversement du",
+      "week": "Semaine",
+      "period": "du {from} au {to}",
+      "issuer": "Émis par",
+      "merchant": "Commerçant",
+      "columns": {
+        "parcel": "Colis",
+        "delivered": "Livré le",
+        "cod": "COD collecté",
+        "fee": "Frais",
+        "net": "Net"
+      },
+      "overdue": "Facture en retard",
+      "dueOn": "Échéance",
+      "totals": {
+        "collected": "COD collecté",
+        "fees": "Frais",
+        "deducted": "Factures en retard déduites",
+        "net": "Net reversé"
+      },
+      "statusLabel": "Statut",
+      "status": {
+        "prepared": "À virer",
+        "transferred": "Viré le {date}",
+        "offset": "Compensé, factures en retard"
+      },
+      "reference": "Référence du virement"
     }
   },
   "pickupPoints": {
@@ -4168,5 +4216,279 @@
       "barcode": "Code-barres {code}",
       "none": "Sélectionnez une commande pour voir son étiquette."
     }
+  },
+  "merchantHome": {
+    "importAction": "Importer",
+    "newOrder": "Nouvelle commande",
+    "loading": "Chargement de vos chiffres…",
+    "failedAlert": "{count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}}",
+    "failedDetail": "Livraisons en échec : nouvelle tentative ou retour.",
+    "inProgress": "Colis en cours",
+    "toCollect": "{count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}}",
+    "rate": "Taux de livraison",
+    "rateNone": "Aucune livraison pour le moment",
+    "rateDetail": "30 derniers jours",
+    "codToCome": "COD à recevoir",
+    "balance": "Encours",
+    "balanceLimit": "Plafond <amount></amount>",
+    "balanceNoContract": "Pas de contrat sur compte",
+    "chartTitle": "Livraisons par jour",
+    "chartSpan": "14 derniers jours",
+    "chartDay": "Jour",
+    "chartCount": "Colis livrés",
+    "reasonsTitle": "Pourquoi des retours ?",
+    "reasonsNone": "Aucun motif de retour sur 30 jours.",
+    "error": {
+      "figures": "Impossible de charger vos chiffres.",
+      "balance": "Impossible de charger l'encours.",
+      "retry": "Réessayer"
+    },
+    "percent": "{percent} %"
+  },
+  "merchantImport": {
+    "title": "Importer des commandes",
+    "reviewTitle": "Vérifiez votre import",
+    "doneTitle": "Import terminé",
+    "loading": "Préparation du formulaire…",
+    "loadError": "Impossible de préparer le formulaire.",
+    "retry": "Réessayer",
+    "drop": "Déposez votre fichier ici",
+    "dropHint": "CSV ou Excel (.xlsx), 10 Mo au maximum",
+    "choose": "Choisir un fichier",
+    "remove": "Retirer le fichier",
+    "pickupTitle": "Point d'enlèvement",
+    "pickupFrom": "Tous les colis partent de",
+    "otherAddress": "Autre adresse",
+    "address": "Adresse d'enlèvement",
+    "landmark": "Repère (facultatif)",
+    "delegation": "Délégation de l'enlèvement",
+    "shipmentTitle": "Envoi",
+    "service": "Service",
+    "parcelType": "Type d'envoi",
+    "payment": "Paiement",
+    "payAccount": "Sur compte",
+    "payCash": "Espèces à l'enlèvement",
+    "slot": "Jour et créneau d'enlèvement",
+    "slotPlaceholder": "Choisissez un créneau",
+    "accountBlocked": {
+      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu.",
+      "creditLimitReached": "L'encours autorisé est atteint."
+    },
+    "verify": "Vérifier le fichier",
+    "verifying": "Vérification en cours…",
+    "columnsTitle": "Votre fichier doit contenir",
+    "columnsNote": "La première ligne nomme les colonnes. Une ligne par colis.",
+    "columnsList": {
+      "recipient": "<c>nom</c> et <c>telephone</c> du destinataire",
+      "address": "<c>adresse</c> et <c>ville</c> (la délégation)",
+      "content": "<c>contenu</c> et <c>poids_kg</c>",
+      "cod": "<c>cod_tnd</c>, montant à encaisser en dinars (facultatif)",
+      "extra": "<c>repere</c> et <c>instructions</c> (facultatifs)"
+    },
+    "template": "Modèle Excel",
+    "templateNote": "Supprimez la ligne d'exemple avant l'envoi.",
+    "errors": {
+      "fileRequired": "Choisissez un fichier.",
+      "fileInvalidType": "Ce fichier n'est ni un CSV ni un fichier Excel .xlsx.",
+      "fileTooLarge": "Le fichier dépasse 10 Mo.",
+      "fileTooManyLines": "Le fichier compte trop de lignes (maximum {max}).",
+      "fileTooManyLinesUnknown": "Le fichier compte trop de lignes.",
+      "fileEmpty": "Le fichier ne contient aucune ligne de colis.",
+      "fileUnreadable": "Le fichier est illisible. Enregistrez-le en .xlsx ou en CSV UTF-8.",
+      "columnMissing": "Il manque la colonne <c></c> dans la première ligne.",
+      "outOfZone": "La délégation de l'enlèvement n'est pas desservie.",
+      "slotInvalid": "Le créneau choisi n'est plus valable. Choisissez-en un autre.",
+      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu.",
+      "phoneNotVerified": "Le téléphone de votre compte doit être vérifié par SMS avant d'importer.",
+      "quoteChanged": "Le prix a changé. Voici la nouvelle vérification : rien n'a été créé.",
+      "fields": "Certaines informations ne sont pas acceptées. Vérifiez le formulaire.",
+      "tooMany": "Trop d'imports en peu de temps. Réessayez plus tard.",
+      "keyReused": "Cet envoi n'a pas pu être rapproché du précédent. Vérifiez à nouveau le fichier.",
+      "forbidden": "Vous n'avez pas le droit d'importer des commandes.",
+      "checkFailed": "La vérification n'a pas abouti. Rien n'a été créé : réessayez.",
+      "lost": "Nous n'avons pas reçu la réponse. Réessayez : le même envoi est repris et rien n'est créé deux fois."
+    },
+    "needFile": "Choisissez un fichier.",
+    "needAddress": "Indiquez l'adresse d'enlèvement.",
+    "needDelegation": "Choisissez la délégation.",
+    "needSlot": "Choisissez un créneau.",
+    "ready": "Lignes prêtes",
+    "toFix": "À corriger",
+    "toFixDetail": "Corrigez le fichier puis importez-le",
+    "total": "Prix total estimé",
+    "totalDetail": "Selon la grille actuelle",
+    "refusedTitle": "{count, plural, one {# ligne à corriger} other {# lignes à corriger}}",
+    "noneRefused": "Toutes les lignes sont prêtes.",
+    "downloadErrors": "Télécharger les erreurs",
+    "changeFile": "Changer de fichier",
+    "create": "{count, plural, =0 {Aucune commande à créer} one {Créer la commande valide} other {Créer les # commandes valides}}",
+    "creating": "Création en cours…",
+    "resend": "Réessayer",
+    "statusChecked": "Fichier vérifié : {ready, plural, one {# ligne prête} other {# lignes prêtes}}, {refused, plural, one {# à corriger} other {# à corriger}}.",
+    "statusDone": "{count, plural, one {# commande créée.} other {# commandes créées.}}",
+    "createdTitle": "Commandes créées",
+    "noneCreated": "Aucune commande n'a été créée.",
+    "another": "Importer un autre fichier",
+    "goHome": "Retour à l'accueil",
+    "columns": {
+      "line": "Ligne",
+      "recipient": "Destinataire",
+      "city": "Ville",
+      "problem": "Problème",
+      "tracking": "Suivi",
+      "price": "Prix",
+      "column": "Colonne",
+      "error": "Erreur"
+    },
+    "lineError": "{column} : {reason}",
+    "field": {
+      "name": "Nom",
+      "phone": "Téléphone",
+      "address": "Adresse",
+      "city": "Ville",
+      "content": "Contenu",
+      "weight_kg": "Poids",
+      "cod_tnd": "Montant COD",
+      "landmark": "Repère",
+      "instructions": "Instructions",
+      "order": "Commande",
+      "unknown": "Ligne"
+    },
+    "reason": {
+      "required": "valeur manquante",
+      "invalid": "valeur non valide",
+      "tooLong": "texte trop long (300 caractères au maximum)",
+      "notNumber": "ce n'est pas un nombre (3 décimales au maximum)",
+      "tooHeavy": "au-dessus du poids maximal",
+      "outOfZone": "délégation non desservie ou inconnue",
+      "codAboveCeiling": "au-dessus du plafond autorisé",
+      "priceUnavailable": "prix non disponible pour ce service et cette délégation",
+      "creditLimitExceeded": "dépasse l'encours autorisé",
+      "invoiceOverdue": "facture en retard : paiement sur compte suspendu",
+      "contractRequired": "contrat validé nécessaire",
+      "slotInvalid": "créneau d'enlèvement plus valable",
+      "phoneNotVerified": "téléphone du compte non vérifié",
+      "quoteChanged": "prix changé, à vérifier à nouveau",
+      "unknown": "ligne refusée"
+    },
+    "required": "(obligatoire)"
+  },
+  "merchantCod": {
+    "title": "Votre argent, colis par colis",
+    "subtitle": "Reversement chaque mardi, par virement",
+    "export": "Exporter",
+    "exporting": "Préparation…",
+    "exportError": "L'export a échoué. Réessayez.",
+    "toReceive": "À recevoir",
+    "week": "Collecté cette semaine",
+    "transferring": "Virements en préparation",
+    "withDrivers": "Encore chez les livreurs",
+    "listTitle": "Reversements",
+    "empty": "Aucun reversement pour le moment.",
+    "loading": "Chargement…",
+    "errorFigures": "Impossible de charger vos montants.",
+    "errorList": "Impossible de charger les reversements.",
+    "retry": "Réessayer",
+    "more": "Voir plus",
+    "moreError": "La suite n'a pas pu être chargée.",
+    "columns": {
+      "week": "Semaine",
+      "parcels": "Colis",
+      "collected": "Collecté",
+      "fees": "Frais",
+      "deducted": "Déduit",
+      "net": "Reversé",
+      "status": "Statut",
+      "action": "Action",
+      "payoutOn": "Date du reversement",
+      "from": "Du",
+      "to": "Au",
+      "transferredOn": "Viré le",
+      "reference": "Référence du virement"
+    },
+    "weekRange": "<from></from> au <to></to>",
+    "status": {
+      "prepared": "En préparation",
+      "transferred": "Viré",
+      "offset": "Compensé (facture en retard)"
+    },
+    "transferredOn": "Viré le <date></date>",
+    "statement": "Relevé",
+    "statementOf": "Relevé du reversement du {date}",
+    "due": {
+      "planned": "Virement prévu le mardi <date></date>",
+      "moving": "Virement en préparation",
+      "both": "Dont <amount></amount> en cours de virement, le reste prévu le mardi <date></date>"
+    }
+  },
+  "merchantPayout": {
+    "back": "Paiements à la livraison",
+    "title": "Relevé du <from></from> au <to></to>",
+    "titlePlain": "Relevé",
+    "pdf": "Télécharger en PDF",
+    "loading": "Chargement du relevé…",
+    "error": "Impossible de charger le relevé.",
+    "retry": "Réessayer",
+    "notFound": {
+      "title": "Relevé introuvable",
+      "text": "Ce reversement n'existe pas ou ne concerne pas votre entreprise."
+    },
+    "parcelsTitle": "Colis du relevé",
+    "columns": {
+      "parcel": "Colis",
+      "recipient": "Destinataire",
+      "collected": "COD collecté",
+      "fee": "Frais",
+      "net": "Net"
+    },
+    "erased": "Données effacées",
+    "asked": "Demandé : <amount></amount>",
+    "deductionsTitle": "Factures en retard déduites",
+    "deduction": "Facture <num></num>, échue le <date></date>",
+    "summary": {
+      "title": "Résumé",
+      "parcels": "Colis livrés",
+      "collected": "COD collecté",
+      "fees": "Frais",
+      "deducted": "Factures en retard",
+      "net": "Net à recevoir"
+    },
+    "deliveredOn": "Livré le <date></date>"
+  },
+  "merchantStatements": {
+    "title": "Relevés",
+    "balanceTitle": "Encours",
+    "loading": "Chargement…",
+    "errorBalance": "Impossible de charger l'encours.",
+    "errorList": "Impossible de charger les relevés.",
+    "retry": "Réessayer",
+    "used": "Utilisé",
+    "limit": "Plafond",
+    "available": "Disponible",
+    "openOrders": "Commandes en cours",
+    "unbilled": "Pas encore facturé",
+    "invoicedDue": "Factures à régler",
+    "progress": "Part utilisée du plafond",
+    "percent": "{percent} % du plafond utilisé",
+    "blocked": {
+      "contractRequired": "Pas de contrat validé : le paiement sur compte n'est pas disponible.",
+      "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu jusqu'à son règlement.",
+      "creditLimitReached": "L'encours autorisé est atteint : le paiement sur compte reprend quand l'encours baisse."
+    },
+    "listTitle": "Relevés mensuels",
+    "empty": "Aucun relevé mensuel pour le moment.",
+    "columns": {
+      "month": "Mois",
+      "number": "Numéro",
+      "total": "Total",
+      "due": "Reste dû",
+      "dueOn": "Échéance",
+      "status": "Statut",
+      "pdf": "PDF"
+    },
+    "download": "PDF",
+    "downloadOf": "Télécharger le relevé {number} en PDF"
   }
 }

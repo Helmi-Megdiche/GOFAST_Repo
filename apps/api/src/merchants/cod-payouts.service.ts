@@ -1,6 +1,8 @@
 import type { components } from "@fastgo/contract";
 import { isStorableTimestamp } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
+import { pdfFile, type Lang, type PdfFile } from "../invoices/documents.service.ts";
+import { codPayoutModel } from "./cod-payout-document.ts";
 import type { Actor } from "../http/session.ts";
 
 // MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30): the weekly COD payouts. The accountant prepares one per company and Tuesday, then records
@@ -54,6 +56,11 @@ export class CodPayoutsService {
     const payout = await this.d.port.get(actor, id);
     if (!payout) throw new ApiError("NOT_FOUND");
     return payout;
+  }
+
+  /** PRO-04 P05: the statement, in the scope of `get` (EX11). */
+  async pdf(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    return pdfFile(codPayoutModel(await this.get(actor, id), lang));
   }
 
   async create(actor: Actor, body: CodPayoutCreateIn): Promise<CodPayoutOut> {

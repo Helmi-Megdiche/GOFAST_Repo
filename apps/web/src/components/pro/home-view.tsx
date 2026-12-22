@@ -1,0 +1,148 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Alert, Card, KpiTile, Ltr } from "@fastgo/ui";
+import { useLoader } from "@/components/account/use-loader";
+import { Money } from "@/components/money";
+import { merchantMoneyPort } from "@/lib/data";
+import { deliveryRate, reasonShares } from "@/lib/data/merchant-math";
+import type { CreditBalance, MerchantDashboard } from "@/lib/data/merchant-money";
+import { DeliveriesChart } from "./home-chart";
+import { LoadError, Loading } from "./load-state";
+import { CodDue, amountTag } from "./parts";
+
+/**
+ * P01 (MER7): the figures of the company. The figures and the outstanding balance are two reads:
+ * each shows its own loading and error state and never hides the other.
+ */
+export function HomeView() {
+  const t = useTranslations("merchantHome");
+  const figures = useLoader(
+    (session) => merchantMoneyPort().dashboard(session),
+    "merchant-dashboard",
+  );
+  const balance = useLoader(
+    (session) => merchantMoneyPort().creditBalance(session),
+    "merchant-balance",
+  );
+  const data = figures.state.status === "ready" ? figures.state.data : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {data && data.parcels.delivery_failed > 0 ? (
+        <Alert tone="warning">
+          <strong>{t("failedAlert", { count: data.parcels.delivery_failed })}</strong>{" "}
+          {t("failedDetail")}
+        </Alert>
+      ) : null}
+      {figures.state.status === "error" ? (
+        <LoadError title={t("error.figures")} retry={t("error.retry")} onRetry={figures.reload} />
+      ) : null}
+      {figures.state.status === "loading" ? <Loading>{t("loading")}</Loading> : null}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {data ? <FigureTiles data={data} /> : null}
+        {balance.state.status === "ready" ? <BalanceTile balance={balance.state.data} /> : null}
+        {balance.state.status === "error" ? (
+          <div className="min-w-0">
+            <LoadError
+              title={t("error.balance")}
+              retry={t("error.retry")}
+              onRetry={balance.reload}
+            />
+          </div>
+        ) : null}
+      </div>
+      {data ? (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Card className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-h4">{t("chartTitle")}</h2>
+              <p className="text-xs text-muted">{t("chartSpan")}</p>
+            </div>
+            <DeliveriesChart days={data.deliveries_by_day} />
+          </Card>
+          <ReturnReasons reasons={data.return_reasons} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FigureTiles({ data }: { data: MerchantDashboard }) {
+  const t = useTranslations("merchantHome");
+  const rate = deliveryRate(data.results_30d);
+  const cod = data.cod;
+  return (
+    <>
+      <KpiTile
+        label={t("inProgress")}
+        value={<Ltr>{data.parcels.in_progress}</Ltr>}
+        detail={t("toCollect", { count: data.parcels.to_collect_today })}
+      />
+      <KpiTile
+        label={t("rate")}
+        value={
+          rate === null ? (
+            <span className="text-base">{t("rateNone")}</span>
+          ) : (
+            <Ltr>{t("percent", { percent: rate })}</Ltr>
+          )
+        }
+        detail={t("rateDetail")}
+      />
+      <KpiTile
+        label={t("codToCome")}
+        value={<Money millimes={cod.to_prepare_millimes + cod.to_transfer_millimes} />}
+        detail={<CodDue cod={cod} />}
+      />
+    </>
+  );
+}
+
+function BalanceTile({ balance }: { balance: CreditBalance }) {
+  const t = useTranslations("merchantHome");
+  return (
+    <KpiTile
+      label={t("balance")}
+      value={<Money millimes={balance.outstanding_millimes} />}
+      detail={
+        balance.credit_limit_millimes === null
+          ? t("balanceNoContract")
+          : t.rich("balanceLimit", { amount: amountTag(balance.credit_limit_millimes) })
+      }
+    />
+  );
+}
+
+function ReturnReasons({ reasons }: { reasons: MerchantDashboard["return_reasons"] }) {
+  const t = useTranslations("merchantHome");
+  const label = useTranslations("parcels.failure");
+  const shares = reasonShares(reasons);
+  return (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <h2 className="text-h4">{t("reasonsTitle")}</h2>
+      {shares.length === 0 ? (
+        <p className="text-sm text-muted">{t("reasonsNone")}</p>
+      ) : (
+        <ul className="flex flex-col gap-2.5">
+          {shares.map((share) => (
+            <li key={share.reason_code} className="flex flex-col gap-1">
+              <span className="flex justify-between gap-3 text-sm">
+                <span>{label(share.reason_code)}</span>
+                <Ltr className="shrink-0 font-semibold whitespace-nowrap">
+                  {t("percent", { percent: share.percent })}
+                </Ltr>
+              </span>
+              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-fill">
+                <span
+                  className="block h-full rounded-full bg-inverse"
+                  style={{ width: `${share.percent}%` }}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

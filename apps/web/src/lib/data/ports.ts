@@ -39,6 +39,14 @@ import type {
   TeamRole,
 } from "./team";
 import type { ContactRequestType } from "./contact";
+import type {
+  CodPayoutDetail,
+  CodPayoutPage,
+  CreditBalance,
+  MerchantDashboard,
+  Statement,
+} from "./merchant-money";
+import type { ImportRequest, ImportResult } from "./order-import";
 import type { FormErrorCode } from "../forms/schemas";
 
 /**
@@ -491,4 +499,36 @@ export interface MerchantPort {
     input: PickupPointInput,
   ): Promise<MerchantResult<PickupPoint>>;
   deletePoint(session: Session, id: string): Promise<MerchantResult<null>>;
+}
+
+/**
+ * MER7: the figures (P01), COD payouts (P04, P05), outstanding balance and monthly statements
+ * (PRO-05) of the company. 401 throws AuthRequiredError, a cut NetworkError, any other unexpected
+ * answer ServerError.
+ */
+export interface MerchantMoneyPort {
+  readonly kind: "mock" | "api";
+  dashboard(session: Session): Promise<MerchantDashboard>;
+  creditBalance(session: Session): Promise<CreditBalance>;
+  /** One page, newest first. */
+  payouts(session: Session, cursor?: string): Promise<CodPayoutPage>;
+  /** Null: unknown, or another company's (EX11). */
+  payout(session: Session, id: string): Promise<CodPayoutDetail | null>;
+  /** Every monthly invoice of the company. */
+  statements(session: Session): Promise<Statement[]>;
+  /** Null when there is no file to give (mock). */
+  payoutPdfHref(id: string, locale: Locale): string | null;
+  invoicePdfHref(id: string, locale: Locale): string | null;
+}
+
+/** PRO-02: the order import (P02, P03). */
+export interface OrderImportPort {
+  readonly kind: "mock" | "api";
+  /** The délégations of the pickup. Throws when the catalog cannot be read. */
+  zones(): Promise<Catalog["zones"]>;
+  /**
+   * `key` is the idempotency key. A thrown NetworkError or ServerError means the answer is unknown:
+   * the same key and the same request are sent again (R202).
+   */
+  send(session: Session, request: ImportRequest, key: string): Promise<ImportResult>;
 }

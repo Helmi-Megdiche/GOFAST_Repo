@@ -65,7 +65,7 @@ MerchantReturnReason:
     count: { type: integer, minimum: 1 }
 MerchantCod:
   type: object
-  description: The company's COD on its way to it. What is collected and not transferred is `with_drivers` + `to_prepare` + `to_transfer`, less what a payout took for overdue invoices (R707). It is the merchant's money, never FastGo revenue (R708).
+  description: The company's COD on its way to it. `with_drivers` + `to_prepare` + `to_transfer` is what is still to be paid, after what a payout took for overdue invoices (R707). It is the merchant's money, never FastGo revenue (R708).
   required:
     [
       next_payout_on,
