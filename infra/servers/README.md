@@ -8,12 +8,12 @@ The transfer of personal data abroad needs an INPDP authorisation, which GOFAST 
 
 Not decided yet (D14). The host is now abroad (France or similar), so the table below, a Tunisian-host survey made on 8 Nov 2026 before the change, is background only. Candidates abroad need quotes or public prices that confirm two data centres and DDoS protection.
 
-| Host | In Tunisia (8 Nov survey) | Two data centres | DDoS protection | Public price | Source |
-|---|---|---|---|---|---|
-| Ooredoo Business | Yes, Mghira data centre | `[À VÉRIFIER]` | Anti-DDoS platform in the data centre (2017 article), an "offre Anti-DDos" for businesses | No: quote | [African Manager](https://africanmanager.com/12_ovh-choisit-ooredoo-tunisie-pour-un-hebergement-securise-et-reglementaire/), [Kapitalis](https://kapitalis.com/tunisie/?p=24837) |
-| Orange Tunisie | Yes, Tier III data centre in Kalaa Kebira, Sousse (May 2025) | `[À VÉRIFIER]` (only this site is documented) | `[À VÉRIFIER]` | No: quote | [WMC](https://www.webmanagercenter.com/2025/05/06/545641/orange-tunisie-inaugure-un-nouveau-data-center-a-sousse-pour-repondre-aux-enjeux-numeriques-de-demain/) |
-| Tunisie Telecom (TT Cloud) | Yes, Carthage data centre, Tunis | `[À VÉRIFIER]` (one site listed) | `[À VÉRIFIER]` | No: quote | [Data Center Map](https://www.datacentermap.com/c/tunisie-telecom/datacenters/), [Webdo](https://www.webdo.tn/fr/actualite/tech/tunisie-telecom-lance-tt-cloud/179756/) |
-| ATI (ati.tn) | Yes, Tunis | `[À VÉRIFIER]` | Not stated | Old "Cloud first" plan, 4 vCPU, 8 GB, 100 GB, 76 TND/month, listed as discontinued | [whtop](https://www.whtop.com/plans/ati.tn/157850) |
+| Host                       | In Tunisia (8 Nov survey)                                    | Two data centres                              | DDoS protection                                                                           | Public price                                                                       | Source                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ooredoo Business           | Yes, Mghira data centre                                      | `[À VÉRIFIER]`                                | Anti-DDoS platform in the data centre (2017 article), an "offre Anti-DDos" for businesses | No: quote                                                                          | [African Manager](https://africanmanager.com/12_ovh-choisit-ooredoo-tunisie-pour-un-hebergement-securise-et-reglementaire/), [Kapitalis](https://kapitalis.com/tunisie/?p=24837) |
+| Orange Tunisie             | Yes, Tier III data centre in Kalaa Kebira, Sousse (May 2025) | `[À VÉRIFIER]` (only this site is documented) | `[À VÉRIFIER]`                                                                            | No: quote                                                                          | [WMC](https://www.webmanagercenter.com/2025/05/06/545641/orange-tunisie-inaugure-un-nouveau-data-center-a-sousse-pour-repondre-aux-enjeux-numeriques-de-demain/)                 |
+| Tunisie Telecom (TT Cloud) | Yes, Carthage data centre, Tunis                             | `[À VÉRIFIER]` (one site listed)              | `[À VÉRIFIER]`                                                                            | No: quote                                                                          | [Data Center Map](https://www.datacentermap.com/c/tunisie-telecom/datacenters/), [Webdo](https://www.webdo.tn/fr/actualite/tech/tunisie-telecom-lance-tt-cloud/179756/)          |
+| ATI (ati.tn)               | Yes, Tunis                                                   | `[À VÉRIFIER]`                                | Not stated                                                                                | Old "Cloud first" plan, 4 vCPU, 8 GB, 100 GB, 76 TND/month, listed as discontinued | [whtop](https://www.whtop.com/plans/ati.tn/157850)                                                                                                                               |
 
 Note (8 Nov): OVHcloud's "VPS Tunisia" page sells VPS hosted abroad, not in Tunisia ([OVHcloud](https://www.ovhcloud.com/en/vps/vps-tunisia)). Abroad hosting is now allowed, so OVHcloud and similar hosts in France are candidates.
 
@@ -28,12 +28,12 @@ Size to ask for (proposal, `[À FIXER]` with GOFAST): per server 4 vCPU, 8 GB RA
 
 Record the decision here:
 
-| Check | Answer |
-|---|---|
-| Host and offer | `[HÉBERGEUR]` |
+| Check                                 | Answer         |
+| ------------------------------------- | -------------- |
+| Host and offer                        | `[HÉBERGEUR]`  |
 | Data centres of server 1 and server 2 | `[À VÉRIFIER]` |
-| DDoS protection | `[À VÉRIFIER]` |
-| Size and monthly price | `[À FIXER]` |
+| DDoS protection                       | `[À VÉRIFIER]` |
+| Size and monthly price                | `[À FIXER]`    |
 
 ## 2. SSH keys (each engineer, once)
 
@@ -129,6 +129,8 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 - `<account-id>`, `<admin-id>` are uuids. `enrol` names the admin who does it (`--by`, an active admin who is already enrolled and is not the account itself); it is written to the audit as the actor. `--by` may be left out only for the very first admin, while no admin is enrolled yet; that exception closes once one is. `enrol` prints one `otpauth://` address, once; it is not stored. The engineer gives it to the person in person or over a channel the person controls (not in a ticket, a chat history or a log), and the person types or scans it into an authenticator app. `reset` clears the enrolment (lost phone); the account then enrols again with `enrol`. It needs `--by` (another admin than the account) and a `--reason`; both are audited.
 - When `TOTP_KEY` changes, the stored secrets cannot be decrypted. Every enrolled account must be reset (`reset`) and enrolled again (`enrol`) with the new key. Plan this before rotating the key.
 - The migrator login can `SET ROLE fastgo_staff_auth`, so the "second admin" check on `reset` is a trace, not a control against the operator: whoever holds that login can reach the definers' data without a second person. Only the audit row and the access to the login protect it.
+- A person invited from the back office (ADM5) links their own app from the e-mail, so `enrol` is for the first admin and for an account that was `reset`.
+- The accounting roles (`accountant`, `management`) need the approval of a `management` account, and the last active one cannot be disabled from the API. If that person has left and nobody else holds the role, no route helps: an engineer with the migrator login sets another trusted staff account to `management` in SQL, with the written approval of the company, and records it in the incident log.
 
 ## Google sign-in (GH-212)
 
@@ -166,6 +168,7 @@ Scripts in `infra/proof/backup/`, run **on the staging host as root**, fake data
   ```
 
   The service is hardened (`NoNewPrivileges`, `PrivateTmp`, `UMask=0077`, `ProtectSystem=strict` with write access only to `/opt/gofast`, `/var/log/gofast` and its own runtime and cache directories; restic's cache is `/var/cache/gofast-backup`). Run `restore-test.sh` from `/opt/gofast/bin/backup/` too. Check with `systemd-analyze security gofast-backup` and a first run by hand (`systemctl start gofast-backup`): the hardening is tested only as text here, not on a real host.
+
 - **Retention: `[À FIXER]`.** How many snapshots to keep and what pruning is allowed, given that the sub-account must not be able to delete (T57).
 - **Restore test.** `restore-test.sh` restores the latest snapshot into a throwaway project `gofast-restore-<date>` (`restore-compose.yaml`: no published port, data in tmpfs), applies `globals.sql` first (the `postgres` role lines removed), creates the database from `template0` (no postgis, topology or tiger from the image left to clash with the dump), runs `pg_restore --exit-on-error`, compares the row counts with `counts.tsv`, prints `PASS` or `FAIL` and the seconds, tears the project down, and refuses if that project name exists. Any error while loading is a FAIL, whatever the counts say. It never touches the running `gofast` project. Disk needed: about twice the size of the dump plus the SeaweedFS data in `/opt/gofast` (size not measured yet: `[À FIXER]`).
 - **Known limits.** The SeaweedFS copy is a live `tar` of `/data`: a write during the copy can make it inconsistent, and it is only checked as a readable archive, not restored into SeaweedFS. `[À FIXER]` pause the s3 service during the copy, or use `weed backup`, later. T57 is a manual test: `infra/proof/backup/t57.md`. The tests are `infra/proof/test/*.test.sh` (fake restic, docker and getent; run in the CI shell job).

@@ -1029,7 +1029,7 @@ async function firstSetup(fn: () => Promise<void>): Promise<void> {
 const lastAudit = async (id: string) => (await audits(id)).at(-1)!.details as Json;
 
 describe("DR34 CC3 the first setup", () => {
-  it("CC3: management is given without approval until the first management person has accepted", () =>
+  it("CC3: management is given without approval to one person at a time, by a creation, a change or a re-enable", () =>
     firstSetup(async () => {
       const admin = await make("admin");
       const first = await create(admin, { role: "management" });
@@ -1043,20 +1043,24 @@ describe("DR34 CC3 the first setup", () => {
       const acc = await create(admin, { role: "accountant" });
       expect(acc.status).toBe("awaiting_approval");
       expect(await lastAudit(acc.id)).not.toHaveProperty("first_setup");
-      // invited is not enough to close it: the role can also be given by a change, or by a re-enable
+      // the invited person closes it: a second one waits
+      expect((await create(admin, { role: "management" })).status).toBe("awaiting_approval");
+      // never accepted: disabled, and another person can be chosen
+      expect((await patch(admin, first.id, { active: false })).json().status).toBe("disabled");
       const agent = await make("agent");
       const given = await patch(admin, agent.id, { role: "management" });
       expect(given.json()).toMatchObject({ status: "active", role: "management" });
       expect(given.json().pending_role_change).toBeNull();
-      // that account has a password: it closes the setup at once
       expect(await lastAudit(agent.id)).toMatchObject({ first_setup: true });
       expect((await create(admin, { role: "management" })).status).toBe("awaiting_approval");
+      expect((await patch(admin, first.id, { active: true })).json().status).toBe(
+        "awaiting_approval",
+      );
     }));
 
-  it("CC3: it stays open while the invited one has not accepted, and closes when they have", () =>
+  it("CC3: a re-enabled management account counts as the first setup when no other is open, and stays closed after", () =>
     firstSetup(async () => {
       const admin = await make("admin");
-      const first = await create(admin, { role: "management" });
       const off = await make("management");
       await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
         off.id,
@@ -1064,8 +1068,6 @@ describe("DR34 CC3 the first setup", () => {
       const reopened = await patch(admin, off.id, { active: true });
       expect(reopened.json()).toMatchObject({ status: "active", pending_role_change: null });
       expect(await lastAudit(off.id)).toMatchObject({ first_setup: true });
-      await q("update core.accounts set role = 'agent' where id = $1", [off.id]);
-      await join(first);
       const next = await create(admin, { role: "management" });
       expect(next.status).toBe("awaiting_approval");
       const agent = await make("agent");

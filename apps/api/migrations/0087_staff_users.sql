@@ -107,12 +107,12 @@ create function core.role_needs_approval(p_before text, p_after text) returns bo
        or coalesce(p_before = any (array['accountant', 'management']), false))
 $$;
 
--- CC3, the first setup: while no management account that is active has a password, nobody can approve, so the role `management` (never
--- `accountant`) is given without approval.
+-- CC3, the first setup: while no management account is open (active, or invited), nobody can approve, so the role `management` (never
+-- `accountant`) is given without approval, to one person at a time.
 create function core.staff_first_setup() returns boolean
   language sql stable set search_path = pg_catalog, core, pg_temp as $$
   select not exists (select 1 from core.accounts a
-                      where a.kind = 'staff' and a.role = 'management' and a.status = 'active' and a.password_hash is not null)
+                      where a.kind = 'staff' and a.role = 'management' and a.status = 'active')
 $$;
 
 -- The one lock of the staff writers, then the actor's stored account: an open staff account with that role (RV-19).
