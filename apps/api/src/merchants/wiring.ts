@@ -21,6 +21,9 @@ import { ContractsService } from "./contracts.service.ts";
 import { CreditController } from "./credit.controller.ts";
 import { CreditRepo } from "./credit.repo.ts";
 import { CreditService } from "./credit.service.ts";
+import { MerchantHomeController } from "./home.controller.ts";
+import { MerchantHomeRepo } from "./home.repo.ts";
+import { MerchantHomeService } from "./home.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
@@ -34,7 +37,8 @@ import { TeamService } from "./team.service.ts";
 /**
  * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
  * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03), the
- * companies and the COD balance as staff read them (MER9, BO-10, FIN-08), the parcel labels (MER8, PRO-06).
+ * companies and the COD balance as staff read them (MER9, BO-10, FIN-08), the parcel labels (MER8, PRO-06),
+ * the merchant home (MER7, P01).
  */
 export function merchantsOptions(deps: {
   db: Db;
@@ -78,6 +82,7 @@ export function merchantsOptions(deps: {
       CodPayoutsController,
       CodBalanceController,
       CompaniesController,
+      MerchantHomeController,
       ...(imports ? [OrderImportsController] : []),
     ],
     providers: [
@@ -120,6 +125,10 @@ export function merchantsOptions(deps: {
         useValue: new CreditService({ port: new CreditRepo(deps.db), now: deps.now }),
       },
       { provide: LabelsService, useValue: new LabelsService({ port: new LabelsRepo(deps.db) }) },
+      {
+        provide: MerchantHomeService,
+        useValue: new MerchantHomeService({ port: new MerchantHomeRepo(deps.db), now: deps.now }),
+      },
       ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
     ],
   };

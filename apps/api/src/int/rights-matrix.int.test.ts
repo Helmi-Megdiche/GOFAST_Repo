@@ -1168,6 +1168,18 @@ const DEFS: Record<string, Def> = {
       url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}`,
     }),
   },
+  getCodPayoutPdf: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}/pdf`,
+    }),
+  },
+  // MER7 (EX11): the merchant's own company, named by the session.
+  getMerchantDashboard: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/merchant-dashboard" }),
+  },
   createCodPayout: {
     success: 201,
     prepare: async () => {

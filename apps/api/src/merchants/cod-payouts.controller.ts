@@ -1,6 +1,19 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { sendPdf } from "../invoices/documents.controller.ts";
+import type { Lang } from "../invoices/documents.service.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import {
   CodPayoutsService,
@@ -59,6 +72,18 @@ export class CodPayoutsController {
   @Operation("getCodPayout")
   getCodPayout(@Param("id") id: string, @Req() req: FastifyRequest): Promise<CodPayoutOut> {
     return this.payouts.get(req.actor!, id);
+  }
+
+  @Get("cod-payouts/:id/pdf")
+  @HttpCode(200)
+  @Operation("getCodPayoutPdf")
+  async getCodPayoutPdf(
+    @Param("id") id: string,
+    @Query() query: { lang?: Lang },
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Buffer> {
+    return sendPdf(reply, await this.payouts.pdf(req.actor!, id, query.lang ?? "fr"));
   }
 
   @Post("cod-payouts/:id/transfer")

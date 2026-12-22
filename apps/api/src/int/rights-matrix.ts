@@ -285,6 +285,7 @@ export const ROWS: Row[] = [
       read("listCodPayouts"),
       read("getCodPayout"),
       read("getCodBalance"),
+      read("getCodPayoutPdf"),
       write("createCodPayout"),
       write("transferCodPayout"),
     ],
@@ -385,7 +386,12 @@ export const ROWS: Row[] = [
   {
     id: "EX11",
     letters: { Commerçant: "M" },
-    operations: [read("listCodPayouts"), read("getCodPayout")],
+    operations: [
+      read("listCodPayouts"),
+      read("getCodPayout"),
+      read("getCodPayoutPdf"),
+      read("getMerchantDashboard"),
+    ],
   },
   {
     id: "EX12",

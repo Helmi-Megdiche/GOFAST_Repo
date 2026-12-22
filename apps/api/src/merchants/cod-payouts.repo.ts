@@ -94,8 +94,15 @@ const read = async (tx: Tx, actor: Actor, id: string): Promise<CodPayoutOut | nu
   if (!head) return null;
   const lines = (
     await tx.execute(
-      sql`select parcel_id, barcode, tracking_number, delivered_at, cod_millimes, collected_millimes, fee_millimes
-            from gestion.cod_payout_lines where payout_id = ${id}::uuid order by delivered_at, tracking_number, parcel_id`,
+      // P05: the recipient's name, for the merchant who gave it only.
+      sql`select l.parcel_id, l.barcode, l.tracking_number, l.delivered_at, l.cod_millimes, l.collected_millimes, l.fee_millimes,
+                 ${
+                   actor.role === "merchant"
+                     ? sql`(select r.name from core.parcels p join core.orders o on o.id = p.order_id
+                              join core.recipients r on r.id = o.recipient_id where p.id = l.parcel_id)`
+                     : sql`null`
+                 } as recipient_name
+            from gestion.cod_payout_lines l where l.payout_id = ${id}::uuid order by l.delivered_at, l.tracking_number, l.parcel_id`,
     )
   ).rows as Raw[];
   const deductions = (
@@ -110,6 +117,9 @@ const read = async (tx: Tx, actor: Actor, id: string): Promise<CodPayoutOut | nu
       parcel_id: l.parcel_id as string,
       barcode: l.barcode as string,
       tracking_number: l.tracking_number as string,
+      ...(actor.role === "merchant"
+        ? { recipient_name: (l.recipient_name as string | null) || null }
+        : {}),
       delivered_at: iso(l.delivered_at),
       cod_millimes: Number(l.cod_millimes),
       collected_millimes: Number(l.collected_millimes),

@@ -9,6 +9,11 @@ import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
+import { createApiMoney } from "../api/merchant-money";
+import { createApiImport, IMPORT_TIMEOUT_MS } from "../api/order-import";
+import { ServerError } from "../api/errors";
+import { createMockMoney } from "./merchant-money";
+import { createMockImport } from "./order-import";
 import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
 import { contactClient, createApiContact } from "../api/contact";
@@ -32,8 +37,10 @@ import type {
   ContactPort,
   HomePort,
   LabelsPort,
+  MerchantMoneyPort,
   MerchantPort,
   OrderAccountPort,
+  OrderImportPort,
   OrdersPort,
   PricingPort,
   ProfilePort,
@@ -133,6 +140,27 @@ export function merchantPort(
   return usesApi("account", flag)
     ? createApiMerchant(createApiClient({ locale }))
     : createMockMerchant();
+}
+
+/** MER7: the money and figures of the merchant space. Under `account`; the api adapter holds no rows. */
+export function merchantMoneyPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): MerchantMoneyPort {
+  return usesApi("account", flag) ? createApiMoney(createApiClient({ locale })) : createMockMoney();
+}
+
+/** PRO-02: the order import. Under `account`, which needs `pricing`: the zones come from the catalog. */
+export function orderImportPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): OrderImportPort {
+  if (!usesApi("account", flag)) return createMockImport();
+  return createApiImport(createApiClient({ locale, timeoutMs: IMPORT_TIMEOUT_MS }), async () => {
+    const catalog = await pricingPort(flag).loadCatalog();
+    if (!catalog) throw new ServerError(null);
+    return catalog.zones;
+  });
 }
 
 /** C01 (GH-149). Under `account`; the api adapter holds no state. */

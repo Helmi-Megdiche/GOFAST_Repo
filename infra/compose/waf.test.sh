@@ -127,6 +127,21 @@ if start On; then
   c=$(code -F "file=@$tmp/import.csv;type=text/csv" "$(U "/v1/imports")")
   [ "$c" = 200 ] && ok "On: a CSV import (French and Arabic rows) passes" || bad "On: CSV import gave $c"
 
+  # PRO-02: only the order import takes more than the attachment limit, up to a 10 MB file
+  mkcsv() { { printf 'nom;telephone;adresse;ville;contenu\n'; yes 'Sté Délice;20123456;Rue de Marseille;Tunis;Documents' | head -c "$(($1 - 37))"; } > "$2"; }
+  mkcsv 10485760 "$tmp/import10.csv"; mkcsv 12582912 "$tmp/import12.csv"
+  hdr=$(curl -s -H 'Expect:' -D - -o /dev/null --max-time 30 -F "file=@$tmp/import10.csv;type=text/csv" -F 'dry_run=true' "$(U "/v1/order-imports")" | tr -d '\r')
+  n=$(printf '%s\n' "$hdr" | sed -n 's/^[Xx]-[Ss]tub-[Bb]ytes: //p')
+  [ "${n:-0}" -gt 10485760 ] && ok "On: a 10 MB order import reaches the api whole" || bad "On: 10 MB import: $(printf '%s' "$hdr" | head -n 1), $n bytes"
+  c=$(code -F "file=@$tmp/import12.csv;type=text/csv" "$(U "/v1/order-imports")")
+  [ "$c" = 413 ] && ok "On: a 12 MB order import -> 413" || bad "On: 12 MB import gave $c"
+  c=$(code -X POST -H 'Content-Type: application/json' -d '{"note":"1 UNION SELECT password FROM users--"}' "$(U "/v1/order-imports")")
+  [ "$c" = 403 ] && ok "On: SQL injection on the import route -> 403" || bad "On: SQLi on the import route gave $c"
+  for p in /v1/orders /v1/order-imports/x /v1/order-importsx; do
+    c=$(code -F "file=@$tmp/import10.csv;type=text/csv" "$(U "$p")")
+    [ "$c" = 413 ] && ok "On: 10 MB on $p -> 413" || bad "On: 10 MB on $p gave $c"
+  done
+
   # --- /ws upgrade -----------------------------------------------------------------------------------------------------
   hdr=$(curl -s -D - -o /dev/null --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
     -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$(U "/ws/orders/42")" | tr -d '\r')

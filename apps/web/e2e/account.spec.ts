@@ -92,7 +92,7 @@ test("the nav has no dead link: only the entries whose page exists", async ({ pa
   );
   await page.evaluate(() => localStorage.removeItem("fg.mock.session"));
   await signInAs(page, MERCHANT);
-  await expect(nav.getByRole("link")).toHaveCount(4); // Accueil, Points d'enlèvement, Équipe (MER6), Étiquettes (MER8)
+  await expect(nav.getByRole("link")).toHaveCount(7); // Accueil, Points d'enlèvement, Équipe (MER7), Import, COD, Relevés (MER7)
 });
 
 for (const locale of LOCALES) {
