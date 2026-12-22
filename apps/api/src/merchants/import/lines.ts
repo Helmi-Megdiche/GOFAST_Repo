@@ -1,5 +1,6 @@
 import { normalizePhone } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../../http/errors.ts";
+import { fold } from "../../text/fold.ts";
 
 /** PROVISIONAL (MER5): the header names of each column (French or English), normalised as `headerKey` does. */
 const NAMES = {
@@ -19,8 +20,6 @@ const REQUIRED: Column[] = ["name", "phone", "address", "city", "content", "weig
 /** The longest text of a cell (the contract: `tooLong`). */
 export const MAX_CELL = 300;
 
-/** Case and accents do not count (Arabic marks included). */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const headerKey = (s: string) => fold(s.slice(0, 100)).replace(/[\s_-]/g, "");
 
 /** Where each column is (the first of two with one name); 400 `columns.<name>` for every required one that is missing. */

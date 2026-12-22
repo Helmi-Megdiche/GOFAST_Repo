@@ -31,6 +31,7 @@ import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { zonesOptions } from "../zones/wiring.ts";
 import {
   KNOWN_FINDINGS,
   NO_SESSION_ROLES,
@@ -116,7 +117,8 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
-    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }), // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
+    // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
+    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
@@ -126,6 +128,7 @@ beforeAll(async () => {
     accountingOptions({ db }),
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     auditOptions({ db }),
+    zonesOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -683,6 +686,42 @@ async function newPayment(): Promise<string> {
   ).rows[0].id as string;
 }
 
+/** SUI-05: an accepted photo proof on a fresh order of the owner, inserted by the superuser; returns the image id. */
+async function newImageProof(owner: Actor): Promise<string> {
+  const order = (await newOrder(owner)).id;
+  const parcel = (await q("select id from core.parcels where order_id = $1", [order])).rows[0]
+    .id as string;
+  const key = proofFiles.newKey("photo");
+  await proofFiles.put(key, SAMPLES["image/jpeg"], "image/jpeg");
+  const file = (
+    await q(
+      `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+       values ($1, 'image/jpeg', 10, $2, now()) returning id`,
+      [key, "a".repeat(64)],
+    )
+  ).rows[0].id as string;
+  const proof = (
+    await q(
+      "insert into core.proofs (parcel_id, kind, file_id) values ($1, 'photo', $2) returning id",
+      [parcel, file],
+    )
+  ).rows[0].id as string;
+  const mission = (
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, finished_at)
+       values ($1, $2, 'delivery', 'finished', now(), now(), now()) returning id`,
+      [order, actors.driver!.id],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.proof_attempts (parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                      offline_failed_attempts, verdict, proof_id)
+     values ($1, $2, $3, gen_random_uuid(), now(), now(), false, 0, 'verified', $4)`,
+    [parcel, mission, actors.driver!.id, proof],
+  );
+  return proof;
+}
+
 const memberState = async (id: string) =>
   JSON.stringify(
     (await q("select role, removed_at from core.company_members where account_id = $1", [id])).rows,
@@ -714,6 +753,20 @@ const DEFS: Record<string, Def> = {
     prepare: async (actor) => ({
       method: "GET",
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/slip`,
+    }),
+  },
+  getOrderProofs: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/proofs`,
+    }),
+  },
+  getProofImage: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/proofs/${await newImageProof(ownerOf(actor))}/image`,
     }),
   },
   confirmOrder: {
@@ -843,6 +896,51 @@ const DEFS: Record<string, Def> = {
               ])
             ).rows,
           ),
+      };
+    },
+  },
+  // ADM6 DR18: the zones, drawn far from the seeded délégations.
+  listZones: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones" }) },
+  getZonesMap: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones/map" }) },
+  createZone: {
+    success: 201,
+    prepare: async () => {
+      const name = `Zone ${randomUUID()}`;
+      return {
+        method: "POST",
+        url: "/v1/zones",
+        body: {
+          name,
+          name_ar: name,
+          name_en: name,
+          governorate: "Tunis",
+          points: [
+            { lat: 34, lng: 8 },
+            { lat: 34, lng: 8.01 },
+            { lat: 34.01, lng: 8 },
+          ],
+        },
+        snapshot: async () =>
+          JSON.stringify((await q("select id from core.zones where name = $1", [name])).rows),
+      };
+    },
+  },
+  updateZone: {
+    success: 200,
+    prepare: async () => {
+      const name = `Zone ${randomUUID()}`;
+      const { id } = (
+        await q(
+          "insert into core.zones (name, name_ar, name_en, governorate, active) values ($1, $1, $1, 'Tunis', false) returning id",
+          [name],
+        )
+      ).rows[0] as { id: string };
+      return {
+        method: "PATCH",
+        url: `/v1/zones/${id}`,
+        body: { name_en: `Renamed ${id}` },
+        snapshot: async () =>
+          JSON.stringify((await q("select name_en from core.zones where id = $1", [id])).rows),
       };
     },
   },

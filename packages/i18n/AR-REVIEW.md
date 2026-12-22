@@ -1601,6 +1601,96 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.signIn.password` | كلمة المرور | Mot de passe | [ ] |
 | `backoffice.signIn.submit` | تسجيل الدخول | Se connecter | [ ] |
 | `backoffice.signIn.title` | فضاء الفرق | Espace équipes | [ ] |
+| `backoffice.zones.counts.both` | <drivers></drivers>، <orders></orders> | <drivers></drivers>, <orders></orders> | [ ] |
+| `backoffice.zones.counts.drivers` | {count, plural, =0 {لا يوجد سائق} one {سائق واحد} two {سائقان} few {<n>#</n> سائقين} many {<n>#</n> سائقًا} other {<n>#</n> سائق}} | {count, plural, one {<n>#</n> livreur} other {<n>#</n> livreurs}} | [ ] |
+| `backoffice.zones.counts.orders` | {count, plural, =0 {لا توجد طلبات اليوم} one {طلب واحد اليوم} two {طلبان اليوم} few {<n>#</n> طلبات اليوم} many {<n>#</n> طلبًا اليوم} other {<n>#</n> طلب اليوم}} | {count, plural, one {<n>#</n> commande aujourd'hui} other {<n>#</n> commandes aujourd'hui}} | [ ] |
+| `backoffice.zones.done.created` | تم إنشاء المنطقة. | Zone créée. | [ ] |
+| `backoffice.zones.done.overlaps` | تتداخل هذه المنطقة مع مناطق أخرى: {names}. في الجزء المشترك تُعتمد المنطقة الأصغر. | Cette zone en chevauche d'autres : {names}. Dans la partie commune, c'est la plus petite zone qui compte. | [ ] |
+| `backoffice.zones.done.saved` | تم حفظ المنطقة. | Zone enregistrée. | [ ] |
+| `backoffice.zones.done.switchedOff` | تم تعطيل المنطقة. | Zone désactivée. | [ ] |
+| `backoffice.zones.done.switchedOn` | تم تفعيل المنطقة. | Zone activée. | [ ] |
+| `backoffice.zones.draw` | رسم منطقة | Dessiner une zone | [ ] |
+| `backoffice.zones.drawing.add` | إضافة الزاوية | Ajouter le coin | [ ] |
+| `backoffice.zones.drawing.addCenter` | إضافة زاوية في وسط الخريطة | Ajouter un coin au centre de la carte | [ ] |
+| `backoffice.zones.drawing.badCoordinate` | إحداثية غير صحيحة. مثال: 36.8065. | Coordonnée invalide. Exemple : 36,8065. | [ ] |
+| `backoffice.zones.drawing.corner` | الزاوية <n></n> | Coin <n></n> | [ ] |
+| `backoffice.zones.drawing.corners` | زوايا المنطقة | Coins de la zone | [ ] |
+| `backoffice.zones.drawing.count` | {count, plural, =0 {لا توجد زوايا} one {زاوية واحدة} two {زاويتان} few {<n>#</n> زوايا} many {<n>#</n> زاوية} other {<n>#</n> زاوية}} | {count, plural, =0 {Aucun coin} one {<n>#</n> coin} other {<n>#</n> coins}} | [ ] |
+| `backoffice.zones.drawing.crossing` | توجد أضلاع متقاطعة أو متلامسة. حرّك الزوايا لتتمكن من الحفظ. | Des côtés se croisent ou se touchent. Déplacez les coins pour enregistrer. | [ ] |
+| `backoffice.zones.drawing.help` | انقر أو المس الخريطة لإضافة زاوية. اسحب الزاوية لتحريكها. | Cliquez ou touchez la carte pour ajouter un coin. Faites glisser un coin pour le déplacer. | [ ] |
+| `backoffice.zones.drawing.lat` | خط العرض | Latitude | [ ] |
+| `backoffice.zones.drawing.latOf` | خط عرض الزاوية {n} | Latitude du coin {n} | [ ] |
+| `backoffice.zones.drawing.lng` | خط الطول | Longitude | [ ] |
+| `backoffice.zones.drawing.lngOf` | خط طول الزاوية {n} | Longitude du coin {n} | [ ] |
+| `backoffice.zones.drawing.newLat` | خط عرض الزاوية الجديدة | Latitude du nouveau coin | [ ] |
+| `backoffice.zones.drawing.newLng` | خط طول الزاوية الجديدة | Longitude du nouveau coin | [ ] |
+| `backoffice.zones.drawing.newTitle` | منطقة جديدة | Nouvelle zone | [ ] |
+| `backoffice.zones.drawing.redrawTitle` | حدود {name} | Tracé de {name} | [ ] |
+| `backoffice.zones.drawing.remove` | إزالة الزاوية {n} | Retirer le coin {n} | [ ] |
+| `backoffice.zones.drawing.removeLast` | إزالة آخر زاوية | Retirer le dernier coin | [ ] |
+| `backoffice.zones.drawing.replaced` | سيتم تعويض حدود المعتمدية، الظاهرة بخط متقطع، بالكامل. | Le contour de la délégation, en pointillé, sera remplacé en entier. | [ ] |
+| `backoffice.zones.drawing.restart` | البدء من جديد | Recommencer | [ ] |
+| `backoffice.zones.drawing.tooFew` | يلزم 3 زوايا على الأقل. | Il faut au moins 3 coins. | [ ] |
+| `backoffice.zones.drawing.tooMany` | 200 زاوية على الأكثر. | 200 coins au maximum. | [ ] |
+| `backoffice.zones.drawing.tooWide` | عرض المنطقة أو ارتفاعها يتجاوز الحد الأقصى بالدرجات: {max}. قرّب الزوايا لتتمكن من الحفظ. | La zone dépasse {max} degrés en largeur ou en hauteur. Rapprochez les coins pour enregistrer. | [ ] |
+| `backoffice.zones.error` | تعذر تحميل المناطق. | Impossible de charger les zones. | [ ] |
+| `backoffice.zones.errors.badOutline` | هذا الرسم غير مقبول. تأكد من أن الأضلاع لا تتقاطع وأن عرض المنطقة وارتفاعها لا يتجاوزان الحد الأقصى بالدرجات: {max}. | Ce tracé n'est pas accepté. Vérifiez que les côtés ne se croisent pas et que la zone ne dépasse pas {max} degrés en largeur ni en hauteur. | [ ] |
+| `backoffice.zones.errors.forbidden` | ليس لديك صلاحية تعديل المناطق. | Vous n'avez pas le droit de modifier les zones. | [ ] |
+| `backoffice.zones.errors.invalid` | لم تُقبل المنطقة. تحقق من الحقول. | La zone n'a pas été acceptée. Vérifiez les champs. | [ ] |
+| `backoffice.zones.errors.nameTaken` | توجد منطقة أخرى بهذا الاسم في إحدى اللغات الثلاث (لا فرق بين الحروف الكبيرة والصغيرة ولا علامات التشكيل). | Une autre zone porte déjà ce nom, dans l'une des trois langues (les accents et les majuscules ne comptent pas). | [ ] |
+| `backoffice.zones.errors.notFound` | هذه المنطقة لم تعد موجودة. | Cette zone n'existe plus. | [ ] |
+| `backoffice.zones.errors.unavailable` | تعذر الحفظ. تحقق من الاتصال ثم أعد المحاولة. | Enregistrement impossible. Vérifiez la connexion puis réessayez. | [ ] |
+| `backoffice.zones.form.active` | منطقة مفعلة | Zone active | [ ] |
+| `backoffice.zones.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.zones.form.editTitle` | تعديل المنطقة | Modifier la zone | [ ] |
+| `backoffice.zones.form.nameRequired` | أدخل اسمًا. | Saisissez un nom. | [ ] |
+| `backoffice.zones.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.zones.form.saving` | جارٍ الحفظ | Enregistrement | [ ] |
+| `backoffice.zones.governorates.ariana` | أريانة | Ariana | [ ] |
+| `backoffice.zones.governorates.benArous` | بن عروس | Ben Arous | [ ] |
+| `backoffice.zones.governorates.manouba` | منوبة | Manouba | [ ] |
+| `backoffice.zones.governorates.tunis` | تونس | Tunis | [ ] |
+| `backoffice.zones.leave.confirm` | التخلي | Abandonner | [ ] |
+| `backoffice.zones.leave.editStay` | مواصلة التعديل | Continuer la modification | [ ] |
+| `backoffice.zones.leave.editTitle` | التخلي عن التغييرات؟ | Abandonner les modifications ? | [ ] |
+| `backoffice.zones.leave.stay` | مواصلة الرسم | Continuer le dessin | [ ] |
+| `backoffice.zones.leave.text` | ستضيع التغييرات غير المحفوظة. | Les modifications non enregistrées seront perdues. | [ ] |
+| `backoffice.zones.leave.title` | التخلي عن الرسم؟ | Abandonner le tracé ? | [ ] |
+| `backoffice.zones.list.active` | المفعلة | Actives | [ ] |
+| `backoffice.zones.list.all` | الكل | Toutes | [ ] |
+| `backoffice.zones.list.empty` | لا توجد منطقة مطابقة. | Aucune zone ne correspond. | [ ] |
+| `backoffice.zones.list.filter` | تصفية المناطق | Filtrer les zones | [ ] |
+| `backoffice.zones.list.inactive` | المعطلة | Inactives | [ ] |
+| `backoffice.zones.list.none` | لا توجد أي منطقة بعد. | Aucune zone pour le moment. | [ ] |
+| `backoffice.zones.list.search` | البحث عن منطقة بالاسم | Chercher une zone par nom | [ ] |
+| `backoffice.zones.list.title` | قائمة المناطق | Liste des zones | [ ] |
+| `backoffice.zones.loading` | جارٍ تحميل المناطق | Chargement des zones | [ ] |
+| `backoffice.zones.map.corner` | الزاوية {n} من {count}. استعمل الأسهم لتحريكها ومفتاح الحذف لإزالتها. | Coin {n} sur {count}. Flèches pour le déplacer, Suppr pour le retirer. | [ ] |
+| `backoffice.zones.map.fit` | عرض كل المناطق | Voir toutes les zones | [ ] |
+| `backoffice.zones.map.help` | استعمل الأسهم لتحريك الخريطة، وزائد وناقص للتكبير والتصغير. | Flèches pour déplacer la carte, plus et moins pour zoomer. | [ ] |
+| `backoffice.zones.map.label` | خريطة مناطق التوصيل | Carte des zones de livraison | [ ] |
+| `backoffice.zones.map.title` | خريطة المناطق | Carte des zones | [ ] |
+| `backoffice.zones.map.zoomIn` | تكبير | Zoomer | [ ] |
+| `backoffice.zones.map.zoomOut` | تصغير | Dézoomer | [ ] |
+| `backoffice.zones.panel.close` | إغلاق | Fermer | [ ] |
+| `backoffice.zones.panel.edit` | تعديل | Modifier | [ ] |
+| `backoffice.zones.panel.editShape` | تعديل الحدود | Modifier le tracé | [ ] |
+| `backoffice.zones.panel.governorate` | الولاية | Gouvernorat | [ ] |
+| `backoffice.zones.panel.label` | المنطقة المحددة | Zone sélectionnée | [ ] |
+| `backoffice.zones.panel.nameAr` | الاسم بالعربية | Nom en arabe | [ ] |
+| `backoffice.zones.panel.nameEn` | الاسم بالإنجليزية | Nom en anglais | [ ] |
+| `backoffice.zones.panel.nameFr` | الاسم بالفرنسية | Nom en français | [ ] |
+| `backoffice.zones.panel.redraw` | إعادة الرسم | Redessiner | [ ] |
+| `backoffice.zones.panel.switchOff` | تعطيل | Désactiver | [ ] |
+| `backoffice.zones.panel.switchOn` | تفعيل | Activer | [ ] |
+| `backoffice.zones.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.zones.state.active` | مفعلة | Active | [ ] |
+| `backoffice.zones.state.inactive` | معطلة | Inactive | [ ] |
+| `backoffice.zones.switchOff.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.zones.switchOff.confirm` | تعطيل | Désactiver | [ ] |
+| `backoffice.zones.switchOff.text` | ستُرفض الطلبات الجديدة في هذه المنطقة. أما الطلبات المسجلة من قبل فتتواصل. | Les nouvelles commandes dans cette zone seront refusées. Les commandes déjà passées continuent. | [ ] |
+| `backoffice.zones.switchOff.title` | تعطيل {name}؟ | Désactiver {name} ? | [ ] |
+| `backoffice.zones.title` | المناطق | Zones | [ ] |
 | `claims.category.billing` | اعتراض على فاتورة | Contestation de facture | [ ] |
 | `claims.category.damage` | طرد متضرر | Colis endommagé | [ ] |
 | `claims.category.delay` | تأخر في التسليم | Retard de livraison | [ ] |
@@ -3161,13 +3251,17 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.from` | من {name}، {address} | Expéditeur : {name}, {address} | [ ] |
 | `orders.detail.fromNoAddress` | من {name} | Expéditeur : {name} | [ ] |
 | `orders.detail.history` | سجل الطلب | Historique de la commande | [ ] |
+| `orders.detail.imageFailed` | الصورة غير متوفرة | Image indisponible | [ ] |
 | `orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `orders.detail.lossReported` | تم التبليغ عن فقدان طرد من هذا الطلب. | Un colis de cette commande a été déclaré perdu. | [ ] |
 | `orders.detail.notFound.text` | هذا الطلب غير موجود في حسابك. | Cette commande n'existe pas dans votre compte. | [ ] |
 | `orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
+| `orders.detail.openPhoto` | فتح الصورة بالحجم الكامل (علامة تبويب جديدة) | Ouvrir la photo en grand (nouvel onglet) | [ ] |
+| `orders.detail.openSignature` | فتح التوقيع بالحجم الكامل (علامة تبويب جديدة) | Ouvrir la signature en grand (nouvel onglet) | [ ] |
 | `orders.detail.parcel` | الطرد <n></n> | Colis <n></n> | [ ] |
 | `orders.detail.parcels` | الطرود | Colis | [ ] |
 | `orders.detail.payment` | الدفع | Règlement | [ ] |
+| `orders.detail.photo` | الصورة | Photo | [ ] |
 | `orders.detail.price` | السعر والدفع | Prix et règlement | [ ] |
 | `orders.detail.priceLines.base` | الخدمة والمنطقة | Service et zone | [ ] |
 | `orders.detail.priceLines.discount` | خصم | Remise | [ ] |
@@ -3180,7 +3274,12 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.priceLines.weight` | الوزن | Poids | [ ] |
 | `orders.detail.proof` | إثبات التسليم | Preuve de remise | [ ] |
 | `orders.detail.proofAt` | سُجّل في <date></date> | Enregistrée le <date></date> | [ ] |
+| `orders.detail.proofCode` | تم التحقق من رمز المستلم | Code du destinataire vérifié | [ ] |
+| `orders.detail.proofPhoto` | تم التسليم مع صورة | Remise avec photo | [ ] |
+| `orders.detail.proofSignaturePhoto` | تم التسليم مع توقيع وصورة | Remise avec signature et photo | [ ] |
+| `orders.detail.proofsFailed` | تعذّر تحميل إثبات التسليم. | Impossible de charger la preuve de remise. | [ ] |
 | `orders.detail.route` | المسار | Trajet | [ ] |
+| `orders.detail.signature` | التوقيع | Signature | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |
 | `orders.detail.status` | الحالة | État | [ ] |
 | `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}} | {service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}} | [ ] |

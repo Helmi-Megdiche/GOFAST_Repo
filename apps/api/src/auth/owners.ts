@@ -23,6 +23,8 @@ const ORDERS = new Set([
   "listOrders",
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
+  "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
+  "getProofImage",
   "cancelOrder",
   "confirmOrder",
   "editOrder",
@@ -87,6 +89,12 @@ const DISPATCH = new Set([
   // GH-230 slice 4 (BO-09, DR09): the parcel queue; the definer reads the stored role.
   "listParcels",
 ]);
+
+/**
+ * ADM6 (BO-13, DR18): the delivery zones, a resource of the platform and of nobody. The contract roles say who may call; the definers of 0084
+ * check the STORED role for the map and the writes.
+ */
+const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
 
 /**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
@@ -290,6 +298,7 @@ export class AuthOwners extends OwnerCheck {
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DASHBOARD.has(id) ||
+      ZONES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||

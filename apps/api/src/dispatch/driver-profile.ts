@@ -30,7 +30,10 @@ export class DriverProfileService {
     });
   }
 
-  /** Replay by state: the values the profile already has change nothing and answer 200. `zones` replaces the whole list. */
+  /**
+   * Replay by state: the values the profile already has change nothing and answer 200. `zones` replaces the whole list; a switched-off zone
+   * (ADM6) may stay with the driver who holds it, never be added.
+   */
   update(actor: Actor, id: string, body: DriverProfileChangeIn): Promise<DriverProfileOut> {
     return this.run(actor, async (tx) => {
       await this.mustExist(tx, id);
@@ -40,7 +43,8 @@ export class DriverProfileService {
           (
             await tx.execute(
               sql`select count(*)::int as n from core.zones z
-                 where z.active and z.id in (select (e)::uuid from jsonb_array_elements_text(${JSON.stringify(zones)}::jsonb) e)`,
+                 where (z.active or exists (select 1 from core.driver_zones d where d.driver_id = ${id}::uuid and d.zone_id = z.id))
+                   and z.id in (select (e)::uuid from jsonb_array_elements_text(${JSON.stringify(zones)}::jsonb) e)`,
             )
           ).rows as { n: number }[]
         )[0]!.n;

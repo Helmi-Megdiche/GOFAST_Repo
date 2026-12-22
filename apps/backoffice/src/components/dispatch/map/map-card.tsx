@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Card, Icon, Ltr, cn } from "@fastgo/ui";
+import { Alert, Button, Card, Ltr, cn } from "@fastgo/ui";
 import {
   FIT_MIN_SPAN,
   ZOOM_MIN_SPAN,
@@ -13,13 +13,11 @@ import {
   fitView,
   isInside,
   outlinePoints,
-  panView,
   project,
   spanAround,
   targetOf,
   toPixel,
   zoomView,
-  type Size,
   type View,
   type XY,
 } from "@/lib/dispatch-map";
@@ -30,18 +28,12 @@ import { MARKER_STATES, MarkerDot } from "./marker";
 import { MarkerLayer, type Route } from "./marker-layer";
 import { SelectedDriver } from "./selected-driver";
 import type { MapData } from "./use-map-data";
+import { MapControl, OsmCredit } from "../../map/controls";
+import { useBoxSize, usePanZoom } from "../../map/use-pan-zoom";
 import { ZoneLayer } from "./zone-layer";
 
 /** The driver chosen on the map or in the list: a new object on every choice, so choosing again centers again. */
 export type Selection = { id: string } | null;
-
-const PAN_STEP = 60;
-const ARROWS: Record<string, XY> = {
-  ArrowLeft: { x: PAN_STEP, y: 0 },
-  ArrowRight: { x: -PAN_STEP, y: 0 },
-  ArrowUp: { x: 0, y: PAN_STEP },
-  ArrowDown: { x: 0, y: -PAN_STEP },
-};
 
 /**
  * BO-02 DR07 (A06): the live map. Our own drawing, no tile provider and no new library. It fails alone: an error stays inside this card,
@@ -62,7 +54,6 @@ export function MapCard({
   const t = useTranslations("backoffice.dispatch.map");
   const { data, zones, now } = map;
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<Size | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [glide, setGlide] = useState(false);
   const [arrival, setArrival] = useState(data?.receivedAt ?? 0);
@@ -72,16 +63,7 @@ export function MapCard({
   }
 
   const shown = data !== null;
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth && el.clientHeight)
-        setSize({ width: el.clientWidth, height: el.clientHeight });
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [shown]);
+  const size = useBoxSize(box, shown);
 
   const zonePoints = useMemo(() => (zones ?? []).flatMap((z) => outlinePoints(z.outline)), [zones]);
   const livePoints: XY[] = data
@@ -220,36 +202,15 @@ export function MapCard({
     setRefocus({ to: id ? [`button[data-cluster="${id}"]`, `[data-driver-row="${id}"]`] : [] });
   };
 
-  // One finger pans the map only once it was tapped or focused: before that a swipe scrolls the page.
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const outside = (e: PointerEvent) => {
-      if (!card.current?.contains(e.target as Node)) setArmed(false);
-    };
-    document.addEventListener("pointerdown", outside, true);
-    return () => document.removeEventListener("pointerdown", outside, true);
-  }, [armed]);
-
-  // The wheel zooms only with Ctrl (a pinch on a trackpad does the same): a plain wheel always scrolls the page.
-  const wheel = useRef(zoom);
-  useEffect(() => {
-    wheel.current = zoom;
+  const { cardProps, boxProps, touchClass } = usePanZoom({
+    box,
+    card,
+    shown,
+    size,
+    move,
+    zoom,
   });
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      wheel.current(Math.exp(-e.deltaY / 200), { x: e.clientX - r.left, y: e.clientY - r.top });
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [shown]);
 
-  const drag = useRef<XY | null>(null);
   const onRun = data?.map.drivers.filter((d) => d.state === "onRun").length ?? 0;
 
   return (
@@ -285,16 +246,7 @@ export function MapCard({
         </div>
       ) : (
         <>
-          <div
-            ref={card}
-            dir="ltr"
-            className="relative"
-            onFocus={() => setArmed(true)}
-            onClick={() => setArmed(true)}
-            onBlur={(e) => {
-              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setArmed(false);
-            }}
-          >
+          <div ref={card} dir="ltr" className="relative" {...cardProps}>
             {/* The drawing takes the keyboard (arrows, plus, minus); the buttons over it do the same by pointer. */}
             <div
               ref={box}
@@ -310,37 +262,9 @@ export function MapCard({
               }
               className={cn(
                 "relative h-[340px] cursor-grab overflow-hidden bg-map select-none focus-visible:-outline-offset-2 active:cursor-grabbing sm:h-[420px] lg:h-[460px]",
-                armed ? "touch-none" : "touch-pan-y",
+                touchClass,
               )}
-              onKeyDown={(e) => {
-                const arrow = ARROWS[e.key];
-                if (arrow && size) {
-                  e.preventDefault();
-                  move((from) => panView(from, arrow.x, arrow.y, size));
-                } else if (e.key === "+" || e.key === "=") {
-                  e.preventDefault();
-                  zoom(ZOOM_STEP);
-                } else if (e.key === "-") {
-                  e.preventDefault();
-                  zoom(1 / ZOOM_STEP);
-                }
-              }}
-              onPointerDown={(e) => {
-                if (e.button !== 0 || (e.target as Element).closest("button")) return;
-                if (e.pointerType === "touch" && !armed) return;
-                drag.current = { x: e.clientX, y: e.clientY };
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                const from = drag.current;
-                if (!from || !size) return;
-                drag.current = { x: e.clientX, y: e.clientY };
-                move((v) => panView(v, e.clientX - from.x, e.clientY - from.y, size));
-              }}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
-              // A marker reached by Tab outside the box would scroll it: the box never scrolls, the view does.
-              onScroll={(e) => e.currentTarget.scrollTo(0, 0)}
+              {...boxProps}
               onFocus={(e) => {
                 const { driver: marker, cluster } = (e.target as HTMLElement).dataset;
                 const id = marker ?? cluster;
@@ -381,18 +305,11 @@ export function MapCard({
               ) : null}
             </div>
             <div className="absolute end-2 top-2 z-30 flex flex-col gap-1.5">
-              <Control icon="plus" label={t("zoomIn")} onClick={() => zoom(ZOOM_STEP)} />
-              <Control icon="minus" label={t("zoomOut")} onClick={() => zoom(1 / ZOOM_STEP)} />
-              <Control icon="fit" label={t("fit")} onClick={seeEverything} />
+              <MapControl icon="plus" label={t("zoomIn")} onClick={() => zoom(ZOOM_STEP)} />
+              <MapControl icon="minus" label={t("zoomOut")} onClick={() => zoom(1 / ZOOM_STEP)} />
+              <MapControl icon="fit" label={t("fit")} onClick={seeEverything} />
             </div>
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-              className="absolute end-0 bottom-0 z-30 rounded-ss-sm bg-surface px-2 py-1 text-2xs text-muted underline"
-            >
-              © OpenStreetMap contributors
-            </a>
+            <OsmCredit />
           </div>
           {map.zonesFailed ? (
             <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-2 text-sm">
@@ -425,28 +342,6 @@ export function MapCard({
         </>
       )}
     </Card>
-  );
-}
-
-function Control({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: "plus" | "minus" | "fit";
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      className="size-11 px-0"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <Icon name={icon} />
-    </Button>
   );
 }
 

@@ -323,6 +323,7 @@ test.describe("C03 order detail", () => {
     await expect(price).toContainText("3,000 TND");
     await expect(price).toContainText("12,000 TND");
     await expect(page.getByText("Preuve de remise")).toBeVisible();
+    await expect(page.getByText("Code du destinataire vérifié")).toBeVisible();
     await expect(page.getByRole("link", { name: "Bon de commande" })).toHaveAttribute(
       "href",
       /bon-de-commande/,

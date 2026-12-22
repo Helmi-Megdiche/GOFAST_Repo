@@ -26,6 +26,7 @@ import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
+import { zonesOptions } from "../zones/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { account as cashAccount, asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -157,7 +158,8 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions(deps),
-    ordersOptions(deps),
+    // SUI-05: the proofs of delivery, with a memory store.
+    ordersOptions({ ...deps, proofs: { files: new MemoryFileStore() } }),
     meOptions(deps),
     claimsOptions(deps),
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
@@ -173,6 +175,7 @@ beforeAll(async () => {
     paymentsOptions(deps),
     merchantsOptions(deps),
     auditOptions(deps),
+    zonesOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -447,7 +450,7 @@ describe("Schemathesis against the contract", () => {
   // reaches the 404 and 422 answers. Every other check runs, and listOrders and getOrder answer 200 for the seeded order.
   it("finds no difference on the order routes, signed in", async () => {
     await schemathesis(
-      ["createOrder", "listOrders", "getOrder", "cancelOrder"],
+      ["createOrder", "listOrders", "getOrder", "cancelOrder", "getOrderProofs", "getProofImage"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );
@@ -518,6 +521,21 @@ describe("Schemathesis against the contract", () => {
       [`Origin: ${ORIGIN}`],
     );
   });
+
+  // ADM6: the zones admin, signed in as Logistique. A schema-valid outline with crossing sides is 400 and a taken name 409 (documented), so
+  // `positive_data_acceptance` is off; `negative_data_rejection` too (the Cookie header is fixed).
+  for (const [name, ids] of [
+    ["the zone list and map", ["listZones", "getZonesMap"]],
+    ["the zone writes", ["createZone", "updateZone"]],
+  ] as const) {
+    it(`finds no difference on ${name}, signed in`, async () => {
+      await schemathesis(
+        [...ids],
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
+      );
+    });
+  }
 
   // GH-24: the claim routes, signed in as the customer who owns the example order (FG-7K4M-2QXP, the contract's example), so a generated
   // createTicket opens a claim (201) and the others meet it or a 404. A schema-valid category outside the list, or a blank message, answers

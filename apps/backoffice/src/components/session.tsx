@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,11 @@ type Value = {
   signOut: () => Promise<boolean>;
   /** The last sign-out did not happen: the screen says the service does not answer. */
   signOutFailed: boolean;
+  /**
+   * For a screen's unmount cleanup: true when it goes because the session ended or is read again, not because the person left or signed
+   * out.
+   */
+  sessionLost: () => boolean;
 };
 
 const SessionContext = createContext<Value | null>(null);
@@ -42,6 +48,13 @@ export function SessionProvider({
   const [state, setState] = useState<State>({ phase: "loading" });
   const [signOutFailed, setSignOutFailed] = useState(false);
   const live = useRef(true);
+
+  // Set before the cleanups of the screens this state unmounts run.
+  const lost = useRef(false);
+  useLayoutEffect(() => {
+    lost.current = state.phase !== "ready" || (!state.me && !state.leaving);
+  }, [state]);
+  const sessionLost = useCallback(() => lost.current, []);
 
   // The state starts as `loading`, so the first read sets nothing before it answers.
   const read = useCallback(() => {
@@ -72,6 +85,7 @@ export function SessionProvider({
       reload,
       setMe: (me) => setState({ phase: "ready", me }),
       signOutFailed,
+      sessionLost,
       signOut: async () => {
         const next = afterSignOut(state, await signOutStaff(client));
         setSignOutFailed(next.failed);
@@ -79,7 +93,7 @@ export function SessionProvider({
         return !next.failed;
       },
     }),
-    [state, client, reload, signOutFailed],
+    [state, client, reload, signOutFailed, sessionLost],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

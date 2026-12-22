@@ -314,6 +314,7 @@ describe("definer functions", () => {
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
+      "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
@@ -375,6 +376,7 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
+      "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
@@ -386,6 +388,7 @@ describe("definer functions", () => {
       "price_grid_of_order",
       "promised_at", // ADM3 (0086): reads the promise settings in force at the pickup
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
+      "proof_file", // SUI-05 (0085)
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
@@ -428,7 +431,12 @@ describe("definer functions", () => {
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
+      "update_zone", // ADM6 (0084)
       "validate_loss",
+      "zone_outline", // ADM6 (0084)
+      "zone_points", // ADM6 (0084)
+      "zone_saved", // ADM6 (0084)
+      "zones_map", // ADM6 (0084)
     ]);
     for (const f of r.rows) {
       // GH-10 round 2: account_for_login was replaced by login_account (0006); the app may no longer call it.
@@ -615,6 +623,8 @@ describe("definer functions", () => {
       }
       const second = f.proname.startsWith("staff_totp_");
       const orderWriter = [
+        "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs
+        "proof_file",
         "record_order_import", // MER5 (0073)
         "record_order_created",
         "sms_tracking_payload",
@@ -648,6 +658,13 @@ describe("definer functions", () => {
         "driver_last_position",
         "driver_position_live",
         "map_stop",
+        // ADM6 (0084): the zones admin; the app calls three, the rest is internal.
+        "create_zone",
+        "update_zone",
+        "zones_map",
+        "zone_outline",
+        "zone_points",
+        "zone_saved",
         "lock_assign",
         "lock_loss",
         "lock_mission",
@@ -697,6 +714,9 @@ describe("definer functions", () => {
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "driver_last_position", // BOR1: internal, called by dispatch_map only
           "map_stop", // BOR1: internal, called by dispatch_map only
+          "zone_outline", // ADM6: internal, called by create_zone and update_zone
+          "zone_points",
+          "zone_saved",
           "driver_position_live", // BOR1: the trigger function, nobody calls it
           "run_offer_timeouts", // GH-296: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only

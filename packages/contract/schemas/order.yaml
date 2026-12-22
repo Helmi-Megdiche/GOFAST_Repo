@@ -156,7 +156,7 @@ OrderParcel:
       x-cahier: addition
       $ref: "common.yaml#/ProofLevel"
     proof_at:
-      description: When the latest proof of this parcel was captured, a refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`.
+      description: When the latest proof of this parcel was captured, a stored refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`.
       x-cahier: addition
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     status: { $ref: "common.yaml#/ParcelStatus" }

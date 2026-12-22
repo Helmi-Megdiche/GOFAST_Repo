@@ -27,6 +27,7 @@ import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { zonesOptions } from "./zones/wiring.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
@@ -44,7 +45,6 @@ const pricing = pricingOptions({
   authSecret,
   limitPerMinute: config.pricingLimitPerMinute,
 });
-const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf });
 const me = meOptions({ db, redis });
 const claims = claimsOptions({ db });
 // GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
@@ -59,6 +59,8 @@ await files
     ),
   );
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
+// GH-22: the orders; SUI-05 reads the images of the proofs from the same store.
+const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf, proofs: { files } });
 const dispatch = dispatchOptions({ db });
 // GH-221 (P2a): the customer lookup of the phone order.
 const customers = customersOptions({ db, redis, authSecret });
@@ -86,6 +88,8 @@ const drivers = driverOptions({
   authSecret,
   photos: { files, scanner: new ClamdScanner(clamd) },
 });
+// ADM6: the zones admin (BO-13, DR18).
+const zones = zonesOptions({ db });
 const merged = mergeOptions(
   auth,
   pricing,
@@ -100,6 +104,7 @@ const merged = mergeOptions(
   accounting,
   merchants,
   audit,
+  zones,
   drivers,
   contact,
   customers,
