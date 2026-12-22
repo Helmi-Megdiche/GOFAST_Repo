@@ -356,7 +356,7 @@ export class PricingService {
       priceAt: async (spec) => {
         const settings = await this.d.store.settingsRow(tx);
         const list = await this.d.store.priceListOfOrder(tx, orderId, spec.arrivalZoneId);
-        return this.compute(settings, spec, keyed(list), this.now());
+        return this.compute(settings, spec, keyed(list));
       },
       resolveAddress: async (a) => {
         const r = await this.resolve(tx, a);
@@ -434,7 +434,6 @@ export class PricingService {
           heldSurchargeMillimes: totalOf(surcharges),
         },
         await this.grid(tx, quotedAt, arrival.zone.id, buyer?.company ?? null),
-        quotedAt,
       );
       const packaging = body.packaging ?? false;
       const fragile = body.fragile ?? false;
@@ -485,7 +484,6 @@ export class PricingService {
     platform: Settings,
     spec: PriceSpec,
     list: { id: string | null; rows: Grid; fees: GridFees },
-    at: Date,
   ): Priced {
     const settings = withFees(platform, list.fees);
     const grid = list.rows;
@@ -554,7 +552,6 @@ export class PricingService {
           await this.d.store.settingsRow(tx),
           spec,
           await this.grid(tx, at, spec.arrivalZoneId, buyer?.company ?? null),
-          at,
         ),
       buyer?.actor,
     );
