@@ -48,7 +48,7 @@ test("DR34 CC3 R207: admin asks for a value, nothing changes before approval", a
   const api = pricingApi();
   const fake = await signIn(page, api, "admin");
   await page.goto("/fr/contrats?onglet=majorations");
-  await page.getByRole("button", { name: "Demander un changement : Fin de la nuit (h)" }).click();
+  await page.getByRole("button", { name: "Demander un changement : Fin de la nuit" }).click();
   const dialog = page.getByRole("dialog", { name: "Demander un changement" });
   await expect(dialog).toContainText("Entre 0 et 23.");
   await dialog.getByRole("textbox", { name: "Nouvelle valeur (heure, de 0 à 23)" }).fill("6");

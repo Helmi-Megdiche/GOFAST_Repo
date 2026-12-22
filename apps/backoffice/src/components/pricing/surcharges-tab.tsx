@@ -199,6 +199,11 @@ function SurchargeCard({
       </ul>
       {onSwitch ? (
         <div className="flex flex-col gap-2 border-t border-line p-5">
+          {blocked ? (
+            <p id={`${id}-missing`} className="text-2xs text-muted">
+              {t("missing")}
+            </p>
+          ) : null}
           <Button
             variant="secondary"
             fullWidth
@@ -209,11 +214,6 @@ function SurchargeCard({
           >
             {t(surcharge.active ? "switchOff" : "switchOn")}
           </Button>
-          {blocked ? (
-            <p id={`${id}-missing`} className="text-2xs text-muted">
-              {t("missing")}
-            </p>
-          ) : null}
         </div>
       ) : null}
     </Card>

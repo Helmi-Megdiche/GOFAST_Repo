@@ -12,11 +12,16 @@ export function useSettingStep<T>() {
   return useStepWith<T, SettingRefusal>((refusal) => t(refusal));
 }
 
-/** The name of a setting, from the labels of the audit log. A setting this screen does not know yet shows its code. */
+/**
+ * The name of a setting, from the labels of the audit log. Their trailing unit, "(s)", is dropped here: the value beside it carries its own
+ * ("2 min"). A setting this screen does not know yet shows its code.
+ */
 export function useSettingName() {
   const t = useTranslations("backoffice.audit.settings");
   return (setting: string): string =>
-    t.has(setting as "cash_warn_percent") ? t(setting as "cash_warn_percent") : setting;
+    t.has(setting as "cash_warn_percent")
+      ? t(setting as "cash_warn_percent").replace(/ \([^)]*\)$/, "")
+      : setting;
 }
 
 /** A value with its unit; null is a rule that is off. */
