@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Read the audit log
-         * @description ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads, and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer matches the fingerprint taken when it was written. Cursor pagination, by time then id.
+         * @description ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads, and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer matches its fingerprint. Cursor pagination, by time then id.
          */
         get: operations["listAuditEvents"];
         put?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Check the whole audit log
-         * @description ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change in the database (an entry edited, removed or put in another order) shows. `head` is the last link of the chain: keep a copy outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route: the route is an addition and its roles are the row DR35.
+         * @description ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change in the database (an entry edited, removed or put in another order) shows. An entry removed before its link was made, within about a minute, does not. `head` is the last link of the chain: keep a copy outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route: the route is an addition and its roles are the row DR35.
          */
         get: operations["getAuditIntegrity"];
         put?: never;
@@ -2263,7 +2263,7 @@ export interface components {
             /** @description The role of the actor at the time of the action. */
             actor_role: string | null;
             at: components["schemas"]["UtcTimestamp"];
-            /** @description What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. */
+            /** @description What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. An action that changes a value records it under `before` and `after`; the actions that existed before this rule keep their own keys. */
             details: {
                 [key: string]: unknown;
             };
@@ -2272,7 +2272,7 @@ export interface components {
             /** @description The item. Null when the action has none. */
             entity_id: string | null;
             id: components["schemas"]["ResourceId"];
-            /** @description False when the content no longer matches the fingerprint taken when the entry was written. */
+            /** @description False when the content no longer matches its fingerprint. The fingerprint is taken when the entry is written; the entries written before the fingerprint existed got theirs on the day it was installed, so it says nothing about them before that day. An entry still `waiting` for its link is checked against its own fingerprint only. */
             intact: boolean;
             /** @description The `trace_id` of the request, when it was recorded. */
             request_id: string | null;
@@ -2300,7 +2300,7 @@ export interface components {
             first_problem: components["schemas"]["AuditProblem"] | null;
             /** @description The last link. Null before the first one. */
             head: components["schemas"]["AuditHead"] | null;
-            /** @description Links whose entry is gone. */
+            /** @description Links whose entry is gone. An entry removed while it was still `waiting` had no link and is not counted. */
             missing: number;
             /** @description Links of the chain, one per sealed entry. */
             sealed: number;
@@ -5113,13 +5113,13 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Keeps the actions on one kind of item, by its exact code. */
                 entity?: string;
-                /** @description Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400. */
+                /** @description Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400 (`invalid` on `entity_id`). */
                 entity_id?: string;
                 /** @description First day to keep (Africa/Tunis), included. */
                 from?: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Last day to keep (Africa/Tunis), included. Before `from` is a 400. */
+                /** @description Last day to keep (Africa/Tunis), included. Before `from` is a 400 (`invalid` on `to`). */
                 to?: string;
             };
             header?: never;

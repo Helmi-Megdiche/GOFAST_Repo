@@ -4,7 +4,7 @@ get:
   description: >-
     ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads,
     and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer
-    matches the fingerprint taken when it was written. Cursor pagination, by time then id.
+    matches its fingerprint. Cursor pagination, by time then id.
   tags: [admin]
   x-roles: [management, admin]
   x-replay: none
@@ -16,7 +16,7 @@ get:
       schema: { type: string, format: date }
     - name: to
       in: query
-      description: Last day to keep (Africa/Tunis), included. Before `from` is a 400.
+      description: Last day to keep (Africa/Tunis), included. Before `from` is a 400 (`invalid` on `to`).
       schema: { type: string, format: date }
     - name: actor_id
       in: query
@@ -32,7 +32,7 @@ get:
       schema: { type: string, minLength: 1, maxLength: 100 }
     - name: entity_id
       in: query
-      description: Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400.
+      description: Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400 (`invalid` on `entity_id`).
       schema: { type: string, minLength: 1, maxLength: 200 }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
