@@ -184,6 +184,8 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
       amount_ttc_millimes: null,
       departure_pinned: true,
       arrival_pinned: true,
+      surcharge: null,
+      surcharges: [],
     });
     expect(quote).toMatchObject({
       departure: { zone_id: ZONES.alpha, zone_name: "Alpha" },

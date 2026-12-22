@@ -1,3 +1,4 @@
+import type { SurchargeCode, SurchargeTable } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode } from "../db/retry.ts";
@@ -74,9 +75,7 @@ export class PricingRepo implements PricingStore<Tx> {
       stampMillimes: intOrNull(s.stamp_millimes),
       fragileFeeMillimes: intOrNull(s.fragile_fee_millimes),
       declaredValueFeeMillimes: intOrNull(s.declared_value_fee_millimes),
-      rainActive: Boolean(s.rain_active),
-      rainSurchargeMillimes: intOrNull(s.rain_surcharge_millimes),
-      rainCeilingMillimes: intOrNull(s.rain_ceiling_millimes),
+      surcharges: surchargeTableOf(s),
       cashCeilingB2bMillimes: int(s.cash_ceiling_b2b_millimes),
     };
   }
@@ -125,13 +124,13 @@ export class PricingRepo implements PricingStore<Tx> {
       sql`insert into core.quotes
             (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
              declared_value_millimes, departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned,
-             lines, total_millimes, tax_basis, amount_ht_millimes, amount_ttc_millimes, surcharge,
+             lines, total_millimes, tax_basis, amount_ht_millimes, amount_ttc_millimes, surcharges,
              price_list_valid_from, quoted_at, expires_at)
           values (${q.id}, ${q.departureKeyHash}, ${q.arrivalKeyHash}, ${q.service}, ${q.parcelType},
                   ${JSON.stringify(q.parcels)}::jsonb, ${q.packaging}, ${q.fragile}, ${q.declaredValueMillimes},
                   ${q.departureZoneId}, ${q.arrivalZoneId}, ${q.departurePinned}, ${q.arrivalPinned},
                   ${JSON.stringify(q.lines)}::jsonb, ${q.totalMillimes}, ${q.taxBasis}, ${q.amountHtMillimes},
-                  ${q.amountTtcMillimes}, ${q.surcharge === null ? null : JSON.stringify(q.surcharge)}::jsonb,
+                  ${q.amountTtcMillimes}, ${JSON.stringify(q.surcharges)}::jsonb,
                   ${q.priceListValidFrom.toISOString()}::timestamptz, ${q.quotedAt.toISOString()}::timestamptz,
                   ${q.expiresAt.toISOString()}::timestamptz)`,
     );
@@ -166,13 +165,31 @@ export class PricingRepo implements PricingStore<Tx> {
       taxBasis: (q.tax_basis as ReadQuote["taxBasis"]) ?? null,
       amountHtMillimes: intOrNull(q.amount_ht_millimes),
       amountTtcMillimes: intOrNull(q.amount_ttc_millimes),
-      surcharge: (q.surcharge as ReadQuote["surcharge"]) ?? null,
+      surcharges: q.surcharges as ReadQuote["surcharges"],
       priceListValidFrom: new Date(q.price_list_valid_from as string | Date),
       quotedAt: new Date(q.quoted_at as string | Date),
       expiresAt: new Date(q.expires_at as string | Date),
     };
   }
 }
+
+/** The surcharge columns of `core.pricing_settings`, as the domain reads them. */
+export const surchargeTableOf = (s: Raw): SurchargeTable => {
+  const values = (code: SurchargeCode) => ({
+    active: Boolean(s[`${code}_active`]),
+    amountMillimes: intOrNull(s[`${code}_surcharge_millimes`]),
+    ceilingMillimes: intOrNull(s[`${code}_ceiling_millimes`]),
+  });
+  return {
+    night: {
+      ...values("night"),
+      startHour: intOrNull(s.night_start_hour),
+      endHour: intOrNull(s.night_end_hour),
+    },
+    rain: values("rain"),
+    demand: values("demand"),
+  };
+};
 
 const priceListOf = (found: Raw[]): PriceList => {
   const head = found[0];

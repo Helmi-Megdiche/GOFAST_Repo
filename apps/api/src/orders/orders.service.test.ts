@@ -57,6 +57,7 @@ const quote = (over: Partial<ReadQuote> = {}): ReadQuote =>
       { kind: "vat", unit_millimes: null, count: 1, millimes: null },
     ],
     totalMillimes: 6000,
+    surcharges: [],
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
     quotedAt: new Date(NOW.getTime() - 60_000),
     expiresAt: new Date(NOW.getTime() + 600_000),

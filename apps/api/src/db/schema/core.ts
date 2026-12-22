@@ -100,6 +100,16 @@ export const pricingSettings = core.table("pricing_settings", {
   rainActive: boolean("rain_active").notNull().default(false),
   rainSurchargeMillimes: millimes("rain_surcharge_millimes"),
   rainCeilingMillimes: millimes("rain_ceiling_millimes"),
+  /** ADM4 (0089, R207): the night and high-demand surcharges, null until GOFAST gives them; a surcharge is never on while a value is missing. */
+  nightActive: boolean("night_active").notNull().default(false),
+  nightSurchargeMillimes: millimes("night_surcharge_millimes"),
+  nightCeilingMillimes: millimes("night_ceiling_millimes"),
+  /** The night hours in Africa/Tunis. */
+  nightStartHour: integer("night_start_hour"),
+  nightEndHour: integer("night_end_hour"),
+  demandActive: boolean("demand_active").notNull().default(false),
+  demandSurchargeMillimes: millimes("demand_surcharge_millimes"),
+  demandCeilingMillimes: millimes("demand_ceiling_millimes"),
   /** D7: the fee after the driver arrived (5 DT), PROVISIONAL (0012). */
   cancelFeeMillimes: millimes("cancel_fee_millimes").notNull().default(5000),
   /** D8: automatic confirmation up to this total (100 DT), PROVISIONAL (0012). */
@@ -153,7 +163,8 @@ export const quotes = core.table("quotes", {
   taxBasis: text("tax_basis"),
   amountHtMillimes: millimes("amount_ht_millimes"),
   amountTtcMillimes: millimes("amount_ttc_millimes"),
-  surcharge: jsonb("surcharge"),
+  /** R207: the surcharges of the price by name, amount and ceiling (0089). */
+  surcharges: jsonb("surcharges").notNull().default([]),
   priceListValidFrom: timestamp("price_list_valid_from", { withTimezone: true }).notNull(),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

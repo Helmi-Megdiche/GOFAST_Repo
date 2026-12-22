@@ -806,6 +806,8 @@ export class OrdersService {
         packaging: quote.packaging,
         departureZoneId: quote.departureZoneId,
         arrivalZoneId: quote.arrivalZoneId,
+        // R205: the surcharges of the quote are held, whatever is in force now.
+        heldSurchargeMillimes: quote.surcharges.reduce((sum, s) => sum + s.millimes, 0),
       },
       at,
       actor && company ? { actor, company } : null,
@@ -1191,6 +1193,8 @@ export class OrdersService {
           packaging,
           departureZoneId: pickup.address.zoneId,
           arrivalZoneId: delivery.address.zoneId,
+          // R205: the order keeps the surcharge it was charged, none included.
+          heldSurchargeMillimes: s.lines.find((l) => l.kind === "surcharge")?.millimes ?? 0,
         })
       : null;
     const totalMillimes = priced ? priced.totalMillimes : s.totalMillimes;

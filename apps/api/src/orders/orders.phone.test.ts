@@ -43,6 +43,7 @@ const quote = (over: Partial<ReadQuote> = {}): ReadQuote =>
     arrivalPinned: true,
     lines: [{ kind: "base", unit_millimes: 6000, count: 1, millimes: 6000 }],
     totalMillimes: 6000,
+    surcharges: [],
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
     quotedAt: new Date(NOW.getTime() - 60_000),
     expiresAt: new Date(NOW.getTime() + 600_000),

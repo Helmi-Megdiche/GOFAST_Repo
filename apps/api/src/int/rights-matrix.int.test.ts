@@ -1438,6 +1438,21 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  listSurcharges: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/surcharges" }),
+  },
+  // Switching off the high-demand surcharge, which is off: allowed or not, nothing moves.
+  updateSurcharge: {
+    success: 200,
+    prepare: async () => ({
+      method: "PATCH",
+      url: "/v1/surcharges/demand",
+      body: { active: false },
+      snapshot: async () =>
+        (await q("select demand_active from core.pricing_settings")).rows[0].demand_active,
+    }),
+  },
   listSettings: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/settings" }) },
   listSettingChanges: {
     success: 200,
