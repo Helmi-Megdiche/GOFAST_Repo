@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
-import { canvas, FONTS, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
+import { canvas, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
 import { code128 } from "./code128.ts";
 import { LOGO } from "./logo.ts";
 import type { Label, LabelsModel } from "./model.ts";
@@ -22,7 +22,8 @@ export function render(model: LabelsModel): Promise<Buffer> {
     size: [PAGE.width, PAGE.height],
     margin: 0,
     autoFirstPage: false,
-    font: FONTS.latin,
+    // No default font: pdfkit would open it by its path, then parse it again at every `font("latin")` (a second per page or so).
+    font: "",
     lang: model.lang,
     displayTitle: true,
     info: { Title: model.title, CreationDate: model.documentDate, ModDate: model.documentDate },
