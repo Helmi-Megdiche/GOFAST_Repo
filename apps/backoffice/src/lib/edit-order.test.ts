@@ -300,6 +300,14 @@ describe("editOrder: PATCH /v1/orders/{id}", () => {
       [{ name: "accepted_total_millimes", reason: "codAboveCeiling" }],
       { quote: "codAboveCeiling" },
     ],
+    ...(["contractRequired", "invoiceOverdue", "creditLimitExceeded"] as const).map(
+      (reason) =>
+        [422, [{ name: "accepted_total_millimes", reason }], { quote: reason }] as [
+          number,
+          { name: string; reason: string }[],
+          Record<string, string>,
+        ],
+    ),
     [422, [{ name: "sender.address", reason: "outOfZone" }], { senderAddress: "outOfZone" }],
     [
       422,

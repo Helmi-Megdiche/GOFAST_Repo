@@ -76,7 +76,7 @@ afterAll(async () => {
 
 type Json = Record<string, any>;
 type Res = { statusCode: number; json: () => any };
-const call = (method: "GET" | "POST", url: string, cookie?: string, body?: unknown) =>
+const call = (method: "GET" | "POST" | "PATCH", url: string, cookie?: string, body?: unknown) =>
   app.inject({
     method,
     url,
@@ -282,6 +282,52 @@ describe("T41 R211: the limit on an order on account", () => {
       ]);
       expect(await ordersOf(m)).toBe(1);
     }
+  });
+
+  it("T41 R211 BO-04 #379: an edit that raises an account order above what is left is refused for every staff role and writes nothing; equal passes", async () => {
+    // A price that follows the weight, so a heavier parcel costs more (the default settings charge nothing per kilogram).
+    await q("update core.pricing_settings set weight_per_kg_millimes = 1000");
+    const m = await merchant();
+    const { id, total_millimes: before } = (await order(m)).json();
+    const heavier = (total: number | null) => ({
+      parcel: { parcels: [{ weight_g: 9000 }] },
+      accepted_total_millimes: total,
+    });
+    const agent = await staff("agent");
+    const shown = await call("PATCH", `/v1/orders/${id}`, agent.cookie, heavier(null));
+    expect(shown.statusCode, JSON.stringify(shown.json())).toBe(200);
+    const after = shown.json().total_millimes as number;
+    expect(after).toBeGreaterThan(before);
+    const stored = async () =>
+      Number(
+        (await q("select total_millimes from core.orders where id = $1", [id])).rows[0]
+          .total_millimes,
+      );
+
+    await setLimit(m, after - 1);
+    for (const role of ["agent", "operations", "logistics", "admin"]) {
+      const who = await staff(role);
+      for (const total of [null, after])
+        expect(
+          problem(await call("PATCH", `/v1/orders/${id}`, who.cookie, heavier(total))),
+          role,
+        ).toEqual([422, ["accepted_total_millimes:creditLimitExceeded"]]);
+    }
+    expect(await stored()).toBe(before);
+
+    // A change that costs nothing more passes, even with the company already above its limit.
+    await setLimit(m, 0);
+    const renamed = await call("PATCH", `/v1/orders/${id}`, agent.cookie, {
+      sender: { name: "Boutique Fictive Deux" },
+      accepted_total_millimes: before,
+    });
+    expect(renamed.json()).toMatchObject({ applied: true, total_millimes: before });
+
+    await setLimit(m, after);
+    const logistics = await staff("logistics");
+    const done = await call("PATCH", `/v1/orders/${id}`, logistics.cookie, heavier(after));
+    expect(done.json()).toMatchObject({ applied: true, total_millimes: after });
+    expect(await stored()).toBe(after);
   });
 
   it("T41 R211: the check under its lock waits for another check of the same company until its transaction ends", async () => {
