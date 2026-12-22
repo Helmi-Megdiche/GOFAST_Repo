@@ -123,6 +123,10 @@ begin
   if p_phone is null or p_sub is null or p_email is null or p_at is null then
     raise exception 'phone, e-mail, identity and time are required' using errcode = 'null_value_not_allowed';
   end if;
+  -- both rows in id order, as set_verified_email: no deadlock with a person who proves this account's typed e-mail at once
+  perform 1 from core.accounts a
+   where (a.phone_e164 = p_phone or lower(a.email) = lower(p_email)) and a.kind in ('customer', 'merchant') and a.status = 'active'
+   order by a.id for update;
   select a.id into v_id from core.accounts a
    where a.phone_e164 = p_phone and a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null
      for update;

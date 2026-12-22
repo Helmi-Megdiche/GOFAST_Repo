@@ -14,6 +14,7 @@ import { customersOptions } from "../customers/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { Db } from "../db/index.ts";
+import type { Actor } from "../http/session.ts";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { type Email, EmailSender } from "../mail/sender.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -331,6 +332,25 @@ describe("R101: whose e-mail it is", () => {
       const results = await Promise.all([put(a, mine, codeA), put(b, yours, codeB)]);
       expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
       expect([(await row(a.id)).email, (await row(b.id)).email]).toEqual([mine, yours]);
+    }
+  });
+
+  it("the same swap between a Google sign-up on a light account and a code: both succeed, no deadlock", async () => {
+    for (let round = 0; round < 30; round += 1) {
+      const [mine, yours] = [nextEmail("gswap"), nextEmail("gswap")];
+      const light = await person({ email: yours, light: true });
+      const b = await person({ email: mine });
+      await Promise.all([
+        appDb.withNoActor((tx) =>
+          tx.execute(
+            sql`select core.claim_light_account_google(${light.phone}, 'Client Test', ${mine}, ${`sub-${mine}`}, 'fr', now())`,
+          ),
+        ),
+        appDb.withActor({ userId: b.id, accountId: b.id, role: "individual" } as Actor, (tx) =>
+          tx.execute(sql`select core.set_verified_email(${yours}, now())`),
+        ),
+      ]);
+      expect([(await row(light.id)).email, (await row(b.id)).email]).toEqual([mine, yours]);
     }
   });
 
