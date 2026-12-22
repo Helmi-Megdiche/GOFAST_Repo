@@ -130,6 +130,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.creditNote.invoice` | الفاتورة المصحَّحة | Facture corrigée | [ ] |
 | `apiPdf.creditNote.invoiceDate` | تاريخ الفاتورة | Date de la facture | [ ] |
 | `apiPdf.date` | تاريخ الإصدار | Date d'émission | [ ] |
+| `apiPdf.label.parcel` | الطرد ⁦{index} / {total}⁩ | Colis {index} / {total} | [ ] |
+| `apiPdf.label.recipient` | المستلم | Destinataire | [ ] |
+| `apiPdf.label.title` | الملصقات | Étiquettes | [ ] |
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |

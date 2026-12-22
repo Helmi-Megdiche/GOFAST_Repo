@@ -3727,6 +3727,11 @@
       "invoice": "Corrected invoice",
       "invoiceDate": "Invoice date"
     },
-    "noReference": "No reference"
+    "noReference": "No reference",
+    "label": {
+      "title": "Labels",
+      "recipient": "Recipient",
+      "parcel": "Parcel {index} / {total}"
+    }
   }
 }

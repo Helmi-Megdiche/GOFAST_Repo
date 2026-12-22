@@ -3727,6 +3727,11 @@
       "invoice": "الفاتورة المصحَّحة",
       "invoiceDate": "تاريخ الفاتورة"
     },
-    "noReference": "بدون مرجع"
+    "noReference": "بدون مرجع",
+    "label": {
+      "title": "الملصقات",
+      "recipient": "المستلم",
+      "parcel": "الطرد ⁦{index} / {total}⁩"
+    }
   }
 }

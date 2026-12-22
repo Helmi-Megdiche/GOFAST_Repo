@@ -3727,6 +3727,11 @@
       "invoice": "Facture corrigée",
       "invoiceDate": "Date de la facture"
     },
-    "noReference": "Sans référence"
+    "noReference": "Sans référence",
+    "label": {
+      "title": "Étiquettes",
+      "recipient": "Destinataire",
+      "parcel": "Colis {index} / {total}"
+    }
   }
 }
