@@ -171,24 +171,22 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
       </div>
 
       <div className="flex flex-col gap-4">
-        {dashboard.amountDueMillimes !== null ? (
-          <Card
-            as="section"
-            data-slot="toSettle"
-            aria-labelledby="settle-title"
-            className="flex flex-col gap-1"
-          >
-            <h2 id="settle-title" className="text-h4">
-              {t("slots.toSettle")}
-            </h2>
-            <p className="font-display text-3xl font-bold">
-              <Money millimes={dashboard.amountDueMillimes} />
-            </p>
-            <p className="text-sm text-muted">
-              {dashboard.amountDueMillimes > 0 ? t("owed") : t("settled")}
-            </p>
-          </Card>
-        ) : null}
+        <Card
+          as="section"
+          data-slot="toSettle"
+          aria-labelledby="settle-title"
+          className="flex flex-col gap-1"
+        >
+          <h2 id="settle-title" className="text-h4">
+            {t("slots.toSettle")}
+          </h2>
+          <p className="font-display text-3xl font-bold">
+            <Money millimes={dashboard.amountDueMillimes} />
+          </p>
+          <p className="text-sm text-muted">
+            {dashboard.amountDueMillimes > 0 ? t("owed") : t("settled")}
+          </p>
+        </Card>
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
         <InstallBanner />
       </div>
