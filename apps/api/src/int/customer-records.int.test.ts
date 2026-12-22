@@ -726,8 +726,8 @@ describe("BOR7 getCustomerRecord", () => {
       phone: null,
       phone_verified: false,
       email: null,
-      contact_locked: false,
-      email_locked: false,
+      contact_locked: true,
+      email_locked: true,
     });
     for (const id of [shop.id, person.id])
       expect(problem(await patch(id, { name: "Retour" })), id).toEqual([409, ["id:closed"]]);
@@ -899,7 +899,7 @@ describe("BOR7 updateCustomerRecord", () => {
       phone: null,
       phone_verified: false,
       email: null,
-      contact_locked: false,
+      contact_locked: true,
     });
   });
 

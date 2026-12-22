@@ -599,7 +599,7 @@ export interface paths {
         head?: never;
         /**
          * Change a customer
-         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
+         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
          */
         patch: operations["updateCustomerRecord"];
         trace?: never;
@@ -3582,7 +3582,7 @@ export interface components {
         CustomerRecord: {
             /** @description By label, then id. */
             addresses: components["schemas"]["CustomerAddress"][];
-            /** @description True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`. */
+            /** @description True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`. Also true when there is nobody to correct (a closed record, or a company with no active `admin`). */
             contact_locked: boolean;
             /** @description The people of the company, oldest first. Empty for a private customer. */
             contacts: components["schemas"]["CustomerContact"][];
@@ -7709,7 +7709,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164 number; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12). */
                 q?: string;
-                /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104; PROVISIONAL reading of the mockup), closed companies left out. Absent: every record. */
+                /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. Absent: every record. */
                 view?: components["schemas"]["CustomerRecordView"];
             };
             header?: never;

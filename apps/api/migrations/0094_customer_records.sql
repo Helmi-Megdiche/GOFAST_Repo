@@ -36,7 +36,8 @@ create function core.customer_overdue(p_kind text, p_id uuid, p_at timestamptz) 
            exists (select 1 from core.companies c where c.id = p_id and c.status = 'active')
            and exists (select 1 from gestion.invoices v where v.company_id = p_id and v.period is not null and v.due_millimes > 0
                         and v.due_on < (p_at at time zone 'Africa/Tunis')::date)
-         else exists (select 1 from core.return_charges r where r.account_id = p_id and r.settled_at is null)
+         -- the open charge is the cheap test; the balance decides (a fee whose invoice a credit note cleared is not owed)
+         else exists (select 1 from core.return_charges r where r.account_id = p_id and r.settled_at is null) and core.return_balance(p_id) > 0
          end
 $$;
 

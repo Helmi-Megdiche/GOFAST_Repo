@@ -157,7 +157,7 @@ CustomerRecord:
       description: The e-mail of the same person as `phone`.
     contact_locked:
       type: boolean
-      description: True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`.
+      description: True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`. Also true when there is nobody to correct (a closed record, or a company with no active `admin`).
     email_locked:
       type: boolean
       description: The same for `email` (a password or a Google identity is set).

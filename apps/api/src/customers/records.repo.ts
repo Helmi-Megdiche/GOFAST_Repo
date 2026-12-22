@@ -116,8 +116,9 @@ async function read(tx: Tx, id: string, at: Date): Promise<CustomerRecordOut | n
     phone: (person?.phone as string | null) ?? null,
     phone_verified: (person?.phone_verified as boolean) ?? false,
     email: (person?.email as string | null) ?? null,
-    contact_locked: (person?.contact_locked as boolean) ?? false,
-    email_locked: (person?.email_locked as boolean) ?? false,
+    // Nobody to correct (a closed record, a company with no active admin): locked.
+    contact_locked: found.status !== "active" || !person || (person.contact_locked as boolean),
+    email_locked: found.status !== "active" || !person || (person.email_locked as boolean),
     contacts,
     addresses,
   };
