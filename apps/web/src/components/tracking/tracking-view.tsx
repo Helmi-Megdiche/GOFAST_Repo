@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -78,7 +78,11 @@ export function TrackingView({ code }: { code: string }) {
   });
 
   // The input follows the URL (normalized): a link, the nav link "Suivre un colis" or a search.
+  // Only when the number changes: a reset on mount would wipe what was typed while the scripts loaded.
+  const inInput = useRef(current);
   useEffect(() => {
+    if (inInput.current === current) return;
+    inInput.current = current;
     reset({ code: current });
   }, [current, reset]);
 

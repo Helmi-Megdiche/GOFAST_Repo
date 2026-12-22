@@ -996,6 +996,13 @@
    ]
   },
   {
+   "id": "FIX8",
+   "group": "leftovers",
+   "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
+   "state": "done",
+   "prs": [453]
+  },
+  {
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
