@@ -700,8 +700,8 @@ export interface paths {
          */
         post: operations["assignMission"];
         /**
-         * Take a pickup back from a driver
-         * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`. A mission of `kind: delivery` is always refused with `notUnassignable`: L1 has no removal or reassignment of a delivery-leg driver (a pickup mission only).
+         * Take a mission back from a driver
+         * @description DR08, R4. The mission is named in the query (`mission_id`), as the cahier's table has no `{id}` in this route. A `proposed` mission finishes `withdrawn` and the order stays `confirmed`; an `accepted` or `arrived` one finishes `driverRemoved` and the order goes from `assigned` back to `confirmed`. Idempotent by key (R202). After an arrived driver is removed the cancel fee is free again (PROVISIONAL: the cahier does not say). Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the mission is in another state) or `notUnassignable`. A mission of `kind: delivery` is taken back only while it is `proposed` (#443): it finishes `withdrawn`, the order keeps its state and waits in the dispatch queue again. Once the driver accepted, its parcels are `in_transit` and the cahier has no move back to the depot (regles.md, parcel states): `notUnassignable`, the driver reports the failed delivery.
          */
         delete: operations["unassignMission"];
         options?: never;
@@ -741,6 +741,26 @@ export interface paths {
          * @description BO-02, DR07 ("Voir la file du dispatch et la carte"). Addition to the cahier: its table has the queue and no route for the map. The latest position of every driver on duty and the two ends of every ride in progress. A driver who is off duty is never shown, and neither is a point taken before the current duty began (positions are personal data, R405, D9). Read again on `driver.position` and `mission.status` of `/v1/live`.
          */
         get: operations["getDispatchMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The offers no driver has answered yet
+         * @description BO-06, DR07 (BOR6, #443). Addition to the cahier: the `proposed` missions, oldest offer first, cursor pagination, so staff can take one back with `DELETE /v1/dispatch/assignments` (DR08).
+         */
+        get: operations["listDispatchOffers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1759,11 +1779,51 @@ export interface paths {
         };
         /**
          * List parcels by state (queue of undelivered parcels)
-         * @description Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09 (Ops, Agt, Log, SC, Adm; every other role gets 403). `status` is required and repeatable, so a screen asks for the queue it shows (for example `delivery_failed`). Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo of the last failure is read with `GET /v1/photos/{id}`.
+         * @description Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09 (Ops, Agt, Log, SC, Adm; every other role gets 403). Exactly one of `status`, `queue` and `q` is sent (400 otherwise, field `queue`, reason `exactlyOne`). `queue` is one tab of the parcels screen (A08), soonest `deadline_at` first (parcels with no deadline after those, newest order first), with the `counts` of every tab. `q` is what a hand scanner reads or a person types: a parcel barcode gives this parcel, a tracking number every parcel of the order, by position; upper or lower case, with or without dashes; anything else gives an empty page. `status` is repeatable, so a screen asks for the states it shows (for example `delivery_failed`). With `status`: Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo of the last failure is read with `GET /v1/photos/{id}`.
          */
         get: operations["listParcels"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One parcel, its weight and its moves (staff)
+         * @description BO-08, DR09 (BOR6, A08). Addition to the cahier: the page a scan opens. Same roles as `GET /v1/parcels`. An unknown id answers 404.
+         */
+        get: operations["getParcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/depot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A picked up parcel arrives at the depot
+         * @description BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`. A delivery offer nobody accepted is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
+         */
+        post: operations["receiveParcel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1889,6 +1949,26 @@ export interface paths {
          * @description DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's. Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturnable`.
          */
         post: operations["returnParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the weight measured on a parcel
+         * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. The price does not change here. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`.
+         */
+        post: operations["weighParcel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2994,7 +3074,7 @@ export interface components {
             /** @description When absent the server uses `app`. The default is written here, not as a schema `default`, because the generated types would then make the field required for the callers that exist today. */
             via?: components["schemas"]["AssignmentVia"];
         };
-        /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
+        /** @description A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order keeps its state: `confirmed` for a pickup) and `driverRemoved` for an accepted or arrived mission (the order goes from `assigned` back to `confirmed`). */
         AssignmentEnd: {
             /** @enum {string} */
             end_reason: "withdrawn" | "driverRemoved";
@@ -3002,11 +3082,8 @@ export interface components {
             mission_id: string;
             /** Format: uuid */
             order_id: string;
-            /**
-             * @description The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the order moved since (for example a new assignment). Read the order for its current state.
-             * @enum {string}
-             */
-            order_status: "confirmed";
+            /** @description For a pickup, the state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the order moved since (for example a new assignment). For a delivery offer the order keeps its state (`picked_up` or `in_transit`); a replay answers its state at that moment. */
+            order_status: components["schemas"]["OrderStatus"];
             /** @enum {string} */
             status: "finished";
         };
@@ -3904,6 +3981,23 @@ export interface components {
             lost_after_seconds: number;
             /** @description The oldest accepted first, then by id. */
             rides: components["schemas"]["MapRide"][];
+        };
+        /** @description A mission offered to a driver who has not answered (DR08, R303). */
+        DispatchOffer: {
+            driver_name: string | null;
+            /** @description Null when the offer has no end. */
+            expires_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @enum {string} */
+            kind: "pickup" | "delivery";
+            mission_id: components["schemas"]["ResourceId"];
+            offered_at: components["schemas"]["UtcTimestamp"];
+            order_id: components["schemas"]["ResourceId"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        DispatchOfferList: {
+            items: components["schemas"]["DispatchOffer"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description One page of the queue and the counts of the header. */
         DispatchQueue: {
@@ -5279,6 +5373,50 @@ export interface components {
          * @enum {string}
          */
         PaperState: "ok" | "expired" | "missing";
+        ParcelDeliveryMission: {
+            driver_name: string | null;
+            mission_id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            status: "proposed" | "accepted" | "arrived";
+        };
+        /** @description One parcel for staff (A08, BO-08), with everything that happened to it. */
+        ParcelDetail: {
+            /** @description The delivery attempts that failed so far (R501). */
+            attempts: number;
+            barcode: string;
+            /** @description As on `ParcelQueueItem`. */
+            claim_ref: string | null;
+            /** @description As on `ParcelQueueItem`. */
+            deadline_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The active delivery mission of the order (proposed, accepted or arrived); null when none. */
+            delivery_mission: components["schemas"]["ParcelDeliveryMission"] | null;
+            /** @description Null when the parcel never failed. */
+            last_failure: components["schemas"]["ParcelFailure"] | null;
+            /** @description The latest loss declaration of this parcel; null when none. Open while `validated_by` is null. */
+            loss_declaration: components["schemas"]["LossDeclaration"] | null;
+            /** @description Every change of state of the parcel, oldest first. */
+            moves: components["schemas"]["ParcelMoveEvent"][];
+            next_action: components["schemas"]["ParcelNextAction"];
+            order_id: components["schemas"]["ResourceId"];
+            order_status: components["schemas"]["OrderStatus"];
+            parcel_count: number;
+            parcel_id: components["schemas"]["ResourceId"];
+            /** @description Parcel n of `parcel_count`. */
+            position: number;
+            recipient_name: string | null;
+            /** @description As on `ParcelQueueItem`. */
+            recipient_slot: components["schemas"]["RecipientSlotChoice"] | null;
+            /** @description R504. The return fee the order announced, charged at the hand-back unless GOFAST is at fault (R606). */
+            return_fee_millimes: components["schemas"]["Money"];
+            sender_name: string | null;
+            status: components["schemas"]["ParcelStatus"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+            weight_declared_g: number;
+            /** @description Null until staff measure it. */
+            weight_measured_g: number | null;
+            /** @description R208. True when the measured weight is above the declared weight plus the tolerance (500 g up to 5 kg, 10 % above). */
+            weight_over_tolerance: boolean;
+        };
         /** @description The latest failure of a parcel (R502). */
         ParcelFailure: {
             at: components["schemas"]["UtcTimestamp"];
@@ -5297,6 +5435,19 @@ export interface components {
         ParcelMove: {
             from: components["schemas"]["ParcelStatus"];
         };
+        ParcelMoveEvent: {
+            /** @description The name of a staff member or a driver; null for a customer, a merchant, the system or a closed account. */
+            actor_name: string | null;
+            /** @description The role of the account that made the move; null for the system. */
+            actor_role: string | null;
+            at: components["schemas"]["UtcTimestamp"];
+            /** @description Null for the creation of the parcel. */
+            from: components["schemas"]["ParcelStatus"] | null;
+            /** @description The reason the driver picked from the list, for a failed delivery (R502). */
+            reason_code: string | null;
+            reason_note: string | null;
+            to: components["schemas"]["ParcelStatus"];
+        };
         ParcelMoveResult: {
             /** @description How many delivery attempts failed so far (R501). */
             attempts: number;
@@ -5306,6 +5457,11 @@ export interface components {
             order_id: string;
             status: components["schemas"]["ParcelStatus"];
         };
+        /**
+         * @description What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first. `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18). `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
+         * @enum {string|null}
+         */
+        ParcelNextAction: "validateLoss" | "awaitRecipient" | "newAttempt" | "decideReturn" | "handBack" | null;
         /** @description LIV-06, LIV-07, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code (checked online or offline), one photo with a position, or a signature image with a photo (`DeliveryProof`). The parcel is the path's. Which kind a parcel takes depends on its `proof_level` (see the route); the code is accepted at every level. Fields follow the `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location` (here `position`). */
         ParcelProofRequest: {
             client_sent_at: components["schemas"]["UtcTimestamp"];
@@ -5315,25 +5471,45 @@ export interface components {
             position?: components["schemas"]["MissionPosition"];
             proof: components["schemas"]["DeliveryProof"];
         };
+        /** @description The parcels in every tab, sent with `queue` only. */
+        ParcelQueueCounts: {
+            at_depot: number;
+            lost_damaged: number;
+            returning: number;
+            undelivered: number;
+        };
         /** @description A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09). */
         ParcelQueueItem: {
             /** @description The delivery attempts that failed so far (R501). */
             attempts: number;
             barcode: string;
+            /** @description The oldest claim of the order still open about a damage or a loss, by its reference (`T-0001`); null when none. */
+            claim_ref?: string | null;
+            /** @description When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn`: the latest failure + 48 h. Null for the other actions. */
+            deadline_at?: components["schemas"]["UtcTimestamp"] | null;
             /** @description Null when the parcel never failed. */
             last_failure: components["schemas"]["ParcelFailure"] | null;
+            next_action?: components["schemas"]["ParcelNextAction"];
             order_id: components["schemas"]["ResourceId"];
             parcel_id: components["schemas"]["ResourceId"];
             /** @description SUI-03, R503, T12. The window the recipient picked through the link after the latest failure of this parcel, with when; null when none or once dispatch moved the parcel on (a new try or a return). Optional in this version of the contract; the API sends it from SUI-03 on. */
             recipient_slot?: components["schemas"]["RecipientSlotChoice"] | null;
+            /** @description The sender on the order (BOR6, A08). Null when none is stored. */
+            sender_name?: string | null;
             status: components["schemas"]["ParcelStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
         ParcelQueueList: {
+            counts?: components["schemas"]["ParcelQueueCounts"];
             items: components["schemas"]["ParcelQueueItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
+        /**
+         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage.
+         * @enum {string}
+         */
+        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged";
         /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
         ParcelReturn: {
             from: components["schemas"]["ParcelStatus"];
@@ -5346,6 +5522,20 @@ export interface components {
         ParcelStatus: "to_collect" | "taken" | "at_depot" | "in_transit" | "delivery_failed" | "returning" | "handed_over" | "returned" | "lost" | "canceled";
         /** @enum {string} */
         ParcelTypeCode: "document" | "small" | "medium" | "large";
+        ParcelWeighing: {
+            /** @description The state of the parcel the staff member saw (RV-25). */
+            from: components["schemas"]["ParcelStatus"];
+            /** @description The weight on the scale */
+            weight_g: number;
+        };
+        ParcelWeight: {
+            id: components["schemas"]["ResourceId"];
+            order_id: components["schemas"]["ResourceId"];
+            /** @description R208. True: the sender is told by SMS, before the invoice. */
+            over_tolerance: boolean;
+            weight_declared_g: number;
+            weight_measured_g: number;
+        };
         PasswordResetRequest: {
             /** Format: password */
             new_password: string;
@@ -8228,6 +8418,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listDispatchOffers: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchOfferList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listDispatchQueue: {
         parameters: {
             query?: {
@@ -10046,13 +10265,17 @@ export interface operations {
     };
     listParcels: {
         parameters: {
-            query: {
+            query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description A parcel barcode or a tracking number. */
+                q?: string;
+                /** @description One tab of the parcels screen (A08). */
+                queue?: components["schemas"]["ParcelQueueName"];
                 /** @description Repeatable. Keeps the parcels in any of these states. */
-                status: components["schemas"]["ParcelStatus"][];
+                status?: components["schemas"]["ParcelStatus"][];
             };
             header?: never;
             path?: never;
@@ -10072,6 +10295,65 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parcel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    receiveParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelMove"];
+            };
+        };
+        responses: {
+            /** @description The parcel is in `at_depot`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -10268,6 +10550,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    weighParcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParcelWeighing"];
+            };
+        };
+        responses: {
+            /** @description The weight is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelWeight"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

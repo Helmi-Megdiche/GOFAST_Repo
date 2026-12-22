@@ -586,6 +586,18 @@ ParcelQueueItem:
         null when none or once dispatch moved the parcel on (a new try or a return). Optional in this version of the contract; the
         API sends it from SUI-03 on.
       oneOf: [{ $ref: "#/RecipientSlotChoice" }, { type: "null" }]
+    sender_name:
+      description: The sender on the order (BOR6, A08). Null when none is stored.
+      type: [string, "null"]
+    next_action: { $ref: "parcel.yaml#/ParcelNextAction" }
+    deadline_at:
+      description: >-
+        When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the
+        recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn`: the latest failure + 48 h. Null for the other actions.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    claim_ref:
+      description: The oldest claim of the order still open about a damage or a loss, by its reference (`T-0001`); null when none.
+      type: [string, "null"]
 RecipientSlotChoice:
   type: object
   description: A window the recipient picked through the link (R503), the same value on `RecipientLink.chosen_slot`.
@@ -606,3 +618,4 @@ ParcelQueueList:
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+    counts: { $ref: "parcel.yaml#/ParcelQueueCounts" }

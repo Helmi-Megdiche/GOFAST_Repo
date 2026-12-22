@@ -141,7 +141,7 @@ Assignment:
 AssignmentEnd:
   type: object
   description: >-
-    A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order stays `confirmed`) and `driverRemoved` for an
+    A mission taken back by staff. `end_reason` is `withdrawn` for a proposal (the order keeps its state: `confirmed` for a pickup) and `driverRemoved` for an
     accepted or arrived mission (the order goes from `assigned` back to `confirmed`).
   required: [mission_id, order_id, status, end_reason, order_status]
   additionalProperties: false
@@ -152,10 +152,10 @@ AssignmentEnd:
     end_reason: { type: string, enum: [withdrawn, driverRemoved] }
     order_status:
       description: >-
-        The state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the
-        order moved since (for example a new assignment). Read the order for its current state.
-      type: string
-      enum: [confirmed]
+        For a pickup, the state this unassign left the order in (always `confirmed`), not its state now: a replay answers the same body even if the
+        order moved since (for example a new assignment). For a delivery offer the order keeps its state (`picked_up` or `in_transit`); a replay
+        answers its state at that moment.
+      $ref: "common.yaml#/OrderStatus"
 StaffReason:
   description: >-
     R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or
